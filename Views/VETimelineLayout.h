@@ -18,6 +18,7 @@
 @interface VETimelineLayout : NSObject
 
 @property (nonatomic, assign) double pixelsPerSecond;
+@property (nonatomic, assign) double zoomLevel;
 @property (nonatomic, assign) double gridInterval;
 
 @property (nonatomic, readonly) CGFloat rulerHeight;

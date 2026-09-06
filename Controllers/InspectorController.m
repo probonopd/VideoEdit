@@ -82,6 +82,12 @@ static const CGFloat kGroupSpacing = 12.0;
   [_fadeInField release];
   [_fadeOutSlider release];
   [_fadeOutField release];
+  [_opacityFadeInSlider release];
+  [_opacityFadeInField release];
+  [_opacityFadeOutSlider release];
+  [_opacityFadeOutField release];
+  [_audioGainSlider release];
+  [_audioGainField release];
   [_brightnessSlider release];
   [_contrastSlider release];
   [_saturationSlider release];
@@ -247,6 +253,32 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _volumeKeyframeButton];
   [_volumeKeyframeButton release];
 
+  /* Audio Gain section (SPEC 40): boost/reduce audio level beyond normal */
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kRowHeight + 4;
+      NSRect gainLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+      NSTextField *gainLabel = [self makeLabeledField: @"Gain:" frame: gainLabelRect];
+      [_contentView addSubview: gainLabel];
+
+      _audioGainSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+      _audioGainSlider.minValue = 0.0;
+      _audioGainSlider.maxValue = 4.0;
+      _audioGainSlider.continuous = YES;
+      _audioGainSlider.target = self;
+      _audioGainSlider.action = @selector(audioGainChanged:);
+      [_contentView addSubview: _audioGainSlider];
+
+      _audioGainField = [self makeValueFieldRightOf: _audioGainSlider atY: y width: kFieldWidth];
+      [_contentView addSubview: _audioGainField];
+      double linearGain = _currentClip.audioGain;
+      double gainDb = 20.0 * log10(MAX(0.001, linearGain));
+      [_audioGainSlider setDoubleValue: linearGain];
+      [_audioGainField setStringValue: [NSString stringWithFormat: @"%.1f dB", gainDb]];
+      [_audioGainSlider release];
+      [_audioGainField release];
+    }
+
   y -= kRowHeight + 4;
   _speedSlider = [self makeSliderAtY: y getter: @selector(speed) setter: @selector(setSpeed:)];
   _speedSlider.minValue = 0.1;
@@ -347,6 +379,38 @@ static const CGFloat kGroupSpacing = 12.0;
   [_opacityKeyframeButton setAction: @selector(keyframeButtonClicked:)];
   [_contentView addSubview: _opacityKeyframeButton];
   [_opacityKeyframeButton release];
+
+  y -= kRowHeight + 4;
+  NSTextField *opacityFadeInLabel = [self makeLabeledField: @"Fade In:" frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
+  [_contentView addSubview: opacityFadeInLabel];
+  _opacityFadeInSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+  _opacityFadeInSlider.minValue = 0.0;
+  _opacityFadeInSlider.maxValue = 5.0;
+  _opacityFadeInSlider.continuous = YES;
+  _opacityFadeInSlider.target = self;
+  _opacityFadeInSlider.action = @selector(sliderChanged:);
+  [_contentView addSubview: _opacityFadeInSlider];
+  _opacityFadeInField = [self makeValueFieldRightOf: _opacityFadeInSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _opacityFadeInField];
+  [_opacityFadeInSlider setDoubleValue: _currentClip.opacityFadeInDuration];
+  [_opacityFadeInField setStringValue: [NSString stringWithFormat: @"%.1f", _currentClip.opacityFadeInDuration]];
+  [_opacityFadeInSlider release];
+
+  y -= kRowHeight + 4;
+  NSTextField *opacityFadeOutLabel = [self makeLabeledField: @"Fade Out:" frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
+  [_contentView addSubview: opacityFadeOutLabel];
+  _opacityFadeOutSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+  _opacityFadeOutSlider.minValue = 0.0;
+  _opacityFadeOutSlider.maxValue = 5.0;
+  _opacityFadeOutSlider.continuous = YES;
+  _opacityFadeOutSlider.target = self;
+  _opacityFadeOutSlider.action = @selector(sliderChanged:);
+  [_contentView addSubview: _opacityFadeOutSlider];
+  _opacityFadeOutField = [self makeValueFieldRightOf: _opacityFadeOutSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _opacityFadeOutField];
+  [_opacityFadeOutSlider setDoubleValue: _currentClip.opacityFadeOutDuration];
+  [_opacityFadeOutField setStringValue: [NSString stringWithFormat: @"%.1f", _currentClip.opacityFadeOutDuration]];
+  [_opacityFadeOutSlider release];
 
   y -= kRowHeight + 4;
   _fadeInSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
@@ -932,6 +996,20 @@ static const CGFloat kGroupSpacing = 12.0;
       [(VEMLTEngine *)_document.engine
           updateFadeOut: value onClipWithID: _currentClip.uniqueID];
     }
+  else if (sl == _opacityFadeInSlider)
+    {
+      _currentClip.opacityFadeInDuration = value;
+      [_opacityFadeInField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
+      [(VEMLTEngine *)_document.engine
+          updateOpacityFadeIn: value onClipWithID: _currentClip.uniqueID];
+    }
+  else if (sl == _opacityFadeOutSlider)
+    {
+      _currentClip.opacityFadeOutDuration = value;
+      [_opacityFadeOutField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
+      [(VEMLTEngine *)_document.engine
+          updateOpacityFadeOut: value onClipWithID: _currentClip.uniqueID];
+    }
   else if (sl == _positionXSlider)
     {
       [_currentClip.positionXKeyframes setValue: value atTime: 0];
@@ -1138,6 +1216,22 @@ static const CGFloat kGroupSpacing = 12.0;
   BOOL enabled = (_stabilizationCheckbox.state == NSOnState);
   _currentClip.stabilizationEnabled = enabled;
 
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)audioGainChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+
+  double gain = [_audioGainSlider doubleValue];
+  _currentClip.audioGain = gain;
+
+  double gainDb = 20.0 * log10(MAX(0.001, gain));
+  [_audioGainField setStringValue: [NSString stringWithFormat: @"%.1f dB", gainDb]];
+
+  [(VEMLTEngine *)_document.engine
+      updateAudioGain: gain onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 

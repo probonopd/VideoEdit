@@ -36,6 +36,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   NSMutableDictionary<NSString *, VEKeyframeAnimation *> *_keyframeAnimations;
   BOOL _stabilizationEnabled;
   VEBlendMode _blendMode;
+  double _audioGain;
 }
 
 @synthesize volumeKeyframes = _volumeKeyframes;
@@ -73,6 +74,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _speedKeyframes = [NSMutableArray new];
       _stabilizationEnabled = NO;
       _blendMode = VEBlendModeNormal;
+      _audioGain = 1.0;
+      _opacityFadeInDuration = 0.0;
+      _opacityFadeOutDuration = 0.0;
     }
   return self;
 }
@@ -258,6 +262,14 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_stabilizationEnabled)
     d[@"stabilization-enabled"] = @(_stabilizationEnabled);
 
+  if (_audioGain != 1.0)
+    d[@"audio-gain"] = @(_audioGain);
+
+  if (_opacityFadeInDuration > 0.0)
+    d[@"opacity-fade-in-duration"] = @(_opacityFadeInDuration);
+  if (_opacityFadeOutDuration > 0.0)
+    d[@"opacity-fade-out-duration"] = @(_opacityFadeOutDuration);
+
   return d;
 }
 
@@ -359,6 +371,12 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   c->_stabilizationEnabled = [dict[@"stabilization-enabled"] boolValue];
 
+  double audioGain = [dict[@"audio-gain"] doubleValue];
+  c->_audioGain = audioGain > 0.0 ? audioGain : 1.0;
+
+  c->_opacityFadeInDuration = [dict[@"opacity-fade-in-duration"] doubleValue];
+  c->_opacityFadeOutDuration = [dict[@"opacity-fade-out-duration"] doubleValue];
+
   return c;
 }
 
@@ -383,6 +401,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_rotationDegrees = _rotationDegrees;
   copy->_stabilizationEnabled = _stabilizationEnabled;
   copy->_blendMode = _blendMode;
+  copy->_audioGain = _audioGain;
+  copy->_opacityFadeInDuration = _opacityFadeInDuration;
+  copy->_opacityFadeOutDuration = _opacityFadeOutDuration;
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
@@ -431,6 +452,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _rotationDegrees = tmp->_rotationDegrees;
   _stabilizationEnabled = tmp->_stabilizationEnabled;
   _blendMode = tmp->_blendMode;
+  _audioGain = tmp->_audioGain;
+  _opacityFadeInDuration = tmp->_opacityFadeInDuration;
+  _opacityFadeOutDuration = tmp->_opacityFadeOutDuration;
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];

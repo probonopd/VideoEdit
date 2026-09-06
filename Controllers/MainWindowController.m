@@ -44,6 +44,7 @@
 @property (nonatomic, assign) BOOL inspectorVisible;
 @property (nonatomic, retain) NSPopover *searchPopover;
 @property (nonatomic, retain) NSSearchField *searchField;
+@property (nonatomic, retain) NSSlider *zoomSlider;
 @property (nonatomic, assign) double currentGridInterval;
 
 - (void)importMedia:(id)sender;
@@ -51,6 +52,7 @@
 - (void)addTransition:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
+- (void)zoomSliderChanged:(id)sender;
 - (void)toggleSnapping:(id)sender;
 - (void)toggleInspector:(id)sender;
 - (void)setGridInterval:(id)sender;
@@ -91,6 +93,7 @@
   [_inspectorPanel release];
   [_searchPopover release];
   [_searchField release];
+  [_zoomSlider release];
   [super dealloc];
 }
 
@@ -429,6 +432,7 @@
     {
       CGFloat current = _timelineLayout.pixelsPerSecond;
       _timelineLayout.pixelsPerSecond = current * 1.25;
+      _zoomSlider.doubleValue = _timelineLayout.pixelsPerSecond;
       [_timelineView reloadData];
     }
 }
@@ -440,6 +444,18 @@
     {
       CGFloat current = _timelineLayout.pixelsPerSecond;
       _timelineLayout.pixelsPerSecond = current / 1.25;
+      _zoomSlider.doubleValue = _timelineLayout.pixelsPerSecond;
+      [_timelineView reloadData];
+    }
+}
+
+- (void)zoomSliderChanged:(id)sender
+{
+  NSSlider *slider = sender;
+  if (_timelineLayout != nil && slider != nil)
+    {
+      double zoomLevel = slider.doubleValue;
+      _timelineLayout.zoomLevel = zoomLevel;
       [_timelineView reloadData];
     }
 }
@@ -448,12 +464,14 @@
 {
   (void)sender;
   [_timelineView zoomToFitAll];
+  _zoomSlider.doubleValue = _timelineLayout.pixelsPerSecond;
 }
 
 - (void)zoomToSelection:(id)sender
 {
   (void)sender;
   [_timelineView zoomToSelection];
+  _zoomSlider.doubleValue = _timelineLayout.pixelsPerSecond;
 }
 
 - (void)toggleSnapping:(id)sender
@@ -589,7 +607,7 @@
   return @[
     @"Import", @"Title", @"Transition", @"AddTrack",
     NSToolbarSeparatorItemIdentifier,
-    @"ZoomIn", @"ZoomOut", @"Snap",
+    @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
     @"Inspector"
   ];
@@ -600,7 +618,7 @@
   (void)toolbar;
   return @[
     @"Import", @"Title", @"Transition", @"AddTrack",
-    @"ZoomIn", @"ZoomOut", @"Snap", @"Inspector",
+    @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
   ];
@@ -661,6 +679,22 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(zoomOut:);
       item.paletteLabel = @"Zoom Out";
       item.toolTip = @"Zoom out of the timeline";
+    }
+  else if ([itemIdentifier isEqualToString: @"ZoomSlider"])
+    {
+      item.paletteLabel = @"Zoom";
+      item.toolTip = @"Drag to zoom the timeline";
+
+      NSSlider *slider = [[NSSlider alloc] initWithFrame: NSMakeRect(0, 0, 120, 22)];
+      slider.minValue = 10.0;
+      slider.maxValue = 1000.0;
+      slider.doubleValue = _timelineLayout.pixelsPerSecond;
+      slider.target = self;
+      slider.action = @selector(zoomSliderChanged:);
+      slider.continuous = YES;
+      _zoomSlider = slider;
+      item.view = slider;
+      [slider release];
     }
   else if ([itemIdentifier isEqualToString: @"Snap"])
     {

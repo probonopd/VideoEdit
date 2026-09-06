@@ -35,6 +35,7 @@ extern NSString * const VEExportWatermarkTextKey;     /* NSString */
 extern NSString * const VEExportWatermarkImagePathKey; /* NSString */
 extern NSString * const VEExportWatermarkPositionKey; /* NSNumber, VEExportWatermarkPosition */
 extern NSString * const VEExportWatermarkOpacityKey;  /* NSNumber double 0.0-1.0 */
+extern NSString * const VEExportAudioOnlyKey;         /* NSNumber BOOL */
 
 typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
 {

@@ -64,6 +64,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 @property (nonatomic, assign) double fadeInSeconds;
 @property (nonatomic, assign) double fadeOutSeconds;
 
+/* Opacity fade in/out: animates opacity at clip boundaries. */
+@property (nonatomic, assign) double opacityFadeInDuration;
+@property (nonatomic, assign) double opacityFadeOutDuration;
+
 /* Flip and rotation transforms (Phase 33). Applied in addition to
  * any keyframe-based motion (positionX/Y, scale, rotation). */
 @property (nonatomic, assign) BOOL flipHorizontal;
@@ -106,6 +110,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 
 /* Blend mode for overlay clip compositing (Phase 37). Enum defined above. */
 @property (nonatomic, assign) VEBlendMode blendMode;
+
+/* Audio gain multiplier (0.0-4.0, default 1.0). Boosts or reduces audio
+ * level beyond normal. Applied before volume in the MLT filter chain. */
+@property (nonatomic, assign) double audioGain;
 
 /* UI-facing keyframe animations keyed by property name ("volume", "opacity",
  * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation

@@ -45,6 +45,8 @@
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID;
 - (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID;
 - (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID;
+- (void)updateOpacityFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID;
+- (void)updateOpacityFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID;
 - (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset onClipWithID:(NSString *)clipID;
 - (void)updateDuckingOnClipWithID:(NSString *)clipID;
 - (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
@@ -52,5 +54,6 @@
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID;
 - (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID;
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID;
+- (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID;
 
 @end

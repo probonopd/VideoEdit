@@ -15,8 +15,8 @@ static const CGFloat kTrackGap = 3.0;
 static const CGFloat kTrimHandleWidth = 6.0;
 static const CGFloat kSnapScreenTolerance = 7.0;
 static const double kContentMarginSeconds = 30.0;
-static const double kMinPixelsPerSecond = 4.0;
-static const double kMaxPixelsPerSecond = 600.0;
+static const double kMinPixelsPerSecond = 10.0;
+static const double kMaxPixelsPerSecond = 1000.0;
 
 /* Standard tick steps in seconds; the ruler picks the smallest one whose
  * pixel distance stays above the label threshold. */
@@ -38,6 +38,16 @@ static const NSInteger kTickStepCount =
       _gridInterval = 0.0;
     }
   return self;
+}
+
+- (double)zoomLevel
+{
+  return _pixelsPerSecond;
+}
+
+- (void)setZoomLevel:(double)level
+{
+  _pixelsPerSecond = MAX(kMinPixelsPerSecond, MIN(kMaxPixelsPerSecond, level));
 }
 
 + (NSArray<NSNumber *> *)trackKindsTopToBottom

@@ -36,6 +36,13 @@
   NSTextField *_fadeInField;
   NSSlider *_fadeOutSlider;
   NSTextField *_fadeOutField;
+  NSSlider *_opacityFadeInSlider;
+  NSTextField *_opacityFadeInField;
+  NSSlider *_opacityFadeOutSlider;
+  NSTextField *_opacityFadeOutField;
+
+  NSSlider *_audioGainSlider;
+  NSTextField *_audioGainField;
 
   NSSlider *_brightnessSlider;
   NSSlider *_contrastSlider;

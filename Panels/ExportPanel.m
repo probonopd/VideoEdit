@@ -65,6 +65,7 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSSlider *watermarkOpacitySlider;
 @property (nonatomic, retain) NSTextField *watermarkOpacityLabel;
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
+@property (nonatomic, retain) NSButton *audioOnlyCheckbox;
 
 @end
 
@@ -128,6 +129,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_watermarkOpacitySlider release];
   [_watermarkOpacityLabel release];
   [_watermarkBrowseButton release];
+  [_audioOnlyCheckbox release];
   [super dealloc];
 }
 
@@ -339,6 +341,9 @@ static NSString * const kFormatMKVI = @"mkv";
 
   if (gpuType != VEExportGpuTypeNone)
     settings[VEExportGpuTypeKey] = @(gpuType);
+
+  if (_audioOnlyCheckbox.state == NSOnState)
+    settings[VEExportAudioOnlyKey] = @YES;
 
   if (_watermarkCheckbox.state == NSOnState)
     {
@@ -797,6 +802,16 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= rowH + 10;
 
+  _audioOnlyCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
+  [_audioOnlyCheckbox setButtonType: NSSwitchButton];
+  [_audioOnlyCheckbox setTitle: @"Audio Only"];
+  [_audioOnlyCheckbox setState: NSOffState];
+  [_audioOnlyCheckbox setTarget: self];
+  [_audioOnlyCheckbox setAction: @selector(audioOnlyToggled:)];
+  [content addSubview: _audioOnlyCheckbox];
+
+  y -= rowH + 10;
+
   _watermarkCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
   [_watermarkCheckbox setButtonType: NSSwitchButton];
   [_watermarkCheckbox setTitle: @"Watermark"];
@@ -1092,6 +1107,15 @@ static NSString * const kFormatMKVI = @"mkv";
   frame.size.height += delta;
   frame.origin.y -= delta;
   [_exportWindow setFrame: frame display: YES animate: YES];
+}
+
+- (void)audioOnlyToggled:(id)sender
+{
+  NSButton *checkbox = sender;
+  BOOL audioOnly = (checkbox.state == NSOnState);
+  [_widthField setEnabled: !audioOnly];
+  [_heightField setEnabled: !audioOnly];
+  [_fpsField setEnabled: !audioOnly];
 }
 
 - (void)watermarkToggled:(id)sender

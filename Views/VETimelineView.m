@@ -28,8 +28,8 @@ typedef NS_ENUM(NSInteger, VEDragMode)
 };
 
 static const double kDragThresholdPixels = 3.0;
-static const double kMinPixelsPerSecond = 4.0;
-static const double kMaxPixelsPerSecond = 600.0;
+static const double kMinPixelsPerSecond = 10.0;
+static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
 static const CGFloat kTrackHeaderWidth = 60.0;
 static const CGFloat kMuteSoloButtonSize = 18.0;

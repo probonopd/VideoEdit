@@ -151,6 +151,9 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Mapping from clipID to affine transform filter for flip/rotation (SPEC 33). */
   NSMutableDictionary<NSString *, NSValue *> *_transformFilterByClipID;
+
+  /* Mapping from clipID to gain filter for audio boost (SPEC 40). */
+  NSMutableDictionary<NSString *, NSValue *> *_gainFilterByClipID;
 }
 
 - (instancetype)init
@@ -174,6 +177,7 @@ static NSColor *VEColorFromHex(NSString *hex)
       _duckingFilterByClipID = [[NSMutableDictionary alloc] init];
       _audioEffectFiltersByClipID = [[NSMutableDictionary alloc] init];
       _transformFilterByClipID = [[NSMutableDictionary alloc] init];
+      _gainFilterByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -247,6 +251,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_duckingFilterByClipID removeAllObjects];
   [_audioEffectFiltersByClipID removeAllObjects];
   [_transformFilterByClipID removeAllObjects];
+  [_gainFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -787,6 +792,22 @@ static NSColor *VEColorFromHex(NSString *hex)
     clip.isTitleClip ? nil : [project assetWithID: clip.assetID];
   BOOL audioRelevant =
     (asset && asset.hasAudio) || !clip.volumeKeyframes.isEmpty;
+
+  /* --- audio gain (SPEC 40): boost/reduce before volume --- */
+  if (audioRelevant && clip.audioGain != 1.0)
+    {
+      mlt_filter gain = mlt_factory_filter(_profile, "volume", NULL);
+      if (gain)
+        {
+          mlt_properties gp = mlt_filter_properties(gain);
+          mlt_properties_set(gp, "gain", [VENum(clip.audioGain) UTF8String]);
+          mlt_service_attach((mlt_service) producer, gain);
+          [_filters addObject: [NSValue valueWithPointer: gain]];
+          _gainFilterByClipID[clip.uniqueID] =
+            [NSValue valueWithPointer: gain];
+        }
+    }
+
   if (audioRelevant)
     {
       double baseVolume = clip.muted ? 0.0 : clip.volume;
@@ -821,11 +842,15 @@ static NSColor *VEColorFromHex(NSString *hex)
                toProducer: producer];
     }
 
-  /* --- clip opacity: avfilter.alpha for constant, brightness for keyframes --- */
-  if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty)
+  /* --- clip opacity: avfilter.alpha for constant without fades,
+   * brightness with animation string for keyframes or opacity fades --- */
+  BOOL needsOpacityFades = (clip.opacityFadeInDuration > 0.0 || clip.opacityFadeOutDuration > 0.0);
+  if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty || needsOpacityFades)
     {
       mlt_filter opacityFilter = NULL;
-      if (clip.opacityKeyframes.isEmpty)
+      BOOL useBrightness = (!clip.opacityKeyframes.isEmpty || needsOpacityFades);
+
+      if (!useBrightness)
         {
           opacityFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
           if (opacityFilter)
@@ -841,12 +866,54 @@ static NSColor *VEColorFromHex(NSString *hex)
             {
               mlt_properties bp = mlt_filter_properties(opacityFilter);
               mlt_properties_set(bp, "level", "1");
-              mlt_properties_set(bp, "alpha",
-                  [[self animationStringForKeyframes: clip.opacityKeyframes
-                                        defaultValue: clip.opacity
-                                         clipSeconds: clip.timelineDuration
-                                        offsetFrames: inFrame]
-                    UTF8String]);
+
+              double clipDuration = clip.timelineDuration;
+              int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
+              int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
+              int totalFrames = lengthFrames;
+
+              NSMutableString *animStr = [NSMutableString string];
+
+              if (!clip.opacityKeyframes.isEmpty)
+                {
+                  NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
+                                                          defaultValue: clip.opacity
+                                                           clipSeconds: clipDuration
+                                                          offsetFrames: inFrame];
+
+                  if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+                    {
+                      [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
+                    }
+                  [animStr appendString: kfAnim];
+                  if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+                    {
+                      int fadeOutStart = totalFrames - fadeOutFrames;
+                      [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
+                    }
+                }
+              else
+                {
+                  if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+                    {
+                      [animStr appendFormat: @"0=0;%@=%@",
+                       VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
+                    }
+                  else
+                    {
+                      [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
+                    }
+
+                  if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+                    {
+                      int fadeOutStart = totalFrames - fadeOutFrames;
+                      [animStr appendFormat: @";%@=%@;%@=0",
+                       VENum((double)fadeOutStart), VENum(clip.opacity),
+                       VENum((double)(totalFrames - 1))];
+                    }
+                }
+
+              mlt_properties_set(bp, "alpha", [animStr UTF8String]);
             }
         }
       if (opacityFilter)
@@ -2082,7 +2149,10 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Create new filter. */
   mlt_filter newFilter = NULL;
-  if (clip.opacityKeyframes.isEmpty)
+  BOOL needsOpacityFades = (clip.opacityFadeInDuration > 0.0 || clip.opacityFadeOutDuration > 0.0);
+  BOOL useBrightness = (!clip.opacityKeyframes.isEmpty || needsOpacityFades);
+
+  if (!useBrightness)
     {
       newFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
       if (newFilter)
@@ -2098,14 +2168,55 @@ static NSColor *VEColorFromHex(NSString *hex)
         {
           mlt_properties bp = mlt_filter_properties(newFilter);
           mlt_properties_set(bp, "level", "1");
-          /* Rebuild animation string from current keyframes. */
+
           int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
-          mlt_properties_set(bp, "alpha",
-              [[self animationStringForKeyframes: clip.opacityKeyframes
-                                    defaultValue: clip.opacity
-                                     clipSeconds: clip.timelineDuration
-                                    offsetFrames: inFrame]
-                UTF8String]);
+          int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+          double clipDuration = clip.timelineDuration;
+          int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
+          int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
+
+          NSMutableString *animStr = [NSMutableString string];
+
+          if (!clip.opacityKeyframes.isEmpty)
+            {
+              NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
+                                                      defaultValue: clip.opacity
+                                                       clipSeconds: clipDuration
+                                                      offsetFrames: inFrame];
+
+              if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+                {
+                  [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
+                }
+              [animStr appendString: kfAnim];
+              if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+                {
+                  int fadeOutStart = lengthFrames - fadeOutFrames;
+                  [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
+                }
+            }
+          else
+            {
+              if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+                {
+                  [animStr appendFormat: @"0=0;%@=%@",
+                   VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
+                }
+              else
+                {
+                  [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
+                }
+
+              if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+                {
+                  int fadeOutStart = lengthFrames - fadeOutFrames;
+                  [animStr appendFormat: @";%@=%@;%@=0",
+                   VENum((double)fadeOutStart), VENum(clip.opacity),
+                   VENum((double)(lengthFrames - 1))];
+                }
+            }
+
+          mlt_properties_set(bp, "alpha", [animStr UTF8String]);
         }
     }
 
@@ -2331,6 +2442,26 @@ static NSColor *VEColorFromHex(NSString *hex)
     }
 }
 
+- (void)updateOpacityFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.opacityFadeInDuration = fadeIn;
+  [self rebuildOpacityFilterForClip: clip];
+}
+
+- (void)updateOpacityFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.opacityFadeOutDuration = fadeOut;
+  [self rebuildOpacityFilterForClip: clip];
+}
+
 - (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset
                    onClipWithID:(NSString *)clipID
 {
@@ -2518,6 +2649,19 @@ static NSColor *VEColorFromHex(NSString *hex)
     return;
 
   clip.blendMode = blendMode;
+}
+
+- (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _gainFilterByClipID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_filter gainFilter;
+  [boxed getValue: &gainFilter];
+  if (gainFilter == NULL)
+    return;
+  mlt_properties gp = mlt_filter_properties(gainFilter);
+  mlt_properties_set(gp, "gain", [VENum(gain) UTF8String]);
 }
 
 @end

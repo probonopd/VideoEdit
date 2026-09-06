@@ -28,6 +28,7 @@ NSString * const VEExportWatermarkTextKey = @"watermarkText";
 NSString * const VEExportWatermarkImagePathKey = @"watermarkImagePath";
 NSString * const VEExportWatermarkPositionKey = @"watermarkPosition";
 NSString * const VEExportWatermarkOpacityKey = @"watermarkOpacity";
+NSString * const VEExportAudioOnlyKey = @"audioOnly";
 
 typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
 {
@@ -422,6 +423,13 @@ static NSString *VEPercentageInLine(NSString *line)
 
   if (gpuType == VEExportGpuTypeNVENC)
     emit(@"preset", @"p4");
+
+  NSNumber *audioOnlyNum = _settings[VEExportAudioOnlyKey];
+  if (audioOnlyNum && [audioOnlyNum boolValue])
+    {
+      emit(@"vcodec", @"none");
+      emit(@"vn", @"1");
+    }
 
   return args;
 }

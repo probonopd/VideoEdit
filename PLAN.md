@@ -189,6 +189,8 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Cmd+0 calls zoomToFitAll (via timelineViewDidRequestZoomToFit: delegate callback)
 - [x] MainWindowController: connected View menu "Zoom to Fit All" and "Zoom to Selection"
 - [x] "Zoom to Selection" menu item validates to only enable when clips are selected
+- [x] VETimelineLayout: added zoomLevel property (pixels per second, range 10-1000)
+- [x] MainWindowController: zoom slider in toolbar between zoom buttons and snap toggle
 
 ### Phase 19 - Project Templates [done]
 - [x] VEProjectTemplate model: name, description, thumbnail path, default settings (resolution, fps), default track structure
@@ -405,6 +407,27 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VEMLTEngine: when creating qtblend composite for overlay track, applies blend mode from first clip on track
 - [x] VEMLTEngine: updateBlendMode: method updates clip's blend mode
 - [x] InspectorController: shows Blend Mode popup in Positioning section for overlay clips
+
+### Phase 40 - Audio-Only Export [done]
+- [x] VEExportTask: added VEExportAudioOnlyKey export setting
+- [x] VEExportTask: consumerArguments adds vcodec=none and vn=1 when audioOnly is YES
+- [x] ExportPanel: "Audio Only" checkbox, disables resolution/fps fields when checked
+- [x] ExportPanel: passes audioOnly setting to export settings dictionary
+
+### Phase 41 - Audio Gain/Level Controls [done]
+- [x] VEClip: added audioGain double property (0.0-4.0, default 1.0) with serialization, copy, and restore support
+- [x] VEMLTEngine: applies gain using volume filter with gain property before the volume filter
+- [x] VEMLTEngine: added _gainFilterByClipID dictionary to track gain filters
+- [x] VEMLTEngine: added updateAudioGain: method for real-time gain updates
+- [x] InspectorController: shows audio gain slider (0-12dB boost, 0.0-4.0 linear) for non-title clips
+
+### Phase 42 - Clip Opacity Fade In/Out [done]
+- [x] VEClip: added opacityFadeInDuration and opacityFadeOutDuration double properties with serialization, copy, and restore support
+- [x] VEMLTEngine: when building opacity filter, uses brightness filter with animated alpha for opacity fades
+- [x] VEMLTEngine: opacity fade combines with existing opacity keyframes when present
+- [x] VEMLTEngine: added updateOpacityFadeIn: and updateOpacityFadeOut: methods for real-time updates
+- [x] VEMLTEngine: rebuildOpacityFilterForClip: updated to handle opacity fades
+- [x] InspectorController: shows Opacity Fade In/Out sliders (0-5 seconds) after opacity slider
 
 ## Known issues / next steps
 
