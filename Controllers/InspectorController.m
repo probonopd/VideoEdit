@@ -21,6 +21,7 @@
 #import "ViewerController.h"
 #import "VEAutoMotionPreset.h"
 #import "VEKeyframeAnimation.h"
+#import "VEThumbnailCache.h"
 
 static const CGFloat kInspectorWidth = 260.0;
 static const CGFloat kRowHeight = 22.0;
@@ -924,6 +925,33 @@ static const CGFloat kGroupSpacing = 12.0;
   [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs",
                                          _document.project.settings.defaultImageDuration]];
   [_contentView addSubview: _imageDurationField];
+
+  y -= kGroupSpacing;
+  y = [self addGroupHeader: @"Cache" atY: y];
+  y -= kRowHeight + 4;
+
+  NSString *cacheSizeStr = [NSByteCountFormatter stringFromByteCount: [VEThumbnailCache sharedCache].cacheSize countStyle: NSByteCountFormatterCountStyleFile];
+  NSRect cacheSizeRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSTextField *cacheSizeLabel = [[NSTextField alloc] initWithFrame: cacheSizeRect];
+  [cacheSizeLabel setStringValue: [NSString stringWithFormat: @"Thumbnail cache: %@", cacheSizeStr]];
+  [cacheSizeLabel setEditable: NO];
+  [cacheSizeLabel setBordered: NO];
+  [cacheSizeLabel setFont: [NSFont systemFontOfSize: 11]];
+  [cacheSizeLabel setTextColor: [NSColor secondaryLabelColor]];
+  [_contentView addSubview: cacheSizeLabel];
+  [cacheSizeLabel release];
+
+  y -= kRowHeight + 4;
+
+  NSRect clearButtonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSButton *clearCacheButton = [[NSButton alloc] initWithFrame: clearButtonRect];
+  [clearCacheButton setTitle: @"Clear Thumbnail Cache"];
+  [clearCacheButton setButtonType: NSMomentaryPushButton];
+  [clearCacheButton setTarget: self];
+  [clearCacheButton setAction: @selector(clearThumbnailCache:)];
+  [clearCacheButton setFont: [NSFont systemFontOfSize: 11]];
+  [_contentView addSubview: clearCacheButton];
+  [clearCacheButton release];
 }
 
 - (void)defaultImageDurationChanged:(id)sender
@@ -934,6 +962,13 @@ static const CGFloat kGroupSpacing = 12.0;
   double value = [sl doubleValue];
   _document.project.settings.defaultImageDuration = value;
   [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+}
+
+- (void)clearThumbnailCache:(id)sender
+{
+  (void)sender;
+  [[VEThumbnailCache sharedCache] clearCache];
+  [self rebuildContent];
 }
 
 @end

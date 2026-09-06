@@ -7,6 +7,7 @@
 #import "VEThumbnailer.h"
 #import "VEWaveformStore.h"
 #import "VEProbeWorker.h"
+#import "VEThumbnailCache.h"
 
 @implementation VEThumbnailer
 
@@ -25,8 +26,18 @@
       return NO;
     }
 
-  NSString *cacheDir = [VEWaveformStore cacheDirectoryForKind:
-                                        @"Thumbnails"];
+  NSString *cacheDir = [VEThumbnailCache cacheDirectory];
+  if (!cacheDir)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEImportErrorDomain
+                                     code: VEImportErrorAnalysisFailed
+                                 userInfo: @{
+           NSLocalizedDescriptionKey:
+             @"A thumbnail cache directory could not be located."
+           }];
+      return NO;
+    }
   NSString *targetPath = [[cacheDir stringByAppendingPathComponent:
                                          asset.uniqueID]
             stringByAppendingPathExtension: @"png"];

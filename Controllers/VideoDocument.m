@@ -87,6 +87,7 @@ static NSString *recoveryExtension = @".veproject.recovery";
 
   _viewerController = _mainWindowController.viewerController;
   [_viewerController setEngine: (id<VEMediaEngine>)_engine];
+  [_viewerController setDelegate: _timelineController];
 
   [_mainWindowController setInspectorController: _inspectorController];
   [_mainWindowController setMediaLibraryController: _mediaLibraryController];

@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import "VEMediaAsset.h"
 #import "VEProjectSettings.h"
+#import "VEProjectMetadata.h"
 #import "VETimeline.h"
 
 extern NSInteger const kVEProjectVersion;
@@ -28,6 +29,7 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 @interface VEProject : NSObject <NSCopying>
 
 @property (nonatomic, strong) VEProjectSettings *settings;
+@property (nonatomic, strong) VEProjectMetadata *metadata;
 @property (nonatomic, readonly, strong) NSMutableArray<VEMediaAsset *> *assets;
 @property (nonatomic, strong) VETimeline *timeline;
 

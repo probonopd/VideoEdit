@@ -7,15 +7,18 @@
 #import "VEClip.h"
 #import "VEDuckingEffect.h"
 #import "VEKeyframeAnimation.h"
+#import "VETitleTemplate.h"
 
 NSString * const VETitleTextKey = @"text";
 NSString * const VETitleFontNameKey = @"fontName";
 NSString * const VETitleFontSizeKey = @"fontSize";
 NSString * const VETitleColorHexKey = @"colorHex";
 NSString * const VETitleBackgroundColorHexKey = @"backgroundColorHex";
+NSString * const VETitleBackgroundAlphaKey = @"backgroundAlpha";
 NSString * const VETitleAlignmentKey = @"alignment";
 NSString * const VETitleFadeInSecondsKey = @"fadeInSeconds";
 NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
+NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
 @implementation VEClip
 {
@@ -67,18 +70,48 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
 }
 
 + (instancetype)titleClipWithText:(NSString *)text
-                  durationSeconds:(double)durationSeconds
+                   durationSeconds:(double)durationSeconds
+{
+  return [self titleClipWithText:text durationSeconds:durationSeconds usingTemplate:nil];
+}
+
++ (instancetype)titleClipWithText:(NSString *)text
+                   durationSeconds:(double)durationSeconds
+                       usingTemplate:(VETitleTemplate *)template
 {
   VEClip *c = [[self alloc] init];
-  c.titlePayload =
-    @{ VETitleTextKey: text ?: @"",
-       VETitleFontNameKey: @"Helvetica",
-       VETitleFontSizeKey: @48,
-       VETitleColorHexKey: @"#FFFFFF",
-       VETitleBackgroundColorHexKey: @"#000000",
-       VETitleAlignmentKey: @"center",
-       VETitleFadeInSecondsKey: @0.5,
-       VETitleFadeOutSecondsKey: @0.5 };
+
+  if (template != nil)
+    {
+      c.titlePayload = @{
+        VETitleTextKey: text ?: @"",
+        VETitleFontNameKey: template.fontName ?: @"Helvetica",
+        VETitleFontSizeKey: @(template.fontSize) ?: @48,
+        VETitleColorHexKey: template.textColorHex ?: @"#FFFFFF",
+        VETitleBackgroundColorHexKey: template.backgroundColorHex ?: @"#000000",
+        VETitleBackgroundAlphaKey: @(template.backgroundAlpha) ?: @1.0,
+        VETitleAlignmentKey: template.alignment ?: @"center",
+        VETitleFadeInSecondsKey: @(template.fadeIn),
+        VETitleFadeOutSecondsKey: @(template.fadeOut),
+        VETitleAnimationDurationKey: @(template.animationDuration)
+      };
+    }
+  else
+    {
+      c.titlePayload = @{
+        VETitleTextKey: text ?: @"",
+        VETitleFontNameKey: @"Helvetica",
+        VETitleFontSizeKey: @48,
+        VETitleColorHexKey: @"#FFFFFF",
+        VETitleBackgroundColorHexKey: @"#000000",
+        VETitleBackgroundAlphaKey: @1.0,
+        VETitleAlignmentKey: @"center",
+        VETitleFadeInSecondsKey: @0.5,
+        VETitleFadeOutSecondsKey: @0.5,
+        VETitleAnimationDurationKey: @0.0
+      };
+    }
+
   c.sourceIn = 0.0;
   c.sourceOut = durationSeconds;
   return c;

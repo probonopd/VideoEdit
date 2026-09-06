@@ -10,6 +10,7 @@
 #import "VETransitionModel.h"
 #import "VEAutoMotionPreset.h"
 @class VEDuckingEffect;
+@class VETitleTemplate;
 
 /* Keys inside the titlePayload dictionary (SPEC 15). Colors are hex
  * strings so the model layer never needs AppKit color types. */
@@ -18,9 +19,11 @@ extern NSString * const VETitleFontNameKey;
 extern NSString * const VETitleFontSizeKey;
 extern NSString * const VETitleColorHexKey;
 extern NSString * const VETitleBackgroundColorHexKey;
+extern NSString * const VETitleBackgroundAlphaKey;
 extern NSString * const VETitleAlignmentKey;
 extern NSString * const VETitleFadeInSecondsKey;
 extern NSString * const VETitleFadeOutSecondsKey;
+extern NSString * const VETitleAnimationDurationKey;
 
 /* One clip on one track. assetID == nil means a title clip whose content
  * lives in titlePayload. For images/titles sourceIn/sourceOut encode the
@@ -77,7 +80,10 @@ extern NSString * const VETitleFadeOutSecondsKey;
 
 + (instancetype)clipWithAssetID:(NSString *)assetID;
 + (instancetype)titleClipWithText:(NSString *)text
-                  durationSeconds:(double)durationSeconds;
+                   durationSeconds:(double)durationSeconds;
++ (instancetype)titleClipWithText:(NSString *)text
+                   durationSeconds:(double)durationSeconds
+                       usingTemplate:(VETitleTemplate *)template;
 + (instancetype)clipWithSerializedRepresentation:(NSDictionary *)dict;
 
 /* Replaces every property of the receiver with the deserialized state so

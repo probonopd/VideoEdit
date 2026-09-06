@@ -14,6 +14,7 @@ static const double VEEps = 1e-9;
 @implementation VETimeline
 {
   NSArray<VETrack *> *_tracks;
+  NSMutableArray<VETimelineMarker *> *_markers;
 }
 
 - (instancetype)init
@@ -38,6 +39,7 @@ static const double VEEps = 1e-9;
       titles.mediaType = VETrackMediaTypeVideo;
       titles.trackIndex = 3;
       _tracks = [@[ overlay, main, music, titles ] copy];
+      _markers = [[NSMutableArray alloc] init];
     }
   return self;
 }
@@ -58,7 +60,7 @@ static const double VEEps = 1e-9;
 }
 
 - (VETrack *)addTrackOfKind:(VETrackKind)kind
-                   mediaType:(VETrackMediaType)mediaType
+                    mediaType:(VETrackMediaType)mediaType
 {
   VETrack *track = [[VETrack alloc] init];
   track.kind = kind;
@@ -191,7 +193,7 @@ static const double VEEps = 1e-9;
 }
 
 - (NSString *)splitClipWithID:(NSString *)clipID
-                       atTime:(double)time
+                        atTime:(double)time
 {
   VEClip *left = [self clipWithID: clipID];
   if (left == nil)
@@ -229,8 +231,8 @@ static const double VEEps = 1e-9;
 }
 
 - (BOOL)moveClipWithID:(NSString *)clipID
-                toTime:(double)time
-               inTrack:(VETrackKind)destKind
+                 toTime:(double)time
+                inTrack:(VETrackKind)destKind
 {
   VEClip *clip = [self clipWithID: clipID];
   if (clip == nil)
@@ -261,8 +263,8 @@ static const double VEEps = 1e-9;
 }
 
 - (void)addTransition:(VETransitionModel *)transition
-               toClip:(NSString *)clipID
-           atBoundary:(VETransitionEdge)edge
+                toClip:(NSString *)clipID
+            atBoundary:(VETransitionEdge)edge
 {
   if (transition == nil || clipID == nil)
     return;
@@ -286,7 +288,7 @@ static const double VEEps = 1e-9;
 }
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
-                           acrossTracks:(BOOL)acrossTracks
+                            acrossTracks:(BOOL)acrossTracks
 {
   NSMutableArray *out = [NSMutableArray array];
   for (VETrack *t in _tracks)
@@ -333,6 +335,57 @@ static const double VEEps = 1e-9;
   return end;
 }
 
+#pragma mark - Markers
+
+- (NSArray<VETimelineMarker *> *)markers
+{
+  return _markers;
+}
+
+- (void)addMarker:(VETimelineMarker *)marker
+{
+  if (marker == nil)
+    return;
+  [_markers addObject: marker];
+}
+
+- (void)removeMarkerAtTime:(double)time
+{
+  VETimelineMarker *found = nil;
+  for (VETimelineMarker *m in _markers)
+    {
+      if (fabs(m.time - time) < 1e-6)
+        {
+          found = m;
+          break;
+        }
+    }
+  if (found != nil)
+    [_markers removeObject: found];
+}
+
+- (VETimelineMarker *)markerAtTime:(double)time
+{
+  for (VETimelineMarker *m in _markers)
+    {
+      if (fabs(m.time - time) < 1e-6)
+        return m;
+    }
+  return nil;
+}
+
+- (VETimelineMarker *)markerWithID:(NSString *)markerID
+{
+  if (markerID == nil)
+    return nil;
+  for (VETimelineMarker *m in _markers)
+    {
+      if ([m.uniqueID isEqualToString: markerID])
+        return m;
+    }
+  return nil;
+}
+
 + (instancetype)timelineWithSerializedRepresentation:(NSDictionary *)dict
 {
   VETimeline *tl = [[self alloc] init];
@@ -350,6 +403,16 @@ static const double VEEps = 1e-9;
                 [slot addClip: c];
             }
         }
+      NSArray *markerDicts = dict[@"markers"];
+      if ([markerDicts isKindOfClass: [NSArray class]])
+        {
+          for (NSDictionary *md in markerDicts)
+            {
+              VETimelineMarker *marker = [VETimelineMarker markerWithSerializedRepresentation: md];
+              if (marker != nil)
+                [tl->_markers addObject: marker];
+            }
+        }
     }
   return tl;
 }
@@ -359,7 +422,10 @@ static const double VEEps = 1e-9;
   NSMutableArray *out = [NSMutableArray arrayWithCapacity: [_tracks count]];
   for (VETrack *t in _tracks)
     [out addObject: [t serializedRepresentation]];
-  return @{ @"tracks": out };
+  NSMutableArray *markerOut = [NSMutableArray arrayWithCapacity: [_markers count]];
+  for (VETimelineMarker *m in _markers)
+    [markerOut addObject: [m serializedRepresentation]];
+  return @{ @"tracks": out, @"markers": markerOut };
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -370,6 +436,8 @@ static const double VEEps = 1e-9;
   for (VETrack *t in _tracks)
     [copiedTracks addObject: [t copyWithZone: zone]];
   copy->_tracks = copiedTracks;
+  for (VETimelineMarker *m in _markers)
+    [copy->_markers addObject: [m copyWithZone: zone]];
   return copy;
 }
 

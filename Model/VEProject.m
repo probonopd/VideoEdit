@@ -18,6 +18,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   if (self != nil)
     {
       _settings = [[VEProjectSettings defaultSettings] copy];
+      _metadata = [[VEProjectMetadata metadata] retain];
       _assets = [NSMutableArray new];
       _timeline = [[VETimeline alloc] init];
     }
@@ -141,6 +142,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
 
   return @{ kVEProjectVersionKey: @(kVEProjectVersion),
             @"settings": [_settings serializedRepresentation],
+            @"metadata": [_metadata serializedRepresentation],
             @"assets": assetList,
             @"timeline": [_timeline serializedRepresentation] };
 }
@@ -155,6 +157,10 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   if ([settingsDict isKindOfClass: [NSDictionary class]])
     p.settings = [VEProjectSettings
                     settingsWithSerializedRepresentation: settingsDict];
+
+  id metadataDict = plist[@"metadata"];
+  if ([metadataDict isKindOfClass: [NSDictionary class]])
+    p.metadata = [VEProjectMetadata metadataWithSerializedRepresentation: metadataDict];
 
   id timelineDict = plist[@"timeline"];
   if ([timelineDict isKindOfClass: [NSDictionary class]])
@@ -224,6 +230,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
 {
   VEProject *copy = [[VEProject allocWithZone: zone] init];
   copy->_settings = [_settings copyWithZone: zone];
+  copy->_metadata = [_metadata copyWithZone: zone];
   copy->_timeline = [_timeline copyWithZone: zone];
   for (VEMediaAsset *a in _assets)
     [copy->_assets addObject: [a copyWithZone: zone]];

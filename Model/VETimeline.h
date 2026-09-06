@@ -6,6 +6,7 @@
 
 #import "VETrack.h"
 #import "VETransitionModel.h"
+#import "VETimelineMarker.h"
 
 /* Multi-track model (SPEC 11): starts with four tracks - overlay above the
  * storyline, the primary main line, background music and titles. The fixed
@@ -15,6 +16,7 @@
 
 @property (nonatomic, readonly, copy) NSArray<VETrack *> *tracks;
 @property (nonatomic, readonly, strong) VETrack *mainTrack;
+@property (nonatomic, readonly, strong) NSMutableArray<VETimelineMarker *> *markers;
 
 /* Returns the first track with the given kind, or nil. */
 - (VETrack *)trackForKind:(VETrackKind)kind;
@@ -74,6 +76,13 @@
 - (VEClip *)clipWithID:(NSString *)clipID;
 - (NSArray<VEClip *> *)allClips;
 - (double)totalDuration;
+
+/* --- markers --- */
+
+- (void)addMarker:(VETimelineMarker *)marker;
+- (void)removeMarkerAtTime:(double)time;
+- (VETimelineMarker *)markerAtTime:(double)time;
+- (VETimelineMarker *)markerWithID:(NSString *)markerID;
 
 + (instancetype)timelineWithSerializedRepresentation:(NSDictionary *)dict;
 - (NSDictionary *)serializedRepresentation;

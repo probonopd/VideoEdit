@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>templateID</key>
+    <string>centered-title</string>
+    <key>name</key>
+    <string>Centered Title</string>
+    <key>description</key>
+    <string>Large centered text</string>
+    <key>fontName</key>
+    <string>Helvetica-Bold</string>
+    <key>fontSize</key>
+    <real>64</real>
+    <key>textColorHex</key>
+    <string>#FFFFFF</string>
+    <key>backgroundColorHex</key>
+    <string>#000000</string>
+    <key>backgroundAlpha</key>
+    <real>0.8</real>
+    <key>alignment</key>
+    <string>center</string>
+    <key>hasBackground</key>
+    <true/>
+    <key>fadeIn</key>
+    <real>0.5</real>
+    <key>fadeOut</key>
+    <real>0.5</real>
+    <key>animationDuration</key>
+    <real>0.0</real>
+</dict>
+</plist>

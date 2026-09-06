@@ -1,0 +1,28 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <Foundation/Foundation.h>
+
+@interface VETitleTemplate : NSObject
+
+@property (nonatomic, copy, readonly) NSString *templateID;
+@property (nonatomic, copy, readonly) NSString *name;
+@property (nonatomic, copy, readonly) NSString *templateDescription;
+@property (nonatomic, copy, readonly) NSString *fontName;
+@property (nonatomic, assign, readonly) CGFloat fontSize;
+@property (nonatomic, copy, readonly) NSString *textColorHex;
+@property (nonatomic, copy, readonly) NSString *backgroundColorHex;
+@property (nonatomic, assign, readonly) CGFloat backgroundAlpha;
+@property (nonatomic, copy, readonly) NSString *alignment;
+@property (nonatomic, assign, readonly) BOOL hasBackground;
+@property (nonatomic, assign, readonly) double fadeIn;
+@property (nonatomic, assign, readonly) double fadeOut;
+@property (nonatomic, assign, readonly) double animationDuration;
+
++ (NSArray<VETitleTemplate *> *)allTemplates;
++ (VETitleTemplate *)templateWithID:(NSString *)templateID;
+
+@end

@@ -198,6 +198,48 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] VideoDocument: added initWithTemplate: initializer
 - [x] AppDelegate: New Project now shows template selection dialog before creating project
 
+### Phase 20 - Thumbnail Caching [done]
+- [x] VEThumbnailCache singleton in Workers/VEThumbnailCache.h/.m
+- [x] Cache directory: ~/Library/Caches/VideoEdit/Thumbnails/
+- [x] Stores PNG thumbnails named by asset uniqueID
+- [x] In-memory NSCache for fast access (200 item limit)
+- [x] LRU eviction when cache exceeds 500MB maxCacheSize
+- [x] VEThumbnailer now uses VEThumbnailCache directory
+- [x] VEMediaBrowserView uses VEThumbnailCache for thumbnail loading
+- [x] InspectorController shows cache size and "Clear Thumbnail Cache" button in project settings
+
+### Phase 21 - Project Metadata [done]
+- [x] VEProjectMetadata model: author, projectDescription, creationDate, modificationDate, tags
+- [x] VEProject: added metadata property, serialize/deserialize metadata
+- [x] InspectorController: when no clip selected, shows Project section with Author, Description, Creation Date (read-only), Tags (comma-separated)
+- [x] VideoDocument: initializes metadata on new project
+
+### Phase 22 - Timeline Markers [partial]
+- [x] VETimelineMarker model: time, label, color, uniqueID
+- [x] VETimeline: added markers NSMutableArray property, addMarker:, removeMarkerAtTime:, markerAtTime:, markerWithID:
+- [x] VETimeline: serialize/deserialize markers
+- [ ] VETimelineView: draw marker diamonds on track area, selectedMarkerID property (UI integration incomplete)
+- [ ] VETimelineView: right-click on ruler shows "Add Marker Here" menu item (UI integration incomplete)
+- [ ] VETimelineView: click on marker selects it, double-click opens rename dialog (UI integration incomplete)
+- [ ] VETimelineView: right-click on marker shows "Rename Marker" and "Delete Marker" (UI integration incomplete)
+- [ ] VETimelineView: flashMarkerWithID: briefly highlights a marker (UI integration incomplete)
+- [ ] VERulerView: draw marker diamonds on ruler (UI integration incomplete)
+- [ ] MainWindowController: Timeline menu "Add Marker" item (Cmd+M) adds marker at playhead (UI integration incomplete)
+- [ ] ViewerController: during playback, detects when playhead passes a marker and flashes it (UI integration incomplete)
+- [ ] TimelineController: implements marker delegate methods (UI integration incomplete)
+
+Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. UI integration requires further work.
+
+### Phase 23 - Title Templates [done]
+- [x] VETitleTemplate model: name, fontName, fontSize, textColorHex, backgroundColorHex, backgroundAlpha, alignment, hasBackground, fadeIn, fadeOut, animationDuration
+- [x] Five built-in title styles: "Lower Third", "Centered Title", "Credits", "Subtitle", "Opening Credits"
+- [x] Template files in Resources/TitleTemplates/ as property lists
+- [x] VETitleTemplate.allTemplates loads templates from the Resources/TitleTemplates/ directory
+- [x] TitlePanel: replaced table view with Style popup showing all available templates
+- [x] Selecting a template updates the preview with that style
+- [x] VEClip.titleClipWithText:durationSeconds:usingTemplate: factory method creates a title clip from a template
+- [x] Added VETitleBackgroundAlphaKey and VETitleAnimationDurationKey to titlePayload
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

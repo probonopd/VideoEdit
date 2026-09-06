@@ -7,6 +7,7 @@
 #import "VEMediaBrowserView.h"
 
 #import "VEMediaAsset.h"
+#import "VEThumbnailCache.h"
 
 NSString * const VEMediaBrowserAssetsPasteboardType =
   @"org.gnustep.videomedia.browser-assets";
@@ -290,14 +291,11 @@ static NSString * const kSortBySize = @"Size";
   NSImage *cached = _thumbnailCache[asset.uniqueID];
   if (cached != nil)
     return cached;
-  if (asset.thumbnailPath == nil)
-    return nil;
-  NSImage *image = [[NSImage alloc]
-    initWithContentsOfFile: asset.thumbnailPath];
+  NSImage *image = [[VEThumbnailCache sharedCache]
+                    thumbnailForAsset: asset size: NSMakeSize(320, 180)];
   if (image == nil)
     return nil;
   _thumbnailCache[asset.uniqueID] = image;
-  [image release];
   return image;
 }
 

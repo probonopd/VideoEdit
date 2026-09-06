@@ -68,6 +68,11 @@
   NSSlider *_imageDurationSlider;
   NSTextField *_imageDurationField;
 
+  NSTextField *_authorField;
+  NSTextField *_descriptionField;
+  NSTextField *_creationDateField;
+  NSTextField *_tagsField;
+
   id _volumeAnimation;
   id _opacityAnimation;
 

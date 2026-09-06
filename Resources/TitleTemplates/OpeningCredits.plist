@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>templateID</key>
+    <string>opening-credits</string>
+    <key>name</key>
+    <string>Opening Credits</string>
+    <key>description</key>
+    <string>Scroll up animation</string>
+    <key>fontName</key>
+    <string>Helvetica-Bold</string>
+    <key>fontSize</key>
+    <real>48</real>
+    <key>textColorHex</key>
+    <string>#FFFFFF</string>
+    <key>backgroundColorHex</key>
+    <string>#000000</string>
+    <key>backgroundAlpha</key>
+    <real>1.0</real>
+    <key>alignment</key>
+    <string>center</string>
+    <key>hasBackground</key>
+    <true/>
+    <key>fadeIn</key>
+    <real>1.0</real>
+    <key>fadeOut</key>
+    <real>1.0</real>
+    <key>animationDuration</key>
+    <real>5.0</real>
+</dict>
+</plist>

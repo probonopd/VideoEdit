@@ -9,26 +9,11 @@
 #import "VEClip.h"
 #import "VEViewerFrameView.h"
 #import "VEAutoMotionPreset.h"
-
-@interface TitleTemplate : NSObject
-@property (nonatomic, copy) NSString *name;
-@property (nonatomic, copy) NSString *fontName;
-@property (nonatomic, assign) CGFloat fontSize;
-@property (nonatomic, copy) NSString *textColorHex;
-@property (nonatomic, copy) NSString *bgColorHex;
-@property (nonatomic, copy) NSString *alignment;
-@property (nonatomic, assign) BOOL hasBackground;
-@property (nonatomic, assign) double fadeIn;
-@property (nonatomic, assign) double fadeOut;
-@end
-
-@implementation TitleTemplate
-@end
+#import "VETitleTemplate.h"
 
 @interface TitlePanel () <NSWindowDelegate>
 
 @property (nonatomic, retain) NSWindow *panel;
-@property (nonatomic, retain) NSTableView *templateTable;
 @property (nonatomic, retain) NSTextField *textField;
 @property (nonatomic, retain) NSButton *fontButton;
 @property (nonatomic, retain) NSColorWell *textColorWell;
@@ -46,9 +31,12 @@
 @property (nonatomic, retain) NSFont *selectedFont;
 @property (nonatomic, retain) NSColor *selectedTextColor;
 @property (nonatomic, retain) NSColor *selectedBgColor;
-@property (nonatomic, retain) NSArray<TitleTemplate *> *templates;
+@property (nonatomic, retain) NSArray<VETitleTemplate *> *templates;
+@property (nonatomic, retain) NSPopUpButton *stylePopup;
 @property (nonatomic, retain) NSPopUpButton *motionPopup;
 @property (nonatomic, assign) VEAutoMotionPreset selectedMotionPreset;
+@property (nonatomic, assign) CGFloat selectedBgAlpha;
+@property (nonatomic, assign) double selectedAnimationDuration;
 
 @end
 
@@ -67,10 +55,12 @@
   self = [super init];
   if (self != nil)
     {
-      [self buildTemplates];
+      _templates = [[VETitleTemplate allTemplates] retain];
       _selectedFont = [[NSFont systemFontOfSize: 48] retain];
       _selectedTextColor = [[NSColor whiteColor] retain];
       _selectedBgColor = [[NSColor blackColor] retain];
+      _selectedBgAlpha = 1.0;
+      _selectedAnimationDuration = 0.0;
     }
   return self;
 }
@@ -78,7 +68,6 @@
 - (void)dealloc
 {
   [_panel release];
-  [_templateTable release];
   [_textField release];
   [_fontButton release];
   [_textColorWell release];
@@ -96,72 +85,8 @@
   [_selectedTextColor release];
   [_selectedBgColor release];
   [_templates release];
+  [_stylePopup release];
   [super dealloc];
-}
-
-- (void)buildTemplates
-{
-  TitleTemplate *centered = [[TitleTemplate alloc] init];
-  centered.name = @"Centered";
-  centered.fontName = @"Helvetica";
-  centered.fontSize = 48;
-  centered.textColorHex = @"#FFFFFF";
-  centered.bgColorHex = @"#000000";
-  centered.alignment = @"center";
-  centered.hasBackground = YES;
-  centered.fadeIn = 0.5;
-  centered.fadeOut = 0.5;
-
-  TitleTemplate *lowerThird = [[TitleTemplate alloc] init];
-  lowerThird.name = @"Lower Third";
-  lowerThird.fontName = @"Helvetica";
-  lowerThird.fontSize = 32;
-  lowerThird.textColorHex = @"#FFFFFF";
-  lowerThird.bgColorHex = @"#333333";
-  lowerThird.alignment = @"left";
-  lowerThird.hasBackground = YES;
-  lowerThird.fadeIn = 0.3;
-  lowerThird.fadeOut = 0.3;
-
-  TitleTemplate *minimal = [[TitleTemplate alloc] init];
-  minimal.name = @"Minimal";
-  minimal.fontName = @"Helvetica";
-  minimal.fontSize = 36;
-  minimal.textColorHex = @"#FFFFFF";
-  minimal.bgColorHex = @"#000000";
-  minimal.alignment = @"center";
-  minimal.hasBackground = NO;
-  minimal.fadeIn = 0.0;
-  minimal.fadeOut = 0.5;
-
-  TitleTemplate *bold = [[TitleTemplate alloc] init];
-  bold.name = @"Bold";
-  bold.fontName = @"Helvetica-Bold";
-  bold.fontSize = 64;
-  bold.textColorHex = @"#FFFF00";
-  bold.bgColorHex = @"#000000";
-  bold.alignment = @"center";
-  bold.hasBackground = YES;
-  bold.fadeIn = 0.5;
-  bold.fadeOut = 0.5;
-
-  TitleTemplate *subtle = [[TitleTemplate alloc] init];
-  subtle.name = @"Subtle";
-  subtle.fontName = @"Helvetica";
-  subtle.fontSize = 24;
-  subtle.textColorHex = @"#CCCCCC";
-  subtle.bgColorHex = @"#111111";
-  subtle.alignment = @"center";
-  subtle.hasBackground = YES;
-  subtle.fadeIn = 1.0;
-  subtle.fadeOut = 1.0;
-
-  _templates = @[centered, lowerThird, minimal, bold, subtle];
-  [centered release];
-  [lowerThird release];
-  [minimal release];
-  [bold release];
-  [subtle release];
 }
 
 #pragma mark - Public API
@@ -212,7 +137,10 @@
       _selectedBgColor = [[self colorFromHexString: bgHex] retain];
       [_bgColorWell setColor: _selectedBgColor];
 
-      [_backgroundToggle setState: clip.titlePayload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
+      _selectedBgAlpha = [payload[VETitleBackgroundAlphaKey] floatValue] ?: 1.0;
+      _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
+
+      [_backgroundToggle setState: payload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
 
       [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
       [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
@@ -231,9 +159,10 @@
       [_fadeInSlider setDoubleValue: 0.5];
       [_fadeOutSlider setDoubleValue: 0.5];
       _selectedMotionPreset = VEAutoMotionPresetNone;
+      _selectedBgAlpha = 1.0;
+      _selectedAnimationDuration = 0.0;
     }
 
-  /* Update motion popup selection */
   switch (_selectedMotionPreset)
     {
       case VEAutoMotionPresetSlowZoomIn:
@@ -274,37 +203,33 @@
   [_panel setDelegate: self];
 
   NSView *content = _panel.contentView;
-  CGFloat y = 460;
-
-  /* Template gallery on the left */
-  NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(10, y, 150, 18)];
-  [label setStringValue: @"Templates"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  y -= 130;
-
-  _templateTable = [[NSTableView alloc] initWithFrame: NSMakeRect(10, y, 150, 120)];
-  NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"name"];
-  [col setTitle: @"Template"];
-  [_templateTable addTableColumn: col];
-  [col release];
-  [_templateTable setDataSource: self];
-  [_templateTable setDelegate: self];
-  [_templateTable selectRowIndexes: [NSIndexSet indexSetWithIndex: 0]
-              byExtendingSelection: NO];
-  [content addSubview: _templateTable];
-
-  /* Right side: editing controls */
   CGFloat rightX = 180;
   CGFloat rightW = 440;
   CGFloat fieldH = 22;
+  CGFloat y = 460;
 
-  y = 460;
+  NSTextField *styleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
+  [styleLabel setStringValue: @"Style:"];
+  [styleLabel setEditable: NO];
+  [styleLabel setBordered: NO];
+  [content addSubview: styleLabel];
+  [styleLabel release];
 
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
+  NSArray<VETitleTemplate *> *templates = [VETitleTemplate allTemplates];
+  NSMutableArray *templateNames = [NSMutableArray array];
+  for (VETitleTemplate *tmpl in templates)
+    [templateNames addObject: tmpl.name];
+
+  _stylePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(rightX + 85, y, 200, fieldH)
+                                         pullsDown: NO];
+  [_stylePopup addItemsWithTitles: templateNames];
+  [_stylePopup setTarget: self];
+  [_stylePopup setAction: @selector(styleChanged:)];
+  [content addSubview: _stylePopup];
+
+  y -= fieldH + 8;
+
+  NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Text:"];
   [label setEditable: NO];
   [label setBordered: NO];
@@ -416,8 +341,8 @@
   [_fadeOutLabel setBordered: NO];
   [content addSubview: _fadeOutLabel];
 
-  /* Image Motion popup for title clips (SPEC 22) */
   y -= fieldH + 12;
+
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Motion:"];
   [label setEditable: NO];
@@ -440,8 +365,8 @@
   [content addSubview: _motionPopup];
   [_motionPopup release];
 
-  /* Preview container */
   y -= 170;
+
   _previewContainer = [[NSView alloc] initWithFrame: NSMakeRect(rightX, y, rightW, 140)];
   [content addSubview: _previewContainer];
 
@@ -449,7 +374,6 @@
   [_previewView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   [_previewContainer addSubview: _previewView];
 
-  /* Bottom buttons */
   _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - 170, 10, 80, 28)];
   [_cancelButton setTitle: @"Cancel"];
   [_cancelButton setTarget: self];
@@ -490,6 +414,43 @@
   CGFloat fontSize = font.pointSize ?: 48;
   NSString *title = [NSString stringWithFormat: @"%@ %.0f", fontName, fontSize];
   [_fontButton setTitle: title];
+}
+
+- (void)styleChanged:(id)sender
+{
+  NSPopUpButton *popup = sender;
+  NSInteger idx = popup.indexOfSelectedItem;
+  NSArray<VETitleTemplate *> *templates = [VETitleTemplate allTemplates];
+  if (idx < 0 || idx >= (NSInteger)[templates count])
+    return;
+
+  VETitleTemplate *tmpl = templates[idx];
+
+  [_selectedFont release];
+  _selectedFont = [[NSFont fontWithName: tmpl.fontName size: tmpl.fontSize] retain];
+  if (_selectedFont == nil)
+    _selectedFont = [[NSFont systemFontOfSize: tmpl.fontSize] retain];
+  [self updateFontButtonTitle];
+
+  [_selectedTextColor release];
+  _selectedTextColor = [[self colorFromHexString: tmpl.textColorHex] retain];
+  [_textColorWell setColor: _selectedTextColor];
+
+  [_selectedBgColor release];
+  _selectedBgColor = [[self colorFromHexString: tmpl.backgroundColorHex] retain];
+  [_bgColorWell setColor: _selectedBgColor];
+
+  _selectedBgAlpha = tmpl.backgroundAlpha;
+  _selectedAnimationDuration = tmpl.animationDuration;
+
+  [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
+
+  [_fadeInSlider setDoubleValue: tmpl.fadeIn];
+  [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
+  [_fadeInLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeIn]];
+  [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeOut]];
+
+  [self updatePreview];
 }
 
 - (void)textDidChange:(id)sender
@@ -602,16 +563,13 @@
   if (text.length == 0)
     text = @"Preview";
 
-  NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-  if ([_selectedFont.fontName containsString: @"Bold"])
-    [style setAlignment: NSCenterTextAlignment];
-  else
-    [style setAlignment: NSCenterTextAlignment];
+  NSMutableParagraphStyle *pStyle = [[NSMutableParagraphStyle alloc] init];
+  [pStyle setAlignment: NSCenterTextAlignment];
 
   NSDictionary *attrs = @{
     NSFontAttributeName: _selectedFont,
     NSForegroundColorAttributeName: _selectedTextColor,
-    NSParagraphStyleAttributeName: style
+    NSParagraphStyleAttributeName: pStyle
   };
 
   NSSize textSize = [text sizeWithAttributes: attrs];
@@ -619,7 +577,7 @@
                                   (size.height - textSize.height) / 2.0);
   [text drawAtPoint: drawPoint withAttributes: attrs];
 
-  [style release];
+  [pStyle release];
   [image unlockFocus];
 
   return [image autorelease];
@@ -644,9 +602,11 @@
     VETitleFontSizeKey: @(fontSize),
     VETitleColorHexKey: textHex,
     VETitleBackgroundColorHexKey: bgHex,
+    VETitleBackgroundAlphaKey: @(_selectedBgAlpha),
     VETitleAlignmentKey: @"center",
     VETitleFadeInSecondsKey: @(_fadeInSlider.doubleValue),
-    VETitleFadeOutSecondsKey: @(_fadeOutSlider.doubleValue)
+    VETitleFadeOutSecondsKey: @(_fadeOutSlider.doubleValue),
+    VETitleAnimationDurationKey: @(_selectedAnimationDuration)
   };
 
   if (_editingClip != nil)
@@ -691,55 +651,6 @@
 
   return [NSString stringWithFormat: @"#%02X%02X%02X",
           (int)(r * 255), (int)(g * 255), (int)(b * 255)];
-}
-
-#pragma mark - NSTableViewDataSource
-
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
-{
-  (void)tableView;
-  return [_templates count];
-}
-
-- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
-{
-  (void)tableView;
-  (void)column;
-  return _templates[row].name;
-}
-
-- (void)tableViewSelectionDidChange:(NSNotification *)notification
-{
-  (void)notification;
-  NSInteger row = [_templateTable selectedRow];
-  if (row < 0 || row >= (NSInteger)[_templates count])
-    return;
-
-  TitleTemplate *tmpl = _templates[row];
-  [_textField setStringValue: @"Title Text"];
-
-  [_selectedFont release];
-  _selectedFont = [[NSFont fontWithName: tmpl.fontName size: tmpl.fontSize] retain];
-  if (_selectedFont == nil)
-    _selectedFont = [[NSFont systemFontOfSize: tmpl.fontSize] retain];
-  [self updateFontButtonTitle];
-
-  [_selectedTextColor release];
-  _selectedTextColor = [[self colorFromHexString: tmpl.textColorHex] retain];
-  [_textColorWell setColor: _selectedTextColor];
-
-  [_selectedBgColor release];
-  _selectedBgColor = [[self colorFromHexString: tmpl.bgColorHex] retain];
-  [_bgColorWell setColor: _selectedBgColor];
-
-  [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
-
-  [_fadeInSlider setDoubleValue: tmpl.fadeIn];
-  [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
-  [_fadeInLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeIn]];
-  [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeOut]];
-
-  [self updatePreview];
 }
 
 @end
