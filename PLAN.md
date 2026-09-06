@@ -124,9 +124,14 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 
 ## Known issues / next steps
 
-- [ ] Timeline playback needs end-to-end verification with real media
-- [ ] Import should be tested with actual video files (ffprobe metadata extraction)
-- [ ] Export should be tested with actual render to file
+- [x] In/out range selection (Set In/Set Out buttons in viewer)
+- [x] Fade in/out controls in Inspector (0-5 seconds)
+- [x] Timeline playhead scrubbing (click ruler to seek)
+- [x] Clip trim handles (drag left/right edge to trim)
+- [x] Add to timeline uses asset duration as fallback if probe not yet done
+- [ ] Debug why "Media service loader could not open" appears when previewing imported video (MLT producer creation fails for file:// URLs)
+- [ ] Test timeline playback end-to-end with real media after import probe completes
+- [ ] Test export renders actual video file
 - [ ] Audio ducking (SPEC section 20) not yet implemented
 - [ ] Photo auto-motion presets (SPEC section 22) not yet implemented
 - [ ] Keyframe UI (SPEC section 24) not yet exposed in Inspector
