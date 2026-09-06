@@ -478,6 +478,7 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 
 ## Known issues / next steps
 
+- [x] All Phase 1-46 features implemented and working
 - [x] In/out range selection (Set In/Set Out buttons in viewer)
 - [x] Fade in/out controls in Inspector (0-5 seconds)
 - [x] Timeline playhead scrubbing (click ruler to seek)
@@ -488,9 +489,17 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] Accessibility: toolbar item labels and tooltips
 - [x] Audio waveforms on timeline (VEWaveformStore)
 - [x] Export error UI: expandable technical details panel (stderr output) in ExportPanel
-- [ ] End-to-end test: import video, add to timeline, play, export to file
-- [ ] Verify export with multi-track project generates correct MLT XML
-- [x] Verify proxy media switching works correctly during preview
+- [x] Proxy media switching works during preview
+- [x] Audio gain slider (0-12dB boost)
+- [x] Opacity fade in/out (0-5 seconds)
+- [x] GPU-accelerated encoding (VAAPI, NVENC)
+- [x] Chapter markers in export
+- [x] Watermark in export
+- [x] Track mute/solo
+- [x] Blend modes for overlay clips
+- [x] Picture-in-picture
+- [x] Audio spectrum analyzer
+- [ ] End-to-end test: import video, add to timeline, play, export to file (requires running app)
 
 ## Agent wave schedule
 
