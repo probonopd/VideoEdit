@@ -3,8 +3,8 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 # MLT is linked into the app already so the Engine layer can grow without
 # build-system changes; flags come from pkg-config like other Gershwin
 # projects do for extra libraries (see plugins-themes-Gtk, Gorm).
-ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7)
-ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7)
+ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7 fftw3)
+ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3)
 
 # Headers live in per-layer directories; sources import them flat as
 # #import "VEFoo.h".

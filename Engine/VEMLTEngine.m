@@ -154,6 +154,10 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Mapping from clipID to gain filter for audio boost (SPEC 40). */
   NSMutableDictionary<NSString *, NSValue *> *_gainFilterByClipID;
+
+  /* Separate tractor and profile for picture-in-picture preview. */
+  mlt_tractor _pipTractor;
+  mlt_profile _pipProfile;
 }
 
 - (instancetype)init
@@ -178,6 +182,8 @@ static NSColor *VEColorFromHex(NSString *hex)
       _audioEffectFiltersByClipID = [[NSMutableDictionary alloc] init];
       _transformFilterByClipID = [[NSMutableDictionary alloc] init];
       _gainFilterByClipID = [[NSMutableDictionary alloc] init];
+      _pipTractor = NULL;
+      _pipProfile = NULL;
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -207,6 +213,16 @@ static NSColor *VEColorFromHex(NSString *hex)
     {
       mlt_producer_close(_backgroundProducer);
       _backgroundProducer = NULL;
+    }
+  if (_pipTractor)
+    {
+      mlt_tractor_close(_pipTractor);
+      _pipTractor = NULL;
+    }
+  if (_pipProfile)
+    {
+      mlt_profile_close(_pipProfile);
+      _pipProfile = NULL;
     }
   for (NSValue *boxed in _playlists)
     {
@@ -1950,8 +1966,221 @@ static NSColor *VEColorFromHex(NSString *hex)
       slot++;
     }
 
+  /* Build lightweight PiP tractor that mirrors the main timeline. */
+  [self buildPiPTractorForProject: project totalFrames: totalFrames];
+
   _durationSeconds = (double) totalFrames / _fps;
   return YES;
+}
+
+#pragma mark - Picture-in-Picture
+
+- (void)buildPiPTractorForProject:(VEProject *)project totalFrames:(int)totalFrames
+{
+  if (_pipTractor)
+    {
+      mlt_tractor_close(_pipTractor);
+      _pipTractor = NULL;
+    }
+  if (_pipProfile)
+    {
+      mlt_profile_close(_pipProfile);
+      _pipProfile = NULL;
+    }
+
+  /* Create a separate profile for PiP to allow independent seeking. */
+  _pipProfile = mlt_profile_init(NULL);
+  if (!_pipProfile)
+    return;
+  memcpy(_pipProfile, _profile, sizeof(*_profile));
+
+  _pipTractor = mlt_tractor_new();
+  if (!_pipTractor)
+    {
+      mlt_profile_close(_pipProfile);
+      _pipProfile = NULL;
+      return;
+    }
+
+  mlt_field pipField = mlt_tractor_field(_pipTractor);
+  mlt_multitrack pipMultitrack = mlt_field_multitrack(pipField);
+
+  /* Background for PiP. */
+  mlt_producer pipBg =
+    mlt_factory_producer(_pipProfile, "color", (char *) "#000000");
+  if (!pipBg)
+    {
+      mlt_tractor_close(_pipTractor);
+      _pipTractor = NULL;
+      mlt_profile_close(_pipProfile);
+      _pipProfile = NULL;
+      return;
+    }
+  mlt_properties pipBgProps = mlt_producer_properties(pipBg);
+  mlt_properties_set_int(pipBgProps, "length", totalFrames);
+  mlt_producer_set_in_and_out(pipBg, 0, totalFrames - 1);
+  mlt_multitrack_connect(pipMultitrack, pipBg, 0);
+
+  /* Mirror the main storyline for PiP. */
+  VETrack *mainTrack = project.timeline.mainTrack;
+  if (mainTrack && mainTrack.clips.count > 0)
+    {
+      mlt_playlist pipPlaylist = [self pipPlaylistForTrack: mainTrack
+                                             withProfile: _pipProfile];
+      if (pipPlaylist)
+        {
+          mlt_multitrack_connect(pipMultitrack,
+                                 mlt_playlist_producer(pipPlaylist), 1);
+        }
+    }
+
+  (void)pipField;
+}
+
+- (mlt_playlist)pipPlaylistForTrack:(VETrack *)track withProfile:(mlt_profile)profile
+{
+  mlt_playlist playlist = mlt_playlist_init();
+  if (!playlist)
+    return NULL;
+
+  for (VEClip *clip in track.clips)
+    {
+      mlt_producer clipProducer = [self pipProducerForClip: clip
+                                                inProject: _project
+                                                 profile: profile];
+      if (clipProducer)
+        {
+          mlt_playlist_append(playlist, clipProducer);
+        }
+    }
+
+  mlt_producer playlistProducer = mlt_playlist_producer(playlist);
+  int length = mlt_producer_get_length(playlistProducer);
+  if (length > 0)
+    {
+      mlt_producer_set_in_and_out(playlistProducer, 0, length - 1);
+    }
+  return playlist;
+}
+
+- (mlt_producer)pipProducerForClip:(VEClip *)clip
+                         inProject:(VEProject *)project
+                          profile:(mlt_profile)profile
+{
+  NSString *resource = nil;
+  double speed = fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
+
+  if (clip.isTitleClip)
+    {
+      NSError *error = nil;
+      NSString *png = [self renderTitlePNG: clip.titlePayload error: &error];
+      if (!png)
+        return NULL;
+      resource = png;
+    }
+  else
+    {
+      VEMediaAsset *asset = [project assetWithID: clip.assetID];
+      if (!asset || !asset.fileURL)
+        return NULL;
+      if (_useProxies)
+        {
+          NSString *proxyPath = [[VEProxyManager sharedManager]
+                                  proxyPathForAsset: asset];
+          resource = proxyPath ?: asset.fileURL.path;
+        }
+      else
+        {
+          resource = asset.fileURL.path;
+        }
+    }
+
+  mlt_producer producer =
+    mlt_factory_producer(profile, NULL, resource.fileSystemRepresentation);
+  if (!producer)
+    return NULL;
+
+  int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
+  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
+  if (lengthFrames < 1)
+    lengthFrames = 1;
+
+  if (speed != 1.0)
+    {
+      NSString *warpResource =
+        [NSString stringWithFormat: @"%@:%@", VENum(speed), resource];
+      mlt_producer speedProducer =
+        mlt_factory_producer(profile, "timewarp",
+                             warpResource.fileSystemRepresentation);
+      if (speedProducer)
+        {
+          mlt_producer_close(producer);
+          producer = speedProducer;
+        }
+    }
+
+  mlt_producer_set_in_and_out(producer, inFrame, inFrame + lengthFrames - 1);
+  return producer;
+}
+
+- (NSImage *)renderPiPFrameAtTime:(double)seconds
+{
+  if (!_pipTractor)
+    return nil;
+  setlocale(LC_NUMERIC, "C");
+
+  double dur = [self duration];
+  if (seconds < 0.0)
+    seconds = 0.0;
+  if (dur > 0.0 && seconds >= dur)
+    seconds = MAX(0.0, dur - 0.5 / _fps);
+  int frame = VEFrameForSeconds(seconds, _fps);
+
+  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_pipTractor), frame);
+
+  mlt_frame mltFrame = NULL;
+  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_pipTractor), &mltFrame, 0) !=
+        0 ||
+      !mltFrame)
+    return nil;
+
+  /* Fixed small size for PiP preview. */
+  int outW = 320;
+  int outH = 180;
+
+  uint8_t *buffer = NULL;
+  mlt_image_format format = mlt_image_rgba;
+  int result =
+    mlt_frame_get_image(mltFrame, &buffer, &format, &outW, &outH, 0);
+  if (result != 0 || !buffer)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+
+  NSBitmapImageRep *rep =
+    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
+                                            pixelsWide: outW
+                                            pixelsHigh: outH
+                                         bitsPerSample: 8
+                                        samplesPerPixel: 4
+                                               hasAlpha: YES
+                                                isPlanar: NO
+                                          colorSpaceName:
+                                            NSCalibratedRGBColorSpace
+                                             bytesPerRow: 0
+                                            bitsPerPixel: 0];
+  if (!rep)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+  memcpy(rep.bitmapData, buffer, (size_t) outW * (size_t) outH * 4);
+  mlt_frame_close(mltFrame);
+
+  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
+  [image addRepresentation: rep];
+  return image;
 }
 
 #pragma mark - Preview

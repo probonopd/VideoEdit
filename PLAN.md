@@ -429,6 +429,53 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VEMLTEngine: rebuildOpacityFilterForClip: updated to handle opacity fades
 - [x] InspectorController: shows Opacity Fade In/Out sliders (0-5 seconds) after opacity slider
 
+### Phase 43 - Chapter Markers [done]
+- [x] VEExportTask: added VEExportIncludeChaptersKey export setting key
+- [x] VEExportTask: xmlStringWithChapters: method injects chapter markers into MLT XML
+- [x] VEExportTask: chapter markers use MLT mark property format (chapter:HH:MM:SS.mmm=Label)
+- [x] ExportPanel: "Include Chapter Markers" checkbox in export UI
+- [x] ExportPanel: markers from timeline passed to VEExportTask via settings dictionary
+
+### Phase 44 - Adjustable Track Heights [done]
+- [x] VETrack: added height property (CGFloat, 0 means use default height based on track kind)
+- [x] VETrack: added effectiveHeight method returning user-set height or default (main: 60px, others: 46px)
+- [x] VETrack: height serialized/deserialized with project files
+- [x] VETimelineLayout: added timeline property to access track heights
+- [x] VETimelineLayout: rowHeightForKind: uses track's effectiveHeight when timeline is set
+- [x] VETimelineLayout: added minTrackHeight (30px) and maxTrackHeight (300px) properties
+- [x] VETimelineView: added divider hit detection (trackKindForDividerAtPoint:)
+- [x] VETimelineView: added VEDragModeTrackResize for track resizing
+- [x] VETimelineView: cursor changes to resize up/down cursor on divider hover
+- [x] VETimelineView: drag divider to resize track height
+- [x] VETimelineView: drawTrackDividers shows subtle lines between tracks
+- [x] VETimelineView: drawResizeIndicator shows blue highlight on active resize divider
+- [x] VETimelineView: delegate notified of track resize via timelineView:requestResizeTrackOfKind:toHeight:
+
+### Phase 45 - Audio Spectrum Analyzer [done]
+- [x] VESpectrumView: new NSView subclass for rendering frequency band visualization (16 bands)
+- [x] VESpectrumView: green bars on dark background with rounded corners
+- [x] VEViewerFrameView: added spectrumView subview at bottom of frame area
+- [x] VEViewerFrameView: video rendering respects spectrum view space (letterboxed above)
+- [x] VEViewerFrameView: updateFrequencyBands: method passes data to spectrum view
+- [x] VEMediaEngine: added audioFrequencyBandsAtTime: method to protocol
+- [x] VEMLTEngine: audioFrequencyBandsAtTime: extracts audio from frame via mlt_frame_get_audio
+- [x] VEMLTEngine: FFT computation using FFTW library (512-point R2HC transform)
+- [x] VEMLTEngine: magnitude spectrum computed and mapped to 16 frequency bands (60Hz-28kHz)
+- [x] VEMLTEngine: bands normalized to 0-1 range with dB scaling (-80dB to 0dB)
+- [x] ViewerController: renderAtPosition: calls audioFrequencyBandsAtTime: and updates frame view
+- [x] GNUmakefile.preamble: added fftw3 to linked libraries
+
+### Phase 46 - Picture-in-Picture [done]
+- [x] VEMediaEngine: added renderPiPFrameAtTime: method to protocol
+- [x] VEMLTEngine: added _pipTractor and _pipProfile ivars for independent PiP playback
+- [x] VEMLTEngine: buildPiPTractorForProject: creates lightweight mirror of main timeline
+- [x] VEMLTEngine: pipPlaylistForTrack: and pipProducerForClip: create PiP clip producers
+- [x] VEMLTEngine: renderPiPFrameAtTime: renders PiP frame at fixed 320x180 resolution
+- [x] ViewerController: added PiP button in transport bar (toggles PiP window)
+- [x] ViewerController: enterPiP creates floating window at screen corner with black background
+- [x] ViewerController: exitPiP closes window and cleans up
+- [x] ViewerController: pipTick: updates PiP window during playback
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

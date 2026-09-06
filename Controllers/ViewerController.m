@@ -92,6 +92,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)setInPointAction:(id)sender;
 - (void)setOutPointAction:(id)sender;
 - (void)clearRangeAction:(id)sender;
+- (void)togglePiP:(id)sender;
+- (void)pipTick:(NSTimer *)timer;
+- (void)exitPiP;
 @end
 
 @implementation ViewerController
@@ -110,6 +113,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSTextField *_timeField;
   NSSlider *_volumeSlider;
   NSButton *_fullscreenButton;
+  NSButton *_pipButton;
   NSView *_inOutBar;
   NSButton *_setInButton;
   NSButton *_setOutButton;
@@ -129,6 +133,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSDate *_playbackStartWall;
 
   NSWindow *_fullscreenWindow;
+  NSWindow *_pipWindow;
+  NSImageView *_pipImageView;
+  NSTimer *_pipTimer;
 }
 
 @synthesize delegate = _delegate;
@@ -604,6 +611,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   NSImage *frame = [_engine renderFrameAtTime: seconds];
   [_frameView setFrameImage: frame];
+
+  NSArray<NSNumber *> *bands = [_engine audioFrequencyBandsAtTime: seconds];
+  [_frameView updateFrequencyBands: bands];
 }
 
 #pragma mark - Transport actions
@@ -808,6 +818,99 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_setInButton setEnabled: hasContent];
   [_setOutButton setEnabled: hasContent];
   [_clearRangeButton setEnabled: hasContent];
+}
+
+#pragma mark - Picture-in-Picture
+
+- (void)togglePiP:(id)sender
+{
+  (void)sender;
+  if (_pipWindow)
+    [self exitPiP];
+  else
+    [self enterPiP];
+}
+
+- (void)enterPiP
+{
+  if (_pipWindow)
+    return;
+
+  [self ensureEngine];
+
+  NSRect screenFrame = [[NSScreen mainScreen] visibleFrame];
+  CGFloat pipW = 320;
+  CGFloat pipH = 180;
+  CGFloat margin = 20;
+  NSRect pipFrame = NSMakeRect(screenFrame.origin.x + screenFrame.size.width - pipW - margin,
+                               screenFrame.origin.y + margin,
+                               pipW, pipH);
+
+  NSWindow *window =
+    [[NSWindow alloc] initWithContentRect: pipFrame
+                                styleMask: NSBorderlessWindowMask
+                                  backing: NSBackingStoreBuffered
+                                    defer: NO];
+  [window setLevel: NSFloatingWindowLevel];
+  [window setBackgroundColor: [NSColor blackColor]];
+  [window setOpaque: YES];
+  [window setHasShadow: YES];
+
+  NSView *contentView = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, pipW, pipH)];
+  [[window contentView] addSubview: contentView];
+  [contentView release];
+
+  [window makeKeyAndOrderFront: self];
+
+  _pipWindow = window;
+  _pipImageView = (NSImageView *)contentView;
+
+  NSImage *frame = [_engine renderPiPFrameAtTime: _position];
+  if (frame)
+    {
+      [_pipImageView setImage: frame];
+    }
+
+  if ([self isPlaying])
+    {
+      _pipTimer = [[NSTimer timerWithTimeInterval: 0.1
+                                          target: self
+                                        selector: @selector(pipTick:)
+                                        userInfo: nil
+                                         repeats: YES] retain];
+      [[NSRunLoop mainRunLoop] addTimer: _pipTimer
+                                forMode: NSDefaultRunLoopMode];
+    }
+
+  _pipButton.title = @"Exit PiP";
+}
+
+- (void)exitPiP
+{
+  if (_pipWindow)
+    {
+      [_pipTimer invalidate];
+      [_pipTimer release];
+      _pipTimer = nil;
+
+      [_pipWindow close];
+      [_pipWindow release];
+      _pipWindow = nil;
+      _pipImageView = nil;
+
+      _pipButton.title = @"PiP";
+    }
+}
+
+- (void)pipTick:(NSTimer *)timer
+{
+  (void)timer;
+  if (!_pipWindow || !_engine)
+    return;
+
+  NSImage *frame = [_engine renderPiPFrameAtTime: _position];
+  if (frame)
+    [_pipImageView setImage: frame];
 }
 
 @end

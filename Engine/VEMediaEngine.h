@@ -56,8 +56,17 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
  * the profile aspect ratio inside this size. */
 - (void)setPreviewSize:(NSSize)size;
 
+/* Audio spectrum: returns an array of 16 normalized magnitude values
+ * (0.0 to 1.0) for frequency bands from low to high. Returns nil if
+ * audio is not available. Used for real-time spectrum visualization. */
+- (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds;
+
 /* MLT XML serialization of the current graph (used by the export runner
  * and for diagnostics). Nil when no project has been synchronized. */
 - (NSString *)mltXMLString;
+
+/* Picture-in-picture: renders a small preview of the full video using a
+ * separate producer. Returns nil if PiP is not available. */
+- (NSImage *)renderPiPFrameAtTime:(double)seconds;
 
 @end
