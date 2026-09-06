@@ -1,0 +1,161 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEImportQueue.h"
+#import "VEBackgroundTask.h"
+#import "VEProbeWorker.h"
+#import "VEThumbnailer.h"
+#import "VEWaveformStore.h"
+
+/* Payload for hopping back to the main thread with two values through the
+ * single-object performSelector API. */
+@interface VEImportBatchResult : NSObject
+@property (nonatomic, copy) NSArray<VEMediaAsset *> *assets;
+@property (nonatomic, copy) NSDictionary<NSURL *, NSError *> *errors;
+@end
+
+@implementation VEImportBatchResult
+@end
+
+@implementation VEImportQueue
+{
+  /* Set while a batch runs so overlapping imports are refused instead of
+   * interleaved; serial processing keeps cache writes and FIFO order
+   * simple to reason about. */
+  BOOL _busy;
+  /* The batch's completion handler; captured here because it must run on
+   * the main thread while importFiles: returns immediately. */
+  void (^_completionBlock)(NSArray<VEMediaAsset *> *,
+                           NSDictionary<NSURL *, NSError *> *);
+}
+
+- (void)importFiles:(NSArray<NSURL *> *)urls
+  completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
+                              NSDictionary<NSURL *, NSError *> *))completion
+{
+  if (!completion || urls.count == 0)
+    {
+      completion(@[], @{});
+      return;
+    }
+
+  @synchronized (self)
+    {
+      if (_busy)
+        {
+          completion(@[], @{});
+          return;
+        }
+      _busy = YES;
+    }
+
+  _completionBlock = [completion copy];
+
+  NSMutableArray<NSURL *> *queue = [urls mutableCopy];
+  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
+  NSMutableDictionary<NSURL *, NSError *> *errors =
+    [NSMutableDictionary dictionary];
+  NSInteger totalCount = urls.count;
+
+  VEBackgroundTask *task =
+    [VEBackgroundTask taskWithWorkBlock:
+         ^(VEBackgroundTask *running)
+         {
+           VEProbeWorker *probe = [VEProbeWorker new];
+           VEThumbnailer *thumbnailer = [VEThumbnailer new];
+           VEWaveformStore *waveforms = [VEWaveformStore new];
+
+           /* Serial FIFO: pop from the front until done. A failure is
+            * recorded and the batch moves on (SPEC 7). */
+           while (![running isCancelled])
+             {
+               NSURL *url = nil;
+               @synchronized (self)
+                 {
+                   if (queue.count == 0)
+                     break;
+                   url = queue.firstObject;
+                   [queue removeObjectAtIndex: 0];
+                 }
+               if (!url)
+                 continue;
+
+               VEMediaAsset *asset = [VEMediaAsset new];
+               asset.fileURL = url;
+
+               NSError *fileError = nil;
+               if ([probe probeAsset: asset error: &fileError])
+                 {
+                   NSError *thumbError = nil;
+                   [thumbnailer generateThumbnailForAsset: asset
+                                                    error: &thumbError];
+
+                   if (asset.hasAudio
+                       && asset.mediaType != VEMediaTypeImage)
+                     {
+                       NSError *waveError = nil;
+                       [waveforms generatePeaksForAsset: asset
+                                                  error: &waveError];
+                     }
+                   @synchronized (self)
+                     {
+                       [assets addObject: asset];
+                     }
+                 }
+               else
+                 {
+                   @synchronized (self)
+                     {
+                       errors[url] = fileError;
+                     }
+                 }
+
+               if (self->_progressHandler)
+                 {
+                   NSInteger completed = totalCount - queue.count;
+                   [self performSelectorOnMainThread:
+                              @selector(deliverProgress:)
+                              withObject:
+                                @[ @(completed), @(totalCount) ]
+                              waitUntilDone: YES];
+                 }
+             }
+
+           VEImportBatchResult *result = [VEImportBatchResult new];
+           @synchronized (self)
+             {
+               result.assets = [assets copy];
+               result.errors = [errors copy];
+               self->_busy = NO;
+             }
+           [self performSelectorOnMainThread:
+                      @selector(deliverBatchResult:)
+                      withObject: result
+                      waitUntilDone: YES];
+         }];
+
+  task.completionHandler = ^(VEBackgroundTask *finished){
+    /* Nothing extra here; the work block delivers the real batch result
+     * itself so errors and assets arrive together. */
+  };
+  [task start];
+}
+
+/* Main thread only. */
+- (void)deliverProgress:(NSArray *)numbers
+{
+  if (_progressHandler && numbers.count == 2)
+    _progressHandler([numbers[0] integerValue], [numbers[1] integerValue]);
+}
+
+/* Main thread only. */
+- (void)deliverBatchResult:(VEImportBatchResult *)result
+{
+  if (_completionBlock)
+    _completionBlock(result.assets, result.errors);
+}
+
+@end

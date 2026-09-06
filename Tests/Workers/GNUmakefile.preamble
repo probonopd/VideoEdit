@@ -1,0 +1,6 @@
+# Include paths and extra libs for the workers tests.
+ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
+	-I../../Workers -I../../Model
+
+# Only the thumbnailer test verifies real PNG output through NSImage.
+t_Workers_Thumbnailer_TOOL_LIBS += -lgnustep-gui

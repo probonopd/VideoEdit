@@ -1,0 +1,61 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <AppKit/AppKit.h>
+
+@class VideoDocument;
+@class VEClip;
+@class VEEffect;
+
+@interface InspectorController : NSObject
+{
+  VideoDocument *_document;
+  NSView *_panel;
+  NSView *_contentView;
+
+  NSTextField *_titleField;
+  NSTextField *_startField;
+  NSTextField *_durationField;
+  NSSlider *_volumeSlider;
+  NSTextField *_volumeField;
+  NSSlider *_speedSlider;
+  NSTextField *_speedField;
+  NSSlider *_opacitySlider;
+  NSTextField *_opacityField;
+
+  NSSlider *_brightnessSlider;
+  NSSlider *_contrastSlider;
+  NSSlider *_saturationSlider;
+  NSSlider *_blurSlider;
+  NSSlider *_cropLeftSlider;
+  NSSlider *_cropRightSlider;
+  NSSlider *_cropTopSlider;
+  NSSlider *_cropBottomSlider;
+
+  NSTextField *_titleTextField;
+  NSTextField *_titleFontField;
+  NSTextField *_titleSizeField;
+  NSTextField *_titleColorField;
+  NSTextField *_titleBgColorField;
+
+  NSPopUpButton *_transitionInPopup;
+  NSPopUpButton *_transitionOutPopup;
+  NSTextField *_transitionInDurationField;
+  NSTextField *_transitionOutDurationField;
+
+  VEClip *_currentClip;
+  VEEffect *_currentEffect;
+}
+
+@property (nonatomic, assign) VideoDocument *document;
+
+- (NSView *)panel;
+- (void)showForClip:(VEClip *)clip;
+- (void)showForEffect:(VEEffect *)effect onClip:(VEClip *)clip;
+- (void)showForTransitionOnClip:(VEClip *)clip edge:(NSInteger)edge;
+- (void)clearSelection;
+
+@end

@@ -1,0 +1,19 @@
+# Tests for the command stack and editing commands (one tool per concern)
+include $(GNUSTEP_MAKEFILES)/common.make
+
+TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
+	t_Commands_MoveTrimSplit t_Commands_Properties \
+	t_Commands_TransitionsAndPasteboard
+
+ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
+	-I../../Model -I../../Commands
+
+t_Commands_Stack_OBJC_FILES = t_Commands_Stack.m
+t_Commands_AddRemove_OBJC_FILES = t_Commands_AddRemove.m
+t_Commands_MoveTrimSplit_OBJC_FILES = t_Commands_MoveTrimSplit.m
+t_Commands_Properties_OBJC_FILES = t_Commands_Properties.m
+t_Commands_TransitionsAndPasteboard_OBJC_FILES = \
+	t_Commands_TransitionsAndPasteboard.m
+
+-include GNUmakefile.preamble
+include $(GNUSTEP_MAKEFILES)/test-tool.make

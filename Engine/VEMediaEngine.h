@@ -1,0 +1,63 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+
+@class VEProject;
+
+extern NSString * const VEMediaEngineErrorDomain;
+
+typedef NS_ENUM(NSInteger, VEMediaEngineError)
+{
+  /* A clip references an asset ID that is not in the project. */
+  VEMediaEngineErrorUnknownAsset = 1,
+  /* An MLT service (producer/filter/transition) could not be created;
+   * we fail hard instead of rendering something visually wrong. */
+  VEMediaEngineErrorServiceUnavailable = 2,
+  /* A frame could not be pulled or converted for preview. */
+  VEMediaEngineErrorRenderFailed = 3,
+  /* The export was cancelled by the user. */
+  VEMediaEngineErrorCancelled = 4,
+  /* A media file could not be probed at all. */
+  VEMediaEngineErrorProbeFailed = 5,
+  /* Export settings were incomplete or contradictory. */
+  VEMediaEngineErrorBadSettings = 6
+};
+
+/* The engine facade used by controllers and workers (SPEC 36). No MLT
+ * types leak through this protocol so the rest of the app stays MLT-free.
+ *
+ * Threading contract: an engine instance is owned by one thread - all its
+ * methods must be called from that thread only (SPEC 37). Probing and
+ * exporting are safe from any thread because they build their own isolated
+ * resources per call/process respectively. */
+@protocol VEMediaEngine <NSObject>
+
+/* Rebuilds the internal render graph to mirror the project's current edit
+ * state. Returns NO with a domain error when a required media service or
+ * asset is unavailable; the previous graph stays torn down in that case so
+ * callers never see stale visuals. */
+- (BOOL)synchronizeWithProject:(VEProject *)project
+                         error:(NSError **)error;
+
+/* Frame-pull preview: renders the composited timeline frame at the given
+ * project time in seconds into an NSImage at the configured preview size.
+ * Returns nil on failure. */
+- (NSImage *)renderFrameAtTime:(double)seconds;
+
+/* Timeline duration of the synchronized project in seconds. */
+- (double)duration;
+
+/* Target size for preview frames; frames are scaled to fit while keeping
+ * the profile aspect ratio inside this size. */
+- (void)setPreviewSize:(NSSize)size;
+
+/* MLT XML serialization of the current graph (used by the export runner
+ * and for diagnostics). Nil when no project has been synchronized. */
+- (NSString *)mltXMLString;
+
+@end

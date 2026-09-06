@@ -1,0 +1,21 @@
+# Workers-layer tests: probe, thumbnailer, waveform store, import queue
+include $(GNUSTEP_MAKEFILES)/common.make
+
+TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
+	t_Workers_Waveform t_Workers_ImportQueue
+
+t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Workers/VEProbeWorker.m
+t_Workers_Thumbnailer_OBJC_FILES = t_Workers_Thumbnailer.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VEThumbnailer.m ../../Workers/VEWaveformStore.m
+t_Workers_Waveform_OBJC_FILES = t_Workers_Waveform.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VEWaveformStore.m
+t_Workers_ImportQueue_OBJC_FILES = t_Workers_ImportQueue.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Workers/VEBackgroundTask.m \
+	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
+	../../Workers/VEWaveformStore.m ../../Workers/VEImportQueue.m
+
+-include GNUmakefile.preamble
+include $(GNUSTEP_MAKEFILES)/test-tool.make

@@ -1,0 +1,441 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "MainWindowController.h"
+
+#import "VEMediaBrowserView.h"
+#import "VEMediaAsset.h"
+#import "ViewerController.h"
+#import "VETimelineView.h"
+#import "VETimelineLayout.h"
+#import "VEProject.h"
+#import "InspectorController.h"
+#import "MediaLibraryController.h"
+#import "TimelineController.h"
+#import "ExportPanel.h"
+#import "TitlePanel.h"
+#import "TransitionPicker.h"
+#import "VEClip.h"
+#import "VEEditingCommands.h"
+#import "VECommandStack.h"
+#import "VideoDocument.h"
+
+@interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate>
+
+@property (nonatomic, retain) VEMediaBrowserView *mediaBrowser;
+@property (nonatomic, retain) ViewerController *viewerController;
+@property (nonatomic, retain) VETimelineView *timelineView;
+@property (nonatomic, retain) VETimelineLayout *timelineLayout;
+@property (nonatomic, retain) NSWindow *mainWindow;
+@property (nonatomic, retain) NSToolbar *toolbar;
+@property (nonatomic, retain) NSSplitView *mainSplitView;
+@property (nonatomic, retain) NSSplitView *contentSplitView;
+@property (nonatomic, retain) NSView *inspectorPanel;
+@property (nonatomic, assign) InspectorController *inspectorController;
+@property (nonatomic, assign) MediaLibraryController *mediaLibraryController;
+@property (nonatomic, assign) TimelineController *timelineController;
+@property (nonatomic, assign) BOOL inspectorVisible;
+
+- (void)importMedia:(id)sender;
+- (void)addTitle:(id)sender;
+- (void)addTransition:(id)sender;
+- (void)zoomIn:(id)sender;
+- (void)zoomOut:(id)sender;
+- (void)toggleSnapping:(id)sender;
+- (void)toggleInspector:(id)sender;
+
+@end
+
+@implementation MainWindowController
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _timelineLayout = [[VETimelineLayout alloc] init];
+      _viewerController = [[ViewerController alloc] init];
+      _mediaBrowser = [[VEMediaBrowserView alloc]
+        initWithFrame: NSMakeRect(0, 0, 200, 400)];
+      _mediaBrowser.delegate = self;
+      _timelineView = [[VETimelineView alloc] initWithFrame: NSZeroRect];
+      _timelineView.delegate = self;
+      _timelineView.layout = _timelineLayout;
+      _inspectorVisible = YES;
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_mediaBrowser release];
+  [_viewerController release];
+  [_timelineView release];
+  [_timelineLayout release];
+  [_mainWindow release];
+  [_toolbar release];
+  [_mainSplitView release];
+  [_contentSplitView release];
+  [_inspectorPanel release];
+  [super dealloc];
+}
+
+- (void)setInspectorController:(InspectorController *)controller
+{
+  _inspectorController = controller;
+}
+
+- (void)setMediaLibraryController:(MediaLibraryController *)controller
+{
+  _mediaLibraryController = controller;
+  if (_mediaBrowser != nil && controller != nil)
+    [controller setBrowserView: _mediaBrowser];
+}
+
+- (void)setTimelineController:(TimelineController *)controller
+{
+  _timelineController = controller;
+  _veDocument = controller.document;
+  if (_timelineView != nil && controller != nil)
+    {
+      [controller setTimelineView: _timelineView];
+      _timelineView.project = _veDocument.project;
+    }
+}
+
+- (void)showWindow:(id)sender
+{
+  if (_mainWindow == nil)
+    {
+      _mainWindow = [[NSWindow alloc]
+        initWithContentRect: NSMakeRect(0, 0, 1200, 760)
+                  styleMask: (NSTitledWindowMask | NSClosableWindowMask
+                              | NSMiniaturizableWindowMask | NSResizableWindowMask)
+                    backing: NSBackingStoreBuffered
+                      defer: NO];
+      [_mainWindow setTitle: @"VideoEdit"];
+      [self setupToolbar];
+      [self buildWindowContent];
+    }
+  [_mainWindow center];
+  [_mainWindow makeKeyAndOrderFront: sender];
+}
+
+- (void)setupToolbar
+{
+  _toolbar = [[NSToolbar alloc] initWithIdentifier: @"VideoEditToolbar"];
+  [_mainWindow setToolbar: _toolbar];
+
+  NSArray *itemIdentifiers = @[
+    @"Import", @"Title", @"Transition",
+    @"Separator",
+    @"ZoomIn", @"ZoomOut", @"Snap",
+    @"FlexibleSpace",
+    @"Inspector"
+  ];
+
+  NSInteger index = 0;
+  for (NSString *ident in itemIdentifiers)
+    {
+      if ([ident isEqualToString: @"Separator"])
+        {
+          [_toolbar insertItemWithItemIdentifier: NSToolbarSeparatorItemIdentifier atIndex: index];
+        }
+      else if ([ident isEqualToString: @"FlexibleSpace"])
+        {
+          [_toolbar insertItemWithItemIdentifier: NSToolbarFlexibleSpaceItemIdentifier atIndex: index];
+        }
+      else
+        {
+          [_toolbar insertItemWithItemIdentifier: ident atIndex: index];
+        }
+      index++;
+    }
+
+  [_toolbar setDelegate: self];
+}
+
+- (void)buildWindowContent
+{
+  NSView *content = _mainWindow.contentView;
+  NSRect contentBounds = [content bounds];
+
+  CGFloat toolbarHeight = 36;
+  CGFloat timelineHeight = 200;
+  CGFloat mainAreaHeight = contentBounds.size.height - toolbarHeight - timelineHeight;
+
+  CGFloat browserWidth = 250;
+  CGFloat inspectorWidth = 260;
+  CGFloat viewerWidth = contentBounds.size.width - browserWidth - inspectorWidth;
+
+  _mainSplitView = [[NSSplitView alloc] initWithFrame:
+    NSMakeRect(0, timelineHeight, contentBounds.size.width, mainAreaHeight)];
+  [_mainSplitView setVertical: NO];
+  [_mainSplitView setAutoresizingMask: NSViewWidthSizable];
+
+  _contentSplitView = [[NSSplitView alloc] initWithFrame:
+    NSMakeRect(0, 0, contentBounds.size.width, mainAreaHeight)];
+  [_contentSplitView setVertical: YES];
+  [_contentSplitView setAutoresizingMask: NSViewHeightSizable | NSViewWidthSizable];
+
+  VEMediaBrowserView *browser = self.mediaBrowser;
+  [browser setFrame: NSMakeRect(0, 0, browserWidth, mainAreaHeight)];
+  [browser setAutoresizingMask: NSViewHeightSizable];
+
+  NSView *viewer = [self.viewerController view];
+  [viewer setFrame: NSMakeRect(browserWidth, 0, viewerWidth, mainAreaHeight)];
+  [viewer setAutoresizingMask: NSViewHeightSizable];
+
+  NSView *inspector = [_inspectorController panel];
+  _inspectorPanel = [[NSView alloc] initWithFrame:
+    NSMakeRect(0, 0, inspectorWidth, mainAreaHeight)];
+  [_inspectorPanel setAutoresizingMask: NSViewHeightSizable];
+  [inspector setFrame: [_inspectorPanel bounds]];
+  [_inspectorPanel addSubview: inspector];
+
+  [_contentSplitView addSubview: browser];
+  [_contentSplitView addSubview: viewer];
+  [_contentSplitView addSubview: _inspectorPanel];
+
+  VETimelineView *timeline = self.timelineView;
+  [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
+  [timeline setAutoresizingMask: NSViewWidthSizable];
+
+  [content addSubview: _mainSplitView];
+  [content addSubview: timeline];
+
+  [_mainSplitView addSubview: _contentSplitView];
+}
+
+#pragma mark - VEMediaBrowserViewDelegate
+
+- (void)mediaBrowserDidChangeSelection:(id)browser
+{
+  NSArray<VEMediaAsset *> *selected = [browser selectedAssets];
+  if ([selected count] > 0)
+    [self.viewerController showAsset: selected.firstObject];
+  else
+    [self.viewerController showAsset: nil];
+}
+
+- (void)mediaBrowserDidRequestAddToTimeline:(id)browser
+{
+  NSWindowController *wc = [self.window windowController];
+  VideoDocument *doc = (VideoDocument *)wc.document;
+  if (doc == nil)
+    return;
+
+  NSArray<VEMediaAsset *> *selected = [browser selectedAssets];
+  if ([selected count] == 0)
+    return;
+
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (VEMediaAsset *asset in selected)
+    {
+      VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
+      clip.sourceIn = 0.0;
+      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : 5.0;
+      [clips addObject: clip];
+    }
+
+  if ([clips count] > 0)
+    {
+      VEAddClipsCommand *cmd =
+        [[VEAddClipsCommand alloc] initWithTimeline: doc.project.timeline
+                                             clips: clips];
+      [doc.commandStack executeCommand: cmd];
+      [cmd release];
+    }
+
+  [_timelineView reloadData];
+}
+
+- (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs
+{
+  (void)browser;
+  [_mediaLibraryController importFiles: fileURLs];
+}
+
+- (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset
+{
+  (void)browser;
+  [_mediaLibraryController renameSelectedAsset: asset.name];
+}
+
+- (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  (void)browser;
+  (void)assets;
+  [_mediaLibraryController removeSelectedAssets];
+}
+
+#pragma mark - VETimelineViewDelegate
+
+- (void)timelineViewDidChangeSelection:(id)view
+{
+}
+
+- (void)timelineViewDidChangePlayhead:(id)view
+{
+}
+
+#pragma mark - Toolbar Actions
+
+- (void)importMedia:(id)sender
+{
+  (void)sender;
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = YES;
+  panel.canChooseDirectories = NO;
+  panel.allowsMultipleSelection = YES;
+  [panel beginSheetModalForWindow: _mainWindow completionHandler:
+    ^(NSInteger result) {
+      if (result == NSModalResponseOK)
+        {
+          for (NSURL *url in panel.URLs)
+            {
+              VEMediaAsset *asset = [[VEMediaAsset alloc] init];
+              asset.uniqueID = [[NSUUID UUID] UUIDString];
+              asset.name = [url lastPathComponent];
+              asset.mediaType = VEMediaTypeVideo;
+              [_veDocument.project addAsset: asset];
+              [asset release];
+            }
+          [self.mediaBrowser setAssets: _veDocument.project.assets];
+          [self.timelineView reloadData];
+        }
+    }];
+}
+
+- (void)addTitle:(id)sender
+{
+  (void)sender;
+  [self showTitlePanel: nil];
+}
+
+- (void)addTransition:(id)sender
+{
+  (void)sender;
+  [self showTransitionPicker: nil];
+}
+
+- (void)zoomIn:(id)sender
+{
+  (void)sender;
+  if (_timelineLayout != nil)
+    {
+      CGFloat current = _timelineLayout.pixelsPerSecond;
+      _timelineLayout.pixelsPerSecond = current * 1.25;
+      [_timelineView reloadData];
+    }
+}
+
+- (void)zoomOut:(id)sender
+{
+  (void)sender;
+  if (_timelineLayout != nil)
+    {
+      CGFloat current = _timelineLayout.pixelsPerSecond;
+      _timelineLayout.pixelsPerSecond = current / 1.25;
+      [_timelineView reloadData];
+    }
+}
+
+- (void)toggleSnapping:(id)sender
+{
+  (void)sender;
+  _timelineView.snappingEnabled = !_timelineView.snappingEnabled;
+}
+
+- (void)toggleInspector:(id)sender
+{
+  (void)sender;
+  _inspectorVisible = !_inspectorVisible;
+  [_inspectorPanel setHidden: !_inspectorVisible];
+}
+
+#pragma mark - Panel Actions
+
+- (void)showExportPanel:(id)sender
+{
+  (void)sender;
+  if (_veDocument == nil)
+    return;
+  ExportPanel *panel = [ExportPanel sharedPanel];
+  panel.project = _veDocument.project;
+  panel.engine = (id<VEMediaEngine>)_veDocument.engine;
+  [panel showExportPanel];
+}
+
+- (void)showTitlePanel:(id)sender
+{
+  (void)sender;
+  TitlePanel *panel = [TitlePanel sharedPanel];
+  [panel showTitlePanel];
+}
+
+- (void)showTransitionPicker:(id)sender
+{
+  (void)sender;
+  TransitionPicker *picker = [TransitionPicker sharedPicker];
+  [picker showTransitionPicker];
+}
+
+#pragma mark - NSToolbarDelegate
+
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar
+{
+  (void)toolbar;
+  return @[
+    @"Import", @"Title", @"Transition",
+    NSToolbarSeparatorItemIdentifier,
+    @"ZoomIn", @"ZoomOut", @"Snap",
+    NSToolbarFlexibleSpaceItemIdentifier,
+    @"Inspector"
+  ];
+}
+
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
+{
+  (void)toolbar;
+  return @[
+    @"Import", @"Title", @"Transition",
+    @"ZoomIn", @"ZoomOut", @"Snap", @"Inspector",
+    NSToolbarSeparatorItemIdentifier,
+    NSToolbarFlexibleSpaceItemIdentifier
+  ];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+itemForItemIdentifier:(NSString *)itemIdentifier
+willBeInsertedIntoToolbar:(BOOL)willInsert
+{
+  (void)toolbar;
+  (void)willInsert;
+
+  NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier: itemIdentifier];
+  item.label = itemIdentifier;
+  item.target = self;
+
+  if ([itemIdentifier isEqualToString: @"Import"])
+    item.action = @selector(importMedia:);
+  else if ([itemIdentifier isEqualToString: @"Title"])
+    item.action = @selector(addTitle:);
+  else if ([itemIdentifier isEqualToString: @"Transition"])
+    item.action = @selector(addTransition:);
+  else if ([itemIdentifier isEqualToString: @"ZoomIn"])
+    item.action = @selector(zoomIn:);
+  else if ([itemIdentifier isEqualToString: @"ZoomOut"])
+    item.action = @selector(zoomOut:);
+  else if ([itemIdentifier isEqualToString: @"Snap"])
+    item.action = @selector(toggleSnapping:);
+  else if ([itemIdentifier isEqualToString: @"Inspector"])
+    item.action = @selector(toggleInspector:);
+
+  return [item autorelease];
+}
+
+@end

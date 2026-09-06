@@ -1,0 +1,800 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "ViewerController.h"
+
+#import "VEMediaEngine.h"
+#import "VEMLTEngine.h"
+#import "VEProject.h"
+#import "VEProjectSettings.h"
+#import "VEClip.h"
+#import "VETimeline.h"
+#import "VEMediaAsset.h"
+#import "VEViewerFrameView.h"
+
+/* Borderless windows cannot become key by default, so fullscreen would be
+ * deaf to Escape; this subclass exists purely to lift both restrictions. */
+@interface VEBorderlessWindow : NSWindow
+{
+  __unsafe_unretained id _escapeTarget;
+}
+@property (nonatomic, assign) id escapeTarget;
+@end
+
+@implementation VEBorderlessWindow
+@synthesize escapeTarget = _escapeTarget;
+
+- (BOOL)canBecomeKeyWindow
+{
+  return YES;
+}
+
+- (BOOL)canBecomeMainWindow
+{
+  return YES;
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+  if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"]
+      && _escapeTarget)
+    {
+      [_escapeTarget performSelector: @selector(exitFullscreen)];
+      return;
+    }
+  [super keyDown: event];
+}
+
+@end
+
+static NSString * const VEViewerClockFormat = @"%02ld:%02ld";
+
+/* Clock as mm:ss; minutes past 59 simply keep counting - the viewer never
+ * shows hours because source clips rarely are that long and the compact
+ * readout matches the transport bar. */
+static NSString *VEFormatClock(double seconds)
+{
+  if (seconds < 0.0)
+    seconds = 0.0;
+  NSInteger total = (NSInteger) (seconds + 0.5);
+  return [[NSString alloc] initWithFormat: VEViewerClockFormat,
+                   (long) total / 60, (long) total % 60];
+}
+
+/* Still images have no duration in the model (SPEC 21); give them a fixed
+ * preview length so scrubbing/playing them in source mode works at all. */
+static const double kImagePreviewSeconds = 5.0;
+
+/* Layout metrics follow AppearanceMetrics.h values from the eau theme. */
+static const CGFloat kBarHeight = 28.0;
+static const CGFloat kButtonHeight = 20.0;
+static const CGFloat kControlGap = 12.0;
+static const CGFloat kEdgePadding = 8.0;
+static const CGFloat kTimeFieldWidth = 110.0;
+static const CGFloat kVolumeSliderWidth = 90.0;
+static const CGFloat kFullscreenButtonWidth = 96.0;
+static const CGFloat kRangeButtonWidth = 64.0;
+
+@interface ViewerController ()
+- (void)playTick:(NSTimer *)timer;
+- (void)gotoBeginning:(id)sender;
+- (void)stepBackward:(id)sender;
+- (void)togglePlayPause:(id)sender;
+- (void)stepForward:(id)sender;
+- (void)gotoEnd:(id)sender;
+- (void)seekChanged:(id)sender;
+- (void)volumeChanged:(id)sender;
+- (void)toggleFullscreen:(id)sender;
+- (void)setInPointAction:(id)sender;
+- (void)setOutPointAction:(id)sender;
+- (void)clearRangeAction:(id)sender;
+@end
+
+@implementation ViewerController
+{
+  /* Engine is retained whether injected or lazily created here. */
+  NSView *_rootView;
+  NSView *_stageView;
+  VEViewerFrameView *_frameView;
+  NSView *_transportBar;
+  NSButton *_beginButton;
+  NSButton *_backButton;
+  NSButton *_playButton;
+  NSButton *_forwardButton;
+  NSButton *_endButton;
+  NSSlider *_seekSlider;
+  NSTextField *_timeField;
+  NSSlider *_volumeSlider;
+  NSButton *_fullscreenButton;
+  NSView *_inOutBar;
+  NSButton *_setInButton;
+  NSButton *_setOutButton;
+  NSTextField *_rangeField;
+  NSButton *_clearRangeButton;
+
+  BOOL _sourceMode;
+  double _position;
+  double _duration;
+  double _fps;
+  double _inPoint;
+  double _outPoint;
+  double _volume;
+
+  NSTimer *_playTimer;
+  double _playbackStartPosition;
+  NSDate *_playbackStartWall;
+
+  NSWindow *_fullscreenWindow;
+}
+
+@synthesize delegate = _delegate;
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    {
+      _fps = 30.0;
+      _volume = 1.0;
+      _engine = nil;
+      [self buildInterface];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [self shutdown];
+  [_engine release];
+  [_rootView release];
+  [_frameView release];         // our own claim from buildInterface
+  [_playbackStartWall release];
+  [super dealloc];
+}
+
+#pragma mark - Public API
+
+- (NSView *)view
+{
+  return _rootView;
+}
+
+- (void)setEngine:(id <VEMediaEngine>)engine
+{
+  if (_engine == engine)
+    return;
+  [_engine release];
+  _engine = [engine retain];
+}
+
+- (void)showAsset:(VEMediaAsset *)asset
+{
+  [self pausePlayback];
+
+  if (_fullscreenWindow)
+    [self exitFullscreen];
+
+  if (asset == nil)
+    return;
+  [self ensureEngine];
+
+  /* Source preview runs through a throwaway single-clip project: the
+   * engine facade only understands projects, and building one per asset
+   * keeps the real edit state untouched (non-destructive per SPEC 8). */
+  VEProject *tempProject = [[VEProject alloc] init];
+  [tempProject addAsset: asset];
+
+  VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
+  double length = asset.durationSeconds > 0.0 ? asset.durationSeconds
+                                              : kImagePreviewSeconds;
+  clip.sourceIn = 0.0;
+  clip.sourceOut = length;
+  [tempProject.timeline appendClipsToMain: @[ clip ]];
+
+  NSError *error = nil;
+  if (![_engine synchronizeWithProject: tempProject error: &error])
+    {
+      NSLog(@"ViewerController: could not open %@ for preview (%@)",
+            asset.name, error.localizedDescription);
+      [tempProject release];
+      return;
+    }
+
+  _sourceMode = YES;
+  _duration = [_engine duration];
+  _position = 0.0;
+  _inPoint = 0.0;
+  _outPoint = _duration;
+  _fps = tempProject.settings.fps > 0.0 ? tempProject.settings.fps : 30.0;
+
+  [tempProject release];
+
+  [_inOutBar setHidden: NO];
+  [self relayoutStage];
+  [self updateTransportRange];
+  [self renderAtPosition: _position];
+  [self updateControlStates];
+  [self notifyRangeChanged];
+}
+
+- (void)showTimelineAtTime:(double)seconds
+{
+  [self pausePlayback];
+
+  if (_fullscreenWindow)
+    [self exitFullscreen];
+
+  [self ensureEngine];
+  _sourceMode = NO;
+  _duration = [_engine duration];
+  _position = MIN(MAX(seconds, 0.0), _duration);
+  _outPoint = _duration;
+
+  [_inOutBar setHidden: YES];
+  [self relayoutStage];
+  [self updateTransportRange];
+  [self renderAtPosition: _position];
+  [self updateControlStates];
+}
+
+- (double)inPoint
+{
+  return _inPoint;
+}
+
+- (double)outPoint
+{
+  return _outPoint;
+}
+
+- (void)shutdown
+{
+  [self pausePlayback];
+  if (_fullscreenWindow)
+    [self exitFullscreen];
+}
+
+#pragma mark - Interface building
+
+- (NSButton *)transportButtonWithTitle:(NSString *)title
+                                action:(SEL)action
+                                width:(CGFloat)width
+{
+  NSButton *button =
+    [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, width, kButtonHeight)];
+  [button setTitle: title];
+  [button setButtonType: NSMomentaryLightButton];
+  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setFont: [NSFont systemFontOfSize: 11]];
+  [button setTarget: self];
+  [button setAction: action];
+  return button;
+}
+
+- (NSTextField *)nonEditableLabelWithFrame:(NSRect)frame
+{
+  NSTextField *field = [[NSTextField alloc] initWithFrame: frame];
+  [field setEditable: NO];
+  [field setSelectable: NO];
+  [field setBordered: NO];
+  [field setDrawsBackground: NO];
+  [field setAlignment: NSTextAlignmentCenter];
+  [field setFont: [NSFont systemFontOfSize: 11]];
+  [field setStringValue: @"00:00 / 00:00"];
+  return field;
+}
+
+- (void)buildInterface
+{
+  NSRect initial = NSMakeRect(0, 0, 480, 320);
+  _rootView = [[NSView alloc] initWithFrame: initial];
+
+  /* Stage hosts the frame view so fullscreen can swap the frame view out
+   * and back without disturbing the bars' layout bookkeeping. */
+  _stageView = [[NSView alloc] initWithFrame: NSMakeRect(0, 2 * kBarHeight,
+                                                         480, 320 - 2 * kBarHeight)];
+  [_stageView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  [_rootView addSubview: _stageView];
+  [_stageView release];
+
+  _frameView = [[VEViewerFrameView alloc]
+    initWithFrame: [_stageView bounds]];
+  [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  [_frameView retain];          // our ivar claim; hierarchy holds another
+  [_stageView addSubview: _frameView];
+
+  _transportBar = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 480,
+                                                            kBarHeight)];
+  [_transportBar setAutoresizingMask: NSViewWidthSizable];
+  [_rootView addSubview: _transportBar];
+  [_transportBar release];
+
+  _beginButton = [self transportButtonWithTitle: @"|<"
+                                         action: @selector(gotoBeginning:)
+                                          width: 32];
+  _backButton = [self transportButtonWithTitle: @"<"
+                                        action: @selector(stepBackward:)
+                                         width: 30];
+  _playButton = [self transportButtonWithTitle: @"Play"
+                                        action: @selector(togglePlayPause:)
+                                         width: 60];
+  _forwardButton = [self transportButtonWithTitle: @">"
+                                           action: @selector(stepForward:)
+                                            width: 30];
+  _endButton = [self transportButtonWithTitle: @">|"
+                                       action: @selector(gotoEnd:)
+                                        width: 32];
+  _fullscreenButton = [self transportButtonWithTitle: @"Full Screen"
+                                              action: @selector(toggleFullscreen:)
+                                               width: kFullscreenButtonWidth];
+
+  _seekSlider = [[NSSlider alloc]
+    initWithFrame: NSMakeRect(0, 4, 100, kButtonHeight)];
+  [_seekSlider setMinValue: 0.0];
+  [_seekSlider setMaxValue: 0.0];
+  [_seekSlider setContinuous: NO];
+  [_seekSlider setTarget: self];
+  [_seekSlider setAction: @selector(seekChanged:)];
+
+  _timeField = [self nonEditableLabelWithFrame:
+                         NSMakeRect(0, 3, kTimeFieldWidth, 18)];
+
+  _volumeSlider = [[NSSlider alloc]
+    initWithFrame: NSMakeRect(0, 4, kVolumeSliderWidth, kButtonHeight)];
+  [_volumeSlider setMinValue: 0.0];
+  [_volumeSlider setMaxValue: 1.0];
+  [_volumeSlider setDoubleValue: 1.0];
+  [_volumeSlider setContinuous: YES];
+  [_volumeSlider setTarget: self];
+  [_volumeSlider setAction: @selector(volumeChanged:)];
+  /* The engine facade exposes no audio control yet; keep the user's value
+   * so it can be applied the moment the facade grows one. */
+  _volumeSlider.toolTip = @"Volume";
+
+  NSArray *barControls = @[ _beginButton, _backButton, _playButton,
+                            _forwardButton, _endButton, _fullscreenButton,
+                            _seekSlider, _timeField, _volumeSlider ];
+  for (NSView *control in barControls)
+    {
+      [_transportBar addSubview: control];
+      [control release];
+    }
+
+  /* In/out range row, visible in source mode only. */
+  _inOutBar = [[NSView alloc] initWithFrame: NSMakeRect(0, kBarHeight, 480,
+                                                        kBarHeight)];
+  [_inOutBar setAutoresizingMask: NSViewWidthSizable];
+  [_rootView addSubview: _inOutBar];
+  [_inOutBar release];
+
+  _setInButton = [self transportButtonWithTitle: @"Set In"
+                                         action: @selector(setInPointAction:)
+                                          width: kRangeButtonWidth];
+  _setOutButton = [self transportButtonWithTitle: @"Set Out"
+                                          action: @selector(setOutPointAction:)
+                                           width: kRangeButtonWidth + 6];
+  NSButton *clearButton =
+    [self transportButtonWithTitle: @"Clear"
+                            action: @selector(clearRangeAction:)
+                             width: 56];
+  _clearRangeButton = clearButton;
+  _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
+  _rangeField.stringValue = @"";
+
+  NSArray *rangeControls = @[ _setInButton, _setOutButton, _clearRangeButton,
+                              _rangeField ];
+  for (NSView *control in rangeControls)
+    {
+      [_inOutBar addSubview: control];
+      [control release];
+    }
+
+  [self relayoutBarsForWidth: 480];
+  _inOutBar.hidden = YES;
+  [self relayoutStage];
+  [self updateControlStates];
+}
+
+/* Positions controls inside the two bottom bars once; autoresizing masks
+ * then keep left clusters glued left and right clusters glued right while
+ * the sliders absorb window width changes. */
+- (void)relayoutBarsForWidth:(CGFloat)width
+{
+  CGFloat x = kEdgePadding;
+  NSRect frame = _beginButton.frame;
+  frame.origin.x = x;
+  _beginButton.frame = frame;
+  x += frame.size.width + 4;
+
+  frame = _backButton.frame;
+  frame.origin.x = x;
+  _backButton.frame = frame;
+  x += frame.size.width + 4;
+
+  frame = _playButton.frame;
+  frame.origin.x = x;
+  _playButton.frame = frame;
+  x += frame.size.width + 4;
+
+  frame = _forwardButton.frame;
+  frame.origin.x = x;
+  _forwardButton.frame = frame;
+  x += frame.size.width + 4;
+
+  frame = _endButton.frame;
+  frame.origin.x = x;
+  _endButton.frame = frame;
+
+  CGFloat right = width - kEdgePadding;
+  frame = _fullscreenButton.frame;
+  frame.origin.x = right - frame.size.width;
+  _fullscreenButton.frame = frame;
+  right = frame.origin.x - kControlGap;
+
+  frame = _volumeSlider.frame;
+  frame.origin.x = right - frame.size.width;
+  _volumeSlider.frame = frame;
+  right = frame.origin.x - kControlGap;
+
+  frame = _timeField.frame;
+  frame.origin.x = right - frame.size.width;
+  _timeField.frame = frame;
+
+  CGFloat sliderX = _endButton.frame.origin.x
+                    + _endButton.frame.size.width + 8;
+  CGFloat sliderW = _timeField.frame.origin.x - kControlGap - sliderX;
+  if (sliderW < 40)
+    sliderW = 40;
+  _seekSlider.frame = NSMakeRect(sliderX, 4, sliderW, kButtonHeight);
+
+  /* Masks: fixed buttons stay put relative to their current edge, the
+   * seek slider stretches between the clusters. */
+  [_fullscreenButton setAutoresizingMask: NSViewMinXMargin];
+  [_volumeSlider setAutoresizingMask: NSViewMinXMargin];
+  [_timeField setAutoresizingMask: NSViewMinXMargin];
+  [_seekSlider setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
+
+  /* Range row: Set In / Set Out on the left, Clear on the right, label
+   * stretching in between. */
+  x = kEdgePadding;
+  frame = _setInButton.frame;
+  frame.origin.x = x;
+  _setInButton.frame = frame;
+  x += frame.size.width + kControlGap;
+
+  frame = _setOutButton.frame;
+  frame.origin.x = x;
+  _setOutButton.frame = frame;
+
+  right = width - kEdgePadding;
+  frame = _clearRangeButton.frame;
+  frame.origin.x = right - frame.size.width;
+  _clearRangeButton.frame = frame;
+
+  CGFloat labelX = _setOutButton.frame.origin.x
+                   + _setOutButton.frame.size.width + kControlGap;
+  CGFloat labelW = _clearRangeButton.frame.origin.x - kControlGap - labelX;
+  if (labelW < 40)
+    labelW = 40;
+  _rangeField.frame = NSMakeRect(labelX, 3, labelW, 18);
+
+  [_clearRangeButton setAutoresizingMask: NSViewMinXMargin];
+  [_rangeField setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
+}
+
+/* Moves the stage above whichever bars are currently visible; called on
+ * every mode switch because hiding a view does not reclaim its space. */
+- (void)relayoutStage
+{
+  CGFloat barsHeight = [_inOutBar isHidden] ? kBarHeight : 2 * kBarHeight;
+  NSRect rootBounds = _rootView.bounds;
+  NSRect stageFrame = NSMakeRect(0, barsHeight,
+                                 rootBounds.size.width,
+                                 rootBounds.size.height - barsHeight);
+  if (stageFrame.size.height < 40)
+    stageFrame.size.height = 40;
+  [_stageView setFrame: stageFrame];
+  [_frameView setFrame: [_stageView bounds]];
+}
+
+#pragma mark - Playback
+
+- (BOOL)isPlaying
+{
+  return _playTimer != nil;
+}
+
+- (void)pausePlayback
+{
+  if (_playTimer)
+    {
+      [_playTimer invalidate];
+      [_playTimer release];
+      _playTimer = nil;
+    }
+  [_playbackStartWall release];
+  _playbackStartWall = nil;
+  _playButton.title = @"Play";
+}
+
+- (void)startPlayback
+{
+  if (_playTimer || _duration <= 0.0)
+    return;
+  if (_position >= _outPoint)
+    _position = _inPoint;
+
+  _playbackStartPosition = _position;
+  [_playbackStartWall release];
+  _playbackStartWall = [[NSDate alloc] init];
+
+  _playButton.title = @"Pause";
+  /* Ten pulls per second keeps the UI responsive; finer smoothness comes
+   * with a push playback pipeline later (SPEC 26). */
+  _playTimer = [[NSTimer timerWithTimeInterval: 0.1
+					target: self
+				      selector: @selector(playTick:)
+				      userInfo: nil
+				       repeats: YES] retain];
+  [[NSRunLoop mainRunLoop] addTimer: _playTimer
+			    forMode: NSDefaultRunLoopMode];
+}
+
+- (void)playTick:(NSTimer *)timer
+{
+  (void)timer;
+  NSTimeInterval elapsed = [[NSDate date] timeIntervalSinceDate: _playbackStartWall];
+  double newPos = _playbackStartPosition + elapsed;
+  if (newPos >= _outPoint)
+    {
+      newPos = _outPoint;
+      [self pausePlayback];
+    }
+  _position = newPos;
+  [self renderAtPosition: _position];
+  [self updateTransportRange];
+}
+
+- (void)setPosition:(double)position
+{
+  _position = MAX(0.0, MIN(position, _duration));
+  [self updateTransportRange];
+  [self renderAtPosition: _position];
+}
+
+- (void)ensureEngine
+{
+  if (_engine)
+    return;
+  /* Own engine by default; setEngine: replaces it when a shared graph is
+   * wanted (document-driven timeline playback). */
+  _engine = [[VEMLTEngine alloc] init];
+}
+
+- (void)renderAtPosition:(double)seconds
+{
+  [self ensureEngine];
+  NSRect bounds = _frameView.bounds;
+  /* Cap the pull resolution so 10fps previews stay cheap even when the
+   * pane is huge (SPEC 25: reduced preview quality beats a stalled UI). */
+  CGFloat w = MIN(bounds.size.width, 960);
+  CGFloat h = MIN(bounds.size.height, 540);
+  if (w < 160 || h < 90)
+    {
+      w = 320;
+      h = 180;
+    }
+  [_engine setPreviewSize: NSMakeSize(w, h)];
+
+  NSImage *frame = [_engine renderFrameAtTime: seconds];
+  [_frameView setFrameImage: frame];
+}
+
+#pragma mark - Transport actions
+
+- (void)gotoBeginning:(id)sender
+{
+  (void)sender;
+  [self pausePlayback];
+  [self setPosition: 0.0];
+}
+
+- (void)stepBackward:(id)sender
+{
+  (void)sender;
+  [self pausePlayback];
+  [self setPosition: _position - 1.0 / _fps];
+}
+
+- (void)togglePlayPause:(id)sender
+{
+  (void)sender;
+  if ([self isPlaying])
+    [self pausePlayback];
+  else
+    [self startPlayback];
+}
+
+- (void)stepForward:(id)sender
+{
+  (void)sender;
+  [self pausePlayback];
+  [self setPosition: _position + 1.0 / _fps];
+}
+
+- (void)gotoEnd:(id)sender
+{
+  (void)sender;
+  [self pausePlayback];
+  [self setPosition: _duration];
+}
+
+- (void)seekChanged:(id)sender
+{
+  (void)sender;
+  double position = [_seekSlider doubleValue];
+  if ([self isPlaying])
+    {
+      /* Restart the clock from the new spot instead of fighting the drag. */
+      [self pausePlayback];
+      [self setPosition: position];
+      [self startPlayback];
+    }
+  else
+    {
+      [self setPosition: position];
+    }
+}
+
+- (void)volumeChanged:(id)sender
+{
+  _volume = [(NSSlider *) sender doubleValue];
+}
+
+#pragma mark - Range actions
+
+- (void)setInPointAction:(id)sender
+{
+  (void)sender;
+  if (!_sourceMode)
+    return;
+  _inPoint = MIN(_position, _outPoint);
+  [self updateRangeDisplay];
+  [self notifyRangeChanged];
+}
+
+- (void)setOutPointAction:(id)sender
+{
+  (void)sender;
+  if (!_sourceMode)
+    return;
+  _outPoint = MAX(_position, _inPoint);
+  [self updateRangeDisplay];
+  [self notifyRangeChanged];
+}
+
+- (void)clearRangeAction:(id)sender
+{
+  (void)sender;
+  if (!_sourceMode)
+    return;
+  _inPoint = 0.0;
+  _outPoint = _duration;
+  [self updateRangeDisplay];
+  [self notifyRangeChanged];
+}
+
+- (void)notifyRangeChanged
+{
+  if (_delegate && [_delegate respondsToSelector: @selector(viewerDidChangeRange:)])
+    [_delegate viewerDidChangeRange: self];
+}
+
+- (void)updateRangeDisplay
+{
+  NSString *inText = VEFormatClock(_inPoint);
+  NSString *outText = VEFormatClock(_outPoint);
+  _rangeField.stringValue =
+    [NSString stringWithFormat: @"In %@ / Out %@", inText, outText];
+  [inText release];
+  [outText release];
+}
+
+#pragma mark - Fullscreen
+
+- (void)toggleFullscreen:(id)sender
+{
+  (void)sender;
+  if (_fullscreenWindow)
+    [self exitFullscreen];
+  else
+    [self enterFullscreen];
+}
+
+- (void)enterFullscreen
+{
+  if (_fullscreenWindow)
+    return;
+
+  NSRect screenFrame = [[NSScreen mainScreen] frame];
+
+  [_frameView retain];          // keep alive across the superview swap
+  [_frameView removeFromSuperview];
+
+  VEBorderlessWindow *window =
+    [[VEBorderlessWindow alloc] initWithContentRect: screenFrame
+					  styleMask: NSBorderlessWindowMask
+					    backing: NSBackingStoreBuffered
+					      defer: NO];
+  [window setContentView: _frameView];
+  [_frameView setFrame: [[window contentView] bounds]];
+  [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  [_frameView release];         // window now owns it
+
+  [window setLevel: NSFloatingWindowLevel];
+  window.escapeTarget = self;
+  [window makeKeyAndOrderFront: self];
+
+  _fullscreenWindow = window;   // our ivar keeps the window itself
+
+  _fullscreenButton.title = @"Exit Full Screen";
+}
+
+- (void)exitFullscreen
+{
+  if (!_fullscreenWindow)
+    return;
+
+  [_frameView retain];
+  [_frameView removeFromSuperview];     // detaches from borderless window
+  [_stageView addSubview: _frameView];
+  [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  [_frameView setFrame: [_stageView bounds]];
+  [_frameView release];         // balance the enter-side claim
+
+  [_fullscreenWindow release];
+  _fullscreenWindow = nil;
+
+  _fullscreenButton.title = @"Full Screen";
+  [self renderAtPosition: _position];
+}
+
+#pragma mark - State display
+
+- (void)updateTransportRange
+{
+  NSString *positionText = VEFormatClock(_position);
+  NSString *durationText = VEFormatClock(_duration);
+  _timeField.stringValue = [NSString stringWithFormat: @"%@ / %@",
+                                     positionText, durationText];
+  [positionText release];
+  [durationText release];
+
+  [_seekSlider setMaxValue: _duration];
+  /* While playing the timer owns the playhead; a user drag fires
+   * seekChanged: which re-anchors playback, so no feedback loop here. */
+  if (![self isPlaying])
+    [_seekSlider setDoubleValue: _position];
+
+  if (_sourceMode)
+    [self updateRangeDisplay];
+}
+
+- (void)updateControlStates
+{
+  BOOL hasContent = _duration > 0.0;
+  [_beginButton setEnabled: hasContent];
+  [_backButton setEnabled: hasContent];
+  [_playButton setEnabled: hasContent];
+  [_forwardButton setEnabled: hasContent];
+  [_endButton setEnabled: hasContent];
+  [_seekSlider setEnabled: hasContent];
+  [_setInButton setEnabled: hasContent];
+  [_setOutButton setEnabled: hasContent];
+  [_clearRangeButton setEnabled: hasContent];
+}
+
+@end

@@ -1,0 +1,62 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <Foundation/Foundation.h>
+#import "VECommandStack.h"
+
+@class VEProject;
+@class VEMediaAsset;
+@class VETimeline;
+
+/* Undoable media-library operations (SPEC 14 lists import as an undoable
+ * editing operation). Asset commands snapshot serialized assets so undo
+ * restores the exact metadata, thumbnails references included. */
+
+/* Adds assets to the project's media library. Refused atomically when any
+ * asset ID is already present. */
+@interface VEAddAssetsCommand : VECommand
+
+- (instancetype)initWithProject:(VEProject *)project
+                         assets:(NSArray<VEMediaAsset *> *)assets;
+
+@end
+
+/* Removes assets and (because the project API is used) every timeline
+ * clip referencing them; undo re-adds the assets with identical IDs. */
+@interface VERemoveAssetsCommand : VECommand
+
+- (instancetype)initWithProject:(VEProject *)project
+                       assetIDs:(NSArray<NSString *> *)assetIDs;
+
+@end
+
+/* Renames the logical project name of an asset without touching its file. */
+@interface VERenameAssetCommand : VECommand
+
+- (instancetype)initWithProject:(VEProject *)project
+                        assetID:(NSString *)assetID
+                        newName:(NSString *)newName;
+
+@end
+
+/* Automatic photo motion (SPEC 22): writes scale/position keyframes across
+ * the clip's timeline duration. None clears the motion keyframes again. */
+typedef NS_ENUM(NSInteger, VEMotionPreset)
+{
+  VEMotionPresetNone = 0,
+  VEMotionPresetZoomIn = 1,
+  VEMotionPresetZoomOut = 2,
+  VEMotionPresetPanLeft = 3,
+  VEMotionPresetPanRight = 4
+};
+
+@interface VEApplyMotionPresetCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+                          preset:(VEMotionPreset)preset;
+
+@end

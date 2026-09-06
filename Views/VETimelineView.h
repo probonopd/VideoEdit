@@ -1,0 +1,85 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <AppKit/AppKit.h>
+
+#import "VETimelineLayout.h"
+
+@class VEProject;
+@class VEClip;
+@class VETimeline;
+@class VEWaveformStore;
+
+/* The timeline asks its delegate to perform every model change so all
+ * edits flow through the command stack (SPEC 14) and the view itself
+ * stays stateless about the edit. Drag previews are drawn locally but
+ * never mutate the model; final values are handed over on mouse-up. */
+@protocol VETimelineViewDelegate <NSObject>
+@optional
+- (void)timelineViewDidChangeSelection:(id)view;
+- (void)timelineViewDidChangePlayhead:(id)view;
+- (void)timelineViewDidRequestTogglePlayback:(id)view;
+- (void)timelineViewDidZoom:(id)view;
+- (void)timelineViewDidChangeSnapping:(id)view;
+- (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
+- (void)timelineViewDidRequestDeleteSelected:(id)view;
+- (void)timelineViewDidRequestDuplicateSelected:(id)view;
+- (void)timelineViewDidRequestCopySelected:(id)view;
+- (void)timelineViewDidRequestPaste:(id)view;
+- (void)timelineViewDidRequestSelectAll:(id)view;
+- (void)timelineView:(id)view
+    requestMoveClipWithID:(NSString *)clipID
+              toTrackKind:(VETrackKind)kind
+                   atTime:(double)time;
+- (void)timelineView:(id)view
+       requestTrimClipWithID:(NSString *)clipID
+                        edge:(VETrimEdge)edge
+                       toTime:(double)time;
+- (void)timelineView:(id)view
+    requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
+                          atTime:(double)time
+                         onTrack:(VETrackKind)kind;
+- (void)timelineView:(id)view
+    requestTransitionEditorForClipWithID:(NSString *)clipID;
+@end
+
+/* Single custom timeline surface (PLAN decision 9): one view draws all
+ * four track rows and their clips straight from layout queries over the
+ * model - no per-clip GUI objects (SPEC 33). Handles selection, trim,
+ * move, rubber band, playhead scrubbing, keyboard editing and drag &
+ * drop from the media browser. */
+@interface VETimelineView : NSView
+
+@property (nonatomic, assign) id <VETimelineViewDelegate> delegate;
+
+/* Not retained: the document owns the project and outlives the view. */
+@property (nonatomic, assign) VEProject *project;
+
+@property (nonatomic, retain) VETimelineLayout *layout;
+
+/* Not retained; owned by the timeline controller. */
+@property (nonatomic, assign) VEWaveformStore *waveformStore;
+
+@property (nonatomic, assign) double playheadTime;
+@property (nonatomic, copy) NSArray<NSString *> *selectedClipIDs;
+@property (nonatomic, assign, getter=isSnappingEnabled) BOOL snappingEnabled;
+
+/* Total duration currently displayed (drives content sizing). */
+@property (nonatomic, readonly) double displayedDuration;
+
+- (void)reloadData;
+- (void)zoomIn;
+- (void)zoomOut;
+
+- (void)selectAllClips;
+- (void)deselectAll;
+- (VEClip *)firstSelectedClip;
+- (NSArray<VEClip *> *)selectedClips;
+
+/* Asks the enclosing scroll view to bring the playhead into view. */
+- (void)revealPlayhead;
+
+@end

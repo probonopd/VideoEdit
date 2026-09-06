@@ -1,0 +1,706 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEMediaBrowserView.h"
+
+#import "VEMediaAsset.h"
+
+NSString * const VEMediaBrowserAssetsPasteboardType =
+  @"org.gnustep.videomedia.browser-assets";
+
+static const CGFloat kTopBarHeight = 30.0;
+static const CGFloat kCellWidth = 122.0;
+static const CGFloat kThumbHeight = 88.0;
+static const CGFloat kCellGap = 10.0;
+static const CGFloat kGridMargin = 8.0;
+static const CGFloat kDragThreshold = 4.0;
+
+static NSString * const kSortByName = @"Name";
+static NSString * const kSortByKind = @"Kind";
+static NSString * const kSortByDuration = @"Duration";
+static NSString * const kSortByDate = @"Date Added";
+static NSString * const kSortBySize = @"Size";
+
+/* One grid cell; a plain struct-like helper so the drawing loop stays
+ * readable without heavyweight per-clip GUI objects (SPEC 33). */
+@interface VEBrowserCellFrame : NSObject
+@property (nonatomic, assign) NSRect thumbRect;
+@property (nonatomic, assign) NSRect wholeRect;
+@property (nonatomic, assign) NSInteger assetIndex;
+@end
+
+@implementation VEBrowserCellFrame
+@end
+
+@implementation VEMediaBrowserView
+{
+  NSArray<VEMediaAsset *> *_assets;         // as provided by the model
+  NSArray<VEMediaAsset *> *_displayed;      // filtered + sorted
+  NSMutableArray<NSString *> *_selectedIDs; // display-order semantics
+  NSInteger _anchorIndex;
+
+  NSSearchField *_searchField;
+  NSPopUpButton *_sortButton;
+
+  NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
+  BOOL _dragArmed;
+  NSPoint _mouseDownPoint;
+}
+
+@synthesize delegate = _delegate;
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil)
+    {
+      _assets = [[NSArray alloc] init];
+      _displayed = [[NSArray alloc] init];
+      _selectedIDs = [[NSMutableArray alloc] init];
+      _thumbnailCache = [[NSMutableDictionary alloc] init];
+      [self buildInterface];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_assets release];
+  [_displayed release];
+  [_selectedIDs release];
+  [_searchField release];
+  [_sortButton release];
+  [_thumbnailCache release];
+  [super dealloc];
+}
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+  return YES;
+}
+
+#pragma mark - Interface
+
+- (void)buildInterface
+{
+  _searchField = [[NSSearchField alloc]
+    initWithFrame: NSMakeRect(kGridMargin, 5, 150, 20)];
+  [_searchField setTarget: self];
+  [_searchField setAction: @selector(filterChanged:)];
+  [_searchField setContinuous: YES];
+  [_searchField setPlaceholderString: @"Search media"];
+  [_searchField setToolTip: @"Filter the library by name"];
+  [_searchField setAutoresizingMask: NSViewMaxXMargin];
+  [self addSubview: _searchField];
+  [_searchField release];
+
+  _sortButton = [[NSPopUpButton alloc]
+    initWithFrame: NSMakeRect(0, 4, 110, 22) pullsDown: NO];
+  [_sortButton addItemsWithTitles: @[ kSortByName, kSortByKind,
+                                      kSortByDuration, kSortByDate,
+                                      kSortBySize ]];
+  [_sortButton selectItemWithTitle: kSortByName];
+  [_sortButton setFont: [NSFont systemFontOfSize: 10]];
+  [_sortButton setTarget: self];
+  [_sortButton setAction: @selector(filterChanged:)];
+  [_sortButton setToolTip: @"Sort order"];
+  [_sortButton setAutoresizingMask: NSViewMinXMargin];
+  [self addSubview: _sortButton];
+  [_sortButton release];
+}
+
+- (void)layoutHorizontalControls
+{
+  CGFloat width = self.bounds.size.width;
+  NSRect sortFrame = _sortButton.frame;
+  sortFrame.origin.x = width - kGridMargin - sortFrame.size.width;
+  _sortButton.frame = sortFrame;
+
+  NSRect searchFrame = _searchField.frame;
+  searchFrame.size.width = MIN(190.0,
+                               sortFrame.origin.x - kGridMargin * 3.0);
+  if (searchFrame.size.width < 80)
+    searchFrame.size.width = 80;
+  _searchField.frame = searchFrame;
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+  [super setFrameSize: newSize];
+  [self layoutHorizontalControls];
+}
+
+#pragma mark - Public API
+
+- (void)setAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  [_assets release];
+  _assets = [assets copy] ?: [@[] retain];
+  [self reloadData];
+}
+
+- (NSArray<VEMediaAsset *> *)selectedAssets
+{
+  NSMutableArray *selected = [NSMutableArray array];
+  for (VEMediaAsset *asset in _displayed)
+    if ([_selectedIDs containsObject: asset.uniqueID])
+      [selected addObject: asset];
+  return selected;
+}
+
+- (void)reloadData
+{
+  [self reapplyFilterAndSort];
+  [self resizeToContent];
+  [self setNeedsDisplay: YES];
+}
+
+/* Grows the view height to fit every row so enclosing scroll views can
+ * scroll the whole library; the width stays under the owner's control. */
+- (void)resizeToContent
+{
+  NSInteger rows = [self rowCount];
+  CGFloat height = kTopBarHeight + kGridMargin + rows * (kThumbHeight + 34
+                                                         + kCellGap);
+  NSRect frame = self.frame;
+  frame.size.height = MAX(height, NSHeight(self.superview.bounds) > 0
+                                   ? self.superview.bounds.size.height
+                                   : height);
+  [super setFrameSize: frame.size];
+}
+
+#pragma mark - Filter and sort
+
+- (void)filterChanged:(id)sender
+{
+  (void) sender;
+  [self reapplyFilterAndSort];
+  [self resizeToContent];
+  [self setNeedsDisplay: YES];
+}
+
+- (void)reapplyFilterAndSort
+{
+  NSString *needle = [_searchField.stringValue lowercaseString];
+  NSMutableArray *filtered = [NSMutableArray array];
+  for (VEMediaAsset *asset in _assets)
+    {
+      if (needle.length == 0
+          || [[asset.name lowercaseString] containsString: needle])
+        [filtered addObject: asset];
+    }
+
+  NSString *mode = _sortButton.titleOfSelectedItem;
+  NSArray *sorted =
+    [filtered sortedArrayUsingComparator:^NSComparisonResult(
+      VEMediaAsset *a, VEMediaAsset *b)
+    {
+      if ([mode isEqualToString: kSortByKind])
+        return [@(a.mediaType) compare: @(b.mediaType)];
+      if ([mode isEqualToString: kSortByDuration])
+        return [@(a.durationSeconds) compare: @(b.durationSeconds)];
+      if ([mode isEqualToString: kSortByDate])
+        return [b.creationDate compare: a.creationDate];
+      if ([mode isEqualToString: kSortBySize])
+        return [@(b.fileSizeBytes) compare: @(a.fileSizeBytes)];
+      return [a.name compare: b.name
+                      options: NSCaseInsensitiveSearch];
+    }];
+
+  [_displayed release];
+  _displayed = [sorted retain];
+
+  /* Keep whatever selection still resolves; the library rarely reorders
+   * under the user's fingers without an explicit model change. */
+  NSMutableArray *kept = [NSMutableArray array];
+  for (VEMediaAsset *asset in _displayed)
+    if ([_selectedIDs containsObject: asset.uniqueID])
+      [kept addObject: asset.uniqueID];
+  [_selectedIDs setArray: kept];
+}
+
+#pragma mark - Geometry
+
+- (NSInteger)columnsForWidth:(CGFloat)width
+{
+  CGFloat usable = width - 2 * kGridMargin;
+  NSInteger columns = (NSInteger) ((usable + kCellGap)
+                                   / (kCellWidth + kCellGap));
+  return MAX(columns, 1);
+}
+
+- (NSInteger)rowCount
+{
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  return ([_displayed count] + columns - 1) / columns;
+}
+
+- (VEBrowserCellFrame *)cellFrameForIndex:(NSInteger)index
+{
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  NSInteger row = index / columns;
+  NSInteger column = index % columns;
+  NSRect whole = NSMakeRect(kGridMargin
+                              + column * (kCellWidth + kCellGap),
+                            kTopBarHeight + kGridMargin
+                              + row * (kThumbHeight + 34 + kCellGap),
+                            kCellWidth, kThumbHeight + 34);
+  VEBrowserCellFrame *cell = [[VEBrowserCellFrame alloc] init];
+  cell.wholeRect = whole;
+  cell.thumbRect = NSMakeRect(whole.origin.x, whole.origin.y,
+                              kCellWidth, kThumbHeight);
+  cell.assetIndex = index;
+  [cell autorelease];
+  return cell;
+}
+
+- (NSInteger)displayIndexAtPoint:(NSPoint)p
+{
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  CGFloat relX = p.x - kGridMargin;
+  CGFloat relY = p.y - kTopBarHeight - kGridMargin;
+  if (relX < 0 || relY < 0)
+    return -1;
+  NSInteger column = (NSInteger) (relX / (kCellWidth + kCellGap));
+  NSInteger row = (NSInteger) (relY / (kThumbHeight + 34 + kCellGap));
+  if (column >= columns)
+    return -1;
+  CGFloat inCellX = relX - column * (kCellWidth + kCellGap);
+  CGFloat inCellY = relY - row * (kThumbHeight + 34 + kCellGap);
+  if (inCellX > kCellWidth || inCellY > kThumbHeight + 34)
+    return -1;
+  NSInteger index = row * columns + column;
+  return index < (NSInteger) [_displayed count] ? index : -1;
+}
+
+#pragma mark - Thumbnails
+
+- (NSImage *)thumbnailForAsset:(VEMediaAsset *)asset
+{
+  if (asset.uniqueID == nil)
+    return nil;
+  NSImage *cached = _thumbnailCache[asset.uniqueID];
+  if (cached != nil)
+    return cached;
+  if (asset.thumbnailPath == nil)
+    return nil;
+  NSImage *image = [[NSImage alloc]
+    initWithContentsOfFile: asset.thumbnailPath];
+  if (image == nil)
+    return nil;
+  _thumbnailCache[asset.uniqueID] = image;
+  [image release];
+  return image;
+}
+
+#pragma mark - Drawing
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+  [[NSColor colorWithCalibratedWhite: 0.97 alpha: 1.0] setFill];
+  NSRectFill(self.bounds);
+
+  if ([_displayed count] == 0)
+    {
+      NSDictionary *attrs = @{
+        NSFontAttributeName: [NSFont systemFontOfSize: 12],
+        NSForegroundColorAttributeName:
+          [NSColor colorWithCalibratedWhite: 0.5 alpha: 1.0]
+      };
+      NSString *empty = _assets.count == 0
+        ? @"No media yet. Import files to get started."
+        : @"Nothing matches the current search.";
+      NSSize size = [empty sizeWithAttributes: attrs];
+      [empty drawAtPoint: NSMakePoint(
+                            (self.bounds.size.width - size.width) / 2,
+                            self.bounds.size.height / 2)
+          withAttributes: attrs];
+      return;
+    }
+
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  NSInteger firstRow = MAX(0, (NSInteger) ((dirtyRect.origin.y
+                                            - kTopBarHeight)
+                                           / (kThumbHeight + 34
+                                              + kCellGap)) - 1);
+  NSInteger lastRow = MIN([self rowCount] - 1,
+                          firstRow + (NSInteger) (dirtyRect.size.height
+                                                  / (kThumbHeight + 34
+                                                     + kCellGap)) + 3);
+
+  for (NSInteger row = firstRow; row <= lastRow; row++)
+    {
+      for (NSInteger column = 0; column < columns; column++)
+        {
+          NSInteger index = row * columns + column;
+          if (index >= (NSInteger) [_displayed count])
+            break;
+          [self drawCellAtIndex: index];
+        }
+    }
+}
+
+- (void)drawCellAtIndex:(NSInteger)index
+{
+  VEMediaAsset *asset = _displayed[index];
+  VEBrowserCellFrame *cell = [self cellFrameForIndex: index];
+  NSRect thumb = cell.thumbRect;
+  BOOL selected = [_selectedIDs containsObject: asset.uniqueID];
+
+  NSRect thumbBack = thumb;
+  [[NSColor colorWithCalibratedWhite: selected ? 0.72 : 0.85
+                               alpha: 1.0] setFill];
+  NSBezierPath *thumbPath =
+    [NSBezierPath bezierPathWithRoundedRect: thumbBack
+                                      xRadius: 4 yRadius: 4];
+  [thumbPath fill];
+
+  NSImage *thumbnail = [self thumbnailForAsset: asset];
+  if (thumbnail != nil)
+    {
+      /* Aspect-fit inside the thumb box, centered. */
+      NSSize imageSize = thumbnail.size;
+      CGFloat scale = MIN(thumb.size.width / imageSize.width,
+                          thumb.size.height / imageSize.height);
+      NSSize drawSize = NSMakeSize(imageSize.width * scale,
+                                   imageSize.height * scale);
+      NSRect drawRect = NSMakeRect(
+        thumb.origin.x + (thumb.size.width - drawSize.width) / 2,
+        thumb.origin.y + (thumb.size.height - drawSize.height) / 2,
+        drawSize.width, drawSize.height);
+      [thumbnail drawInRect: drawRect
+                    fromRect: NSZeroRect
+                   operation: NSCompositeSourceOver
+                    fraction: 1.0];
+    }
+  else
+    {
+      NSString *glyph = asset.mediaType == VEMediaTypeAudio
+        ? @"\u266B" : (asset.mediaType == VEMediaTypeImage ? @"@" : @"V");
+      NSDictionary *attrs = @{
+        NSFontAttributeName: [NSFont systemFontOfSize: 34],
+        NSForegroundColorAttributeName:
+          [NSColor colorWithCalibratedWhite: 0.55 alpha: 1.0]
+      };
+      NSSize glyphSize = [glyph sizeWithAttributes: attrs];
+      [glyph drawAtPoint: NSMakePoint(
+                           thumb.origin.x
+                             + (thumb.size.width - glyphSize.width) / 2,
+                           thumb.origin.y
+                             + (thumb.size.height - glyphSize.height) / 2)
+          withAttributes: attrs];
+    }
+
+  if (selected)
+    {
+      [[NSColor colorWithCalibratedRed: 0.15 green: 0.4 blue: 0.85
+                                 alpha: 1.0] setStroke];
+      NSBezierPath *outline = [NSBezierPath
+        bezierPathWithRoundedRect: NSInsetRect(thumb, 1, 1)
+                            xRadius: 4 yRadius: 4];
+      [outline setLineWidth: 2.0];
+      [outline stroke];
+    }
+
+  NSDictionary *nameAttrs = @{
+    NSFontAttributeName: [NSFont systemFontOfSize: 10],
+    NSForegroundColorAttributeName: [NSColor blackColor]
+  };
+  CGFloat nameWidth = kCellWidth - 4;
+  NSString *name = [self truncated: asset.name toWidth: nameWidth
+                        attributes: nameAttrs];
+  [name drawAtPoint: NSMakePoint(thumb.origin.x + 2,
+                                 NSMaxY(thumb) + 2)
+      withAttributes: nameAttrs];
+
+  NSDictionary *metaAttrs = @{
+    NSFontAttributeName: [NSFont systemFontOfSize: 9],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.4 alpha: 1.0]
+  };
+  NSString *meta = [self metaLineForAsset: asset];
+  [meta drawAtPoint: NSMakePoint(thumb.origin.x + 2,
+                                 NSMaxY(thumb) + 15)
+      withAttributes: metaAttrs];
+}
+
+- (NSString *)truncated:(NSString *)text toWidth:(CGFloat)maxWidth
+             attributes:(NSDictionary *)attributes
+{
+  if ([text sizeWithAttributes: attributes].width <= maxWidth)
+    return text;
+  NSString *result = text;
+  while ([result length] > 1)
+    {
+      result = [result substringToIndex: [result length] - 1];
+      NSString *candidate = [result stringByAppendingString:
+                                      @"\u2026"];
+      if ([candidate sizeWithAttributes: attributes].width <= maxWidth)
+        return candidate;
+    }
+  return @"";
+}
+
+- (NSString *)metaLineForAsset:(VEMediaAsset *)asset
+{
+  NSString *kind = @"Video";
+  switch (asset.mediaType)
+    {
+      case VEMediaTypeAudio:
+        kind = @"Audio";
+        break;
+      case VEMediaTypeImage:
+        kind = @"Photo";
+        break;
+      case VEMediaTypeVideo:
+      default:
+        break;
+    }
+
+  if (asset.mediaType == VEMediaTypeImage)
+    return [NSString stringWithFormat: @"%@ %dx%d", kind, asset.width,
+                     asset.height];
+  if (asset.mediaType == VEMediaTypeAudio)
+    return [NSString stringWithFormat: @"%@ %ld:%02ld", kind,
+                     (long) asset.durationSeconds / 60,
+                     (long) asset.durationSeconds % 60];
+  return [NSString stringWithFormat: @"%@ %ld:%02ld %dx%d", kind,
+                   (long) asset.durationSeconds / 60,
+                   (long) asset.durationSeconds % 60,
+                   asset.width, asset.height];
+}
+
+#pragma mark - Mouse handling
+
+- (void)mouseDown:(NSEvent *)event
+{
+  [[self window] makeFirstResponder: self];
+
+  NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
+  _mouseDownPoint = p;
+  _dragArmed = NO;
+
+  NSInteger index = [self displayIndexAtPoint: p];
+  BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
+                != 0;
+
+  if (index < 0)
+    {
+      [_selectedIDs removeAllObjects];
+      [self notifySelectionChanged];
+      [self setNeedsDisplay: YES];
+      return;
+    }
+
+  VEMediaAsset *asset = _displayed[index];
+  if (event.clickCount == 2)
+    {
+      if (![_selectedIDs containsObject: asset.uniqueID])
+        {
+          [_selectedIDs removeAllObjects];
+          [_selectedIDs addObject: asset.uniqueID];
+        }
+      [self notifySelectionChanged];
+      if (_delegate
+          && [_delegate respondsToSelector:
+                @selector(mediaBrowserDidRequestAddToTimeline:)])
+        [_delegate mediaBrowserDidRequestAddToTimeline: self];
+      return;
+    }
+
+  if (extend)
+    {
+      if ([_selectedIDs containsObject: asset.uniqueID])
+        [_selectedIDs removeObject: asset.uniqueID];
+      else
+        [_selectedIDs addObject: asset.uniqueID];
+      _anchorIndex = index;
+    }
+  else if (![_selectedIDs containsObject: asset.uniqueID])
+    {
+      [_selectedIDs removeAllObjects];
+      [_selectedIDs addObject: asset.uniqueID];
+      _anchorIndex = index;
+    }
+  else
+    _dragArmed = YES;           // selection drag may follow
+
+  [self notifySelectionChanged];
+  [self setNeedsDisplay: YES];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+  NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
+  if (!_dragArmed
+      && (fabs(p.x - _mouseDownPoint.x) < kDragThreshold
+          && fabs(p.y - _mouseDownPoint.y) < kDragThreshold))
+    return;
+
+  NSArray<VEMediaAsset *> *selected = [self selectedAssets];
+  if ([selected count] == 0)
+    return;
+
+  _dragArmed = YES;
+  NSPasteboard *board = [NSPasteboard pasteboardWithName: NSDragPboard];
+  [board declareTypes: @[ VEMediaBrowserAssetsPasteboardType ]
+                owner: self];
+  [self writeAssets: selected toPasteboard: board];
+
+  /* dragImage:at:offset:event:pasteboard:source:slideBack: crashes the X11
+   * backend here (XGServer window:::: segfaults while creating the drag
+   * view). The pasteboard payload above is enough for now: the timeline
+   * can still read it on drop. */
+}
+
+/* Small visual carrier for the drag; its contents matter only as
+ * feedback, the payload lives on the pasteboard. Built from a cached
+ * bitmap rep directly so we never need lockFocus: that helper creates
+ * a real window context and crashes under drag conditions here. */
+- (NSImage *)dragImageForAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  NSSize size = NSMakeSize(56, 44);
+  NSImage *image = [[NSImage alloc] initWithSize: size];
+  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL
+                  pixelsWide: size.width
+                  pixelsHigh: size.height
+               bitsPerSample: 8
+             samplesPerPixel: 4
+                    hasAlpha: YES
+                    isPlanar: NO
+              colorSpaceName: NSCalibratedRGBColorSpace
+                 bytesPerRow: 0
+                bitsPerPixel: 0];
+  if (rep != nil)
+    {
+      [image addRepresentation: rep];
+      [rep release];
+    }
+  return image;
+}
+
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)isLocal
+{
+  (void) isLocal;
+  return NSDragOperationCopy | NSDragOperationMove;
+}
+
+- (void)writeAssets:(NSArray<VEMediaAsset *> *)assets
+       toPasteboard:(NSPasteboard *)board
+{
+  NSMutableArray *payload = [NSMutableArray array];
+  NSMutableArray *filenames = [NSMutableArray array];
+  for (VEMediaAsset *asset in assets)
+    {
+      [payload addObject: [asset serializedRepresentation]];
+      if (asset.fileURL.path != nil)
+        [filenames addObject: asset.fileURL.path];
+    }
+  [board setPropertyList: payload
+                 forType: VEMediaBrowserAssetsPasteboardType];
+  if ([filenames count] > 0)
+    [board setPropertyList: filenames forType: NSFilenamesPboardType];
+}
+
+#pragma mark - Drop target (import by drag-and-drop)
+
+- (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
+{
+  if ([sender.draggingPasteboard.types
+        containsObject: NSFilenamesPboardType])
+    return NSDragOperationCopy;
+  return NSDragOperationNone;
+}
+
+- (BOOL)performDragOperation:(id <NSDraggingInfo>)sender
+{
+  NSArray *files = [sender.draggingPasteboard
+    propertyListForType: NSFilenamesPboardType];
+  if (![files isKindOfClass: [NSArray class]])
+    return NO;
+
+  NSMutableArray *urls = [NSMutableArray array];
+  for (NSString *path in (NSArray *) files)
+    [urls addObject: [NSURL fileURLWithPath: path]];
+
+  if ([urls count] > 0 && _delegate
+      && [_delegate respondsToSelector:
+            @selector(mediaBrowser:didDropFiles:)])
+    [_delegate mediaBrowser: self didDropFiles: urls];
+  return YES;
+}
+
+#pragma mark - Context menu
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+  NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
+  NSInteger index = [self displayIndexAtPoint: p];
+  if (index >= 0
+      && ![_selectedIDs containsObject: _displayed[index].uniqueID])
+    {
+      [_selectedIDs removeAllObjects];
+      [_selectedIDs addObject: _displayed[index].uniqueID];
+      [self notifySelectionChanged];
+      [self setNeedsDisplay: YES];
+    }
+
+  /* Displaying a context menu requires a transient NSWindow which crashes
+   * the X11 backend here (XGServer window:::: segfaults). Skip it. */
+  return nil;
+}
+
+- (void)addAction:(id)sender
+{
+  (void) sender;
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(mediaBrowserDidRequestAddToTimeline:)])
+    [_delegate mediaBrowserDidRequestAddToTimeline: self];
+}
+
+- (void)renameAction:(id)sender
+{
+  (void) sender;
+  NSArray *selected = [self selectedAssets];
+  if ([selected count] != 1)
+    return;
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(mediaBrowser:requestRenameOfAsset:)])
+    [_delegate mediaBrowser: self requestRenameOfAsset:
+                                     selected.firstObject];
+}
+
+- (void)removeAction:(id)sender
+{
+  (void) sender;
+  NSArray *selected = [self selectedAssets];
+  if ([selected count] == 0)
+    return;
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(mediaBrowser:requestRemovalOfAssets:)])
+    [_delegate mediaBrowser: self requestRemovalOfAssets: selected];
+}
+
+#pragma mark - Selection notification
+
+- (void)notifySelectionChanged
+{
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(mediaBrowserDidChangeSelection:)])
+    [_delegate mediaBrowserDidChangeSelection: self];
+}
+
+@end

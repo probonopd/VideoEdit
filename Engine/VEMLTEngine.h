@@ -1,0 +1,35 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+
+#import "VEMediaEngine.h"
+
+/* MLT-backed implementation of VEMediaEngine (SPEC 26/36).
+ *
+ * Graph layout after synchronizeWithProject::
+ *
+ *   tractor
+ *    +- field/multitrack
+ *        track 0            colour:black background (guarantees a full
+ *        |                   frame even for empty or gapped timelines)
+ *        track 1            playlist of main-storyline clip producers
+ *        tracks 2..n        playlists of Overlay / Titles / Music clips,
+ *                            each composited onto the stack with a
+ *                            qtblend transition whose animated rect opacity
+ *                            carries per-clip opacity plus fades
+ *
+ * Transitions between adjacent main-line clips are rendered as boundary
+ * brightness fades through black: the model keeps the storyline as one gap
+ * less playlist, so neighbouring frames never coexist in the graph and a
+ * true cross-dissolve would require re-timing clips behind the user's
+ * back. Fading both sides of the boundary renders deterministically and is
+ * exactly the fade-to-black/fade-from-black behaviour SPEC 16 lists.
+ *
+ * Threading contract: owning thread only; see VEMediaEngine.h. */
+@interface VEMLTEngine : NSObject <VEMediaEngine>
+@end

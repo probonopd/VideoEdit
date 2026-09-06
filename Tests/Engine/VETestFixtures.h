@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* Shared fixture generation for the engine tests. Every test process gets
+ * its own /tmp/opencode/t<pid> directory so parallel runs never collide;
+ * media is produced with the ffmpeg CLI because that is what the export
+ * pipeline itself round-trips against. */
+
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+
+/* Creates the per-process fixture dir on first use and returns it. */
+NSString *VETestFixtureDir(void);
+
+/* Media paths; each call generates the file once if missing and dies hard
+ * on generation failure so a broken environment cannot yield false passes.
+ */
+NSString *VETestRedMP4(void);
+NSString *VETestBlueMP4(void);
+NSString *VETestWAV(void);
+NSString *VETestPNG(void);
+
+/* Removes the whole per-process fixture tree (call at test end). */
+void VETestCleanupFixtures(void);
+
+/* First NSBitmapImageRep of an image, or nil. */
+NSBitmapImageRep *VETestBitmapOf(NSImage *image);
+
+/* Mean luma 0..255 over all pixels (0.299/0.587/0.114 weights). */
+double VETestMeanLuminance(NSImage *image);
+
+/* YES when some pixel in the central area has r,g,b all above 200 - i.e.
+ * something bright was composited over a colored background. */
+BOOL VETestHasBrightCenterPixel(NSImage *image);
+
+/* Runs a shell command, returns YES on exit status 0. */
+BOOL VETestRunShell(NSString *command);

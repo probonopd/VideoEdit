@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEThumbnailer.h"
+#import "VEWaveformStore.h"
+#import "VEProbeWorker.h"
+
+@implementation VEThumbnailer
+
+- (BOOL)generateThumbnailForAsset:(VEMediaAsset *)asset
+                            error:(NSError **)error
+{
+  if (!asset.fileURL || !asset.uniqueID)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEImportErrorDomain
+                                     code: VEImportErrorAnalysisFailed
+                                 userInfo: @{
+            NSLocalizedDescriptionKey:
+              @"A thumbnail could not be created for this media."
+          }];
+      return NO;
+    }
+
+  NSString *cacheDir = [VEWaveformStore cacheDirectoryForKind:
+                                        @"Thumbnails"];
+  NSString *targetPath = [[cacheDir stringByAppendingPathComponent:
+                                         asset.uniqueID]
+            stringByAppendingPathExtension: @"png"];
+
+  /* Grab the middle frame for videos; still images are read directly.
+   * scale=320:-1 keeps the source aspect ratio at a fixed width. */
+  NSMutableArray *arguments = [NSMutableArray arrayWithArray:
+                                    @[ @"-y", @"-v", @"quiet" ]];
+  if (asset.mediaType != VEMediaTypeImage && asset.durationSeconds > 0)
+    {
+      [arguments addObjectsFromArray:
+                      @[ @"-ss",
+                         [NSString stringWithFormat: @"%.3f",
+                             asset.durationSeconds / 2.0] ]];
+    }
+  [arguments addObjectsFromArray:
+                  @[ @"-i", asset.fileURL.path,
+                     @"-frames:v", @"1",
+                     @"-vf", @"scale=320:-1" ]];
+
+  /* Write to a temporary name and rename atomically; the cache dir then
+   * only ever contains finished PNGs, never partial files. The temp name
+   * keeps the .png extension because ffmpeg infers the muxer from it. */
+  NSString *tmpPath = [cacheDir stringByAppendingPathComponent:
+          [NSString stringWithFormat: @"%@.%d.tmp.png",
+              asset.uniqueID, (int) getpid()]];
+  [arguments addObjectsFromArray: @[ tmpPath ]];
+
+  NSTask *task = [NSTask new];
+  task.launchPath = @"/bin/ffmpeg";
+  task.arguments = arguments;
+  task.standardOutput = [NSPipe pipe];
+  task.standardError = [NSPipe pipe];
+  [task launch];
+  [task waitUntilExit];
+
+  NSFileManager *fm = [NSFileManager defaultManager];
+  BOOL ok = [task terminationStatus] == 0
+            && [fm fileExistsAtPath: tmpPath];
+  if (ok)
+    {
+      [fm removeItemAtPath: targetPath error: nil];
+      ok = [fm moveItemAtPath: tmpPath toPath: targetPath error: nil];
+      if (!ok)
+        [fm removeItemAtPath: tmpPath error: nil];
+    }
+  else
+    {
+      [fm removeItemAtPath: tmpPath error: nil];
+    }
+
+  if (!ok)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEImportErrorDomain
+                                     code: VEImportErrorAnalysisFailed
+                                 userInfo: @{
+            NSLocalizedDescriptionKey:
+              @"A preview picture could not be created for this media."
+          }];
+      return NO;
+    }
+
+  asset.thumbnailPath = targetPath;
+  return YES;
+}
+
+@end

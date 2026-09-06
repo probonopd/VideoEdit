@@ -1,0 +1,60 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <Foundation/Foundation.h>
+#import "VEMediaAsset.h"
+#import "VEProjectSettings.h"
+#import "VETimeline.h"
+
+extern NSInteger const kVEProjectVersion;
+extern NSString * const kVEProjectVersionKey;
+
+extern NSString * const VEProjectErrorDomain;
+
+typedef NS_ENUM(NSInteger, VEProjectError)
+{
+  VEProjectErrorUnknownAsset = 1,
+  VEProjectErrorAssetInUse = 2,
+  VEProjectErrorReadFailed = 3,
+  VEProjectErrorBadFormat = 4
+};
+
+/* The document model: settings, media library, timeline (SPEC 5). Knows
+ * how to persist itself as a versioned XML plist so the file format lives
+ * with the data structures that define it (SPEC 30). */
+@interface VEProject : NSObject <NSCopying>
+
+@property (nonatomic, strong) VEProjectSettings *settings;
+@property (nonatomic, readonly, strong) NSMutableArray<VEMediaAsset *> *assets;
+@property (nonatomic, strong) VETimeline *timeline;
+
+- (void)addAsset:(VEMediaAsset *)asset;
+
+/* Refuses to remove an asset still referenced by timeline clips (SPEC 6);
+ * use forceRemoveAsset: in that case. */
+- (BOOL)removeAsset:(NSString *)assetID error:(NSError **)error;
+
+/* Removes the asset and every clip referencing it so nothing dangles. */
+- (BOOL)forceRemoveAsset:(NSString *)assetID;
+
+- (VEMediaAsset *)assetWithID:(NSString *)assetID;
+- (BOOL)timelineReferencesAsset:(NSString *)assetID;
+
+/* Missing asset tracking (SPEC 31). */
+@property (nonatomic, readonly) BOOL hasMissingAssets;
+@property (nonatomic, readonly) NSArray<VEMediaAsset *> *missingAssets;
+
+/* Relinks asset to newURL and returns YES on success. */
+- (BOOL)relinkAsset:(VEMediaAsset *)asset withURL:(NSURL *)newURL;
+
+/* Versioned plist round trip. */
++ (instancetype)projectWithPlist:(NSDictionary *)plist;
+- (NSDictionary *)plistRepresentation;
+
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
++ (instancetype)projectWithURL:(NSURL *)url error:(NSError **)error;
+
+@end

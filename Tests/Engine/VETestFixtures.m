@@ -1,0 +1,166 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VETestFixtures.h"
+
+#import <stdlib.h>
+#import <sys/wait.h>
+#import <unistd.h>
+
+static NSString *fixtureDir = nil;
+
+static BOOL fileExists(NSString *path)
+{
+  return [[NSFileManager defaultManager] fileExistsAtPath: path];
+}
+
+static void dieOnFailedGeneration(NSString *path)
+{
+  if (!fileExists(path))
+    {
+      fprintf(stderr, "FATAL: fixture generation failed for %s\n",
+              path.UTF8String);
+      exit(2);
+    }
+}
+
+static NSString *generate(NSString *name, NSString *ffmpegArgs)
+{
+  NSString *dir = VETestFixtureDir();
+  NSString *path = [dir stringByAppendingPathComponent: name];
+  if (fileExists(path))
+    return path;
+  NSString *command =
+    [NSString stringWithFormat:
+          @"ffmpeg -nostdin -loglevel error -y %@ \"%@\"",
+          ffmpegArgs, path];
+  if (!VETestRunShell(command))
+    {
+      fprintf(stderr, "FATAL: ffmpeg failed: %s\n", command.UTF8String);
+      exit(2);
+    }
+  dieOnFailedGeneration(path);
+  return path;
+}
+
+NSString *VETestFixtureDir(void)
+{
+  if (fixtureDir)
+    return fixtureDir;
+  fixtureDir =
+    [NSString stringWithFormat: @"/tmp/opencode/t%ld", (long) getpid()];
+  [[NSFileManager defaultManager]
+       createDirectoryAtPath: fixtureDir
+      withIntermediateDirectories: YES
+                           attributes: nil
+                                error: nil];
+  if (!fileExists(fixtureDir))
+    {
+      fprintf(stderr, "FATAL: cannot create fixture dir %s\n",
+              fixtureDir.UTF8String);
+      exit(2);
+    }
+  return fixtureDir;
+}
+
+NSString *VETestRedMP4(void)
+{
+  /* Silent stereo track included so audio-bearing exports are exercised
+   * end to end just like real user footage. */
+  return generate(@"red.mp4",
+                  @"-f lavfi -i color=c=red:s=320x240:r=25 "
+                  @"-f lavfi -i anullsrc=r=44100:cl=stereo "
+                  @"-t 2 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "
+                  @"-c:a aac -shortest");
+}
+
+NSString *VETestBlueMP4(void)
+{
+  return generate(@"blue.mp4",
+                  @"-f lavfi -i color=c=blue:s=320x240:r=25 "
+                  @"-f lavfi -i anullsrc=r=44100:cl=stereo "
+                  @"-t 2 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "
+                  @"-c:a aac -shortest");
+}
+
+NSString *VETestWAV(void)
+{
+  return generate(@"sine.wav",
+                  @"-f lavfi -i sine=frequency=440:duration=2");
+}
+
+NSString *VETestPNG(void)
+{
+  return generate(@"img.png",
+                  @"-f lavfi -i color=c=green:s=64x64:d=1 -frames:v 1");
+}
+
+void VETestCleanupFixtures(void)
+{
+  if (!fixtureDir)
+    return;
+  [[NSFileManager defaultManager] removeItemAtPath: fixtureDir error: nil];
+  fixtureDir = nil;
+}
+
+NSBitmapImageRep *VETestBitmapOf(NSImage *image)
+{
+  for (NSImageRep *rep in image.representations)
+    if ([rep isKindOfClass: [NSBitmapImageRep class]])
+      return (NSBitmapImageRep *) rep;
+  return nil;
+}
+
+double VETestMeanLuminance(NSImage *image)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf(image);
+  if (!rep)
+    return -1.0;
+  unsigned char *px = rep.bitmapData;
+  NSInteger w = rep.pixelsWide;
+  NSInteger h = rep.pixelsHigh;
+  NSInteger bpr = rep.bytesPerRow;
+  NSInteger spp = rep.samplesPerPixel;
+  if (!px || w < 1 || h < 1)
+    return -1.0;
+  double total = 0.0;
+  for (NSInteger y = 0; y < h; y++)
+    {
+      unsigned char *row = px + y * bpr;
+      for (NSInteger x = 0; x < w; x++)
+        {
+          const unsigned char *p = row + x * spp;
+          total += 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+        }
+    }
+  return total / (double) (w * h);
+}
+
+BOOL VETestHasBrightCenterPixel(NSImage *image)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf(image);
+  if (!rep || !rep.bitmapData)
+    return NO;
+  NSInteger x0 = rep.pixelsWide / 4;
+  NSInteger x1 = x0 + rep.pixelsWide / 2;
+  NSInteger y0 = rep.pixelsHigh / 3;
+  NSInteger y1 = rep.pixelsHigh - rep.pixelsHigh / 3;
+  for (NSInteger y = y0; y < y1; y++)
+    for (NSInteger x = x0; x < x1; x++)
+      {
+        NSColor *c = [rep colorAtX: x y: y];
+        if (c && c.redComponent > 0.78 && c.greenComponent > 0.78
+            && c.blueComponent > 0.78)
+          return YES;
+      }
+  return NO;
+}
+
+BOOL VETestRunShell(NSString *command)
+{
+  int status = system(command.UTF8String);
+  return status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}

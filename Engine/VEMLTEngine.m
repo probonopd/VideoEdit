@@ -1,0 +1,1223 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEMLTEngine.h"
+
+#import "VEClip.h"
+#import "VEMediaAsset.h"
+#import "VEMLTRuntime.h"
+#import "VEProject.h"
+#import "VETrack.h"
+
+#include <framework/mlt.h>
+#include <locale.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* Locale-proof number formatting: MLT and libavfilter parse property
+ * values expecting a '.' decimal separator, while GNUstep runs under the
+ * user's locale where it may be a comma; every numeric string handed to
+ * MLT goes through here. */
+static NSString *VENum(double value)
+{
+  char buf[64];
+  snprintf(buf, sizeof(buf), "%.6g", value);
+  for (char *p = buf; *p; p++)
+    if (*p == ',')
+      *p = '.';
+  return @(buf);
+}
+
+/* Fraction encoding for avfilter.eq parameters: its option parser has been
+ * observed to reject decimal strings depending on ambient locale state at
+ * filter init time, while integer fraction expressions always parse. */
+static NSString *VEFraction(double value)
+{
+  long scaled = lround(value * 1000.0);
+  return [NSString stringWithFormat: @"%ld/1000", scaled];
+}
+
+static int VEFrameForSeconds(double seconds, double fps)
+{
+  int f = (int) llround(seconds * fps);
+  return f < 0 ? 0 : f;
+}
+
+static double VEClamp(double v, double lo, double hi)
+{
+  if (v < lo)
+    return lo;
+  if (v > hi)
+    return hi;
+  return v;
+}
+
+/* "#RRGGBB"/"#RRGGBBAA" hex colors from title payloads (the model stays
+ * AppKit-free per PLAN decision 2; only the engine turns them into
+ * NSColor). */
+static NSColor *VEColorFromHex(NSString *hex)
+{
+  if (![hex isKindOfClass: [NSString class]] || hex.length == 0)
+    return nil;
+  NSString *s = [hex stringByReplacingOccurrencesOfString: @"#"
+                                               withString: @""];
+  if (s.length != 6 && s.length != 8)
+    return nil;
+  unsigned long value = strtoul(s.UTF8String, NULL, 16);
+  double r, g, b, a = 1.0;
+  if (s.length == 6)
+    {
+      r = ((value >> 16) & 0xFF) / 255.0;
+      g = ((value >> 8) & 0xFF) / 255.0;
+      b = (value & 0xFF) / 255.0;
+    }
+  else
+    {
+      r = ((value >> 24) & 0xFF) / 255.0;
+      g = ((value >> 16) & 0xFF) / 255.0;
+      b = ((value >> 8) & 0xFF) / 255.0;
+      a = (value & 0xFF) / 255.0;
+    }
+  return [NSColor colorWithCalibratedRed: r green: g blue: b alpha: a];
+}
+
+@implementation VEMLTEngine
+{
+  VEProject *_project;
+
+  /* Owned MLT handles, all recreated per synchronize and released in
+   * -destroyGraph; kept explicitly so nothing leaks even when a later
+   * build step fails midway. */
+  mlt_profile _profile;
+  mlt_tractor _tractor;
+  NSMutableArray<NSValue *> *_clipProducers;
+  NSMutableArray<NSValue *> *_playlists;
+  NSMutableArray<NSValue *> *_filters;
+  NSMutableArray<NSValue *> *_transitions;
+  mlt_producer _backgroundProducer;
+
+  /* Track-indexed rotation animations ("frame=value;...") collected while
+   * building rect animations, consumed when planting qtblend. */
+  NSMutableDictionary<NSString *, NSString *> *_rotationAnimations;
+
+  double _fps;
+  int _width;
+  int _height;
+  double _durationSeconds;
+  NSSize _previewSize;
+
+  /* Title PNGs rendered offscreen live until the next sync/dealloc. */
+  NSMutableArray<NSString *> *_tempFiles;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    {
+      _clipProducers = [[NSMutableArray alloc] init];
+      _playlists = [[NSMutableArray alloc] init];
+      _filters = [[NSMutableArray alloc] init];
+      _transitions = [[NSMutableArray alloc] init];
+      _rotationAnimations = [[NSMutableDictionary alloc] init];
+      _tempFiles = [[NSMutableArray alloc] init];
+      _previewSize = NSMakeSize(320, 240);
+      VEMLTEnsureRuntime();
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [self destroyGraph];
+  for (NSString *path in _tempFiles)
+    [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
+  [super dealloc];
+}
+
+#pragma mark - Graph ownership
+
+- (void)destroyGraph
+{
+  if (_tractor)
+    {
+      /* Closing the tractor releases multitrack/field plus everything
+       * planted in them; the extra closes below drop only our own refs. */
+      mlt_tractor_close(_tractor);
+      _tractor = NULL;
+    }
+  if (_backgroundProducer)
+    {
+      mlt_producer_close(_backgroundProducer);
+      _backgroundProducer = NULL;
+    }
+  for (NSValue *boxed in _playlists)
+    {
+      mlt_playlist p;
+      [boxed getValue: &p];
+      if (p)
+        mlt_playlist_close(p);
+    }
+  [_playlists removeAllObjects];
+  for (NSValue *boxed in _clipProducers)
+    {
+      mlt_producer p;
+      [boxed getValue: &p];
+      if (p)
+        mlt_producer_close(p);
+    }
+  [_clipProducers removeAllObjects];
+  for (NSValue *boxed in _transitions)
+    {
+      mlt_transition t;
+      [boxed getValue: &t];
+      if (t)
+        mlt_transition_close(t);
+    }
+  [_transitions removeAllObjects];
+  for (NSValue *boxed in _filters)
+    {
+      mlt_filter f;
+      [boxed getValue: &f];
+      if (f)
+        mlt_filter_close(f);
+    }
+  [_filters removeAllObjects];
+  [_rotationAnimations removeAllObjects];
+  _durationSeconds = 0.0;
+}
+
+- (void)clearTempFiles
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  for (NSString *path in _tempFiles)
+    [fm removeItemAtPath: path error: nil];
+  [_tempFiles removeAllObjects];
+}
+
+#pragma mark - Profile
+
+- (BOOL)ensureProfileWithSettings:(VEProjectSettings *)settings
+                            error:(NSError **)error
+{
+  if (settings.fps <= 0.0 || settings.width <= 0 || settings.height <= 0)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorBadSettings
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 @"Project fps and resolution must be "
+                                 @"positive." }];
+      return NO;
+    }
+
+  BOOL matches = NO;
+  if (_profile)
+    {
+      double currentFPS = (double) _profile->frame_rate_num /
+                          (double) _profile->frame_rate_den;
+      matches = fabs(currentFPS - settings.fps) < 1e-9 &&
+                _profile->width == settings.width &&
+                _profile->height == settings.height;
+    }
+  if (matches)
+    return YES; /* _fps/_width/_height were set when _profile was built */
+
+  if (_profile)
+    {
+      mlt_profile_close(_profile);
+      _profile = NULL;
+    }
+  _profile = mlt_profile_init(NULL);
+  if (!_profile)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                     code:
+                                       VEMediaEngineErrorServiceUnavailable
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The media engine could not start." }];
+      return NO;
+    }
+  memset(_profile, 0, sizeof(*_profile));
+  _profile->description = strdup("VideoEdit");
+  int num = (int) llround(settings.fps * 1000.0);
+  int den = 1000;
+  while (num % 2 == 0 && den % 2 == 0 && num > 0)
+    {
+      num /= 2;
+      den /= 2;
+    }
+  _profile->frame_rate_num = num;
+  _profile->frame_rate_den = den;
+  _profile->width = settings.width;
+  _profile->height = settings.height;
+  _profile->progressive = 1;
+  _profile->sample_aspect_num = 1;
+  _profile->sample_aspect_den = 1;
+  _profile->display_aspect_num = settings.width;
+  _profile->display_aspect_den = settings.height;
+  _profile->colorspace = 709;
+  _fps = (double) num / (double) den;
+  _width = settings.width;
+  _height = settings.height;
+  return YES;
+}
+
+#pragma mark - Title rendering
+
+/* Offscreen drawing initializes the GUI backend on first use; without an
+ * application instance the backend cannot set up and drawing hangs or
+ * raises, so make sure one exists before rendering titles. */
+- (BOOL)canRenderTitles:(NSError **)error
+{
+  if ([NSThread isMainThread] == NO)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                     code: VEMediaEngineErrorRenderFailed
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"Titles can only be rendered on the main thread."
+                      }];
+      return NO;
+    }
+  if (NSApp == nil)
+    [NSApplication sharedApplication];
+  return YES;
+}
+
+/* Renders a title payload into a transparent PNG sized to the profile so
+ * qtblend can composite it full-frame (PLAN decision 6).
+ *
+ * Drawing goes through an NSImage lockFocus canvas because the cairo
+ * backend never syncs bitmap-rep-backed contexts outside a window
+ * (flushGraphics even crashes against X11); lockFocus is the one
+ * offscreen path that reliably produces pixels headless. */
+- (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
+{
+  if (![self canRenderTitles: error])
+    return nil;
+
+  int w = _width;
+  int h = _height;
+  NSImage *canvas = [[NSImage alloc] initWithSize: NSMakeSize(w, h)];
+  [canvas lockFocus];
+
+  NSColor *bg = VEColorFromHex(payload[VETitleBackgroundColorHexKey]);
+  if (bg)
+    {
+      [bg setFill];
+      [NSBezierPath fillRect: NSMakeRect(0, 0, w, h)];
+    }
+
+  NSString *text = payload[VETitleTextKey];
+  if (![text isKindOfClass: [NSString class]])
+    text = @"";
+  CGFloat fontSize = [payload[VETitleFontSizeKey] doubleValue];
+  if (fontSize <= 0.0)
+    fontSize = h / 8.0;
+  NSString *fontName = payload[VETitleFontNameKey];
+  NSFont *font = nil;
+  if ([fontName isKindOfClass: [NSString class]] && fontName.length > 0)
+    font = [NSFont fontWithName: fontName size: fontSize];
+  if (!font)
+    font = [NSFont boldSystemFontOfSize: fontSize];
+  NSColor *fg = VEColorFromHex(payload[VETitleColorHexKey]);
+  if (!fg)
+    fg = [NSColor whiteColor];
+
+  NSAttributedString *attributed =
+    [[NSAttributedString alloc]
+        initWithString: text
+            attributes: @{ NSFontAttributeName: font,
+                           NSForegroundColorAttributeName: fg }];
+  NSSize tsz = attributed.size;
+  CGFloat margin = w / 20.0;
+  NSPoint origin = NSZeroPoint;
+  NSString *alignment = payload[VETitleAlignmentKey];
+  if ([alignment isEqualToString: @"left"])
+    origin.x = margin;
+  else if ([alignment isEqualToString: @"right"])
+    origin.x = w - tsz.width - margin;
+  else
+    origin.x = (w - tsz.width) / 2.0;
+  origin.y = (h - tsz.height) / 2.0;
+  [attributed drawAtPoint: origin];
+  [canvas unlockFocus];
+
+  NSBitmapImageRep *rep =
+    [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
+  [canvas release];
+  if (!rep)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                     code: VEMediaEngineErrorRenderFailed
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The title graphic could not be rendered." }];
+      return nil;
+    }
+
+  NSData *png = [rep representationUsingType: NSPNGFileType properties: @{}];
+  if (!png || png.length == 0)
+    {
+      [attributed release];
+      if (error)
+        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                     code: VEMediaEngineErrorRenderFailed
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The title graphic could not be rendered." }];
+      return nil;
+    }
+  NSString *dir =
+    [NSTemporaryDirectory() stringByAppendingPathComponent:
+           [NSString stringWithFormat: @"VideoEdit-titles-%ld",
+                 (long) getpid()]];
+  [[NSFileManager defaultManager] createDirectoryAtPath: dir
+                            withIntermediateDirectories: YES
+                                                 attributes: nil
+                                                      error: nil];
+  NSString *path =
+    [dir stringByAppendingPathComponent:
+           [NSString stringWithFormat: @"title-%@.png",
+                 [NSUUID UUID].UUIDString]];
+  if (![png writeToFile: path atomically: YES])
+    {
+      [attributed release];
+      if (error)
+        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                     code: VEMediaEngineErrorRenderFailed
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The title graphic could not be written." }];
+      return nil;
+    }
+  [attributed release];
+  [_tempFiles addObject: path];
+  return path;
+}
+
+#pragma mark - Clip producers
+
+/* Builds one producer per clip instance (producers are never shared across
+ * clips or threads), maps source range through speed, attaches clip-local
+ * filters, then narrows the playable range. */
+- (mlt_producer)producerForClip:(VEClip *)clip
+                       inProject:(VEProject *)project
+                           error:(NSError **)error
+{
+  NSString *service = nil;
+  NSString *resource = nil;
+  double speed = fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
+
+  if (clip.isTitleClip)
+    {
+      NSString *png = [self renderTitlePNG: clip.titlePayload error: error];
+      if (!png)
+        return NULL;
+      service = @"qimage";
+      resource = png;
+    }
+  else
+    {
+      VEMediaAsset *asset = [project assetWithID: clip.assetID];
+      if (!asset)
+        {
+          if (error)
+            *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                         code:
+                                           VEMediaEngineErrorUnknownAsset
+                                     userInfo:
+                                @{ NSLocalizedDescriptionKey:
+                                     [NSString stringWithFormat:
+                                                   @"Clip %@ references "
+                                                   @"unknown asset %@",
+                                                   clip.uniqueID,
+                                                   clip.assetID] }];
+          return NULL;
+        }
+      resource = asset.fileURL.path;
+      if (speed != 1.0)
+        service = @"timewarp";
+    }
+
+  mlt_producer producer = NULL;
+  if (!service)
+    {
+      producer =
+        mlt_factory_producer(_profile, NULL,
+                             resource.fileSystemRepresentation);
+    }
+  else if ([service isEqualToString: @"timewarp"])
+    {
+      /* timewarp resource syntax is "[speed:]resource". */
+      NSString *warpResource =
+        [NSString stringWithFormat: @"%@:%@", VENum(speed), resource];
+      producer =
+        mlt_factory_producer(_profile, "timewarp",
+                             warpResource.fileSystemRepresentation);
+    }
+  else
+    {
+      producer = mlt_factory_producer(_profile,
+                                      service.fileSystemRepresentation,
+                                      resource.fileSystemRepresentation);
+      if (!producer && [service isEqualToString: @"qimage"])
+        {
+          /* Both image producers are acceptable per PLAN; try the GDK
+           * fallback before failing hard. */
+          producer = mlt_factory_producer(_profile, "pixbuf",
+                                          resource.fileSystemRepresentation);
+        }
+    }
+
+  if (!producer)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorServiceUnavailable
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 [NSString stringWithFormat:
+                                               @"Media service %@ could "
+                                               @"not open %@",
+                                               service ?: @"loader",
+                                               resource] }];
+      return NULL;
+    }
+
+  /* Filters attach before the range is narrowed so their own ranges stay
+   * "follow the producer"; every animated value is expressed in producer
+   * frames and therefore needs the clip's in-point as offset. */
+  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
+  if (lengthFrames < 1)
+    lengthFrames = 1;
+  /* timewarp position p shows source time p*speed/fps, so the clip start
+   * sits at sourceIn*speed seconds inside the warped stream. */
+  int inFrame = speed == 1.0
+                  ? VEFrameForSeconds(clip.sourceIn, _fps)
+                  : VEFrameForSeconds(clip.sourceIn * speed, _fps);
+  [self attachFiltersToProducer: producer
+                         forClip: clip
+                       inProject: project
+                        inFrame: inFrame
+                   lengthFrames: lengthFrames];
+  mlt_producer_set_in_and_out(producer, inFrame,
+                              inFrame + lengthFrames - 1);
+
+  [_clipProducers addObject: [NSValue valueWithPointer: producer]];
+  return producer;
+}
+
+#pragma mark - Filters
+
+/* Encodes a VEKeyframes track (seconds relative to clip start) as an MLT
+ * animation string like "0=1.0;25=0.5"; constant fallback otherwise.
+ * Frames are expressed in producer time, so clip-local key times shift by
+ * the clip's source-in frame. */
+- (NSString *)animationStringForKeyframes:(VEKeyframes *)keyframes
+                             defaultValue:(double)defaultValue
+                              clipSeconds:(double)clipSeconds
+                             offsetFrames:(int)offsetFrames
+{
+  NSArray<NSNumber *> *times = keyframes.keyTimes;
+  if (times.count == 0)
+    return VENum(defaultValue);
+  NSMutableString *s = [NSMutableString string];
+  for (NSUInteger i = 0; i < times.count; i++)
+    {
+      double t = times[i].doubleValue;
+      if (i > 0)
+        [s appendString: @";"];
+      [s appendFormat: @"%@=%@",
+            VENum((double) (offsetFrames + VEFrameForSeconds(t, _fps))),
+            VENum([keyframes valueAtTime: t])];
+    }
+  /* Hold the last key until the clip ends so the tail never reverts. */
+  double lastTime = times.lastObject.doubleValue;
+  int endFrame = offsetFrames + VEFrameForSeconds(clipSeconds, _fps);
+  if (lastTime < clipSeconds - 1e-9)
+    [s appendFormat: @";%@=%@", VENum((double) endFrame),
+          VENum([keyframes valueAtTime: lastTime])];
+  return s;
+}
+
+- (void)attachFiltersToProducer:(mlt_producer)producer
+                         forClip:(VEClip *)clip
+                       inProject:(VEProject *)project
+                        inFrame:(int)inFrame
+                   lengthFrames:(int)lengthFrames
+{
+  /* --- audio level (SPEC 19): volume/mute/keyframes --- */
+  VEMediaAsset *asset =
+    clip.isTitleClip ? nil : [project assetWithID: clip.assetID];
+  BOOL audioRelevant =
+    (asset && asset.hasAudio) || !clip.volumeKeyframes.isEmpty;
+  if (audioRelevant)
+    {
+      double baseVolume = clip.muted ? 0.0 : clip.volume;
+      mlt_filter volume = mlt_factory_filter(_profile, "volume", NULL);
+      if (volume)
+        {
+          mlt_properties vp = mlt_filter_properties(volume);
+          mlt_properties_set(vp, "level",
+              [[self animationStringForKeyframes: clip.volumeKeyframes
+                                    defaultValue: baseVolume
+                                     clipSeconds: clip.timelineDuration
+                                    offsetFrames: inFrame]
+                UTF8String]);
+          mlt_service_attach((mlt_service) producer, volume);
+          [_filters addObject: [NSValue valueWithPointer: volume]];
+        }
+      else
+        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'volume' unavailable; "
+              @"clip %@ plays at full level",
+              clip.uniqueID);
+    }
+
+  /* --- clip opacity via brightness alpha --- */
+  if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty)
+    {
+      mlt_filter brightness =
+        mlt_factory_filter(_profile, "brightness", NULL);
+      if (brightness)
+        {
+          mlt_properties bp = mlt_filter_properties(brightness);
+          mlt_properties_set(bp, "level", "1");
+          mlt_properties_set(bp, "alpha",
+              [[self animationStringForKeyframes: clip.opacityKeyframes
+                                    defaultValue: clip.opacity
+                                     clipSeconds: clip.timelineDuration
+                                    offsetFrames: inFrame]
+                UTF8String]);
+          mlt_service_attach((mlt_service) producer, brightness);
+          [_filters addObject: [NSValue valueWithPointer: brightness]];
+        }
+    }
+
+  /* --- curated effects (SPEC 17) --- */
+  for (VEEffect *effect in clip.effects)
+    [self applyEffect: effect toProducer: producer];
+
+  /* --- boundary transitions (SPEC 16): see header comment for why these
+   * render as matched fades through black. --- */
+  if (clip.transitionOut &&
+      ![clip.transitionOut.transitionID isEqualToString: VETransitionCut])
+    [self attachFadeToProducer: producer
+                  transitionID: clip.transitionOut.transitionID
+                      duration: clip.transitionOut.durationSeconds
+                       inFrame: inFrame
+                  lengthFrames: lengthFrames
+                        fadeIn: NO];
+  if (clip.transitionIn &&
+      ![clip.transitionIn.transitionID isEqualToString: VETransitionCut])
+    [self attachFadeToProducer: producer
+                  transitionID: clip.transitionIn.transitionID
+                      duration: clip.transitionIn.durationSeconds
+                       inFrame: inFrame
+                  lengthFrames: lengthFrames
+                        fadeIn: YES];
+}
+
+- (void)applyEffect:(VEEffect *)effect toProducer:(mlt_producer)producer
+{
+  NSString *id = effect.effectID;
+  mlt_filter filter = NULL;
+  const char *filterService = NULL;
+  const char *paramName = NULL;
+  NSString *paramValue = nil;
+
+  if ([id isEqualToString: @"brightness"])
+    {
+      filterService = "brightness";
+      paramName = "level";
+      paramValue = VENum([effect valueForParameterNamed: @"level"]);
+    }
+  else if ([id isEqualToString: @"contrast"] ||
+           [id isEqualToString: @"saturation"])
+    {
+      filterService = "avfilter.eq";
+      paramName =
+        [id isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
+      paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
+    }
+  else if ([id isEqualToString: @"blur"])
+    {
+      filter = mlt_factory_filter(_profile, "box_blur", NULL);
+      if (filter)
+        {
+          /* box_blur radii are percent of frame size where 100% equals a
+           * blur radius of 10% of the width; convert requested pixels. */
+          double radiusPx = [effect valueForParameterNamed: @"radius"];
+          double percent =
+            _width > 0 ? radiusPx * 1000.0 / (double) _width : 0.0;
+          mlt_properties fp = mlt_filter_properties(filter);
+          mlt_properties_set(fp, "hradius", VENum(percent).UTF8String);
+          mlt_properties_set(fp, "vradius", VENum(percent).UTF8String);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+        }
+    }
+  else if ([id isEqualToString: @"crop"])
+    {
+      filter = mlt_factory_filter(_profile, "crop", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          mlt_properties_set_int(
+            fp, "left",
+            (int) ([effect valueForParameterNamed: @"left"] * _width / 100.0));
+          mlt_properties_set_int(
+            fp, "right",
+            (int) ([effect valueForParameterNamed: @"right"] * _width /
+                   100.0));
+          mlt_properties_set_int(
+            fp, "top",
+            (int) ([effect valueForParameterNamed: @"top"] * _height / 100.0));
+          mlt_properties_set_int(
+            fp, "bottom",
+            (int) ([effect valueForParameterNamed: @"bottom"] * _height /
+                   100.0));
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+        }
+    }
+  else if ([id isEqualToString: @"resize"])
+    {
+      /* Scale to the requested size around the frame center via the
+       * qtblend filter's rect (the only reliable scaler in this module
+       * set that composites correctly with our tractor stack). */
+      double tw = MAX([effect valueForParameterNamed: @"width"], 16.0);
+      double th = MAX([effect valueForParameterNamed: @"height"], 16.0);
+      double x = (_width - tw) / 2.0;
+      double y = (_height - th) / 2.0;
+      filter = mlt_factory_filter(_profile, "qtblend", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          NSString *rect =
+            [NSString stringWithFormat: @"0=%@ %@ %@x%@ 100", VENum(x),
+                  VENum(y), VENum(tw), VENum(th)];
+          mlt_properties_set(fp, "rect", rect.UTF8String);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+        }
+    }
+  else if ([id isEqualToString: @"opacity"])
+    {
+      filterService = "brightness";
+      paramName = "alpha";
+      paramValue = VENum([effect valueForParameterNamed: @"opacity"]);
+    }
+  else
+    {
+      /* Unknown effect IDs are skipped loudly instead of guessed at. */
+      NSLog(@"[VEMediaEngine] WARNING: skipping unknown effect id '%@'", id);
+      return;
+    }
+
+  if (!filter && filterService && paramName && paramValue)
+    {
+      filter = mlt_factory_filter(_profile, filterService, NULL);
+      if (filter)
+        {
+          mlt_properties_set(mlt_filter_properties(filter), paramName,
+                             paramValue.UTF8String);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+        }
+    }
+
+  if (!filter)
+    NSLog(@"[VEMediaEngine] WARNING: MLT service for effect '%@' "
+          @"unavailable; effect skipped",
+          id);
+}
+
+- (void)attachFadeToProducer:(mlt_producer)producer
+                transitionID:(NSString *)transitionID
+                    duration:(double)durationSeconds
+                     inFrame:(int)inFrame
+                lengthFrames:(int)totalLengthFrames
+                      fadeIn:(BOOL)fadeIn
+{
+  (void) inFrame;   /* filters follow the producer window after attach */
+
+  BOOL supported =
+    [transitionID isEqualToString: VETransitionDissolve] ||
+    [transitionID isEqualToString: VETransitionFadeToBlack] ||
+    [transitionID isEqualToString: VETransitionFadeFromBlack] ||
+    [transitionID isEqualToString: VETransitionFadeToWhite] ||
+    [transitionID isEqualToString: VETransitionFadeFromWhite];
+  if (!supported)
+    {
+      /* Wipes need two coexisting video streams which the gapless single
+       * playlist does not provide; degrade with a loud log rather than
+       * silently rendering something wrong. */
+      NSLog(@"[VEMediaEngine] WARNING: transition '%@' renders as fade "
+            @"through black in this graph topology",
+            transitionID);
+    }
+
+  /* totalLengthFrames arrives in frames; derive seconds for clamping the
+   * requested fade duration against what the clip can hold. */
+  double clipLengthSeconds = _fps > 0.0
+    ? (double) totalLengthFrames / _fps
+    : 0.0;
+  double d = durationSeconds > 0.0 ? durationSeconds : 0.5;
+  d = VEClamp(d, 0.04,
+              clipLengthSeconds > 0.0 ? clipLengthSeconds : 0.04);
+  int fadeFrames = MAX(2, VEFrameForSeconds(d, _fps));
+  int totalFrames = MAX(fadeFrames, totalLengthFrames);
+
+  mlt_filter fade = mlt_factory_filter(_profile, "brightness", NULL);
+  if (!fade)
+    {
+      NSLog(@"[VEMediaEngine] WARNING: MLT filter 'brightness' unavailable; "
+            @"transition '%@' skipped",
+            transitionID);
+      return;
+    }
+  mlt_properties fp = mlt_filter_properties(fade);
+  if (fadeIn)
+    mlt_properties_set(fp, "level",
+        [[NSString stringWithFormat: @"0=0;%@=1",
+              VENum((double) (fadeFrames - 1))] UTF8String]);
+  else
+    mlt_properties_set(fp, "level",
+        [[NSString stringWithFormat: @"0=1;%@=0",
+              VENum((double) (fadeFrames - 1))] UTF8String]);
+  /* Attach first, then narrow: an attached filter follows this exact
+   * window once in/out are set afterwards. */
+  mlt_service_attach((mlt_service) producer, fade);
+  if (fadeIn)
+    mlt_filter_set_in_and_out(fade, 0, fadeFrames - 1);
+  else
+    mlt_filter_set_in_and_out(fade, totalFrames - fadeFrames,
+                              totalFrames - 1);
+  [_filters addObject: [NSValue valueWithPointer: fade]];
+}
+
+#pragma mark - Playlists and compositing
+
+/* One playlist per model track; blanks fill secondary-track gaps so clip
+ * timeline positions map 1:1 onto playlist time. */
+- (mlt_playlist)playlistForTrack:(VETrack *)track
+                          isMain:(BOOL)isMain
+                           error:(NSError **)error
+{
+  mlt_playlist playlist = mlt_playlist_new(_profile);
+  if (!playlist)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorServiceUnavailable
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 @"The MLT playlist service is "
+                                 @"unavailable." }];
+      return NULL;
+    }
+  [_playlists addObject: [NSValue valueWithPointer: playlist]];
+
+  int cursorFrames = 0;
+  for (VEClip *clip in track.clips)
+    {
+      int startFrame = VEFrameForSeconds(clip.timelineStart, _fps);
+      int lengthFrames =
+        MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      if (startFrame < cursorFrames)
+        {
+          /* Overlapping secondary clips would need sub-track routing;
+           * skip visibly instead of producing a wrong composite. */
+          if (!isMain)
+            {
+              NSLog(@"[VEMediaEngine] WARNING: skipping overlapping clip "
+                    @"%@ on secondary track",
+                    clip.uniqueID);
+              continue;
+            }
+          startFrame = cursorFrames; /* main storyline never overlaps */
+        }
+      int gap = startFrame - cursorFrames;
+      if (gap > 0)
+        mlt_playlist_blank(playlist, gap - 1);
+
+      mlt_producer producer =
+        [self producerForClip: clip inProject: _project error: error];
+      if (!producer)
+        return NULL;
+      mlt_playlist_append(playlist, producer);
+      cursorFrames = startFrame + lengthFrames;
+    }
+  return playlist;
+}
+
+/* Builds the animated qtblend rect compositing a whole video track onto
+ * the background: opacity carries clip opacity, title fades and dissolve
+ * fades; motion keyframes become rect geometry. Outside its clips a track
+ * is fully transparent. Also emits the parallel rotation animation. */
+- (NSString *)rectAnimationForTrack:(VETrack *)track
+                  rotationAnimation:(NSString **)outRotation
+{
+  NSMutableString *rect = [NSMutableString string];
+  NSMutableString *rotationAnim = [NSMutableString string];
+
+  for (VEClip *clip in track.clips)
+    {
+      int startF = VEFrameForSeconds(clip.timelineStart, _fps);
+      int endF = startF +
+                 MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      double opacity = VEClamp(clip.opacity * 100.0, 0.0, 100.0);
+
+      /* Motion keyframes sampled at clip start (constant per clip); the
+       * inspector UI subset treats them as constants anyway (SPEC 24). */
+      double scale =
+        clip.scaleKeyframes.isEmpty ? 1.0 : [clip.scaleKeyframes valueAtTime: 0];
+      double dx =
+        clip.positionXKeyframes.isEmpty ? 0.0 : [clip.positionXKeyframes valueAtTime: 0];
+      double dy =
+        clip.positionYKeyframes.isEmpty ? 0.0 : [clip.positionYKeyframes valueAtTime: 0];
+      double rotation =
+        clip.rotationKeyframes.isEmpty ? 0.0 : [clip.rotationKeyframes valueAtTime: 0];
+
+      double rw = _width * scale;
+      double rh = _height * scale;
+      double rx = (_width - rw) / 2.0 + dx;
+      double ry = (_height - rh) / 2.0 + dy;
+      NSString *geometry =
+        [NSString stringWithFormat: @"%@ %@ %@x%@", VENum(rx), VENum(ry),
+              VENum(rw), VENum(rh)];
+
+      double fadeInSeconds =
+        [clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
+      double fadeOutSeconds =
+        [clip.titlePayload[VETitleFadeOutSecondsKey] doubleValue];
+      if (clip.transitionIn &&
+          [clip.transitionIn.transitionID
+            isEqualToString: VETransitionDissolve])
+        fadeInSeconds = MAX(fadeInSeconds, clip.transitionIn.durationSeconds);
+      if (clip.transitionOut &&
+          [clip.transitionOut.transitionID
+            isEqualToString: VETransitionDissolve])
+        fadeOutSeconds =
+          MAX(fadeOutSeconds, clip.transitionOut.durationSeconds);
+
+      if (rect.length > 0)
+        [rect appendString: @";"];
+      if (startF > 0)
+        [rect appendFormat: @"%@=0 0 0x0 0;", VENum((double) startF)];
+
+      int fi = VEFrameForSeconds(
+        VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
+      if (fi > 1)
+        [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
+              VENum((double) startF), geometry, VENum(0.0),
+              VENum((double) (startF + fi)), geometry, VENum(opacity)];
+      else
+        [rect appendFormat: @"%@=%@ %@", VENum((double) startF), geometry,
+              VENum(opacity)];
+
+      int foStart =
+        endF -
+        VEFrameForSeconds(
+          VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
+      if (foStart > startF + fi + 1)
+        {
+          [rect appendFormat: @";%@=%@ %@", VENum((double) foStart),
+                geometry, VENum(opacity)];
+        }
+      [rect appendFormat: @";%@=%@ %@", VENum((double) (endF - 1)),
+            geometry, VENum(opacity)];
+      [rect appendFormat: @";%@=0 0 0x0 0", VENum((double) endF)];
+
+      if (fabs(rotation) > 1e-9)
+        {
+          if (rotationAnim.length)
+            [rotationAnim appendString: @";"];
+          [rotationAnim appendFormat: @"%@=%@", VENum((double) startF),
+                VENum(rotation)];
+        }
+    }
+
+  if (!rect.length)
+    [rect appendString: @"0=0 0 0x0 0"];
+  if (outRotation)
+    *outRotation = rotationAnim.length ? rotationAnim : nil;
+  return rect;
+}
+
+#pragma mark - Synchronization
+
+- (BOOL)synchronizeWithProject:(VEProject *)project
+                          error:(NSError **)error
+{
+  if (error)
+    *error = nil;
+  /* Module lazy-loading can reset the process locale behind our back;
+   * re-pin the numeric locale before anything parses numbers. */
+  setlocale(LC_NUMERIC, "C");
+
+  if (!project || !project.settings)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorBadSettings
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 @"The project has no settings." }];
+      return NO;
+    }
+  if (![self ensureProfileWithSettings: project.settings error: error])
+    return NO;
+
+  _project = project;
+  [self destroyGraph];
+  [self clearTempFiles];
+  [_rotationAnimations removeAllObjects];
+
+  double totalSeconds = project.timeline.totalDuration;
+  for (int k = 0; k < 4; k++)
+    {
+      VETrack *track = [project.timeline trackForKind: (VETrackKind) k];
+      totalSeconds = MAX(totalSeconds, track.lastClipEnd);
+    }
+  if (totalSeconds <= 0.0)
+    totalSeconds = 1.0 / _fps;
+
+  _tractor = mlt_tractor_new();
+  if (!_tractor)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorServiceUnavailable
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 @"The MLT tractor could not be created."
+                              }];
+      return NO;
+    }
+  mlt_field field = mlt_tractor_field(_tractor);
+  mlt_multitrack multitrack = mlt_field_multitrack(field);
+
+  /* Background guarantees a valid full-frame composite even for empty or
+   * gapped stretches and defines the overall graph length. */
+  _backgroundProducer =
+    mlt_factory_producer(_profile, "color", (char *) "#000000");
+  if (!_backgroundProducer)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorServiceUnavailable
+                          userInfo:
+                            @{ NSLocalizedDescriptionKey:
+                                 @"The MLT colour producer is unavailable."
+                              }];
+      return NO;
+    }
+  int totalFrames = VEFrameForSeconds(totalSeconds, _fps);
+  mlt_properties bgProps = mlt_producer_properties(_backgroundProducer);
+  mlt_properties_set_int(bgProps, "length", totalFrames);
+  mlt_producer_set_in_and_out(_backgroundProducer, 0, totalFrames - 1);
+  mlt_multitrack_connect(multitrack, _backgroundProducer, 0);
+
+  /* Track order matters: lower multitrack indices composite first, so the
+   * background sits at 0, then the storyline, then overlays above. Music
+   * carries audio only by convention and gets no compositor. */
+  VETrack *orderedTracks[4];
+  orderedTracks[0] = project.timeline.mainTrack;
+  orderedTracks[1] = [project.timeline trackForKind: VETrackKindOverlay];
+  orderedTracks[2] = [project.timeline trackForKind: VETrackKindTitles];
+  orderedTracks[3] = [project.timeline trackForKind: VETrackKindMusic];
+  BOOL trackIsMain[4] = { YES, NO, NO, NO };
+  BOOL trackIsVideo[4] = { YES, YES, YES, NO };
+
+  /* Multitrack slots must stay contiguous: MLT's refresh walks every
+   * slot up to the highest connected index and dereferences NULL holes,
+   * so an empty middle track (e.g. no overlays but titles present) must
+   * shift later tracks down into the next free slot. */
+  int slot = 1;
+  for (int i = 0; i < 4; i++)
+    {
+      VETrack *track = orderedTracks[i];
+      if (!track || track.clips.count == 0)
+        continue;
+      mlt_playlist playlist = [self playlistForTrack: track
+                                              isMain: trackIsMain[i]
+                                               error: error];
+      if (!playlist)
+        return NO;
+      mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
+                             slot);
+      if (!trackIsVideo[i])
+        {
+          slot++;
+          continue;
+        }
+
+      mlt_transition composite =
+        mlt_factory_transition(_profile, "qtblend", NULL);
+      if (!composite)
+        {
+          if (error)
+            *error =
+              [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                  code: VEMediaEngineErrorServiceUnavailable
+                              userInfo:
+                                @{ NSLocalizedDescriptionKey:
+                                     @"The qtblend compositor is required "
+                                     @"but unavailable." }];
+          return NO;
+        }
+      NSString *rotationAnim = nil;
+      mlt_properties cp = mlt_transition_properties(composite);
+      mlt_properties_set(cp, "rect",
+          [[self rectAnimationForTrack: track
+                     rotationAnimation: &rotationAnim] UTF8String]);
+      if (rotationAnim)
+        mlt_properties_set(cp, "rotation", rotationAnim.UTF8String);
+      mlt_field_plant_transition(field, composite, 0, slot);
+      [_transitions addObject: [NSValue valueWithPointer: composite]];
+      slot++;
+    }
+
+  _durationSeconds = (double) totalFrames / _fps;
+  return YES;
+}
+
+#pragma mark - Preview
+
+- (double)duration
+{
+  if (_tractor)
+    {
+      int frames =
+        (int) mlt_producer_get_length(MLT_TRACTOR_PRODUCER(_tractor));
+      if (frames > 0 && _fps > 0.0)
+        return (double) frames / _fps;
+    }
+  return _durationSeconds;
+}
+
+- (void)setPreviewSize:(NSSize)size
+{
+  if (size.width >= 16 && size.height >= 16)
+    _previewSize = size;
+}
+
+- (NSImage *)renderFrameAtTime:(double)seconds
+{
+  if (!_tractor)
+    return nil;
+  setlocale(LC_NUMERIC, "C");
+  double dur = self.duration;
+  if (seconds < 0.0)
+    seconds = 0.0;
+  if (dur > 0.0 && seconds >= dur)
+    seconds = MAX(0.0, dur - 0.5 / _fps);
+  int frame = VEFrameForSeconds(seconds, _fps);
+
+  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor), frame);
+  mlt_frame mltFrame = NULL;
+  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &mltFrame, 0) !=
+        0 ||
+      !mltFrame)
+    return nil;
+
+  /* Fit the profile aspect into the preview size; passing the desired
+   * dimensions into get_image makes MLT scale the RGBA buffer. */
+  double fit = MIN((double) _previewSize.width / (double) _width,
+                   (double) _previewSize.height / (double) _height);
+  if (!(fit > 0.0))
+    fit = 1.0;
+  int outW = MAX(16, (int) ((double) _width * fit));
+  int outH = MAX(16, (int) ((double) _height * fit));
+
+  uint8_t *buffer = NULL;
+  mlt_image_format format = mlt_image_rgba;
+  int result =
+    mlt_frame_get_image(mltFrame, &buffer, &format, &outW, &outH, 0);
+  if (result != 0 || !buffer)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+
+  NSBitmapImageRep *rep =
+    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
+                                            pixelsWide: outW
+                                            pixelsHigh: outH
+                                         bitsPerSample: 8
+                                        samplesPerPixel: 4
+                                               hasAlpha: YES
+                                                isPlanar: NO
+                                          colorSpaceName:
+                                            NSCalibratedRGBColorSpace
+                                             bytesPerRow: 0
+                                            bitsPerPixel: 0];
+  if (!rep)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+  memcpy(rep.bitmapData, buffer, (size_t) outW * (size_t) outH * 4);
+  mlt_frame_close(mltFrame);
+
+  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
+  [image addRepresentation: rep];
+  return image;
+}
+
+#pragma mark - XML
+
+- (NSString *)mltXMLString
+{
+  if (!_tractor)
+    return nil;
+  setlocale(LC_NUMERIC, "C");
+
+  NSString *path =
+    [NSTemporaryDirectory() stringByAppendingPathComponent:
+           [NSString stringWithFormat: @"VideoEdit-%@.xml",
+                 [NSUUID UUID].UUIDString]];
+  /* The destination must go in as the consumer resource argument (same
+   * as the melt CLI's "xml:<path>" form); the xml consumer ignores a
+   * "target" property and would dump the document to stdout instead. */
+  mlt_consumer consumer =
+    mlt_factory_consumer(_profile, "xml", path.fileSystemRepresentation);
+  if (!consumer)
+    return nil;
+  mlt_consumer_connect(consumer, MLT_TRACTOR_SERVICE(_tractor));
+  mlt_consumer_start(consumer);
+  /* The xml consumer serializes synchronously during start; the bounded
+   * wait guards against pathological plugin behaviour only. */
+  int waited = 0;
+  while (!mlt_consumer_is_stopped(consumer) && waited++ < 500)
+    usleep(20000);
+  mlt_consumer_close(consumer);
+
+  NSString *xml =
+    [NSString stringWithContentsOfFile: path
+                               encoding: NSUTF8StringEncoding
+                                  error: nil];
+  [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
+  return xml;
+}
+
+@end

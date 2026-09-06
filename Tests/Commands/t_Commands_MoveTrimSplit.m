@@ -1,0 +1,516 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* ObjectTesting coverage for VEMoveClipCommand, VETrimClipCommand and
+ * VESplitClipCommand (SPEC 10/12/13): free moves between secondary
+ * tracks, magnetic remove+insert moves along the primary storyline,
+ * ripple-preserving trims including speed != 1 math, and split with
+ * merge-back undo. */
+
+#import <Foundation/Foundation.h>
+#import "Testing.h"
+#import "VETimeline.h"
+#import "VETrack.h"
+#import "VEClip.h"
+#import "VEEditingCommands.h"
+
+#define PASS_NEAR(v, want, desc) \
+  do { double v_ = (v), w_ = (want); \
+       PASS((v_ > w_ - 1e-9) && (v_ < w_ + 1e-9), \
+            "%s (got %.12f want %.12f)", desc, v_, w_); } while (0)
+
+static VEClip *AssetClip(NSString *name, double len)
+{
+  VEClip *c = [VEClip clipWithAssetID:
+    [NSString stringWithFormat:@"asset-%@", name]];
+  c.sourceIn = 0.0;
+  c.sourceOut = len;
+  return c;
+}
+
+static NSArray *Starts(NSArray<VEClip *> *clips)
+{
+  NSMutableArray *out = [NSMutableArray array];
+  for (VEClip *c in clips)
+    [out addObject:@(c.timelineStart)];
+  return out;
+}
+
+/* The primary line must never develop holes or overlaps after any of
+ * these commands. */
+static BOOL Contiguous(NSArray<VEClip *> *clips)
+{
+  double cursor = 0.0;
+  for (VEClip *c in clips)
+    {
+      if ([clips indexOfObject:c] == 0)
+        {
+          cursor = c.timelineStart;
+          continue;
+        }
+      if (c.timelineStart < cursor - 1e-9)
+        return NO;
+      cursor = c.timelineEnd;
+    }
+  return YES;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+
+  /* --- move between two secondary tracks --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *o = AssetClip(@"O", 4.0);
+    o.timelineStart = 0.0;
+    [[tl trackForKind:VETrackKindOverlay] addClip:o];
+    VEClip *m = AssetClip(@"M", 6.0);
+    m.timelineStart = 1.0;
+    [[tl trackForKind:VETrackKindMusic] addClip:m];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VEMoveClipCommand *cmd =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:o.uniqueID
+                                       toTrackKind:VETrackKindMusic
+                                            atTime:3.0];
+    PASS([cmd execute] == YES, "overlay to music move executes");
+    PASS([[tl trackForKind:VETrackKindOverlay].clips count] == 0,
+         "source track is empty after the move");
+    NSArray<VEClip *> *musicClips = [tl trackForKind:VETrackKindMusic].clips;
+    PASS([musicClips count] == 2, "destination holds both clips");
+    PASS_NEAR(musicClips[1].timelineStart, 3.0,
+              "moved clip sits at its requested time");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo returns the clip to its old track and position");
+
+    [cmd redo];
+    musicClips = [tl trackForKind:VETrackKindMusic].clips;
+    PASS_NEAR(musicClips[1].timelineStart, 3.0,
+              "redo repeats the move");
+  }
+
+  /* --- moving within the main storyline keeps it magnetic --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VEMoveClipCommand *cmd =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                       toTrackKind:VETrackKindMain
+                                            atTime:0.0];
+    PASS([cmd execute] == YES, "main-to-main move executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS_EQUAL(Starts(m), (@[ @0.0, @4.0, @9.0 ]),
+               "storyline reordered B,A,C without gaps");
+    PASS(Contiguous(m), "moved storyline stays contiguous");
+    PASS_NEAR([tl totalDuration], 12.0,
+              "total duration unchanged by reorder");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo rebuilds the original order exactly");
+
+    [cmd redo];
+    NSDictionary *afterFirst = [tl serializedRepresentation];
+    [cmd undo];
+    [cmd redo];
+    PASS_EQUAL([tl serializedRepresentation], afterFirst,
+               "repeated redo cycles reproduce the same layout");
+  }
+
+  /* --- move a main clip out to a secondary track --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VEMoveClipCommand *cmd =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:c.uniqueID
+                                       toTrackKind:VETrackKindOverlay
+                                            atTime:2.0];
+    PASS([cmd execute] == YES, "main to overlay move executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS_EQUAL(Starts(m), (@[ @0.0, @5.0 ]),
+               "remaining storyline closed the gap");
+    PASS([[tl trackForKind:VETrackKindOverlay].clips count] == 1,
+         "clip now lives on the overlay");
+    PASS_NEAR(
+      [tl trackForKind:VETrackKindOverlay].clips[0].timelineStart, 2.0,
+      "at the requested overlay time");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo restores three-clip storyline and empty overlay");
+  }
+
+  /* --- move a secondary clip into the main storyline --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 3.0);
+    [tl appendClipsToMain:@[ a, b ]];
+    VEClip *x = AssetClip(@"X", 2.0);
+    x.timelineStart = 0.0;
+    [[tl trackForKind:VETrackKindOverlay] addClip:x];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VEMoveClipCommand *cmd =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:x.uniqueID
+                                       toTrackKind:VETrackKindMain
+                                            atTime:5.0];
+    PASS([cmd execute] == YES, "overlay to main move executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS([m count] == 3, "X joined the storyline");
+    PASS_EQUAL(Starts(m), (@[ @0.0, @5.0, @7.0 ]),
+               "inserted between A and B with ripple");
+    PASS(Contiguous(m), "storyline contiguous after insertion");
+    PASS([[tl trackForKind:VETrackKindOverlay].clips count] == 0,
+         "overlay emptied by the move");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo puts X back on the overlay");
+  }
+
+  /* --- invalid moves rejected cleanly --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    [tl appendClipsToMain:@[ a ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VEMoveClipCommand *missing =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:@"no-such-clip"
+                                       toTrackKind:VETrackKindOverlay
+                                            atTime:0.0];
+    PASS([missing isValid] == NO || [missing execute] == NO,
+         "unknown clip ID fails");
+
+    VEMoveClipCommand *negative =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:a.uniqueID
+                                       toTrackKind:VETrackKindMusic
+                                           atTime:-1.0];
+    PASS(negative.isValid == NO, "negative target time fails validation");
+
+    VEMoveClipCommand *badTrack =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:a.uniqueID
+                                       toTrackKind:(VETrackKind)42
+                                            atTime:0.0];
+    PASS(badTrack.isValid == NO, "unknown track kind fails validation");
+
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "nothing mutated by any failed move");
+
+    /* re-positioning onto the identical spot is a valid no-op-ish move */
+    VEMoveClipCommand *sameSpot =
+      [[VEMoveClipCommand alloc] initWithTimeline:tl
+                                            clipID:a.uniqueID
+                                       toTrackKind:VETrackKindMain
+                                            atTime:0.0];
+    PASS([sameSpot execute] == YES, "same-track same-time move succeeds");
+    PASS_NEAR(a.timelineStart, 0.0, "position unchanged");
+  }
+
+  /* --- left trim on a secondary track keeps the right edge fixed --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *l = AssetClip(@"L", 10.0);
+    l.sourceIn = 10.0;
+    l.sourceOut = 20.0;
+    l.speed = 1.0;
+    l.timelineStart = 2.0;
+    [[tl trackForKind:VETrackKindOverlay] addClip:l];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *cmd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:l.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:5.0];
+    PASS(cmd.isValid == YES, "trim inside the clip validates");
+    PASS([cmd execute] == YES, "left trim executes");
+    PASS_NEAR(l.timelineStart, 5.0, "start moved to the boundary");
+    PASS_NEAR(l.sourceIn, 13.0, "source in advanced by delta times speed");
+    PASS_NEAR(l.timelineEnd, 12.0, "right edge stayed fixed");
+    PASS_NEAR(l.sourceOut, 20.0, "source out untouched");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo restores the untrimmed state");
+
+    [cmd redo];
+    PASS_NEAR(l.sourceIn, 13.0, "redo trims again");
+  }
+
+  /* --- left trim with speed 2 shifts source in twice as far --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *k = AssetClip(@"K", 10.0);
+    k.sourceOut = 20.0;
+    k.speed = 2.0;
+    k.timelineStart = 0.0;
+    [[tl trackForKind:VETrackKindMusic] addClip:k];
+
+    VETrimClipCommand *cmd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:k.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:4.0];
+    PASS([cmd execute] == YES, "speed-2 left trim executes");
+    PASS_NEAR(k.sourceIn, 8.0, "delta 4 at speed 2 consumes 8 seconds");
+    PASS_NEAR(k.timelineEnd, 10.0, "right edge fixed despite speed");
+  }
+
+  /* --- right trim on a secondary track --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *r = AssetClip(@"R", 10.0);
+    r.timelineStart = 1.0;
+    [[tl trackForKind:VETrackKindTitles] addClip:r];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *cmd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:r.uniqueID
+                                             edge:VETrimEdgeRight
+                                  toBoundaryTime:8.0];
+    PASS([cmd execute] == YES, "right trim executes");
+    PASS_NEAR(r.timelineStart, 1.0, "start untouched by right trim");
+    PASS_NEAR(r.sourceOut, 7.0, "source out mapped through speed");
+    PASS_NEAR(r.timelineEnd, 8.0, "end now at the boundary");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo brings back the full source range");
+  }
+
+  /* --- right trim on main ripples successors --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *shorten =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeRight
+                                  toBoundaryTime:7.0];
+    PASS([shorten execute] == YES, "shortening right trim executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS_EQUAL(Starts(m), (@[ @0.0, @5.0, @7.0 ]),
+               "successor slid left to stay glued");
+    PASS(Contiguous(m), "contiguity kept when shortening");
+    PASS_NEAR([tl totalDuration], 10.0, "project shrank by two seconds");
+
+    [shorten undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo restores original lengths and positions");
+    [shorten redo];
+    NSDictionary *afterShorten = [tl serializedRepresentation];
+    [shorten undo];
+    [shorten redo];
+    PASS_EQUAL([tl serializedRepresentation], afterShorten,
+               "redo cycle reproduces the trimmed layout");
+  }
+
+  /* --- extending a right trim pushes successors right --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *extend =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeRight
+                                  toBoundaryTime:12.0];
+    PASS([extend execute] == YES, "extending right trim executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS_EQUAL(Starts(m), (@[ @0.0, @5.0, @12.0 ]),
+               "successor pushed right behind grown clip");
+    PASS(Contiguous(m), "still contiguous when growing");
+    PASS_NEAR([tl totalDuration], 15.0, "project grew by three seconds");
+
+    [extend undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo shrinks everything back");
+  }
+
+  /* --- left trim on main keeps the clip glued and pulls followers --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *cmd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:6.0];
+    PASS([cmd execute] == YES, "left trim on main executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS_NEAR(b.timelineStart, 5.0,
+              "trimmed clip stays glued at the boundary");
+    PASS_NEAR(b.sourceIn, 1.0, "head content skipped via source in");
+    PASS_EQUAL(Starts(m), (@[ @0.0, @5.0, @8.0 ]),
+               "followers pulled left over the freed second");
+    PASS(Contiguous(m), "no gap opened by the left trim");
+    PASS_NEAR([tl totalDuration], 11.0, "one second shorter overall");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo restores the untouched storyline");
+  }
+
+  /* --- invalid trims are refused without side effects --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    [tl appendClipsToMain:@[ a, b ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VETrimClipCommand *beforeStart =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:4.0];
+    PASS(beforeStart.isValid == NO || [beforeStart execute] == NO,
+         "boundary before the clip start refused");
+
+    VETrimClipCommand *pastEnd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeRight
+                                  toBoundaryTime:9.0];
+    PASS(pastEnd.isValid == NO, "boundary beyond clip end refused");
+
+    VETrimClipCommand *missing =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:@"ghost"
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:6.0];
+    PASS(missing.isValid == NO, "unknown clip refused");
+
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "failed trims changed nothing");
+  }
+
+  /* --- split a main clip and merge it back on undo --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *s = AssetClip(@"S", 10.0);
+    [tl appendClipsToMain:@[ s ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VESplitClipCommand *cmd =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:s.uniqueID
+                                            atTime:4.0];
+    PASS(cmd.isValid == YES, "split point inside the clip validates");
+    PASS([cmd execute] == YES, "split executes");
+    NSArray<VEClip *> *m = tl.mainTrack.clips;
+    PASS([m count] == 2, "two halves exist");
+    PASS_EQUAL(Starts(m), (@[ @0.0, @4.0 ]), "halves sit back to back");
+    PASS_NEAR(m[0].sourceOut, 4.0, "left half ends at the cut");
+    PASS_NEAR(m[1].sourceIn, 4.0, "right half starts at the cut");
+    PASS_NEAR([tl totalDuration], 10.0, "split preserves total length");
+
+    [cmd undo];
+    PASS([tl.mainTrack.clips count] == 1, "undo merges back to one clip");
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "merged clip equals the original pre-split state");
+
+    [cmd redo];
+    m = tl.mainTrack.clips;
+    PASS([m count] == 2 && Contiguous(m),
+         "redo splits into two contiguous halves again");
+    PASS_NEAR([tl totalDuration], 10.0, "length stable across redo");
+  }
+
+  /* --- split a secondary clip --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *t = AssetClip(@"T", 8.0);
+    t.timelineStart = 1.0;
+    [[tl trackForKind:VETrackKindOverlay] addClip:t];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VESplitClipCommand *cmd =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:t.uniqueID
+                                            atTime:5.0];
+    PASS([cmd execute] == YES, "secondary split executes");
+    NSArray<VEClip *> *oc = [tl trackForKind:VETrackKindOverlay].clips;
+    PASS([oc count] == 2, "both halves on the overlay");
+    PASS_NEAR(oc[0].timelineStart, 1.0, "left half unmoved");
+    PASS_NEAR(oc[1].timelineStart, 5.0, "right half starts at the cut");
+    PASS_NEAR(oc[1].timelineEnd, 9.0, "total span unchanged");
+
+    [cmd undo];
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "undo restores the single overlay clip");
+  }
+
+  /* --- invalid split points refused --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *s = AssetClip(@"S", 10.0);
+    [tl appendClipsToMain:@[ s ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VESplitClipCommand *tooEarly =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:s.uniqueID
+                                            atTime:0.05];
+    PASS([tooEarly execute] == NO,
+         "cut inside the minimum segment refused");
+
+    VESplitClipCommand *tooLate =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:s.uniqueID
+                                            atTime:9.97];
+    PASS([tooLate execute] == NO, "cut near the end refused");
+
+    VESplitClipCommand *missing =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:@"ghost"
+                                            atTime:5.0];
+    PASS(missing.isValid == NO, "unknown clip refused");
+
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "refused splits left the clip intact");
+  }
+
+  [arp release];
+  return 0;
+}

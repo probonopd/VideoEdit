@@ -1,0 +1,159 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VECommandStack.h"
+
+NSString * const VECommandStackDidChangeNotification =
+  @"VECommandStackDidChangeNotification";
+
+@implementation VECommand
+{
+  NSString *_name;
+}
+
+- (instancetype)initWithName:(NSString *)name
+{
+  self = [super init];
+  if (self != nil)
+    _name = [name copy];
+  return self;
+}
+
+- (NSString *)name
+{
+  return _name;
+}
+
+- (BOOL)execute
+{
+  return YES;
+}
+
+- (void)undo
+{
+}
+
+- (void)redo
+{
+  /* structural commands are deterministic from a restored state, so the
+   * plain re-run is the correct replay for them */
+  [self execute];
+}
+
+- (BOOL)isValid
+{
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  return NO;
+}
+
+@end
+
+@implementation VECommandStack
+{
+  NSMutableArray<VECommand *> *_undoStack;
+  NSMutableArray<VECommand *> *_redoStack;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _undoStack = [NSMutableArray new];
+      _redoStack = [NSMutableArray new];
+    }
+  return self;
+}
+
+- (BOOL)canUndo
+{
+  return [_undoStack count] > 0;
+}
+
+- (BOOL)canRedo
+{
+  return [_redoStack count] > 0;
+}
+
+- (NSString *)topUndoCommandName
+{
+  return [_undoStack lastObject].name;
+}
+
+- (NSString *)topRedoCommandName
+{
+  return [_redoStack lastObject].name;
+}
+
+/* Coalescing happens after a successful execute so the incoming command
+ * already carries its applied value; a failed execute therefore never
+ * corrupts the merged step. */
+- (BOOL)executeCommand:(VECommand *)command
+{
+  if (command == nil || [command isValid] == NO)
+    return NO;
+
+  if ([command execute] == NO)
+    return NO;
+
+  BOOL merged = [[_undoStack lastObject] coalesceWithCommand:command];
+  if (merged == NO)
+    [_undoStack addObject:command];
+
+  /* any new execution invalidates everything on the redo branch */
+  [_redoStack removeAllObjects];
+
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:VECommandStackDidChangeNotification
+                  object:self];
+  return YES;
+}
+
+- (void)undo
+{
+  if ([_undoStack count] == 0)
+    return;
+
+  VECommand *command = [_undoStack lastObject];
+  [command undo];
+  [_undoStack removeLastObject];
+  [_redoStack addObject:command];
+
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:VECommandStackDidChangeNotification
+                  object:self];
+}
+
+- (void)redo
+{
+  if ([_redoStack count] == 0)
+    return;
+
+  VECommand *command = [_redoStack lastObject];
+  [command redo];
+  [_redoStack removeLastObject];
+  [_undoStack addObject:command];
+
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:VECommandStackDidChangeNotification
+                  object:self];
+}
+
+- (void)removeAllCommands
+{
+  [_undoStack removeAllObjects];
+  [_redoStack removeAllObjects];
+
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:VECommandStackDidChangeNotification
+                  object:self];
+}
+
+@end

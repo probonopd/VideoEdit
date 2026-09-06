@@ -1,0 +1,217 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "AppDelegate.h"
+#import "VideoDocument.h"
+#import "MainWindowController.h"
+
+@implementation AppDelegate
+
+@synthesize mainWindowController;
+
+- (void)buildMenu
+{
+  NSMenu *mainMenu = [[NSMenu alloc] init];
+
+  NSMenuItem *appItem = [[NSMenuItem alloc] init];
+  [appItem setTitle: @"VideoEdit"];
+  [mainMenu addItem: appItem];
+  [appItem release];
+
+  NSMenu *appMenu = [[NSMenu alloc] initWithTitle: @""];
+  [appItem setSubmenu: appMenu];
+  [appMenu release];
+
+  [appMenu addItemWithTitle: @"About VideoEdit"
+                     action: @selector(orderFrontStandardAboutPanel:)
+              keyEquivalent: @""];
+  [appMenu addItem: [NSMenuItem separatorItem]];
+  [appMenu addItemWithTitle: @"Quit VideoEdit"
+                     action: @selector(terminate:)
+              keyEquivalent: @"q"];
+
+  NSMenuItem *fileItem = [[NSMenuItem alloc] init];
+  [fileItem setTitle: @"File"];
+  [mainMenu addItem: fileItem];
+  [fileItem release];
+
+  NSMenu *fileMenu = [[NSMenu alloc] initWithTitle: @"File"];
+  [fileItem setSubmenu: fileMenu];
+  [fileMenu release];
+
+  [fileMenu addItemWithTitle: @"New Project"
+                      action: @selector(newDocument:)
+               keyEquivalent: @"n"];
+  [fileMenu addItemWithTitle: @"Open..."
+                      action: @selector(openDocument:)
+               keyEquivalent: @"o"];
+  [fileMenu addItem: [NSMenuItem separatorItem]];
+  [fileMenu addItemWithTitle: @"Save"
+                      action: @selector(saveDocument:)
+               keyEquivalent: @"s"];
+  [fileMenu addItemWithTitle: @"Save As..."
+                      action: @selector(saveDocumentAs:)
+               keyEquivalent: @"S"];
+
+  NSMenuItem *editItem = [[NSMenuItem alloc] init];
+  [editItem setTitle: @"Edit"];
+  [mainMenu addItem: editItem];
+  [editItem release];
+
+  NSMenu *editMenu = [[NSMenu alloc] initWithTitle: @"Edit"];
+  [editItem setSubmenu: editMenu];
+  [editMenu release];
+
+  [editMenu addItemWithTitle: @"Undo"
+                      action: @selector(undo:)
+               keyEquivalent: @"z"];
+  [editMenu addItemWithTitle: @"Redo"
+                      action: @selector(redo:)
+               keyEquivalent: @"Z"];
+  [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: @"Cut"
+                      action: @selector(cut:)
+               keyEquivalent: @"x"];
+  [editMenu addItemWithTitle: @"Copy"
+                      action: @selector(copy:)
+               keyEquivalent: @"c"];
+  [editMenu addItemWithTitle: @"Paste"
+                      action: @selector(paste:)
+               keyEquivalent: @"v"];
+  [editMenu addItemWithTitle: @"Delete"
+                      action: @selector(delete:)
+               keyEquivalent: @""];
+  [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: @"Select All"
+                      action: @selector(selectAll:)
+               keyEquivalent: @"a"];
+
+  NSMenuItem *timelineItem = [[NSMenuItem alloc] init];
+  [timelineItem setTitle: @"Timeline"];
+  [mainMenu addItem: timelineItem];
+  [timelineItem release];
+
+  NSMenu *timelineMenu = [[NSMenu alloc] initWithTitle: @"Timeline"];
+  [timelineItem setSubmenu: timelineMenu];
+  [timelineMenu release];
+
+  [timelineMenu addItemWithTitle: @"Split at Playhead"
+                          action: @selector(splitAtPlayhead:)
+                   keyEquivalent: @"s"];
+  [timelineMenu addItemWithTitle: @"Delete Selected"
+                          action: @selector(deleteSelected:)
+                   keyEquivalent: @"\b"];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  [timelineMenu addItemWithTitle: @"Toggle Snapping"
+                          action: @selector(toggleSnapping:)
+                   keyEquivalent: @"n"];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  [timelineMenu addItemWithTitle: @"Zoom In"
+                          action: @selector(zoomIn:)
+                   keyEquivalent: @"+"];
+  [timelineMenu addItemWithTitle: @"Zoom Out"
+                          action: @selector(zoomOut:)
+                   keyEquivalent: @"-"];
+
+  NSMenuItem *viewItem = [[NSMenuItem alloc] init];
+  [viewItem setTitle: @"View"];
+  [mainMenu addItem: viewItem];
+  [viewItem release];
+
+  NSMenu *viewMenu = [[NSMenu alloc] initWithTitle: @"View"];
+  [viewItem setSubmenu: viewMenu];
+  [viewMenu release];
+
+  [viewMenu addItemWithTitle: @"Enter Full Screen"
+                      action: @selector(toggleFullScreen:)
+               keyEquivalent: @"f"];
+
+  NSMenuItem *windowItem = [[NSMenuItem alloc] init];
+  [windowItem setTitle: @"Window"];
+  [mainMenu addItem: windowItem];
+  [windowItem release];
+
+  NSMenu *windowMenu = [[NSMenu alloc] initWithTitle: @"Window"];
+  [windowItem setSubmenu: windowMenu];
+  [windowMenu release];
+
+  [windowMenu addItemWithTitle: @"Minimize"
+                        action: @selector(performMiniaturize:)
+                 keyEquivalent: @"m"];
+  [windowMenu addItemWithTitle: @"Zoom"
+                        action: @selector(performZoom:)
+                 keyEquivalent: @""];
+
+  [NSApp setMainMenu: mainMenu];
+  [mainMenu release];
+}
+
+- (void)checkForRecoveryFiles
+{
+  NSArray<NSURL *> *recoveryFiles = [VideoDocument allRecoveryFiles];
+  if ([recoveryFiles count] == 0)
+    {
+      [self createNewDocument];
+      return;
+    }
+
+  NSAlert *alert = [[NSAlert alloc] init];
+  alert.messageText = @"A recovery file was found.";
+  alert.informativeText =
+    @"An unsaved project was recovered from a previous session. "
+    @"Would you like to open it?";
+  [alert addButtonWithTitle: @"Recover"];
+  [alert addButtonWithTitle: @"Discard"];
+
+  [alert beginSheetModalForWindow: nil completionHandler:
+    ^(NSInteger result) {
+      if (result == NSAlertFirstButtonReturn)
+        {
+          NSURL *fileToOpen = recoveryFiles.lastObject;
+          NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+          [dc openDocumentWithContentsOfURL: fileToOpen
+                                      display: YES
+                            completionHandler: ^(NSDocument *doc, BOOL wasOpen, NSError *err) {
+            (void)doc;
+            (void)wasOpen;
+            (void)err;
+          }];
+        }
+      else
+        {
+          for (NSURL *url in recoveryFiles)
+            [[NSFileManager defaultManager] removeItemAtURL: url error: nil];
+          [self createNewDocument];
+        }
+    }];
+  [alert release];
+}
+
+- (void)createNewDocument
+{
+  VideoDocument *doc = [[VideoDocument alloc] init];
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  [dc addDocument: doc];
+  [doc makeWindowControllers];
+  [doc showWindows];
+  [doc release];
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)aNotification
+{
+  (void)aNotification;
+  [self buildMenu];
+  [NSApp activateIgnoringOtherApps: YES];
+  [self checkForRecoveryFiles];
+}
+
+- (void)dealloc
+{
+  [mainWindowController release];
+  [super dealloc];
+}
+
+@end

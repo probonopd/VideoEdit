@@ -1,0 +1,314 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "TimelineController.h"
+
+#import "VideoDocument.h"
+#import "VETimelineView.h"
+#import "VEWaveformStore.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VEClip.h"
+#import "VEMediaAsset.h"
+#import "InspectorController.h"
+#import "ViewerController.h"
+#import "VECommandStack.h"
+#import "VEEditingCommands.h"
+#import "VETimelinePasteboard.h"
+#import "VEMediaEngine.h"
+
+@interface TimelineController () <VETimelineViewDelegate>
+@end
+
+@implementation TimelineController
+{
+  VETimelineView *_timelineView;
+}
+
+@synthesize document = _document;
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _waveformStore = [[VEWaveformStore alloc] init];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_waveformStore release];
+  [_timelineView release];
+  [super dealloc];
+}
+
+- (void)setTimelineView:(VETimelineView *)view
+{
+  if (_timelineView == view)
+    return;
+  [_timelineView release];
+  _timelineView = [view retain];
+  _timelineView.delegate = self;
+  _timelineView.project = _document.project;
+  _timelineView.waveformStore = _waveformStore;
+}
+
+- (VETimelineView *)timelineView
+{
+  return _timelineView;
+}
+
+- (void)setPlayheadTime:(double)seconds
+{
+  _timelineView.playheadTime = seconds;
+}
+
+- (double)playheadTime
+{
+  return _timelineView.playheadTime;
+}
+
+- (void)syncEngineWithTimeline
+{
+  VEMediaEngine *engine = _document.engine;
+  if (engine == nil)
+    return;
+  NSError *error = nil;
+  [engine synchronizeWithProject: _document.project error: &error];
+  if (error != nil)
+    NSLog(@"TimelineController: engine sync failed: %@", error.localizedDescription);
+}
+
+#pragma mark - Command helpers
+
+- (void)handleUndo:(id)sender
+{
+  (void)sender;
+  [_document.commandStack undo];
+  [self syncEngineWithTimeline];
+}
+
+- (void)handleRedo:(id)sender
+{
+  (void)sender;
+  [_document.commandStack redo];
+  [self syncEngineWithTimeline];
+}
+
+#pragma mark - VETimelineViewDelegate
+
+- (void)timelineViewDidChangeSelection:(id)view
+{
+  (void)view;
+  if (_document.inspectorController == nil)
+    return;
+  NSArray<VEClip *> *clips = [_timelineView selectedClips];
+  if ([clips count] == 1)
+    [_document.inspectorController showForClip: clips.firstObject];
+  else
+    [_document.inspectorController clearSelection];
+}
+
+- (void)timelineViewDidChangePlayhead:(id)view
+{
+  (void)view;
+  if (_document.viewerController != nil)
+    [_document.viewerController showTimelineAtTime: _timelineView.playheadTime];
+}
+
+- (void)timelineViewDidRequestTogglePlayback:(id)view
+{
+  (void)view;
+  if (_document.viewerController != nil)
+    {
+      [self syncEngineWithTimeline];
+      [_document.viewerController togglePlayPause: nil];
+    }
+}
+
+- (void)timelineViewDidZoom:(id)view
+{
+  (void)view;
+}
+
+- (void)timelineViewDidChangeSnapping:(id)view
+{
+  (void)view;
+}
+
+- (void)timelineViewDidRequestSplitAtPlayhead:(id)view
+{
+  (void)view;
+  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  if ([selected count] != 1)
+    return;
+  VEClip *clip = selected.firstObject;
+  double splitTime = _timelineView.playheadTime;
+
+  if (splitTime <= clip.timelineStart || splitTime >= clip.timelineEnd)
+    return;
+
+  VESplitClipCommand *cmd =
+    [[VESplitClipCommand alloc] initWithTimeline: _document.project.timeline
+                                         clipID: clip.uniqueID
+                                         atTime: splitTime];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineViewDidRequestDeleteSelected:(id)view
+{
+  (void)view;
+  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  if ([selectedIDs count] == 0)
+    return;
+
+  VERemoveClipsCommand *cmd =
+    [[VERemoveClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                           clipIDs: selectedIDs];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView deselectAll];
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineViewDidRequestDuplicateSelected:(id)view
+{
+  (void)view;
+  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  if ([selectedIDs count] == 0)
+    return;
+
+  VEDuplicateClipsCommand *cmd =
+    [[VEDuplicateClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                              clipIDs: selectedIDs];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineViewDidRequestCopySelected:(id)view
+{
+  (void)view;
+  NSArray<VEClip *> *clips = [_timelineView selectedClips];
+  if ([clips count] == 0)
+    return;
+  [VETimelinePasteboard copyClips: clips];
+}
+
+- (void)timelineViewDidRequestPaste:(id)view
+{
+  (void)view;
+  NSArray<VEClip *> *clips = [VETimelinePasteboard clipsFromPasteboard];
+  if ([clips count] == 0)
+    return;
+
+  VEAddClipsCommand *cmd =
+    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                         clips: clips
+                                   insertAtTime: _timelineView.playheadTime];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineViewDidRequestSelectAll:(id)view
+{
+  (void)view;
+  [_timelineView selectAllClips];
+}
+
+- (void)timelineView:(id)view
+    requestMoveClipWithID:(NSString *)clipID
+              toTrackKind:(VETrackKind)kind
+                   atTime:(double)time
+{
+  (void)view;
+  VEMoveClipCommand *cmd =
+    [[VEMoveClipCommand alloc] initWithTimeline: _document.project.timeline
+                                        clipID: clipID
+                                  toTrackKind: kind
+                                        atTime: time];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineView:(id)view
+       requestTrimClipWithID:(NSString *)clipID
+                        edge:(VETrimEdge)edge
+                       toTime:(double)time
+{
+  (void)view;
+  VETrimClipCommand *cmd =
+    [[VETrimClipCommand alloc] initWithTimeline: _document.project.timeline
+                                        clipID: clipID
+                                          edge: edge
+                               toBoundaryTime: time];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineView:(id)view
+    requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
+                          atTime:(double)time
+                         onTrack:(VETrackKind)kind
+{
+  (void)view;
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (NSString *assetID in assetIDs)
+    {
+      VEMediaAsset *asset = [_document.project assetWithID: assetID];
+      if (asset == nil)
+        continue;
+      VEClip *clip = [VEClip clipWithAssetID: assetID];
+      clip.sourceIn = 0.0;
+      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : 5.0;
+      [clips addObject: clip];
+    }
+
+  if ([clips count] == 0)
+    return;
+
+  VEAddClipsCommand *cmd =
+    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                         clips: clips
+                                       onTrack: kind
+                                        atTime: time];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineView:(id)view
+    requestTransitionEditorForClipWithID:(NSString *)clipID
+{
+  (void)view;
+  VEClip *clip = [_document.project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+  [_document.inspectorController showForClip: clip];
+}
+
+@end

@@ -1,0 +1,312 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEClip.h"
+
+NSString * const VETitleTextKey = @"text";
+NSString * const VETitleFontNameKey = @"fontName";
+NSString * const VETitleFontSizeKey = @"fontSize";
+NSString * const VETitleColorHexKey = @"colorHex";
+NSString * const VETitleBackgroundColorHexKey = @"backgroundColorHex";
+NSString * const VETitleAlignmentKey = @"alignment";
+NSString * const VETitleFadeInSecondsKey = @"fadeInSeconds";
+NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
+
+@implementation VEClip
+{
+  NSMutableArray<VEEffect *> *_effects;
+  VEKeyframes *_volumeKeyframes;
+  VEKeyframes *_opacityKeyframes;
+  VEKeyframes *_positionXKeyframes;
+  VEKeyframes *_positionYKeyframes;
+  VEKeyframes *_scaleKeyframes;
+  VEKeyframes *_rotationKeyframes;
+}
+
+@synthesize volumeKeyframes = _volumeKeyframes;
+@synthesize opacityKeyframes = _opacityKeyframes;
+@synthesize positionXKeyframes = _positionXKeyframes;
+@synthesize positionYKeyframes = _positionYKeyframes;
+@synthesize scaleKeyframes = _scaleKeyframes;
+@synthesize rotationKeyframes = _rotationKeyframes;
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _uniqueID = [[[NSUUID UUID] UUIDString] copy];
+      _speed = 1.0;
+      _volume = 1.0;
+      _opacity = 1.0;
+      /* defaults chosen so a fresh clip is neutral in every dimension:
+       * full speed, full loudness, fully opaque, no transitions */
+      _effects = [NSMutableArray new];
+      _volumeKeyframes = [VEKeyframes new];
+      _opacityKeyframes = [VEKeyframes new];
+      _positionXKeyframes = [VEKeyframes new];
+      _positionYKeyframes = [VEKeyframes new];
+      _scaleKeyframes = [VEKeyframes new];
+      _rotationKeyframes = [VEKeyframes new];
+    }
+  return self;
+}
+
++ (instancetype)clipWithAssetID:(NSString *)assetID
+{
+  VEClip *c = [[self alloc] init];
+  c.assetID = assetID;
+  return c;
+}
+
++ (instancetype)titleClipWithText:(NSString *)text
+                  durationSeconds:(double)durationSeconds
+{
+  VEClip *c = [[self alloc] init];
+  c.titlePayload =
+    @{ VETitleTextKey: text ?: @"",
+       VETitleFontNameKey: @"Helvetica",
+       VETitleFontSizeKey: @48,
+       VETitleColorHexKey: @"#FFFFFF",
+       VETitleBackgroundColorHexKey: @"#000000",
+       VETitleAlignmentKey: @"center",
+       VETitleFadeInSecondsKey: @0.5,
+       VETitleFadeOutSecondsKey: @0.5 };
+  c.sourceIn = 0.0;
+  c.sourceOut = durationSeconds;
+  return c;
+}
+
+- (BOOL)isTitleClip
+{
+  return _assetID == nil;
+}
+
+- (double)sourceDuration
+{
+  double d = _sourceOut - _sourceIn;
+  return d > 0.0 ? d : 0.0;
+}
+
+- (double)timelineDuration
+{
+  if (_speed <= 0.0)
+    {
+      /* corrupt data must not divide by zero and take the engine down */
+      return [self sourceDuration];
+    }
+  return [self sourceDuration] / _speed;
+}
+
+- (double)timelineEnd
+{
+  return _timelineStart + [self timelineDuration];
+}
+
+- (double)sourceTimeAtTimelineTime:(double)t
+{
+  return _sourceIn + (t - _timelineStart) * _speed;
+}
+
+- (void)setTimelineEndTime:(double)t
+{
+  _sourceOut = [self sourceTimeAtTimelineTime: t];
+}
+
+- (NSDictionary *)serializedRepresentation
+{
+  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  d[@"unique-id"] = _uniqueID;
+  if (_assetID != nil)
+    d[@"asset-id"] = _assetID;
+  else
+    d[@"title-payload"] = _titlePayload ?: @{};
+  d[@"timeline-start"] = @(_timelineStart);
+  d[@"source-in"] = @(_sourceIn);
+  d[@"source-out"] = @(_sourceOut);
+  d[@"speed"] = @(_speed);
+  d[@"volume"] = @(_volume);
+  d[@"muted"] = @(_muted);
+  d[@"opacity"] = @(_opacity);
+
+  if ([_effects count] > 0)
+    {
+      NSMutableArray *effs = [NSMutableArray array];
+      for (VEEffect *e in _effects)
+        [effs addObject: [e serializedRepresentation]];
+      d[@"effects"] = effs;
+    }
+  if (_transitionIn != nil)
+    d[@"transition-in"] = [_transitionIn serializedRepresentation];
+  if (_transitionOut != nil)
+    d[@"transition-out"] = [_transitionOut serializedRepresentation];
+
+  NSDictionary<NSString *, VEKeyframes *> *tracks =
+    @{ @"volume": _volumeKeyframes,
+       @"opacity": _opacityKeyframes,
+       @"position-x": _positionXKeyframes,
+       @"position-y": _positionYKeyframes,
+       @"scale": _scaleKeyframes,
+       @"rotation": _rotationKeyframes };
+  NSMutableDictionary *kfOut = [NSMutableDictionary dictionary];
+  for (NSString *key in tracks)
+    {
+      VEKeyframes *kf = tracks[key];
+      if (!kf.isEmpty)
+        kfOut[key] = [kf serializedRepresentation];
+    }
+  if ([kfOut count] > 0)
+    d[@"keyframes"] = kfOut;
+
+  return d;
+}
+
++ (instancetype)clipWithSerializedRepresentation:(NSDictionary *)dict
+{
+  VEClip *c = [[self alloc] init];
+  if (dict == nil)
+    return c;
+
+  NSString *uid = dict[@"unique-id"];
+  if (uid != nil)
+    c->_uniqueID = [uid copy];
+
+  c->_assetID = [dict[@"asset-id"] copy];
+  if (c->_assetID == nil)
+    c->_titlePayload = [dict[@"title-payload"] copy]
+                         ?: [@{} copy];
+
+  c->_timelineStart = [dict[@"timeline-start"] doubleValue];
+  c->_sourceIn = [dict[@"source-in"] doubleValue];
+  c->_sourceOut = [dict[@"source-out"] doubleValue];
+
+  /* fall back to neutral values when absent rather than zeros that would
+   * freeze or mute a clip after an old project file is loaded */
+  double speed = [dict[@"speed"] doubleValue];
+  c->_speed = speed > 0.0 ? speed : 1.0;
+  double vol = [dict[@"volume"] doubleValue];
+  c->_volume = vol > 0.0 ? vol : 1.0;
+  c->_muted = [dict[@"muted"] boolValue];
+  double op = [dict[@"opacity"] doubleValue];
+  c->_opacity = op > 0.0 ? op : 1.0;
+
+  for (NSDictionary *ed in dict[@"effects"])
+    [c->_effects addObject:
+        [VEEffect effectWithSerializedRepresentation: ed]];
+
+  id tin = dict[@"transition-in"];
+  if ([tin isKindOfClass: [NSDictionary class]])
+    c->_transitionIn = [[VETransitionModel
+                          transitionWithSerializedRepresentation: tin] retain];
+  id tout = dict[@"transition-out"];
+  if ([tout isKindOfClass: [NSDictionary class]])
+    c->_transitionOut = [[VETransitionModel
+                           transitionWithSerializedRepresentation: tout] retain];
+
+  NSDictionary *kfs = dict[@"keyframes"];
+  if ([kfs isKindOfClass: [NSDictionary class]])
+    {
+      id v = kfs[@"volume"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_volumeKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      v = kfs[@"opacity"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_opacityKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      v = kfs[@"position-x"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_positionXKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      v = kfs[@"position-y"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_positionYKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      v = kfs[@"scale"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_scaleKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      v = kfs[@"rotation"];
+      if ([v isKindOfClass: [NSArray class]])
+        c->_rotationKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+    }
+
+  return c;
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+  /* deep copy so commands can keep before/after snapshots without aliasing
+   * effects, keyframes or transitions between undo states */
+  VEClip *copy = [[VEClip allocWithZone: zone] init];
+  copy->_uniqueID = [_uniqueID copy];
+  copy->_assetID = [_assetID copy];
+  copy->_titlePayload = [_titlePayload copy];
+  copy->_timelineStart = _timelineStart;
+  copy->_sourceIn = _sourceIn;
+  copy->_sourceOut = _sourceOut;
+  copy->_speed = _speed;
+  copy->_volume = _volume;
+  copy->_muted = _muted;
+  copy->_opacity = _opacity;
+
+  for (VEEffect *e in _effects)
+    [copy->_effects addObject: [e copyWithZone: zone]];
+  if (_transitionIn != nil)
+    copy->_transitionIn = [_transitionIn copyWithZone: zone];
+  if (_transitionOut != nil)
+    copy->_transitionOut = [_transitionOut copyWithZone: zone];
+
+  copy->_volumeKeyframes = [_volumeKeyframes copyWithZone: zone];
+  copy->_opacityKeyframes = [_opacityKeyframes copyWithZone: zone];
+  copy->_positionXKeyframes = [_positionXKeyframes copyWithZone: zone];
+  copy->_positionYKeyframes = [_positionYKeyframes copyWithZone: zone];
+  copy->_scaleKeyframes = [_scaleKeyframes copyWithZone: zone];
+  copy->_rotationKeyframes = [_rotationKeyframes copyWithZone: zone];
+
+  return copy;
+}
+
+- (void)restoreFromSerializedRepresentation:(NSDictionary *)dict
+{
+  /* Deserialize into a throwaway clip and transplant its state; all the
+   * plist parsing and validation then lives in exactly one place. The ID
+   * must survive so tracks and commands keep pointing at this object. */
+  VEClip *tmp = [VEClip clipWithSerializedRepresentation: dict];
+  if (tmp == nil)
+    return;
+
+  _uniqueID = tmp->_uniqueID;
+  _assetID = tmp->_assetID;
+  _titlePayload = tmp->_titlePayload;
+  _timelineStart = tmp->_timelineStart;
+  _sourceIn = tmp->_sourceIn;
+  _sourceOut = tmp->_sourceOut;
+  _speed = tmp->_speed;
+  _volume = tmp->_volume;
+  _muted = tmp->_muted;
+  _opacity = tmp->_opacity;
+
+  [_effects removeAllObjects];
+  [_effects addObjectsFromArray: tmp->_effects];
+
+  [_transitionIn release];
+  _transitionIn = [tmp->_transitionIn retain];
+  [_transitionOut release];
+  _transitionOut = [tmp->_transitionOut retain];
+
+  [_volumeKeyframes release];
+  _volumeKeyframes = [tmp->_volumeKeyframes retain];
+  [_opacityKeyframes release];
+  _opacityKeyframes = [tmp->_opacityKeyframes retain];
+  [_positionXKeyframes release];
+  _positionXKeyframes = [tmp->_positionXKeyframes retain];
+  [_positionYKeyframes release];
+  _positionYKeyframes = [tmp->_positionYKeyframes retain];
+  [_scaleKeyframes release];
+  _scaleKeyframes = [tmp->_scaleKeyframes retain];
+  [_rotationKeyframes release];
+  _rotationKeyframes = [tmp->_rotationKeyframes retain];
+
+  [tmp release];                // factory method returns a +1 object
+}
+
+@end

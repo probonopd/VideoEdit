@@ -1,0 +1,6 @@
+# Override the broken pl2link step.
+# pl2link at /System/Library/Tools/pl2link is incompatible with the current runtime
+# (references ._OBJC_REF_CLASS_NSString which SYSTEM libobjc does not provide).
+
+$(APP_DIR)/Resources/$(GNUSTEP_INSTANCE).desktop: $(APP_INFO_PLIST_FILE)
+	@/bin/bash $(CURDIR)/gen-desktop.sh $(APP_INFO_PLIST_FILE) $@

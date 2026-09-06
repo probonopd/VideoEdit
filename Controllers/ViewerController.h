@@ -1,0 +1,61 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
+
+@protocol VEMediaEngine;
+@class VEMediaAsset;
+
+@protocol ViewerControllerDelegate <NSObject>
+@optional
+/* Sent after the in/out range changed through Set In/Set Out/Clear so the
+ * owner can refresh anything derived from the range (timeline adds,
+ * inspector readouts). */
+- (void)viewerDidChangeRange:(id)viewer;
+@end
+
+/* Owns the preview pane: frame display, transport controls, seeking,
+ * volume, fullscreen toggle and the source-mode in/out range (SPEC 6/8/25).
+ * Playback is a frame-pull loop: an NSTimer pulls renderFrameAtTime: about
+ * ten times per second instead of running a push pipeline. */
+@interface ViewerController : NSObject
+{
+@private
+  id <VEMediaEngine> _engine;
+  BOOL _ownsEngine;
+}
+
+@property (nonatomic, assign) id <ViewerControllerDelegate> delegate;
+
+/* Root of the built UI; add this to the layout that should host the viewer. */
+- (NSView *)view;
+
+/* Installs the render engine. When never called the controller lazily
+ * creates its own VEMLTEngine; injecting a shared instance lets the same
+ * graph serve timeline playback later. */
+- (void)setEngine:(id <VEMediaEngine>)engine;
+
+/* Source mode (SPEC 8): previews one library asset and enables the in/out
+ * range controls. */
+- (void)showAsset:(VEMediaAsset *)asset;
+
+/* Timeline mode (SPEC 25): shows the synchronized project timeline at the
+ * given seconds; range controls are hidden in this mode. */
+- (void)showTimelineAtTime:(double)seconds;
+
+/* Current in/out range in media seconds (source mode). */
+- (double)inPoint;
+- (double)outPoint;
+
+/* Stops playback, leaves fullscreen and tears down the play timer; call
+ * before releasing the controller so the runloop cannot resurrect it. */
+- (void)shutdown;
+
+/* Toggles between playing and paused states. */
+- (void)togglePlayPause:(id)sender;
+
+@end

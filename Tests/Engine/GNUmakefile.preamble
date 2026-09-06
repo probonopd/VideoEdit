@@ -1,0 +1,29 @@
+# Link every model/command/engine implementation as separate objects:
+# tests only #import headers, and multiple .m files must never share a TU.
+MODEL_DIR = ../../Model
+COMMANDS_DIR = ../../Commands
+ENGINE_DIR = ../../Engine
+
+ALL_SOURCES = \
+	$(wildcard $(MODEL_DIR)/*.m) \
+	$(wildcard $(COMMANDS_DIR)/*.m) \
+	$(wildcard $(ENGINE_DIR)/*.m)
+
+ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7)
+
+t_Engine_Probe_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_GraphRender_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_OverlaysEffects_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_XML_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_ExportTask_OBJC_FILES += $(ALL_SOURCES)
+
+t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_GraphRender_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_OverlaysEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_XML_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_ExportTask_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base

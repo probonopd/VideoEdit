@@ -1,0 +1,19 @@
+# Tests for the MLT-free model layer (one tool per concern)
+include $(GNUSTEP_MAKEFILES)/common.make
+
+TEST_TOOL_NAME = t_Model_Asset t_Model_Clip t_Model_Keyframes \
+	t_Model_EffectsCatalog t_Model_TimelineStoryline t_Model_ProjectPersistence \
+	t_Model_Relink
+
+ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework -I../../Model
+
+t_Model_Asset_OBJC_FILES = t_Model_Asset.m
+t_Model_Clip_OBJC_FILES = t_Model_Clip.m
+t_Model_Keyframes_OBJC_FILES = t_Model_Keyframes.m
+t_Model_EffectsCatalog_OBJC_FILES = t_Model_EffectsCatalog.m
+t_Model_TimelineStoryline_OBJC_FILES = t_Model_TimelineStoryline.m
+t_Model_ProjectPersistence_OBJC_FILES = t_Model_ProjectPersistence.m
+t_Model_Relink_OBJC_FILES = t_Model_Relink.m $(MODEL_SOURCES)
+
+-include GNUmakefile.preamble
+include $(GNUSTEP_MAKEFILES)/test-tool.make

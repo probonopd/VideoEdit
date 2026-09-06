@@ -1,0 +1,1082 @@
+# Specification: GNUstep Non-Linear Video Editor
+
+## 1. Overview
+
+Build a native GNUstep desktop video editor focused on **simplicity, direct manipulation, fast editing, and approachable media organization**, while providing a professional-quality media engine through MLT.
+
+The application should feel like a traditional desktop media application rather than a complex professional NLE. Users should be able to import media, organize it, select portions of clips, arrange them into a project, add titles/transitions/effects, adjust audio, preview the result, and export a finished movie with minimal friction.
+
+The implementation should use:
+
+* **GNUstep / Objective-C** for the application and UI.
+* **MLT** as the media timeline/playback/rendering engine.
+* **FFmpeg**, through MLT, for media decoding and encoding.
+* A native GNUstep project/document architecture.
+* A custom timeline/editor view optimized for direct manipulation.
+
+---
+
+# 2. Design Goals
+
+The application should prioritize:
+
+1. **Ease of use**
+2. **Direct manipulation**
+3. **Fast preview and editing**
+4. **Non-destructive editing**
+5. **Reliable undo/redo**
+6. **Simple project organization**
+7. **Good performance with ordinary consumer hardware**
+8. **A clean native desktop interface**
+9. **Progressive disclosure of advanced functionality**
+10. **Projects remaining understandable and recoverable**
+
+It should avoid requiring users to understand concepts such as codecs, containers, filters, MLT producers, or complex track routing.
+
+---
+
+# 3. Core User Workflow
+
+The primary workflow is:
+
+```text
+Create Project
+     ↓
+Import Media
+     ↓
+Browse / Preview Media
+     ↓
+Select Useful Portions
+     ↓
+Add to Timeline
+     ↓
+Arrange / Trim / Split
+     ↓
+Add Titles / Transitions / Effects
+     ↓
+Adjust Audio
+     ↓
+Preview
+     ↓
+Export Movie
+```
+
+The application should make this workflow possible without requiring the user to configure a timeline manually.
+
+---
+
+# 4. Application Layout
+
+The main window should consist of four major areas.
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ Toolbar                                                       │
+├───────────────────────┬──────────────────────────────────────┤
+│                       │                                      │
+│     Media Browser     │             Viewer                   │
+│                       │                                      │
+│  Clips / Photos /     │                                      │
+│  Audio / Projects     │                                      │
+│                       │                                      │
+├───────────────────────┴──────────────────────────────────────┤
+│                                                              │
+│                         Timeline                             │
+│                                                              │
+│  Video ──[Clip]──[Clip]────[Clip]──────────────             │
+│  Audio ──[Audio]────[Audio]────────[Audio]─────             │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+The exact arrangement may be configurable, but the default layout should remain simple.
+
+---
+
+# 5. Project Model
+
+A project represents a complete editable movie.
+
+```text
+Project
+ ├── Project Settings
+ ├── Media Assets
+ │    ├── Video
+ │    ├── Audio
+ │    └── Images
+ │
+ └── Timeline
+      ├── Primary Video
+      ├── Secondary Video
+      ├── Audio
+      ├── Titles
+      └── Effects
+```
+
+The project model must be independent from MLT.
+
+MLT should be treated as a rendering/playback backend rather than the application's authoritative data model.
+
+---
+
+# 6. Media Library
+
+The media library is the user's collection of imported assets.
+
+Each asset should provide:
+
+* filename
+* source URL/path
+* duration
+* dimensions
+* frame rate
+* audio properties
+* thumbnail
+* creation date when available
+* media type
+* file size
+* metadata where available
+
+Supported asset types:
+
+* video
+* audio
+* still images
+
+The library should display visual thumbnails for video and images.
+
+Users should be able to:
+
+* import files
+* remove assets from the project
+* rename logical project assets
+* sort assets
+* search assets
+* preview assets
+* select multiple assets
+* add selected assets to the timeline
+
+Removing an asset from the library should not silently destroy media that is already referenced by the timeline.
+
+---
+
+# 7. Import
+
+Import should support:
+
+* file chooser
+* drag-and-drop
+* multiple files
+* directories where practical
+
+Import should be asynchronous.
+
+Large media files must not freeze the interface.
+
+On import, the application should generate:
+
+* thumbnail
+* basic metadata
+* waveform data for audio-containing media when appropriate
+
+Background processing should be used for expensive analysis.
+
+---
+
+# 8. Media Preview
+
+Selecting an asset should display it in the viewer.
+
+The viewer must support:
+
+* play
+* pause
+* frame stepping
+* seek
+* beginning/end
+* current time display
+* duration display
+* volume control
+* fullscreen viewing
+
+Users should be able to establish an **in/out range** on a source clip.
+
+For example:
+
+```text
+Source Clip
+│────────────────────────────────────│
+       [ IN────────────OUT ]
+```
+
+Adding the selection to the timeline should add only the selected portion.
+
+The source media must remain untouched.
+
+---
+
+# 9. Timeline
+
+The timeline is the central editing surface.
+
+It must support:
+
+* horizontal scrolling
+* zoom
+* time ruler
+* clip thumbnails
+* audio waveforms
+* clip selection
+* multiple clips
+* clip movement
+* trimming
+* splitting
+* deletion
+* duplication
+* snapping
+* drag-and-drop
+* playhead movement
+
+The primary editing model should be deliberately simple.
+
+---
+
+# 10. Primary Storyline
+
+The default timeline should have a **primary video sequence**.
+
+Clips added normally should automatically follow one another.
+
+For example:
+
+```text
+[ A ][ B ][ C ][ D ]
+```
+
+Dragging a clip between two clips should insert it rather than requiring the user to manually manage track gaps.
+
+Deleting a clip should normally close the resulting gap.
+
+This behavior should be implemented as explicit editor operations rather than relying on accidental MLT playlist behavior.
+
+---
+
+# 11. Additional Media
+
+The application should support media placed above or below the primary storyline.
+
+Examples:
+
+```text
+Video   ───────────────[ Overlay ]────────────
+Main    [ Clip ][ Clip ][ Clip ][ Clip ][ Clip ]
+
+Audio   ────[ Music ─────────────────────── ]
+```
+
+Secondary media should support:
+
+* positioning
+* trimming
+* volume
+* fades
+* opacity
+* basic compositing
+* transitions where appropriate
+
+---
+
+# 12. Editing Operations
+
+The following operations are mandatory.
+
+### Selection
+
+Users can select:
+
+* one clip
+* multiple clips
+* ranges of clips
+
+### Move
+
+Dragging a clip moves it within the timeline.
+
+### Trim
+
+Dragging either edge of a clip changes its in/out point.
+
+### Split
+
+The playhead can split the selected clip.
+
+```text
+Before:
+
+[────────────── A ──────────────]
+
+After:
+
+[────── A ─────][────── A ─────]
+```
+
+### Delete
+
+Deleting a primary-storyline clip should close the gap.
+
+### Duplicate
+
+Duplicate selected clips.
+
+### Copy/paste
+
+Copy timeline selections and paste them at the playhead.
+
+### Replace
+
+Replace the media associated with a clip while preserving its editing parameters where possible.
+
+---
+
+# 13. Magnetic / Automatic Timeline Behavior
+
+The timeline should make common editing operations require minimal manual alignment.
+
+When moving clips:
+
+* clips should snap to nearby boundaries
+* the playhead should be a snapping target
+* clip edges should snap to other clip edges
+* transitions should remain attached to appropriate clips
+* linked audio/video should remain synchronized
+
+Users should be able to disable snapping temporarily.
+
+---
+
+# 14. Undo and Redo
+
+Every meaningful editing operation must be undoable.
+
+Examples:
+
+* import
+* delete
+* move
+* trim
+* split
+* volume change
+* effect change
+* title modification
+* transition modification
+* timeline ordering
+
+Undo should operate on high-level editor commands.
+
+Example:
+
+```text
+MoveClipCommand
+TrimClipCommand
+SplitClipCommand
+DeleteClipCommand
+SetEffectParameterCommand
+```
+
+The undo system must not depend on serializing and restoring the entire MLT graph for every operation.
+
+---
+
+# 15. Titles
+
+The application should provide a collection of built-in title styles.
+
+A title should support:
+
+* text
+* font
+* size
+* alignment
+* position
+* duration
+* basic color
+* basic background
+* fade in/out
+
+Titles should be editable directly through a simple inspector.
+
+A title should appear as an editable timeline object.
+
+---
+
+# 16. Transitions
+
+Provide common transitions initially:
+
+* cut
+* dissolve
+* fade
+* fade to/from black
+* fade to/from white
+* simple wipes
+
+Transitions should be applied through direct manipulation.
+
+Dragging a transition onto the boundary between two clips should create it.
+
+Transition duration should be adjustable.
+
+---
+
+# 17. Video Effects
+
+The application should expose a curated collection of MLT filters rather than exposing the entire MLT filter graph directly.
+
+Initial effects should include:
+
+* brightness
+* contrast
+* saturation
+* color temperature
+* exposure
+* sharpness
+* blur
+* crop
+* resize
+* opacity
+* speed
+
+Each effect should expose human-readable controls.
+
+Example:
+
+```text
+Brightness     ─────●────
+Contrast       ──────●───
+Saturation     ───●──────
+```
+
+Effects must be non-destructive.
+
+---
+
+# 18. Speed Changes
+
+Clips should support:
+
+* normal speed
+* slow motion
+* fast motion
+* reverse where supported
+
+Common speed presets should be available.
+
+The application should preserve synchronization between linked audio and video where possible.
+
+---
+
+# 19. Audio
+
+Audio should be treated as a first-class part of editing.
+
+Each audio-bearing clip should support:
+
+* volume
+* mute
+* fade in
+* fade out
+* basic normalization
+* basic audio effects
+
+The timeline should display audio waveforms.
+
+Background music should be easy to add to the project.
+
+Music should be independently movable and trim-able.
+
+---
+
+# 20. Audio Ducking
+
+Provide an optional simple ducking feature.
+
+When enabled, background audio should automatically reduce its volume while selected foreground audio is playing.
+
+The user should only need to configure:
+
+* amount of reduction
+* optional transition duration
+
+Advanced manual mixing should remain possible but should not dominate the interface.
+
+---
+
+# 21. Photos and Still Images
+
+Still images should be usable as timeline clips.
+
+They should support:
+
+* duration
+* crop
+* scaling
+* positioning
+* transitions
+* basic motion
+
+A default duration should be configurable.
+
+---
+
+# 22. Basic Automatic Motion
+
+Still images should optionally receive simple automatic movement.
+
+Examples:
+
+* slow zoom in
+* slow zoom out
+* pan
+* pan and zoom
+
+This should be implemented as keyframed transformations generated by the editor.
+
+Users should be able to disable automatic motion.
+
+---
+
+# 23. Inspector
+
+Selecting a timeline item should expose its properties in an inspector.
+
+For a video clip:
+
+```text
+Clip
+
+Start
+Duration
+Volume
+Speed
+Opacity
+
+Video
+  Crop
+  Position
+  Scale
+
+Effects
+  Brightness
+  Contrast
+  Saturation
+```
+
+The inspector should only show relevant properties.
+
+---
+
+# 24. Keyframes
+
+The underlying editor should support keyframed parameters even if the initial UI exposes only a small subset.
+
+At minimum, support keyframes for:
+
+* volume
+* opacity
+* position
+* scale
+* rotation
+* effect parameters where supported
+
+The architecture should not assume that every parameter is constant throughout a clip.
+
+---
+
+# 25. Viewer
+
+The viewer should reflect the current timeline state.
+
+Controls:
+
+```text
+|<  <  Play  >  >|      ─────────●────────
+                         00:01:32 / 00:03:47
+```
+
+The viewer should update quickly when:
+
+* moving the playhead
+* selecting clips
+* changing effects
+* changing transitions
+
+Preview quality may be reduced automatically when necessary to maintain responsiveness.
+
+---
+
+# 26. Playback Architecture
+
+MLT should provide:
+
+* source playback
+* timeline playback
+* seeking
+* frame generation
+* compositing
+* effects
+* transitions
+* audio playback
+* rendering
+
+The application should maintain a representation of the current edit and generate/update the corresponding MLT producer graph.
+
+The UI must never block waiting for a full render.
+
+---
+
+# 27. Proxy Media
+
+For demanding media, the application should optionally create proxy files.
+
+Proxy generation should happen in the background.
+
+The user should be able to choose:
+
+* automatic
+* never
+* ask when necessary
+
+Playback should transparently switch between proxy and original media.
+
+Final rendering must always be able to use the original source media.
+
+---
+
+# 28. Rendering
+
+Export should provide simple presets.
+
+Examples:
+
+* Web
+* HD
+* Full HD
+* 4K
+* device-oriented presets where useful
+* custom
+
+Advanced users may configure:
+
+* resolution
+* frame rate
+* codec
+* bitrate
+* audio codec
+* audio bitrate
+* container
+
+The default export dialog should not expose technical settings unnecessarily.
+
+---
+
+# 29. Background Rendering
+
+Long exports must run asynchronously.
+
+The UI should display:
+
+* progress
+* elapsed time
+* estimated remaining time where available
+* output location
+* cancel button
+
+The application should remain usable while rendering.
+
+---
+
+# 30. Project Saving
+
+Projects must be saved independently from source media.
+
+A project should contain:
+
+* timeline structure
+* media references
+* editing parameters
+* effects
+* transitions
+* titles
+* project settings
+* metadata
+
+It should not normally embed the original media.
+
+The project format should be versioned.
+
+Example:
+
+```text
+project-version = 1
+```
+
+Future versions must be able to migrate older projects where practical.
+
+---
+
+# 31. Media Relinking
+
+If source files move, the application should detect missing media.
+
+The user should be offered:
+
+* locate missing file
+* locate directory
+* ignore
+* relink all matching files
+
+The application should never silently substitute unrelated media.
+
+---
+
+# 32. Autosave
+
+The application should automatically maintain recovery information.
+
+After a crash, the user should be offered the recovered project.
+
+Autosave should not overwrite the primary project in a way that destroys the last known-good version.
+
+---
+
+# 33. Performance Requirements
+
+The UI must remain responsive during:
+
+* media import
+* thumbnail generation
+* waveform generation
+* proxy generation
+* playback
+* rendering
+
+Background work must use worker threads/processes as appropriate.
+
+The timeline should render only visible regions.
+
+The timeline must not instantiate one heavyweight GUI object for every clip.
+
+A custom drawing and hit-testing system should be preferred.
+
+---
+
+# 34. Timeline Rendering Architecture
+
+The timeline should conceptually operate as:
+
+```text
+EditorModel
+     ↓
+TimelineLayout
+     ↓
+VisibleObjects
+     ↓
+TimelineView
+```
+
+The view should ask the model what exists in the visible time range.
+
+For example:
+
+```text
+visibleObjectsInTimeRange:
+    startTime
+    endTime
+```
+
+The timeline should then draw those objects.
+
+This makes very long projects practical.
+
+---
+
+# 35. Document Architecture
+
+The application should use a document-oriented design.
+
+Conceptually:
+
+```text
+VideoDocument
+ ├── Project
+ ├── WindowController
+ ├── MediaLibraryController
+ ├── TimelineController
+ ├── ViewerController
+ └── InspectorController
+```
+
+The document should own the project state.
+
+Controllers should manipulate the model through commands.
+
+Views should not directly modify MLT objects.
+
+---
+
+# 36. MLT Backend
+
+Create an abstraction layer such as:
+
+```text
+MediaEngine
+```
+
+with operations conceptually equivalent to:
+
+```text
+loadAsset
+createTimeline
+createClip
+removeClip
+moveClip
+trimClip
+splitClip
+addFilter
+removeFilter
+addTransition
+seek
+play
+pause
+render
+```
+
+MLT-specific implementation should remain behind this interface wherever practical.
+
+This keeps the editor model independent from MLT.
+
+---
+
+# 37. Threading
+
+The application should distinguish between:
+
+### Main thread
+
+* UI
+* user interaction
+* model changes
+* view updates
+
+### Worker operations
+
+* metadata extraction
+* thumbnails
+* waveform generation
+* proxy generation
+* media analysis
+* rendering
+
+The media engine should have clearly defined ownership rules so that MLT objects are not accessed unsafely from arbitrary threads.
+
+---
+
+# 38. Error Handling
+
+Errors should be presented in user-oriented language.
+
+Instead of:
+
+```text
+avformat_open_input() failed
+```
+
+display:
+
+```text
+The video could not be opened.
+
+The file may be damaged or in an unsupported format.
+```
+
+Technical details should be available through an expandable diagnostic section.
+
+---
+
+# 39. File Format Strategy
+
+The project format should be designed to be:
+
+* versioned
+* inspectable
+* recoverable
+* extensible
+* portable
+
+A structured format such as XML, JSON, or a custom structured document format may be used.
+
+The format should describe the editor's own model rather than serializing an arbitrary MLT graph.
+
+---
+
+# 40. Extensibility
+
+The architecture should eventually permit plugins for:
+
+* effects
+* transitions
+* title templates
+* export presets
+* media importers
+* audio processing
+
+However, plugins are **not required for the first release**.
+
+The initial release should prioritize a coherent built-in experience.
+
+---
+
+# 41. Accessibility
+
+The UI should support:
+
+* keyboard navigation
+* keyboard shortcuts
+* accessible labels
+* adjustable UI sizes
+* high-contrast-friendly controls
+* non-mouse editing for important operations
+
+Every core editing operation should have a keyboard equivalent.
+
+---
+
+# 42. Keyboard Shortcuts
+
+Provide conventional shortcuts for:
+
+* play/pause
+* split
+* delete
+* undo
+* redo
+* copy
+* paste
+* select all
+* deselect
+* zoom timeline
+* move playhead
+* previous/next edit
+* beginning/end of project
+
+Shortcuts should be configurable eventually.
+
+---
+
+# 43. First Release Scope
+
+The first usable release should contain:
+
+### Media
+
+* video import
+* audio import
+* image import
+* thumbnails
+* media preview
+
+### Editing
+
+* primary timeline
+* multiple clips
+* trim
+* split
+* move
+* delete
+* undo/redo
+* snapping
+* source in/out selection
+
+### Audio
+
+* volume
+* fades
+* waveforms
+* background music
+
+### Effects
+
+* basic color adjustment
+* crop
+* resize
+* opacity
+* speed
+
+### Transitions
+
+* cut
+* dissolve
+* fades
+
+### Titles
+
+* basic text titles
+* several templates
+
+### Output
+
+* common export presets
+* custom export
+* background rendering
+
+### Infrastructure
+
+* autosave
+* project files
+* missing-media handling
+* proxy media
+
+---
+
+# 44. Explicit Non-Goals for Version 1
+
+Do not initially attempt:
+
+* multicamera editing
+* advanced color grading
+* professional audio mixing
+* elaborate motion graphics
+* node-based compositing
+* advanced masking
+* 3D effects
+* complex plugin ecosystems
+* collaborative editing
+* cloud projects
+* live capture
+* screen recording
+* sophisticated caption/subtitle authoring
+
+These can be added later without compromising the basic editor.
+
+---
+
+# 45. Success Criteria
+
+The project should be considered successful when a new user can:
+
+1. Create a project.
+2. Import several videos.
+3. Preview them.
+4. Select useful portions.
+5. Arrange them into a coherent sequence.
+6. Trim and split clips.
+7. Add background music.
+8. Add a title.
+9. Add transitions.
+10. Make basic visual adjustments.
+11. Preview the entire movie.
+12. Export a finished video.
+
+All of this should be possible **without requiring knowledge of MLT, FFmpeg, codecs, tracks, filters, or video containers**.
+
+The underlying architecture should nevertheless be powerful enough that advanced editing functionality can be added later without replacing the project model or timeline engine.

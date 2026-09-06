@@ -1,0 +1,233 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEProject.h"
+
+NSInteger const kVEProjectVersion = 1;
+NSString * const kVEProjectVersionKey = @"project-version";
+NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
+
+@implementation VEProject
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _settings = [[VEProjectSettings defaultSettings] copy];
+      _assets = [NSMutableArray new];
+      _timeline = [[VETimeline alloc] init];
+    }
+  return self;
+}
+
+- (void)addAsset:(VEMediaAsset *)asset
+{
+  if (asset != nil)
+    [_assets addObject: asset];
+}
+
+- (VEMediaAsset *)assetWithID:(NSString *)assetID
+{
+  if (assetID == nil)
+    return nil;
+  for (VEMediaAsset *a in _assets)
+    {
+      if ([a.uniqueID isEqualToString: assetID])
+        return a;
+    }
+  return nil;
+}
+
+- (BOOL)timelineReferencesAsset:(NSString *)assetID
+{
+  for (VEClip *c in _timeline.allClips)
+    {
+      if (c.assetID != nil && [c.assetID isEqualToString: assetID])
+        return YES;
+    }
+  return NO;
+}
+
+- (BOOL)removeAsset:(NSString *)assetID error:(NSError **)error
+{
+  VEMediaAsset *asset = [self assetWithID: assetID];
+  if (asset == nil)
+    {
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorUnknownAsset
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The media is not part of this project." }];
+      return NO;
+    }
+  if ([self timelineReferencesAsset: assetID])
+    {
+      /* silent removal would leave clips pointing at nothing (SPEC 6) */
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorAssetInUse
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"This media is still used on the timeline." }];
+      return NO;
+    }
+  [_assets removeObject: asset];
+  return YES;
+}
+
+- (BOOL)forceRemoveAsset:(NSString *)assetID
+{
+  VEMediaAsset *asset = [self assetWithID: assetID];
+  if (asset == nil)
+    return NO;
+
+  /* drop dependent clips first so the timeline never references a missing
+   * asset, even transiently */
+  NSMutableArray<VEClip *> *dependent = [NSMutableArray array];
+  for (VEClip *c in _timeline.allClips)
+    {
+      if (c.assetID != nil && [c.assetID isEqualToString: assetID])
+        [dependent addObject: c];
+    }
+  for (VEClip *c in dependent)
+    [_timeline dropClipWithID: c.uniqueID];
+
+  [_assets removeObject: asset];
+  return YES;
+}
+
+- (BOOL)hasMissingAssets
+{
+  for (VEMediaAsset *a in _assets)
+    {
+      if (a.fileURL != nil && a.fileExists == NO)
+        return YES;
+    }
+  return NO;
+}
+
+- (NSArray<VEMediaAsset *> *)missingAssets
+{
+  NSMutableArray *missing = [NSMutableArray array];
+  for (VEMediaAsset *a in _assets)
+    {
+      if (a.fileURL != nil && a.fileExists == NO)
+        [missing addObject: a];
+    }
+  return missing;
+}
+
+- (BOOL)relinkAsset:(VEMediaAsset *)asset withURL:(NSURL *)newURL
+{
+  if (asset == nil || newURL == nil)
+    return NO;
+  if ([[NSFileManager defaultManager] fileExistsAtPath: newURL.path] == NO)
+    return NO;
+  asset.fileURL = newURL;
+  return YES;
+}
+
+- (NSDictionary *)plistRepresentation
+{
+  NSMutableArray *assetList =
+    [NSMutableArray arrayWithCapacity: [_assets count]];
+  for (VEMediaAsset *a in _assets)
+    [assetList addObject: [a serializedRepresentation]];
+
+  return @{ kVEProjectVersionKey: @(kVEProjectVersion),
+            @"settings": [_settings serializedRepresentation],
+            @"assets": assetList,
+            @"timeline": [_timeline serializedRepresentation] };
+}
+
++ (instancetype)projectWithPlist:(NSDictionary *)plist
+{
+  VEProject *p = [[self alloc] init];
+  if ([plist isKindOfClass: [NSDictionary class]] == NO)
+    return p;
+
+  id settingsDict = plist[@"settings"];
+  if ([settingsDict isKindOfClass: [NSDictionary class]])
+    p.settings = [VEProjectSettings
+                    settingsWithSerializedRepresentation: settingsDict];
+
+  id timelineDict = plist[@"timeline"];
+  if ([timelineDict isKindOfClass: [NSDictionary class]])
+    p.timeline = [VETimeline
+                    timelineWithSerializedRepresentation: timelineDict];
+
+  id assetDicts = plist[@"assets"];
+  if ([assetDicts isKindOfClass: [NSArray class]])
+    {
+      for (NSDictionary *ad in assetDicts)
+        [p addAsset: [VEMediaAsset assetWithSerializedRepresentation: ad]];
+    }
+
+  return p;
+}
+
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error
+{
+  /* XML format keeps project files inspectable and diffable (SPEC 39) */
+  NSData *data =
+    [NSPropertyListSerialization
+      dataWithPropertyList: [self plistRepresentation]
+                    format: NSPropertyListXMLFormat_v1_0
+                   options: 0
+                     error: error];
+  if (data == nil)
+    return NO;
+
+  return [data writeToURL: url options: NSDataWritingAtomic error: error];
+}
+
++ (instancetype)projectWithURL:(NSURL *)url error:(NSError **)error
+{
+  NSData *data = [NSData dataWithContentsOfURL: url
+                                       options: 0
+                                         error: error];
+  if (data == nil)
+    return nil;
+
+  NSError *parseError = nil;
+  id plist = [NSPropertyListSerialization
+                propertyListWithData: data
+                options: NSPropertyListImmutable
+                format: NULL
+                error: &parseError];
+  if (plist == nil)
+    {
+      if (error != NULL)
+        *error = parseError;
+      return nil;
+    }
+  if ([plist isKindOfClass: [NSDictionary class]] == NO)
+    {
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The file is not a VideoEdit project." }];
+      return nil;
+    }
+
+  return [self projectWithPlist: plist];
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+  VEProject *copy = [[VEProject allocWithZone: zone] init];
+  copy->_settings = [_settings copyWithZone: zone];
+  copy->_timeline = [_timeline copyWithZone: zone];
+  for (VEMediaAsset *a in _assets)
+    [copy->_assets addObject: [a copyWithZone: zone]];
+  return copy;
+}
+
+@end
