@@ -12,6 +12,7 @@
 // is wired programmatically and no .gorm principal object is needed.
 int main(int argc, char **argv)
 {
+  signal(SIGPIPE, SIG_IGN);
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   AppDelegate *delegate = [[AppDelegate alloc] init];
 
