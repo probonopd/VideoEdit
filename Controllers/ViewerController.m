@@ -162,6 +162,11 @@ static const CGFloat kRangeButtonWidth = 64.0;
   return _rootView;
 }
 
+- (double)position
+{
+  return _position;
+}
+
 - (void)setEngine:(id <VEMediaEngine>)engine
 {
   if (_engine == engine)

@@ -113,6 +113,20 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Title PNGs rendered offscreen live until the next sync/dealloc. */
   NSMutableArray<NSString *> *_tempFiles;
+
+  /* Mapping from clipID to the mlt_producer for that clip, used for
+   * in-place filter updates without rebuilding the whole graph. */
+  NSMutableDictionary<NSString *, NSValue *> *_clipProducersByID;
+
+  /* Mapping from clipID to array of effect filters (NSValue of mlt_filter)
+   * in the same order as VEClip.effects, used for effect parameter updates. */
+  NSMutableDictionary<NSString *, NSMutableArray *> *_effectFiltersByClipID;
+
+  /* Mapping from clipID to volume filter for that clip. */
+  NSMutableDictionary<NSString *, NSValue *> *_volumeFilterByClipID;
+
+  /* Mapping from clipID to opacity (brightness alpha) filter for that clip. */
+  NSMutableDictionary<NSString *, NSValue *> *_opacityFilterByClipID;
 }
 
 - (instancetype)init
@@ -126,6 +140,10 @@ static NSColor *VEColorFromHex(NSString *hex)
       _transitions = [[NSMutableArray alloc] init];
       _rotationAnimations = [[NSMutableDictionary alloc] init];
       _tempFiles = [[NSMutableArray alloc] init];
+      _clipProducersByID = [[NSMutableDictionary alloc] init];
+      _effectFiltersByClipID = [[NSMutableDictionary alloc] init];
+      _volumeFilterByClipID = [[NSMutableDictionary alloc] init];
+      _opacityFilterByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -189,6 +207,10 @@ static NSColor *VEColorFromHex(NSString *hex)
     }
   [_filters removeAllObjects];
   [_rotationAnimations removeAllObjects];
+  [_clipProducersByID removeAllObjects];
+  [_effectFiltersByClipID removeAllObjects];
+  [_volumeFilterByClipID removeAllObjects];
+  [_opacityFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -518,6 +540,7 @@ static NSColor *VEColorFromHex(NSString *hex)
                               inFrame + lengthFrames - 1);
 
   [_clipProducers addObject: [NSValue valueWithPointer: producer]];
+  _clipProducersByID[clip.uniqueID] = [NSValue valueWithPointer: producer];
   return producer;
 }
 
@@ -555,10 +578,10 @@ static NSColor *VEColorFromHex(NSString *hex)
 }
 
 - (void)attachFiltersToProducer:(mlt_producer)producer
-                         forClip:(VEClip *)clip
-                       inProject:(VEProject *)project
-                        inFrame:(int)inFrame
-                   lengthFrames:(int)lengthFrames
+                          forClip:(VEClip *)clip
+                        inProject:(VEProject *)project
+                         inFrame:(int)inFrame
+                    lengthFrames:(int)lengthFrames
 {
   /* --- audio level (SPEC 19): volume/mute/keyframes --- */
   VEMediaAsset *asset =
@@ -580,6 +603,8 @@ static NSColor *VEColorFromHex(NSString *hex)
                 UTF8String]);
           mlt_service_attach((mlt_service) producer, volume);
           [_filters addObject: [NSValue valueWithPointer: volume]];
+          _volumeFilterByClipID[clip.uniqueID] =
+            [NSValue valueWithPointer: volume];
         }
       else
         NSLog(@"[VEMediaEngine] WARNING: MLT filter 'volume' unavailable; "
@@ -604,12 +629,20 @@ static NSColor *VEColorFromHex(NSString *hex)
                 UTF8String]);
           mlt_service_attach((mlt_service) producer, brightness);
           [_filters addObject: [NSValue valueWithPointer: brightness]];
+          _opacityFilterByClipID[clip.uniqueID] =
+            [NSValue valueWithPointer: brightness];
         }
     }
 
   /* --- curated effects (SPEC 17) --- */
-  for (VEEffect *effect in clip.effects)
-    [self applyEffect: effect toProducer: producer];
+  for (NSUInteger i = 0; i < [clip.effects count]; i++)
+    {
+      VEEffect *effect = clip.effects[i];
+      [self applyEffect: effect
+                atIndex: i
+         onClipWithID: clip.uniqueID
+            toProducer: producer];
+    }
 
   /* --- boundary transitions (SPEC 16): see header comment for why these
    * render as matched fades through black. --- */
@@ -631,29 +664,32 @@ static NSColor *VEColorFromHex(NSString *hex)
                         fadeIn: YES];
 }
 
-- (void)applyEffect:(VEEffect *)effect toProducer:(mlt_producer)producer
+- (void)applyEffect:(VEEffect *)effect
+            atIndex:(NSUInteger)index
+     onClipWithID:(NSString *)clipID
+        toProducer:(mlt_producer)producer
 {
-  NSString *id = effect.effectID;
+  NSString *eid = effect.effectID;
   mlt_filter filter = NULL;
   const char *filterService = NULL;
   const char *paramName = NULL;
   NSString *paramValue = nil;
 
-  if ([id isEqualToString: @"brightness"])
+  if ([eid isEqualToString: @"brightness"])
     {
       filterService = "brightness";
       paramName = "level";
       paramValue = VENum([effect valueForParameterNamed: @"level"]);
     }
-  else if ([id isEqualToString: @"contrast"] ||
-           [id isEqualToString: @"saturation"])
+  else if ([eid isEqualToString: @"contrast"] ||
+           [eid isEqualToString: @"saturation"])
     {
       filterService = "avfilter.eq";
       paramName =
-        [id isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
+        [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
       paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
     }
-  else if ([id isEqualToString: @"blur"])
+  else if ([eid isEqualToString: @"blur"])
     {
       filter = mlt_factory_filter(_profile, "box_blur", NULL);
       if (filter)
@@ -668,9 +704,18 @@ static NSColor *VEColorFromHex(NSString *hex)
           mlt_properties_set(fp, "vradius", VENum(percent).UTF8String);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
         }
     }
-  else if ([id isEqualToString: @"crop"])
+  else if ([eid isEqualToString: @"crop"])
     {
       filter = mlt_factory_filter(_profile, "crop", NULL);
       if (filter)
@@ -692,9 +737,18 @@ static NSColor *VEColorFromHex(NSString *hex)
                    100.0));
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
         }
     }
-  else if ([id isEqualToString: @"resize"])
+  else if ([eid isEqualToString: @"resize"])
     {
       /* Scale to the requested size around the frame center via the
        * qtblend filter's rect (the only reliable scaler in this module
@@ -713,9 +767,18 @@ static NSColor *VEColorFromHex(NSString *hex)
           mlt_properties_set(fp, "rect", rect.UTF8String);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
         }
     }
-  else if ([id isEqualToString: @"opacity"])
+  else if ([eid isEqualToString: @"opacity"])
     {
       filterService = "brightness";
       paramName = "alpha";
@@ -724,7 +787,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   else
     {
       /* Unknown effect IDs are skipped loudly instead of guessed at. */
-      NSLog(@"[VEMediaEngine] WARNING: skipping unknown effect id '%@'", id);
+      NSLog(@"[VEMediaEngine] WARNING: skipping unknown effect id '%@'", eid);
       return;
     }
 
@@ -737,13 +800,22 @@ static NSColor *VEColorFromHex(NSString *hex)
                              paramValue.UTF8String);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
         }
     }
 
   if (!filter)
     NSLog(@"[VEMediaEngine] WARNING: MLT service for effect '%@' "
           @"unavailable; effect skipped",
-          id);
+          eid);
 }
 
 - (void)attachFadeToProducer:(mlt_producer)producer
@@ -1218,6 +1290,132 @@ static NSColor *VEColorFromHex(NSString *hex)
                                   error: nil];
   [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
   return xml;
+}
+
+#pragma mark - Filter updates for live editing
+
+- (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _volumeFilterByClipID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_filter volumeFilter;
+  [boxed getValue: &volumeFilter];
+  if (volumeFilter == NULL)
+    return;
+  mlt_properties vp = mlt_filter_properties(volumeFilter);
+  mlt_properties_set(vp, "level", [VENum(volume) UTF8String]);
+}
+
+- (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _opacityFilterByClipID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_filter opacityFilter;
+  [boxed getValue: &opacityFilter];
+  if (opacityFilter == NULL)
+    return;
+  mlt_properties bp = mlt_filter_properties(opacityFilter);
+  mlt_properties_set(bp, "alpha", [VENum(opacity) UTF8String]);
+}
+
+- (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
+{
+  NSMutableArray *effectFilters = _effectFiltersByClipID[clipID];
+  if (effectFilters == nil || index >= [effectFilters count])
+    return;
+  NSValue *boxed = effectFilters[index];
+  if ([boxed isKindOfClass: [NSNull class]])
+    return;
+  mlt_filter filter;
+  [boxed getValue: &filter];
+  if (filter == NULL)
+    return;
+
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil || index >= [clip.effects count])
+    return;
+  VEEffect *effect = clip.effects[index];
+
+  NSString *eid = effect.effectID;
+  if ([eid isEqualToString: @"brightness"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "level",
+          [VENum([effect valueForParameterNamed: @"level"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"contrast"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "av.contrast",
+          [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"saturation"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "av.saturation",
+          [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"blur"])
+    {
+      double radiusPx = [effect valueForParameterNamed: @"radius"];
+      double percent =
+        _width > 0 ? radiusPx * 1000.0 / (double) _width : 0.0;
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "hradius", [VENum(percent) UTF8String]);
+      mlt_properties_set(fp, "vradius", [VENum(percent) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"crop"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set_int(
+        fp, "left",
+        (int) ([effect valueForParameterNamed: @"left"] * _width / 100.0));
+      mlt_properties_set_int(
+        fp, "right",
+        (int) ([effect valueForParameterNamed: @"right"] * _width / 100.0));
+      mlt_properties_set_int(
+        fp, "top",
+        (int) ([effect valueForParameterNamed: @"top"] * _height / 100.0));
+      mlt_properties_set_int(
+        fp, "bottom",
+        (int) ([effect valueForParameterNamed: @"bottom"] * _height / 100.0));
+    }
+  else if ([eid isEqualToString: @"resize"])
+    {
+      double tw = MAX([effect valueForParameterNamed: @"width"], 16.0);
+      double th = MAX([effect valueForParameterNamed: @"height"], 16.0);
+      double x = (_width - tw) / 2.0;
+      double y = (_height - th) / 2.0;
+      mlt_properties fp = mlt_filter_properties(filter);
+      NSString *rect =
+        [NSString stringWithFormat: @"0=%@ %@ %@x%@ 100", VENum(x),
+              VENum(y), VENum(tw), VENum(th)];
+      mlt_properties_set(fp, "rect", [rect UTF8String]);
+    }
+  else if ([eid isEqualToString: @"opacity"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "alpha",
+          [VENum([effect valueForParameterNamed: @"opacity"]) UTF8String]);
+    }
+}
+
+- (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _clipProducersByID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_producer producer;
+  [boxed getValue: &producer];
+  if (producer == NULL)
+    return;
+
+  mlt_properties p = mlt_producer_properties(producer);
+  if (speed <= 0.0)
+    speed = 1.0;
+  mlt_properties_set(p, "speed", [VENum(speed) UTF8String]);
 }
 
 @end

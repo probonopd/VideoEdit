@@ -19,8 +19,10 @@
 #import "VEEditingCommands.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
+#import "TitlePanel.h"
+#import "TransitionPicker.h"
 
-@interface TimelineController () <VETimelineViewDelegate>
+@interface TimelineController () <VETimelineViewDelegate, TitlePanelDelegate, TransitionPickerDelegate>
 @end
 
 @implementation TimelineController
@@ -309,6 +311,86 @@
   if (clip == nil)
     return;
   [_document.inspectorController showForClip: clip];
+}
+
+#pragma mark - TitlePanelDelegate
+
+- (void)titlePanelDidCreateTitleClip:(VEClip *)clip
+{
+  if (clip == nil)
+    return;
+
+  VEAddClipsCommand *cmd =
+    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                         clips: @[clip]];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
+{
+  (void)clip;
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+#pragma mark - TransitionPickerDelegate
+
+- (void)transitionPickerDidSelectTransition:(VETransitionModel *)transition
+{
+  if (transition == nil)
+    return;
+
+  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  if ([selected count] == 0)
+    return;
+
+  NSString *clipID = nil;
+  VETransitionEdge edge = VETransitionEdgeOut;
+
+  if ([selected count] == 1)
+    {
+      VEClip *clip = selected.firstObject;
+      double playhead = _timelineView.playheadTime;
+      double start = clip.timelineStart;
+      double end = clip.timelineEnd;
+      double halfDuration = (end - start) / 2.0;
+
+      if (fabs(playhead - start) < halfDuration)
+        edge = VETransitionEdgeIn;
+      else
+        edge = VETransitionEdgeOut;
+
+      clipID = clip.uniqueID;
+    }
+  else if ([selected count] >= 2)
+    {
+      VEClip *first = selected[0];
+      clipID = first.uniqueID;
+      edge = VETransitionEdgeOut;
+    }
+
+  if (clipID == nil)
+    return;
+
+  VEAddTransitionCommand *cmd =
+    [[VEAddTransitionCommand alloc] initWithTimeline: _document.project.timeline
+                                              clipID: clipID
+                                                edge: edge
+                                      transitionType: transition.transitionID
+                                     durationSeconds: transition.durationSeconds];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)transitionPickerDidCancel
+{
 }
 
 @end

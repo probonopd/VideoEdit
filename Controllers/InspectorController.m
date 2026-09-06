@@ -13,6 +13,9 @@
 #import "VEEffectCatalog.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VEMLTEngine.h"
+#import "VEMediaEngine.h"
+#import "ViewerController.h"
 
 static const CGFloat kInspectorWidth = 260.0;
 static const CGFloat kRowHeight = 22.0;
@@ -375,6 +378,8 @@ static const CGFloat kGroupSpacing = 12.0;
                                                value: value];
       [stack executeCommand: cmd];
       [cmd release];
+      [(VEMLTEngine *)_document.engine
+          updateVolume: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _speedSlider)
     {
@@ -386,6 +391,8 @@ static const CGFloat kGroupSpacing = 12.0;
                                              value: value];
       [stack executeCommand: cmd];
       [cmd release];
+      [(VEMLTEngine *)_document.engine
+          updateSpeed: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _opacitySlider)
     {
@@ -397,7 +404,10 @@ static const CGFloat kGroupSpacing = 12.0;
                                                value: value];
       [stack executeCommand: cmd];
       [cmd release];
+      [(VEMLTEngine *)_document.engine
+          updateOpacity: value onClipWithID: _currentClip.uniqueID];
     }
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
 - (void)effectSliderChanged:(id)sender
@@ -431,6 +441,9 @@ static const CGFloat kGroupSpacing = 12.0;
                                                         value: [sl doubleValue]];
       [stack executeCommand: cmd];
       [cmd release];
+      [(VEMLTEngine *)_document.engine
+          updateEffectAtIndex: idx onClipWithID: _currentClip.uniqueID];
+      [_document.viewerController renderAtPosition: [_document.viewerController position]];
     }
 }
 

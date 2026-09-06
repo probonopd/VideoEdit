@@ -9,8 +9,13 @@
 @class VideoDocument;
 @class VETimelineView;
 @class VEWaveformStore;
+@protocol TitlePanelDelegate;
+@protocol TransitionPickerDelegate;
 
-@interface TimelineController : NSObject
+#import "TitlePanel.h"
+#import "TransitionPicker.h"
+
+@interface TimelineController : NSObject <TitlePanelDelegate, TransitionPickerDelegate>
 {
   VideoDocument *_document;
   VEWaveformStore *_waveformStore;
@@ -25,5 +30,10 @@
 - (void)syncEngineWithTimeline;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
+- (void)timelineViewDidRequestCopySelected:(id)view;
+- (void)timelineViewDidRequestPaste:(id)view;
+- (void)timelineViewDidRequestSelectAll:(id)view;
+- (void)timelineViewDidRequestDeleteSelected:(id)view;
+- (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
 
 @end

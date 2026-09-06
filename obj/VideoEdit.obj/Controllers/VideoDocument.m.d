@@ -468,6 +468,7 @@ obj/VideoEdit.obj/Controllers/VideoDocument.m.o: \
   Commands/VECommandStack.h Engine/VEMediaEngine.h Engine/VEMLTEngine.h \
   Controllers/MainWindowController.h Controllers/InspectorController.h \
   Controllers/MediaLibraryController.h Controllers/TimelineController.h \
+  Panels/TitlePanel.h Panels/TransitionPicker.h \
   Controllers/ViewerController.h
 Controllers/VideoDocument.h:
 /System/Library/Headers/AppKit/AppKit.h:
@@ -950,4 +951,6 @@ Controllers/MainWindowController.h:
 Controllers/InspectorController.h:
 Controllers/MediaLibraryController.h:
 Controllers/TimelineController.h:
+Panels/TitlePanel.h:
+Panels/TransitionPicker.h:
 Controllers/ViewerController.h:

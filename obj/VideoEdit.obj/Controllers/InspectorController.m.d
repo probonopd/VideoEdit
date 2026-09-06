@@ -466,7 +466,9 @@ obj/VideoEdit.obj/Controllers/InspectorController.m.o: \
   Model/VEMediaAsset.h Model/VEProjectSettings.h Model/VETimeline.h \
   Model/VETrack.h Model/VEClip.h Model/VEEffect.h Model/VEKeyframes.h \
   Model/VETransitionModel.h Model/VETimeRange.h Model/VEEffectCatalog.h \
-  Commands/VECommandStack.h Commands/VEEditingCommands.h
+  Commands/VECommandStack.h Commands/VEEditingCommands.h \
+  Engine/VEMLTEngine.h Engine/VEMediaEngine.h \
+  Controllers/ViewerController.h
 Controllers/InspectorController.h:
 /System/Library/Headers/AppKit/AppKit.h:
 /System/Library/Headers/AppKit/AppKitDefines.h:
@@ -945,3 +947,6 @@ Model/VETimeRange.h:
 Model/VEEffectCatalog.h:
 Commands/VECommandStack.h:
 Commands/VEEditingCommands.h:
+Engine/VEMLTEngine.h:
+Engine/VEMediaEngine.h:
+Controllers/ViewerController.h:

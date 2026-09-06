@@ -200,6 +200,144 @@
   [doc release];
 }
 
+- (void)newDocument:(id)sender
+{
+  (void)sender;
+  [self createNewDocument];
+}
+
+- (void)openDocument:(id)sender
+{
+  (void)sender;
+  [[NSDocumentController sharedDocumentController] openDocument: sender];
+}
+
+- (void)saveDocument:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  if (dc.currentDocument)
+    [dc.currentDocument saveDocument: sender];
+}
+
+- (void)saveDocumentAs:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  if (dc.currentDocument)
+    [dc.currentDocument saveDocumentAs: sender];
+}
+
+- (void)undo:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController handleUndo: sender];
+}
+
+- (void)redo:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController handleRedo: sender];
+}
+
+- (void)cut:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController cut: sender];
+}
+
+- (void)copy:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController copy: sender];
+}
+
+- (void)paste:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController paste: sender];
+}
+
+- (void)delete:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController deleteSelected: sender];
+}
+
+- (void)selectAll:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController selectAll: sender];
+}
+
+#pragma mark - Timeline menu actions
+
+- (void)splitAtPlayhead:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController splitAtPlayhead: sender];
+}
+
+- (void)deleteSelected:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController deleteSelected: sender];
+}
+
+- (void)toggleSnapping:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController toggleSnapping: sender];
+}
+
+- (void)zoomIn:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController zoomIn: sender];
+}
+
+- (void)zoomOut:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController zoomOut: sender];
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
   (void)aNotification;

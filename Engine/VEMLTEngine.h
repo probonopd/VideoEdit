@@ -32,4 +32,10 @@
  *
  * Threading contract: owning thread only; see VEMediaEngine.h. */
 @interface VEMLTEngine : NSObject <VEMediaEngine>
+
+- (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID;
+- (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
+- (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
+- (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID;
+
 @end

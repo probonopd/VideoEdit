@@ -470,7 +470,7 @@ obj/VideoEdit.obj/Controllers/MainWindowController.m.o: \
   Commands/VECommandStack.h Model/VETimeline.h Model/VEProject.h \
   Model/VEProjectSettings.h Controllers/InspectorController.h \
   Controllers/MediaLibraryController.h Controllers/TimelineController.h \
-  Panels/ExportPanel.h Panels/TitlePanel.h Panels/TransitionPicker.h \
+  Panels/TitlePanel.h Panels/TransitionPicker.h Panels/ExportPanel.h \
   Controllers/VideoDocument.h Panels/VERelinkDialog.h
 Controllers/MainWindowController.h:
 /System/Library/Headers/AppKit/AppKit.h:
@@ -954,8 +954,8 @@ Model/VEProjectSettings.h:
 Controllers/InspectorController.h:
 Controllers/MediaLibraryController.h:
 Controllers/TimelineController.h:
-Panels/ExportPanel.h:
 Panels/TitlePanel.h:
 Panels/TransitionPicker.h:
+Panels/ExportPanel.h:
 Controllers/VideoDocument.h:
 Panels/VERelinkDialog.h:

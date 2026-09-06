@@ -5,6 +5,7 @@
  */
 
 #import "VETrack.h"
+#import "VETransitionModel.h"
 
 /* Fixed four-track model (SPEC 5/11): overlay above the storyline, the
  * primary main line, background music and titles. The fixed order is part
@@ -53,6 +54,10 @@
 - (BOOL)dropClipWithID:(NSString *)clipID;
 
 /* --- queries --- */
+
+- (void)addTransition:(VETransitionModel *)transition
+               toClip:(NSString *)clipID
+           atBoundary:(VETransitionEdge)edge;
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
                            acrossTracks:(BOOL)acrossTracks;

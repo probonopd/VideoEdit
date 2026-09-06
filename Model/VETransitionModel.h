@@ -15,6 +15,13 @@ extern NSString * const VETransitionFadeFromWhite;
 extern NSString * const VETransitionWipeLeft;
 extern NSString * const VETransitionWipeRight;
 
+/* Which boundary slot of a clip hosts a transition (SPEC 16). */
+typedef NS_ENUM(NSInteger, VETransitionEdge)
+{
+  VETransitionEdgeIn = 0,
+  VETransitionEdgeOut = 1
+};
+
 /* Transition attached to a clip boundary. A clip with no transition object
  * means a plain cut; attaching one describes how this clip blends with its
  * neighbour at that edge. */

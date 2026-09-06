@@ -230,6 +230,31 @@ static const double VEEps = 1e-9;
   return YES;
 }
 
+- (void)addTransition:(VETransitionModel *)transition
+               toClip:(NSString *)clipID
+           atBoundary:(VETransitionEdge)edge
+{
+  if (transition == nil || clipID == nil)
+    return;
+
+  VEClip *clip = [self clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  if (edge == VETransitionEdgeIn)
+    {
+      [transition retain];
+      [clip.transitionIn release];
+      clip.transitionIn = transition;
+    }
+  else
+    {
+      [transition retain];
+      [clip.transitionOut release];
+      clip.transitionOut = transition;
+    }
+}
+
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
                            acrossTracks:(BOOL)acrossTracks
 {

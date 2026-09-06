@@ -295,17 +295,7 @@
     ^(NSInteger result) {
       if (result == NSModalResponseOK)
         {
-          for (NSURL *url in panel.URLs)
-            {
-              VEMediaAsset *asset = [[VEMediaAsset alloc] init];
-              asset.uniqueID = [[NSUUID UUID] UUIDString];
-              asset.name = [url lastPathComponent];
-              asset.mediaType = VEMediaTypeVideo;
-              [_veDocument.project addAsset: asset];
-              [asset release];
-            }
-          [self.mediaBrowser setAssets: _veDocument.project.assets];
-          [self.timelineView reloadData];
+          [_mediaLibraryController importFiles: panel.URLs];
         }
     }];
 }
@@ -374,6 +364,7 @@
 {
   (void)sender;
   TitlePanel *panel = [TitlePanel sharedPanel];
+  panel.delegate = _timelineController;
   [panel showTitlePanel];
 }
 
@@ -381,6 +372,7 @@
 {
   (void)sender;
   TransitionPicker *picker = [TransitionPicker sharedPicker];
+  picker.delegate = _timelineController;
   [picker showTransitionPicker];
 }
 
@@ -436,6 +428,56 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     item.action = @selector(toggleInspector:);
 
   return [item autorelease];
+}
+
+#pragma mark - Edit menu actions
+
+- (void)handleUndo:(id)sender
+{
+  (void)sender;
+  [_timelineController handleUndo: sender];
+}
+
+- (void)handleRedo:(id)sender
+{
+  (void)sender;
+  [_timelineController handleRedo: sender];
+}
+
+- (void)splitAtPlayhead:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestSplitAtPlayhead: nil];
+}
+
+- (void)cut:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestDeleteSelected: nil];
+}
+
+- (void)copy:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestCopySelected: nil];
+}
+
+- (void)paste:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestPaste: nil];
+}
+
+- (void)deleteSelected:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestDeleteSelected: nil];
+}
+
+- (void)selectAll:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestSelectAll: nil];
 }
 
 @end

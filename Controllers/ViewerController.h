@@ -58,4 +58,10 @@
 /* Toggles between playing and paused states. */
 - (void)togglePlayPause:(id)sender;
 
+/* Current playback/timeline position in seconds. */
+- (double)position;
+
+/* Renders the frame at the given timeline position and updates the display. */
+- (void)renderAtPosition:(double)seconds;
+
 @end

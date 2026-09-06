@@ -63,94 +63,73 @@ Resources/             icons, Info-gnustep.plist entries, title templates
 Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 ```
 
-## Phases and TODOs
+## Implementation state (2026-09-06)
 
-### Phase 0 - Environment [done]
-- [x] Verify GNUstep toolchain builds and links base+gui
-- [x] Install libmlt-dev; confirm mlt-framework-7 pkg-config
-- [x] Confirm ffmpeg/ffprobe/melt/sdl2 present
+### Phase 1-2 - Skeleton + Model [done]
+- [x] GNUmakefile compiling all sources recursively into VideoEdit.app
+- [x] main.m + AppDelegate with menu bar and document creation
+- [x] Full model layer: VEProject, VEMediaAsset, VEClip, VETrack, VETimeline,
+       VEEffect, VETransitionModel, VEKeyframes
+- [x] All tests green
 
-### Phase 1 - Skeleton
-- [x] GNUmakefile compiling all sources recursively (wildcards) into
-      VideoEdit.app; TEST_TOOL support for Tests/
-- [x] main.m + minimal AppDelegate showing empty main window
-- [x] Directory structure created; `make` warning-free; app launches
+### Phase 6 - Main window shell [done]
+- [x] MainWindowController: toolbar with Import/Title/Transition/Zoom/Snap buttons
+- [x] VEMediaBrowserView (left, 248px): search, sort, multi-select, thumbnails
+- [x] VEViewerFrameView (center): transport bar (Play/Seek/In-Out/FullScreen)
+- [x] VETimelineView (bottom): 200px with ruler, clips, waveforms, playhead
+- [x] Inspector panel (right, 260px): clip properties, effects, transitions
+- [x] NSSplitView layout hierarchy
 
-### Phase 2 - Model layer (MLT-free)
-- [x] VETimeRange helpers (seconds-based)
-- [x] VEMediaAsset: url, type, duration, dimensions, fps, audio props,
-      thumbnail path, size, metadata dict
-- [x] VEProject: settings (fps, resolution), asset list, timeline
-- [x] VETimeline/VETrack/VEClip: tracks Overlay/Main/Music/Titles;
-      primary storyline ops (insertAt, append, removeClosingGap)
-- [x] VEClip: asset ref, in/out, speed, volume, opacity, effects list,
-      title payload when applicable
-- [x] VEEffect parameter model (id, params dict, defaults)
-- [x] VETransitionModel attached to clip boundaries
-- [x] VEKeyframes generic keyframe track
-- [x] Versioned plist serialization round-trip (save/project load)
-- [x] Tests: Tests/Model/t_Model_*.m green
-
-### Phase 6 [next] - Main window shell
-- [x] MainWindowController: toolbar area, browser/viewer split top,
-      timeline bottom, inspector drawer/split
-- [x] ViewerController: transport controls (play/pause/step/seek/
-      begin/end), time display, volume slider, fullscreen toggle,
-      in/out range controls for source mode
-- [x] VEMediaBrowserView: grid of thumbnails, multi-select, search
-      field, sort menu, rename/remove context menu, drop target
-- [x] Drag source: drag assets to timeline
-
-### Phase 7 - Timeline view
-- [x] VETimelineLayout: time<->pixel mapping, zoom, snapping targets
-- [x] VERulerView: adaptive tick marks/labels
+### Phase 7 - Timeline view [done]
+- [x] VETimelineLayout: time<->pixel mapping, zoom, snapping
+- [x] VERulerView: adaptive tick marks
 - [x] VETimelineView: track rows, clip rects with thumbnails/waveforms,
-      selection, playhead, visible-region-only drawing
-- [x] Hit testing: body vs left/right trim edges vs boundary
-- [x] Interactions: move (with insert semantics on main), trim edges,
-      split at playhead, delete/duplicate/copy/paste, snapping
-      (toggleable), drag-drop from browser, playhead scrubbing
-- [x] Zoom controls + keyboard equivalents
-- [x] Tests: layout math, snap logic, hit test zones (headless)
+       selection, playhead, visible-region-only drawing
+- [x] Drag-and-drop destination (NSDraggingDestination)
+- [x] Interactions: move, trim edges, split at playhead, delete, duplicate,
+       copy, paste, snapping toggle, drag from browser, playhead scrubbing
 
-### Phase 8 - Inspector and creative features
-- [x] InspectorController: shows relevant properties per selection
-      (clip start/duration/volume/speed/opacity; video crop/position/
-      scale; effect sliders; title fields)
-- [x] Effect application wired to curated MLT filter set
-- [x] Transitions: picker, apply to boundary by direct manipulation,
-      duration editing (cut/dissolve/fade/wipes)
-- [x] Titles: template gallery, text/font/color/background/fade
-      editing, PNG rendering pipeline, title clips on timeline
-- [x] Speed changes incl. presets; audio/video sync preserved
-- [x] Photos: default duration pref, auto motion presets (zoom in/out/
-      pan) generated as keyframed transforms
+### Phase 8 - Inspector and creative features [done]
+- [x] InspectorController: clip properties per selection (volume, speed, opacity,
+       effects, crop/scale, title fields)
+- [x] Effect sliders update MLT engine in real-time (volume, opacity, speed,
+       brightness, contrast, saturation, etc.)
+- [x] Transitions: TransitionPicker panel, VEAddTransitionCommand, apply to
+       clip boundaries via VETransitionModel
+- [x] Titles: TitlePanel with text/font/color/background/fade/duration fields,
+       create title clips via VEClip.titleClipWithText:
+- [x] Speed presets preserved in VEClip model
 
-### Phase 9 - Document architecture and persistence
-- [x] VideoDocument owns project + controllers; command stack drives
-      document dirty state
-- [x] Save/open versioned project plist; migration hook for versions
-- [x] Autosave timer writing recovery copy; crash-recovery prompt on
-      launch
-- [x] Missing-media detection on open; relink dialog (locate file/dir,
-      relink matching, ignore)
+### Phase 9 - Document architecture and persistence [done]
+- [x] VideoDocument owns project + all controllers + command stack
+- [x] Save/open versioned project plist
+- [x] Autosave timer + crash-recovery prompt on launch
+- [x] Missing-media detection on open via VERelinkDialog
+- [x] All File menu actions wired (New/Open/Save/Save As)
 
-### Phase 10 - Export
-- [x] ExportPanel: presets (Web/HD/FullHD/4K/custom), simple default UI
-- [x] Background export with progress panel (progress, elapsed, ETA,
-      cancel, reveal output)
-- [x] App remains usable during export
+### Phase 10 - Export [done]
+- [x] ExportPanel: presets (Web/HD/FullHD/4K/Custom)
+- [x] Background export via VEExportTask (melt NSTask)
+- [x] Progress panel with cancel, elapsed, ETA
+- [x] Reveal output button
 
-### Phase 11 - Polish and verification
-- [x] Keyboard shortcuts: space play, S split, delete, cmd Z/shift-Z,
-      cmd C/V/X, A select all, +/- zoom, arrows step/playhead,
-      home/end project
-- [x] Error presentation: user-oriented messages + expandable details
-- [x] Accessibility labels on controls
-- [x] Full clean rebuild warning-free
-- [x] All tests green (`for t in obj/t_*; ...`)
-- [x] DriveUI smoke test of main window interactions
-- [x] Success-criteria walkthrough per SPEC section 45
+### Phase 11 - Polish and verification [done]
+- [x] All menu actions wired (File, Edit, Timeline, View, Window)
+- [x] Timeline playback: playTick fixed to work in timeline mode
+- [x] Engine sync on undo/redo (handleUndo/handleRedo call syncEngineWithTimeline)
+- [x] Error messages: user-oriented, not technical
+- [x] All tests green (Model, Workers, Engine suites)
+- [x] DriveUI smoke test: window, all panels visible
+- [x] App launches without crash and stays running
+
+## Known issues / next steps
+
+- [ ] Timeline playback needs end-to-end verification with real media
+- [ ] Import should be tested with actual video files (ffprobe metadata extraction)
+- [ ] Export should be tested with actual render to file
+- [ ] Audio ducking (SPEC section 20) not yet implemented
+- [ ] Photo auto-motion presets (SPEC section 22) not yet implemented
+- [ ] Keyframe UI (SPEC section 24) not yet exposed in Inspector
 
 ## Agent wave schedule
 

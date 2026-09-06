@@ -461,14 +461,14 @@ obj/VideoEdit.obj/Controllers/TimelineController.m.o: \
   /System/Library/Headers/AppKit/NSVisualEffectView.h \
   /System/Library/Headers/AppKit/NSWindowController.h \
   /System/Library/Headers/AppKit/PSOperators.h \
-  /System/Library/Headers/AppKit/DPSOperators.h \
-  Controllers/VideoDocument.h Panels/VERelinkDialog.h \
-  Views/VETimelineView.h Views/VETimelineLayout.h Model/VETrack.h \
-  Model/VEClip.h Model/VEEffect.h Model/VEKeyframes.h \
-  Model/VETransitionModel.h Model/VETimeRange.h \
-  Commands/VEEditingCommands.h Commands/VECommandStack.h \
-  Model/VETimeline.h Workers/VEWaveformStore.h Model/VEProject.h \
-  Model/VEMediaAsset.h Model/VEProjectSettings.h \
+  /System/Library/Headers/AppKit/DPSOperators.h Panels/TitlePanel.h \
+  Panels/TransitionPicker.h Controllers/VideoDocument.h \
+  Panels/VERelinkDialog.h Views/VETimelineView.h \
+  Views/VETimelineLayout.h Model/VETrack.h Model/VEClip.h \
+  Model/VEEffect.h Model/VEKeyframes.h Model/VETransitionModel.h \
+  Model/VETimeRange.h Commands/VEEditingCommands.h \
+  Commands/VECommandStack.h Model/VETimeline.h Workers/VEWaveformStore.h \
+  Model/VEProject.h Model/VEMediaAsset.h Model/VEProjectSettings.h \
   Controllers/InspectorController.h Controllers/ViewerController.h \
   Commands/VETimelinePasteboard.h Engine/VEMediaEngine.h
 Controllers/TimelineController.h:
@@ -934,6 +934,8 @@ Controllers/TimelineController.h:
 /System/Library/Headers/AppKit/NSWindowController.h:
 /System/Library/Headers/AppKit/PSOperators.h:
 /System/Library/Headers/AppKit/DPSOperators.h:
+Panels/TitlePanel.h:
+Panels/TransitionPicker.h:
 Controllers/VideoDocument.h:
 Panels/VERelinkDialog.h:
 Views/VETimelineView.h:

@@ -31,5 +31,16 @@
 - (void)showExportPanel:(id)sender;
 - (void)showTitlePanel:(id)sender;
 - (void)showTransitionPicker:(id)sender;
+- (void)splitAtPlayhead:(id)sender;
+- (void)deleteSelected:(id)sender;
+- (void)toggleSnapping:(id)sender;
+- (void)zoomIn:(id)sender;
+- (void)zoomOut:(id)sender;
+- (void)handleUndo:(id)sender;
+- (void)handleRedo:(id)sender;
+- (void)cut:(id)sender;
+- (void)copy:(id)sender;
+- (void)paste:(id)sender;
+- (void)selectAll:(id)sender;
 
 @end

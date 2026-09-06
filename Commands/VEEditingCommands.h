@@ -17,12 +17,8 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
   VETrimEdgeRight = 1
 };
 
-/* Which boundary slot of a clip hosts a transition (SPEC 16). */
-typedef NS_ENUM(NSInteger, VETransitionEdge)
-{
-  VETransitionEdgeIn = 0,
-  VETransitionEdgeOut = 1
-};
+/* Which boundary slot of a clip hosts a transition (SPEC 16). VETransitionEdge
+ * is defined in VETransitionModel.h, which VETimeline.h already imports. */
 
 /* Adds clips to the timeline. On the main track the clips join the
  * magnetic storyline (append, or ripple insert at a time); on secondary
