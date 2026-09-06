@@ -6,6 +6,7 @@
 
 #import "MainWindowController.h"
 
+#import <objc/message.h>
 #import "VEMediaBrowserView.h"
 #import "VEMediaAsset.h"
 #import "ViewerController.h"
@@ -334,6 +335,31 @@
   [self showTransitionPicker: nil];
 }
 
+- (void)addTrackFromPopup:(NSPopUpButton *)sender
+{
+  VETrackKind kind = VETrackKindMain;
+  VETrackMediaType mediaType = VETrackMediaTypeVideo;
+
+  if (sender.selectedItem.tag == 0)
+    {
+      kind = VETrackKindMain;
+      mediaType = VETrackMediaTypeVideo;
+    }
+  else
+    {
+      kind = VETrackKindMusic;
+      mediaType = VETrackMediaTypeAudio;
+    }
+
+  VideoDocument *doc = (VideoDocument *)_timelineController.document;
+  VEAddTrackCommand *cmd = [[VEAddTrackCommand alloc] initWithTimeline: doc.project.timeline
+                                                                  kind: kind
+                                                             mediaType: mediaType];
+  [doc.commandStack executeCommand: cmd];
+  [cmd release];
+  [_timelineView reloadData];
+}
+
 - (void)zoomIn:(id)sender
 {
   (void)sender;
@@ -404,7 +430,7 @@
 {
   (void)toolbar;
   return @[
-    @"Import", @"Title", @"Transition",
+    @"Import", @"Title", @"Transition", @"AddTrack",
     NSToolbarSeparatorItemIdentifier,
     @"ZoomIn", @"ZoomOut", @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
@@ -416,7 +442,7 @@
 {
   (void)toolbar;
   return @[
-    @"Import", @"Title", @"Transition",
+    @"Import", @"Title", @"Transition", @"AddTrack",
     @"ZoomIn", @"ZoomOut", @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
@@ -435,19 +461,62 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   item.target = self;
 
   if ([itemIdentifier isEqualToString: @"Import"])
-    item.action = @selector(importMedia:);
+    {
+      item.action = @selector(importMedia:);
+      item.paletteLabel = @"Import Media";
+      item.toolTip = @"Import media files into the library";
+    }
   else if ([itemIdentifier isEqualToString: @"Title"])
-    item.action = @selector(addTitle:);
+    {
+      item.action = @selector(addTitle:);
+      item.paletteLabel = @"Add Title";
+      item.toolTip = @"Add a title clip to the timeline";
+    }
   else if ([itemIdentifier isEqualToString: @"Transition"])
-    item.action = @selector(addTransition:);
+    {
+      item.action = @selector(addTransition:);
+      item.paletteLabel = @"Add Transition";
+      item.toolTip = @"Add a transition between clips";
+    }
+  else if ([itemIdentifier isEqualToString: @"AddTrack"])
+    {
+      item.paletteLabel = @"Add Track";
+      item.toolTip = @"Add a new track to the timeline";
+
+      NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+      [popup addItemWithTitle: @"Video Track"];
+      [[popup lastItem] setTag: 0];
+      [popup addItemWithTitle: @"Audio Track"];
+      [[popup lastItem] setTag: 1];
+      popup.target = self;
+      popup.action = @selector(addTrackFromPopup:);
+      item.view = popup;
+      [popup release];
+    }
   else if ([itemIdentifier isEqualToString: @"ZoomIn"])
-    item.action = @selector(zoomIn:);
+    {
+      item.action = @selector(zoomIn:);
+      item.paletteLabel = @"Zoom In";
+      item.toolTip = @"Zoom into the timeline";
+    }
   else if ([itemIdentifier isEqualToString: @"ZoomOut"])
-    item.action = @selector(zoomOut:);
+    {
+      item.action = @selector(zoomOut:);
+      item.paletteLabel = @"Zoom Out";
+      item.toolTip = @"Zoom out of the timeline";
+    }
   else if ([itemIdentifier isEqualToString: @"Snap"])
-    item.action = @selector(toggleSnapping:);
+    {
+      item.action = @selector(toggleSnapping:);
+      item.paletteLabel = @"Toggle Snapping";
+      item.toolTip = @"Enable or disable clip snapping";
+    }
   else if ([itemIdentifier isEqualToString: @"Inspector"])
-    item.action = @selector(toggleInspector:);
+    {
+      item.action = @selector(toggleInspector:);
+      item.paletteLabel = @"Toggle Inspector";
+      item.toolTip = @"Show or hide the inspector panel";
+    }
 
   return [item autorelease];
 }

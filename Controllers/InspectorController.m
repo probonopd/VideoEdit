@@ -87,6 +87,20 @@ static const CGFloat kGroupSpacing = 12.0;
   [super dealloc];
 }
 
+- (BOOL)clipIsOnOverlayTrack:(VEClip *)clip
+{
+  if (_document == nil || _document.project == nil)
+    return NO;
+  VETimeline *timeline = _document.project.timeline;
+  for (VETrack *track in timeline.tracks)
+    {
+      if (track.kind == VETrackKindOverlay
+          && [track.clips containsObject: clip])
+        return YES;
+    }
+  return NO;
+}
+
 - (NSView *)panel
 {
   return _panel;
@@ -150,6 +164,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   NSRect startFrame = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   _startField = [self makeLabeledField: @"Start" frame: startFrame];
+
   [_contentView addSubview: _startField];
   NSString *startStr = [NSString stringWithFormat: @"%.2f", _currentClip.timelineStart];
   [_startField setStringValue: startStr];
@@ -203,6 +218,51 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _fadeOutSlider];
   [_contentView addSubview: _fadeOutField];
   [_fadeOutSlider setDoubleValue: _currentClip.fadeOutSeconds];
+
+  /* Positioning section for overlay clips (SPEC 11) */
+  if ([self clipIsOnOverlayTrack: _currentClip])
+    {
+      y -= kRowHeight + 4;
+      y = [self addGroupHeader: @"Positioning" atY: y];
+
+      y -= kRowHeight + 4;
+      NSRect xLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+      NSTextField *xLabel = [self makeLabeledField: @"X Position" frame: xLabelRect];
+      [_contentView addSubview: xLabel];
+
+      _positionXSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+      _positionXSlider.minValue = -1.0;
+      _positionXSlider.maxValue = 1.0;
+      _positionXSlider.continuous = YES;
+      _positionXSlider.target = self;
+      _positionXSlider.action = @selector(sliderChanged:);
+      [_contentView addSubview: _positionXSlider];
+
+      _positionXField = [self makeValueFieldRightOf: _positionXSlider atY: y width: kFieldWidth];
+      [_contentView addSubview: _positionXField];
+      double posX = _currentClip.positionXKeyframes.isEmpty ? 0.0 : [_currentClip.positionXKeyframes valueAtTime: 0];
+      [_positionXSlider setDoubleValue: posX];
+      [_positionXField setStringValue: [NSString stringWithFormat: @"%.1f", posX]];
+
+      y -= kRowHeight + 4;
+      NSRect yLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+      NSTextField *yLabel = [self makeLabeledField: @"Y Position" frame: yLabelRect];
+      [_contentView addSubview: yLabel];
+
+      _positionYSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+      _positionYSlider.minValue = -1.0;
+      _positionYSlider.maxValue = 1.0;
+      _positionYSlider.continuous = YES;
+      _positionYSlider.target = self;
+      _positionYSlider.action = @selector(sliderChanged:);
+      [_contentView addSubview: _positionYSlider];
+
+      _positionYField = [self makeValueFieldRightOf: _positionYSlider atY: y width: kFieldWidth];
+      [_contentView addSubview: _positionYField];
+      double posY = _currentClip.positionYKeyframes.isEmpty ? 0.0 : [_currentClip.positionYKeyframes valueAtTime: 0];
+      [_positionYSlider setDoubleValue: posY];
+      [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", posY]];
+    }
 
   if (_currentClip.isTitleClip)
     {
@@ -368,6 +428,8 @@ static const CGFloat kGroupSpacing = 12.0;
   [header setDrawsBackground: NO];
   [header setFont: [NSFont boldSystemFontOfSize: 12]];
   [header setTextColor: [NSColor labelColor]];
+  if ([header respondsToSelector: @selector(setAccessibilityLabel:)])
+    objc_msgSend(header, @selector(setAccessibilityLabel:), [NSString stringWithFormat: @"%@ property group", title]);
   [_contentView addSubview: header];
   [header release];
 
@@ -440,6 +502,18 @@ static const CGFloat kGroupSpacing = 12.0;
       _currentClip.fadeOutSeconds = value;
       [(VEMLTEngine *)_document.engine
           updateFadeOut: value onClipWithID: _currentClip.uniqueID];
+    }
+  else if (sl == _positionXSlider)
+    {
+      [_currentClip.positionXKeyframes setValue: value atTime: 0];
+      [_positionXField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
+      [_document.viewerController renderAtPosition: [_document.viewerController position]];
+    }
+  else if (sl == _positionYSlider)
+    {
+      [_currentClip.positionYKeyframes setValue: value atTime: 0];
+      [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
+      [_document.viewerController renderAtPosition: [_document.viewerController position]];
     }
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }

@@ -1247,3 +1247,45 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 }
 
 @end
+
+#pragma mark - VEAddTrackCommand
+
+@implementation VEAddTrackCommand
+{
+  VETimeline *_timeline;
+  VETrackKind _kind;
+  VETrackMediaType _mediaType;
+  VETrack *_addedTrack;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                             kind:(VETrackKind)kind
+                        mediaType:(VETrackMediaType)mediaType
+{
+  self = [super initWithName:@"Add Track"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _kind = kind;
+      _mediaType = mediaType;
+    }
+  return self;
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil;
+}
+
+- (BOOL)execute
+{
+  _addedTrack = [_timeline addTrackOfKind:_kind mediaType:_mediaType];
+  return _addedTrack != nil;
+}
+
+- (void)undo
+{
+  [_timeline removeTrack:_addedTrack];
+}
+
+@end

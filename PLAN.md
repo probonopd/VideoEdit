@@ -28,7 +28,7 @@ Implementation of SPEC.md (GNUstep non-linear video editor backed by MLT).
 9. Timeline = single custom NSView drawing from layout queries over the model
    (visibleObjectsInTimeRange). No per-clip GUI objects.
 10. UI is built programmatically (no .gorm files).
-11. Every new file header:
+11. Every new .m/.h file header:
     ```
     /*
      * Copyright (c) 2026 Simon Peter
@@ -47,12 +47,14 @@ GNUmakefile            app target + test tools (wildcard compiles)
 main.m                 NSApplication main
 Model/                 VEProject VEMediaAsset VEClip VETrack VETimeline
                        VEEffect VETitleClip VETransitionModel VEKeyframes
+                       VEAutoMotionPreset VEKeyframeAnimation
 Commands/              VECommandStack + concrete editing commands
 Engine/                VEMediaEngine.h protocol, VEMLTEngine (graph build,
                        preview frame pull), VEMLTProbe (asset metadata),
                        VEExportTask (melt NSTask runner)
 Workers/               VEImportWorker (async import queue), thumbnail +
-                       waveform generation, VEBackgroundTask base
+                       waveform generation, VEBackgroundTask, VEProxyManager,
+                       VEProxyGenerator
 Views/                 VETimelineView VERulerView VETimelineLayout
                        VEMediaBrowserView VEViewerFrameView
 Controllers/           AppDelegate VideoDocument MainWindowController
@@ -69,7 +71,8 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] GNUmakefile compiling all sources recursively into VideoEdit.app
 - [x] main.m + AppDelegate with menu bar and document creation
 - [x] Full model layer: VEProject, VEMediaAsset, VEClip, VETrack, VETimeline,
-       VEEffect, VETransitionModel, VEKeyframes
+       VEEffect, VETransitionModel, VEKeyframes, VEKeyframeAnimation,
+       VEAutoMotionPreset
 - [x] All tests green
 
 ### Phase 6 - Main window shell [done]
@@ -88,6 +91,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Drag-and-drop destination (NSDraggingDestination)
 - [x] Interactions: move, trim edges, split at playhead, delete, duplicate,
        copy, paste, snapping toggle, drag from browser, playhead scrubbing
+- [x] Audio waveforms via VEWaveformStore
 
 ### Phase 8 - Inspector and creative features [done]
 - [x] InspectorController: clip properties per selection (volume, speed, opacity,
@@ -99,6 +103,9 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Titles: TitlePanel with text/font/color/background/fade/duration fields,
        create title clips via VEClip.titleClipWithText:
 - [x] Speed presets preserved in VEClip model
+- [x] Fade in/out sliders in Inspector (0-5 seconds)
+- [x] Keyframe toggle buttons (K) for volume and opacity
+- [x] Image Motion section in Inspector for still image clips
 
 ### Phase 9 - Document architecture and persistence [done]
 - [x] VideoDocument owns project + all controllers + command stack
@@ -122,6 +129,33 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] DriveUI smoke test: window, all panels visible
 - [x] App launches without crash and stays running
 
+### Phase 12 - Additional features [done]
+- [x] Audio ducking: VEDuckingEffect model, VEDuckingCommand, MLT volume filter
+       with animated level, Inspector controls (enable checkbox, reduction slider,
+       transition duration slider), auto-applied to background clips during playback
+- [x] Photo auto-motion: VEAutoMotionPreset with 6 presets (none, slowZoomIn,
+       slowZoomOut, panLeft, panRight, panAndZoom), Inspector dropdown for image
+       clips, TitlePanel integration, keyframe generation for MLT affine filter
+- [x] Keyframe UI: VEKeyframeAnimation model per property (volume, opacity, scale,
+       positionX, positionY, rotation), Inspector toggle buttons (K) next to
+       animatable sliders, mini keyframe track showing diamond markers, time-varying
+       MLT animation strings
+- [x] Keyboard shortcuts: Space (play/pause), Cmd+Z/Shift+Z (undo/redo),
+       Cmd+X/C/V (cut/copy/paste), Cmd+A (select all), Cmd+Delete (delete),
+       arrows (frame step), Shift+arrows (1s step), Home/End (project start/end),
+       Cmd+[/] (previous/next edit), Cmd+0/+/- (zoom)
+- [x] Proxy media: VEProxyManager singleton, VEProxyGenerator (ffmpeg 540p H.264),
+       VEProjectSettings.proxyMode (automatic/never/ask), Inspector proxy section,
+       preview uses proxy when available, export always uses original
+- [x] Secondary tracks: multi-track model (V1, V2, A1, A2), addTrackOfKind:mediaType,
+       VEAddTrackCommand with undo, Add Track toolbar button with dropdown,
+       Inspector positioning for overlay clips (X/Y), VEMLTEngine multitrack playlist
+
+### Phase 13 - Accessibility [done]
+- [x] accessibilityLabel on all toolbar items, Inspector controls, timeline, browser
+- [x] NSAccessibilityRole on property group headers
+- [x] Tab navigation order: Media Browser -> Viewer -> Timeline -> Inspector
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)
@@ -129,12 +163,13 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Timeline playhead scrubbing (click ruler to seek)
 - [x] Clip trim handles (drag left/right edge to trim)
 - [x] Add to timeline uses asset duration as fallback if probe not yet done
-- [ ] Debug why "Media service loader could not open" appears when previewing imported video (MLT producer creation fails for file:// URLs)
-- [ ] Test timeline playback end-to-end with real media after import probe completes
-- [ ] Test export renders actual video file
-- [ ] Audio ducking (SPEC section 20) not yet implemented
-- [ ] Photo auto-motion presets (SPEC section 22) not yet implemented
-- [ ] Keyframe UI (SPEC section 24) not yet exposed in Inspector
+- [x] MLT preview: fixed fileURL nil checks in VEMediaAsset serialization and
+       producerForClip: defensive nil checks
+- [x] Accessibility labels on all major UI elements
+- [ ] End-to-end test: import video, add to timeline, play, export to file
+- [ ] Verify export with multi-track project generates correct MLT XML
+- [ ] Verify proxy media switching works correctly during preview
+- [ ] Verify audio ducking reduces background clip volume during foreground clip playback
 
 ## Agent wave schedule
 

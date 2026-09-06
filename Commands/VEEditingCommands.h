@@ -180,3 +180,13 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                titlePayloadMerge:(NSDictionary<NSString *, id> *)merge;
 
 @end
+
+/* Adds a new track of the given kind and media type to the timeline
+ * (SPEC 11). Undo removes the track. */
+@interface VEAddTrackCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                             kind:(VETrackKind)kind
+                        mediaType:(VETrackMediaType)mediaType;
+
+@end

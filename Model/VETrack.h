@@ -18,9 +18,23 @@ typedef NS_ENUM(NSInteger, VETrackKind)
   VETrackKindTitles = 3
 };
 
+/* Whether a track carries video or audio content (SPEC 11). */
+typedef NS_ENUM(NSInteger, VETrackMediaType)
+{
+  VETrackMediaTypeVideo = 0,
+  VETrackMediaTypeAudio = 1
+};
+
 @interface VETrack : NSObject <NSCopying>
 
 @property (nonatomic, assign) VETrackKind kind;
+@property (nonatomic, assign) VETrackMediaType mediaType;
+
+/* Zero-based index within the timeline's track list; set by VETimeline. */
+@property (nonatomic, assign) NSInteger trackIndex;
+
+/* Convenience: YES for VETrackKindOverlay. */
+@property (nonatomic, readonly) BOOL isOverlayTrack;
 
 /* Sorted ascending by timelineStart. */
 @property (nonatomic, readonly, copy) NSArray<VEClip *> *clips;

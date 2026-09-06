@@ -23,12 +23,20 @@ static const double VEEps = 1e-9;
     {
       VETrack *overlay = [[VETrack alloc] init];
       overlay.kind = VETrackKindOverlay;
+      overlay.mediaType = VETrackMediaTypeVideo;
+      overlay.trackIndex = 0;
       VETrack *main = [[VETrack alloc] init];
       main.kind = VETrackKindMain;
+      main.mediaType = VETrackMediaTypeVideo;
+      main.trackIndex = 1;
       VETrack *music = [[VETrack alloc] init];
       music.kind = VETrackKindMusic;
+      music.mediaType = VETrackMediaTypeAudio;
+      music.trackIndex = 2;
       VETrack *titles = [[VETrack alloc] init];
       titles.kind = VETrackKindTitles;
+      titles.mediaType = VETrackMediaTypeVideo;
+      titles.trackIndex = 3;
       _tracks = [@[ overlay, main, music, titles ] copy];
     }
   return self;
@@ -47,6 +55,28 @@ static const double VEEps = 1e-9;
         return t;
     }
   return nil;
+}
+
+- (VETrack *)addTrackOfKind:(VETrackKind)kind
+                   mediaType:(VETrackMediaType)mediaType
+{
+  VETrack *track = [[VETrack alloc] init];
+  track.kind = kind;
+  track.mediaType = mediaType;
+  track.trackIndex = (NSInteger)[_tracks count];
+  NSMutableArray *mutable = [_tracks mutableCopy];
+  [mutable addObject: track];
+  _tracks = [mutable copy];
+  return track;
+}
+
+- (void)removeTrack:(VETrack *)track
+{
+  if (track == nil)
+    return;
+  NSMutableArray *mutable = [_tracks mutableCopy];
+  [mutable removeObjectIdenticalTo: track];
+  _tracks = [mutable copy];
 }
 
 - (VETrack *)mainTrack

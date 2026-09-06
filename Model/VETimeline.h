@@ -7,15 +7,25 @@
 #import "VETrack.h"
 #import "VETransitionModel.h"
 
-/* Fixed four-track model (SPEC 5/11): overlay above the storyline, the
- * primary main line, background music and titles. The fixed order is part
- * of the layout contract used by the timeline view. */
+/* Multi-track model (SPEC 11): starts with four tracks - overlay above the
+ * storyline, the primary main line, background music and titles. The fixed
+ * order is part of the layout contract used by the timeline view. Additional
+ * tracks can be added via addTrackOfKind:mediaType:. */
 @interface VETimeline : NSObject <NSCopying>
 
 @property (nonatomic, readonly, copy) NSArray<VETrack *> *tracks;
 @property (nonatomic, readonly, strong) VETrack *mainTrack;
 
+/* Returns the first track with the given kind, or nil. */
 - (VETrack *)trackForKind:(VETrackKind)kind;
+
+/* Adds a new track and returns it. The timeline owns the track. */
+- (VETrack *)addTrackOfKind:(VETrackKind)kind
+                  mediaType:(VETrackMediaType)mediaType;
+
+/* Removes a track by object; does nothing if the track is not in the
+ * timeline. Used by undo of VEAddTrackCommand. */
+- (void)removeTrack:(VETrack *)track;
 
 /* --- primary storyline primitives (SPEC 10) --- */
 

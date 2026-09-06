@@ -12,6 +12,13 @@
 }
 
 @synthesize kind = _kind;
+@synthesize mediaType = _mediaType;
+@synthesize trackIndex = _trackIndex;
+
+- (BOOL)isOverlayTrack
+{
+  return _kind == VETrackKindOverlay;
+}
 
 - (instancetype)init
 {
@@ -20,6 +27,8 @@
     {
       _clips = [NSMutableArray new];
       _kind = VETrackKindMain;
+      _mediaType = VETrackMediaTypeVideo;
+      _trackIndex = -1;
     }
   return self;
 }
@@ -30,6 +39,10 @@
   if (dict != nil)
     {
       t.kind = (VETrackKind)[dict[@"kind"] integerValue];
+      if (dict[@"mediaType"] != nil)
+        t.mediaType = (VETrackMediaType)[dict[@"mediaType"] integerValue];
+      if (dict[@"trackIndex"] != nil)
+        t.trackIndex = [dict[@"trackIndex"] integerValue];
       NSArray *clips = dict[@"clips"];
       for (NSDictionary *cd in clips)
         [t addClip: [VEClip clipWithSerializedRepresentation: cd]];
@@ -98,13 +111,18 @@
   NSMutableArray *out = [NSMutableArray arrayWithCapacity: [_clips count]];
   for (VEClip *c in _clips)
     [out addObject: [c serializedRepresentation]];
-  return @{ @"kind": @(_kind), @"clips": out };
+  return @{ @"kind": @(_kind),
+            @"mediaType": @(_mediaType),
+            @"trackIndex": @(_trackIndex),
+            @"clips": out };
 }
 
 - (id)copyWithZone:(NSZone *)zone
 {
   VETrack *copy = [[VETrack allocWithZone: zone] init];
   copy->_kind = _kind;
+  copy->_mediaType = _mediaType;
+  copy->_trackIndex = _trackIndex;
   for (VEClip *c in _clips)
     [copy->_clips addObject: [c copyWithZone: zone]];
   return copy;

@@ -21,10 +21,14 @@
   NSTextField *_durationField;
   NSSlider *_volumeSlider;
   NSTextField *_volumeField;
+  NSButton *_volumeKeyframeButton;
+  NSView *_volumeKeyframeTrack;
   NSSlider *_speedSlider;
   NSTextField *_speedField;
   NSSlider *_opacitySlider;
   NSTextField *_opacityField;
+  NSButton *_opacityKeyframeButton;
+  NSView *_opacityKeyframeTrack;
   NSSlider *_fadeInSlider;
   NSTextField *_fadeInField;
   NSSlider *_fadeOutSlider;
@@ -49,6 +53,20 @@
   NSPopUpButton *_transitionOutPopup;
   NSTextField *_transitionInDurationField;
   NSTextField *_transitionOutDurationField;
+
+  NSButton *_duckingCheckbox;
+  NSSlider *_duckingAmountSlider;
+  NSTextField *_duckingAmountField;
+  NSSlider *_duckingTransitionSlider;
+  NSTextField *_duckingTransitionField;
+
+  NSSlider *_positionXSlider;
+  NSTextField *_positionXField;
+  NSSlider *_positionYSlider;
+  NSTextField *_positionYField;
+
+  id _volumeAnimation;
+  id _opacityAnimation;
 
   VEClip *_currentClip;
   VEEffect *_currentEffect;
