@@ -29,6 +29,7 @@ NSString * const VEExportWatermarkImagePathKey = @"watermarkImagePath";
 NSString * const VEExportWatermarkPositionKey = @"watermarkPosition";
 NSString * const VEExportWatermarkOpacityKey = @"watermarkOpacity";
 NSString * const VEExportAudioOnlyKey = @"audioOnly";
+NSString * const VEExportIncludeChaptersKey = @"includeChapters";
 
 typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
 {
@@ -277,6 +278,52 @@ static NSString *VEPercentageInLine(NSString *line)
                                             withString:filterXML];
 }
 
+- (NSString *)xmlStringWithChapters:(NSString *)baseXML
+{
+  NSNumber *includeChapters = _settings[VEExportIncludeChaptersKey];
+  if (!includeChapters || ![includeChapters boolValue])
+    return baseXML;
+
+  NSArray *markers = _settings[@"markers"];
+  if (!markers || markers.count == 0)
+    return baseXML;
+
+  NSMutableString *chapterProps = [NSMutableString string];
+  for (NSDictionary *marker in markers)
+    {
+      NSNumber *timeNum = marker[@"time"];
+      NSString *label = marker[@"label"] ?: @"Chapter";
+      if (!timeNum)
+        continue;
+      double time = [timeNum doubleValue];
+      NSInteger hours = (NSInteger)(time / 3600);
+      NSInteger minutes = ((NSInteger)time % 3600) / 60;
+      double seconds = fmod(time, 60);
+      NSString *chapterStr = [NSString stringWithFormat:@"chapter:%02ld:%02ld:%06.3f=%@",
+                             (long)hours, (long)minutes, seconds, label];
+      [chapterProps appendFormat:@"<property name=\"%@\">%@</property>\n",
+       [self escapeXMLString:chapterStr],
+       [self escapeXMLString:label]];
+    }
+
+  if (chapterProps.length == 0)
+    return baseXML;
+
+  NSRange tractorRange = [baseXML rangeOfString:@"<tractor"];
+  if (tractorRange.location == NSNotFound)
+    return baseXML;
+
+  NSUInteger insertPos = NSMaxRange(tractorRange);
+  NSRange endTagRange = [baseXML rangeOfString:@">" options:0 range:NSMakeRange(insertPos, [baseXML length] - insertPos)];
+  if (endTagRange.location == NSNotFound)
+    return baseXML;
+
+  insertPos = NSMaxRange(endTagRange);
+
+  return [baseXML stringByReplacingCharactersInRange:NSMakeRange(insertPos, 0)
+                                            withString:chapterProps];
+}
+
 - (NSString *)geometryStringForPosition:(VEExportWatermarkPosition)position size:(double)size
 {
   double width = size;
@@ -506,7 +553,7 @@ static NSString *VEPercentageInLine(NSString *line)
       return NO;
     }
   NSString *xmlPath = [dir stringByAppendingPathComponent: @"graph.xml"];
-  NSString *finalXML = [self xmlStringWithWatermark];
+  NSString *finalXML = [self xmlStringWithChapters:[self xmlStringWithWatermark]];
   if (![finalXML writeToFile: xmlPath
                     atomically: YES
                       encoding: NSUTF8StringEncoding

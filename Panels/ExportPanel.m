@@ -66,6 +66,7 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSTextField *watermarkOpacityLabel;
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
 @property (nonatomic, retain) NSButton *audioOnlyCheckbox;
+@property (nonatomic, retain) NSButton *chaptersCheckbox;
 
 @end
 
@@ -130,6 +131,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_watermarkOpacityLabel release];
   [_watermarkBrowseButton release];
   [_audioOnlyCheckbox release];
+  [_chaptersCheckbox release];
   [super dealloc];
 }
 
@@ -357,6 +359,20 @@ static NSString * const kFormatMKVI = @"mkv";
   else
     {
       settings[VEExportWatermarkEnabledKey] = @NO;
+    }
+
+  if (_chaptersCheckbox.state == NSOnState && _project.timeline.markers.count > 0)
+    {
+      settings[VEExportIncludeChaptersKey] = @YES;
+      NSMutableArray *markerDicts = [NSMutableArray array];
+      for (VETimelineMarker *marker in _project.timeline.markers)
+        {
+          [markerDicts addObject:@{
+            @"time": @(marker.time),
+            @"label": marker.label ?: @"Chapter"
+          }];
+        }
+      settings[@"markers"] = markerDicts;
     }
 
   [_exportWindow close];
@@ -812,6 +828,16 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= rowH + 10;
 
+  _chaptersCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
+  [_chaptersCheckbox setButtonType: NSSwitchButton];
+  [_chaptersCheckbox setTitle: @"Include Chapter Markers"];
+  [_chaptersCheckbox setState: NSOffState];
+  [_chaptersCheckbox setTarget: self];
+  [_chaptersCheckbox setAction: @selector(chaptersToggled:)];
+  [content addSubview: _chaptersCheckbox];
+
+  y -= rowH + 10;
+
   _watermarkCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
   [_watermarkCheckbox setButtonType: NSSwitchButton];
   [_watermarkCheckbox setTitle: @"Watermark"];
@@ -1126,6 +1152,11 @@ static NSString * const kFormatMKVI = @"mkv";
   [_watermarkBrowseButton setEnabled: enabled];
   [_watermarkPositionPopup setEnabled: enabled];
   [_watermarkOpacitySlider setEnabled: enabled];
+}
+
+- (void)chaptersToggled:(id)sender
+{
+  (void)sender;
 }
 
 - (void)watermarkBrowseImage:(id)sender
