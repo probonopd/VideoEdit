@@ -6,6 +6,7 @@
 
 #import "VEMediaBrowserView.h"
 
+#import <Foundation/Foundation.h>
 #import "VEMediaAsset.h"
 #import "VEThumbnailCache.h"
 
@@ -752,6 +753,24 @@ static NSString * const kSortBySize = @"Size";
                 @selector(mediaBrowser:didDropFiles:)])
         [_delegate mediaBrowser: self didDropFiles: urls];
       return YES;
+    }
+
+  NSData *fileURLData = nil;
+  if ([[sender.draggingPasteboard types] containsObject: @"public.file-url"])
+    fileURLData = [sender.draggingPasteboard dataForType: @"public.file-url"];
+
+  if (fileURLData)
+    {
+      NSString *urlString = [[[NSString alloc] initWithData: fileURLData
+                                                   encoding: NSUTF8StringEncoding] autorelease];
+      if ([urlString isKindOfClass: [NSString class]] && [urlString length] > 0)
+        {
+          NSURL *url = [NSURL URLWithString: urlString];
+          if (url && _delegate
+              && [_delegate respondsToSelector: @selector(mediaBrowser:didDropFiles:)])
+            [_delegate mediaBrowser: self didDropFiles: @[ url ]];
+          return YES;
+        }
     }
 
   NSArray *types = sender.draggingPasteboard.types;
