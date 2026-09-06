@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import <signal.h>
 
 #import "AppDelegate.h"
 
@@ -12,7 +13,13 @@
 // is wired programmatically and no .gorm principal object is needed.
 int main(int argc, char **argv)
 {
-  signal(SIGPIPE, SIG_IGN);
+  struct sigaction sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_handler = SIG_IGN;
+  sa.sa_flags = SA_RESTART;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGPIPE, &sa, NULL);
+
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   AppDelegate *delegate = [[AppDelegate alloc] init];
 
