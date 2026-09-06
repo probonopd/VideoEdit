@@ -383,8 +383,18 @@ static NSString *recoveryExtension = @".veproject.recovery";
     }
   else
     {
-      [self updateEngineProxySetting];
+      BOOL useProxy = (mode == VEProxyModeAutomatic);
+      if ([_engine respondsToSelector: @selector(setUseProxies:)])
+        [(id)_engine setUseProxies: useProxy];
     }
+}
+
+- (void)updateEngineProxySetting
+{
+  VEProxyMode mode = _project.settings.proxyMode;
+  BOOL useProxy = (mode == VEProxyModeAutomatic);
+  if ([_engine respondsToSelector: @selector(setUseProxies:)])
+    [(id)_engine setUseProxies: useProxy];
 }
 
 @end

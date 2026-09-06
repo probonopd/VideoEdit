@@ -2123,6 +2123,12 @@ static NSColor *VEColorFromHex(NSString *hex)
   return producer;
 }
 
+- (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds
+{
+  (void)seconds;
+  return nil;
+}
+
 - (NSImage *)renderPiPFrameAtTime:(double)seconds
 {
   if (!_pipTractor)

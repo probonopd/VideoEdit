@@ -14,8 +14,9 @@
 
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
+#import "ViewerController.h"
 
-@interface TimelineController : NSObject <TitlePanelDelegate, TransitionPickerDelegate>
+@interface TimelineController : NSObject <TitlePanelDelegate, TransitionPickerDelegate, ViewerControllerDelegate>
 {
   VideoDocument *_document;
   VEWaveformStore *_waveformStore;

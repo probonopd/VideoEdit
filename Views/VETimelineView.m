@@ -1260,9 +1260,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             return;
           case '\t':
             if (shift)
-              [[self window] selectPreviousResponder: nil];
+              [[self window] makeFirstResponder: [[self window] initialFirstResponder]];
             else
-              [[self window] selectNextResponder: nil];
+              [[self window] makeFirstResponder: nil];
             return;
           default:
             break;
@@ -1328,7 +1328,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             [self zoomOut];
             return;
           case '\t':
-            [[self window] selectNextResponder: nil];
+            [[self window] makeFirstResponder: nil];
             return;
           case '\r':
           case '\n':

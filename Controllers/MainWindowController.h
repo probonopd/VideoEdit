@@ -52,5 +52,6 @@
 - (void)setGridInterval:(id)sender;
 - (void)muteAllTracks:(id)sender;
 - (void)soloAllTracks:(id)sender;
+- (void)setSafeAreaMode:(id)sender;
 
 @end

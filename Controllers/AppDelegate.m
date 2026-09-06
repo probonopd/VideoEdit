@@ -7,6 +7,7 @@
 #import "AppDelegate.h"
 #import "VideoDocument.h"
 #import "MainWindowController.h"
+#import "VETimelineView.h"
 
 @implementation AppDelegate
 
@@ -111,8 +112,8 @@
   [timelineMenu addItemWithTitle: @"Ripple Delete"
                           action: @selector(rippleDeleteSelected:)
                    keyEquivalent: @"\b"];
-  [[timelineMenu lastItem] setKeyEquivalentModifierMask:
-     (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: @"Match Durations"
                           action: @selector(matchDurations:)
@@ -284,8 +285,8 @@
   [windowMenu addItemWithTitle: @"Focus Timeline"
                         action: @selector(focusTimeline:)
                  keyEquivalent: @"T"];
-  [[windowMenu lastItem] setKeyEquivalentModifierMask:
-     (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
 
   [NSApp setMainMenu: mainMenu];
   [mainMenu release];
@@ -549,7 +550,7 @@
   if ([doc isKindOfClass: [VideoDocument class]])
     {
       [[doc.mainWindowController window] makeFirstResponder:
-        [doc.mainWindowController timelineView]];
+        (NSResponder *)[doc.mainWindowController timelineView]];
     }
 }
 
