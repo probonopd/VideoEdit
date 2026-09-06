@@ -67,8 +67,7 @@ static NSString * const kSortBySize = @"Size";
       _displayed = [[NSArray alloc] init];
       _selectedIDs = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
-      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType ]];
-      [self registerForDraggedTypes: @[ @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
+      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType, @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
       [self buildInterface];
     }
   return self;
@@ -385,24 +384,32 @@ static NSString * const kSortBySize = @"Size";
                                       xRadius: 4 yRadius: 4];
   [thumbPath fill];
 
-  NSImage *thumbnail = [self thumbnailForAsset: asset];
-  if (thumbnail != nil)
-    {
-      /* Aspect-fit inside the thumb box, centered. */
-      NSSize imageSize = thumbnail.size;
-      CGFloat scale = MIN(thumb.size.width / imageSize.width,
-                          thumb.size.height / imageSize.height);
-      NSSize drawSize = NSMakeSize(imageSize.width * scale,
-                                   imageSize.height * scale);
-      NSRect drawRect = NSMakeRect(
-        thumb.origin.x + (thumb.size.width - drawSize.width) / 2,
-        thumb.origin.y + (thumb.size.height - drawSize.height) / 2,
-        drawSize.width, drawSize.height);
-      [thumbnail drawInRect: drawRect
-                    fromRect: NSZeroRect
-                   operation: NSCompositeSourceOver
-                    fraction: 1.0];
-    }
+   NSImage *thumbnail = [self thumbnailForAsset: asset];
+   if (thumbnail != nil && [thumbnail isValid])
+     {
+       /* Aspect-fit inside the thumb box, centered. */
+       NSSize imageSize = thumbnail.size;
+       if (imageSize.width > 0 && imageSize.height > 0)
+         {
+           CGFloat scale = MIN(thumb.size.width / imageSize.width,
+                               thumb.size.height / imageSize.height);
+           NSSize drawSize = NSMakeSize(imageSize.width * scale,
+                                        imageSize.height * scale);
+           NSRect drawRect = NSMakeRect(
+             thumb.origin.x + (thumb.size.width - drawSize.width) / 2,
+             thumb.origin.y + (thumb.size.height - drawSize.height) / 2,
+             drawSize.width, drawSize.height);
+           @try {
+             [thumbnail drawInRect: drawRect
+                         fromRect: NSZeroRect
+                        operation: NSCompositeSourceOver
+                         fraction: 1.0];
+           } @catch (NSException *exc) {
+             /* BadPixmap or other X11 error - draw placeholder instead */
+             thumbnail = nil;
+           }
+         }
+     }
   else
     {
       NSString *glyph = asset.mediaType == VEMediaTypeAudio
