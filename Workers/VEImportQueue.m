@@ -170,4 +170,32 @@
     _completionBlock(result.assets, result.errors);
 }
 
+- (void)importData:(NSData *)data
+      withExtension:(NSString *)extension
+  completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
+                              NSDictionary<NSURL *, NSError *> *))completion
+{
+  if (!completion || !data || data.length == 0)
+    {
+      completion(@[], @{});
+      return;
+    }
+
+  NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                        [NSString stringWithFormat: @"VideoEdit_import_%@.%@",
+                          [[NSUUID UUID] UUIDString], extension]];
+  if (![data writeToFile: tmpPath atomically: YES])
+    {
+      NSError *err = [NSError errorWithDomain: @"VEImportQueue"
+                                         code: 1
+                                     userInfo: @{ NSLocalizedDescriptionKey:
+                                                  @"Failed to write temp file" }];
+      completion(@[], @{ (id)[NSNull null]: err });
+      return;
+    }
+
+  [self importFiles: @[ [NSURL fileURLWithPath: tmpPath] ]
+      completionHandler: completion];
+}
+
 @end

@@ -22,6 +22,7 @@
 - (void)setBrowserView:(VEMediaBrowserView *)view;
 - (VEMediaBrowserView *)browserView;
 - (void)importFiles:(NSArray<NSURL *> *)urls;
+- (void)importData:(NSData *)data withExtension:(NSString *)extension;
 - (void)removeSelectedAssets;
 - (void)renameSelectedAsset:(NSString *)newName;
 

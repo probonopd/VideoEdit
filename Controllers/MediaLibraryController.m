@@ -81,6 +81,17 @@
     }];
 }
 
+- (void)importData:(NSData *)data withExtension:(NSString *)extension
+{
+  __block MediaLibraryController *blockSelf = self;
+  [_importQueue importData: data withExtension: extension
+      completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                          NSDictionary<NSURL *, NSError *> *errors)
+    {
+      [blockSelf handleImportCompletion: assets errors: errors];
+    }];
+}
+
 - (void)handleImportCompletion:(NSArray<VEMediaAsset *> *)assets
                         errors:(NSDictionary<NSURL *, NSError *> *)errors
 {

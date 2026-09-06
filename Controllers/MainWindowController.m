@@ -299,6 +299,12 @@
   [_mediaLibraryController importFiles: fileURLs];
 }
 
+- (void)mediaBrowser:(id)browser didDropData:(NSData *)data withExtension:(NSString *)extension
+{
+  (void)browser;
+  [_mediaLibraryController importData: data withExtension: extension];
+}
+
 - (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset
 {
   (void)browser;

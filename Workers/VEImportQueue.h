@@ -24,4 +24,12 @@
                               NSDictionary<NSURL *, NSError *> *errors))
         completion;
 
+/* Import raw image/video data. Saves to temp file with given extension,
+ * then processes like a normal file import. */
+- (void)importData:(NSData *)data
+      withExtension:(NSString *)extension
+  completionHandler:(void (^)(NSArray<VEMediaAsset *> *assets,
+                              NSDictionary<NSURL *, NSError *> *errors))
+        completion;
+
 @end

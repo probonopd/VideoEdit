@@ -755,30 +755,39 @@ static NSString * const kSortBySize = @"Size";
       || [types containsObject: @"public.image"])
     {
       NSString *pasteboardType = nil;
+      NSString *extension = @"png";
       if ([types containsObject: @"public.png"])
-        pasteboardType = @"public.png";
+        {
+          pasteboardType = @"public.png";
+          extension = @"png";
+        }
       else if ([types containsObject: @"public.jpeg"])
-        pasteboardType = @"public.jpeg";
+        {
+          pasteboardType = @"public.jpeg";
+          extension = @"jpg";
+        }
       else if ([types containsObject: @"public.gif"])
-        pasteboardType = @"public.gif";
+        {
+          pasteboardType = @"public.gif";
+          extension = @"gif";
+        }
       else if ([types containsObject: @"public.tiff"])
-        pasteboardType = @"public.tiff";
+        {
+          pasteboardType = @"public.tiff";
+          extension = @"tiff";
+        }
       else
-        pasteboardType = @"public.image";
+        {
+          pasteboardType = @"public.image";
+          extension = @"png";
+        }
 
       NSData *imageData = [sender.draggingPasteboard dataForType: pasteboardType];
       if (!imageData)
         return NO;
 
-      NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                            [NSString stringWithFormat: @"dropped_image_%@.png",
-                              [[NSUUID UUID] UUIDString]]];
-      if (![imageData writeToFile: tmpPath atomically: YES])
-        return NO;
-
-      NSURL *fileURL = [NSURL fileURLWithPath: tmpPath];
-      if (_delegate && [_delegate respondsToSelector: @selector(mediaBrowser:didDropFiles:)])
-        [_delegate mediaBrowser: self didDropFiles: @[ fileURL ]];
+      if (_delegate && [_delegate respondsToSelector: @selector(mediaBrowser:didDropData:withExtension:)])
+        [_delegate mediaBrowser: self didDropData: imageData withExtension: extension];
       return YES;
     }
 
