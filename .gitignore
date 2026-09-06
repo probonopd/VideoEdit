@@ -1,0 +1,10 @@
+*.o
+*.obj
+VideoEdit.app/
+VideoEdit.app
+obj/
+*~
+.DS_Store
+*.swp
+stamp.make
+*.log

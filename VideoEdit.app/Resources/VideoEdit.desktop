@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Categories=X-GNUstep;
-Name=VideoEdit
-StartupWMClass=VideoEdit
-Comment=GNUstep Application
-Icon=/System/Applications/VideoEdit.app/Resources/VideoEdit.png
-Exec=/System/Library/Tools//openapp VideoEdit
