@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 #import "VEMediaEngine.h"
+#import "VEProjectSettings.h"
 
 /* Progress callback: fractionComplete in 0..1, elapsedSeconds since the
  * melt process started. Always delivered on the main thread. */
@@ -26,6 +27,7 @@ extern NSString * const VEExportAudioCodecKey;    /* default "aac" */
 extern NSString * const VEExportVideoBitrateKey;  /* e.g. @"8M" */
 extern NSString * const VEExportAudioBitrateKey;  /* e.g. @"192k" */
 extern NSString * const VEExportFormatKey;        /* container, "mp4" */
+extern NSString * const VEExportGpuTypeKey;       /* NSNumber, VEExportGpuType */
 
 /* Background export runner: renders an MLT XML string (as produced by
  * -mltXMLString on the engine) to a media file by driving the external
@@ -61,5 +63,10 @@ extern NSString * const VEExportFormatKey;        /* container, "mp4" */
  * VEMediaEngineErrorCancelled on the main thread. No-op after completion.
  */
 - (void)cancel;
+
+/* GPU acceleration detection and utility methods. */
++ (NSString *)pathOfExecutable:(NSString *)name;
++ (BOOL)vaapiAvailable;
++ (BOOL)nvencAvailable;
 
 @end

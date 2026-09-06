@@ -16,6 +16,8 @@
   s.fps = 30.0;
   s.width = 1920;
   s.height = 1080;
+  s.defaultImageDuration = 5.0;
+  s.gpuAccelerationType = VEExportGpuTypeAuto;
   return s;
 }
 
@@ -27,6 +29,8 @@
       _fps = 30.0;
       _width = 1920;
       _height = 1080;
+      _defaultImageDuration = 5.0;
+      _gpuAccelerationType = VEExportGpuTypeAuto;
     }
   return self;
 }
@@ -39,13 +43,19 @@
       s.fps = [dict[@"fps"] doubleValue];
       s.width = [dict[@"width"] intValue];
       s.height = [dict[@"height"] intValue];
+      s.defaultImageDuration = [dict[@"defaultImageDuration"] doubleValue];
+      s.gpuAccelerationType = [dict[@"gpuAccelerationType"] integerValue];
     }
   return s;
 }
 
 - (NSDictionary *)serializedRepresentation
 {
-  return @{ @"fps": @(_fps), @"width": @(_width), @"height": @(_height) };
+  return @{ @"fps": @(_fps),
+            @"width": @(_width),
+            @"height": @(_height),
+            @"defaultImageDuration": @(_defaultImageDuration),
+            @"gpuAccelerationType": @(_gpuAccelerationType) };
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -54,6 +64,8 @@
   copy->_fps = _fps;
   copy->_width = _width;
   copy->_height = _height;
+  copy->_defaultImageDuration = _defaultImageDuration;
+  copy->_gpuAccelerationType = _gpuAccelerationType;
   return copy;
 }
 

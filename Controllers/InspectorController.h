@@ -65,6 +65,9 @@
   NSSlider *_positionYSlider;
   NSTextField *_positionYField;
 
+  NSSlider *_imageDurationSlider;
+  NSTextField *_imageDurationField;
+
   id _volumeAnimation;
   id _opacityAnimation;
 

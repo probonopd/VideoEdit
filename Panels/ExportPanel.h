@@ -9,6 +9,7 @@
 @class VEProject;
 @class VEExportTask;
 @protocol VEMediaEngine;
+@class VEProjectSettings;
 
 typedef NS_ENUM(NSInteger, VEExportPreset)
 {
@@ -16,6 +17,13 @@ typedef NS_ENUM(NSInteger, VEExportPreset)
   VEExportPresetHD,
   VEExportPresetFullHD,
   VEExportPreset4K,
+  VEExportPresetiPhone,
+  VEExportPresetiPhoneHD,
+  VEExportPresetiPad,
+  VEExportPresetiPadPro,
+  VEExportPresetAndroidPhoneHD,
+  VEExportPresetAndroidPhoneFHD,
+  VEExportPresetAndroidTablet,
   VEExportPresetCustom
 };
 
@@ -23,6 +31,7 @@ typedef NS_ENUM(NSInteger, VEExportPreset)
 
 @property (nonatomic, assign) VEProject *project;
 @property (nonatomic, assign) id<VEMediaEngine> engine;
+@property (nonatomic, assign) VEProjectSettings *projectSettings;
 
 + (instancetype)sharedPanel;
 

@@ -284,7 +284,7 @@
         continue;
       VEClip *clip = [VEClip clipWithAssetID: assetID];
       clip.sourceIn = 0.0;
-      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : 5.0;
+      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : _document.project.settings.defaultImageDuration;
       [clips addObject: clip];
     }
 

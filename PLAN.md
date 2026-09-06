@@ -115,7 +115,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] All File menu actions wired (New/Open/Save/Save As)
 
 ### Phase 10 - Export [done]
-- [x] ExportPanel: presets (Web/HD/FullHD/4K/Custom)
+- [x] ExportPanel: presets (Web/HD/FullHD/4K/iPhone/iPhoneHD/iPad/iPadPro/AndroidPhoneHD/AndroidPhoneFHD/AndroidTablet/Custom)
 - [x] Background export via VEExportTask (melt NSTask)
 - [x] Progress panel with cancel, elapsed, ETA
 - [x] Reveal output button
@@ -154,6 +154,19 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 ### Phase 13 - Accessibility [done]
 - [x] Toolbar item labels and tooltips (paletteLabel, toolTip on toolbar items)
 
+### Phase 14 - Configurable Image Duration [done]
+- [x] VEProjectSettings.defaultImageDuration (double, default 5.0 seconds)
+- [x] InspectorController shows project settings when no clip selected (Image Duration slider, 1-30s range)
+- [x] MediaLibraryController and TimelineController use settings value instead of hardcoded 5.0
+
+### Phase 15 - GPU-Accelerated Encoding [done]
+- [x] VEExportGpuType enum: VEExportGpuTypeNone, VEExportGpuTypeAuto, VEExportGpuTypeVAAPI, VEExportGpuTypeNVENC, VEExportGpuTypeAMF
+- [x] VEProjectSettings.gpuAccelerationType property
+- [x] GPU detection in VEExportTask: VAAPI via /dev/dri/renderD*, NVENC via nvidia-smi
+- [x] Environment variables set before melt launch: LIBVA_DRIVER_NAME=iHD for VAAPI, NVIDIA_DRIVER_CAPABILITIES=video for NVENC
+- [x] Consumer args: vcodec=h264_vaapi/h264_nvenc, low_power=1 for VAAPI, preset=p4 for NVENC
+- [x] ExportPanel GPU acceleration UI: None/Auto/VAAPI/NVENC radio buttons with GPU detection tooltip
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)
@@ -165,6 +178,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
        producerForClip: defensive nil checks
 - [x] Accessibility: toolbar item labels and tooltips
 - [x] Audio waveforms on timeline (VEWaveformStore)
+- [x] Export error UI: expandable technical details panel (stderr output) in ExportPanel
 - [ ] End-to-end test: import video, add to timeline, play, export to file
 - [ ] Verify export with multi-track project generates correct MLT XML
 - [ ] Verify proxy media switching works correctly during preview

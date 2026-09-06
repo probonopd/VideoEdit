@@ -20,6 +20,14 @@ NSString * const VEExportAudioCodecKey = @"acodec";
 NSString * const VEExportVideoBitrateKey = @"vb";
 NSString * const VEExportAudioBitrateKey = @"ab";
 NSString * const VEExportFormatKey = @"format";
+NSString * const VEExportGpuTypeKey = @"gpuAccelerationType";
+
+typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
+{
+  VEAutodetectedGpuTypeNone = 0,
+  VEAutodetectedGpuTypeVAAPI,
+  VEAutodetectedGpuTypeNVENC
+};
 
 /* melt prints progress as carriage-return-separated status lines on its
  * stderr; "percentage: N" is the only stable field across MLT versions.
@@ -153,13 +161,57 @@ static NSString *VEPercentageInLine(NSString *line)
   return nil;
 }
 
++ (BOOL)vaapiAvailable
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *renderDevs = [fm contentsOfDirectoryAtPath: @"/dev/dri" error: nil];
+  for (NSString *entry in renderDevs)
+    {
+      if ([entry hasPrefix: @"renderD"])
+        return YES;
+    }
+  return NO;
+}
+
++ (BOOL)nvencAvailable
+{
+  return [self pathOfExecutable: @"nvidia-smi"] != nil;
+}
+
++ (VEAutodetectedGpuType)autodetectedGpuType
+{
+  if ([self nvencAvailable])
+    return VEAutodetectedGpuTypeNVENC;
+  if ([self vaapiAvailable])
+    return VEAutodetectedGpuTypeVAAPI;
+  return VEAutodetectedGpuTypeNone;
+}
+
+- (VEExportGpuType)effectiveGpuType
+{
+  NSNumber *gpuTypeNum = _settings[VEExportGpuTypeKey];
+  VEExportGpuType gpuType = gpuTypeNum ? [gpuTypeNum integerValue] : VEExportGpuTypeAuto;
+
+  if (gpuType == VEExportGpuTypeAuto)
+    {
+      VEAutodetectedGpuType detected = [VEExportTask autodetectedGpuType];
+      switch (detected)
+        {
+          case VEAutodetectedGpuTypeNVENC: return VEExportGpuTypeNVENC;
+          case VEAutodetectedGpuTypeVAAPI: return VEExportGpuTypeVAAPI;
+          default: return VEExportGpuTypeNone;
+        }
+    }
+  return gpuType;
+}
+
 /* Consumer options after "avformat:<path>": geometry from the settings,
  * codec/bitrate/container defaults otherwise. Unknown or empty settings
  * are simply not emitted rather than guessed at. */
 - (NSArray<NSString *> *)consumerArguments
 {
   NSMutableArray<NSString *> *args =
-    [NSMutableArray arrayWithCapacity: 8];
+    [NSMutableArray arrayWithCapacity: 12];
 
   void (^emit)(NSString *, id) =
     ^(NSString *key, id value)
@@ -179,10 +231,38 @@ static NSString *VEPercentageInLine(NSString *line)
   emit(@"height", _settings[VEExportHeightKey]);
   emit(@"fps", _settings[VEExportFPSKey]);
   emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
-  emit(@"vcodec", _settings[VEExportVideoCodecKey] ?: @"libx264");
+
+  VEExportGpuType gpuType = [self effectiveGpuType];
+  NSString *vcodec = _settings[VEExportVideoCodecKey];
+  if (vcodec == nil)
+    {
+      switch (gpuType)
+        {
+          case VEExportGpuTypeVAAPI:
+            vcodec = @"h264_vaapi";
+            break;
+          case VEExportGpuTypeNVENC:
+            vcodec = @"h264_nvenc";
+            break;
+          case VEExportGpuTypeAMF:
+            vcodec = @"h264_amf";
+            break;
+          default:
+            vcodec = @"libx264";
+            break;
+        }
+    }
+  emit(@"vcodec", vcodec);
   emit(@"acodec", _settings[VEExportAudioCodecKey] ?: @"aac");
   emit(@"vb", _settings[VEExportVideoBitrateKey]);
   emit(@"ab", _settings[VEExportAudioBitrateKey]);
+
+  if (gpuType == VEExportGpuTypeVAAPI)
+    emit(@"low_power", @"1");
+
+  if (gpuType == VEExportGpuTypeNVENC)
+    emit(@"preset", @"p4");
+
   return args;
 }
 
@@ -282,6 +362,21 @@ static NSString *VEPercentageInLine(NSString *line)
           nil];
   [arguments addObjectsFromArray: [self consumerArguments]];
   task.arguments = arguments;
+
+  VEExportGpuType gpuType = [self effectiveGpuType];
+  NSMutableDictionary *env = [NSMutableDictionary dictionaryWithDictionary: [[NSProcessInfo processInfo] environment]];
+  switch (gpuType)
+    {
+      case VEExportGpuTypeVAAPI:
+        env[@"LIBVA_DRIVER_NAME"] = @"iHD";
+        break;
+      case VEExportGpuTypeNVENC:
+        env[@"NVIDIA_DRIVER_CAPABILITIES"] = @"video";
+        break;
+      default:
+        break;
+    }
+  task.environment = env;
 
   NSPipe *stdoutPipe = [NSPipe pipe];
   NSPipe *stderrPipe = [NSPipe pipe];

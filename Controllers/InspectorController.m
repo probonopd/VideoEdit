@@ -43,6 +43,7 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)duckingChanged:(id)sender;
 - (BOOL)clipIsImageClip:(VEClip *)clip;
 - (void)keyframeButtonClicked:(id)sender;
+- (void)defaultImageDurationChanged:(id)sender;
 @end
 
 @implementation InspectorController
@@ -93,6 +94,8 @@ static const CGFloat kGroupSpacing = 12.0;
   [_transitionOutPopup release];
   [_transitionInDurationField release];
   [_transitionOutDurationField release];
+  [_imageDurationSlider release];
+  [_imageDurationField release];
   [super dealloc];
 }
 
@@ -164,7 +167,10 @@ static const CGFloat kGroupSpacing = 12.0;
     [sub removeFromSuperview];
 
   if (_currentClip == nil)
-    return;
+    {
+      [self showProjectSettings];
+      return;
+    }
 
   CGFloat y = [_contentView bounds].size.height - kMargin;
 
@@ -884,6 +890,50 @@ static const CGFloat kGroupSpacing = 12.0;
     return NO;
   VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
   return asset != nil && asset.mediaType == VEMediaTypeImage;
+}
+
+- (void)showProjectSettings
+{
+  if (_document == nil || _document.project == nil)
+    return;
+
+  CGFloat y = [_contentView bounds].size.height - kMargin;
+
+  y = [self addGroupHeader: @"Project" atY: y];
+  y -= kRowHeight + 4;
+
+  NSRect labelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+  NSTextField *label = [self makeLabeledField: @"Img Duration" frame: labelRect];
+  [_contentView addSubview: label];
+
+  NSRect sliderRect = NSMakeRect(kMargin + kLabelWidth + 4, y, kSliderWidth, kRowHeight);
+  _imageDurationSlider = [[NSSlider alloc] initWithFrame: sliderRect];
+  [_imageDurationSlider setMinValue: 1.0];
+  [_imageDurationSlider setMaxValue: 30.0];
+  [_imageDurationSlider setDoubleValue: _document.project.settings.defaultImageDuration];
+  [_imageDurationSlider setContinuous: YES];
+  [_imageDurationSlider setTarget: self];
+  [_imageDurationSlider setAction: @selector(defaultImageDurationChanged:)];
+  [_contentView addSubview: _imageDurationSlider];
+
+  NSRect fieldRect = NSMakeRect(NSMaxX(_imageDurationSlider.frame) + 4, y, kFieldWidth, kRowHeight);
+  _imageDurationField = [[NSTextField alloc] initWithFrame: fieldRect];
+  [_imageDurationField setEditable: NO];
+  [_imageDurationField setBordered: YES];
+  [_imageDurationField setFont: [NSFont systemFontOfSize: 11]];
+  [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs",
+                                         _document.project.settings.defaultImageDuration]];
+  [_contentView addSubview: _imageDurationField];
+}
+
+- (void)defaultImageDurationChanged:(id)sender
+{
+  if (_document == nil || _document.project == nil)
+    return;
+  NSSlider *sl = sender;
+  double value = [sl doubleValue];
+  _document.project.settings.defaultImageDuration = value;
+  [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
 }
 
 @end

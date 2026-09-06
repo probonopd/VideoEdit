@@ -6,10 +6,13 @@
 
 #import "ExportPanel.h"
 
+#import <objc/runtime.h>
+
 #import "VEExportTask.h"
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEMediaEngine.h"
+#import "VEProjectSettings.h"
 
 static NSString * const kExportPresetWeb = @"Web";
 static NSString * const kExportPresetHD = @"HD";
@@ -43,6 +46,11 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSURL *outputURL;
 @property (nonatomic, retain) NSTimer *progressTimer;
 @property (nonatomic, retain) NSDate *exportStartDate;
+@property (nonatomic, retain) NSButton *gpuRadioNone;
+@property (nonatomic, retain) NSButton *gpuRadioAuto;
+@property (nonatomic, retain) NSButton *gpuRadioVAAPI;
+@property (nonatomic, retain) NSButton *gpuRadioNVENC;
+@property (nonatomic, retain) NSTextField *gpuTooltipField;
 
 @end
 
@@ -87,6 +95,11 @@ static NSString * const kFormatMKVI = @"mkv";
   [_progressTimer invalidate];
   [_progressTimer release];
   [_exportStartDate release];
+  [_gpuRadioNone release];
+  [_gpuRadioAuto release];
+  [_gpuRadioVAAPI release];
+  [_gpuRadioNVENC release];
+  [_gpuTooltipField release];
   [super dealloc];
 }
 
@@ -149,6 +162,41 @@ static NSString * const kFormatMKVI = @"mkv";
       case VEExportPreset4K:
         [_widthField setStringValue: @"3840"];
         [_heightField setStringValue: @"2160"];
+        [_fpsField setStringValue: @"30"];
+        break;
+      case VEExportPresetiPhone:
+        [_widthField setStringValue: @"750"];
+        [_heightField setStringValue: @"1334"];
+        [_fpsField setStringValue: @"30"];
+        break;
+      case VEExportPresetiPhoneHD:
+        [_widthField setStringValue: @"1242"];
+        [_heightField setStringValue: @"2208"];
+        [_fpsField setStringValue: @"60"];
+        break;
+      case VEExportPresetiPad:
+        [_widthField setStringValue: @"1536"];
+        [_heightField setStringValue: @"2048"];
+        [_fpsField setStringValue: @"30"];
+        break;
+      case VEExportPresetiPadPro:
+        [_widthField setStringValue: @"2048"];
+        [_heightField setStringValue: @"2732"];
+        [_fpsField setStringValue: @"60"];
+        break;
+      case VEExportPresetAndroidPhoneHD:
+        [_widthField setStringValue: @"720"];
+        [_heightField setStringValue: @"1280"];
+        [_fpsField setStringValue: @"30"];
+        break;
+      case VEExportPresetAndroidPhoneFHD:
+        [_widthField setStringValue: @"1080"];
+        [_heightField setStringValue: @"1920"];
+        [_fpsField setStringValue: @"30"];
+        break;
+      case VEExportPresetAndroidTablet:
+        [_widthField setStringValue: @"1200"];
+        [_heightField setStringValue: @"1920"];
         [_fpsField setStringValue: @"30"];
         break;
       case VEExportPresetCustom:
@@ -218,12 +266,23 @@ static NSString * const kFormatMKVI = @"mkv";
       case 3: format = kFormatMKVI; break;
     }
 
-  NSDictionary *settings = @{
+  VEExportGpuType gpuType = VEExportGpuTypeNone;
+  if (_gpuRadioAuto.state == NSOnState)
+    gpuType = VEExportGpuTypeAuto;
+  else if (_gpuRadioVAAPI.state == NSOnState)
+    gpuType = VEExportGpuTypeVAAPI;
+  else if (_gpuRadioNVENC.state == NSOnState)
+    gpuType = VEExportGpuTypeNVENC;
+
+  NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary: @{
     VEExportWidthKey: @(width),
     VEExportHeightKey: @(height),
     VEExportFPSKey: @(fps),
     VEExportFormatKey: format
-  };
+  }];
+
+  if (gpuType != VEExportGpuTypeNone)
+    settings[VEExportGpuTypeKey] = @(gpuType);
 
   [_exportWindow close];
   [self showProgressPanel];
@@ -235,7 +294,13 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   if (_project == nil || _project.timeline == nil)
     {
-      [self exportDidFailWithMessage: @"No project to export."];
+      NSError *noProjectError =
+        [NSError errorWithDomain: VEMediaEngineErrorDomain
+                            code: VEMediaEngineErrorRenderFailed
+                        userInfo:
+              @{ NSLocalizedDescriptionKey:
+                   @"No project to export." }];
+      [self exportDidFailWithError: noProjectError];
       return;
     }
 
@@ -321,7 +386,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
   if (error != nil)
     {
-      [self exportDidFailWithMessage: error.localizedDescription];
+      [self exportDidFailWithError: error];
       return;
     }
 
@@ -331,18 +396,146 @@ static NSString * const kFormatMKVI = @"mkv";
   [_revealButton setEnabled: YES];
 }
 
-- (void)exportDidFailWithMessage:(NSString *)message
+- (void)exportDidFailWithError:(NSError *)error
 {
   [_progressTimer invalidate];
   _progressTimer = nil;
 
-  NSAlert *alert = [NSAlert alertWithMessageText: @"Export Failed"
-                                   defaultButton: @"OK"
-                                 alternateButton: nil
-                                     otherButton: nil
-                       informativeTextWithFormat: @"%@", message];
   [_progressWindow close];
-  [alert beginSheetModalForWindow: nil completionHandler: nil];
+
+  NSString *techDetails = error.localizedRecoverySuggestion;
+  BOOL hasDetails = (techDetails.length > 0);
+
+  NSRect sheetFrame = NSMakeRect(0, 0, 420, hasDetails ? 200 : 150);
+  NSPanel *sheet = [[NSPanel alloc] initWithContentRect: sheetFrame
+                                             styleMask: (NSTitledWindowMask
+                                                        | NSClosableWindowMask
+                                                        | NSUtilityWindowMask)
+                                               backing: NSBackingStoreBuffered
+                                                 defer: NO];
+  [sheet setTitle: @"Export Failed"];
+  [sheet setFloatingPanel: YES];
+
+  NSView *content = sheet.contentView;
+
+  CGFloat y = sheetFrame.size.height - 40;
+  NSTextField *msgLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(20, y, 380, 30)];
+  [msgLabel setStringValue: error.localizedDescription ?: @"An unknown error occurred."];
+  [msgLabel setEditable: NO];
+  [msgLabel setBordered: NO];
+  [msgLabel setDrawsBackground: NO];
+  [content addSubview: msgLabel];
+  [msgLabel release];
+
+  y -= 30;
+
+  NSScrollView *detailsScrollView = nil;
+  NSButton *toggleButton = nil;
+
+  if (hasDetails)
+    {
+      toggleButton = [[NSButton alloc] initWithFrame: NSMakeRect(20, y, 200, 24)];
+      [toggleButton setButtonType: NSSwitchButton];
+      [toggleButton setTitle: @"Show Technical Details"];
+      [toggleButton setState: NSOffState];
+      [content addSubview: toggleButton];
+      [toggleButton release];
+
+      y -= 90;
+
+      detailsScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(20, y, 380, 80)];
+      [detailsScrollView setHasVerticalScroller: YES];
+      [detailsScrollView setHasHorizontalScroller: NO];
+      [detailsScrollView setAutohidesScrollers: YES];
+      [detailsScrollView setBorderType: NSBezelBorder];
+      [detailsScrollView setHidden: YES];
+      [content addSubview: detailsScrollView];
+
+      NSTextView *textView = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 360, 80)];
+      [textView setEditable: NO];
+      [textView setSelectable: YES];
+      [textView setString: techDetails];
+      [textView setFont: [NSFont userFixedPitchFontOfSize: 11]];
+      [textView setTextColor: [NSColor secondaryLabelColor]];
+      [[textView textContainer] setContainerSize: NSMakeSize(360, CGFLOAT_MAX)];
+      [[textView textContainer] setWidthTracksTextView: YES];
+      [detailsScrollView setDocumentView: textView];
+      [textView release];
+
+      [detailsScrollView release];
+    }
+
+  y -= 30;
+
+  NSButton *okButton = [[NSButton alloc] initWithFrame: NSMakeRect(170, y, 80, 28)];
+  [okButton setTitle: @"OK"];
+  [okButton setButtonType: NSMomentaryLightButton];
+  [okButton setBezelStyle: NSRoundedBezelStyle];
+  [okButton setTarget: self];
+  [okButton setAction: @selector(dismissErrorSheet:)];
+  [content addSubview: okButton];
+  [okButton release];
+
+  if (toggleButton != nil)
+    {
+      [toggleButton setTarget: self];
+      [toggleButton setAction: @selector(toggleTechnicalDetails:)];
+    }
+
+  objc_setAssociatedObject(sheet, "detailsScrollView", detailsScrollView, OBJC_ASSOCIATION_RETAIN);
+  objc_setAssociatedObject(sheet, "toggleButton", toggleButton, OBJC_ASSOCIATION_RETAIN);
+  objc_setAssociatedObject(sheet, "sheetFrameNormal", [NSValue valueWithRect: sheetFrame], OBJC_ASSOCIATION_RETAIN);
+
+  NSRect expandedFrame = sheetFrame;
+  expandedFrame.size.height += 100;
+  objc_setAssociatedObject(sheet, "sheetFrameExpanded", [NSValue valueWithRect: expandedFrame], OBJC_ASSOCIATION_RETAIN);
+
+  [sheet center];
+  [sheet makeKeyAndOrderFront: nil];
+}
+
+- (void)toggleTechnicalDetails:(id)sender
+{
+  NSButton *button = sender;
+  NSView *contentView = [button superview];
+
+  NSScrollView *scrollView = nil;
+  for (NSView *subview in contentView.subviews)
+    {
+      if ([subview isKindOfClass: [NSScrollView class]])
+        {
+          scrollView = (NSScrollView *)subview;
+          break;
+        }
+    }
+
+  if (scrollView == nil)
+    return;
+
+  NSPanel *sheet = (NSPanel *)[contentView window];
+  BOOL currentlyHidden = [scrollView isHidden];
+  [scrollView setHidden: !currentlyHidden];
+
+  NSRect newFrame;
+  if (currentlyHidden)
+    {
+      NSValue *expandedValue = objc_getAssociatedObject(sheet, "sheetFrameExpanded");
+      newFrame = [expandedValue rectValue];
+    }
+  else
+    {
+      NSValue *normalValue = objc_getAssociatedObject(sheet, "sheetFrameNormal");
+      newFrame = [normalValue rectValue];
+    }
+
+  [sheet setFrame: newFrame display: YES animate: YES];
+}
+
+- (void)dismissErrorSheet:(id)sender
+{
+  NSView *contentView = [sender superview];
+  NSWindow *window = [contentView window];
+  [window close];
 }
 
 - (void)cancelProgress:(id)sender
@@ -483,7 +676,54 @@ static NSString * const kFormatMKVI = @"mkv";
   [content addSubview: label];
   [label release];
 
-  y -= 40;
+  y -= rowH + gap + 10;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
+  [label setStringValue: @"GPU Acceleration:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [content addSubview: label];
+  [label release];
+
+  NSString *detectedGpuInfo = [self detectGpuForTooltip];
+  NSString *tooltip = detectedGpuInfo ?: @"No GPU detected";
+
+  _gpuRadioNone = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX, y, 80, rowH)];
+  [_gpuRadioNone setButtonType: NSRadioButton];
+  [_gpuRadioNone setTitle: @"None"];
+  [_gpuRadioNone setState: NSOffState];
+  [_gpuRadioNone setTarget: self];
+  [_gpuRadioNone setAction: @selector(gpuRadioChanged:)];
+  [content addSubview: _gpuRadioNone];
+
+  _gpuRadioAuto = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 90, y, 70, rowH)];
+  [_gpuRadioAuto setButtonType: NSRadioButton];
+  [_gpuRadioAuto setTitle: @"Auto"];
+  [_gpuRadioAuto setState: NSOnState];
+  [_gpuRadioAuto setToolTip: tooltip];
+  [_gpuRadioAuto setTarget: self];
+  [_gpuRadioAuto setAction: @selector(gpuRadioChanged:)];
+  [content addSubview: _gpuRadioAuto];
+
+  _gpuRadioVAAPI = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 170, y, 80, rowH)];
+  [_gpuRadioVAAPI setButtonType: NSRadioButton];
+  [_gpuRadioVAAPI setTitle: @"VAAPI"];
+  [_gpuRadioVAAPI setToolTip: @"Intel VAAPI (via iHD driver)"];
+  [_gpuRadioVAAPI setTarget: self];
+  [_gpuRadioVAAPI setAction: @selector(gpuRadioChanged:)];
+  [content addSubview: _gpuRadioVAAPI];
+
+  _gpuRadioNVENC = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 260, y, 90, rowH)];
+  [_gpuRadioNVENC setButtonType: NSRadioButton];
+  [_gpuRadioNVENC setTitle: @"NVENC"];
+  [_gpuRadioNVENC setToolTip: @"NVIDIA NVENC"];
+  [_gpuRadioNVENC setTarget: self];
+  [_gpuRadioNVENC setAction: @selector(gpuRadioChanged:)];
+  [content addSubview: _gpuRadioNVENC];
+
+  [self updateGpuRadioStates];
+
+  y -= rowH + 10;
 
   NSButton *exportBtn = [[NSButton alloc] initWithFrame: NSMakeRect(380 - 80, 20, 80, 32)];
   [exportBtn setTitle: @"Export"];
@@ -580,6 +820,46 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   (void)window;
   return YES;
+}
+
+#pragma mark - GPU Detection
+
+- (NSString *)detectGpuForTooltip
+{
+  if ([VEExportTask pathOfExecutable: @"nvidia-smi"] != nil)
+    return @"NVIDIA GPU detected - NVENC available";
+
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *renderDevs = [fm contentsOfDirectoryAtPath: @"/dev/dri" error: nil];
+  for (NSString *entry in renderDevs)
+    {
+      if ([entry hasPrefix: @"renderD"])
+        return @"Intel GPU detected - VAAPI available";
+    }
+  return nil;
+}
+
+- (void)updateGpuRadioStates
+{
+  BOOL vaapiAvailable = [VEExportTask vaapiAvailable];
+  BOOL nvencAvailable = [VEExportTask nvencAvailable];
+
+  [_gpuRadioVAAPI setEnabled: vaapiAvailable];
+  [_gpuRadioNVENC setEnabled: nvencAvailable];
+
+  if (!vaapiAvailable && !nvencAvailable)
+    {
+      [_gpuRadioAuto setTitle: @"Auto (none)"];
+    }
+  else
+    {
+      [_gpuRadioAuto setTitle: @"Auto"];
+    }
+}
+
+- (void)gpuRadioChanged:(id)sender
+{
+  (void)sender;
 }
 
 @end
