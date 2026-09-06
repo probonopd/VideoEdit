@@ -36,6 +36,8 @@
 - (void)toggleSnapping:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
+- (void)zoomToFitAll:(id)sender;
+- (void)zoomToSelection:(id)sender;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
 - (void)cut:(id)sender;

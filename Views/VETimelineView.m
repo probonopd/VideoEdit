@@ -279,6 +279,79 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [_delegate timelineViewDidZoom: self];
 }
 
+- (void)zoomToFitAll
+{
+  NSScrollView *scrollView = nil;
+  NSView *v = self.superview;
+  while (v != nil && scrollView == nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]])
+        scrollView = (NSScrollView *) v;
+      v = v.superview;
+    }
+  if (scrollView == nil)
+    return;
+
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
+  NSArray<VEClip *> *clips = [[self timeline] allClips];
+  double newPPS = [_layout zoomToFitAllWithClips:clips viewportWidth:viewportWidth];
+  if (fabs(_layout.pixelsPerSecond - newPPS) > 1e-9)
+    {
+      _layout.pixelsPerSecond = newPPS;
+      [self reloadData];
+      if (_delegate
+          && [_delegate respondsToSelector: @selector(timelineViewDidZoom:)])
+        [_delegate timelineViewDidZoom: self];
+    }
+}
+
+- (void)zoomToSelection
+{
+  NSArray<NSString *> *selected = self.selectedClipIDs;
+  if ([selected count] == 0)
+    return;
+
+  NSScrollView *scrollView = nil;
+  NSView *v = self.superview;
+  while (v != nil && scrollView == nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]])
+        scrollView = (NSScrollView *) v;
+      v = v.superview;
+    }
+  if (scrollView == nil)
+    return;
+
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
+  double minStart = DBL_MAX;
+  double maxEnd = 0.0;
+
+  for (NSString *clipID in selected)
+    {
+      VEClip *clip = [[self timeline] clipWithID:clipID];
+      if (clip == nil)
+        continue;
+      if (clip.timelineStart < minStart)
+        minStart = clip.timelineStart;
+      if (clip.timelineEnd > maxEnd)
+        maxEnd = clip.timelineEnd;
+    }
+
+  if (maxEnd <= minStart)
+    return;
+
+  double duration = maxEnd - minStart;
+  double newPPS = [_layout zoomToRange:duration viewportWidth:viewportWidth];
+  if (fabs(_layout.pixelsPerSecond - newPPS) > 1e-9)
+    {
+      _layout.pixelsPerSecond = newPPS;
+      [self reloadData];
+      if (_delegate
+          && [_delegate respondsToSelector: @selector(timelineViewDidZoom:)])
+        [_delegate timelineViewDidZoom: self];
+    }
+}
+
 - (void)gotoNextEditPoint
 {
   VETimeline *tl = [self timeline];

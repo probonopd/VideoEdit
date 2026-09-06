@@ -167,6 +167,37 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Consumer args: vcodec=h264_vaapi/h264_nvenc, low_power=1 for VAAPI, preset=p4 for NVENC
 - [x] ExportPanel GPU acceleration UI: None/Auto/VAAPI/NVENC radio buttons with GPU detection tooltip
 
+### Phase 16 - Recent Projects [done]
+- [x] VERecentProjectsController singleton managing last 10 project URLs in NSUserDefaults
+- [x] "Open Recent" submenu in File menu showing filename and path for each entry
+- [x] Clear Recent Items menu item at bottom of submenu
+- [x] Projects added to recent list on open (readFromURL:) and save (writeToURL:)
+
+### Phase 17 - Undo/Redo Menu Descriptions [done]
+- [x] VECommandStack: added undoActionName and redoActionName properties
+- [x] Each command's name property returns description (e.g., "Delete Clip", "Move Clip")
+- [x] undoActionName returns "Undo <CommandName>" or "Undo" if stack empty
+- [x] redoActionName returns "Redo <CommandName>" or "Redo" if stack empty
+- [x] AppDelegate stores references to undo/redo menu items
+- [x] Listens for VECommandStackDidChangeNotification to update menu titles
+- [x] Menu items show contextual descriptions (e.g., "Undo Delete Clip")
+
+### Phase 18 - Timeline Zoom [done]
+- [x] VETimelineLayout: added zoomToFitAllWithClips:viewportWidth: and zoomToRange:viewportWidth: methods
+- [x] VETimelineView: added zoomToFitAll method - calculates zoom so all clips are visible
+- [x] VETimelineView: added zoomToSelection method - calculates zoom so selected clips fill the view
+- [x] Cmd+0 calls zoomToFitAll (via timelineViewDidRequestZoomToFit: delegate callback)
+- [x] MainWindowController: connected View menu "Zoom to Fit All" and "Zoom to Selection"
+- [x] "Zoom to Selection" menu item validates to only enable when clips are selected
+
+### Phase 19 - Project Templates [done]
+- [x] VEProjectTemplate model: name, description, thumbnail path, default settings (resolution, fps), default track structure
+- [x] Four built-in templates: "Blank Project" (1920x1080), "Social Media (9:16)" (1080x1920), "YouTube Intro" (15s), "Presentation (16:9)" (1920x1080 with graphics track)
+- [x] Template files in Resources/Templates/ as property lists
+- [x] NewProjectDialogController: sheet dialog showing template previews with name, description, and resolution
+- [x] VideoDocument: added initWithTemplate: initializer
+- [x] AppDelegate: New Project now shows template selection dialog before creating project
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

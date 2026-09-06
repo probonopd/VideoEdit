@@ -78,6 +78,8 @@
 - (void)zoomIn;
 - (void)zoomOut;
 - (void)zoomToFit;
+- (void)zoomToFitAll;
+- (void)zoomToSelection;
 
 - (void)selectAllClips;
 - (void)deselectAll;

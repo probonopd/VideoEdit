@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>templateID</key>
+    <string>blank</string>
+    <key>name</key>
+    <string>Blank Project</string>
+    <key>description</key>
+    <string>Empty timeline with default tracks</string>
+    <key>thumbnail</key>
+    <string>template_blank</string>
+    <key>fps</key>
+    <real>30</real>
+    <key>width</key>
+    <integer>1920</integer>
+    <key>height</key>
+    <integer>1080</integer>
+    <key>defaultImageDuration</key>
+    <real>5</real>
+    <key>tracks</key>
+    <array>
+        <dict>
+            <key>name</key>
+            <string>V1</string>
+            <key>kind</key>
+            <integer>1</integer>
+            <key>type</key>
+            <string>video</string>
+        </dict>
+        <dict>
+            <key>name</key>
+            <string>A1</string>
+            <key>kind</key>
+            <integer>2</integer>
+            <key>type</key>
+            <string>audio</string>
+        </dict>
+    </array>
+</dict>
+</plist>

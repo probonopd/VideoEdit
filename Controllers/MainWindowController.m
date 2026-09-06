@@ -300,10 +300,25 @@
 
 - (void)timelineViewDidChangeSelection:(id)view
 {
+  (void)view;
 }
 
 - (void)timelineViewDidChangePlayhead:(id)view
 {
+  (void)view;
+}
+
+#pragma mark - NSMenuItemValidation
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  SEL action = item.action;
+  if (action == @selector(zoomToSelection:))
+    {
+      return _timelineView != nil
+             && [_timelineView.selectedClipIDs count] > 0;
+    }
+  return YES;
 }
 
 #pragma mark - Toolbar Actions
@@ -381,6 +396,18 @@
       _timelineLayout.pixelsPerSecond = current / 1.25;
       [_timelineView reloadData];
     }
+}
+
+- (void)zoomToFitAll:(id)sender
+{
+  (void)sender;
+  [_timelineView zoomToFitAll];
+}
+
+- (void)zoomToSelection:(id)sender
+{
+  (void)sender;
+  [_timelineView zoomToSelection];
 }
 
 - (void)toggleSnapping:(id)sender
@@ -589,7 +616,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 - (void)timelineViewDidRequestZoomToFit:(id)view
 {
   (void)view;
-  [_timelineView zoomToFit];
+  [_timelineView zoomToFitAll];
 }
 
 @end

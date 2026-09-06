@@ -128,6 +128,13 @@
   [viewMenu addItemWithTitle: @"Enter Full Screen"
                       action: @selector(toggleFullScreen:)
                keyEquivalent: @"f"];
+  [viewMenu addItem: [NSMenuItem separatorItem]];
+  [viewMenu addItemWithTitle: @"Zoom to Fit All"
+                      action: @selector(zoomToFitAll:)
+               keyEquivalent: @"0"];
+  [viewMenu addItemWithTitle: @"Zoom to Selection"
+                      action: @selector(zoomToSelection:)
+               keyEquivalent: @""];
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
   [windowItem setTitle: @"Window"];

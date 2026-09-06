@@ -15,6 +15,8 @@ static const CGFloat kTrackGap = 3.0;
 static const CGFloat kTrimHandleWidth = 6.0;
 static const CGFloat kSnapScreenTolerance = 7.0;
 static const double kContentMarginSeconds = 30.0;
+static const double kMinPixelsPerSecond = 4.0;
+static const double kMaxPixelsPerSecond = 600.0;
 
 /* Standard tick steps in seconds; the ruler picks the smallest one whose
  * pixel distance stays above the label threshold. */
@@ -189,6 +191,39 @@ static const NSInteger kTickStepCount =
         return kTickSteps[i];
     }
   return kTickSteps[kTickStepCount - 1];
+}
+
+- (double)zoomToFitAllWithClips:(NSArray<VEClip *> *)clips
+                   viewportWidth:(CGFloat)viewportWidth
+{
+  if ([clips count] == 0 || viewportWidth <= 0.0)
+    return _pixelsPerSecond;
+
+  double minStart = DBL_MAX;
+  double maxEnd = 0.0;
+  for (VEClip *clip in clips)
+    {
+      if (clip.timelineStart < minStart)
+        minStart = clip.timelineStart;
+      if (clip.timelineEnd > maxEnd)
+        maxEnd = clip.timelineEnd;
+    }
+
+  if (maxEnd <= minStart)
+    return _pixelsPerSecond;
+
+  double duration = maxEnd - minStart;
+  return [self zoomToRange:duration viewportWidth:viewportWidth];
+}
+
+- (double)zoomToRange:(double)duration
+         viewportWidth:(CGFloat)viewportWidth
+{
+  if (duration <= 0.0 || viewportWidth <= 0.0)
+    return _pixelsPerSecond;
+
+  double desired = viewportWidth / duration;
+  return MAX(kMinPixelsPerSecond, MIN(kMaxPixelsPerSecond, desired));
 }
 
 @end

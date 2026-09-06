@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>templateID</key>
+    <string>youtube-intro</string>
+    <key>name</key>
+    <string>YouTube Intro</string>
+    <key>description</key>
+    <string>15-second timeline with title placeholder clip</string>
+    <key>thumbnail</key>
+    <string>template_youtube</string>
+    <key>fps</key>
+    <real>30</real>
+    <key>width</key>
+    <integer>1920</integer>
+    <key>height</key>
+    <integer>1080</integer>
+    <key>defaultImageDuration</key>
+    <real>15</real>
+    <key>tracks</key>
+    <array>
+        <dict>
+            <key>name</key>
+            <string>V1</string>
+            <key>kind</key>
+            <integer>1</integer>
+            <key>type</key>
+            <string>video</string>
+        </dict>
+        <dict>
+            <key>name</key>
+            <string>V2</string>
+            <key>kind</key>
+            <integer>0</integer>
+            <key>type</key>
+            <string>video</string>
+        </dict>
+        <dict>
+            <key>name</key>
+            <string>A1</string>
+            <key>kind</key>
+            <integer>2</integer>
+            <key>type</key>
+            <string>audio</string>
+        </dict>
+    </array>
+</dict>
+</plist>
