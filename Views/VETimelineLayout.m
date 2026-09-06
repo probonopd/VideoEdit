@@ -14,9 +14,11 @@ static const CGFloat kRowHeight = 46.0;
 static const CGFloat kTrackGap = 3.0;
 static const CGFloat kTrimHandleWidth = 6.0;
 static const CGFloat kSnapScreenTolerance = 7.0;
-static const double kContentMarginSeconds = 30.0;
-static const double kMinPixelsPerSecond = 10.0;
-static const double kMaxPixelsPerSecond = 1000.0;
+static const CGFloat kContentMarginSeconds = 30.0;
+static const CGFloat kMinPixelsPerSecond = 10.0;
+static const CGFloat kMaxPixelsPerSecond = 1000.0;
+static const CGFloat kMinTrackHeight = 30.0;
+static const CGFloat kMaxTrackHeight = 300.0;
 
 /* Standard tick steps in seconds; the ruler picks the smallest one whose
  * pixel distance stays above the label threshold. */
@@ -36,6 +38,8 @@ static const NSInteger kTickStepCount =
     {
       _pixelsPerSecond = 60.0;
       _gridInterval = 0.0;
+      _minTrackHeight = kMinTrackHeight;
+      _maxTrackHeight = kMaxTrackHeight;
     }
   return self;
 }
@@ -85,7 +89,33 @@ static const NSInteger kTickStepCount =
 
 - (CGFloat)rowHeightForKind:(VETrackKind)kind
 {
+  if (_timeline != nil)
+    {
+      VETrack *track = [_timeline trackForKind: kind];
+      if (track != nil)
+        return track.effectiveHeight;
+    }
   return kind == VETrackKindMain ? kMainRowHeight : kRowHeight;
+}
+
+- (CGFloat)dividerYForTrackKind:(VETrackKind)kind
+{
+  CGFloat y = [self yForTrackKind:kind];
+  return y + [self rowHeightForKind:kind] + kTrackGap * 0.5;
+}
+
+- (VETrackKind)trackKindForDividerAtY:(CGFloat)y
+{
+  CGFloat halfGap = kTrackGap * 0.5;
+  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+    {
+      VETrackKind k = (VETrackKind) boxed.integerValue;
+      CGFloat divTop = [self dividerYForTrackKind:k] - halfGap;
+      CGFloat divBottom = divTop + kTrackGap;
+      if (y >= divTop && y <= divBottom)
+        return k;
+    }
+  return VETrackKindMain;
 }
 
 - (CGFloat)yForTrackKind:(VETrackKind)kind

@@ -24,7 +24,8 @@ typedef NS_ENUM(NSInteger, VEDragMode)
   VEDragModeMove = 2,
   VEDragModeTrim = 3,
   VEDragModeRubberBand = 4,
-  VEDragModePlayhead = 5
+  VEDragModePlayhead = 5,
+  VEDragModeTrackResize = 6
 };
 
 static const double kDragThresholdPixels = 3.0;
@@ -33,6 +34,7 @@ static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
 static const CGFloat kTrackHeaderWidth = 60.0;
 static const CGFloat kMuteSoloButtonSize = 18.0;
+static const CGFloat kTrackGap = 3.0;
 
 /* Track and clip palette; muted rows, saturated clips, white selection
  * outlines so selected state survives every fill color. */
@@ -123,6 +125,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   NSString *_contextClipID;
 
+  VETrackKind _resizeTrackKind;
+  CGFloat _resizeStartY;
+  CGFloat _resizeOriginalHeight;
+  CGFloat _resizeCurrentHeight;
+
   NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
 }
 
@@ -185,6 +192,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)setProject:(VEProject *)project
 {
   _project = project;
+  _layout.timeline = project.timeline;
   [_thumbnailCache removeAllObjects];
   [self reloadData];
 }
@@ -600,6 +608,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return VETrimEdgeRight;
 }
 
+- (VETrackKind)trackKindForDividerAtPoint:(NSPoint)p
+{
+  if (p.x > kTrackHeaderWidth)
+    return VETrackKindMain;
+  return [_layout trackKindForDividerAtY:p.y];
+}
+
 #pragma mark - Snapping
 
 - (NSArray<NSNumber *> *)snapCandidatesExcludingClipIDs:
@@ -718,6 +733,30 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _dragMode = VEDragModeNone;
   [self invalidateCursorRectsForActiveCursor];
 
+  if (p.x <= kTrackHeaderWidth && p.y >= 0 && p.y <= [_layout trackAreaHeight])
+    {
+      VETrackKind dividerKind = [self trackKindForDividerAtPoint: p];
+      if (dividerKind != VETrackKindMain)
+        {
+          VETimeline *tl = [self timeline];
+          if (tl != nil)
+            {
+              VETrack *track = [tl trackForKind: dividerKind];
+              if (track != nil)
+                {
+                  _dragMode = VEDragModeTrackResize;
+                  _resizeTrackKind = dividerKind;
+                  _resizeStartY = p.y;
+                  _resizeOriginalHeight = track.effectiveHeight;
+                  _resizeCurrentHeight = _resizeOriginalHeight;
+                  [[NSCursor resizeUpDownCursor] set];
+                  [self setNeedsDisplay: YES];
+                  return;
+                }
+            }
+        }
+    }
+
   VETrackKind kind = VETrackKindMain;
   VEClip *clip = [self clipAtPoint: p outTrackKind: &kind];
   BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
@@ -824,6 +863,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         }
         break;
 
+      case VEDragModeTrackResize:
+        {
+          CGFloat delta = _dragStartPoint.y - p.y;
+          CGFloat newHeight = _resizeOriginalHeight + delta;
+          newHeight = MAX(_layout.minTrackHeight, MIN(_layout.maxTrackHeight, newHeight));
+          _resizeCurrentHeight = newHeight;
+          [[NSCursor resizeUpDownCursor] set];
+          [self setNeedsDisplay: YES];
+        }
+        break;
+
       case VEDragModeNone:
         break;
     }
@@ -842,6 +892,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         break;
       case VEDragModeRubberBand:
         [self finishRubberBand];
+        break;
+      case VEDragModeTrackResize:
+        [self finishTrackResize];
         break;
       case VEDragModePlayhead:
       case VEDragModeMayMove:
@@ -862,6 +915,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self setNeedsDisplay: YES];
 }
 
+- (void)finishTrackResize
+{
+  if (_resizeCurrentHeight != _resizeOriginalHeight)
+    {
+      if (_delegate
+          && [_delegate respondsToSelector:
+                @selector(timelineView:requestResizeTrackOfKind:toHeight:)])
+        [_delegate timelineView: self
+            requestResizeTrackOfKind: _resizeTrackKind
+                           toHeight: _resizeCurrentHeight];
+    }
+}
+
 - (void)resetDragState
 {
   _dragMode = VEDragModeNone;
@@ -877,6 +943,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   [super resetCursorRects];
   [self addCursorRect: self.bounds cursor: [NSCursor arrowCursor]];
+
+  if ([self timeline] == nil)
+    return;
+
+  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+    {
+      VETrackKind kind = (VETrackKind) boxed.integerValue;
+      CGFloat divY = [_layout dividerYForTrackKind: kind];
+      NSRect dividerRect = NSMakeRect(0, divY - 2, kTrackHeaderWidth, kTrackGap + 4);
+      [self addCursorRect: dividerRect cursor: [NSCursor resizeUpDownCursor]];
+    }
 }
 
 - (void)invalidateCursorRectsForActiveCursor
@@ -1600,6 +1677,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_gridInterval > 0.0)
     [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
+  [self drawTrackDividers];
   [self drawDragOverlays];
   if (_dropActive)
     [self drawDropIndicator];
@@ -1621,6 +1699,31 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       NSRectFill(row);
     }
   (void) height;
+}
+
+- (void)drawTrackDividers
+{
+  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+    {
+      VETrackKind kind = (VETrackKind) boxed.integerValue;
+      CGFloat divY = [_layout dividerYForTrackKind: kind];
+      CGFloat rowH = [_layout rowHeightForKind: kind];
+
+      BOOL isResizing = (_dragMode == VEDragModeTrackResize && _resizeTrackKind == kind);
+      if (isResizing)
+        {
+          [[NSColor colorWithCalibratedRed: 0.3 green: 0.5 blue: 0.9 alpha: 0.4] setFill];
+          NSRectFill(NSMakeRect(0, divY - 2, self.bounds.size.width, kTrackGap + 4));
+        }
+
+      [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.15] setStroke];
+      NSBezierPath *path = [NSBezierPath bezierPath];
+      [path moveToPoint: NSMakePoint(kTrackHeaderWidth, divY)];
+      [path lineToPoint: NSMakePoint(self.bounds.size.width, divY)];
+      [path setLineWidth: 1.0];
+      [path stroke];
+      (void) rowH;
+    }
 }
 
 - (void)drawGridLines

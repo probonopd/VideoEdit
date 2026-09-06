@@ -16,6 +16,14 @@
 @synthesize trackIndex = _trackIndex;
 @synthesize muted = _muted;
 @synthesize soloed = _soloed;
+@synthesize height = _height;
+
+- (CGFloat)effectiveHeight
+{
+  if (_height > 0.0)
+    return _height;
+  return self.isOverlayTrack ? 46.0 : (_kind == VETrackKindMain ? 60.0 : 46.0);
+}
 
 - (BOOL)isOverlayTrack
 {
@@ -33,6 +41,7 @@
       _trackIndex = -1;
       _muted = NO;
       _soloed = NO;
+      _height = 0.0;
     }
   return self;
 }
@@ -51,6 +60,8 @@
         t.muted = [dict[@"muted"] boolValue];
       if (dict[@"soloed"] != nil)
         t.soloed = [dict[@"soloed"] boolValue];
+      if (dict[@"height"] != nil)
+        t.height = [dict[@"height"] doubleValue];
       NSArray *clips = dict[@"clips"];
       for (NSDictionary *cd in clips)
         [t addClip: [VEClip clipWithSerializedRepresentation: cd]];
@@ -124,6 +135,7 @@
             @"trackIndex": @(_trackIndex),
             @"muted": @(_muted),
             @"soloed": @(_soloed),
+            @"height": @(_height),
             @"clips": out };
 }
 
@@ -135,6 +147,7 @@
   copy->_trackIndex = _trackIndex;
   copy->_muted = _muted;
   copy->_soloed = _soloed;
+  copy->_height = _height;
   for (VEClip *c in _clips)
     [copy->_clips addObject: [c copyWithZone: zone]];
   return copy;

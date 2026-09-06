@@ -31,12 +31,17 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 @property (nonatomic, assign) VETrackMediaType mediaType;
 @property (nonatomic, assign) BOOL muted;
 @property (nonatomic, assign) BOOL soloed;
+@property (nonatomic, assign) CGFloat height;
 
 /* Zero-based index within the timeline's track list; set by VETimeline. */
 @property (nonatomic, assign) NSInteger trackIndex;
 
 /* Convenience: YES for VETrackKindOverlay. */
 @property (nonatomic, readonly) BOOL isOverlayTrack;
+
+/* Returns user-set height or default based on track kind (main: 60, others: 46).
+ * A height of 0 means use the default. */
+@property (nonatomic, readonly) CGFloat effectiveHeight;
 
 /* Sorted ascending by timelineStart. */
 @property (nonatomic, readonly, copy) NSArray<VEClip *> *clips;

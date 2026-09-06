@@ -10,6 +10,7 @@
 #import "VEEditingCommands.h"
 
 @class VEClip;
+@class VETimeline;
 
 /* Pure time<->pixel geometry for the timeline (SPEC 34). No state, no
  * drawing: views and hit-testing both ask one layout instance so the ruler
@@ -20,6 +21,10 @@
 @property (nonatomic, assign) double pixelsPerSecond;
 @property (nonatomic, assign) double zoomLevel;
 @property (nonatomic, assign) double gridInterval;
+@property (nonatomic, assign) CGFloat minTrackHeight;
+@property (nonatomic, assign) CGFloat maxTrackHeight;
+
+@property (nonatomic, assign) VETimeline *timeline;
 
 @property (nonatomic, readonly) CGFloat rulerHeight;
 @property (nonatomic, readonly) CGFloat mainRowHeight;
@@ -32,6 +37,13 @@
 + (NSArray<NSNumber *> *)trackKindsTopToBottom;
 
 - (CGFloat)rowHeightForKind:(VETrackKind)kind;
+
+/* Returns the track kind below the divider at y, or VETrackKindMain if none.
+ * A divider is the 4-pixel zone between tracks. */
+- (VETrackKind)trackKindForDividerAtY:(CGFloat)y;
+
+/* Y position of the divider below a track (top of the gap below the track row). */
+- (CGFloat)dividerYForTrackKind:(VETrackKind)kind;
 
 /* Flipped coordinates (y from the top of the track area, which starts at
  * y = 0; the ruler lives above and is not part of this space). */

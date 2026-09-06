@@ -50,6 +50,9 @@
 - (void)timelineView:(id)view
     requestTransitionEditorForClipWithID:(NSString *)clipID;
 - (void)timelineViewDidChangeTrackStates:(id)view;
+- (void)timelineView:(id)view
+    requestResizeTrackOfKind:(VETrackKind)kind
+                    toHeight:(CGFloat)height;
 @end
 
 /* Single custom timeline surface (PLAN decision 9): one view draws all
