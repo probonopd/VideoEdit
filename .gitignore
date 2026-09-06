@@ -8,3 +8,4 @@ obj/
 *.swp
 stamp.make
 *.log
+*.d

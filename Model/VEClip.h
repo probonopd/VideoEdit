@@ -8,6 +8,8 @@
 #import "VEEffect.h"
 #import "VEKeyframes.h"
 #import "VETransitionModel.h"
+#import "VEAutoMotionPreset.h"
+@class VEDuckingEffect;
 
 /* Keys inside the titlePayload dictionary (SPEC 15). Colors are hex
  * strings so the model layer never needs AppKit color types. */
@@ -45,17 +47,33 @@ extern NSString * const VETitleFadeOutSecondsKey;
 @property (nonatomic, assign) double fadeInSeconds;
 @property (nonatomic, assign) double fadeOutSeconds;
 
+/* Automatic motion preset for still image clips (SPEC 22). Only meaningful
+ * when the clip has no source media (title clip) or references an image
+ * asset. Defaults to VEAutoMotionPresetNone. */
+@property (nonatomic, assign) VEAutoMotionPreset autoMotionPreset;
+
 @property (nonatomic, readonly, strong) NSMutableArray<VEEffect *> *effects;
 @property (nonatomic, strong) VETransitionModel *transitionIn;
 @property (nonatomic, strong) VETransitionModel *transitionOut;
 
-/* Keyframe tracks; empty means "use the constant property". */
+/* Audio ducking configuration (SPEC 20). When enabled on a clip,
+ * background audio clips will have their volume reduced during the
+ * clip's active timeline range. Nil means no ducking configured. */
+@property (nonatomic, strong) VEDuckingEffect *duckingEffect;
+
+/* Keyframe tracks; empty means "use the constant property".
+ * These are the canonical keyframe stores used by the engine. */
 @property (nonatomic, readonly, strong) VEKeyframes *volumeKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *opacityKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *positionXKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *positionYKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *scaleKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *rotationKeyframes;
+
+/* UI-facing keyframe animations keyed by property name ("volume", "opacity",
+ * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation
+ * wraps the corresponding keyframe track and adds keyframe-mode state (SPEC 24). */
+@property (nonatomic, readonly, strong) NSDictionary<NSString *, id> *keyframeAnimations;
 
 + (instancetype)clipWithAssetID:(NSString *)assetID;
 + (instancetype)titleClipWithText:(NSString *)text

@@ -12,7 +12,10 @@ MODEL_SOURCES = \
 	$(MODEL_DIR)/VEKeyframes.m \
 	$(MODEL_DIR)/VEClip.m \
 	$(MODEL_DIR)/VETimeline.m \
-	$(MODEL_DIR)/VEProject.m
+	$(MODEL_DIR)/VEProject.m \
+	$(MODEL_DIR)/VEDuckingEffect.m \
+	$(MODEL_DIR)/VEAutoMotionPreset.m \
+	$(MODEL_DIR)/VEKeyframeAnimation.m
 
 ADDITIONAL_INCLUDE_DIRS += -I$(MODEL_DIR)
 

@@ -3,7 +3,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Model_Asset t_Model_Clip t_Model_Keyframes \
 	t_Model_EffectsCatalog t_Model_TimelineStoryline t_Model_ProjectPersistence \
-	t_Model_Relink
+	t_Model_Relink t_VEKeyframeAnimation t_VEAutoMotionPreset t_VEDuckingEffect
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework -I../../Model
 
@@ -14,6 +14,9 @@ t_Model_EffectsCatalog_OBJC_FILES = t_Model_EffectsCatalog.m
 t_Model_TimelineStoryline_OBJC_FILES = t_Model_TimelineStoryline.m
 t_Model_ProjectPersistence_OBJC_FILES = t_Model_ProjectPersistence.m
 t_Model_Relink_OBJC_FILES = t_Model_Relink.m $(MODEL_SOURCES)
+t_VEKeyframeAnimation_OBJC_FILES = t_VEKeyframeAnimation.m $(MODEL_SOURCES)
+t_VEAutoMotionPreset_OBJC_FILES = t_VEAutoMotionPreset.m $(MODEL_SOURCES)
+t_VEDuckingEffect_OBJC_FILES = t_VEDuckingEffect.m $(MODEL_SOURCES)
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

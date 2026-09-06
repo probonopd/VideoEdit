@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 #import "VEMediaEngine.h"
+#import "VEAutoMotionPreset.h"
 
 /* MLT-backed implementation of VEMediaEngine (SPEC 26/36).
  *
@@ -39,5 +40,7 @@
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID;
 - (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID;
 - (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID;
+- (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset onClipWithID:(NSString *)clipID;
+- (void)updateDuckingOnClipWithID:(NSString *)clipID;
 
 @end

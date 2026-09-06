@@ -11,11 +11,16 @@
 #import "VEClip.h"
 #import "VEEffect.h"
 #import "VEEffectCatalog.h"
+#import "VEDuckingEffect.h"
+#import "VEDuckingCommand.h"
+#import "VEMediaAsset.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEMLTEngine.h"
 #import "VEMediaEngine.h"
 #import "ViewerController.h"
+#import "VEAutoMotionPreset.h"
+#import "VEKeyframeAnimation.h"
 
 static const CGFloat kInspectorWidth = 260.0;
 static const CGFloat kRowHeight = 22.0;
@@ -34,6 +39,10 @@ static const CGFloat kGroupSpacing = 12.0;
 - (NSTextField *)makeValueFieldRightOf:(NSSlider *)slider atY:(CGFloat)y width:(CGFloat)width;
 - (void)titleTextChanged:(id)sender;
 - (void)transitionChanged:(id)sender;
+- (void)autoMotionChanged:(id)sender;
+- (void)duckingChanged:(id)sender;
+- (BOOL)clipIsImageClip:(VEClip *)clip;
+- (void)keyframeButtonClicked:(id)sender;
 @end
 
 @implementation InspectorController
@@ -183,6 +192,16 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _volumeField];
   [_volumeSlider setDoubleValue: _currentClip.volume];
 
+  _volumeKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_volumeSlider.frame) + 2, y, 20, kRowHeight)];
+  [_volumeKeyframeButton setTitle: @"K"];
+  [_volumeKeyframeButton setButtonType: NSOnOffButton];
+  [_volumeKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
+  [_volumeKeyframeButton setFont: [NSFont systemFontOfSize: 10]];
+  [_volumeKeyframeButton setTarget: self];
+  [_volumeKeyframeButton setAction: @selector(keyframeButtonClicked:)];
+  [_contentView addSubview: _volumeKeyframeButton];
+  [_volumeKeyframeButton release];
+
   y -= kRowHeight + 4;
   _speedSlider = [self makeSliderAtY: y getter: @selector(speed) setter: @selector(setSpeed:)];
   _speedSlider.minValue = 0.1;
@@ -200,6 +219,16 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _opacitySlider];
   [_contentView addSubview: _opacityField];
   [_opacitySlider setDoubleValue: _currentClip.opacity];
+
+  _opacityKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_opacitySlider.frame) + 2, y, 20, kRowHeight)];
+  [_opacityKeyframeButton setTitle: @"K"];
+  [_opacityKeyframeButton setButtonType: NSOnOffButton];
+  [_opacityKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
+  [_opacityKeyframeButton setFont: [NSFont systemFontOfSize: 10]];
+  [_opacityKeyframeButton setTarget: self];
+  [_opacityKeyframeButton setAction: @selector(keyframeButtonClicked:)];
+  [_contentView addSubview: _opacityKeyframeButton];
+  [_opacityKeyframeButton release];
 
   y -= kRowHeight + 4;
   _fadeInSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
@@ -380,6 +409,109 @@ static const CGFloat kGroupSpacing = 12.0;
         [_transitionOutPopup selectItemWithTitle: @"Fade to Black"];
       else if ([tid isEqualToString: VETransitionFadeToWhite])
         [_transitionOutPopup selectItemWithTitle: @"Fade to White"];
+     }
+
+  /* Audio Ducking section (SPEC 20) */
+  y -= kGroupSpacing;
+  y = [self addGroupHeader: @"Audio Ducking" atY: y];
+
+  y -= kRowHeight + 4;
+  _duckingCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+  [_duckingCheckbox setTitle: @"Enable Ducking"];
+  [_duckingCheckbox setButtonType: NSSwitchButton];
+  [_duckingCheckbox setTarget: self];
+  [_duckingCheckbox setAction: @selector(duckingChanged:)];
+  [_contentView addSubview: _duckingCheckbox];
+
+  VEDuckingEffect *de = _currentClip.duckingEffect;
+  BOOL duckingEnabled = (de != nil && de.isEnabled);
+  [_duckingCheckbox setState: duckingEnabled ? NSOnState : NSOffState];
+
+  y -= kRowHeight + 4;
+  NSRect amountLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+  NSTextField *amountLabel = [self makeLabeledField: @"Reduction:" frame: amountLabelRect];
+  [_contentView addSubview: amountLabel];
+
+  _duckingAmountSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+  _duckingAmountSlider.minValue = 0.0;
+  _duckingAmountSlider.maxValue = 1.0;
+  _duckingAmountSlider.continuous = YES;
+  _duckingAmountSlider.target = self;
+  _duckingAmountSlider.action = @selector(duckingChanged:);
+  [_contentView addSubview: _duckingAmountSlider];
+  _duckingAmountField = [self makeValueFieldRightOf: _duckingAmountSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _duckingAmountField];
+  double reduction = duckingEnabled ? de.reduction : 0.5;
+  [_duckingAmountSlider setDoubleValue: reduction];
+  double dbReduction = 20.0 * log10(MAX(0.001, 1.0 - reduction));
+  [_duckingAmountField setStringValue: [NSString stringWithFormat: @"%.1f dB", dbReduction]];
+
+  y -= kRowHeight + 4;
+  NSRect transLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+  NSTextField *transLabel = [self makeLabeledField: @"Transition:" frame: transLabelRect];
+  [_contentView addSubview: transLabel];
+
+  _duckingTransitionSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
+  _duckingTransitionSlider.minValue = 0.1;
+  _duckingTransitionSlider.maxValue = 2.0;
+  _duckingTransitionSlider.continuous = YES;
+  _duckingTransitionSlider.target = self;
+  _duckingTransitionSlider.action = @selector(duckingChanged:);
+  [_contentView addSubview: _duckingTransitionSlider];
+  _duckingTransitionField = [self makeValueFieldRightOf: _duckingTransitionSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _duckingTransitionField];
+  double transDur = duckingEnabled ? de.transitionDuration : 0.3;
+  [_duckingTransitionSlider setDoubleValue: transDur];
+  [_duckingTransitionField setStringValue: [NSString stringWithFormat: @"%.1f s", transDur]];
+
+  /* Image Motion section for still image clips (SPEC 22) */
+  if ([self clipIsImageClip: _currentClip])
+    {
+      y -= kGroupSpacing;
+      y = [self addGroupHeader: @"Image Motion" atY: y];
+
+      y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Motion:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSPopUpButton *motionPopup =
+        [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
+                                 pullsDown: NO];
+      [motionPopup addItemsWithTitles: @[
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone),
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn),
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut),
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft),
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight),
+        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)
+      ]];
+      [motionPopup setTarget: self];
+      [motionPopup setAction: @selector(autoMotionChanged:)];
+      [_contentView addSubview: motionPopup];
+      [motionPopup release];
+
+      switch (_currentClip.autoMotionPreset)
+        {
+          case VEAutoMotionPresetSlowZoomIn:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)];
+            break;
+          case VEAutoMotionPresetSlowZoomOut:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)];
+            break;
+          case VEAutoMotionPresetPanLeft:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)];
+            break;
+          case VEAutoMotionPresetPanRight:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)];
+            break;
+          case VEAutoMotionPresetPanAndZoom:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)];
+            break;
+          default:
+            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone)];
+            break;
+        }
     }
 
   [_contentView setNeedsDisplay: YES];
@@ -445,6 +577,23 @@ static const CGFloat kGroupSpacing = 12.0;
 
 #pragma mark - Actions
 
+- (void)keyframeButtonClicked:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSButton *btn = sender;
+  if (btn == _volumeKeyframeButton)
+    {
+      VEKeyframeAnimation *anim = _currentClip.keyframeAnimations[@"volume"];
+      anim.keyframeModeEnabled = (btn.state == NSOnState);
+    }
+  else if (btn == _opacityKeyframeButton)
+    {
+      VEKeyframeAnimation *anim = _currentClip.keyframeAnimations[@"opacity"];
+      anim.keyframeModeEnabled = (btn.state == NSOnState);
+    }
+}
+
 - (void)sliderChanged:(id)sender
 {
   if (_currentClip == nil)
@@ -454,16 +603,28 @@ static const CGFloat kGroupSpacing = 12.0;
 
   if (sl == _volumeSlider)
     {
-      _currentClip.volume = value;
-      VECommandStack *stack = _document.commandStack;
-      VESetVolumeCommand *cmd =
-        [[VESetVolumeCommand alloc] initWithTimeline: _document.project.timeline
-                                              clipID: _currentClip.uniqueID
-                                               value: value];
-      [stack executeCommand: cmd];
-      [cmd release];
-      [(VEMLTEngine *)_document.engine
-          updateVolume: value onClipWithID: _currentClip.uniqueID];
+      if (_volumeKeyframeButton.state == NSOnState)
+        {
+          double playheadTime = _document.viewerController.position;
+          double clipTime = playheadTime - _currentClip.timelineStart;
+          if (clipTime >= 0 && clipTime <= _currentClip.timelineDuration)
+            {
+              [_currentClip.volumeKeyframes setValue: value atTime: clipTime];
+            }
+        }
+      else
+        {
+          _currentClip.volume = value;
+          VECommandStack *stack = _document.commandStack;
+          VESetVolumeCommand *cmd =
+            [[VESetVolumeCommand alloc] initWithTimeline: _document.project.timeline
+                                                clipID: _currentClip.uniqueID
+                                                  value: value];
+          [stack executeCommand: cmd];
+          [cmd release];
+          [(VEMLTEngine *)_document.engine
+              updateVolume: value onClipWithID: _currentClip.uniqueID];
+        }
     }
   else if (sl == _speedSlider)
     {
@@ -480,16 +641,28 @@ static const CGFloat kGroupSpacing = 12.0;
     }
   else if (sl == _opacitySlider)
     {
-      _currentClip.opacity = value;
-      VECommandStack *stack = _document.commandStack;
-      VESetOpacityCommand *cmd =
-        [[VESetOpacityCommand alloc] initWithTimeline: _document.project.timeline
-                                              clipID: _currentClip.uniqueID
-                                               value: value];
-      [stack executeCommand: cmd];
-      [cmd release];
-      [(VEMLTEngine *)_document.engine
-          updateOpacity: value onClipWithID: _currentClip.uniqueID];
+      if (_opacityKeyframeButton.state == NSOnState)
+        {
+          double playheadTime = _document.viewerController.position;
+          double clipTime = playheadTime - _currentClip.timelineStart;
+          if (clipTime >= 0 && clipTime <= _currentClip.timelineDuration)
+            {
+              [_currentClip.opacityKeyframes setValue: value atTime: clipTime];
+            }
+        }
+      else
+        {
+          _currentClip.opacity = value;
+          VECommandStack *stack = _document.commandStack;
+          VESetOpacityCommand *cmd =
+            [[VESetOpacityCommand alloc] initWithTimeline: _document.project.timeline
+                                                clipID: _currentClip.uniqueID
+                                                  value: value];
+          [stack executeCommand: cmd];
+          [cmd release];
+          [(VEMLTEngine *)_document.engine
+              updateOpacity: value onClipWithID: _currentClip.uniqueID];
+        }
     }
   else if (sl == _fadeInSlider)
     {
@@ -622,6 +795,95 @@ static const CGFloat kGroupSpacing = 12.0;
       [stack executeCommand: cmd];
       [cmd release];
     }
+}
+
+- (void)autoMotionChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSPopUpButton *popup = sender;
+  NSString *title = popup.titleOfSelectedItem;
+  VEAutoMotionPreset preset = VEAutoMotionPresetNone;
+
+  if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)])
+    preset = VEAutoMotionPresetSlowZoomIn;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)])
+    preset = VEAutoMotionPresetSlowZoomOut;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)])
+    preset = VEAutoMotionPresetPanLeft;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)])
+    preset = VEAutoMotionPresetPanRight;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)])
+    preset = VEAutoMotionPresetPanAndZoom;
+
+  _currentClip.autoMotionPreset = preset;
+  [(VEMLTEngine *)_document.engine
+      updateAutoMotionPreset: preset onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)duckingChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+
+  BOOL enabled = (_duckingCheckbox.state == NSOnState);
+  double reduction = [_duckingAmountSlider doubleValue];
+  double transitionDuration = [_duckingTransitionSlider doubleValue];
+
+  if (sender == _duckingCheckbox && !enabled)
+    {
+      if (_currentClip.duckingEffect != nil)
+        _currentClip.duckingEffect.enabled = NO;
+    }
+  else if (sender == _duckingCheckbox && enabled)
+    {
+      if (_currentClip.duckingEffect == nil)
+        _currentClip.duckingEffect = [VEDuckingEffect duckingEffect];
+      _currentClip.duckingEffect.enabled = YES;
+      _currentClip.duckingEffect.reduction = reduction;
+      _currentClip.duckingEffect.transitionDuration = transitionDuration;
+    }
+  else if (sender == _duckingAmountSlider || sender == _duckingTransitionSlider)
+    {
+      if (_currentClip.duckingEffect == nil)
+        {
+          _currentClip.duckingEffect = [VEDuckingEffect duckingEffect];
+          _currentClip.duckingEffect.enabled = YES;
+        }
+      _currentClip.duckingEffect.reduction = reduction;
+      _currentClip.duckingEffect.transitionDuration = transitionDuration;
+      enabled = YES;
+    }
+
+  double dbReduction = 20.0 * log10(MAX(0.001, 1.0 - reduction));
+  [_duckingAmountField setStringValue: [NSString stringWithFormat: @"%.1f dB", dbReduction]];
+  [_duckingTransitionField setStringValue: [NSString stringWithFormat: @"%.1f s", transitionDuration]];
+
+  VECommandStack *stack = _document.commandStack;
+  VEDuckingCommand *cmd =
+    [[VEDuckingCommand alloc] initWithTimeline: _document.project.timeline
+                                        clipID: _currentClip.uniqueID
+                                   duckEnabled: enabled
+                                      reduction: reduction
+                            transitionDuration: transitionDuration];
+  [stack executeCommand: cmd];
+  [cmd release];
+  [(VEMLTEngine *)_document.engine
+      updateDuckingOnClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (BOOL)clipIsImageClip:(VEClip *)clip
+{
+  if (clip == nil)
+    return NO;
+  if (clip.isTitleClip)
+    return YES;
+  if (_document == nil || _document.project == nil)
+    return NO;
+  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+  return asset != nil && asset.mediaType == VEMediaTypeImage;
 }
 
 @end

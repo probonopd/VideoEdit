@@ -31,6 +31,9 @@
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;
+- (void)timelineViewDidRequestUndo:(id)view;
+- (void)timelineViewDidRequestRedo:(id)view;
+- (void)timelineViewDidRequestZoomToFit:(id)view;
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
               toTrackKind:(VETrackKind)kind
@@ -74,6 +77,7 @@
 - (void)reloadData;
 - (void)zoomIn;
 - (void)zoomOut;
+- (void)zoomToFit;
 
 - (void)selectAllClips;
 - (void)deselectAll;

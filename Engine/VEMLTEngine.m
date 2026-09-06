@@ -6,11 +6,13 @@
 
 #import "VEMLTEngine.h"
 
+#import "VEDuckingEffect.h"
 #import "VEClip.h"
 #import "VEMediaAsset.h"
 #import "VEMLTRuntime.h"
 #import "VEProject.h"
 #import "VETrack.h"
+#import "VEAutoMotionPreset.h"
 
 #include <framework/mlt.h>
 #include <locale.h>
@@ -133,6 +135,12 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Mapping from clipID to fade-out brightness filter for that clip. */
   NSMutableDictionary<NSString *, NSValue *> *_fadeOutFilterByClipID;
+
+  /* Mapping from clipID to affine filter for auto-motion (SPEC 22). */
+  NSMutableDictionary<NSString *, NSValue *> *_autoMotionFilterByClipID;
+
+  /* Mapping from clipID to ducking volume filter for background clips (SPEC 20). */
+  NSMutableDictionary<NSString *, NSValue *> *_duckingFilterByClipID;
 }
 
 - (instancetype)init
@@ -152,6 +160,8 @@ static NSColor *VEColorFromHex(NSString *hex)
       _opacityFilterByClipID = [[NSMutableDictionary alloc] init];
       _fadeInFilterByClipID = [[NSMutableDictionary alloc] init];
       _fadeOutFilterByClipID = [[NSMutableDictionary alloc] init];
+      _autoMotionFilterByClipID = [[NSMutableDictionary alloc] init];
+      _duckingFilterByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -221,6 +231,8 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_opacityFilterByClipID removeAllObjects];
   [_fadeInFilterByClipID removeAllObjects];
   [_fadeOutFilterByClipID removeAllObjects];
+  [_autoMotionFilterByClipID removeAllObjects];
+  [_duckingFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -557,6 +569,107 @@ static NSColor *VEColorFromHex(NSString *hex)
 
 #pragma mark - Filters
 
+/* Builds an MLT animation string for the volume of a background clip,
+ * accounting for all foreground clips that have ducking enabled.
+ * Returns nil if no ducking applies to this background clip.
+ * The animation string uses frame numbers relative to the producer's
+ * frame 0 (i.e., relative to the background clip's timelineStart). */
+- (NSString *)duckingVolumeAnimationForBackgroundClip:(VEClip *)bgClip
+                                          inProject:(VEProject *)project
+{
+  double bgStart = bgClip.timelineStart;
+  double bgEnd = bgClip.timelineEnd;
+
+  NSMutableArray<NSNumber *> *boundaryTimes = [NSMutableArray array];
+  NSMutableDictionary<NSNumber *, NSNumber *> *levelAtTime = [NSMutableDictionary dictionary];
+  [boundaryTimes addObject: @(bgStart)];
+  [boundaryTimes addObject: @(bgEnd)];
+  levelAtTime[@(bgStart)] = @(1.0);
+  levelAtTime[@(bgEnd)] = @(1.0);
+
+  for (VETrack *track in project.timeline.tracks)
+    {
+      for (VEClip *fgClip in track.clips)
+        {
+          if (fgClip.duckingEffect == nil || !fgClip.duckingEffect.isEnabled)
+            continue;
+
+          double fgStart = fgClip.timelineStart;
+          double fgEnd = fgClip.timelineEnd;
+
+          double overlapStart = MAX(bgStart, fgStart);
+          double overlapEnd = MIN(bgEnd, fgEnd);
+          if (overlapEnd <= overlapStart)
+            continue;
+
+          double transDur = fgClip.duckingEffect.transitionDuration;
+          double reduction = fgClip.duckingEffect.reduction;
+          double duckedLevel = 1.0 - reduction;
+          if (duckedLevel < 0.01)
+            duckedLevel = 0.01;
+
+          double fadeInStart = overlapStart;
+          double fadeInEnd = MIN(overlapStart + transDur, overlapEnd);
+          double fadeOutStart = MAX(overlapEnd - transDur, overlapStart);
+          double fadeOutEnd = overlapEnd;
+
+          NSArray *existingTimes = [boundaryTimes copy];
+          for (NSNumber *t in existingTimes)
+            {
+              double tv = t.doubleValue;
+              if (tv > fadeInStart && tv < fadeInEnd)
+                {
+                  [boundaryTimes addObject: @(fadeInStart)];
+                  [boundaryTimes addObject: @(fadeInEnd)];
+                }
+              if (tv > fadeOutStart && tv < fadeOutEnd)
+                {
+                  [boundaryTimes addObject: @(fadeOutStart)];
+                  [boundaryTimes addObject: @(fadeOutEnd)];
+                }
+            }
+          [boundaryTimes addObject: @(fadeInStart)];
+          [boundaryTimes addObject: @(fadeInEnd)];
+          [boundaryTimes addObject: @(fadeOutStart)];
+          [boundaryTimes addObject: @(fadeOutEnd)];
+
+          double currentLevel = [levelAtTime[@(fadeInStart)] doubleValue];
+          double newLevel = currentLevel * duckedLevel;
+          levelAtTime[@(fadeInStart)] = @(currentLevel);
+          levelAtTime[@(fadeInEnd)] = @(newLevel);
+          levelAtTime[@(fadeOutStart)] = @(newLevel);
+          levelAtTime[@(fadeOutEnd)] = @(currentLevel);
+        }
+    }
+
+  if ([boundaryTimes count] <= 2)
+    return nil;
+
+  [boundaryTimes sortUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
+    return [a compare: b];
+  }];
+
+  NSMutableString *anim = [NSMutableString string];
+  double prevLevel = 1.0;
+  for (NSUInteger i = 0; i < [boundaryTimes count]; i++)
+    {
+      double t = [boundaryTimes[i] doubleValue];
+      double frame = (t - bgStart) * _fps;
+      if (frame < 0)
+        frame = 0;
+      double level = [levelAtTime[@(t)] doubleValue];
+      if (fabs(level - prevLevel) > 1e-9 || i == 0)
+        {
+          if (anim.length > 0)
+            [anim appendString: @";"];
+          [anim appendFormat: @"%@=%@", VENum(frame), VENum(level)];
+          prevLevel = level;
+        }
+    }
+
+  return anim.length > 0 ? anim : nil;
+}
+
 /* Encodes a VEKeyframes track (seconds relative to clip start) as an MLT
  * animation string like "0=1.0;25=0.5"; constant fallback otherwise.
  * Frames are expressed in producer time, so clip-local key times shift by
@@ -680,6 +793,28 @@ static NSColor *VEColorFromHex(NSString *hex)
                        inFrame: inFrame
                   lengthFrames: lengthFrames
                         fadeIn: YES];
+
+  /* --- audio ducking (SPEC 20): reduce volume on background clips during
+   * foreground clip's active range. The ducking effect lives on the
+   * foreground clip; this block handles the volume reduction on other clips. */
+  if (audioRelevant && clip.duckingEffect == nil)
+    {
+      NSString *duckingAnim =
+        [self duckingVolumeAnimationForBackgroundClip:clip inProject:project];
+      if (duckingAnim != nil)
+        {
+          mlt_filter duckVol = mlt_factory_filter(_profile, "volume", NULL);
+          if (duckVol)
+            {
+              mlt_properties vp = mlt_filter_properties(duckVol);
+              mlt_properties_set(vp, "level", [duckingAnim UTF8String]);
+              mlt_service_attach((mlt_service) producer, duckVol);
+              [_filters addObject: [NSValue valueWithPointer: duckVol]];
+              _duckingFilterByClipID[clip.uniqueID] =
+                [NSValue valueWithPointer: duckVol];
+            }
+        }
+    }
 }
 
 - (void)applyEffect:(VEEffect *)effect
@@ -999,6 +1134,97 @@ static NSColor *VEColorFromHex(NSString *hex)
   return playlist;
 }
 
+/* Generates animated start/end geometries for auto-motion presets (SPEC 22).
+ * outStartGeo and outEndGeo are in the MLT rect format: "x y widthxheight". */
+- (void)autoMotionGeometryForClip:(VEClip *)clip
+                        startFrame:(int)startF
+                          endFrame:(int)endF
+                       outStartGeo:(NSString **)outStartGeo
+                         outEndGeo:(NSString **)outEndGeo
+{
+  (void)startF;
+
+  if (clip.autoMotionPreset == VEAutoMotionPresetNone)
+    return;
+
+  /* Auto-motion parameters: 10% shift, 20% zoom */
+  const double kShiftFraction = 0.1;
+  const double kZoomAmount = 0.2;
+
+  double startScale, endScale;
+  double startDx, endDx;
+  double startDy, endDy;
+
+  switch (clip.autoMotionPreset)
+    {
+      case VEAutoMotionPresetSlowZoomIn:
+        startScale = 1.0;
+        endScale = 1.0 + kZoomAmount;
+        startDx = 0.0;
+        endDx = 0.0;
+        startDy = 0.0;
+        endDy = 0.0;
+        break;
+
+      case VEAutoMotionPresetSlowZoomOut:
+        startScale = 1.0 + kZoomAmount;
+        endScale = 1.0;
+        startDx = 0.0;
+        endDx = 0.0;
+        startDy = 0.0;
+        endDy = 0.0;
+        break;
+
+      case VEAutoMotionPresetPanLeft:
+        startScale = 1.0;
+        endScale = 1.0;
+        startDx = kShiftFraction * _width;
+        endDx = -kShiftFraction * _width;
+        startDy = 0.0;
+        endDy = 0.0;
+        break;
+
+      case VEAutoMotionPresetPanRight:
+        startScale = 1.0;
+        endScale = 1.0;
+        startDx = -kShiftFraction * _width;
+        endDx = kShiftFraction * _width;
+        startDy = 0.0;
+        endDy = 0.0;
+        break;
+
+      case VEAutoMotionPresetPanAndZoom:
+        startScale = 1.0;
+        endScale = 1.0 + kZoomAmount;
+        startDx = kShiftFraction * _width;
+        endDx = -kShiftFraction * _width;
+        startDy = 0.0;
+        endDy = 0.0;
+        break;
+
+      default:
+        return;
+    }
+
+  double startRw = _width * startScale;
+  double startRh = _height * startScale;
+  double startRx = (_width - startRw) / 2.0 + startDx;
+  double startRy = (_height - startRh) / 2.0 + startDy;
+  if (outStartGeo)
+    *outStartGeo = [NSString stringWithFormat: @"%@ %@ %@x%@",
+                     VENum(startRx), VENum(startRy),
+                     VENum(startRw), VENum(startRh)];
+
+  double endRw = _width * endScale;
+  double endRh = _height * endScale;
+  double endRx = (_width - endRw) / 2.0 + endDx;
+  double endRy = (_height - endRh) / 2.0 + endDy;
+  if (outEndGeo)
+    *outEndGeo = [NSString stringWithFormat: @"%@ %@ %@x%@",
+                   VENum(endRx), VENum(endRy),
+                   VENum(endRw), VENum(endRh)];
+}
+
 /* Builds the animated qtblend rect compositing a whole video track onto
  * the background: opacity carries clip opacity, title fades and dissolve
  * fades; motion keyframes become rect geometry. Outside its clips a track
@@ -1017,13 +1243,26 @@ static NSColor *VEColorFromHex(NSString *hex)
       double opacity = VEClamp(clip.opacity * 100.0, 0.0, 100.0);
 
       /* Motion keyframes sampled at clip start (constant per clip); the
-       * inspector UI subset treats them as constants anyway (SPEC 24). */
-      double scale =
-        clip.scaleKeyframes.isEmpty ? 1.0 : [clip.scaleKeyframes valueAtTime: 0];
-      double dx =
-        clip.positionXKeyframes.isEmpty ? 0.0 : [clip.positionXKeyframes valueAtTime: 0];
-      double dy =
-        clip.positionYKeyframes.isEmpty ? 0.0 : [clip.positionYKeyframes valueAtTime: 0];
+       * inspector UI subset treats them as constants anyway (SPEC 24).
+       * Auto-motion presets override this with animated geometry (SPEC 22). */
+      double scale;
+      double dx;
+      double dy;
+
+      if (clip.autoMotionPreset != VEAutoMotionPresetNone)
+        {
+          /* Auto-motion uses its own animated geometry; scale/dx/dy are not used */
+          scale = 1.0;
+          dx = 0.0;
+          dy = 0.0;
+        }
+      else
+        {
+          scale = clip.scaleKeyframes.isEmpty ? 1.0 : [clip.scaleKeyframes valueAtTime: 0];
+          dx = clip.positionXKeyframes.isEmpty ? 0.0 : [clip.positionXKeyframes valueAtTime: 0];
+          dy = clip.positionYKeyframes.isEmpty ? 0.0 : [clip.positionYKeyframes valueAtTime: 0];
+        }
+
       double rotation =
         clip.rotationKeyframes.isEmpty ? 0.0 : [clip.rotationKeyframes valueAtTime: 0];
 
@@ -1054,28 +1293,68 @@ static NSColor *VEColorFromHex(NSString *hex)
       if (startF > 0)
         [rect appendFormat: @"%@=0 0 0x0 0;", VENum((double) startF)];
 
-      int fi = VEFrameForSeconds(
-        VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
-      if (fi > 1)
-        [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
-              VENum((double) startF), geometry, VENum(0.0),
-              VENum((double) (startF + fi)), geometry, VENum(opacity)];
-      else
-        [rect appendFormat: @"%@=%@ %@", VENum((double) startF), geometry,
-              VENum(opacity)];
-
-      int foStart =
-        endF -
-        VEFrameForSeconds(
-          VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
-      if (foStart > startF + fi + 1)
+      /* For auto-motion presets, generate animated geometry */
+      if (clip.autoMotionPreset != VEAutoMotionPresetNone)
         {
-          [rect appendFormat: @";%@=%@ %@", VENum((double) foStart),
-                geometry, VENum(opacity)];
+          NSString *startGeo = nil;
+          NSString *endGeo = nil;
+          [self autoMotionGeometryForClip: clip
+                                startFrame: startF
+                                  endFrame: endF
+                               outStartGeo: &startGeo
+                                 outEndGeo: &endGeo];
+          if (startGeo && endGeo)
+            {
+              /* Fade in from transparent, hold start geometry, animate to end, fade out */
+              int fi = VEFrameForSeconds(
+                VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
+              int foStart = endF - VEFrameForSeconds(
+                VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
+
+              if (fi > 1)
+                [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
+                     VENum((double) startF), startGeo, VENum(0.0),
+                     VENum((double) (startF + fi)), startGeo, VENum(opacity)];
+              else
+                [rect appendFormat: @"%@=%@ %@",
+                     VENum((double) startF), startGeo, VENum(opacity)];
+
+              int holdEnd = foStart > startF + fi + 1 ? foStart : startF + fi + 1;
+              if (holdEnd > startF + fi)
+                [rect appendFormat: @"%@=%@ %@;", VENum((double) holdEnd), startGeo, VENum(opacity)];
+
+              if (holdEnd < endF - 1)
+                [rect appendFormat: @"%@=%@ %@;", VENum((double) (endF - 1)), endGeo, VENum(opacity)];
+
+              [rect appendFormat: @"%@=0 0 0x0 0", VENum((double) endF)];
+            }
         }
-      [rect appendFormat: @";%@=%@ %@", VENum((double) (endF - 1)),
-            geometry, VENum(opacity)];
-      [rect appendFormat: @";%@=0 0 0x0 0", VENum((double) endF)];
+      else
+        {
+          /* Standard clip with constant geometry and fade handling */
+          int fi = VEFrameForSeconds(
+            VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
+          if (fi > 1)
+            [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
+                  VENum((double) startF), geometry, VENum(0.0),
+                  VENum((double) (startF + fi)), geometry, VENum(opacity)];
+          else
+            [rect appendFormat: @"%@=%@ %@", VENum((double) startF), geometry,
+                  VENum(opacity)];
+
+          int foStart =
+            endF -
+            VEFrameForSeconds(
+              VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
+          if (foStart > startF + fi + 1)
+            {
+              [rect appendFormat: @";%@=%@ %@", VENum((double) foStart),
+                    geometry, VENum(opacity)];
+            }
+          [rect appendFormat: @";%@=%@ %@", VENum((double) (endF - 1)),
+                geometry, VENum(opacity)];
+          [rect appendFormat: @";%@=0 0 0x0 0", VENum((double) endF)];
+        }
 
       if (fabs(rotation) > 1e-9)
         {
@@ -1538,6 +1817,116 @@ static NSColor *VEColorFromHex(NSString *hex)
     {
       mlt_filter_set_in_and_out(fadeFilter, 0, 0);
     }
+}
+
+- (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset
+                   onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.autoMotionPreset = preset;
+
+  if (preset == VEAutoMotionPresetNone)
+    {
+      /* Clear motion keyframes when preset is cleared */
+      [clip.positionXKeyframes removeValueAtTime: 0];
+      [clip.positionYKeyframes removeValueAtTime: 0];
+      [clip.scaleKeyframes removeValueAtTime: 0];
+    }
+  else
+    {
+      /* Generate keyframes for the preset */
+      const double kShiftFraction = 0.1;
+      const double kZoomAmount = 0.2;
+      double duration = clip.timelineDuration;
+
+      double startScale, endScale;
+      double startDx, endDx;
+      double startDy, endDy;
+
+      switch (preset)
+        {
+          case VEAutoMotionPresetSlowZoomIn:
+            startScale = 1.0;
+            endScale = 1.0 + kZoomAmount;
+            startDx = 0.0;
+            endDx = 0.0;
+            startDy = 0.0;
+            endDy = 0.0;
+            break;
+
+          case VEAutoMotionPresetSlowZoomOut:
+            startScale = 1.0 + kZoomAmount;
+            endScale = 1.0;
+            startDx = 0.0;
+            endDx = 0.0;
+            startDy = 0.0;
+            endDy = 0.0;
+            break;
+
+          case VEAutoMotionPresetPanLeft:
+            startScale = 1.0;
+            endScale = 1.0;
+            startDx = kShiftFraction * _width;
+            endDx = -kShiftFraction * _width;
+            startDy = 0.0;
+            endDy = 0.0;
+            break;
+
+          case VEAutoMotionPresetPanRight:
+            startScale = 1.0;
+            endScale = 1.0;
+            startDx = -kShiftFraction * _width;
+            endDx = kShiftFraction * _width;
+            startDy = 0.0;
+            endDy = 0.0;
+            break;
+
+          case VEAutoMotionPresetPanAndZoom:
+            startScale = 1.0;
+            endScale = 1.0 + kZoomAmount;
+            startDx = kShiftFraction * _width;
+            endDx = -kShiftFraction * _width;
+            startDy = 0.0;
+            endDy = 0.0;
+            break;
+
+          default:
+            return;
+        }
+
+      /* Set keyframes at start and end of clip duration */
+      [clip.positionXKeyframes setValue: startDx atTime: 0.0];
+      [clip.positionYKeyframes setValue: startDy atTime: 0.0];
+      [clip.scaleKeyframes setValue: startScale atTime: 0.0];
+
+      /* Use timelineDuration - epsilon to set end keyframe, avoiding clamp
+       * at exactly timelineDuration which would blend to first value. */
+      double endTime = duration > 0.01 ? duration - 0.01 : duration;
+      [clip.positionXKeyframes setValue: endDx atTime: endTime];
+      [clip.positionYKeyframes setValue: endDy atTime: endTime];
+      [clip.scaleKeyframes setValue: endScale atTime: endTime];
+    }
+
+  /* Note: caller (InspectorController) triggers re-sync by calling
+   * renderAtPosition: on the viewer controller, which re-builds the
+   * graph via synchronizeWithProject:. */
+}
+
+- (void)updateDuckingOnClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  /* Ducking volume filters are built during graph construction in
+   * -attachFiltersToProducer: via -duckingVolumeAnimationForBackgroundClip:.
+   * When ducking changes, the inspector calls renderAtPosition: which
+   * triggers synchronizeWithProject: to rebuild the graph with updated
+   * ducking animations. No filter update needed here. */
+  (void)clip;
 }
 
 @end

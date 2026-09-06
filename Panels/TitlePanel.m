@@ -8,6 +8,7 @@
 
 #import "VEClip.h"
 #import "VEViewerFrameView.h"
+#import "VEAutoMotionPreset.h"
 
 @interface TitleTemplate : NSObject
 @property (nonatomic, copy) NSString *name;
@@ -46,6 +47,8 @@
 @property (nonatomic, retain) NSColor *selectedTextColor;
 @property (nonatomic, retain) NSColor *selectedBgColor;
 @property (nonatomic, retain) NSArray<TitleTemplate *> *templates;
+@property (nonatomic, retain) NSPopUpButton *motionPopup;
+@property (nonatomic, assign) VEAutoMotionPreset selectedMotionPreset;
 
 @end
 
@@ -213,6 +216,8 @@
 
       [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
       [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
+
+      _selectedMotionPreset = clip.autoMotionPreset;
     }
   else
     {
@@ -225,6 +230,30 @@
       [_backgroundToggle setState: NSOnState];
       [_fadeInSlider setDoubleValue: 0.5];
       [_fadeOutSlider setDoubleValue: 0.5];
+      _selectedMotionPreset = VEAutoMotionPresetNone;
+    }
+
+  /* Update motion popup selection */
+  switch (_selectedMotionPreset)
+    {
+      case VEAutoMotionPresetSlowZoomIn:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)];
+        break;
+      case VEAutoMotionPresetSlowZoomOut:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)];
+        break;
+      case VEAutoMotionPresetPanLeft:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)];
+        break;
+      case VEAutoMotionPresetPanRight:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)];
+        break;
+      case VEAutoMotionPresetPanAndZoom:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)];
+        break;
+      default:
+        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone)];
+        break;
     }
 
   [self updatePreview];
@@ -387,6 +416,30 @@
   [_fadeOutLabel setBordered: NO];
   [content addSubview: _fadeOutLabel];
 
+  /* Image Motion popup for title clips (SPEC 22) */
+  y -= fieldH + 12;
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
+  [label setStringValue: @"Motion:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [content addSubview: label];
+  [label release];
+
+  _motionPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(rightX + 85, y, 140, fieldH)
+                                          pullsDown: NO];
+  [_motionPopup addItemsWithTitles: @[
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone),
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn),
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut),
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft),
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight),
+    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)
+  ]];
+  [_motionPopup setTarget: self];
+  [_motionPopup setAction: @selector(motionChanged:)];
+  [content addSubview: _motionPopup];
+  [_motionPopup release];
+
   /* Preview container */
   y -= 170;
   _previewContainer = [[NSView alloc] initWithFrame: NSMakeRect(rightX, y, rightW, 140)];
@@ -474,6 +527,27 @@
 {
   double value = [(NSSlider *)sender doubleValue];
   [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+  [self updatePreview];
+}
+
+- (void)motionChanged:(id)sender
+{
+  NSPopUpButton *popup = sender;
+  NSString *title = popup.titleOfSelectedItem;
+
+  if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)])
+    _selectedMotionPreset = VEAutoMotionPresetSlowZoomIn;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)])
+    _selectedMotionPreset = VEAutoMotionPresetSlowZoomOut;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)])
+    _selectedMotionPreset = VEAutoMotionPresetPanLeft;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)])
+    _selectedMotionPreset = VEAutoMotionPresetPanRight;
+  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)])
+    _selectedMotionPreset = VEAutoMotionPresetPanAndZoom;
+  else
+    _selectedMotionPreset = VEAutoMotionPresetNone;
+
   [self updatePreview];
 }
 
@@ -578,11 +652,13 @@
   if (_editingClip != nil)
     {
       _editingClip.titlePayload = payload;
+      _editingClip.autoMotionPreset = _selectedMotionPreset;
       return _editingClip;
     }
 
   VEClip *clip = [VEClip titleClipWithText: text durationSeconds: 5.0];
   clip.titlePayload = payload;
+  clip.autoMotionPreset = _selectedMotionPreset;
   return clip;
 }
 

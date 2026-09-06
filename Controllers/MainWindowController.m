@@ -121,6 +121,7 @@
       [_mainWindow setTitle: @"VideoEdit"];
       [self setupToolbar];
       [self buildWindowContent];
+      [_mainWindow setInitialFirstResponder: _timelineView];
     }
   [_mainWindow center];
   [_mainWindow makeKeyAndOrderFront: sender];
@@ -569,6 +570,26 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)sender;
   [_timelineController timelineViewDidRequestSelectAll: nil];
+}
+
+#pragma mark - VETimelineViewDelegate
+
+- (void)timelineViewDidRequestUndo:(id)view
+{
+  (void)view;
+  [self handleUndo: nil];
+}
+
+- (void)timelineViewDidRequestRedo:(id)view
+{
+  (void)view;
+  [self handleRedo: nil];
+}
+
+- (void)timelineViewDidRequestZoomToFit:(id)view
+{
+  (void)view;
+  [_timelineView zoomToFit];
 }
 
 @end

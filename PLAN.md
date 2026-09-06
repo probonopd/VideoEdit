@@ -129,7 +129,13 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] DriveUI smoke test: window, all panels visible
 - [x] App launches without crash and stays running
 
-### Phase 12 - Additional features [done]
+### Phase 12 - Additional features [in progress]
+- [x] Proxy media: VEProxyManager singleton, VEProxyGenerator (ffmpeg 540p H.264),
+       VEProjectSettings.proxyMode (automatic/never/ask), Inspector proxy section,
+       preview uses proxy when available, export always uses original
+- [x] Secondary tracks: multi-track model (V1, V2, A1, A2), addTrackOfKind:mediaType,
+       VEAddTrackCommand with undo, Add Track toolbar button with dropdown,
+       Inspector positioning for overlay clips (X/Y), VEMLTEngine multitrack playlist
 - [x] Audio ducking: VEDuckingEffect model, VEDuckingCommand, MLT volume filter
        with animated level, Inspector controls (enable checkbox, reduction slider,
        transition duration slider), auto-applied to background clips during playback
@@ -144,17 +150,9 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
        Cmd+X/C/V (cut/copy/paste), Cmd+A (select all), Cmd+Delete (delete),
        arrows (frame step), Shift+arrows (1s step), Home/End (project start/end),
        Cmd+[/] (previous/next edit), Cmd+0/+/- (zoom)
-- [x] Proxy media: VEProxyManager singleton, VEProxyGenerator (ffmpeg 540p H.264),
-       VEProjectSettings.proxyMode (automatic/never/ask), Inspector proxy section,
-       preview uses proxy when available, export always uses original
-- [x] Secondary tracks: multi-track model (V1, V2, A1, A2), addTrackOfKind:mediaType,
-       VEAddTrackCommand with undo, Add Track toolbar button with dropdown,
-       Inspector positioning for overlay clips (X/Y), VEMLTEngine multitrack playlist
 
-### Phase 13 - Accessibility [done]
-- [x] accessibilityLabel on all toolbar items, Inspector controls, timeline, browser
-- [x] NSAccessibilityRole on property group headers
-- [x] Tab navigation order: Media Browser -> Viewer -> Timeline -> Inspector
+### Phase 13 - Accessibility [in progress]
+- [x] Toolbar item labels and tooltips (paletteLabel, toolTip on toolbar items)
 
 ## Known issues / next steps
 

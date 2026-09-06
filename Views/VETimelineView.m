@@ -247,6 +247,104 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [_delegate timelineViewDidZoom: self];
 }
 
+- (void)zoomToFit
+{
+  NSScrollView *scrollView = nil;
+  NSView *v = self.superview;
+  while (v != nil && scrollView == nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]])
+        scrollView = (NSScrollView *) v;
+      v = v.superview;
+    }
+  if (scrollView == nil)
+    return;
+
+  double duration = [self displayedDuration];
+  if (duration <= 0.0)
+    return;
+
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
+  CGFloat contentWidth = self.frame.size.width;
+  if (contentWidth <= 0.0)
+    return;
+
+  CGFloat desiredPixelsPerSecond = viewportWidth / duration;
+  _layout.pixelsPerSecond = MAX(kMinPixelsPerSecond,
+                                 MIN(kMaxPixelsPerSecond,
+                                     desiredPixelsPerSecond));
+  [self reloadData];
+  if (_delegate
+      && [_delegate respondsToSelector: @selector(timelineViewDidZoom:)])
+    [_delegate timelineViewDidZoom: self];
+}
+
+- (void)gotoNextEditPoint
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+  double nextTime = 0.0;
+  BOOL found = NO;
+  for (VEClip *clip in [tl allClips])
+    {
+      if (clip.timelineStart > _playheadTime + 1e-6)
+        {
+          if (!found || clip.timelineStart < nextTime)
+            {
+              nextTime = clip.timelineStart;
+              found = YES;
+            }
+        }
+      if (clip.timelineEnd > _playheadTime + 1e-6)
+        {
+          if (!found || clip.timelineEnd < nextTime)
+            {
+              nextTime = clip.timelineEnd;
+              found = YES;
+            }
+        }
+    }
+  if (found)
+    {
+      self.playheadTime = nextTime;
+      [self notifyPlayheadMovedByUser];
+    }
+}
+
+- (void)gotoPreviousEditPoint
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+  double prevTime = 0.0;
+  BOOL found = NO;
+  for (VEClip *clip in [tl allClips])
+    {
+      if (clip.timelineEnd < _playheadTime - 1e-6)
+        {
+          if (!found || clip.timelineEnd > prevTime)
+            {
+              prevTime = clip.timelineEnd;
+              found = YES;
+            }
+        }
+      if (clip.timelineStart < _playheadTime - 1e-6)
+        {
+          if (!found || clip.timelineStart > prevTime)
+            {
+              prevTime = clip.timelineStart;
+              found = YES;
+            }
+        }
+    }
+  if (found)
+    {
+      self.playheadTime = prevTime;
+      [self notifyPlayheadMovedByUser];
+    }
+}
+
 - (void)revealPlayhead
 {
   NSScrollView *scrollView = nil;
@@ -789,80 +887,122 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       return;
     }
   unichar key = [characters characterAtIndex: 0];
-  BOOL shift = (event.modifierFlags & NSShiftKeyMask) != 0;
+  NSUInteger mods = event.modifierFlags;
+  BOOL shift = (mods & NSShiftKeyMask) != 0;
+  BOOL cmd = (mods & NSCommandKeyMask) != 0;
 
   double frame = 1.0 / 30.0;
   if (_project != nil && _project.settings.fps > 0.0)
     frame = 1.0 / _project.settings.fps;
 
-  switch (key)
+  if (cmd)
     {
-      case ' ':
-        [self forwardSelector: @selector(timelineViewDidRequestTogglePlayback:)];
-        return;
-      case 's':
-      case 'S':
-        [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
-        return;
-      case 'd':
-      case 'D':
-        [self forwardSelector: @selector(timelineViewDidRequestDuplicateSelected:)];
-        return;
-      case 'c':
-      case 'C':
-        [self forwardSelector: @selector(timelineViewDidRequestCopySelected:)];
-        return;
-      case 'v':
-      case 'V':
-        [self forwardSelector: @selector(timelineViewDidRequestPaste:)];
-        return;
-      case 'a':
-      case 'A':
-        [self forwardSelector: @selector(timelineViewDidRequestSelectAll:)];
-        return;
-      case 't':
-      case 'T':
-        _snappingEnabled = !_snappingEnabled;
-        [self setNeedsDisplay: YES];
-        if (_delegate
-            && [_delegate respondsToSelector:
-                  @selector(timelineViewDidChangeSnapping:)])
-          [_delegate timelineViewDidChangeSnapping: self];
-        return;
-      case 0x7F:                // backspace
-      case 0xF728:              // forward delete
-        [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
-        return;
-      case 0xF702:              // left arrow
-        self.playheadTime = _playheadTime - (shift ? 1.0 : frame);
-        [self notifyPlayheadMovedByUser];
-        return;
-      case 0xF704:              // right arrow
-        self.playheadTime = _playheadTime + (shift ? 1.0 : frame);
-        [self notifyPlayheadMovedByUser];
-        return;
-      case 0xF729:              // home
-        self.playheadTime = 0.0;
-        [self notifyPlayheadMovedByUser];
-        return;
-      case 0xF72B:              // end
-        self.playheadTime = [self displayedDuration];
-        [self notifyPlayheadMovedByUser];
-        return;
-      case '+':
-      case '=':
-        [self zoomIn];
-        return;
-      case '-':
-        [self zoomOut];
-        return;
-      case '\e':
-        [self cancelOperation: self];
-        return;
-      default:
-        [super keyDown: event];
-        return;
+      switch (key)
+        {
+          case 'z':
+          case 'Z':
+            if (shift)
+              [self forwardSelector: @selector(timelineViewDidRequestRedo:)];
+            else
+              [self forwardSelector: @selector(timelineViewDidRequestUndo:)];
+            return;
+          case 'x':
+          case 'X':
+            [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+            return;
+          case 'c':
+          case 'C':
+            [self forwardSelector: @selector(timelineViewDidRequestCopySelected:)];
+            return;
+          case 'v':
+          case 'V':
+            [self forwardSelector: @selector(timelineViewDidRequestPaste:)];
+            return;
+          case 'a':
+          case 'A':
+            [self forwardSelector: @selector(timelineViewDidRequestSelectAll:)];
+            return;
+          case '0':
+          case ')':
+            [self forwardSelector: @selector(timelineViewDidRequestZoomToFit:)];
+            return;
+          case '+':
+          case '=':
+            [self zoomIn];
+            return;
+          case ']':
+            [self gotoNextEditPoint];
+            return;
+          case '[':
+            [self gotoPreviousEditPoint];
+            return;
+          case '-':
+          case '_':
+            [self zoomOut];
+            return;
+          default:
+            break;
+        }
     }
+  else
+    {
+      switch (key)
+        {
+          case ' ':
+            [self forwardSelector: @selector(timelineViewDidRequestTogglePlayback:)];
+            return;
+          case 's':
+          case 'S':
+            [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
+            return;
+          case 'd':
+          case 'D':
+            [self forwardSelector: @selector(timelineViewDidRequestDuplicateSelected:)];
+            return;
+          case 't':
+          case 'T':
+            _snappingEnabled = !_snappingEnabled;
+            [self setNeedsDisplay: YES];
+            if (_delegate
+                && [_delegate respondsToSelector:
+                      @selector(timelineViewDidChangeSnapping:)])
+              [_delegate timelineViewDidChangeSnapping: self];
+            return;
+          case 0x7F:
+          case 0xF728:
+            [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+            return;
+          case 0xF702:
+            self.playheadTime = _playheadTime - (shift ? 1.0 : frame);
+            [self notifyPlayheadMovedByUser];
+            return;
+          case 0xF704:
+            self.playheadTime = _playheadTime + (shift ? 1.0 : frame);
+            [self notifyPlayheadMovedByUser];
+            return;
+          case 0xF729:
+            self.playheadTime = 0.0;
+            [self notifyPlayheadMovedByUser];
+            return;
+          case 0xF72B:
+            self.playheadTime = [self displayedDuration];
+            [self notifyPlayheadMovedByUser];
+            return;
+          case '+':
+          case '=':
+            [self zoomIn];
+            return;
+          case '-':
+            [self zoomOut];
+            return;
+          case '\e':
+            [self cancelOperation: self];
+            return;
+          default:
+            break;
+        }
+    }
+  [super keyDown: event];
 }
 
 - (void)forwardSelector:(SEL)action

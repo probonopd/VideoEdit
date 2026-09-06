@@ -5,6 +5,8 @@
  */
 
 #import "VEClip.h"
+#import "VEDuckingEffect.h"
+#import "VEKeyframeAnimation.h"
 
 NSString * const VETitleTextKey = @"text";
 NSString * const VETitleFontNameKey = @"fontName";
@@ -24,6 +26,7 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   VEKeyframes *_positionYKeyframes;
   VEKeyframes *_scaleKeyframes;
   VEKeyframes *_rotationKeyframes;
+  NSMutableDictionary<NSString *, VEKeyframeAnimation *> *_keyframeAnimations;
 }
 
 @synthesize volumeKeyframes = _volumeKeyframes;
@@ -42,6 +45,7 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
       _speed = 1.0;
       _volume = 1.0;
       _opacity = 1.0;
+      _autoMotionPreset = VEAutoMotionPresetNone;
       /* defaults chosen so a fresh clip is neutral in every dimension:
        * full speed, full loudness, fully opaque, no transitions */
       _effects = [NSMutableArray new];
@@ -106,6 +110,21 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   return _timelineStart + [self timelineDuration];
 }
 
+- (NSDictionary<NSString *, id> *)keyframeAnimations
+{
+  if (_keyframeAnimations == nil)
+    {
+      _keyframeAnimations = [[NSMutableDictionary alloc] init];
+      _keyframeAnimations[@"volume"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"volume"];
+      _keyframeAnimations[@"opacity"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"opacity"];
+      _keyframeAnimations[@"positionX"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"positionX"];
+      _keyframeAnimations[@"positionY"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"positionY"];
+      _keyframeAnimations[@"scale"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"scale"];
+      _keyframeAnimations[@"rotation"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"rotation"];
+    }
+  return _keyframeAnimations;
+}
+
 - (double)sourceTimeAtTimelineTime:(double)t
 {
   return _sourceIn + (t - _timelineStart) * _speed;
@@ -131,6 +150,8 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   d[@"volume"] = @(_volume);
   d[@"muted"] = @(_muted);
   d[@"opacity"] = @(_opacity);
+  if (_autoMotionPreset != VEAutoMotionPresetNone)
+    d[@"auto-motion-preset"] = @((NSInteger)_autoMotionPreset);
 
   if ([_effects count] > 0)
     {
@@ -143,6 +164,8 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
     d[@"transition-in"] = [_transitionIn serializedRepresentation];
   if (_transitionOut != nil)
     d[@"transition-out"] = [_transitionOut serializedRepresentation];
+  if (_duckingEffect != nil)
+    d[@"ducking-effect"] = [_duckingEffect serializedRepresentation];
 
   NSDictionary<NSString *, VEKeyframes *> *tracks =
     @{ @"volume": _volumeKeyframes,
@@ -192,6 +215,9 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   c->_muted = [dict[@"muted"] boolValue];
   double op = [dict[@"opacity"] doubleValue];
   c->_opacity = op > 0.0 ? op : 1.0;
+  NSInteger preset = [dict[@"auto-motion-preset"] integerValue];
+  if (preset >= VEAutoMotionPresetNone && preset <= VEAutoMotionPresetPanAndZoom)
+    c->_autoMotionPreset = (VEAutoMotionPreset)preset;
 
   for (NSDictionary *ed in dict[@"effects"])
     [c->_effects addObject:
@@ -205,6 +231,11 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   if ([tout isKindOfClass: [NSDictionary class]])
     c->_transitionOut = [[VETransitionModel
                            transitionWithSerializedRepresentation: tout] retain];
+
+  id de = dict[@"ducking-effect"];
+  if ([de isKindOfClass: [NSDictionary class]])
+    c->_duckingEffect = [[VEDuckingEffect
+                          duckingEffectWithSerializedRepresentation: de] retain];
 
   NSDictionary *kfs = dict[@"keyframes"];
   if ([kfs isKindOfClass: [NSDictionary class]])
@@ -247,6 +278,7 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   copy->_volume = _volume;
   copy->_muted = _muted;
   copy->_opacity = _opacity;
+  copy->_autoMotionPreset = _autoMotionPreset;
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
@@ -254,6 +286,8 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
     copy->_transitionIn = [_transitionIn copyWithZone: zone];
   if (_transitionOut != nil)
     copy->_transitionOut = [_transitionOut copyWithZone: zone];
+  if (_duckingEffect != nil)
+    copy->_duckingEffect = [_duckingEffect copyWithZone: zone];
 
   copy->_volumeKeyframes = [_volumeKeyframes copyWithZone: zone];
   copy->_opacityKeyframes = [_opacityKeyframes copyWithZone: zone];
@@ -284,6 +318,7 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   _volume = tmp->_volume;
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;
+  _autoMotionPreset = tmp->_autoMotionPreset;
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];
@@ -292,6 +327,8 @@ NSString * const VETitleFadeOutSecondsKey = @"fadeOutSeconds";
   _transitionIn = [tmp->_transitionIn retain];
   [_transitionOut release];
   _transitionOut = [tmp->_transitionOut retain];
+  [_duckingEffect release];
+  _duckingEffect = [tmp->_duckingEffect retain];
 
   [_volumeKeyframes release];
   _volumeKeyframes = [tmp->_volumeKeyframes retain];
