@@ -16,7 +16,7 @@
 static NSArray<NSString *> *requiredEffectIDs(void)
 {
   return @[ @"brightness", @"contrast", @"saturation",
-            @"blur", @"crop", @"resize", @"opacity" ];
+            @"blur", @"crop", @"resize", @"opacity", @"sharpen" ];
 }
 
 int main(void)
@@ -123,6 +123,70 @@ int main(void)
          "effect id survives serialization");
     PASS(EQ([back.params[@"level"] doubleValue], 1.75),
          "modified param survives serialization");
+  }
+
+  /* --- effects have categories --- */
+  {
+    VEEffectDefinition *def = [VEEffectCatalog definitionForEffectID: @"brightness"];
+    PASS(def.category == VEEffectCategoryColor,
+         "brightness is in Color category");
+    def = [VEEffectCatalog definitionForEffectID: @"blur"];
+    PASS(def.category == VEEffectCategoryBlur,
+         "blur is in Blur category");
+    def = [VEEffectCatalog definitionForEffectID: @"sharpen"];
+    PASS(def.category == VEEffectCategorySharpen,
+         "sharpen is in Sharpen category");
+    def = [VEEffectCatalog definitionForEffectID: @"crop"];
+    PASS(def.category == VEEffectCategoryTransform,
+         "crop is in Transform category");
+    def = [VEEffectCatalog definitionForEffectID: @"nonexistent"];
+    PASS([VEEffectCatalog categoryForEffectID: @"nonexistent"] == VEEffectCategoryOther,
+         "unknown effect returns Other category");
+  }
+
+  /* --- effectsInCategory filters correctly --- */
+  {
+    NSArray *colorEffects = [VEEffectCatalog effectsInCategory: VEEffectCategoryColor];
+    PASS(colorEffects.count >= 3,
+         "Color category has at least 3 effects");
+    NSArray *blurEffects = [VEEffectCatalog effectsInCategory: VEEffectCategoryBlur];
+    PASS(blurEffects.count >= 1,
+         "Blur category has at least 1 effect");
+    NSArray *sharpenEffects = [VEEffectCatalog effectsInCategory: VEEffectCategorySharpen];
+    PASS(sharpenEffects.count >= 1,
+         "Sharpen category has at least 1 effect");
+  }
+
+  /* --- presets exist and create bundled effects --- */
+  {
+    NSArray *presets = [VEEffectCatalog allPresets];
+    PASS(presets.count >= 10,
+         "catalog has at least 10 presets");
+
+    VEEffectPreset *warmTone = [VEEffectCatalog presetForPresetID: @"warm-tone"];
+    PASS(warmTone != nil, "warm-tone preset exists");
+    PASS([warmTone.label isEqualToString: @"Warm Tone"],
+         "warm-tone has correct label");
+    PASS(warmTone.effectSpecs.count >= 3,
+         "warm-tone has bundled effects");
+
+    NSArray *warmEffects = [VEEffectCatalog effectsFromPresetID: @"warm-tone"];
+    PASS(warmEffects.count == 3,
+         "warm-tone creates 3 effects");
+    BOOL hasSaturation = NO;
+    for (VEEffect *e in warmEffects)
+      {
+        if ([e.effectID isEqualToString: @"saturation"])
+          hasSaturation = YES;
+      }
+    PASS(hasSaturation, "warm-tone includes saturation effect");
+  }
+
+  /* --- presetsInCategory filters correctly --- */
+  {
+    NSArray *looksPresets = [VEEffectCatalog presetsInCategory: VEEffectCategoryLook];
+    PASS(looksPresets.count >= 6,
+         "Looks category has at least 6 presets");
   }
 
   [arp release];

@@ -208,7 +208,10 @@ obj/t_Engine_Probe.obj/../../Model/VEClip.m.o: ../../Model/VEClip.m \
   /System/Library/Headers/Foundation/NSXMLParser.h \
   /System/Library/Headers/Foundation/NSXPCConnection.h \
   ../../Model/VEEffect.h ../../Model/VEKeyframes.h \
-  ../../Model/VETransitionModel.h
+  ../../Model/VETransitionModel.h ../../Model/VEAutoMotionPreset.h \
+  ../../Model/VEDuckingEffect.h ../../Model/VEKeyframeAnimation.h \
+  ../../Model/VETitleTemplate.h ../../Model/VEAudioEffect.h \
+  ../../Model/VESpeedKeyframe.h
 ../../Model/VEClip.h:
 /System/Library/Headers/Foundation/Foundation.h:
 /System/Library/Headers/GNUstepBase/GSVersionMacros.h:
@@ -422,3 +425,9 @@ obj/t_Engine_Probe.obj/../../Model/VEClip.m.o: ../../Model/VEClip.m \
 ../../Model/VEEffect.h:
 ../../Model/VEKeyframes.h:
 ../../Model/VETransitionModel.h:
+../../Model/VEAutoMotionPreset.h:
+../../Model/VEDuckingEffect.h:
+../../Model/VEKeyframeAnimation.h:
+../../Model/VETitleTemplate.h:
+../../Model/VEAudioEffect.h:
+../../Model/VESpeedKeyframe.h:

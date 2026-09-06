@@ -471,4 +471,30 @@
   [self syncEngineWithTimeline];
 }
 
+- (NSArray<VEClip *> *)findClipWithName:(NSString *)name
+{
+  if (name == nil || [name length] == 0)
+    return @[];
+
+  NSString *lower = [name lowercaseString];
+  NSMutableArray<VEClip *> *matches = [NSMutableArray array];
+  VETimeline *timeline = _document.project.timeline;
+
+  for (VEClip *clip in [timeline allClips])
+    {
+      NSString *clipName = nil;
+      if (clip.isTitleClip)
+        clipName = clip.titlePayload[VETitleTextKey];
+      else
+        {
+          VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+          clipName = asset.name;
+        }
+
+      if (clipName != nil && [[clipName lowercaseString] containsString: lower])
+        [matches addObject: clip];
+    }
+  return matches;
+}
+
 @end

@@ -38,5 +38,6 @@
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
 - (void)trimSelectedClipsBy:(double)seconds;
 - (void)matchDurationsForSelectedClips;
+- (NSArray<VEClip *> *)findClipWithName:(NSString *)name;
 
 @end

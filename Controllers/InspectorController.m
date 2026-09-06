@@ -482,6 +482,16 @@ static const CGFloat kGroupSpacing = 12.0;
                 }
             }
         }
+
+      y -= kRowHeight + 4;
+      NSButton *addVideoEffectButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [addVideoEffectButton setTitle: @"Add Effect"];
+      [addVideoEffectButton setButtonType: NSMomentaryPushButton];
+      [addVideoEffectButton setTarget: self];
+      [addVideoEffectButton setAction: @selector(addVideoEffect:)];
+      [addVideoEffectButton setFont: [NSFont systemFontOfSize: 11]];
+      [_contentView addSubview: addVideoEffectButton];
+      [addVideoEffectButton release];
     }
 
   /* Audio Effects section (SPEC 19) */
@@ -1508,6 +1518,169 @@ static const CGFloat kGroupSpacing = 12.0;
 
   [(VEMLTEngine *)_document.engine
       updateAudioEffectAtIndex: index onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+#pragma mark - Video Effect Actions
+
+- (void)addVideoEffect:(id)sender
+{
+  (void)sender;
+  if (_currentClip == nil)
+    return;
+
+  NSMenu *menu = [[NSMenu alloc] init];
+
+  NSMenu *colorMenu = [[NSMenu alloc] initWithTitle: @"Color"];
+  NSMenu *blurMenu = [[NSMenu alloc] initWithTitle: @"Blur"];
+  NSMenu *sharpenMenu = [[NSMenu alloc] initWithTitle: @"Sharpen"];
+  NSMenu *transformMenu = [[NSMenu alloc] initWithTitle: @"Transform"];
+  NSMenu *looksMenu = [[NSMenu alloc] initWithTitle: @"Looks"];
+
+  for (VEEffectDefinition *def in [VEEffectCatalog allEffects])
+    {
+      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: def.label
+                                                    action: @selector(addVideoEffectOfType:)
+                                             keyEquivalent: @""];
+      item.target = self;
+      item.representedObject = def.effectID;
+
+      switch (def.category)
+        {
+          case VEEffectCategoryColor:
+            [colorMenu addItem: item];
+            break;
+          case VEEffectCategoryBlur:
+            [blurMenu addItem: item];
+            break;
+          case VEEffectCategorySharpen:
+            [sharpenMenu addItem: item];
+            break;
+          case VEEffectCategoryTransform:
+            [transformMenu addItem: item];
+            break;
+          default:
+            [colorMenu addItem: item];
+            break;
+        }
+      [item release];
+    }
+
+  for (VEEffectPreset *preset in [VEEffectCatalog allPresets])
+    {
+      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: preset.label
+                                                    action: @selector(addVideoEffectOfType:)
+                                             keyEquivalent: @""];
+      item.target = self;
+      item.representedObject = [@"preset:" stringByAppendingString: preset.presetID];
+      [looksMenu addItem: item];
+      [item release];
+    }
+
+  NSMenuItem *colorHeader = [[NSMenuItem alloc] initWithTitle: @"Color"
+                                                        action: NULL
+                                                 keyEquivalent: @""];
+  [colorMenu addItem: [NSMenuItem separatorItem]];
+  [menu addItem: colorHeader];
+  [menu setSubmenu: colorMenu forItem: colorHeader];
+  [colorHeader release];
+
+  if ([blurMenu numberOfItems] > 0)
+    {
+      [blurMenu addItem: [NSMenuItem separatorItem]];
+      NSMenuItem *blurHeader = [[NSMenuItem alloc] initWithTitle: @"Blur"
+                                                         action: NULL
+                                                  keyEquivalent: @""];
+      [menu addItem: blurHeader];
+      [menu setSubmenu: blurMenu forItem: blurHeader];
+      [blurHeader release];
+    }
+
+  if ([sharpenMenu numberOfItems] > 0)
+    {
+      [sharpenMenu addItem: [NSMenuItem separatorItem]];
+      NSMenuItem *sharpenHeader = [[NSMenuItem alloc] initWithTitle: @"Sharpen"
+                                                            action: NULL
+                                                     keyEquivalent: @""];
+      [menu addItem: sharpenHeader];
+      [menu setSubmenu: sharpenMenu forItem: sharpenHeader];
+      [sharpenHeader release];
+    }
+
+  if ([transformMenu numberOfItems] > 0)
+    {
+      [transformMenu addItem: [NSMenuItem separatorItem]];
+      NSMenuItem *transformHeader = [[NSMenuItem alloc] initWithTitle: @"Transform"
+                                                             action: NULL
+                                                      keyEquivalent: @""];
+      [menu addItem: transformHeader];
+      [menu setSubmenu: transformMenu forItem: transformHeader];
+      [transformHeader release];
+    }
+
+  [looksMenu addItem: [NSMenuItem separatorItem]];
+  NSMenuItem *looksHeader = [[NSMenuItem alloc] initWithTitle: @"Looks"
+                                                      action: NULL
+                                               keyEquivalent: @""];
+  [menu addItem: looksHeader];
+  [menu setSubmenu: looksMenu forItem: looksHeader];
+  [looksHeader release];
+
+  [colorMenu release];
+  [blurMenu release];
+  [sharpenMenu release];
+  [transformMenu release];
+  [looksMenu release];
+
+  NSView *buttonView = sender;
+  if (![buttonView isKindOfClass: [NSView class]])
+    buttonView = _contentView;
+  NSPoint point = NSMakePoint(NSMinX(buttonView.bounds), NSMaxY(buttonView.bounds));
+  point = [buttonView convertPoint: point toView: nil];
+  NSEvent *event = [NSEvent mouseEventWithType: NSEventTypeLeftMouseDown
+                                      location: point
+                                 modifierFlags: 0
+                                     timestamp: 0
+                                  windowNumber: buttonView.window.windowNumber
+                                       context: nil
+                                   eventNumber: 0
+                                    clickCount: 1
+                                      pressure: 1.0];
+  [NSMenu popUpContextMenu: menu withEvent: event forView: buttonView];
+  [menu release];
+}
+
+- (void)addVideoEffectOfType:(id)sender
+{
+  if (_currentClip == nil || ![sender isKindOfClass: [NSMenuItem class]])
+    return;
+  NSMenuItem *item = (NSMenuItem *) sender;
+  NSString *effectID = item.representedObject;
+
+  if (effectID == nil)
+    return;
+
+  if ([effectID hasPrefix: @"preset:"])
+    {
+      NSString *presetID = [effectID substringFromIndex: 7];
+      NSArray<VEEffect *> *presetEffects = [VEEffectCatalog effectsFromPresetID: presetID];
+      for (VEEffect *e in presetEffects)
+        {
+          VEEffect *copy = [e copy];
+          [_currentClip.effects addObject: copy];
+          [copy release];
+        }
+    }
+  else
+    {
+      VEEffect *e = [VEEffectCatalog freshEffectWithID: effectID];
+      if (e != nil)
+        {
+          [_currentClip.effects addObject: e];
+        }
+    }
+
+  [self rebuildContent];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 

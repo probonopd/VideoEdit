@@ -801,25 +801,40 @@ static NSColor *VEColorFromHex(NSString *hex)
                toProducer: producer];
     }
 
-  /* --- clip opacity via brightness alpha --- */
+  /* --- clip opacity: avfilter.alpha for constant, brightness for keyframes --- */
   if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty)
     {
-      mlt_filter brightness =
-        mlt_factory_filter(_profile, "brightness", NULL);
-      if (brightness)
+      mlt_filter opacityFilter = NULL;
+      if (clip.opacityKeyframes.isEmpty)
         {
-          mlt_properties bp = mlt_filter_properties(brightness);
-          mlt_properties_set(bp, "level", "1");
-          mlt_properties_set(bp, "alpha",
-              [[self animationStringForKeyframes: clip.opacityKeyframes
-                                    defaultValue: clip.opacity
-                                     clipSeconds: clip.timelineDuration
-                                    offsetFrames: inFrame]
-                UTF8String]);
-          mlt_service_attach((mlt_service) producer, brightness);
-          [_filters addObject: [NSValue valueWithPointer: brightness]];
+          opacityFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
+          if (opacityFilter)
+            {
+              mlt_properties op = mlt_filter_properties(opacityFilter);
+              mlt_properties_set(op, "alpha", [VENum(clip.opacity) UTF8String]);
+            }
+        }
+      else
+        {
+          opacityFilter = mlt_factory_filter(_profile, "brightness", NULL);
+          if (opacityFilter)
+            {
+              mlt_properties bp = mlt_filter_properties(opacityFilter);
+              mlt_properties_set(bp, "level", "1");
+              mlt_properties_set(bp, "alpha",
+                  [[self animationStringForKeyframes: clip.opacityKeyframes
+                                        defaultValue: clip.opacity
+                                         clipSeconds: clip.timelineDuration
+                                        offsetFrames: inFrame]
+                    UTF8String]);
+            }
+        }
+      if (opacityFilter)
+        {
+          mlt_service_attach((mlt_service) producer, opacityFilter);
+          [_filters addObject: [NSValue valueWithPointer: opacityFilter]];
           _opacityFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: brightness];
+            [NSValue valueWithPointer: opacityFilter];
         }
     }
 
@@ -1415,7 +1430,9 @@ static NSColor *VEColorFromHex(NSString *hex)
       int startF = VEFrameForSeconds(clip.timelineStart, _fps);
       int endF = startF +
                  MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-      double opacity = VEClamp(clip.opacity * 100.0, 0.0, 100.0);
+      double opacity = (_opacityFilterByClipID[clip.uniqueID] != nil)
+                        ? 100.0
+                        : VEClamp(clip.opacity * 100.0, 0.0, 100.0);
 
       /* Motion keyframes sampled at clip start (constant per clip); the
        * inspector UI subset treats them as constants anyway (SPEC 24).
@@ -1831,8 +1848,94 @@ static NSColor *VEColorFromHex(NSString *hex)
   [boxed getValue: &opacityFilter];
   if (opacityFilter == NULL)
     return;
-  mlt_properties bp = mlt_filter_properties(opacityFilter);
-  mlt_properties_set(bp, "alpha", [VENum(opacity) UTF8String]);
+
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  /* If keyframes exist, the filter was created with an animation string
+   * that cannot be overridden by a single value; need to rebuild the filter. */
+  if (!clip.opacityKeyframes.isEmpty)
+    {
+      [self rebuildOpacityFilterForClip:clip];
+      return;
+    }
+
+  /* For constant opacity, update the filter's alpha directly. */
+  mlt_properties op = mlt_filter_properties(opacityFilter);
+  const char *filterType = mlt_properties_get(op, "mlt_service");
+  if (filterType != NULL && strcmp(filterType, "avfilter.alpha") == 0)
+    {
+      mlt_properties_set(op, "alpha", [VENum(opacity) UTF8String]);
+    }
+  else
+    {
+      mlt_properties_set(op, "alpha", [VENum(opacity) UTF8String]);
+    }
+}
+
+- (void)rebuildOpacityFilterForClip:(VEClip *)clip
+{
+  if (clip == nil)
+    return;
+
+  NSValue *boxed = _opacityFilterByClipID[clip.uniqueID];
+  if (boxed == nil)
+    return;
+  mlt_filter oldFilter;
+  [boxed getValue: &oldFilter];
+  if (oldFilter == NULL)
+    return;
+
+  mlt_producer producer = NULL;
+  NSValue *producerBoxed = _clipProducersByID[clip.uniqueID];
+  if (producerBoxed != nil)
+    [producerBoxed getValue: &producer];
+  if (producer == NULL)
+    return;
+
+  /* Detach the old filter. */
+  mlt_service_detach((mlt_service) producer, oldFilter);
+  mlt_filter_close(oldFilter);
+
+  /* Create new filter. */
+  mlt_filter newFilter = NULL;
+  if (clip.opacityKeyframes.isEmpty)
+    {
+      newFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
+      if (newFilter)
+        {
+          mlt_properties op = mlt_filter_properties(newFilter);
+          mlt_properties_set(op, "alpha", [VENum(clip.opacity) UTF8String]);
+        }
+    }
+  else
+    {
+      newFilter = mlt_factory_filter(_profile, "brightness", NULL);
+      if (newFilter)
+        {
+          mlt_properties bp = mlt_filter_properties(newFilter);
+          mlt_properties_set(bp, "level", "1");
+          /* Rebuild animation string from current keyframes. */
+          int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
+          mlt_properties_set(bp, "alpha",
+              [[self animationStringForKeyframes: clip.opacityKeyframes
+                                    defaultValue: clip.opacity
+                                     clipSeconds: clip.timelineDuration
+                                    offsetFrames: inFrame]
+                UTF8String]);
+        }
+    }
+
+  if (newFilter)
+    {
+      mlt_service_attach((mlt_service) producer, newFilter);
+      _opacityFilterByClipID[clip.uniqueID] = [NSValue valueWithPointer: newFilter];
+    }
+  else
+    {
+      [_opacityFilterByClipID removeObjectForKey: clip.uniqueID];
+    }
 }
 
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID

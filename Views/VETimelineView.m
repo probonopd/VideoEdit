@@ -129,6 +129,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 @synthesize playheadTime = _playheadTime;
 @synthesize selectedClipIDs = _selectedClipIDs;
 @synthesize snappingEnabled = _snappingEnabled;
+@synthesize gridInterval = _gridInterval;
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -203,6 +204,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)setSnappingEnabled:(BOOL)snappingEnabled
 {
   _snappingEnabled = snappingEnabled;
+  [self setNeedsDisplay: YES];
+}
+
+- (void)setGridInterval:(double)gridInterval
+{
+  _gridInterval = gridInterval;
   [self setNeedsDisplay: YES];
 }
 
@@ -438,6 +445,70 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                               contentWidth: self.frame.size.width];
   [[scrollView contentView] scrollToPoint: NSMakePoint(x, 0)];
   [scrollView reflectScrolledClipView: scrollView.contentView];
+}
+
+- (void)navigateToNextMatch
+{
+  if (_foundClipIDs == nil || [_foundClipIDs count] == 0)
+    return;
+  _currentFoundClipIndex = (_currentFoundClipIndex + 1) % [_foundClipIDs count];
+  [self selectCurrentFoundClip];
+}
+
+- (void)navigateToPreviousMatch
+{
+  if (_foundClipIDs == nil || [_foundClipIDs count] == 0)
+    return;
+  NSInteger count = [_foundClipIDs count];
+  _currentFoundClipIndex = (_currentFoundClipIndex - 1 + count) % count;
+  [self selectCurrentFoundClip];
+}
+
+- (void)selectCurrentFoundClip
+{
+  if (_foundClipIDs == nil || [_foundClipIDs count] == 0)
+    return;
+  if (_currentFoundClipIndex < 0 || _currentFoundClipIndex >= (NSInteger)[_foundClipIDs count])
+    return;
+
+  NSString *clipID = _foundClipIDs[_currentFoundClipIndex];
+  self.selectedClipIDs = @[ clipID ];
+  [self notifySelectionChanged];
+
+  VEClip *clip = [[self timeline] clipWithID: clipID];
+  if (clip != nil)
+    {
+      double centerTime = (clip.timelineStart + clip.timelineEnd) / 2.0;
+      [self scrollToTime: centerTime];
+    }
+  [self setNeedsDisplay: YES];
+}
+
+- (void)scrollToTime:(double)time
+{
+  NSScrollView *scrollView = nil;
+  NSView *v = self.superview;
+  while (v != nil && scrollView == nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]])
+        scrollView = (NSScrollView *) v;
+      v = v.superview;
+    }
+  if (scrollView == nil)
+    return;
+
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
+  CGFloat x = [_layout scrollXToRevealTime: time
+                             viewportWidth: viewportWidth
+                              contentWidth: self.frame.size.width];
+  [[scrollView contentView] scrollToPoint: NSMakePoint(x, 0)];
+  [scrollView reflectScrolledClipView: scrollView.contentView];
+}
+
+- (void)clearSearchResults
+{
+  self.foundClipIDs = @[];
+  _currentFoundClipIndex = 0;
 }
 
 #pragma mark - Selection
@@ -1205,6 +1276,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)drawRect:(NSRect)dirtyRect
 {
   [self drawTrackBackgrounds];
+  if (_gridInterval > 0.0)
+    [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
   [self drawDragOverlays];
   if (_dropActive)
@@ -1227,6 +1300,28 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       NSRectFill(row);
     }
   (void) height;
+}
+
+- (void)drawGridLines
+{
+  if (_gridInterval <= 0.0)
+    return;
+  CGFloat height = [_layout trackAreaHeight];
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.2] setStroke];
+  NSBezierPath *path = [NSBezierPath bezierPath];
+  [path setLineWidth: 0.5];
+
+  double visibleStart = [_layout timeForX: 0];
+  double visibleEnd = [_layout timeForX: self.bounds.size.width];
+
+  double startGrid = floor(visibleStart / _gridInterval) * _gridInterval;
+  for (double t = startGrid; t <= visibleEnd + _gridInterval; t += _gridInterval)
+    {
+      CGFloat x = [_layout xForTime: t];
+      [path moveToPoint: NSMakePoint(x, 0)];
+      [path lineToPoint: NSMakePoint(x, height)];
+    }
+  [path stroke];
 }
 
 - (void)drawClipsInRect:(NSRect)dirtyRect

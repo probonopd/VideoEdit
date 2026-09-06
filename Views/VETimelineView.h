@@ -71,11 +71,19 @@
 @property (nonatomic, assign) double playheadTime;
 @property (nonatomic, copy) NSArray<NSString *> *selectedClipIDs;
 @property (nonatomic, assign, getter=isSnappingEnabled) BOOL snappingEnabled;
+@property (nonatomic, assign) double gridInterval;
 
 /* Total duration currently displayed (drives content sizing). */
 @property (nonatomic, readonly) double displayedDuration;
 
+@property (nonatomic, copy) NSArray<NSString *> *foundClipIDs;
+@property (nonatomic, assign) NSInteger currentFoundClipIndex;
+
 - (void)reloadData;
+- (void)navigateToNextMatch;
+- (void)navigateToPreviousMatch;
+- (void)selectCurrentFoundClip;
+- (void)clearSearchResults;
 - (void)zoomIn;
 - (void)zoomOut;
 - (void)zoomToFit;

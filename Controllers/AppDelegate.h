@@ -14,4 +14,6 @@
 
 @property (retain) MainWindowController *mainWindowController;
 
+- (void)findClip:(id)sender;
+
 @end

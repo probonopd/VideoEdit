@@ -310,6 +310,43 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VEMLTEngine: when building clip producer, if speedKeyframes exists, skip timewarp and use avfilter.video.speed filter with animated speed
 - [x] InspectorController: Speed section shows current speed (or "Constant" if no keyframes), "Add Speed Keyframe" button at playhead, list of keyframes with time and speed, delete button for each keyframe
 
+### Phase 30 - Video Effects Categories and Presets [done]
+- [x] VEEffectCatalog: added VEEffectCategory enum (Color, Blur, Distort, Sharpen, Transform, Look, Other)
+- [x] VEEffectCatalog: VEEffectDefinition now has category property
+- [x] VEEffectCatalog: added effectsInCategory: method to filter effects by category
+- [x] VEEffectCatalog: added sharpen effect with amount parameter
+- [x] VEEffectCatalog: added VEEffectPreset for preset "Look" combinations (Warm Tone, Cool Tone, Vintage, Dramatic, Faded, Vivid)
+- [x] VEEffectCatalog: added blur presets (Soft Blur, Heavy Blur) and sharpen presets (Subtle Sharpen, Strong Sharpen)
+- [x] VEEffectCatalog: added presetsInCategory: and allPresets methods
+- [x] VEEffectCatalog: added effectsFromPresetID: to create bundled effects from a preset
+- [x] InspectorController: Added "Add Effect" button in Effects section for video effects
+- [x] InspectorController: addVideoEffect: shows categorized popup menu with all effects grouped by category (Color, Blur, Sharpen, Transform) plus Looks section with presets
+- [x] InspectorController: addVideoEffectOfType: handles both individual effects and preset bundles
+
+### Phase 30 - Snap-to-Grid [done]
+- [x] VETimelineLayout: added gridInterval property (default 0 = off)
+- [x] VETimelineLayout: when gridInterval > 0, snapping targets include grid lines
+- [x] VETimelineView: added gridInterval property, draws grid lines when gridInterval is set (20% opacity)
+- [x] MainWindowController: View menu "Snap to Grid" submenu with Off, 1 second, 0.5 seconds, 0.1 seconds
+- [x] AppDelegate: wires setGridInterval: action to MainWindowController
+
+### Phase 31 - Per-Clip Transparency/Opacity [done]
+- [x] VEMLTEngine: clip opacity now uses avfilter.alpha for constant opacity (< 1.0) instead of brightness filter
+- [x] VEMLTEngine: clip opacity uses brightness filter with animated alpha for time-varying opacity (keyframes)
+- [x] VEMLTEngine: rectAnimationForTrack uses opacity=100 when an opacity filter exists (filter handles opacity), otherwise falls back to clip.opacity
+- [x] VEMLTEngine: added rebuildOpacityFilterForClip: method to rebuild opacity filter when keyframes are modified
+- [x] VEMLTEngine: updateOpacity: now properly handles both constant opacity and keyframe-based opacity
+- [x] InspectorController: opacity slider (0.0 to 1.0) correctly updates MLT engine
+- [x] InspectorController: keyframe button (K) next to opacity slider enables keyframe mode for animated opacity
+
+### Phase 32 - Timeline Search/Find [done]
+- [x] MainWindowController: View menu "Find Clip" (Cmd+F) opens search popover above timeline
+- [x] VETimelineController: findClipWithName: searches all timeline clips by name (case-insensitive substring match)
+- [x] VETimelineView: foundClipIDs and currentFoundClipIndex properties track search results
+- [x] VETimelineView: matching clips highlighted with orange border
+- [x] VETimelineView: Enter navigates to next match, Shift+Enter navigates to previous match
+- [x] VETimelineView: selectCurrentFoundClip scrolls to and selects the current match
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

@@ -26,7 +26,7 @@
 #import "VideoDocument.h"
 #import "VEImportQueue.h"
 
-@interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate>
+@interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate, NSTextFieldDelegate>
 
 @property (nonatomic, retain) VEMediaBrowserView *mediaBrowser;
 @property (nonatomic, retain) ViewerController *viewerController;
@@ -41,6 +41,9 @@
 @property (nonatomic, assign) MediaLibraryController *mediaLibraryController;
 @property (nonatomic, assign) TimelineController *timelineController;
 @property (nonatomic, assign) BOOL inspectorVisible;
+@property (nonatomic, retain) NSPopover *searchPopover;
+@property (nonatomic, retain) NSSearchField *searchField;
+@property (nonatomic, assign) double currentGridInterval;
 
 - (void)importMedia:(id)sender;
 - (void)addTitle:(id)sender;
@@ -49,6 +52,7 @@
 - (void)zoomOut:(id)sender;
 - (void)toggleSnapping:(id)sender;
 - (void)toggleInspector:(id)sender;
+- (void)setGridInterval:(id)sender;
 
 @end
 
@@ -68,6 +72,7 @@
       _timelineView.delegate = self;
       _timelineView.layout = _timelineLayout;
       _inspectorVisible = YES;
+      _currentGridInterval = 0.0;
     }
   return self;
 }
@@ -83,6 +88,8 @@
   [_mainSplitView release];
   [_contentSplitView release];
   [_inspectorPanel release];
+  [_searchPopover release];
+  [_searchField release];
   [super dealloc];
 }
 
@@ -457,6 +464,89 @@
   (void)sender;
   _inspectorVisible = !_inspectorVisible;
   [_inspectorPanel setHidden: !_inspectorVisible];
+}
+
+- (void)findClip:(id)sender
+{
+  (void)sender;
+  if (_searchPopover == nil)
+    {
+      _searchPopover = [[NSPopover alloc] init];
+      _searchPopover.behavior = NSPopoverBehaviorTransient;
+      _searchPopover.contentSize = NSMakeSize(280, 36);
+
+      NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 280, 36)];
+
+      _searchField = [[NSSearchField alloc] initWithFrame: NSMakeRect(4, 4, 272, 28)];
+      _searchField.placeholderString = @"Find clip by name...";
+      _searchField.delegate = self;
+      [_searchField setTarget: self];
+      [_searchField setAction: @selector(performFind:)];
+      [content addSubview: _searchField];
+
+      _searchPopover.contentViewController = [[NSViewController alloc] init];
+      [_searchPopover.contentViewController setView: content];
+      [content release];
+    }
+
+  [_searchPopover close];
+  [_searchField setStringValue: @""];
+  [_timelineView clearSearchResults];
+  [_timelineView reloadData];
+  [_searchPopover showRelativeToRect: NSMakeRect(0, 0, 200, 0)
+                            ofView: _timelineView
+                     preferredEdge: NSMinYEdge];
+  [_searchField becomeFirstResponder];
+}
+
+- (void)performFind:(id)sender
+{
+  NSString *query = [sender stringValue];
+  if (query == nil || [query length] == 0)
+    {
+      [_timelineView clearSearchResults];
+      [_timelineView reloadData];
+      return;
+    }
+
+  NSArray<VEClip *> *matches = [_timelineController findClipWithName: query];
+  NSMutableArray<NSString *> *ids = [NSMutableArray array];
+  for (VEClip *clip in matches)
+    [ids addObject: clip.uniqueID];
+
+  [_timelineView setFoundClipIDs: ids];
+  [_timelineView reloadData];
+
+  if ([ids count] > 0)
+    [_timelineView selectCurrentFoundClip];
+}
+
+#pragma mark - NSTextFieldDelegate
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+  if (notification.object == _searchField)
+    {
+      [self performFind: _searchField];
+    }
+}
+
+- (void)controlTextDidEndEditing:(NSNotification *)notification
+{
+  if (notification.object == _searchField)
+    {
+      [_searchPopover close];
+    }
+}
+
+- (void)setGridInterval:(id)sender
+{
+  NSMenuItem *item = sender;
+  double interval = [item tag];
+  _currentGridInterval = interval;
+  _timelineLayout.gridInterval = interval;
+  _timelineView.gridInterval = interval;
+  [_timelineView setNeedsDisplay: YES];
 }
 
 #pragma mark - Panel Actions

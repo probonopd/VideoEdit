@@ -48,5 +48,7 @@
 - (void)sortByTag:(id)sender;
 - (void)replaceMedia:(id)sender;
 - (void)matchDurations:(id)sender;
+- (void)findClip:(id)sender;
+- (void)setGridInterval:(id)sender;
 
 @end

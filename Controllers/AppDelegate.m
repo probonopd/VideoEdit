@@ -150,6 +150,32 @@
                keyEquivalent: @""];
   [viewMenu addItem: [NSMenuItem separatorItem]];
 
+  NSMenuItem *snapToGridItem = [[NSMenuItem alloc] init];
+  [snapToGridItem setTitle: @"Snap to Grid"];
+  NSMenu *snapMenu = [[NSMenu alloc] initWithTitle: @"Snap to Grid"];
+  [snapToGridItem setSubmenu: snapMenu];
+  [viewMenu addItem: snapToGridItem];
+  [snapToGridItem release];
+  [snapMenu release];
+
+  NSArray *gridItems = @[
+    @{ @"title": @"Off", @"tag": @0 },
+    @{ @"title": @"1 second", @"tag": @100 },
+    @{ @"title": @"0.5 seconds", @"tag": @50 },
+    @{ @"title": @"0.1 seconds", @"tag": @10 }
+  ];
+  for (NSDictionary *itemInfo in gridItems)
+    {
+      NSMenuItem *mi = [[NSMenuItem alloc]
+        initWithTitle: itemInfo[@"title"]
+               action: @selector(setGridInterval:)
+        keyEquivalent: @""];
+      [mi setTag: [itemInfo[@"tag"] integerValue]];
+      [mi setTarget: nil];
+      [snapMenu addItem: mi];
+      [mi release];
+    }
+
   NSMenuItem *sortByItem = [[NSMenuItem alloc] init];
   [sortByItem setTitle: @"Sort By"];
   NSMenu *sortMenu = [[NSMenu alloc] initWithTitle: @"Sort By"];
@@ -175,6 +201,11 @@
       [sortMenu addItem: mi];
       [mi release];
     }
+
+  [viewMenu addItem: [NSMenuItem separatorItem]];
+  [viewMenu addItemWithTitle: @"Find Clip"
+                     action: @selector(findClip:)
+              keyEquivalent: @"f"];
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
   [windowItem setTitle: @"Window"];
@@ -409,6 +440,22 @@
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController sortByTag: sender];
+}
+
+- (void)findClip:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController findClip: sender];
+}
+
+- (void)setGridInterval:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController setGridInterval: sender];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification

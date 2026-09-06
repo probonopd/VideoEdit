@@ -33,7 +33,10 @@ static const NSInteger kTickStepCount =
 {
   self = [super init];
   if (self != nil)
-    _pixelsPerSecond = 60.0;
+    {
+      _pixelsPerSecond = 60.0;
+      _gridInterval = 0.0;
+    }
   return self;
 }
 
@@ -176,6 +179,17 @@ static const NSInteger kTickStepCount =
         {
           bestDistance = distance;
           best = candidate.doubleValue;
+        }
+    }
+  if (_gridInterval > 0.0)
+    {
+      double nearestGrid = floor(time / _gridInterval) * _gridInterval;
+      double nextGrid = nearestGrid + _gridInterval;
+      double gridDist = MIN(fabs(time - nearestGrid), fabs(time - nextGrid));
+      if (gridDist <= bestDistance)
+        {
+          bestDistance = gridDist;
+          best = (gridDist < fabs(time - nearestGrid)) ? nearestGrid : nextGrid;
         }
     }
   return best;
