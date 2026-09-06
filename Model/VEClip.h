@@ -115,6 +115,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
  * level beyond normal. Applied before volume in the MLT filter chain. */
 @property (nonatomic, assign) double audioGain;
 
+/* Color label for visual categorization (Final Cut Pro-style). Hex string
+ * without "#", e.g. "FF0000" for red, or nil/empty for no label. */
+@property (nonatomic, copy) NSString *colorLabelHex;
+
 /* UI-facing keyframe animations keyed by property name ("volume", "opacity",
  * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation
  * wraps the corresponding keyframe track and adds keyframe-mode state (SPEC 24). */

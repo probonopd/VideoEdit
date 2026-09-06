@@ -94,6 +94,8 @@
   NSTextField *_tagsField;
   NSTextView *_notesTextView;
 
+  NSPopUpButton *_colorLabelPopup;
+
   NSTextField *_speedStatusField;
   NSButton *_addSpeedKeyframeButton;
   NSView *_speedKeyframeListView;

@@ -13,6 +13,7 @@ enum { kVESpectrumBandCount = 16 };
 {
   NSImage *_frameImage;
   VESpectrumView *_spectrumView;
+  VESafeAreaMode _safeAreaMode;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -24,6 +25,7 @@ enum { kVESpectrumBandCount = 16 };
       [_spectrumView setAutoresizingMask: NSViewWidthSizable];
       [self addSubview: _spectrumView];
       [_spectrumView release];
+      _safeAreaMode = VESafeAreaModeOff;
     }
   return self;
 }
@@ -45,6 +47,19 @@ enum { kVESpectrumBandCount = 16 };
 - (VESpectrumView *)spectrumView
 {
   return _spectrumView;
+}
+
+- (VESafeAreaMode)safeAreaMode
+{
+  return _safeAreaMode;
+}
+
+- (void)setSafeAreaMode:(VESafeAreaMode)mode
+{
+  if (_safeAreaMode == mode)
+    return;
+  _safeAreaMode = mode;
+  [self setNeedsDisplay: YES];
 }
 
 - (void)updateFrequencyBands:(NSArray<NSNumber *> *)bands
@@ -103,6 +118,70 @@ enum { kVESpectrumBandCount = 16 };
 		 fraction: 1.0
 	   respectFlipped: NO
 		    hints: nil];
+
+  if (_safeAreaMode != VESafeAreaModeOff && frameRect.size.width > 0 && frameRect.size.height > 0)
+    {
+      CGFloat actionOuter, actionInner, titleOuter, titleInner;
+      if (_safeAreaMode == VESafeAreaModeBroadcast)
+        {
+          actionOuter = 0.90;
+          actionInner = 0.93;
+          titleOuter = 0.80;
+          titleInner = 0.85;
+        }
+      else
+        {
+          actionOuter = 0.93;
+          actionInner = 0.93;
+          titleOuter = 0.85;
+          titleInner = 0.85;
+        }
+
+      CGFloat halfW = frameRect.size.width / 2.0;
+      CGFloat halfH = frameRect.size.height / 2.0;
+
+      NSBezierPath *path = [NSBezierPath bezierPath];
+      path.lineWidth = 1.0;
+
+      [[NSColor colorWithRed:1.0 green:0.0 blue:0.0 alpha:0.6] setStroke];
+      [path removeAllPoints];
+      [path appendBezierPathWithRect: NSMakeRect(
+        frameRect.origin.x + halfW * (1.0 - actionOuter),
+        frameRect.origin.y + halfH * (1.0 - actionOuter),
+        frameRect.size.width * actionOuter,
+        frameRect.size.height * actionOuter)];
+      [path stroke];
+
+      [[NSColor colorWithRed:0.0 green:0.8 blue:0.0 alpha:0.6] setStroke];
+      [path removeAllPoints];
+      [path appendBezierPathWithRect: NSMakeRect(
+        frameRect.origin.x + halfW * (1.0 - titleOuter),
+        frameRect.origin.y + halfH * (1.0 - titleOuter),
+        frameRect.size.width * titleOuter,
+        frameRect.size.height * titleOuter)];
+      [path stroke];
+
+      if (_safeAreaMode == VESafeAreaModeBroadcast)
+        {
+          [[NSColor colorWithRed:1.0 green:0.0 blue:0.0 alpha:0.3] setStroke];
+          [path removeAllPoints];
+          [path appendBezierPathWithRect: NSMakeRect(
+            frameRect.origin.x + halfW * (1.0 - actionInner),
+            frameRect.origin.y + halfH * (1.0 - actionInner),
+            frameRect.size.width * actionInner,
+            frameRect.size.height * actionInner)];
+          [path stroke];
+
+          [[NSColor colorWithRed:0.0 green:0.8 blue:0.0 alpha:0.3] setStroke];
+          [path removeAllPoints];
+          [path appendBezierPathWithRect: NSMakeRect(
+            frameRect.origin.x + halfW * (1.0 - titleInner),
+            frameRect.origin.y + halfH * (1.0 - titleInner),
+            frameRect.size.width * titleInner,
+            frameRect.size.height * titleInner)];
+          [path stroke];
+        }
+    }
 }
 
 - (void)dealloc

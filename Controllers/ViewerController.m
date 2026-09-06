@@ -95,6 +95,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)togglePiP:(id)sender;
 - (void)pipTick:(NSTimer *)timer;
 - (void)exitPiP;
+- (VEViewerFrameView *)frameView;
 @end
 
 @implementation ViewerController
@@ -818,6 +819,18 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_setInButton setEnabled: hasContent];
   [_setOutButton setEnabled: hasContent];
   [_clearRangeButton setEnabled: hasContent];
+}
+
+#pragma mark - Safe Areas
+
+- (VEViewerFrameView *)frameView
+{
+  return _frameView;
+}
+
+- (void)setSafeAreaMode:(VESafeAreaMode)mode
+{
+  [_frameView setSafeAreaMode: mode];
 }
 
 #pragma mark - Picture-in-Picture

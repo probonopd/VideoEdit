@@ -37,6 +37,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   BOOL _stabilizationEnabled;
   VEBlendMode _blendMode;
   double _audioGain;
+  NSString *_colorLabelHex;
 }
 
 @synthesize volumeKeyframes = _volumeKeyframes;
@@ -270,6 +271,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_opacityFadeOutDuration > 0.0)
     d[@"opacity-fade-out-duration"] = @(_opacityFadeOutDuration);
 
+  if (_colorLabelHex != nil && [_colorLabelHex length] > 0)
+    d[@"color-label-hex"] = _colorLabelHex;
+
   return d;
 }
 
@@ -376,6 +380,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   c->_opacityFadeInDuration = [dict[@"opacity-fade-in-duration"] doubleValue];
   c->_opacityFadeOutDuration = [dict[@"opacity-fade-out-duration"] doubleValue];
+  c->_colorLabelHex = [dict[@"color-label-hex"] copy];
 
   return c;
 }
@@ -404,6 +409,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_audioGain = _audioGain;
   copy->_opacityFadeInDuration = _opacityFadeInDuration;
   copy->_opacityFadeOutDuration = _opacityFadeOutDuration;
+  copy->_colorLabelHex = [_colorLabelHex copy];
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
@@ -455,6 +461,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _audioGain = tmp->_audioGain;
   _opacityFadeInDuration = tmp->_opacityFadeInDuration;
   _opacityFadeOutDuration = tmp->_opacityFadeOutDuration;
+  [_colorLabelHex release];
+  _colorLabelHex = [tmp->_colorLabelHex copy];
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];

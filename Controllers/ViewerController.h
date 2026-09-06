@@ -6,6 +6,7 @@
 
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
+#import "VEViewerFrameView.h"
 
 @protocol VEMediaEngine;
 @class VEMediaAsset;
@@ -67,5 +68,8 @@
 
 /* Renders the frame at the given timeline position and updates the display. */
 - (void)renderAtPosition:(double)seconds;
+
+/* Safe area overlay mode (Off/Broadcast/Standard). */
+- (void)setSafeAreaMode:(VESafeAreaMode)mode;
 
 @end

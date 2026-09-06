@@ -49,6 +49,7 @@ static const CGFloat kGroupSpacing = 12.0;
 - (BOOL)clipIsImageClip:(VEClip *)clip;
 - (void)keyframeButtonClicked:(id)sender;
 - (void)defaultImageDurationChanged:(id)sender;
+- (void)colorLabelChanged:(id)sender;
 @end
 
 @implementation InspectorController
@@ -113,6 +114,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_speedKeyframeListView release];
   [_stabilizationCheckbox release];
   [_notesTextView release];
+  [_colorLabelPopup release];
   [super dealloc];
 }
 
@@ -446,6 +448,52 @@ static const CGFloat kGroupSpacing = 12.0;
       [_contentView addSubview: _stabilizationCheckbox];
       [_stabilizationCheckbox release];
     }
+
+  /* Color Label section */
+  y -= kGroupSpacing;
+  y = [self addGroupHeader: @"Label" atY: y];
+
+  y -= kRowHeight + 4;
+  NSRect labelLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+  NSTextField *labelLabel = [self makeLabeledField: @"Color:" frame: labelLabelRect];
+  [_contentView addSubview: labelLabel];
+
+  _colorLabelPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
+                                             pullsDown: NO];
+  [_colorLabelPopup addItemsWithTitles: @[
+    @"None",
+    @"Red",
+    @"Orange",
+    @"Yellow",
+    @"Green",
+    @"Blue",
+    @"Purple",
+    @"Gray"
+  ]];
+  [_colorLabelPopup setTarget: self];
+  [_colorLabelPopup setAction: @selector(colorLabelChanged:)];
+  [_contentView addSubview: _colorLabelPopup];
+
+  NSString *currentHex = _currentClip.colorLabelHex;
+  if (currentHex == nil || [currentHex length] == 0)
+    [_colorLabelPopup selectItemWithTitle: @"None"];
+  else if ([currentHex.uppercaseString isEqualToString: @"FF0000"])
+    [_colorLabelPopup selectItemWithTitle: @"Red"];
+  else if ([currentHex.uppercaseString isEqualToString: @"FFA500"])
+    [_colorLabelPopup selectItemWithTitle: @"Orange"];
+  else if ([currentHex.uppercaseString isEqualToString: @"FFFF00"])
+    [_colorLabelPopup selectItemWithTitle: @"Yellow"];
+  else if ([currentHex.uppercaseString isEqualToString: @"00FF00"])
+    [_colorLabelPopup selectItemWithTitle: @"Green"];
+  else if ([currentHex.uppercaseString isEqualToString: @"0000FF"])
+    [_colorLabelPopup selectItemWithTitle: @"Blue"];
+  else if ([currentHex.uppercaseString isEqualToString: @"800080"])
+    [_colorLabelPopup selectItemWithTitle: @"Purple"];
+  else if ([currentHex.uppercaseString isEqualToString: @"808080"])
+    [_colorLabelPopup selectItemWithTitle: @"Gray"];
+  else
+    [_colorLabelPopup selectItemWithTitle: @"None"];
+  [_colorLabelPopup release];
 
   /* Positioning section for overlay clips (SPEC 11) */
   if ([self clipIsOnOverlayTrack: _currentClip])
@@ -1217,6 +1265,38 @@ static const CGFloat kGroupSpacing = 12.0;
   _currentClip.stabilizationEnabled = enabled;
 
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)colorLabelChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+
+  NSPopUpButton *popup = sender;
+  NSString *title = popup.titleOfSelectedItem;
+  NSString *hex = nil;
+
+  if ([title isEqualToString: @"Red"])
+    hex = @"FF0000";
+  else if ([title isEqualToString: @"Orange"])
+    hex = @"FFA500";
+  else if ([title isEqualToString: @"Yellow"])
+    hex = @"FFFF00";
+  else if ([title isEqualToString: @"Green"])
+    hex = @"00FF00";
+  else if ([title isEqualToString: @"Blue"])
+    hex = @"0000FF";
+  else if ([title isEqualToString: @"Purple"])
+    hex = @"800080";
+  else if ([title isEqualToString: @"Gray"])
+    hex = @"808080";
+  else
+    hex = nil;
+
+  _currentClip.colorLabelHex = hex;
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName: @"VEClipDidChangeNotification"
+                    object: _currentClip];
 }
 
 - (void)audioGainChanged:(id)sender

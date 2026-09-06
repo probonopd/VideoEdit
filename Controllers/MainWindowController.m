@@ -26,6 +26,7 @@
 #import "VECommandStack.h"
 #import "VideoDocument.h"
 #import "VEImportQueue.h"
+#import "VEViewerFrameView.h"
 
 @interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate, NSTextFieldDelegate>
 
@@ -56,6 +57,7 @@
 - (void)toggleSnapping:(id)sender;
 - (void)toggleInspector:(id)sender;
 - (void)setGridInterval:(id)sender;
+- (void)setSafeAreaMode:(id)sender;
 
 @end
 
@@ -568,6 +570,13 @@
   _timelineLayout.gridInterval = interval;
   _timelineView.gridInterval = interval;
   [_timelineView setNeedsDisplay: YES];
+}
+
+- (void)setSafeAreaMode:(id)sender
+{
+  NSMenuItem *item = sender;
+  VESafeAreaMode mode = [item tag];
+  [_viewerController setSafeAreaMode: mode];
 }
 
 #pragma mark - Panel Actions

@@ -559,6 +559,21 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return nil;
 }
 
+- (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
+  for (VEClip *clip in [tl allClips])
+    {
+      if (selectedOnly && ![_selectedClipIDs containsObject: clip.uniqueID])
+        continue;
+      clip.colorLabelHex = hex;
+    }
+  [self setNeedsDisplay: YES];
+}
+
 #pragma mark - Hit testing
 
 - (VEClip *)clipAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
@@ -1872,6 +1887,26 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                             xRadius: 4 yRadius: 4];
       [outline setLineWidth: 1.5];
       [outline stroke];
+    }
+
+  if (clip.colorLabelHex != nil && [clip.colorLabelHex length] > 0)
+    {
+      NSColor *labelColor = [NSColor redColor];
+      NSString *clean = [clip.colorLabelHex stringByReplacingOccurrencesOfString: @"#" withString: @""];
+      if ([clean length] == 6)
+        {
+          unsigned int rgb = 0;
+          NSScanner *scanner = [NSScanner scannerWithString: clean];
+          [scanner scanHexInt: &rgb];
+          CGFloat r = ((rgb >> 16) & 0xFF) / 255.0;
+          CGFloat g = ((rgb >> 8) & 0xFF) / 255.0;
+          CGFloat b = (rgb & 0xFF) / 255.0;
+          labelColor = [NSColor colorWithRed: r green: g blue: b alpha: 1.0];
+        }
+      [labelColor setFill];
+      NSRect labelBar = NSMakeRect(rect.origin.x + 1, rect.origin.y + 1, rect.size.width - 2, 4);
+      NSBezierPath *labelPath = [NSBezierPath bezierPathWithRoundedRect: labelBar xRadius: 2 yRadius: 2];
+      [labelPath fill];
     }
 }
 

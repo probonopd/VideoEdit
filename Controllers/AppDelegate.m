@@ -176,6 +176,31 @@
       [mi release];
     }
 
+  NSMenuItem *safeAreasItem = [[NSMenuItem alloc] init];
+  [safeAreasItem setTitle: @"Safe Areas"];
+  NSMenu *safeAreasMenu = [[NSMenu alloc] initWithTitle: @"Safe Areas"];
+  [safeAreasItem setSubmenu: safeAreasMenu];
+  [viewMenu addItem: safeAreasItem];
+  [safeAreasItem release];
+  [safeAreasMenu release];
+
+  NSArray *safeAreaItems = @[
+    @{ @"title": @"Off", @"tag": @0 },
+    @{ @"title": @"Broadcast", @"tag": @1 },
+    @{ @"title": @"Standard", @"tag": @2 }
+  ];
+  for (NSDictionary *itemInfo in safeAreaItems)
+    {
+      NSMenuItem *mi = [[NSMenuItem alloc]
+        initWithTitle: itemInfo[@"title"]
+               action: @selector(setSafeAreaMode:)
+        keyEquivalent: @""];
+      [mi setTag: [itemInfo[@"tag"] integerValue]];
+      [mi setTarget: nil];
+      [safeAreasMenu addItem: mi];
+      [mi release];
+    }
+
   NSMenuItem *sortByItem = [[NSMenuItem alloc] init];
   [sortByItem setTitle: @"Sort By"];
   NSMenu *sortMenu = [[NSMenu alloc] initWithTitle: @"Sort By"];
@@ -206,6 +231,39 @@
   [viewMenu addItemWithTitle: @"Find Clip"
                      action: @selector(findClip:)
               keyEquivalent: @"f"];
+
+  NSMenuItem *labelColorsItem = [[NSMenuItem alloc] init];
+  [labelColorsItem setTitle: @"Label Colors"];
+  NSMenu *labelColorsMenu = [[NSMenu alloc] initWithTitle: @"Label Colors"];
+  [labelColorsItem setSubmenu: labelColorsMenu];
+  [viewMenu addItem: labelColorsItem];
+  [labelColorsItem release];
+  [labelColorsMenu release];
+
+  NSArray *labelItems = @[
+    @{ @"title": @"None", @"hex": (NSString *)[NSNull null] },
+    @{ @"title": @"Red", @"hex": @"FF0000" },
+    @{ @"title": @"Orange", @"hex": @"FFA500" },
+    @{ @"title": @"Yellow", @"hex": @"FFFF00" },
+    @{ @"title": @"Green", @"hex": @"00FF00" },
+    @{ @"title": @"Blue", @"hex": @"0000FF" },
+    @{ @"title": @"Purple", @"hex": @"800080" },
+    @{ @"title": @"Gray", @"hex": @"808080" }
+  ];
+  for (NSDictionary *itemInfo in labelItems)
+    {
+      NSMenuItem *mi = [[NSMenuItem alloc]
+        initWithTitle: itemInfo[@"title"]
+               action: @selector(setClipColorLabel:)
+        keyEquivalent: @""];
+      if (itemInfo[@"hex"] == (NSString *)[NSNull null])
+        mi.representedObject = nil;
+      else
+        mi.representedObject = itemInfo[@"hex"];
+      [mi setTarget: self];
+      [labelColorsMenu addItem: mi];
+      [mi release];
+    }
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
   [windowItem setTitle: @"Window"];
@@ -456,12 +514,31 @@
     [doc.mainWindowController findClip: sender];
 }
 
+- (void)setClipColorLabel:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if (![doc isKindOfClass: [VideoDocument class]])
+    return;
+
+  NSString *hex = [sender representedObject];
+  [[doc.mainWindowController timelineView] setLabelColorHex: hex onSelectedClips: YES];
+}
+
 - (void)setGridInterval:(id)sender
 {
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController setGridInterval: sender];
+}
+
+- (void)setSafeAreaMode:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController setSafeAreaMode: sender];
 }
 
 - (void)focusTimeline:(id)sender
