@@ -13,6 +13,7 @@
 @property (nonatomic, strong) NSDate *creationDate;
 @property (nonatomic, strong) NSDate *modificationDate;
 @property (nonatomic, copy) NSArray<NSString *> *tags;
+@property (nonatomic, copy) NSString *notes;
 
 + (instancetype)metadata;
 + (instancetype)metadataWithSerializedRepresentation:(NSDictionary *)dict;

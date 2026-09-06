@@ -213,6 +213,8 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] VEProject: added metadata property, serialize/deserialize metadata
 - [x] InspectorController: when no clip selected, shows Project section with Author, Description, Creation Date (read-only), Tags (comma-separated)
 - [x] VideoDocument: initializes metadata on new project
+- [x] VEProjectMetadata: added notes NSString property for project notes
+- [x] InspectorController: Notes text view in project settings for user notes
 
 ### Phase 22 - Timeline Markers [partial]
 - [x] VETimelineMarker model: time, label, color, uniqueID
@@ -376,6 +378,33 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VEMLTEngine: RandomDissolve uses dissolve transition with seed
 - [x] TransitionPicker: added Smooth, Additive, NonAdd, Random transition buttons
 - [x] TransitionPicker: preview drawings for each new transition type
+
+### Phase 37 - Export Watermarking [done]
+- [x] VEExportTask: added watermark export settings keys (VEExportWatermarkEnabledKey, VEExportWatermarkTextKey, VEExportWatermarkImagePathKey, VEExportWatermarkPositionKey, VEExportWatermarkOpacityKey)
+- [x] VEExportTask: added VEExportWatermarkPosition enum (TopLeft, TopRight, BottomLeft, BottomRight, Center)
+- [x] VEExportTask: xmlStringWithWatermark method injects watermark filter into MLT XML
+- [x] VEExportTask: text watermark uses text: filter with string, colour, outline, rect properties
+- [x] VEExportTask: image watermark uses watermark filter with input and rect properties
+- [x] ExportPanel: Watermark section with enable checkbox, text field, position popup, opacity slider
+- [x] ExportPanel: Browse button to select image watermark file
+
+### Phase 38 - Track Mute/Solo [done]
+- [x] VETrack: added muted and soloed BOOL properties with serialization
+- [x] VETimelineLayout: added trackHeaderWidth property for track button area
+- [x] VETimelineView: draw mute/solo buttons in each track header
+- [x] VETimelineView: click mute button toggles track mute
+- [x] VETimelineView: click solo button toggles track solo
+- [x] VETimelineView: delegate method timelineViewDidChangeTrackStates: notifies controller
+- [x] VEMLTEngine: when building playlist, skips muted tracks or tracks that are not soloed when any track is soloed
+- [x] MainWindowController: toolbar Mute All and Solo All buttons
+
+### Phase 39 - Blend Modes for Overlay Clips [done]
+- [x] VEClip: added VEBlendMode enum (Normal, Multiply, Screen, Overlay, SoftLight, HardLight, Difference, Exclusion)
+- [x] VEClip: added blendMode property with serialization, copy, and restore support
+- [x] VEMLTEngine: blendModeStringForTrack: method converts VEBlendMode to MLT blend string
+- [x] VEMLTEngine: when creating qtblend composite for overlay track, applies blend mode from first clip on track
+- [x] VEMLTEngine: updateBlendMode: method updates clip's blend mode
+- [x] InspectorController: shows Blend Mode popup in Positioning section for overlay clips
 
 ## Known issues / next steps
 

@@ -31,6 +31,8 @@ static const double kDragThresholdPixels = 3.0;
 static const double kMinPixelsPerSecond = 4.0;
 static const double kMaxPixelsPerSecond = 600.0;
 static const double kZoomStep = 1.4;
+static const CGFloat kTrackHeaderWidth = 60.0;
+static const CGFloat kMuteSoloButtonSize = 18.0;
 
 /* Track and clip palette; muted rows, saturated clips, white selection
  * outlines so selected state survives every fill color. */
@@ -623,6 +625,85 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return MAX([_layout snappedTime: time
                        candidates: [self snapCandidatesExcludingClipIDs:
                                              excluded]], 0.0);
+}
+
+#pragma mark - Mute/Solo buttons
+
+- (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+{
+  return [self muteSoloButtonAtPoint:p isMute:YES outTrackKind:outKind];
+}
+
+- (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+{
+  return [self muteSoloButtonAtPoint:p isMute:NO outTrackKind:outKind];
+}
+
+- (BOOL)muteSoloButtonAtPoint:(NSPoint)p isMute:(BOOL)isMute outTrackKind:(VETrackKind *)outKind
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return NO;
+
+  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+    {
+      VETrackKind kind = (VETrackKind) boxed.integerValue;
+      CGFloat y = [_layout yForTrackKind: kind];
+      CGFloat rowH = [_layout rowHeightForKind: kind];
+
+      VETrack *track = [tl trackForKind: kind];
+      if (track == nil)
+        continue;
+
+      CGFloat buttonY = y + (rowH - kMuteSoloButtonSize * 2 - 4) / 2;
+      CGFloat buttonX = (kTrackHeaderWidth - kMuteSoloButtonSize) / 2;
+
+      NSRect buttonRect = isMute
+        ? NSMakeRect(buttonX, buttonY, kMuteSoloButtonSize, kMuteSoloButtonSize)
+        : NSMakeRect(buttonX, buttonY + kMuteSoloButtonSize + 2, kMuteSoloButtonSize, kMuteSoloButtonSize);
+
+      if (NSPointInRect(p, buttonRect))
+        {
+          if (outKind != NULL)
+            *outKind = kind;
+          return YES;
+        }
+    }
+  return NO;
+}
+
+- (void)toggleMuteForTrackKind:(VETrackKind)kind
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+  VETrack *track = [tl trackForKind: kind];
+  if (track == nil)
+    return;
+  track.muted = !track.muted;
+  [self setNeedsDisplay: YES];
+  [self notifyTrackStateChanged];
+}
+
+- (void)toggleSoloForTrackKind:(VETrackKind)kind
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+  VETrack *track = [tl trackForKind: kind];
+  if (track == nil)
+    return;
+  track.soloed = !track.soloed;
+  [self setNeedsDisplay: YES];
+  [self notifyTrackStateChanged];
+}
+
+- (void)notifyTrackStateChanged
+{
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(timelineViewDidChangeTrackStates:)])
+    [_delegate timelineViewDidChangeTrackStates: self];
 }
 
 #pragma mark - Mouse handling

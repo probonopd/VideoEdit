@@ -1542,8 +1542,38 @@ static NSColor *VEColorFromHex(NSString *hex)
   double endRy = (_height - endRh) / 2.0 + endDy;
   if (outEndGeo)
     *outEndGeo = [NSString stringWithFormat: @"%@ %@ %@x%@",
-                   VENum(endRx), VENum(endRy),
-                   VENum(endRw), VENum(endRh)];
+                    VENum(endRx), VENum(endRy),
+                    VENum(endRw), VENum(endRh)];
+}
+
+- (NSString *)blendModeStringForTrack:(VETrack *)track
+{
+  if (track.clips.count == 0)
+    return nil;
+
+  VEClip *firstClip = track.clips[0];
+  if (firstClip.blendMode == VEBlendModeNormal)
+    return nil;
+
+  switch (firstClip.blendMode)
+    {
+      case VEBlendModeMultiply:
+        return @"multiply";
+      case VEBlendModeScreen:
+        return @"screen";
+      case VEBlendModeOverlay:
+        return @"overlay";
+      case VEBlendModeSoftLight:
+        return @"softlight";
+      case VEBlendModeHardLight:
+        return @"hardlight";
+      case VEBlendModeDifference:
+        return @"difference";
+      case VEBlendModeExclusion:
+        return @"exclusion";
+      default:
+        return nil;
+    }
 }
 
 /* Builds the animated qtblend rect compositing a whole video track onto
@@ -1783,6 +1813,16 @@ static NSColor *VEColorFromHex(NSString *hex)
   BOOL trackIsMain[4] = { YES, NO, NO, NO };
   BOOL trackIsVideo[4] = { YES, YES, YES, NO };
 
+  BOOL anyTrackSoloed = NO;
+  for (int i = 0; i < 4; i++)
+    {
+      if (orderedTracks[i] && orderedTracks[i].soloed)
+        {
+          anyTrackSoloed = YES;
+          break;
+        }
+    }
+
   /* Multitrack slots must stay contiguous: MLT's refresh walks every
    * slot up to the highest connected index and dereferences NULL holes,
    * so an empty middle track (e.g. no overlays but titles present) must
@@ -1793,6 +1833,12 @@ static NSColor *VEColorFromHex(NSString *hex)
       VETrack *track = orderedTracks[i];
       if (!track || track.clips.count == 0)
         continue;
+
+      BOOL trackMuted = track.muted;
+      BOOL trackShouldPlay = !trackMuted && (!anyTrackSoloed || track.soloed);
+      if (!trackShouldPlay)
+        continue;
+
       mlt_playlist playlist = [self playlistForTrack: track
                                               isMain: trackIsMain[i]
                                                error: error];
@@ -1827,6 +1873,11 @@ static NSColor *VEColorFromHex(NSString *hex)
                      rotationAnimation: &rotationAnim] UTF8String]);
       if (rotationAnim)
         mlt_properties_set(cp, "rotation", rotationAnim.UTF8String);
+
+      NSString *blendStr = [self blendModeStringForTrack: track];
+      if (blendStr != nil)
+        mlt_properties_set(cp, "blend", [blendStr UTF8String]);
+
       mlt_field_plant_transition(field, composite, 0, slot);
       [_transitions addObject: [NSValue valueWithPointer: composite]];
       slot++;
@@ -2458,6 +2509,15 @@ static NSColor *VEColorFromHex(NSString *hex)
           mlt_properties_set(fp, "rotate", VENum(radians).UTF8String);
         }
     }
+}
+
+- (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.blendMode = blendMode;
 }
 
 @end

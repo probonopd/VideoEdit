@@ -14,6 +14,8 @@
 @synthesize kind = _kind;
 @synthesize mediaType = _mediaType;
 @synthesize trackIndex = _trackIndex;
+@synthesize muted = _muted;
+@synthesize soloed = _soloed;
 
 - (BOOL)isOverlayTrack
 {
@@ -29,6 +31,8 @@
       _kind = VETrackKindMain;
       _mediaType = VETrackMediaTypeVideo;
       _trackIndex = -1;
+      _muted = NO;
+      _soloed = NO;
     }
   return self;
 }
@@ -43,6 +47,10 @@
         t.mediaType = (VETrackMediaType)[dict[@"mediaType"] integerValue];
       if (dict[@"trackIndex"] != nil)
         t.trackIndex = [dict[@"trackIndex"] integerValue];
+      if (dict[@"muted"] != nil)
+        t.muted = [dict[@"muted"] boolValue];
+      if (dict[@"soloed"] != nil)
+        t.soloed = [dict[@"soloed"] boolValue];
       NSArray *clips = dict[@"clips"];
       for (NSDictionary *cd in clips)
         [t addClip: [VEClip clipWithSerializedRepresentation: cd]];
@@ -114,6 +122,8 @@
   return @{ @"kind": @(_kind),
             @"mediaType": @(_mediaType),
             @"trackIndex": @(_trackIndex),
+            @"muted": @(_muted),
+            @"soloed": @(_soloed),
             @"clips": out };
 }
 
@@ -123,6 +133,8 @@
   copy->_kind = _kind;
   copy->_mediaType = _mediaType;
   copy->_trackIndex = _trackIndex;
+  copy->_muted = _muted;
+  copy->_soloed = _soloed;
   for (VEClip *c in _clips)
     [copy->_clips addObject: [c copyWithZone: zone]];
   return copy;

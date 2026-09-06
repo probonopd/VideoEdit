@@ -50,5 +50,7 @@
 - (void)matchDurations:(id)sender;
 - (void)findClip:(id)sender;
 - (void)setGridInterval:(id)sender;
+- (void)muteAllTracks:(id)sender;
+- (void)soloAllTracks:(id)sender;
 
 @end

@@ -15,6 +15,7 @@
   m.creationDate = [NSDate date];
   m.modificationDate = [NSDate date];
   m.tags = @[];
+  m.notes = @"";
   return m;
 }
 
@@ -27,6 +28,7 @@
       _creationDate = [[NSDate date] retain];
       _modificationDate = [[NSDate date] retain];
       _tags = [@[] copy];
+      _notes = [@"" copy];
     }
   return self;
 }
@@ -49,6 +51,8 @@
         m.modificationDate = [NSDate dateWithTimeIntervalSince1970: [dict[@"modificationDate"] doubleValue]];
       if ([dict[@"tags"] isKindOfClass: [NSArray class]])
         m.tags = dict[@"tags"];
+      if ([dict[@"notes"] isKindOfClass: [NSString class]])
+        m.notes = dict[@"notes"];
     }
   return m;
 }
@@ -66,6 +70,8 @@
     dict[@"modificationDate"] = @([_modificationDate timeIntervalSince1970]);
   if (_tags != nil)
     dict[@"tags"] = _tags;
+  if (_notes != nil && [_notes length] > 0)
+    dict[@"notes"] = _notes;
   return dict;
 }
 
@@ -77,6 +83,7 @@
   copy->_creationDate = [_creationDate copyWithZone: zone];
   copy->_modificationDate = [_modificationDate copyWithZone: zone];
   copy->_tags = [_tags copyWithZone: zone];
+  copy->_notes = [_notes copyWithZone: zone];
   return copy;
 }
 
@@ -87,6 +94,7 @@
   [_creationDate release];
   [_modificationDate release];
   [_tags release];
+  [_notes release];
   [super dealloc];
 }
 

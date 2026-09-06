@@ -9,6 +9,7 @@
 
 #import "VEMediaEngine.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip.h"
 
 /* MLT-backed implementation of VEMediaEngine (SPEC 26/36).
  *
@@ -50,5 +51,6 @@
 - (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID;
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID;
 - (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID;
+- (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID;
 
 @end

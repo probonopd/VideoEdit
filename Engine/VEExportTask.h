@@ -30,6 +30,20 @@ extern NSString * const VEExportFormatKey;        /* container, "mp4" */
 extern NSString * const VEExportGpuTypeKey;       /* NSNumber, VEExportGpuType */
 extern NSString * const VEExportCodecKey;         /* NSNumber, VEExportCodec */
 extern NSString * const VEExportGOPKey;           /* NSNumber, keyframe interval in frames */
+extern NSString * const VEExportWatermarkEnabledKey;   /* NSNumber BOOL */
+extern NSString * const VEExportWatermarkTextKey;     /* NSString */
+extern NSString * const VEExportWatermarkImagePathKey; /* NSString */
+extern NSString * const VEExportWatermarkPositionKey; /* NSNumber, VEExportWatermarkPosition */
+extern NSString * const VEExportWatermarkOpacityKey;  /* NSNumber double 0.0-1.0 */
+
+typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
+{
+  VEExportWatermarkPositionTopLeft = 0,
+  VEExportWatermarkPositionTopRight,
+  VEExportWatermarkPositionBottomLeft,
+  VEExportWatermarkPositionBottomRight,
+  VEExportWatermarkPositionCenter
+};
 
 /* Background export runner: renders an MLT XML string (as produced by
  * -mltXMLString on the engine) to a media file by driving the external

@@ -145,6 +145,12 @@
   (void)view;
 }
 
+- (void)timelineViewDidChangeTrackStates:(id)view
+{
+  (void)view;
+  [self syncEngineWithTimeline];
+}
+
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view
 {
   (void)view;

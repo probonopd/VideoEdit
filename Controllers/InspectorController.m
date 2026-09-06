@@ -35,7 +35,7 @@ static const CGFloat kFieldWidth = 50.0;
 static const CGFloat kMargin = 8.0;
 static const CGFloat kGroupSpacing = 12.0;
 
-@interface InspectorController ()
+@interface InspectorController () <NSTextViewDelegate>
 - (void)buildInterface;
 - (void)rebuildContent;
 - (CGFloat)addGroupHeader:(NSString *)title atY:(CGFloat)y;
@@ -106,6 +106,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_addSpeedKeyframeButton release];
   [_speedKeyframeListView release];
   [_stabilizationCheckbox release];
+  [_notesTextView release];
   [super dealloc];
 }
 
@@ -425,6 +426,56 @@ static const CGFloat kGroupSpacing = 12.0;
       double posY = _currentClip.positionYKeyframes.isEmpty ? 0.0 : [_currentClip.positionYKeyframes valueAtTime: 0];
       [_positionYSlider setDoubleValue: posY];
       [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", posY]];
+
+      y -= kRowHeight + 4;
+      NSRect blendLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
+      NSTextField *blendLabel = [self makeLabeledField: @"Blend Mode" frame: blendLabelRect];
+      [_contentView addSubview: blendLabel];
+
+      NSPopUpButton *blendModePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
+                                                                 pullsDown: NO];
+      [blendModePopup addItemsWithTitles: @[
+        @"Normal",
+        @"Multiply",
+        @"Screen",
+        @"Overlay",
+        @"Soft Light",
+        @"Hard Light",
+        @"Difference",
+        @"Exclusion"
+      ]];
+      [blendModePopup setTarget: self];
+      [blendModePopup setAction: @selector(blendModeChanged:)];
+      [_contentView addSubview: blendModePopup];
+
+      switch (_currentClip.blendMode)
+        {
+          case VEBlendModeMultiply:
+            [blendModePopup selectItemWithTitle: @"Multiply"];
+            break;
+          case VEBlendModeScreen:
+            [blendModePopup selectItemWithTitle: @"Screen"];
+            break;
+          case VEBlendModeOverlay:
+            [blendModePopup selectItemWithTitle: @"Overlay"];
+            break;
+          case VEBlendModeSoftLight:
+            [blendModePopup selectItemWithTitle: @"Soft Light"];
+            break;
+          case VEBlendModeHardLight:
+            [blendModePopup selectItemWithTitle: @"Hard Light"];
+            break;
+          case VEBlendModeDifference:
+            [blendModePopup selectItemWithTitle: @"Difference"];
+            break;
+          case VEBlendModeExclusion:
+            [blendModePopup selectItemWithTitle: @"Exclusion"];
+            break;
+          default:
+            [blendModePopup selectItemWithTitle: @"Normal"];
+            break;
+        }
+      [blendModePopup release];
     }
 
   if (_currentClip.isTitleClip)
@@ -772,6 +823,16 @@ static const CGFloat kGroupSpacing = 12.0;
 
 #pragma mark - Actions
 
+- (void)textDidChange:(NSNotification *)notification
+{
+  if (_document == nil || _document.project == nil)
+    return;
+  if ([notification object] == _notesTextView)
+    {
+      _document.project.metadata.notes = _notesTextView.string;
+    }
+}
+
 - (void)keyframeButtonClicked:(id)sender
 {
   if (_currentClip == nil)
@@ -1080,6 +1141,36 @@ static const CGFloat kGroupSpacing = 12.0;
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
+- (void)blendModeChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+
+  NSPopUpButton *popup = sender;
+  NSString *title = popup.titleOfSelectedItem;
+  VEBlendMode blendMode = VEBlendModeNormal;
+
+  if ([title isEqualToString: @"Multiply"])
+    blendMode = VEBlendModeMultiply;
+  else if ([title isEqualToString: @"Screen"])
+    blendMode = VEBlendModeScreen;
+  else if ([title isEqualToString: @"Overlay"])
+    blendMode = VEBlendModeOverlay;
+  else if ([title isEqualToString: @"Soft Light"])
+    blendMode = VEBlendModeSoftLight;
+  else if ([title isEqualToString: @"Hard Light"])
+    blendMode = VEBlendModeHardLight;
+  else if ([title isEqualToString: @"Difference"])
+    blendMode = VEBlendModeDifference;
+  else if ([title isEqualToString: @"Exclusion"])
+    blendMode = VEBlendModeExclusion;
+
+  _currentClip.blendMode = blendMode;
+  [(VEMLTEngine *)_document.engine
+      updateBlendMode: blendMode onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
 - (BOOL)clipIsImageClip:(VEClip *)clip
 {
   if (clip == nil)
@@ -1124,6 +1215,31 @@ static const CGFloat kGroupSpacing = 12.0;
   [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs",
                                          _document.project.settings.defaultImageDuration]];
   [_contentView addSubview: _imageDurationField];
+
+  y -= kGroupSpacing;
+  y = [self addGroupHeader: @"Notes" atY: y];
+  y -= 60;
+
+  NSScrollView *notesScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, 60)];
+  [notesScrollView setHasVerticalScroller: YES];
+  [notesScrollView setBorderType: NSBezelBorder];
+
+  _notesTextView = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, kInspectorWidth - 2 * kMargin - 2, 58)];
+  [_notesTextView setMinSize: NSMakeSize(0, 0)];
+  [_notesTextView setMaxSize: NSMakeSize(kInspectorWidth - 2 * kMargin - 2, FLT_MAX)];
+  [_notesTextView setVerticallyResizable: YES];
+  [_notesTextView setHorizontallyResizable: NO];
+  [_notesTextView setAutoresizingMask: NSViewWidthSizable];
+  [[_notesTextView textContainer] setContainerSize: NSMakeSize(kInspectorWidth - 2 * kMargin - 2, FLT_MAX)];
+  [[_notesTextView textContainer] setWidthTracksTextView: YES];
+  [_notesTextView setFont: [NSFont systemFontOfSize: 11]];
+  [_notesTextView setString: _document.project.metadata.notes ?: @""];
+  [_notesTextView setDelegate: self];
+
+  [notesScrollView setDocumentView: _notesTextView];
+  [_notesTextView release];
+  [_contentView addSubview: notesScrollView];
+  [notesScrollView release];
 
   y -= kGroupSpacing;
   y = [self addGroupHeader: @"Cache" atY: y];

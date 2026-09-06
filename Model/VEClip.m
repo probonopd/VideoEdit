@@ -35,6 +35,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   NSMutableArray<VESpeedKeyframe *> *_speedKeyframes;
   NSMutableDictionary<NSString *, VEKeyframeAnimation *> *_keyframeAnimations;
   BOOL _stabilizationEnabled;
+  VEBlendMode _blendMode;
 }
 
 @synthesize volumeKeyframes = _volumeKeyframes;
@@ -71,6 +72,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _rotationKeyframes = [VEKeyframes new];
       _speedKeyframes = [NSMutableArray new];
       _stabilizationEnabled = NO;
+      _blendMode = VEBlendModeNormal;
     }
   return self;
 }
@@ -204,6 +206,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     d[@"flip-vertical"] = @(_flipVertical);
   if (_rotationDegrees != 0.0)
     d[@"rotation-degrees"] = @(_rotationDegrees);
+  if (_blendMode != VEBlendModeNormal)
+    d[@"blend-mode"] = @((NSInteger)_blendMode);
 
   if ([_effects count] > 0)
     {
@@ -291,6 +295,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   c->_flipHorizontal = [dict[@"flip-horizontal"] boolValue];
   c->_flipVertical = [dict[@"flip-vertical"] boolValue];
   c->_rotationDegrees = [dict[@"rotation-degrees"] doubleValue];
+  NSInteger blendMode = [dict[@"blend-mode"] integerValue];
+  if (blendMode >= VEBlendModeNormal && blendMode <= VEBlendModeExclusion)
+    c->_blendMode = (VEBlendMode)blendMode;
 
   for (NSDictionary *ed in dict[@"effects"])
     [c->_effects addObject:
@@ -375,6 +382,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_flipVertical = _flipVertical;
   copy->_rotationDegrees = _rotationDegrees;
   copy->_stabilizationEnabled = _stabilizationEnabled;
+  copy->_blendMode = _blendMode;
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
@@ -422,6 +430,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _flipVertical = tmp->_flipVertical;
   _rotationDegrees = tmp->_rotationDegrees;
   _stabilizationEnabled = tmp->_stabilizationEnabled;
+  _blendMode = tmp->_blendMode;
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];

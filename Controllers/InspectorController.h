@@ -85,6 +85,7 @@
   NSTextField *_descriptionField;
   NSTextField *_creationDateField;
   NSTextField *_tagsField;
+  NSTextView *_notesTextView;
 
   NSTextField *_speedStatusField;
   NSButton *_addSpeedKeyframeButton;

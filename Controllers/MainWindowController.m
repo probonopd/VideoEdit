@@ -12,6 +12,7 @@
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "VETimelineLayout.h"
+#import "VETimeline.h"
 #import "VEProject.h"
 #import "InspectorController.h"
 #import "MediaLibraryController.h"
@@ -143,27 +144,29 @@
   NSArray *itemIdentifiers = @[
     @"Import", @"Title", @"Transition",
     @"Separator",
+    @"MuteAll", @"SoloAll",
+    @"Separator",
     @"ZoomIn", @"ZoomOut", @"Snap",
     @"FlexibleSpace",
     @"Inspector"
   ];
 
-  NSInteger index = 0;
+  NSInteger toolbarIndex = 0;
   for (NSString *ident in itemIdentifiers)
     {
       if ([ident isEqualToString: @"Separator"])
         {
-          [_toolbar insertItemWithItemIdentifier: NSToolbarSeparatorItemIdentifier atIndex: index];
+          [_toolbar insertItemWithItemIdentifier: NSToolbarSeparatorItemIdentifier atIndex: toolbarIndex];
         }
       else if ([ident isEqualToString: @"FlexibleSpace"])
         {
-          [_toolbar insertItemWithItemIdentifier: NSToolbarFlexibleSpaceItemIdentifier atIndex: index];
+          [_toolbar insertItemWithItemIdentifier: NSToolbarFlexibleSpaceItemIdentifier atIndex: toolbarIndex];
         }
       else
         {
-          [_toolbar insertItemWithItemIdentifier: ident atIndex: index];
+          [_toolbar insertItemWithItemIdentifier: ident atIndex: toolbarIndex];
         }
-      index++;
+      toolbarIndex++;
     }
 
   [_toolbar setDelegate: self];
@@ -671,6 +674,18 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.paletteLabel = @"Toggle Inspector";
       item.toolTip = @"Show or hide the inspector panel";
     }
+  else if ([itemIdentifier isEqualToString: @"MuteAll"])
+    {
+      item.action = @selector(muteAllTracks:);
+      item.paletteLabel = @"Mute All";
+      item.toolTip = @"Mute all tracks";
+    }
+  else if ([itemIdentifier isEqualToString: @"SoloAll"])
+    {
+      item.action = @selector(soloAllTracks:);
+      item.paletteLabel = @"Solo All";
+      item.toolTip = @"Solo all tracks (mute all except selected)";
+    }
 
   return [item autorelease];
 }
@@ -792,6 +807,54 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   [_timelineController matchDurationsForSelectedClips];
 }
 
+- (void)muteAllTracks:(id)sender
+{
+  (void)sender;
+  if (_timelineController == nil || _timelineController.document == nil)
+    return;
+  VETimeline *tl = _timelineController.document.project.timeline;
+  BOOL allMuted = YES;
+  for (VETrack *track in tl.tracks)
+    {
+      if (!track.muted)
+        {
+          allMuted = NO;
+          break;
+        }
+    }
+  for (VETrack *track in tl.tracks)
+    {
+      track.muted = allMuted ? NO : YES;
+      track.soloed = NO;
+    }
+  [_timelineView setNeedsDisplay: YES];
+  [_timelineController syncEngineWithTimeline];
+}
+
+- (void)soloAllTracks:(id)sender
+{
+  (void)sender;
+  if (_timelineController == nil || _timelineController.document == nil)
+    return;
+  VETimeline *tl = _timelineController.document.project.timeline;
+  BOOL allSoloed = YES;
+  for (VETrack *track in tl.tracks)
+    {
+      if (!track.soloed)
+        {
+          allSoloed = NO;
+          break;
+        }
+    }
+  for (VETrack *track in tl.tracks)
+    {
+      track.soloed = allSoloed ? NO : YES;
+      track.muted = NO;
+    }
+  [_timelineView setNeedsDisplay: YES];
+  [_timelineController syncEngineWithTimeline];
+}
+
 #pragma mark - VETimelineViewDelegate
 
 - (void)timelineViewDidRequestUndo:(id)view
@@ -810,6 +873,12 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)view;
   [_timelineView zoomToFitAll];
+}
+
+- (void)timelineViewDidChangeTrackStates:(id)view
+{
+  (void)view;
+  [_timelineController syncEngineWithTimeline];
 }
 
 @end

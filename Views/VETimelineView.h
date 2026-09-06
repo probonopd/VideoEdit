@@ -49,6 +49,7 @@
                          onTrack:(VETrackKind)kind;
 - (void)timelineView:(id)view
     requestTransitionEditorForClipWithID:(NSString *)clipID;
+- (void)timelineViewDidChangeTrackStates:(id)view;
 @end
 
 /* Single custom timeline surface (PLAN decision 9): one view draws all

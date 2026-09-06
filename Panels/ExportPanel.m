@@ -59,6 +59,12 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSPopUpButton *audioBitratePopup;
 @property (nonatomic, retain) NSSlider *gopSlider;
 @property (nonatomic, retain) NSTextField *gopLabel;
+@property (nonatomic, retain) NSButton *watermarkCheckbox;
+@property (nonatomic, retain) NSTextField *watermarkTextField;
+@property (nonatomic, retain) NSPopUpButton *watermarkPositionPopup;
+@property (nonatomic, retain) NSSlider *watermarkOpacitySlider;
+@property (nonatomic, retain) NSTextField *watermarkOpacityLabel;
+@property (nonatomic, retain) NSButton *watermarkBrowseButton;
 
 @end
 
@@ -116,6 +122,12 @@ static NSString * const kFormatMKVI = @"mkv";
   [_audioBitratePopup release];
   [_gopSlider release];
   [_gopLabel release];
+  [_watermarkCheckbox release];
+  [_watermarkTextField release];
+  [_watermarkPositionPopup release];
+  [_watermarkOpacitySlider release];
+  [_watermarkOpacityLabel release];
+  [_watermarkBrowseButton release];
   [super dealloc];
 }
 
@@ -327,6 +339,20 @@ static NSString * const kFormatMKVI = @"mkv";
 
   if (gpuType != VEExportGpuTypeNone)
     settings[VEExportGpuTypeKey] = @(gpuType);
+
+  if (_watermarkCheckbox.state == NSOnState)
+    {
+      settings[VEExportWatermarkEnabledKey] = @YES;
+      NSString *watermarkText = _watermarkTextField.stringValue;
+      if (watermarkText.length > 0)
+        settings[VEExportWatermarkTextKey] = watermarkText;
+      settings[VEExportWatermarkPositionKey] = @([_watermarkPositionPopup indexOfSelectedItem]);
+      settings[VEExportWatermarkOpacityKey] = @(_watermarkOpacitySlider.doubleValue);
+    }
+  else
+    {
+      settings[VEExportWatermarkEnabledKey] = @NO;
+    }
 
   [_exportWindow close];
   [self showProgressPanel];
@@ -771,6 +797,65 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= rowH + 10;
 
+  _watermarkCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
+  [_watermarkCheckbox setButtonType: NSSwitchButton];
+  [_watermarkCheckbox setTitle: @"Watermark"];
+  [_watermarkCheckbox setState: NSOffState];
+  [_watermarkCheckbox setTarget: self];
+  [_watermarkCheckbox setAction: @selector(watermarkToggled:)];
+  [content addSubview: _watermarkCheckbox];
+
+  y -= rowH + gap;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
+  [label setStringValue: @"Watermark Text:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [content addSubview: label];
+  [label release];
+
+  _watermarkTextField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW - 90, rowH)];
+  [_watermarkTextField setPlaceholderString: @"Enter watermark text"];
+  [_watermarkTextField setEnabled: NO];
+  [content addSubview: _watermarkTextField];
+
+  _watermarkBrowseButton = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + fieldW - 80, y, 70, rowH)];
+  [_watermarkBrowseButton setTitle: @"Browse..."];
+  [_watermarkBrowseButton setTarget: self];
+  [_watermarkBrowseButton setAction: @selector(watermarkBrowseImage:)];
+  [_watermarkBrowseButton setEnabled: NO];
+  [content addSubview: _watermarkBrowseButton];
+
+  y -= rowH + gap;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
+  [label setStringValue: @"Position:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [content addSubview: label];
+  [label release];
+
+  _watermarkPositionPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(fieldX, y, 150, rowH)];
+  [_watermarkPositionPopup addItemsWithTitles: @[@"Top Left", @"Top Right", @"Bottom Left", @"Bottom Right", @"Center"]];
+  [_watermarkPositionPopup selectItemAtIndex: 3];
+  [_watermarkPositionPopup setEnabled: NO];
+  [content addSubview: _watermarkPositionPopup];
+
+  _watermarkOpacityLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX + 160, y, 60, rowH)];
+  [_watermarkOpacityLabel setStringValue: @"Opacity:"];
+  [_watermarkOpacityLabel setEditable: NO];
+  [_watermarkOpacityLabel setBordered: NO];
+  [content addSubview: _watermarkOpacityLabel];
+
+  _watermarkOpacitySlider = [[NSSlider alloc] initWithFrame: NSMakeRect(fieldX + 220, y, 100, rowH)];
+  [_watermarkOpacitySlider setMinValue: 0.1];
+  [_watermarkOpacitySlider setMaxValue: 1.0];
+  [_watermarkOpacitySlider setDoubleValue: 0.7];
+  [_watermarkOpacitySlider setEnabled: NO];
+  [content addSubview: _watermarkOpacitySlider];
+
+  y -= rowH + 10;
+
   _advancedCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
   [_advancedCheckbox setButtonType: NSSwitchButton];
   [_advancedCheckbox setTitle: @"Advanced"];
@@ -1007,6 +1092,35 @@ static NSString * const kFormatMKVI = @"mkv";
   frame.size.height += delta;
   frame.origin.y -= delta;
   [_exportWindow setFrame: frame display: YES animate: YES];
+}
+
+- (void)watermarkToggled:(id)sender
+{
+  NSButton *checkbox = sender;
+  BOOL enabled = (checkbox.state == NSOnState);
+  [_watermarkTextField setEnabled: enabled];
+  [_watermarkBrowseButton setEnabled: enabled];
+  [_watermarkPositionPopup setEnabled: enabled];
+  [_watermarkOpacitySlider setEnabled: enabled];
+}
+
+- (void)watermarkBrowseImage:(id)sender
+{
+  (void)sender;
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle: @"Select Watermark Image"];
+#if defined(__APPLE__) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
+  [panel setAllowedContentTypes: @[[UTType image]]];
+#else
+  [panel setAllowedTypes: @[@"public.image"]];
+#endif
+  [panel beginSheetModalForWindow: _exportWindow completionHandler: ^(NSModalResponse result) {
+    if (result == NSOKButton)
+      {
+        NSURL *url = panel.URL;
+        [_watermarkTextField setStringValue: url.path];
+      }
+  }];
 }
 
 - (void)videoBitrateChanged:(id)sender

@@ -27,6 +27,18 @@ extern NSString * const VETitleFadeInSecondsKey;
 extern NSString * const VETitleFadeOutSecondsKey;
 extern NSString * const VETitleAnimationDurationKey;
 
+/* Blend modes for overlay clip compositing. Used with qtblend transition. */
+typedef NS_ENUM(NSInteger, VEBlendMode) {
+  VEBlendModeNormal = 0,
+  VEBlendModeMultiply,
+  VEBlendModeScreen,
+  VEBlendModeOverlay,
+  VEBlendModeSoftLight,
+  VEBlendModeHardLight,
+  VEBlendModeDifference,
+  VEBlendModeExclusion
+};
+
 /* One clip on one track. assetID == nil means a title clip whose content
  * lives in titlePayload. For images/titles sourceIn/sourceOut encode the
  * display duration since there is no source timeline to trim. */
@@ -91,6 +103,9 @@ extern NSString * const VETitleAnimationDurationKey;
 
 /* Video stabilization: when YES, applies deshake filter to the clip. */
 @property (nonatomic, assign) BOOL stabilizationEnabled;
+
+/* Blend mode for overlay clip compositing (Phase 37). Enum defined above. */
+@property (nonatomic, assign) VEBlendMode blendMode;
 
 /* UI-facing keyframe animations keyed by property name ("volume", "opacity",
  * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation

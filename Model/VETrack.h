@@ -29,6 +29,8 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 
 @property (nonatomic, assign) VETrackKind kind;
 @property (nonatomic, assign) VETrackMediaType mediaType;
+@property (nonatomic, assign) BOOL muted;
+@property (nonatomic, assign) BOOL soloed;
 
 /* Zero-based index within the timeline's track list; set by VETimeline. */
 @property (nonatomic, assign) NSInteger trackIndex;

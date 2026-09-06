@@ -23,6 +23,11 @@ NSString * const VEExportFormatKey = @"format";
 NSString * const VEExportGpuTypeKey = @"gpuAccelerationType";
 NSString * const VEExportCodecKey = @"codec";
 NSString * const VEExportGOPKey = @"gop";
+NSString * const VEExportWatermarkEnabledKey = @"watermarkEnabled";
+NSString * const VEExportWatermarkTextKey = @"watermarkText";
+NSString * const VEExportWatermarkImagePathKey = @"watermarkImagePath";
+NSString * const VEExportWatermarkPositionKey = @"watermarkPosition";
+NSString * const VEExportWatermarkOpacityKey = @"watermarkOpacity";
 
 typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
 {
@@ -207,6 +212,118 @@ static NSString *VEPercentageInLine(NSString *line)
   return gpuType;
 }
 
+- (NSString *)xmlStringWithWatermark
+{
+  NSNumber *enabledNum = _settings[VEExportWatermarkEnabledKey];
+  if (!enabledNum || ![enabledNum boolValue])
+    return _xmlString;
+
+  NSString *watermarkText = _settings[VEExportWatermarkTextKey];
+  NSString *watermarkImagePath = _settings[VEExportWatermarkImagePathKey];
+  NSNumber *positionNum = _settings[VEExportWatermarkPositionKey];
+  NSNumber *opacityNum = _settings[VEExportWatermarkOpacityKey];
+  double opacity = opacityNum ? [opacityNum doubleValue] : 0.5;
+
+  VEExportWatermarkPosition position = positionNum ? [positionNum integerValue] : VEExportWatermarkPositionBottomRight;
+
+  NSString *filterXML = nil;
+
+  if (watermarkText.length > 0)
+    {
+      NSString *geometry = [self geometryStringForPosition:position size:0.15];
+      filterXML = [NSString stringWithFormat:
+        @"  <filter mlt_service=\"text\">\n"
+        @"    <property name=\"string\">%@</property>\n"
+        @"    <property name=\"weight\">200</property>\n"
+        @"    <property name=\"colour\">white</property>\n"
+        @"    <property name=\"outlinecolour\">black</property>\n"
+        @"    <property name=\"outline\">1</property>\n"
+        @"    <property name=\"rect\">%@:%g</property>\n"
+        @"  </filter>\n",
+        [self escapeXMLString:watermarkText],
+        geometry,
+        opacity];
+    }
+  else if (watermarkImagePath.length > 0)
+    {
+      NSString *geometry = [self geometryStringForPosition:position size:0.2];
+      filterXML = [NSString stringWithFormat:
+        @"  <filter mlt_service=\"watermark\">\n"
+        @"    <property name=\"input\">%@</property>\n"
+        @"    <property name=\"rect\">%@:%g</property>\n"
+        @"  </filter>\n",
+        [self escapeXMLString:watermarkImagePath],
+        geometry,
+        opacity];
+    }
+  else
+    {
+      return _xmlString;
+    }
+
+  NSRange tractorRange = [_xmlString rangeOfString:@"<tractor"];
+  if (tractorRange.location == NSNotFound)
+    return _xmlString;
+
+  NSUInteger insertPos = NSMaxRange(tractorRange);
+  NSRange endTagRange = [_xmlString rangeOfString:@">" options:0 range:NSMakeRange(insertPos, [_xmlString length] - insertPos)];
+  if (endTagRange.location == NSNotFound)
+    return _xmlString;
+
+  insertPos = NSMaxRange(endTagRange);
+
+  return [_xmlString stringByReplacingCharactersInRange:NSMakeRange(insertPos, 0)
+                                            withString:filterXML];
+}
+
+- (NSString *)geometryStringForPosition:(VEExportWatermarkPosition)position size:(double)size
+{
+  double width = size;
+  double height = size;
+  double x = 0.0;
+  double y = 0.0;
+
+  switch (position)
+    {
+      case VEExportWatermarkPositionTopLeft:
+        x = 0.0;
+        y = 0.0;
+        break;
+      case VEExportWatermarkPositionTopRight:
+        x = 1.0 - width;
+        y = 0.0;
+        break;
+      case VEExportWatermarkPositionBottomLeft:
+        x = 0.0;
+        y = 1.0 - height;
+        break;
+      case VEExportWatermarkPositionBottomRight:
+        x = 1.0 - width;
+        y = 1.0 - height;
+        break;
+      case VEExportWatermarkPositionCenter:
+        x = (1.0 - width) / 2.0;
+        y = (1.0 - height) / 2.0;
+        break;
+    }
+
+  return [NSString stringWithFormat:@"%g%%,%g%%:%g%%,%g%%",
+          x * 100, y * 100, width * 100, height * 100];
+}
+
+- (NSString *)escapeXMLString:(NSString *)input
+{
+  if (!input)
+    return @"";
+  NSMutableString *escaped = [input mutableCopy];
+  [escaped replaceOccurrencesOfString:@"&" withString:@"&amp;" options:0 range:NSMakeRange(0, escaped.length)];
+  [escaped replaceOccurrencesOfString:@"<" withString:@"&lt;" options:0 range:NSMakeRange(0, escaped.length)];
+  [escaped replaceOccurrencesOfString:@">" withString:@"&gt;" options:0 range:NSMakeRange(0, escaped.length)];
+  [escaped replaceOccurrencesOfString:@"\"" withString:@"&quot;" options:0 range:NSMakeRange(0, escaped.length)];
+  [escaped replaceOccurrencesOfString:@"'" withString:@"&apos;" options:0 range:NSMakeRange(0, escaped.length)];
+  return [escaped autorelease];
+}
+
 /* Consumer options after "avformat:<path>": geometry from the settings,
  * codec/bitrate/container defaults otherwise. Unknown or empty settings
  * are simply not emitted rather than guessed at. */
@@ -381,7 +498,8 @@ static NSString *VEPercentageInLine(NSString *line)
       return NO;
     }
   NSString *xmlPath = [dir stringByAppendingPathComponent: @"graph.xml"];
-  if (![_xmlString writeToFile: xmlPath
+  NSString *finalXML = [self xmlStringWithWatermark];
+  if (![finalXML writeToFile: xmlPath
                     atomically: YES
                       encoding: NSUTF8StringEncoding
                          error: nil])
