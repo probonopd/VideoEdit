@@ -687,6 +687,9 @@ static NSString * const kSortBySize = @"Size";
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
+  if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
+    return NSDragOperationCopy;
+
   if (!_reorderDragActive)
     return NSDragOperationNone;
 
