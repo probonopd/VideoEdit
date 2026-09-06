@@ -9,6 +9,7 @@
 
 @protocol VEMediaEngine;
 @class VEMediaAsset;
+@class VETimeRange;
 
 @protocol ViewerControllerDelegate <NSObject>
 @optional
@@ -50,6 +51,9 @@
 /* Current in/out range in media seconds (source mode). */
 - (double)inPoint;
 - (double)outPoint;
+
+/* Combined range object for convenience. */
+- (VETimeRange *)currentInOutRange;
 
 /* Stops playback, leaves fullscreen and tears down the play timer; call
  * before releasing the controller so the runloop cannot resurrect it. */

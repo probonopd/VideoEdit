@@ -37,5 +37,7 @@
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID;
+- (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID;
+- (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID;
 
 @end

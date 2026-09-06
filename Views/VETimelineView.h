@@ -7,6 +7,7 @@
 #import <AppKit/AppKit.h>
 
 #import "VETimelineLayout.h"
+#import "VERulerView.h"
 
 @class VEProject;
 @class VEClip;

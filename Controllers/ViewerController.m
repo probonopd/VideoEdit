@@ -13,6 +13,7 @@
 #import "VEClip.h"
 #import "VETimeline.h"
 #import "VEMediaAsset.h"
+#import "VETimeRange.h"
 #import "VEViewerFrameView.h"
 
 /* Borderless windows cannot become key by default, so fullscreen would be
@@ -184,6 +185,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   if (asset == nil)
     return;
+  NSLog(@"DEBUG showAsset: name=%@ fileURL=%@ path=%@", asset.name, asset.fileURL, asset.fileURL.path);
   [self ensureEngine];
 
   /* Source preview runs through a throwaway single-clip project: the
@@ -253,6 +255,12 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (double)outPoint
 {
   return _outPoint;
+}
+
+- (VETimeRange *)currentInOutRange
+{
+  return [VETimeRange rangeWithStartTime: _inPoint
+                                duration: _outPoint - _inPoint];
 }
 
 - (void)shutdown

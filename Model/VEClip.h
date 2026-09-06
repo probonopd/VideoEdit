@@ -42,6 +42,8 @@ extern NSString * const VETitleFadeOutSecondsKey;
 @property (nonatomic, assign) double volume;
 @property (nonatomic, assign) BOOL muted;
 @property (nonatomic, assign) double opacity;
+@property (nonatomic, assign) double fadeInSeconds;
+@property (nonatomic, assign) double fadeOutSeconds;
 
 @property (nonatomic, readonly, strong) NSMutableArray<VEEffect *> *effects;
 @property (nonatomic, strong) VETransitionModel *transitionIn;

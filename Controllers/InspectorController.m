@@ -63,6 +63,10 @@ static const CGFloat kGroupSpacing = 12.0;
   [_speedField release];
   [_opacitySlider release];
   [_opacityField release];
+  [_fadeInSlider release];
+  [_fadeInField release];
+  [_fadeOutSlider release];
+  [_fadeOutField release];
   [_brightnessSlider release];
   [_contrastSlider release];
   [_saturationSlider release];
@@ -181,6 +185,24 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _opacitySlider];
   [_contentView addSubview: _opacityField];
   [_opacitySlider setDoubleValue: _currentClip.opacity];
+
+  y -= kRowHeight + 4;
+  _fadeInSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
+  _fadeInSlider.minValue = 0.0;
+  _fadeInSlider.maxValue = 5.0;
+  _fadeInField = [self makeValueFieldRightOf: _fadeInSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _fadeInSlider];
+  [_contentView addSubview: _fadeInField];
+  [_fadeInSlider setDoubleValue: _currentClip.fadeInSeconds];
+
+  y -= kRowHeight + 4;
+  _fadeOutSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
+  _fadeOutSlider.minValue = 0.0;
+  _fadeOutSlider.maxValue = 5.0;
+  _fadeOutField = [self makeValueFieldRightOf: _fadeOutSlider atY: y width: kFieldWidth];
+  [_contentView addSubview: _fadeOutSlider];
+  [_contentView addSubview: _fadeOutField];
+  [_fadeOutSlider setDoubleValue: _currentClip.fadeOutSeconds];
 
   if (_currentClip.isTitleClip)
     {
@@ -406,6 +428,18 @@ static const CGFloat kGroupSpacing = 12.0;
       [cmd release];
       [(VEMLTEngine *)_document.engine
           updateOpacity: value onClipWithID: _currentClip.uniqueID];
+    }
+  else if (sl == _fadeInSlider)
+    {
+      _currentClip.fadeInSeconds = value;
+      [(VEMLTEngine *)_document.engine
+          updateFadeIn: value onClipWithID: _currentClip.uniqueID];
+    }
+  else if (sl == _fadeOutSlider)
+    {
+      _currentClip.fadeOutSeconds = value;
+      [(VEMLTEngine *)_document.engine
+          updateFadeOut: value onClipWithID: _currentClip.uniqueID];
     }
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }

@@ -19,6 +19,7 @@
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
 #import "VEClip.h"
+#import "VETimeRange.h"
 #import "VEEditingCommands.h"
 #import "VECommandStack.h"
 #import "VideoDocument.h"
@@ -225,19 +226,39 @@
 {
   NSWindowController *wc = [self.window windowController];
   VideoDocument *doc = (VideoDocument *)wc.document;
+  NSLog(@"DEBUG: mediaBrowserDidRequestAddToTimeline: wc=%@ doc=%@", wc, doc);
   if (doc == nil)
-    return;
+    {
+      NSLog(@"DEBUG: doc is nil, returning early");
+      return;
+    }
 
   NSArray<VEMediaAsset *> *selected = [browser selectedAssets];
+  NSLog(@"DEBUG: selected assets count = %lu", (unsigned long)[selected count]);
   if ([selected count] == 0)
-    return;
+    {
+      NSLog(@"DEBUG: no assets selected, returning early");
+      return;
+    }
+
+  VETimeRange *range = [self.viewerController currentInOutRange];
+  double sourceIn = range.startTime;
+  double sourceOut = range.endTime;
 
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
   for (VEMediaAsset *asset in selected)
     {
       VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
-      clip.sourceIn = 0.0;
-      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : 5.0;
+      double dur = asset.durationSeconds;
+      if (dur <= 0.0)
+        dur = 5.0;
+      if (sourceOut <= sourceIn)
+        {
+          sourceIn = 0.0;
+          sourceOut = dur;
+        }
+      clip.sourceIn = sourceIn;
+      clip.sourceOut = sourceOut;
       [clips addObject: clip];
     }
 
@@ -251,6 +272,7 @@
     }
 
   [_timelineView reloadData];
+  [_timelineController syncEngineWithTimeline];
 }
 
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs

@@ -22,7 +22,8 @@ typedef NS_ENUM(NSInteger, VEDragMode)
   VEDragModeMayMove = 1,
   VEDragModeMove = 2,
   VEDragModeTrim = 3,
-  VEDragModeRubberBand = 4
+  VEDragModeRubberBand = 4,
+  VEDragModePlayhead = 5
 };
 
 static const double kDragThresholdPixels = 3.0;
@@ -391,6 +392,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _dragStartPoint = p;
   _dragCurrentPoint = p;
   _dragMode = VEDragModeNone;
+  [self invalidateCursorRectsForActiveCursor];
 
   VETrackKind kind = VETrackKindMain;
   VEClip *clip = [self clipAtPoint: p outTrackKind: &kind];
@@ -399,6 +401,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   if (clip == nil)
     {
+      BOOL inRulerArea = p.y < 0 || p.y >= [_layout trackAreaHeight];
+      if (inRulerArea)
+        {
+          double t = [_layout timeForX: p.x];
+          self.playheadTime = t;
+          [self notifyPlayheadMovedByUser];
+          _dragMode = VEDragModePlayhead;
+          return;
+        }
       if (!extend)
         [self deselectAll];
       _rubberBandRect = NSMakeRect(p.x, p.y, 0, 0);
@@ -419,6 +430,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _trimEdge = edge;
       _trimPreviewTime = edge == VETrimEdgeLeft ? clip.timelineStart
                                                 : clip.timelineEnd;
+      [self invalidateCursorRectsForActiveCursor];
+      [[NSCursor resizeLeftRightCursor] set];
       return;
     }
 
@@ -468,6 +481,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         _trimPreviewTime = [self snappedTime: [_layout timeForX: p.x]
                                    excluding: @[ _trimClipID ]];
         [self setNeedsDisplay: YES];
+        [[NSCursor resizeLeftRightCursor] set];
         break;
 
       case VEDragModeRubberBand:
@@ -476,6 +490,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                      fabs(p.x - _dragStartPoint.x),
                                      fabs(p.y - _dragStartPoint.y));
         [self setNeedsDisplay: YES];
+        break;
+
+      case VEDragModePlayhead:
+        {
+          double t = [_layout timeForX: p.x];
+          self.playheadTime = t;
+          [self notifyPlayheadMovedByUser];
+        }
         break;
 
       case VEDragModeNone:
@@ -497,12 +519,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       case VEDragModeRubberBand:
         [self finishRubberBand];
         break;
+      case VEDragModePlayhead:
       case VEDragModeMayMove:
       case VEDragModeNone:
         break;
     }
   [self resetDragState];
   [self setNeedsDisplay: YES];
+  [self invalidateCursorRectsForActiveCursor];
 }
 
 /* Escape or any explicit cancel backs out of an in-progress drag; the
@@ -523,6 +547,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_trimClipID release];
   _trimClipID = nil;
   _rubberBandRect = NSZeroRect;
+}
+
+- (void)resetCursorRects
+{
+  [super resetCursorRects];
+  [self addCursorRect: self.bounds cursor: [NSCursor arrowCursor]];
+}
+
+- (void)invalidateCursorRectsForActiveCursor
+{
+  [self setNeedsDisplay: YES];
 }
 
 #pragma mark - Move drag
@@ -669,6 +704,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       && [_delegate respondsToSelector:
             @selector(timelineViewDidChangePlayhead:)])
     [_delegate timelineViewDidChangePlayhead: self];
+}
+
+#pragma mark - VERulerViewDelegate
+
+- (void)rulerView:(id)ruler requestPlayheadAtTime:(double)t
+{
+  (void)ruler;
+  self.playheadTime = t;
+  [self notifyPlayheadMovedByUser];
 }
 
 #pragma mark - Drag & drop from the browser
@@ -973,6 +1017,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       VETrack *track = [timeline trackForKind: kind];
       for (VEClip *clip in track.clips)
         {
+          if (_dragMode == VEDragModeTrim
+              && [clip.uniqueID isEqualToString: _trimClipID])
+            continue;
           NSRect rect = [_layout clipRectForClip: clip inTrackKind: kind];
           if (!NSIntersectsRect(rect, dirtyRect))
             continue;
@@ -1220,18 +1267,23 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             kind = track.kind;
             break;
           }
-      CGFloat x = [_layout xForTime: _trimPreviewTime];
       CGFloat y = [_layout yForTrackKind: kind];
-      CGFloat h = [_layout rowHeightForKind: kind];
-
-      [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.9] setStroke];
-      NSBezierPath *line = [NSBezierPath bezierPath];
-      [line moveToPoint: NSMakePoint(x, y)];
-      [line lineToPoint: NSMakePoint(x, y + h)];
-      const CGFloat dashes[2] = { 3.0, 3.0 };
-      [line setLineDash: dashes count: 2 phase: 0];
-      [line setLineWidth: 1.0];
-      [line stroke];
+      CGFloat h = [_layout rowHeightForKind: kind] - 2;
+      double originalStart = clip.timelineStart;
+      double originalEnd = clip.timelineEnd;
+      CGFloat x;
+      CGFloat w;
+      if (_trimEdge == VETrimEdgeLeft)
+        {
+          x = [_layout xForTime: _trimPreviewTime];
+          w = [_layout xForTime: originalEnd] - x;
+        }
+      else
+        {
+          x = [_layout xForTime: originalStart];
+          w = [_layout xForTime: _trimPreviewTime] - x;
+        }
+      [self drawGhostRect: NSMakeRect(x, y + 1, w, h)];
     }
 }
 

@@ -127,6 +127,12 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Mapping from clipID to opacity (brightness alpha) filter for that clip. */
   NSMutableDictionary<NSString *, NSValue *> *_opacityFilterByClipID;
+
+  /* Mapping from clipID to fade-in brightness filter for that clip. */
+  NSMutableDictionary<NSString *, NSValue *> *_fadeInFilterByClipID;
+
+  /* Mapping from clipID to fade-out brightness filter for that clip. */
+  NSMutableDictionary<NSString *, NSValue *> *_fadeOutFilterByClipID;
 }
 
 - (instancetype)init
@@ -144,6 +150,8 @@ static NSColor *VEColorFromHex(NSString *hex)
       _effectFiltersByClipID = [[NSMutableDictionary alloc] init];
       _volumeFilterByClipID = [[NSMutableDictionary alloc] init];
       _opacityFilterByClipID = [[NSMutableDictionary alloc] init];
+      _fadeInFilterByClipID = [[NSMutableDictionary alloc] init];
+      _fadeOutFilterByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -211,6 +219,8 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_effectFiltersByClipID removeAllObjects];
   [_volumeFilterByClipID removeAllObjects];
   [_opacityFilterByClipID removeAllObjects];
+  [_fadeInFilterByClipID removeAllObjects];
+  [_fadeOutFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -506,6 +516,7 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   if (!producer)
     {
+      NSLog(@"DEBUG producerForClip: FAILED service=%@ resource=%@ clipID=%@", service, resource, clip.uniqueID);
       if (error)
         *error =
           [NSError errorWithDomain: VEMediaEngineErrorDomain
@@ -633,6 +644,13 @@ static NSColor *VEColorFromHex(NSString *hex)
             [NSValue valueWithPointer: brightness];
         }
     }
+
+  /* --- clip-level audio/video fades (independent of transitions) --- */
+  if (clip.fadeInSeconds > 0.0 || clip.fadeOutSeconds > 0.0)
+    [self attachClipFadesToProducer: producer
+                            forClip: clip
+                             inFrame: inFrame
+                        lengthFrames: lengthFrames];
 
   /* --- curated effects (SPEC 17) --- */
   for (NSUInteger i = 0; i < [clip.effects count]; i++)
@@ -880,6 +898,49 @@ static NSColor *VEColorFromHex(NSString *hex)
     mlt_filter_set_in_and_out(fade, totalFrames - fadeFrames,
                               totalFrames - 1);
   [_filters addObject: [NSValue valueWithPointer: fade]];
+}
+
+- (void)attachClipFadesToProducer:(mlt_producer)producer
+                           forClip:(VEClip *)clip
+                            inFrame:(int)inFrame
+                       lengthFrames:(int)lengthFrames
+{
+  if (clip.fadeInSeconds > 0.0)
+    {
+      mlt_filter fadeIn = mlt_factory_filter(_profile, "brightness", NULL);
+      if (fadeIn)
+        {
+          int fadeFrames = MAX(2, VEFrameForSeconds(clip.fadeInSeconds, _fps));
+          mlt_properties fp = mlt_filter_properties(fadeIn);
+          mlt_properties_set(fp, "level",
+              [[NSString stringWithFormat: @"0=0;%@=1",
+                    VENum((double) (fadeFrames - 1))] UTF8String]);
+          mlt_service_attach((mlt_service) producer, fadeIn);
+          mlt_filter_set_in_and_out(fadeIn, 0, fadeFrames - 1);
+          [_filters addObject: [NSValue valueWithPointer: fadeIn]];
+          _fadeInFilterByClipID[clip.uniqueID] =
+            [NSValue valueWithPointer: fadeIn];
+        }
+    }
+
+  if (clip.fadeOutSeconds > 0.0)
+    {
+      mlt_filter fadeOut = mlt_factory_filter(_profile, "brightness", NULL);
+      if (fadeOut)
+        {
+          int fadeFrames = MAX(2, VEFrameForSeconds(clip.fadeOutSeconds, _fps));
+          int fadeStart = lengthFrames - fadeFrames;
+          mlt_properties fp = mlt_filter_properties(fadeOut);
+          mlt_properties_set(fp, "level",
+              [[NSString stringWithFormat: @"0=1;%@=0",
+                    VENum((double) (fadeFrames - 1))] UTF8String]);
+          mlt_service_attach((mlt_service) producer, fadeOut);
+          mlt_filter_set_in_and_out(fadeOut, fadeStart, lengthFrames - 1);
+          [_filters addObject: [NSValue valueWithPointer: fadeOut]];
+          _fadeOutFilterByClipID[clip.uniqueID] =
+            [NSValue valueWithPointer: fadeOut];
+        }
+    }
 }
 
 #pragma mark - Playlists and compositing
@@ -1416,6 +1477,67 @@ static NSColor *VEColorFromHex(NSString *hex)
   if (speed <= 0.0)
     speed = 1.0;
   mlt_properties_set(p, "speed", [VENum(speed) UTF8String]);
+}
+
+- (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _fadeInFilterByClipID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_filter fadeFilter;
+  [boxed getValue: &fadeFilter];
+  if (fadeFilter == NULL)
+    return;
+
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  mlt_properties fp = mlt_filter_properties(fadeFilter);
+  if (fadeIn > 0.0)
+    {
+      int fadeFrames = MAX(2, VEFrameForSeconds(fadeIn, _fps));
+      mlt_properties_set(fp, "level",
+          [[NSString stringWithFormat: @"0=0;%@=1",
+                VENum((double) (fadeFrames - 1))] UTF8String]);
+      mlt_filter_set_in_and_out(fadeFilter, 0, fadeFrames - 1);
+    }
+  else
+    {
+      mlt_filter_set_in_and_out(fadeFilter, 0, 0);
+    }
+}
+
+- (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
+{
+  NSValue *boxed = _fadeOutFilterByClipID[clipID];
+  if (boxed == nil)
+    return;
+  mlt_filter fadeFilter;
+  [boxed getValue: &fadeFilter];
+  if (fadeFilter == NULL)
+    return;
+
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  int totalFrames =
+    MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+  mlt_properties fp = mlt_filter_properties(fadeFilter);
+  if (fadeOut > 0.0)
+    {
+      int fadeFrames = MAX(2, VEFrameForSeconds(fadeOut, _fps));
+      int fadeStart = totalFrames - fadeFrames;
+      mlt_properties_set(fp, "level",
+          [[NSString stringWithFormat: @"0=1;%@=0",
+                VENum((double) (fadeFrames - 1))] UTF8String]);
+      mlt_filter_set_in_and_out(fadeFilter, fadeStart, totalFrames - 1);
+    }
+  else
+    {
+      mlt_filter_set_in_and_out(fadeFilter, 0, 0);
+    }
 }
 
 @end
