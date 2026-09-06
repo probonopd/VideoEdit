@@ -28,6 +28,8 @@ extern NSString * const VEExportVideoBitrateKey;  /* e.g. @"8M" */
 extern NSString * const VEExportAudioBitrateKey;  /* e.g. @"192k" */
 extern NSString * const VEExportFormatKey;        /* container, "mp4" */
 extern NSString * const VEExportGpuTypeKey;       /* NSNumber, VEExportGpuType */
+extern NSString * const VEExportCodecKey;         /* NSNumber, VEExportCodec */
+extern NSString * const VEExportGOPKey;           /* NSNumber, keyframe interval in frames */
 
 /* Background export runner: renders an MLT XML string (as produced by
  * -mltXMLString on the engine) to a media file by driving the external

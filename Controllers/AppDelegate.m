@@ -88,6 +88,10 @@
   [editMenu addItemWithTitle: @"Select All"
                       action: @selector(selectAll:)
                keyEquivalent: @"a"];
+  [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: @"Replace Media"
+                      action: @selector(replaceMedia:)
+               keyEquivalent: @"r"];
 
   NSMenuItem *timelineItem = [[NSMenuItem alloc] init];
   [timelineItem setTitle: @"Timeline"];
@@ -323,6 +327,15 @@
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController selectAll: sender];
+}
+
+- (void)replaceMedia:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController replaceMedia: sender];
 }
 
 #pragma mark - Timeline menu actions

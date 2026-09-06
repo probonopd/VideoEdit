@@ -51,6 +51,14 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSButton *gpuRadioVAAPI;
 @property (nonatomic, retain) NSButton *gpuRadioNVENC;
 @property (nonatomic, retain) NSTextField *gpuTooltipField;
+@property (nonatomic, retain) NSButton *advancedCheckbox;
+@property (nonatomic, retain) NSView *advancedContainer;
+@property (nonatomic, retain) NSPopUpButton *codecPopup;
+@property (nonatomic, retain) NSSlider *videoBitrateSlider;
+@property (nonatomic, retain) NSTextField *videoBitrateLabel;
+@property (nonatomic, retain) NSPopUpButton *audioBitratePopup;
+@property (nonatomic, retain) NSSlider *gopSlider;
+@property (nonatomic, retain) NSTextField *gopLabel;
 
 @end
 
@@ -100,6 +108,14 @@ static NSString * const kFormatMKVI = @"mkv";
   [_gpuRadioVAAPI release];
   [_gpuRadioNVENC release];
   [_gpuTooltipField release];
+  [_advancedCheckbox release];
+  [_advancedContainer release];
+  [_codecPopup release];
+  [_videoBitrateSlider release];
+  [_videoBitrateLabel release];
+  [_audioBitratePopup release];
+  [_gopSlider release];
+  [_gopLabel release];
   [super dealloc];
 }
 
@@ -274,11 +290,39 @@ static NSString * const kFormatMKVI = @"mkv";
   else if (_gpuRadioNVENC.state == NSOnState)
     gpuType = VEExportGpuTypeNVENC;
 
+  VEExportCodec codec = VEExportCodecH264;
+  NSInteger codecIndex = [_codecPopup indexOfSelectedItem];
+  switch (codecIndex)
+    {
+      case 0: codec = VEExportCodecH264; break;
+      case 1: codec = VEExportCodecH265; break;
+      case 2: codec = VEExportCodecVP9; break;
+      case 3: codec = VEExportCodecAV1; break;
+    }
+
+  NSInteger videoBitrate = (NSInteger)_videoBitrateSlider.doubleValue;
+  NSInteger audioBitrate = 192;
+  NSInteger audioIndex = [_audioBitratePopup indexOfSelectedItem];
+  switch (audioIndex)
+    {
+      case 0: audioBitrate = 128; break;
+      case 1: audioBitrate = 192; break;
+      case 2: audioBitrate = 256; break;
+      case 3: audioBitrate = 320; break;
+    }
+
+  double fpsDouble = [_fpsField.stringValue doubleValue];
+  NSInteger gopFrames = (NSInteger)(fpsDouble * _gopSlider.doubleValue);
+
   NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary: @{
     VEExportWidthKey: @(width),
     VEExportHeightKey: @(height),
     VEExportFPSKey: @(fps),
-    VEExportFormatKey: format
+    VEExportFormatKey: format,
+    VEExportCodecKey: @(codec),
+    VEExportVideoBitrateKey: @(videoBitrate),
+    VEExportAudioBitrateKey: @(audioBitrate),
+    VEExportGOPKey: @(gopFrames)
   }];
 
   if (gpuType != VEExportGpuTypeNone)
@@ -566,7 +610,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (void)buildExportWindow
 {
-  NSRect frame = NSMakeRect(0, 0, 480, 360);
+  NSRect frame = NSMakeRect(0, 0, 480, 520);
   _exportWindow = [[NSWindow alloc] initWithContentRect: frame
                                              styleMask: (NSTitledWindowMask
                                                         | NSClosableWindowMask
@@ -577,7 +621,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_exportWindow setDelegate: self];
 
   NSView *content = _exportWindow.contentView;
-  CGFloat y = 320;
+  CGFloat y = 480;
   CGFloat labelX = 20;
   CGFloat fieldX = 150;
   CGFloat fieldW = 300;
@@ -725,6 +769,94 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= rowH + 10;
 
+  _advancedCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
+  [_advancedCheckbox setButtonType: NSSwitchButton];
+  [_advancedCheckbox setTitle: @"Advanced"];
+  [_advancedCheckbox setState: NSOffState];
+  [_advancedCheckbox setTarget: self];
+  [_advancedCheckbox setAction: @selector(toggleAdvancedSettings:)];
+  [content addSubview: _advancedCheckbox];
+
+  _advancedContainer = [[NSView alloc] initWithFrame: NSMakeRect(labelX, 20, 440, 180)];
+  [_advancedContainer setHidden: YES];
+  [content addSubview: _advancedContainer];
+
+  CGFloat ay = 150;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
+  [label setStringValue: @"Codec:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [_advancedContainer addSubview: label];
+  [label release];
+
+  _codecPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
+  [_codecPopup addItemsWithTitles: @[@"H.264", @"H.265/HEVC", @"VP9", @"AV1"]];
+  [_codecPopup selectItemAtIndex: 0];
+  [_advancedContainer addSubview: _codecPopup];
+
+  ay -= rowH + gap;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
+  [label setStringValue: @"Video Bitrate:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [_advancedContainer addSubview: label];
+  [label release];
+
+  _videoBitrateSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
+  [_videoBitrateSlider setMinValue: 1000];
+  [_videoBitrateSlider setMaxValue: 20000];
+  [_videoBitrateSlider setDoubleValue: 8000];
+  [_videoBitrateSlider setTarget: self];
+  [_videoBitrateSlider setAction: @selector(videoBitrateChanged:)];
+  [_advancedContainer addSubview: _videoBitrateSlider];
+
+  _videoBitrateLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(330, ay, 100, rowH)];
+  [_videoBitrateLabel setStringValue: @"8000 kbps"];
+  [_videoBitrateLabel setEditable: NO];
+  [_videoBitrateLabel setBordered: NO];
+  [_advancedContainer addSubview: _videoBitrateLabel];
+
+  ay -= rowH + gap;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
+  [label setStringValue: @"Audio Bitrate:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [_advancedContainer addSubview: label];
+  [label release];
+
+  _audioBitratePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
+  [_audioBitratePopup addItemsWithTitles: @[@"128 kbps", @"192 kbps", @"256 kbps", @"320 kbps"]];
+  [_audioBitratePopup selectItemAtIndex: 1];
+  [_advancedContainer addSubview: _audioBitratePopup];
+
+  ay -= rowH + gap;
+
+  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
+  [label setStringValue: @"GOP Size:"];
+  [label setEditable: NO];
+  [label setBordered: NO];
+  [_advancedContainer addSubview: label];
+  [label release];
+
+  _gopSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
+  [_gopSlider setMinValue: 1];
+  [_gopSlider setMaxValue: 30];
+  [_gopSlider setDoubleValue: 12];
+  [_gopSlider setTarget: self];
+  [_gopSlider setAction: @selector(gopSizeChanged:)];
+  [_advancedContainer addSubview: _gopSlider];
+
+  _gopLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(330, ay, 100, rowH)];
+  [_gopLabel setStringValue: @"12 sec"];
+  [_gopLabel setEditable: NO];
+  [_gopLabel setBordered: NO];
+  [_advancedContainer addSubview: _gopLabel];
+
+  y -= rowH + 10;
+
   NSButton *exportBtn = [[NSButton alloc] initWithFrame: NSMakeRect(380 - 80, 20, 80, 32)];
   [exportBtn setTitle: @"Export"];
   [exportBtn setButtonType: NSMomentaryLightButton];
@@ -860,6 +992,33 @@ static NSString * const kFormatMKVI = @"mkv";
 - (void)gpuRadioChanged:(id)sender
 {
   (void)sender;
+}
+
+- (void)toggleAdvancedSettings:(id)sender
+{
+  NSButton *checkbox = sender;
+  BOOL showAdvanced = (checkbox.state == NSOnState);
+  [_advancedContainer setHidden: !showAdvanced];
+
+  NSRect frame = [_exportWindow frame];
+  CGFloat delta = showAdvanced ? 160 : -160;
+  frame.size.height += delta;
+  frame.origin.y -= delta;
+  [_exportWindow setFrame: frame display: YES animate: YES];
+}
+
+- (void)videoBitrateChanged:(id)sender
+{
+  (void)sender;
+  NSInteger value = (NSInteger)_videoBitrateSlider.doubleValue;
+  [_videoBitrateLabel setStringValue: [NSString stringWithFormat: @"%ld kbps", (long)value]];
+}
+
+- (void)gopSizeChanged:(id)sender
+{
+  (void)sender;
+  NSInteger value = (NSInteger)_gopSlider.doubleValue;
+  [_gopLabel setStringValue: [NSString stringWithFormat: @"%ld sec", (long)value]];
 }
 
 @end

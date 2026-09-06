@@ -36,4 +36,7 @@ extern const int kVEPeaksPerSecond;
  * worker threads. Fails with VEImportErrorDomain errors. */
 - (BOOL)generatePeaksForAsset:(VEMediaAsset *)asset error:(NSError **)error;
 
+/* Returns the path where the peak file for the given asset ID is stored. */
+- (NSString *)peakFilePathForAssetID:(NSString *)assetID;
+
 @end

@@ -13,6 +13,7 @@
 #import "VEProject.h"
 #import "VETrack.h"
 #import "VEAutoMotionPreset.h"
+#import "VEAudioEffect.h"
 
 #include <framework/mlt.h>
 #include <locale.h>
@@ -141,6 +142,10 @@ static NSColor *VEColorFromHex(NSString *hex)
 
   /* Mapping from clipID to ducking volume filter for background clips (SPEC 20). */
   NSMutableDictionary<NSString *, NSValue *> *_duckingFilterByClipID;
+
+  /* Mapping from clipID to array of audio effect filters (NSValue of mlt_filter)
+   * in the same order as VEClip.audioEffects, used for audio effect parameter updates. */
+  NSMutableDictionary<NSString *, NSMutableArray *> *_audioEffectFiltersByClipID;
 }
 
 - (instancetype)init
@@ -162,6 +167,7 @@ static NSColor *VEColorFromHex(NSString *hex)
       _fadeOutFilterByClipID = [[NSMutableDictionary alloc] init];
       _autoMotionFilterByClipID = [[NSMutableDictionary alloc] init];
       _duckingFilterByClipID = [[NSMutableDictionary alloc] init];
+      _audioEffectFiltersByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -233,6 +239,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_fadeOutFilterByClipID removeAllObjects];
   [_autoMotionFilterByClipID removeAllObjects];
   [_duckingFilterByClipID removeAllObjects];
+  [_audioEffectFiltersByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -736,6 +743,16 @@ static NSColor *VEColorFromHex(NSString *hex)
               clip.uniqueID);
     }
 
+  /* --- audio effects (SPEC 19): EQ, Compressor, Reverb, Noise Reduction --- */
+  for (NSUInteger i = 0; i < [clip.audioEffects count]; i++)
+    {
+      VEAudioEffect *audioEffect = clip.audioEffects[i];
+      [self applyAudioEffect: audioEffect
+                   atIndex: i
+            onClipWithID: clip.uniqueID
+               toProducer: producer];
+    }
+
   /* --- clip opacity via brightness alpha --- */
   if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty)
     {
@@ -969,6 +986,116 @@ static NSColor *VEColorFromHex(NSString *hex)
     NSLog(@"[VEMediaEngine] WARNING: MLT service for effect '%@' "
           @"unavailable; effect skipped",
           eid);
+}
+
+- (void)applyAudioEffect:(VEAudioEffect *)audioEffect
+                 atIndex:(NSUInteger)index
+          onClipWithID:(NSString *)clipID
+             toProducer:(mlt_producer)producer
+{
+  VEAudioEffectType type = audioEffect.effectType;
+  mlt_filter filter = NULL;
+
+  if (type == VEAudioEffectTypeEQ)
+    {
+      filter = mlt_factory_filter(_profile, "audiolevel", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          double gainDb = [audioEffect valueForParameterNamed: @"gain"];
+          mlt_properties_set(fp, "level", [VENum(pow(10.0, gainDb / 20.0)) UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _audioEffectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
+  else if (type == VEAudioEffectTypeCompressor)
+    {
+      filter = mlt_factory_filter(_profile, "swf_amplify", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          double threshold = [audioEffect valueForParameterNamed: @"threshold"];
+          double ratio = [audioEffect valueForParameterNamed: @"ratio"];
+          double attack = [audioEffect valueForParameterNamed: @"attack"];
+          double release = [audioEffect valueForParameterNamed: @"release"];
+          mlt_properties_set(fp, "thresh", [VENum(threshold) UTF8String]);
+          mlt_properties_set(fp, "ratio", [VENum(ratio) UTF8String]);
+          mlt_properties_set(fp, "attack", [VENum(attack) UTF8String]);
+          mlt_properties_set(fp, "decay", [VENum(release) UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _audioEffectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
+  else if (type == VEAudioEffectTypeReverb)
+    {
+      filter = mlt_factory_filter(_profile, "avfilter.audio.reverb", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          double roomSize = [audioEffect valueForParameterNamed: @"roomSize"];
+          double damping = [audioEffect valueForParameterNamed: @"damping"];
+          double wetDry = [audioEffect valueForParameterNamed: @"wetDry"];
+          mlt_properties_set(fp, "room_size", [VENum(roomSize) UTF8String]);
+          mlt_properties_set(fp, "damping", [VENum(damping) UTF8String]);
+          mlt_properties_set(fp, "wet_level", [VENum(wetDry) UTF8String]);
+          mlt_properties_set(fp, "dry_level", [VENum(1.0 - wetDry) UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _audioEffectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
+  else if (type == VEAudioEffectTypeNoiseReduction)
+    {
+      filter = mlt_factory_filter(_profile, "noisered", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          double strength = [audioEffect valueForParameterNamed: @"strength"];
+          mlt_properties_set(fp, "d", [VENum(strength) UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _audioEffectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
+
+  if (!filter)
+    NSLog(@"[VEMediaEngine] WARNING: MLT service for audio effect '%@' "
+          @"unavailable; effect skipped",
+          [VEAudioEffect effectIDForType: type]);
 }
 
 - (void)attachFadeToProducer:(mlt_producer)producer
@@ -1739,6 +1866,58 @@ static NSColor *VEColorFromHex(NSString *hex)
       mlt_properties fp = mlt_filter_properties(filter);
       mlt_properties_set(fp, "alpha",
           [VENum([effect valueForParameterNamed: @"opacity"]) UTF8String]);
+    }
+}
+
+- (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
+{
+  NSMutableArray *effectFilters = _audioEffectFiltersByClipID[clipID];
+  if (effectFilters == nil || index >= [effectFilters count])
+    return;
+  NSValue *boxed = effectFilters[index];
+  if ([boxed isKindOfClass: [NSNull class]])
+    return;
+  mlt_filter filter;
+  [boxed getValue: &filter];
+  if (filter == NULL)
+    return;
+
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil || index >= [clip.audioEffects count])
+    return;
+  VEAudioEffect *audioEffect = clip.audioEffects[index];
+
+  VEAudioEffectType type = audioEffect.effectType;
+  if (type == VEAudioEffectTypeEQ)
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      double gainDb = [audioEffect valueForParameterNamed: @"gain"];
+      mlt_properties_set(fp, "level", [VENum(pow(10.0, gainDb / 20.0)) UTF8String]);
+    }
+  else if (type == VEAudioEffectTypeCompressor)
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      double threshold = [audioEffect valueForParameterNamed: @"threshold"];
+      double ratio = [audioEffect valueForParameterNamed: @"ratio"];
+      double attack = [audioEffect valueForParameterNamed: @"attack"];
+      double release = [audioEffect valueForParameterNamed: @"release"];
+      mlt_properties_set(fp, "thresh", [VENum(threshold) UTF8String]);
+      mlt_properties_set(fp, "ratio", [VENum(ratio) UTF8String]);
+      mlt_properties_set(fp, "attack", [VENum(attack) UTF8String]);
+      mlt_properties_set(fp, "decay", [VENum(release) UTF8String]);
+    }
+  else if (type == VEAudioEffectTypeReverb)
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      double wetDry = [audioEffect valueForParameterNamed: @"wetDry"];
+      mlt_properties_set(fp, "wet_level", [VENum(wetDry) UTF8String]);
+      mlt_properties_set(fp, "dry_level", [VENum(1.0 - wetDry) UTF8String]);
+    }
+  else if (type == VEAudioEffectTypeNoiseReduction)
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      double strength = [audioEffect valueForParameterNamed: @"strength"];
+      mlt_properties_set(fp, "d", [VENum(strength) UTF8String]);
     }
 }
 

@@ -9,6 +9,7 @@
 @class VideoDocument;
 @class VEClip;
 @class VEEffect;
+@class VEAudioEffect;
 
 @interface InspectorController : NSObject
 {
@@ -19,6 +20,7 @@
   NSTextField *_titleField;
   NSTextField *_startField;
   NSTextField *_durationField;
+  NSButton *_replaceMediaButton;
   NSSlider *_volumeSlider;
   NSTextField *_volumeField;
   NSButton *_volumeKeyframeButton;
@@ -60,6 +62,10 @@
   NSSlider *_duckingTransitionSlider;
   NSTextField *_duckingTransitionField;
 
+  NSButton *_addAudioEffectButton;
+  NSPopUpButton *_audioEffectTypePopup;
+  NSMutableArray *_audioEffectSliders;
+
   NSSlider *_positionXSlider;
   NSTextField *_positionXField;
   NSSlider *_positionYSlider;
@@ -87,5 +93,6 @@
 - (void)showForEffect:(VEEffect *)effect onClip:(VEClip *)clip;
 - (void)showForTransitionOnClip:(VEClip *)clip edge:(NSInteger)edge;
 - (void)clearSelection;
+- (void)replaceMedia:(id)sender;
 
 @end

@@ -18,6 +18,10 @@
   s.height = 1080;
   s.defaultImageDuration = 5.0;
   s.gpuAccelerationType = VEExportGpuTypeAuto;
+  s.codec = VEExportCodecH264;
+  s.videoBitrate = 8000;
+  s.audioBitrate = 192;
+  s.gopSize = 12;
   return s;
 }
 
@@ -31,6 +35,10 @@
       _height = 1080;
       _defaultImageDuration = 5.0;
       _gpuAccelerationType = VEExportGpuTypeAuto;
+      _codec = VEExportCodecH264;
+      _videoBitrate = 8000;
+      _audioBitrate = 192;
+      _gopSize = 12;
     }
   return self;
 }
@@ -45,6 +53,10 @@
       s.height = [dict[@"height"] intValue];
       s.defaultImageDuration = [dict[@"defaultImageDuration"] doubleValue];
       s.gpuAccelerationType = [dict[@"gpuAccelerationType"] integerValue];
+      s.codec = [dict[@"codec"] integerValue];
+      s.videoBitrate = [dict[@"videoBitrate"] integerValue];
+      s.audioBitrate = [dict[@"audioBitrate"] integerValue];
+      s.gopSize = [dict[@"gopSize"] integerValue];
     }
   return s;
 }
@@ -55,7 +67,11 @@
             @"width": @(_width),
             @"height": @(_height),
             @"defaultImageDuration": @(_defaultImageDuration),
-            @"gpuAccelerationType": @(_gpuAccelerationType) };
+            @"gpuAccelerationType": @(_gpuAccelerationType),
+            @"codec": @(_codec),
+            @"videoBitrate": @(_videoBitrate),
+            @"audioBitrate": @(_audioBitrate),
+            @"gopSize": @(_gopSize) };
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -66,6 +82,10 @@
   copy->_height = _height;
   copy->_defaultImageDuration = _defaultImageDuration;
   copy->_gpuAccelerationType = _gpuAccelerationType;
+  copy->_codec = _codec;
+  copy->_videoBitrate = _videoBitrate;
+  copy->_audioBitrate = _audioBitrate;
+  copy->_gopSize = _gopSize;
   return copy;
 }
 

@@ -11,6 +11,7 @@
 #import "VEAutoMotionPreset.h"
 @class VEDuckingEffect;
 @class VETitleTemplate;
+@class VEAudioEffect;
 
 /* Keys inside the titlePayload dictionary (SPEC 15). Colors are hex
  * strings so the model layer never needs AppKit color types. */
@@ -64,6 +65,10 @@ extern NSString * const VETitleAnimationDurationKey;
  * clip's active timeline range. Nil means no ducking configured. */
 @property (nonatomic, strong) VEDuckingEffect *duckingEffect;
 
+/* Audio effects for this clip (SPEC 19): EQ, Compressor, Reverb,
+ * Noise Reduction. Stored separately from video effects. */
+@property (nonatomic, readonly, strong) NSMutableArray<VEAudioEffect *> *audioEffects;
+
 /* Keyframe tracks; empty means "use the constant property".
  * These are the canonical keyframe stores used by the engine. */
 @property (nonatomic, readonly, strong) VEKeyframes *volumeKeyframes;
@@ -106,5 +111,10 @@ extern NSString * const VETitleAnimationDurationKey;
 - (void)setTimelineEndTime:(double)t;
 
 - (NSDictionary *)serializedRepresentation;
+
+/* Replaces the source asset while preserving timeline position, trim range,
+ * speed, effects, transitions, ducking, keyframes and all other edit
+ * properties. Does not modify the old asset. */
+- (void)replaceSourceWithAssetID:(NSString *)newAssetID;
 
 @end

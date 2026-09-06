@@ -22,6 +22,9 @@
 #import "VEAutoMotionPreset.h"
 #import "VEKeyframeAnimation.h"
 #import "VEThumbnailCache.h"
+#import "VEAudioEffect.h"
+#import "VEWaveformCache.h"
+#import "VEImportQueue.h"
 
 static const CGFloat kInspectorWidth = 260.0;
 static const CGFloat kRowHeight = 22.0;
@@ -97,6 +100,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_transitionOutDurationField release];
   [_imageDurationSlider release];
   [_imageDurationField release];
+  [_replaceMediaButton release];
   [super dealloc];
 }
 
@@ -191,6 +195,19 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _durationField];
   NSString *durStr = [NSString stringWithFormat: @"%.2f", [_currentClip timelineDuration]];
   [_durationField setStringValue: durStr];
+
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kRowHeight + 4;
+      NSRect buttonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+      _replaceMediaButton = [[NSButton alloc] initWithFrame: buttonRect];
+      [_replaceMediaButton setTitle: @"Replace Media..."];
+      [_replaceMediaButton setButtonType: NSMomentaryPushButton];
+      [_replaceMediaButton setBezelStyle: NSRoundedBezelStyle];
+      [_replaceMediaButton setTarget: self];
+      [_replaceMediaButton setAction: @selector(replaceMedia:)];
+      [_contentView addSubview: _replaceMediaButton];
+    }
 
   y -= kRowHeight + 4;
   _volumeSlider = [self makeSliderAtY: y getter: @selector(volume) setter: @selector(setVolume:)];
@@ -373,6 +390,57 @@ static const CGFloat kGroupSpacing = 12.0;
                 }
             }
         }
+    }
+
+  /* Audio Effects section (SPEC 19) */
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kGroupSpacing;
+      y = [self addGroupHeader: @"Audio Effects" atY: y];
+
+      BOOL hasAudioEffects = [_currentClip.audioEffects count] > 0;
+
+      if (!hasAudioEffects)
+        {
+          y -= kRowHeight + 4;
+          NSRect labelRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+          NSTextField *lbl = [[NSTextField alloc] initWithFrame: labelRect];
+          [lbl setStringValue: @"No audio effects applied"];
+          [lbl setEditable: NO];
+          [lbl setBordered: NO];
+          [lbl setFont: [NSFont systemFontOfSize: 11]];
+          [lbl setTextColor: [NSColor secondaryLabelColor]];
+          [_contentView addSubview: lbl];
+          [lbl release];
+        }
+      else
+        {
+          for (NSUInteger i = 0; i < [_currentClip.audioEffects count]; i++)
+            {
+              VEAudioEffect *ae = _currentClip.audioEffects[i];
+              y -= kRowHeight + 4;
+              NSRect efLabelRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+              NSTextField *efLabel = [[NSTextField alloc] initWithFrame: efLabelRect];
+              [efLabel setStringValue: [VEAudioEffect humanLabelForType: ae.effectType]];
+              [efLabel setEditable: NO];
+              [efLabel setBordered: NO];
+              [efLabel setFont: [NSFont boldSystemFontOfSize: 11]];
+              [_contentView addSubview: efLabel];
+              [efLabel release];
+
+              [self addAudioEffectParameterSlidersForEffect:ae atIndex:i atY:&y];
+            }
+        }
+
+      y -= kRowHeight + 4;
+      _addAudioEffectButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [_addAudioEffectButton setTitle: @"Add Effect"];
+      [_addAudioEffectButton setButtonType: NSMomentaryPushButton];
+      [_addAudioEffectButton setTarget: self];
+      [_addAudioEffectButton setAction: @selector(addAudioEffect:)];
+      [_addAudioEffectButton setFont: [NSFont systemFontOfSize: 11]];
+      [_contentView addSubview: _addAudioEffectButton];
+      [_addAudioEffectButton release];
     }
 
   y -= kGroupSpacing;
@@ -952,6 +1020,31 @@ static const CGFloat kGroupSpacing = 12.0;
   [clearCacheButton setFont: [NSFont systemFontOfSize: 11]];
   [_contentView addSubview: clearCacheButton];
   [clearCacheButton release];
+
+  y -= kRowHeight + 4;
+
+  NSString *waveformCacheSizeStr = [NSByteCountFormatter stringFromByteCount: [VEWaveformCache sharedCache].cacheSize countStyle: NSByteCountFormatterCountStyleFile];
+  NSRect waveformCacheSizeRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSTextField *waveformCacheSizeLabel = [[NSTextField alloc] initWithFrame: waveformCacheSizeRect];
+  [waveformCacheSizeLabel setStringValue: [NSString stringWithFormat: @"Waveform cache: %@", waveformCacheSizeStr]];
+  [waveformCacheSizeLabel setEditable: NO];
+  [waveformCacheSizeLabel setBordered: NO];
+  [waveformCacheSizeLabel setFont: [NSFont systemFontOfSize: 11]];
+  [waveformCacheSizeLabel setTextColor: [NSColor secondaryLabelColor]];
+  [_contentView addSubview: waveformCacheSizeLabel];
+  [waveformCacheSizeLabel release];
+
+  y -= kRowHeight + 4;
+
+  NSRect clearWaveformButtonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSButton *clearWaveformCacheButton = [[NSButton alloc] initWithFrame: clearWaveformButtonRect];
+  [clearWaveformCacheButton setTitle: @"Clear Waveform Cache"];
+  [clearWaveformCacheButton setButtonType: NSMomentaryPushButton];
+  [clearWaveformCacheButton setTarget: self];
+  [clearWaveformCacheButton setAction: @selector(clearWaveformCache:)];
+  [clearWaveformCacheButton setFont: [NSFont systemFontOfSize: 11]];
+  [_contentView addSubview: clearWaveformCacheButton];
+  [clearWaveformCacheButton release];
 }
 
 - (void)defaultImageDurationChanged:(id)sender
@@ -969,6 +1062,308 @@ static const CGFloat kGroupSpacing = 12.0;
   (void)sender;
   [[VEThumbnailCache sharedCache] clearCache];
   [self rebuildContent];
+}
+
+- (void)clearWaveformCache:(id)sender
+{
+  (void)sender;
+  [[VEWaveformCache sharedCache] clearCache];
+  [self rebuildContent];
+}
+
+- (void)replaceMedia:(id)sender
+{
+  (void)sender;
+  if (_currentClip == nil || _currentClip.isTitleClip)
+    return;
+
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = YES;
+  panel.canChooseDirectories = NO;
+  panel.allowsMultipleSelection = NO;
+  panel.message = @"Select replacement media file";
+
+  NSWindow *window = [_panel window];
+  [panel beginSheetModalForWindow: window completionHandler:
+    ^(NSInteger result) {
+      if (result != NSModalResponseOK)
+        return;
+
+      NSURL *url = panel.URL;
+      if (url == nil)
+        return;
+
+      VEImportQueue *queue = [[VEImportQueue alloc] init];
+      [queue importFiles: @[ url ]
+          completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                              NSDictionary<NSURL *, NSError *> *errors) {
+        (void)errors;
+        [queue release];
+
+        if ([assets count] == 0)
+          return;
+
+        VEMediaAsset *newAsset = assets.firstObject;
+        [_document.project addAsset: newAsset];
+
+        [_currentClip replaceSourceWithAssetID: newAsset.uniqueID];
+
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName: @"VEClipDidChangeNotification"
+                          object: _currentClip];
+      }];
+    }];
+}
+
+- (void)addAudioEffect:(id)sender
+{
+  (void)sender;
+  if (_currentClip == nil)
+    return;
+
+  NSMenu *menu = [[NSMenu alloc] init];
+  [menu addItemWithTitle: @"EQ" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
+  [menu addItemWithTitle: @"Compressor" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
+  [menu addItemWithTitle: @"Reverb" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
+  [menu addItemWithTitle: @"Noise Reduction" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
+
+  for (NSMenuItem *item in menu.itemArray)
+    {
+      if ([item.title isEqualToString: @"EQ"])
+        item.tag = VEAudioEffectTypeEQ;
+      else if ([item.title isEqualToString: @"Compressor"])
+        item.tag = VEAudioEffectTypeCompressor;
+      else if ([item.title isEqualToString: @"Reverb"])
+        item.tag = VEAudioEffectTypeReverb;
+      else if ([item.title isEqualToString: @"Noise Reduction"])
+        item.tag = VEAudioEffectTypeNoiseReduction;
+      item.target = self;
+    }
+
+  NSView *buttonView = _addAudioEffectButton;
+  NSPoint point = NSMakePoint(NSMinX(buttonView.bounds), NSMaxY(buttonView.bounds));
+  point = [buttonView convertPoint: point toView: nil];
+  NSEvent *event = [NSEvent mouseEventWithType: NSEventTypeLeftMouseDown
+                                      location: point
+                                 modifierFlags: 0
+                                     timestamp: 0
+                                  windowNumber: buttonView.window.windowNumber
+                                       context: nil
+                                       eventNumber: 0
+                                        clickCount: 1
+                                          pressure: 1.0];
+  [NSMenu popUpContextMenu: menu withEvent: event forView: buttonView];
+  [menu release];
+}
+
+- (void)addAudioEffectOfType:(id)sender
+{
+  if (_currentClip == nil || ![sender isKindOfClass: [NSMenuItem class]])
+    return;
+  NSMenuItem *item = (NSMenuItem *) sender;
+  VEAudioEffectType type = (VEAudioEffectType) item.tag;
+
+  VEAudioEffect *ae = [[VEAudioEffect alloc] init];
+  ae.effectType = type;
+
+  switch (type)
+    {
+      case VEAudioEffectTypeEQ:
+        [ae setNumber: 0.0 forParameterNamed: @"gain"];
+        break;
+      case VEAudioEffectTypeCompressor:
+        [ae setNumber: -20.0 forParameterNamed: @"threshold"];
+        [ae setNumber: 4.0 forParameterNamed: @"ratio"];
+        [ae setNumber: 10.0 forParameterNamed: @"attack"];
+        [ae setNumber: 100.0 forParameterNamed: @"release"];
+        break;
+      case VEAudioEffectTypeReverb:
+        [ae setNumber: 0.5 forParameterNamed: @"roomSize"];
+        [ae setNumber: 0.5 forParameterNamed: @"damping"];
+        [ae setNumber: 0.3 forParameterNamed: @"wetDry"];
+        break;
+      case VEAudioEffectTypeNoiseReduction:
+        [ae setNumber: 0.5 forParameterNamed: @"strength"];
+        break;
+    }
+
+  [_currentClip.audioEffects addObject: ae];
+  [ae release];
+
+  [self rebuildContent];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)addAudioEffectParameterSlidersForEffect:(VEAudioEffect *)effect atIndex:(NSUInteger)index atY:(CGFloat *)y
+{
+  VEAudioEffectType type = effect.effectType;
+
+  if (type == VEAudioEffectTypeEQ)
+    {
+      *y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Gain:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = -12.0;
+      sl.maxValue = 12.0;
+      sl.continuous = YES;
+      sl.tag = index;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"gain"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      NSTextField *valField = [self makeValueFieldRightOf: sl atY: *y width: kFieldWidth];
+      [valField setStringValue: [NSString stringWithFormat: @"%.1f dB", [effect valueForParameterNamed: @"gain"]]];
+      [_contentView addSubview: valField];
+    }
+  else if (type == VEAudioEffectTypeCompressor)
+    {
+      *y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Thresh:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = -60.0;
+      sl.maxValue = 0.0;
+      sl.continuous = YES;
+      sl.tag = index;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"threshold"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      *y -= kRowHeight + 4;
+      labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      label = [self makeLabeledField: @"Ratio:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = 1.0;
+      sl.maxValue = 20.0;
+      sl.continuous = YES;
+      sl.tag = index + 100;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"ratio"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+    }
+  else if (type == VEAudioEffectTypeReverb)
+    {
+      *y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Room:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = 0.0;
+      sl.maxValue = 1.0;
+      sl.continuous = YES;
+      sl.tag = index;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"roomSize"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      *y -= kRowHeight + 4;
+      labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      label = [self makeLabeledField: @"Wet/Dry:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = 0.0;
+      sl.maxValue = 1.0;
+      sl.continuous = YES;
+      sl.tag = index + 100;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"wetDry"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      NSTextField *valField = [self makeValueFieldRightOf: sl atY: *y width: kFieldWidth];
+      [valField setStringValue: [NSString stringWithFormat: @"%.0f%%", [effect valueForParameterNamed: @"wetDry"] * 100.0]];
+      [_contentView addSubview: valField];
+    }
+  else if (type == VEAudioEffectTypeNoiseReduction)
+    {
+      *y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Strength:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = 0.0;
+      sl.maxValue = 1.0;
+      sl.continuous = YES;
+      sl.tag = index;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"strength"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      NSTextField *valField = [self makeValueFieldRightOf: sl atY: *y width: kFieldWidth];
+      [valField setStringValue: [NSString stringWithFormat: @"%.0f%%", [effect valueForParameterNamed: @"strength"] * 100.0]];
+      [_contentView addSubview: valField];
+    }
+}
+
+- (void)audioEffectSliderChanged:(id)sender
+{
+  if (_currentClip == nil || ![sender isKindOfClass: [NSSlider class]])
+    return;
+  NSSlider *sl = (NSSlider *) sender;
+  NSInteger tag = sl.tag;
+  NSUInteger index = (NSUInteger)(tag < 100 ? tag : tag - 100);
+  if (index >= [_currentClip.audioEffects count])
+    return;
+
+  VEAudioEffect *ae = _currentClip.audioEffects[index];
+  double value = [sl doubleValue];
+
+  if (tag < 100)
+    {
+      switch (ae.effectType)
+        {
+          case VEAudioEffectTypeEQ:
+            [ae setNumber: value forParameterNamed: @"gain"];
+            break;
+          case VEAudioEffectTypeReverb:
+            [ae setNumber: value forParameterNamed: @"roomSize"];
+            break;
+          case VEAudioEffectTypeNoiseReduction:
+            [ae setNumber: value forParameterNamed: @"strength"];
+            break;
+          default:
+            break;
+        }
+    }
+  else
+    {
+      switch (ae.effectType)
+        {
+          case VEAudioEffectTypeCompressor:
+            [ae setNumber: value forParameterNamed: @"threshold"];
+            break;
+          case VEAudioEffectTypeReverb:
+            [ae setNumber: value forParameterNamed: @"wetDry"];
+            break;
+          default:
+            break;
+        }
+    }
+
+  [(VEMLTEngine *)_document.engine
+      updateAudioEffectAtIndex: index onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
 @end

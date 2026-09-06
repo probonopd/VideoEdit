@@ -12,6 +12,7 @@
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
+#import "VEWaveformCache.h"
 #import "VEMediaBrowserView.h"
 
 /* Drag state machine: MayMove arms on click, switches to Move after the
@@ -1352,12 +1353,36 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)drawWaveformForClip:(VEClip *)clip inRect:(NSRect)inner
                                    atX:(CGFloat)startX
 {
-  if (_waveformStore == nil || clip.assetID == nil)
+  if (clip.assetID == nil)
     return;
+
+  VEMediaAsset *asset = [_project assetWithID: clip.assetID];
+  if (!asset)
+    return;
+
   double rate = 0.0;
-  NSArray<NSNumber *> *peaks =
-    [_waveformStore peaksForAssetID: clip.assetID
-                  outPeaksPerSecond: &rate];
+  NSArray<NSNumber *> *peaks = nil;
+
+  NSData *cachedData = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
+  if (cachedData)
+    {
+      NSDictionary *dict = [NSPropertyListSerialization
+          propertyListWithData: cachedData
+                       options: NSPropertyListImmutable
+                        format: NULL
+                         error: nil];
+      if (dict)
+        {
+          rate = [dict[@"rate"] doubleValue];
+          peaks = dict[@"peaks"];
+        }
+    }
+  else if (_waveformStore)
+    {
+      peaks = [_waveformStore peaksForAssetID: clip.assetID
+                            outPeaksPerSecond: &rate];
+    }
+
   if (peaks == nil || [peaks count] == 0 || rate <= 0.0)
     return;
 

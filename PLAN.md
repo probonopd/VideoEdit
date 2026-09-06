@@ -253,6 +253,31 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] AppDelegate: View menu has "Sort By" submenu with Name, Date, Duration, Type items
 - [x] AppDelegate: added sortByTag: handler forwarding to mainWindowController
 
+### Phase 25 - Audio Effects [done]
+- [x] VEAudioEffect model: VEAudioEffectType enum (EQ, Compressor, Reverb, Noise Reduction)
+- [x] VEAudioEffect: params dictionary for effect-specific parameters (gain for EQ, threshold/ratio/attack/release for Compressor, roomSize/damping/wetDry for Reverb, strength for Noise Reduction)
+- [x] VEClip: added audioEffects NSMutableArray property with add/remove serialization support
+- [x] VEMLTEngine: audioEffectFiltersByClipID dictionary tracks MLT audio filter handles
+- [x] VEMLTEngine: applyAudioEffect:atIndex:onClipWithID: attaches audio effects as MLT filters
+  - EQ: audiolevel filter with level property (gain in dB converted to linear)
+  - Compressor: swf_amplify filter with thresh, ratio, attack, decay properties
+  - Reverb: avfilter.audio.reverb filter with room_size, damping, wet_level, dry_level
+  - Noise Reduction: noisered filter with d property
+- [x] VEMLTEngine: updateAudioEffectAtIndex: updates audio effect parameters in real-time
+- [x] InspectorController: Audio Effects section shows for non-title clips with "Add Effect" button
+- [x] InspectorController: popup menu to add EQ, Compressor, Reverb, or Noise Reduction
+- [x] InspectorController: parameter sliders for each audio effect type (gain dB, threshold dB, ratio, room size, wet/dry %, strength %)
+
+### Phase 25 - Waveform Caching [done]
+- [x] VEWaveformCache singleton in Workers/VEWaveformCache.h/.m
+- [x] Cache directory: ~/Library/Caches/VideoEdit/Waveforms/
+- [x] Stores waveform data (binary plist with rate and peaks) named by asset uniqueID
+- [x] In-memory NSCache for fast access (200 item limit)
+- [x] LRU eviction when cache exceeds 500MB maxCacheSize
+- [x] VEImportQueue saves waveform data to VEWaveformCache after generation
+- [x] VETimelineView checks VEWaveformCache first before VEWaveformStore
+- [x] InspectorController shows cache size and "Clear Waveform Cache" button in project settings
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

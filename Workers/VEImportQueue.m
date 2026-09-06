@@ -9,6 +9,7 @@
 #import "VEProbeWorker.h"
 #import "VEThumbnailer.h"
 #import "VEWaveformStore.h"
+#import "VEWaveformCache.h"
 
 /* Payload for hopping back to the main thread with two values through the
  * single-object performSelector API. */
@@ -93,13 +94,24 @@
                    [thumbnailer generateThumbnailForAsset: asset
                                                     error: &thumbError];
 
-                   if (asset.hasAudio
-                       && asset.mediaType != VEMediaTypeImage)
-                     {
-                       NSError *waveError = nil;
-                       [waveforms generatePeaksForAsset: asset
-                                                  error: &waveError];
-                     }
+                    if (asset.hasAudio
+                        && asset.mediaType != VEMediaTypeImage)
+                      {
+                        NSError *waveError = nil;
+                        [waveforms generatePeaksForAsset: asset
+                                                   error: &waveError];
+                        if (!waveError)
+                          {
+                            NSString *path = [waveforms peakFilePathForAssetID: asset.uniqueID];
+                            if (path)
+                              {
+                                NSData *data = [NSData dataWithContentsOfFile: path];
+                                if (data)
+                                  [[VEWaveformCache sharedCache] cacheWaveformData: data
+                                                                         forAsset: asset];
+                              }
+                          }
+                      }
                    @synchronized (self)
                      {
                        [assets addObject: asset];

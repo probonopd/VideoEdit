@@ -21,6 +21,8 @@ NSString * const VEExportVideoBitrateKey = @"vb";
 NSString * const VEExportAudioBitrateKey = @"ab";
 NSString * const VEExportFormatKey = @"format";
 NSString * const VEExportGpuTypeKey = @"gpuAccelerationType";
+NSString * const VEExportCodecKey = @"codec";
+NSString * const VEExportGOPKey = @"gop";
 
 typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
 {
@@ -211,7 +213,7 @@ static NSString *VEPercentageInLine(NSString *line)
 - (NSArray<NSString *> *)consumerArguments
 {
   NSMutableArray<NSString *> *args =
-    [NSMutableArray arrayWithCapacity: 12];
+    [NSMutableArray arrayWithCapacity: 16];
 
   void (^emit)(NSString *, id) =
     ^(NSString *key, id value)
@@ -232,30 +234,71 @@ static NSString *VEPercentageInLine(NSString *line)
   emit(@"fps", _settings[VEExportFPSKey]);
   emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
 
+  NSNumber *codecNum = _settings[VEExportCodecKey];
   VEExportGpuType gpuType = [self effectiveGpuType];
   NSString *vcodec = _settings[VEExportVideoCodecKey];
   if (vcodec == nil)
     {
-      switch (gpuType)
+      if (codecNum != nil)
         {
-          case VEExportGpuTypeVAAPI:
-            vcodec = @"h264_vaapi";
-            break;
-          case VEExportGpuTypeNVENC:
-            vcodec = @"h264_nvenc";
-            break;
-          case VEExportGpuTypeAMF:
-            vcodec = @"h264_amf";
-            break;
-          default:
-            vcodec = @"libx264";
-            break;
+          VEExportCodec codec = [codecNum integerValue];
+          switch (codec)
+            {
+              case VEExportCodecH264:
+                vcodec = @"libx264";
+                break;
+              case VEExportCodecH265:
+                vcodec = @"libx265";
+                break;
+              case VEExportCodecVP9:
+                vcodec = @"libvpx-vp9";
+                break;
+              case VEExportCodecAV1:
+                vcodec = @"libaom-av1";
+                break;
+            }
+        }
+      else
+        {
+          switch (gpuType)
+            {
+              case VEExportGpuTypeVAAPI:
+                vcodec = @"h264_vaapi";
+                break;
+              case VEExportGpuTypeNVENC:
+                vcodec = @"h264_nvenc";
+                break;
+              case VEExportGpuTypeAMF:
+                vcodec = @"h264_amf";
+                break;
+              default:
+                vcodec = @"libx264";
+                break;
+            }
         }
     }
   emit(@"vcodec", vcodec);
   emit(@"acodec", _settings[VEExportAudioCodecKey] ?: @"aac");
-  emit(@"vb", _settings[VEExportVideoBitrateKey]);
-  emit(@"ab", _settings[VEExportAudioBitrateKey]);
+
+  NSNumber *videoBitrateNum = _settings[VEExportVideoBitrateKey];
+  if (videoBitrateNum != nil)
+    {
+      NSInteger vb = [videoBitrateNum integerValue];
+      emit(@"vb", [NSString stringWithFormat: @"%ldk", (long)vb]);
+    }
+
+  NSNumber *audioBitrateNum = _settings[VEExportAudioBitrateKey];
+  if (audioBitrateNum != nil)
+    {
+      NSInteger ab = [audioBitrateNum integerValue];
+      emit(@"ab", [NSString stringWithFormat: @"%ldk", (long)ab]);
+    }
+
+  NSNumber *gopNum = _settings[VEExportGOPKey];
+  if (gopNum != nil)
+    {
+      emit(@"g", [gopNum stringValue]);
+    }
 
   if (gpuType == VEExportGpuTypeVAAPI)
     emit(@"low_power", @"1");

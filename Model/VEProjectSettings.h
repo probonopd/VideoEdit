@@ -15,6 +15,14 @@ typedef NS_ENUM(NSInteger, VEExportGpuType)
   VEExportGpuTypeAMF
 };
 
+typedef NS_ENUM(NSInteger, VEExportCodec)
+{
+  VEExportCodecH264 = 0,
+  VEExportCodecH265,
+  VEExportCodecVP9,
+  VEExportCodecAV1
+};
+
 /* Project-wide output geometry and frame rate. Every derived quantity
  * (timeline duration in frames, export profile) reads from here so a single
  * settings change stays consistent everywhere. */
@@ -25,6 +33,10 @@ typedef NS_ENUM(NSInteger, VEExportGpuType)
 @property (nonatomic, assign) int height;
 @property (nonatomic, assign) double defaultImageDuration;
 @property (nonatomic, assign) VEExportGpuType gpuAccelerationType;
+@property (nonatomic, assign) VEExportCodec codec;
+@property (nonatomic, assign) NSInteger videoBitrate;
+@property (nonatomic, assign) NSInteger audioBitrate;
+@property (nonatomic, assign) NSInteger gopSize;
 
 + (instancetype)defaultSettings;
 + (instancetype)settingsWithSerializedRepresentation:(NSDictionary *)dict;

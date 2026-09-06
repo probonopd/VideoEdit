@@ -8,6 +8,7 @@
 #import "VEDuckingEffect.h"
 #import "VEKeyframeAnimation.h"
 #import "VETitleTemplate.h"
+#import "VEAudioEffect.h"
 
 NSString * const VETitleTextKey = @"text";
 NSString * const VETitleFontNameKey = @"fontName";
@@ -23,6 +24,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 @implementation VEClip
 {
   NSMutableArray<VEEffect *> *_effects;
+  NSMutableArray<VEAudioEffect *> *_audioEffects;
   VEKeyframes *_volumeKeyframes;
   VEKeyframes *_opacityKeyframes;
   VEKeyframes *_positionXKeyframes;
@@ -38,6 +40,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 @synthesize positionYKeyframes = _positionYKeyframes;
 @synthesize scaleKeyframes = _scaleKeyframes;
 @synthesize rotationKeyframes = _rotationKeyframes;
+@synthesize audioEffects = _audioEffects;
 
 - (instancetype)init
 {
@@ -52,6 +55,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       /* defaults chosen so a fresh clip is neutral in every dimension:
        * full speed, full loudness, fully opaque, no transitions */
       _effects = [NSMutableArray new];
+      _audioEffects = [NSMutableArray new];
       _volumeKeyframes = [VEKeyframes new];
       _opacityKeyframes = [VEKeyframes new];
       _positionXKeyframes = [VEKeyframes new];
@@ -193,6 +197,13 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
         [effs addObject: [e serializedRepresentation]];
       d[@"effects"] = effs;
     }
+  if ([_audioEffects count] > 0)
+    {
+      NSMutableArray *audioeffs = [NSMutableArray array];
+      for (VEAudioEffect *e in _audioEffects)
+        [audioeffs addObject: [e serializedRepresentation]];
+      d[@"audio-effects"] = audioeffs;
+    }
   if (_transitionIn != nil)
     d[@"transition-in"] = [_transitionIn serializedRepresentation];
   if (_transitionOut != nil)
@@ -256,6 +267,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     [c->_effects addObject:
         [VEEffect effectWithSerializedRepresentation: ed]];
 
+  for (NSDictionary *aed in dict[@"audio-effects"])
+    [c->_audioEffects addObject:
+        [VEAudioEffect audioEffectWithSerializedRepresentation: aed]];
+
   id tin = dict[@"transition-in"];
   if ([tin isKindOfClass: [NSDictionary class]])
     c->_transitionIn = [[VETransitionModel
@@ -315,6 +330,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
+  for (VEAudioEffect *ae in _audioEffects)
+    [copy->_audioEffects addObject: [ae copyWithZone: zone]];
   if (_transitionIn != nil)
     copy->_transitionIn = [_transitionIn copyWithZone: zone];
   if (_transitionOut != nil)
@@ -355,6 +372,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];
+  [_audioEffects removeAllObjects];
+  [_audioEffects addObjectsFromArray: tmp->_audioEffects];
 
   [_transitionIn release];
   _transitionIn = [tmp->_transitionIn retain];
@@ -377,6 +396,11 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _rotationKeyframes = [tmp->_rotationKeyframes retain];
 
   [tmp release];                // factory method returns a +1 object
+}
+
+- (void)replaceSourceWithAssetID:(NSString *)newAssetID
+{
+  _assetID = [newAssetID copy];
 }
 
 @end

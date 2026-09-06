@@ -42,5 +42,6 @@
 - (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID;
 - (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset onClipWithID:(NSString *)clipID;
 - (void)updateDuckingOnClipWithID:(NSString *)clipID;
+- (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
 
 @end

@@ -24,6 +24,7 @@
 #import "VEEditingCommands.h"
 #import "VECommandStack.h"
 #import "VideoDocument.h"
+#import "VEImportQueue.h"
 
 @interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate>
 
@@ -318,6 +319,15 @@
       return _timelineView != nil
              && [_timelineView.selectedClipIDs count] > 0;
     }
+  if (action == @selector(replaceMedia:))
+    {
+      if (_timelineView == nil)
+        return NO;
+      if ([_timelineView.selectedClipIDs count] != 1)
+        return NO;
+      VEClip *clip = [_timelineView firstSelectedClip];
+      return clip != nil && !clip.isTitleClip;
+    }
   return YES;
 }
 
@@ -603,6 +613,53 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   NSInteger tag = [sender tag];
   [_mediaBrowser setSortByTag: tag];
+}
+
+- (void)replaceMedia:(id)sender
+{
+  (void)sender;
+  VEClip *clip = [_timelineView firstSelectedClip];
+  if (clip == nil || clip.isTitleClip)
+    return;
+
+  if ([_timelineView.selectedClipIDs count] != 1)
+    return;
+
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = YES;
+  panel.canChooseDirectories = NO;
+  panel.allowsMultipleSelection = NO;
+  panel.message = @"Select replacement media file";
+
+  [panel beginSheetModalForWindow: _mainWindow completionHandler:
+    ^(NSInteger result) {
+      if (result != NSModalResponseOK)
+        return;
+
+      NSURL *url = panel.URL;
+      if (url == nil)
+        return;
+
+      VideoDocument *doc = (VideoDocument *)_timelineController.document;
+      VEImportQueue *queue = [[VEImportQueue alloc] init];
+      [queue importFiles: @[ url ]
+          completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                              NSDictionary<NSURL *, NSError *> *errors) {
+        (void)errors;
+        [queue release];
+
+        if ([assets count] == 0)
+          return;
+
+        VEMediaAsset *newAsset = assets.firstObject;
+        [doc.project addAsset: newAsset];
+
+        [clip replaceSourceWithAssetID: newAsset.uniqueID];
+
+        [_timelineView reloadData];
+        [_timelineController syncEngineWithTimeline];
+      }];
+    }];
 }
 
 #pragma mark - VETimelineViewDelegate

@@ -45,5 +45,6 @@
 - (void)paste:(id)sender;
 - (void)selectAll:(id)sender;
 - (void)sortByTag:(id)sender;
+- (void)replaceMedia:(id)sender;
 
 @end
