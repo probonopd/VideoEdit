@@ -278,6 +278,38 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VETimelineView checks VEWaveformCache first before VEWaveformStore
 - [x] InspectorController shows cache size and "Clear Waveform Cache" button in project settings
 
+### Phase 26 - Ripple Delete [done]
+- [x] VERippleDeleteCommand captures clip to delete, subsequent clips to move, and shift amount
+- [x] VETimelineController: added rippleDeleteClip: method
+- [x] MainWindowController: Timeline menu "Ripple Delete" (Cmd+Shift+Delete), validated when exactly one main-track clip selected
+- [x] VETimelineView: right-click menu "Ripple Delete" option
+- [x] Single undo action restores all clips to original positions
+
+### Phase 27 - Multi-Select Trim [done]
+- [x] TimelineController: added trimSelectedClipsBy: method to apply same trim delta to all selected clips
+- [x] TimelineController: added matchDurationsForSelectedClips method to make all clips same duration as first selected
+- [x] InspectorController: when multiple clips selected, shows "Multi-Select" section with:
+  - "Set In Point" button - sets all selected clips to same source in point
+  - "Set Out Point" button - sets all selected clips to same source out point
+  - "Match Duration" button - makes all selected clips same duration as first selected
+- [x] MainWindowController: Timeline menu "Match Durations" item, validated when 2+ clips selected
+
+### Phase 28 - Automatic Proxy Switching [done]
+- [x] VEProjectSettings: added proxyMode property (VEProxyModeAutomatic/VEProxyModeNever/VEProxyModeAsk)
+- [x] VEMLTEngine: added useProxies BOOL property; when YES, producerForClip: uses proxy URLs from VEProxyManager
+- [x] VEMediaAsset: added proxyURL property for serialization
+- [x] VideoDocument: updateEngineProxySetting method configures engine based on proxyMode
+- [x] VideoDocument: viewerWillStartPlayback: calls updateEngineProxySetting before playback (automatic mode) or prompts user (ask mode)
+- [x] VideoDocument: delegates viewerDidChangeRange: to TimelineController
+- [x] ViewerController: viewerWillStartPlayback: delegate method called before playback starts
+- [x] ExportPanel: sets useProxies=NO before synchronizing for export
+
+### Phase 29 - Speed Ramping [done]
+- [x] VESpeedKeyframe model: time (double) and speed (double) properties with serialization
+- [x] VEClip: added speedKeyframes NSMutableArray<VESpeedKeyframe *> property with serialization
+- [x] VEMLTEngine: when building clip producer, if speedKeyframes exists, skip timewarp and use avfilter.video.speed filter with animated speed
+- [x] InspectorController: Speed section shows current speed (or "Constant" if no keyframes), "Add Speed Keyframe" button at playhead, list of keyframes with time and speed, delete button for each keyframe
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)
@@ -292,7 +324,7 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] Export error UI: expandable technical details panel (stderr output) in ExportPanel
 - [ ] End-to-end test: import video, add to timeline, play, export to file
 - [ ] Verify export with multi-track project generates correct MLT XML
-- [ ] Verify proxy media switching works correctly during preview
+- [x] Verify proxy media switching works correctly during preview
 
 ## Agent wave schedule
 

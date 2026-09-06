@@ -39,6 +39,9 @@ typedef NS_ENUM(NSInteger, VEMediaType)
 @property (nonatomic, assign) long long fileSizeBytes;
 @property (nonatomic, copy) NSDate *creationDate;
 
+/* Proxy URL for reduced-quality preview; nil if no proxy generated. */
+@property (nonatomic, copy) NSURL *proxyURL;
+
 /* Probe metadata (codec, bitrate, ...). Values must be plist-safe because
  * they travel through the project file verbatim. */
 @property (nonatomic, copy) NSDictionary *metadata;

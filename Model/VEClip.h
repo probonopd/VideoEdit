@@ -12,6 +12,7 @@
 @class VEDuckingEffect;
 @class VETitleTemplate;
 @class VEAudioEffect;
+@class VESpeedKeyframe;
 
 /* Keys inside the titlePayload dictionary (SPEC 15). Colors are hex
  * strings so the model layer never needs AppKit color types. */
@@ -77,6 +78,10 @@ extern NSString * const VETitleAnimationDurationKey;
 @property (nonatomic, readonly, strong) VEKeyframes *positionYKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *scaleKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *rotationKeyframes;
+
+/* Speed ramping keyframes (SPEC 18). When empty, clip.speed is constant.
+ * When populated, speed varies over time according to the keyframes. */
+@property (nonatomic, readonly, strong) NSMutableArray<VESpeedKeyframe *> *speedKeyframes;
 
 /* UI-facing keyframe animations keyed by property name ("volume", "opacity",
  * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation

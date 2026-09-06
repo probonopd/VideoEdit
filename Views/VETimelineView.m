@@ -1129,6 +1129,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [menu addItemWithTitle: @"Delete"
                    action: @selector(deleteAction:)
             keyEquivalent: @""];
+  [menu addItemWithTitle: @"Ripple Delete"
+                   action: @selector(rippleDeleteAction:)
+            keyEquivalent: @""];
   for (NSMenuItem *item in menu.itemArray)
     [item setTarget: self];
 
@@ -1189,6 +1192,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   (void) sender;
   [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+}
+
+- (void)rippleDeleteAction:(id)sender
+{
+  (void) sender;
+  [self forwardSelector: @selector(timelineViewDidRequestRippleDeleteSelected:)];
 }
 
 #pragma mark - Drawing

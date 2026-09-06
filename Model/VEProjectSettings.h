@@ -5,6 +5,7 @@
  */
 
 #import <Foundation/Foundation.h>
+#import "VEProxyManager.h"
 
 typedef NS_ENUM(NSInteger, VEExportGpuType)
 {
@@ -32,6 +33,7 @@ typedef NS_ENUM(NSInteger, VEExportCodec)
 @property (nonatomic, assign) int width;
 @property (nonatomic, assign) int height;
 @property (nonatomic, assign) double defaultImageDuration;
+@property (nonatomic, assign) VEProxyMode proxyMode;
 @property (nonatomic, assign) VEExportGpuType gpuAccelerationType;
 @property (nonatomic, assign) VEExportCodec codec;
 @property (nonatomic, assign) NSInteger videoBitrate;

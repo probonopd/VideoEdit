@@ -58,6 +58,10 @@
       [[NSDate dateWithTimeIntervalSinceReferenceDate:
                        created.doubleValue] copy];
 
+  NSString *proxyPath = d[@"proxy-path"];
+  if (proxyPath != nil)
+    _proxyURL = [[NSURL fileURLWithPath: proxyPath] copy];
+
   /* stored verbatim; importer guarantees plist-safe values */
   NSDictionary *meta = d[@"metadata"];
   if (meta == nil)
@@ -94,6 +98,8 @@
   d[@"file-size-bytes"] = @(_fileSizeBytes);
   if (_creationDate != nil)
     d[@"creation-date"] = @([_creationDate timeIntervalSinceReferenceDate]);
+  if (_proxyURL != nil && _proxyURL.isFileURL)
+    d[@"proxy-path"] = _proxyURL.path;
   if (_metadata != nil && [_metadata count] > 0)
     d[@"metadata"] = _metadata;
   return d;
@@ -116,6 +122,7 @@
   copy->_thumbnailPath = [_thumbnailPath copy];
   copy->_fileSizeBytes = _fileSizeBytes;
   copy->_creationDate = [_creationDate copy];
+  copy->_proxyURL = [_proxyURL copy];
   copy->_metadata = [_metadata copy];
   return copy;
 }

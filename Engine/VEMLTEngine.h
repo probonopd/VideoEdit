@@ -34,6 +34,10 @@
  * Threading contract: owning thread only; see VEMediaEngine.h. */
 @interface VEMLTEngine : NSObject <VEMediaEngine>
 
+/* When YES, producers use proxy URLs for playback. When NO, use original URLs.
+ * Export should always set this to NO. */
+@property (nonatomic, assign) BOOL useProxies;
+
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID;
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;

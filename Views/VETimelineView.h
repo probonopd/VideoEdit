@@ -27,6 +27,7 @@
 - (void)timelineViewDidChangeSnapping:(id)view;
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
+- (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestDuplicateSelected:(id)view;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;

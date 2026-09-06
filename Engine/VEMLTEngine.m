@@ -14,6 +14,8 @@
 #import "VETrack.h"
 #import "VEAutoMotionPreset.h"
 #import "VEAudioEffect.h"
+#import "VESpeedKeyframe.h"
+#import "VEProxyManager.h"
 
 #include <framework/mlt.h>
 #include <locale.h>
@@ -470,7 +472,8 @@ static NSColor *VEColorFromHex(NSString *hex)
 {
   NSString *service = nil;
   NSString *resource = nil;
-  double speed = fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
+  BOOL hasSpeedKeyframes = [clip.speedKeyframes count] > 0;
+  double speed = hasSpeedKeyframes ? 1.0 : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
 
   if (clip.isTitleClip)
     {
@@ -498,8 +501,20 @@ static NSColor *VEColorFromHex(NSString *hex)
                                                    clip.assetID] }];
           return NULL;
         }
-      resource = asset.fileURL.path;
-      if (speed != 1.0)
+      if (_useProxies)
+        {
+          NSString *proxyPath = [[VEProxyManager sharedManager] proxyPathForAsset: asset];
+          if (proxyPath != nil)
+            resource = proxyPath;
+          else
+            resource = asset.fileURL.path;
+        }
+      else
+        {
+          resource = asset.fileURL.path;
+        }
+      /* Use timewarp only when no speed keyframes and speed is not 1.0 */
+      if (!hasSpeedKeyframes && speed != 1.0)
         service = @"timewarp";
     }
 
@@ -709,11 +724,44 @@ static NSColor *VEColorFromHex(NSString *hex)
 }
 
 - (void)attachFiltersToProducer:(mlt_producer)producer
-                          forClip:(VEClip *)clip
-                        inProject:(VEProject *)project
-                         inFrame:(int)inFrame
-                    lengthFrames:(int)lengthFrames
+                           forClip:(VEClip *)clip
+                         inProject:(VEProject *)project
+                          inFrame:(int)inFrame
+                     lengthFrames:(int)lengthFrames
 {
+  /* --- speed ramping (SPEC 18): avfilter.video.speed with animation --- */
+  if ([clip.speedKeyframes count] > 0)
+    {
+      mlt_filter speedFilter = mlt_factory_filter(_profile, "avfilter.video.speed", NULL);
+      if (speedFilter)
+        {
+          mlt_properties sp = mlt_filter_properties(speedFilter);
+          NSMutableString *speedAnim = [NSMutableString string];
+          for (VESpeedKeyframe *skf in clip.speedKeyframes)
+            {
+              if (speedAnim.length > 0)
+                [speedAnim appendString: @";"];
+              double frame = (double) (inFrame + VEFrameForSeconds(skf.time, _fps));
+              [speedAnim appendFormat: @"%@=%@", VENum(frame), VENum(skf.speed)];
+            }
+          /* Hold last speed until clip ends */
+          if (clip.speedKeyframes.count > 0)
+            {
+              VESpeedKeyframe *lastKf = clip.speedKeyframes.lastObject;
+              int endFrame = inFrame + lengthFrames - 1;
+              if (lastKf.time < clip.timelineDuration - 1e-9)
+                [speedAnim appendFormat: @";%@=%@", VENum((double) endFrame), VENum(lastKf.speed)];
+            }
+          mlt_properties_set(sp, "speed", [speedAnim UTF8String]);
+          mlt_service_attach((mlt_service) producer, speedFilter);
+          [_filters addObject: [NSValue valueWithPointer: speedFilter]];
+        }
+      else
+        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'avfilter.video.speed' "
+              @"unavailable; speed ramping skipped for clip %@",
+              clip.uniqueID);
+    }
+
   /* --- audio level (SPEC 19): volume/mute/keyframes --- */
   VEMediaAsset *asset =
     clip.isTitleClip ? nil : [project assetWithID: clip.assetID];

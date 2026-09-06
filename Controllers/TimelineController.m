@@ -112,6 +112,8 @@
   NSArray<VEClip *> *clips = [_timelineView selectedClips];
   if ([clips count] == 1)
     [_document.inspectorController showForClip: clips.firstObject];
+  else if ([clips count] > 1)
+    [_document.inspectorController showForClips: clips];
   else
     [_document.inspectorController clearSelection];
 }
@@ -176,6 +178,41 @@
   VERemoveClipsCommand *cmd =
     [[VERemoveClipsCommand alloc] initWithTimeline: _document.project.timeline
                                            clipIDs: selectedIDs];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [_timelineView deselectAll];
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineViewDidRequestRippleDeleteSelected:(id)view
+{
+  (void)view;
+  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  if ([selectedIDs count] != 1)
+    return;
+
+  NSString *clipID = selectedIDs.firstObject;
+  VEClip *clip = [_document.project.timeline clipWithID:clipID];
+  if (clip == nil)
+    return;
+
+  VETrack *track = nil;
+  for (VETrack *t in _document.project.timeline.tracks)
+    {
+      if ([[t clips] containsObject:clip])
+        {
+          track = t;
+          break;
+        }
+    }
+  if (track == nil || track.kind != VETrackKindMain)
+    return;
+
+  VERippleDeleteCommand *cmd =
+    [[VERippleDeleteCommand alloc] initWithTimeline: _document.project.timeline
+                                            clipID: clipID];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
@@ -391,6 +428,47 @@
 
 - (void)transitionPickerDidCancel
 {
+}
+
+- (void)trimSelectedClipsBy:(double)seconds
+{
+  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  if ([selected count] < 2)
+    return;
+
+  for (VEClip *clip in selected)
+    {
+      double newIn = clip.sourceIn + seconds;
+      double newOut = clip.sourceOut - seconds;
+      if (newIn < newOut && newIn >= 0)
+        {
+          clip.sourceIn = newIn;
+          clip.sourceOut = newOut;
+        }
+    }
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)matchDurationsForSelectedClips
+{
+  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  if ([selected count] < 2)
+    return;
+
+  double targetDuration = [selected.firstObject timelineDuration];
+  for (VEClip *clip in selected)
+    {
+      double currentDuration = [clip timelineDuration];
+      double delta = targetDuration - currentDuration;
+      double newOut = clip.sourceOut + delta;
+      if (newOut > clip.sourceIn)
+        clip.sourceOut = newOut;
+    }
+
+  [_timelineView reloadData];
+  [self syncEngineWithTimeline];
 }
 
 @end

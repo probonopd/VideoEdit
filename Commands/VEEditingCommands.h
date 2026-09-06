@@ -190,3 +190,12 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                         mediaType:(VETrackMediaType)mediaType;
 
 @end
+
+/* Removes a clip and ripples subsequent clips to close the gap on the
+ * main storyline. */
+@interface VERippleDeleteCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID;
+
+@end

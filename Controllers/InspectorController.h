@@ -10,6 +10,7 @@
 @class VEClip;
 @class VEEffect;
 @class VEAudioEffect;
+@class VESpeedKeyframe;
 
 @interface InspectorController : NSObject
 {
@@ -79,20 +80,30 @@
   NSTextField *_creationDateField;
   NSTextField *_tagsField;
 
+  NSTextField *_speedStatusField;
+  NSButton *_addSpeedKeyframeButton;
+  NSView *_speedKeyframeListView;
+  NSMutableArray *_speedKeyframes;
+
   id _volumeAnimation;
   id _opacityAnimation;
 
   VEClip *_currentClip;
   VEEffect *_currentEffect;
+  NSArray<VEClip *> *_selectedClips;
 }
 
 @property (nonatomic, assign) VideoDocument *document;
 
 - (NSView *)panel;
 - (void)showForClip:(VEClip *)clip;
+- (void)showForClips:(NSArray<VEClip *> *)clips;
 - (void)showForEffect:(VEEffect *)effect onClip:(VEClip *)clip;
 - (void)showForTransitionOnClip:(VEClip *)clip edge:(NSInteger)edge;
 - (void)clearSelection;
 - (void)replaceMedia:(id)sender;
+- (void)setInPointForSelectedClips;
+- (void)setOutPointForSelectedClips;
+- (void)matchDurationForSelectedClips;
 
 @end

@@ -9,6 +9,7 @@
 #import "VEKeyframeAnimation.h"
 #import "VETitleTemplate.h"
 #import "VEAudioEffect.h"
+#import "VESpeedKeyframe.h"
 
 NSString * const VETitleTextKey = @"text";
 NSString * const VETitleFontNameKey = @"fontName";
@@ -31,6 +32,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   VEKeyframes *_positionYKeyframes;
   VEKeyframes *_scaleKeyframes;
   VEKeyframes *_rotationKeyframes;
+  NSMutableArray<VESpeedKeyframe *> *_speedKeyframes;
   NSMutableDictionary<NSString *, VEKeyframeAnimation *> *_keyframeAnimations;
 }
 
@@ -41,6 +43,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 @synthesize scaleKeyframes = _scaleKeyframes;
 @synthesize rotationKeyframes = _rotationKeyframes;
 @synthesize audioEffects = _audioEffects;
+@synthesize speedKeyframes = _speedKeyframes;
 
 - (instancetype)init
 {
@@ -62,6 +65,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _positionYKeyframes = [VEKeyframes new];
       _scaleKeyframes = [VEKeyframes new];
       _rotationKeyframes = [VEKeyframes new];
+      _speedKeyframes = [NSMutableArray new];
     }
   return self;
 }
@@ -228,6 +232,14 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if ([kfOut count] > 0)
     d[@"keyframes"] = kfOut;
 
+  if ([_speedKeyframes count] > 0)
+    {
+      NSMutableArray *skfs = [NSMutableArray array];
+      for (VESpeedKeyframe *skf in _speedKeyframes)
+        [skfs addObject: [skf serializedRepresentation]];
+      d[@"speed-keyframes"] = skfs;
+    }
+
   return d;
 }
 
@@ -308,6 +320,19 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
         c->_rotationKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
     }
 
+  NSArray *skfs = dict[@"speed-keyframes"];
+  if ([skfs isKindOfClass: [NSArray class]])
+    {
+      for (NSDictionary *skfd in skfs)
+        {
+          if (![skfd isKindOfClass: [NSDictionary class]])
+            continue;
+          VESpeedKeyframe *skf = [VESpeedKeyframe keyframeWithSerializedRepresentation: skfd];
+          if (skf != nil)
+            [c->_speedKeyframes addObject: skf];
+        }
+    }
+
   return c;
 }
 
@@ -345,6 +370,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_positionYKeyframes = [_positionYKeyframes copyWithZone: zone];
   copy->_scaleKeyframes = [_scaleKeyframes copyWithZone: zone];
   copy->_rotationKeyframes = [_rotationKeyframes copyWithZone: zone];
+  copy->_speedKeyframes = [[NSMutableArray alloc] initWithArray: _speedKeyframes copyItems: YES];
 
   return copy;
 }
@@ -394,6 +420,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _scaleKeyframes = [tmp->_scaleKeyframes retain];
   [_rotationKeyframes release];
   _rotationKeyframes = [tmp->_rotationKeyframes retain];
+  [_speedKeyframes removeAllObjects];
+  [_speedKeyframes addObjectsFromArray: tmp->_speedKeyframes];
 
   [tmp release];                // factory method returns a +1 object
 }

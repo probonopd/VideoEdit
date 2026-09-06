@@ -25,6 +25,7 @@
 #import "VEAudioEffect.h"
 #import "VEWaveformCache.h"
 #import "VEImportQueue.h"
+#import "VESpeedKeyframe.h"
 
 static const CGFloat kInspectorWidth = 260.0;
 static const CGFloat kRowHeight = 22.0;
@@ -101,6 +102,9 @@ static const CGFloat kGroupSpacing = 12.0;
   [_imageDurationSlider release];
   [_imageDurationField release];
   [_replaceMediaButton release];
+  [_speedStatusField release];
+  [_addSpeedKeyframeButton release];
+  [_speedKeyframeListView release];
   [super dealloc];
 }
 
@@ -151,6 +155,15 @@ static const CGFloat kGroupSpacing = 12.0;
 {
   _currentClip = nil;
   _currentEffect = nil;
+  _selectedClips = nil;
+  [self rebuildContent];
+}
+
+- (void)showForClips:(NSArray<VEClip *> *)clips
+{
+  _currentClip = nil;
+  _currentEffect = nil;
+  _selectedClips = clips;
   [self rebuildContent];
 }
 
@@ -171,9 +184,15 @@ static const CGFloat kGroupSpacing = 12.0;
   for (NSView *sub in [_contentView subviews])
     [sub removeFromSuperview];
 
-  if (_currentClip == nil)
+  if (_currentClip == nil && [_selectedClips count] == 0)
     {
       [self showProjectSettings];
+      return;
+    }
+
+  if (_currentClip == nil && [_selectedClips count] > 1)
+    {
+      [self showMultiSelectUI];
       return;
     }
 
@@ -234,6 +253,79 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _speedSlider];
   [_contentView addSubview: _speedField];
   [_speedSlider setDoubleValue: _currentClip.speed];
+
+  /* Speed keyframe section (SPEC 18) */
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kRowHeight + 4;
+      BOOL hasSpeedKeyframes = [_currentClip.speedKeyframes count] > 0;
+      _speedStatusField = [[NSTextField alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [_speedStatusField setEditable: NO];
+      [_speedStatusField setBordered: NO];
+      [_speedStatusField setFont: [NSFont systemFontOfSize: 11]];
+      [_speedStatusField setTextColor: [NSColor secondaryLabelColor]];
+      [_speedStatusField setStringValue: hasSpeedKeyframes
+          ? [NSString stringWithFormat: @"Speed: %lu keyframe(s)", (unsigned long)[_currentClip.speedKeyframes count]]
+          : @"Speed: Constant"];
+      [_contentView addSubview: _speedStatusField];
+      [_speedStatusField release];
+
+      y -= kRowHeight + 4;
+      _addSpeedKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [_addSpeedKeyframeButton setTitle: @"Add Speed Keyframe"];
+      [_addSpeedKeyframeButton setButtonType: NSMomentaryPushButton];
+      [_addSpeedKeyframeButton setTarget: self];
+      [_addSpeedKeyframeButton setAction: @selector(addSpeedKeyframe:)];
+      [_addSpeedKeyframeButton setFont: [NSFont systemFontOfSize: 11]];
+      [_contentView addSubview: _addSpeedKeyframeButton];
+      [_addSpeedKeyframeButton release];
+
+      if (hasSpeedKeyframes)
+        {
+          y -= kGroupSpacing;
+          y = [self addGroupHeader: @"Speed Keyframes" atY: y];
+          for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
+            {
+              y -= kRowHeight + 2;
+              NSRect kfRect = NSMakeRect(kMargin + 10, y, kInspectorWidth - 2 * kMargin - 10, kRowHeight);
+              NSView *kfRow = [[NSView alloc] initWithFrame: kfRect];
+              [kfRow setAutoresizingMask: NSViewWidthSizable];
+
+              NSTextField *timeLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 50, kRowHeight)];
+              [timeLabel setEditable: NO];
+              [timeLabel setBordered: NO];
+              [timeLabel setFont: [NSFont systemFontOfSize: 10]];
+              [timeLabel setStringValue: [NSString stringWithFormat: @"%.2fs", skf.time]];
+              [kfRow addSubview: timeLabel];
+              [timeLabel release];
+
+              NSTextField *speedLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(55, 0, 60, kRowHeight)];
+              [speedLabel setEditable: YES];
+              [speedLabel setBordered: YES];
+              [speedLabel setFont: [NSFont systemFontOfSize: 10]];
+              [speedLabel setStringValue: [NSString stringWithFormat: @"%.2fx", skf.speed]];
+              speedLabel.tag = (NSInteger)(skf.time * 1000);
+              [speedLabel setAction: @selector(speedKeyframeSpeedChanged:)];
+              [speedLabel setTarget: self];
+              [kfRow addSubview: speedLabel];
+              [speedLabel release];
+
+              NSButton *deleteBtn = [[NSButton alloc] initWithFrame: NSMakeRect(120, 0, 20, kRowHeight)];
+              [deleteBtn setTitle: @"x"];
+              [deleteBtn setButtonType: NSMomentaryPushButton];
+              [deleteBtn setBezelStyle: NSRegularSquareBezelStyle];
+              [deleteBtn setFont: [NSFont systemFontOfSize: 10]];
+              [deleteBtn setTag: (NSInteger)(skf.time * 1000)];
+              [deleteBtn setTarget: self];
+              [deleteBtn setAction: @selector(removeSpeedKeyframe:)];
+              [kfRow addSubview: deleteBtn];
+              [deleteBtn release];
+
+              [_contentView addSubview: kfRow];
+              [kfRow release];
+            }
+        }
+    }
 
   y -= kRowHeight + 4;
   _opacitySlider = [self makeSliderAtY: y getter: @selector(opacity) setter: @selector(setOpacity:)];
@@ -1047,6 +1139,59 @@ static const CGFloat kGroupSpacing = 12.0;
   [clearWaveformCacheButton release];
 }
 
+- (void)showMultiSelectUI
+{
+  CGFloat y = [_contentView bounds].size.height - kMargin;
+
+  y = [self addGroupHeader: @"Multi-Select" atY: y];
+  y -= kRowHeight + 4;
+
+  NSRect infoRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSTextField *infoLabel = [[NSTextField alloc] initWithFrame: infoRect];
+  [infoLabel setStringValue: [NSString stringWithFormat: @"%lu clips selected", (unsigned long)[_selectedClips count]]];
+  [infoLabel setEditable: NO];
+  [infoLabel setBordered: NO];
+  [infoLabel setFont: [NSFont systemFontOfSize: 11]];
+  [infoLabel setTextColor: [NSColor secondaryLabelColor]];
+  [_contentView addSubview: infoLabel];
+  [infoLabel release];
+
+  y -= kRowHeight + 4;
+  NSRect setInRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSButton *setInButton = [[NSButton alloc] initWithFrame: setInRect];
+  [setInButton setTitle: @"Set In Point"];
+  [setInButton setButtonType: NSMomentaryPushButton];
+  [setInButton setBezelStyle: NSRoundedBezelStyle];
+  [setInButton setTarget: self];
+  [setInButton setAction: @selector(setInPointForSelectedClips)];
+  [_contentView addSubview: setInButton];
+  [setInButton release];
+
+  y -= kRowHeight + 4;
+  NSRect setOutRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSButton *setOutButton = [[NSButton alloc] initWithFrame: setOutRect];
+  [setOutButton setTitle: @"Set Out Point"];
+  [setOutButton setButtonType: NSMomentaryPushButton];
+  [setOutButton setBezelStyle: NSRoundedBezelStyle];
+  [setOutButton setTarget: self];
+  [setOutButton setAction: @selector(setOutPointForSelectedClips)];
+  [_contentView addSubview: setOutButton];
+  [setOutButton release];
+
+  y -= kRowHeight + 4;
+  NSRect matchDurRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
+  NSButton *matchDurButton = [[NSButton alloc] initWithFrame: matchDurRect];
+  [matchDurButton setTitle: @"Match Duration"];
+  [matchDurButton setButtonType: NSMomentaryPushButton];
+  [matchDurButton setBezelStyle: NSRoundedBezelStyle];
+  [matchDurButton setTarget: self];
+  [matchDurButton setAction: @selector(matchDurationForSelectedClips)];
+  [_contentView addSubview: matchDurButton];
+  [matchDurButton release];
+
+  [_contentView setNeedsDisplay: YES];
+}
+
 - (void)defaultImageDurationChanged:(id)sender
 {
   if (_document == nil || _document.project == nil)
@@ -1363,6 +1508,107 @@ static const CGFloat kGroupSpacing = 12.0;
 
   [(VEMLTEngine *)_document.engine
       updateAudioEffectAtIndex: index onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+#pragma mark - Multi-Select Actions
+
+- (void)setInPointForSelectedClips
+{
+  if ([_selectedClips count] < 2)
+    return;
+  double inPoint = _selectedClips.firstObject.sourceIn;
+  for (VEClip *clip in _selectedClips)
+    {
+      clip.sourceIn = inPoint;
+    }
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)setOutPointForSelectedClips
+{
+  if ([_selectedClips count] < 2)
+    return;
+  double outPoint = _selectedClips.firstObject.sourceOut;
+  for (VEClip *clip in _selectedClips)
+    {
+      clip.sourceOut = outPoint;
+    }
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)matchDurationForSelectedClips
+{
+  if ([_selectedClips count] < 2)
+    return;
+  double targetDuration = [_selectedClips.firstObject timelineDuration];
+  for (VEClip *clip in _selectedClips)
+    {
+      double currentDuration = [clip timelineDuration];
+      double delta = targetDuration - currentDuration;
+      clip.sourceOut += delta;
+    }
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)addSpeedKeyframe:(id)sender
+{
+  (void)sender;
+  if (_currentClip == nil || _currentClip.isTitleClip)
+    return;
+
+  double playheadTime = _document.viewerController.position;
+  double clipTime = playheadTime - _currentClip.timelineStart;
+  clipTime = MAX(0.0, MIN(clipTime, _currentClip.timelineDuration));
+
+  VESpeedKeyframe *skf = [VESpeedKeyframe keyframeWithTime: clipTime speed: _currentClip.speed];
+  [_currentClip.speedKeyframes addObject: skf];
+
+  [self rebuildContent];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)removeSpeedKeyframe:(id)sender
+{
+  if (_currentClip == nil || ![sender isKindOfClass: [NSButton class]])
+    return;
+  NSButton *btn = (NSButton *) sender;
+  double time = btn.tag / 1000.0;
+
+  VESpeedKeyframe *toRemove = nil;
+  for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
+    {
+      if (fabs(skf.time - time) < 0.001)
+        {
+          toRemove = skf;
+          break;
+        }
+    }
+  if (toRemove != nil)
+    [_currentClip.speedKeyframes removeObject: toRemove];
+
+  [self rebuildContent];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)speedKeyframeSpeedChanged:(id)sender
+{
+  if (_currentClip == nil || ![sender isKindOfClass: [NSTextField class]])
+    return;
+  NSTextField *tf = (NSTextField *) sender;
+  double time = tf.tag / 1000.0;
+  double newSpeed = [tf doubleValue];
+  newSpeed = MAX(0.1, MIN(newSpeed, 4.0));
+
+  for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
+    {
+      if (fabs(skf.time - time) < 0.001)
+        {
+          skf.speed = newSpeed;
+          break;
+        }
+    }
+
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 

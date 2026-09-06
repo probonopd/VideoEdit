@@ -328,6 +328,32 @@
       VEClip *clip = [_timelineView firstSelectedClip];
       return clip != nil && !clip.isTitleClip;
     }
+  if (action == @selector(rippleDeleteSelected:))
+    {
+      if (_timelineView == nil)
+        return NO;
+      if ([_timelineView.selectedClipIDs count] != 1)
+        return NO;
+      VEClip *clip = [_timelineView firstSelectedClip];
+      if (clip == nil)
+        return NO;
+      VETrack *track = nil;
+      VETimeline *timeline = _timelineView.project.timeline;
+      for (VETrack *t in timeline.tracks)
+        {
+          if ([[t clips] containsObject:clip])
+            {
+              track = t;
+              break;
+            }
+        }
+      return track != nil && track.kind == VETrackKindMain;
+    }
+  if (action == @selector(matchDurations:))
+    {
+      return _timelineView != nil
+             && [_timelineView.selectedClipIDs count] > 1;
+    }
   return YES;
 }
 
@@ -603,6 +629,12 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   [_timelineController timelineViewDidRequestDeleteSelected: nil];
 }
 
+- (void)rippleDeleteSelected:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestRippleDeleteSelected: nil];
+}
+
 - (void)selectAll:(id)sender
 {
   (void)sender;
@@ -660,6 +692,14 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
         [_timelineController syncEngineWithTimeline];
       }];
     }];
+}
+
+- (void)matchDurations:(id)sender
+{
+  (void)sender;
+  if (_timelineView == nil || [_timelineView.selectedClipIDs count] < 2)
+    return;
+  [_timelineController matchDurationsForSelectedClips];
 }
 
 #pragma mark - VETimelineViewDelegate

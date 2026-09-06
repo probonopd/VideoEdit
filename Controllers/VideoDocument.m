@@ -6,6 +6,7 @@
 
 #import "VideoDocument.h"
 
+#import <AppKit/AppKit.h>
 #import "VEProject.h"
 #import "VECommandStack.h"
 #import "VEMediaEngine.h"
@@ -16,6 +17,8 @@
 #import "TimelineController.h"
 #import "ViewerController.h"
 #import "VERelinkDialog.h"
+#import "VEProjectSettings.h"
+#import "VEProxyManager.h"
 
 NSString * const VEAutosaveDidWriteRecoveryNotification =
   @"VEAutosaveDidWriteRecoveryNotification";
@@ -351,6 +354,37 @@ static NSString *recoveryExtension = @".veproject.recovery";
   if (recoveryURL == nil)
     return;
   [[NSFileManager defaultManager] removeItemAtURL: recoveryURL error: nil];
+}
+
+#pragma mark - ViewerControllerDelegate
+
+- (void)viewerDidChangeRange:(id)viewer
+{
+  if (_timelineController && [_timelineController respondsToSelector: @selector(viewerDidChangeRange:)])
+    [_timelineController viewerDidChangeRange: viewer];
+}
+
+- (void)viewerWillStartPlayback:(id)viewer
+{
+  (void)viewer;
+  VEProxyMode mode = _project.settings.proxyMode;
+  if (mode == VEProxyModeAsk)
+    {
+      NSAlert *alert = [[NSAlert alloc] init];
+      [alert setMessageText: @"Use Proxy for Playback?"];
+      [alert setInformativeText: @"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality."];
+      [alert addButtonWithTitle: @"Use Proxy"];
+      [alert addButtonWithTitle: @"Use Original"];
+      [alert setAlertStyle: NSInformationalAlertStyle];
+      NSInteger result = [alert runModal];
+      [alert release];
+      if ([_engine respondsToSelector: @selector(setUseProxies:)])
+        [(id)_engine setUseProxies: (result == NSAlertFirstButtonReturn) ? YES : NO];
+    }
+  else
+    {
+      [self updateEngineProxySetting];
+    }
 }
 
 @end

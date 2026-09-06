@@ -33,6 +33,7 @@
 - (void)showTransitionPicker:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
 - (void)deleteSelected:(id)sender;
+- (void)rippleDeleteSelected:(id)sender;
 - (void)toggleSnapping:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
@@ -46,5 +47,6 @@
 - (void)selectAll:(id)sender;
 - (void)sortByTag:(id)sender;
 - (void)replaceMedia:(id)sender;
+- (void)matchDurations:(id)sender;
 
 @end

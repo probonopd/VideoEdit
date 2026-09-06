@@ -34,6 +34,9 @@
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
+- (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
+- (void)trimSelectedClipsBy:(double)seconds;
+- (void)matchDurationsForSelectedClips;
 
 @end

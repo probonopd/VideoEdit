@@ -108,6 +108,15 @@
   [timelineMenu addItemWithTitle: @"Delete Selected"
                           action: @selector(deleteSelected:)
                    keyEquivalent: @"\b"];
+  [timelineMenu addItemWithTitle: @"Ripple Delete"
+                          action: @selector(rippleDeleteSelected:)
+                   keyEquivalent: @"\b"];
+  [[timelineMenu lastItem] setKeyEquivalentModifierMask:
+     (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  [timelineMenu addItemWithTitle: @"Match Durations"
+                          action: @selector(matchDurations:)
+                   keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: @"Toggle Snapping"
                           action: @selector(toggleSnapping:)
@@ -356,6 +365,15 @@
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController deleteSelected: sender];
+}
+
+- (void)rippleDeleteSelected:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController rippleDeleteSelected: sender];
 }
 
 - (void)toggleSnapping:(id)sender

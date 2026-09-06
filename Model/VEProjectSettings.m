@@ -17,6 +17,7 @@
   s.width = 1920;
   s.height = 1080;
   s.defaultImageDuration = 5.0;
+  s.proxyMode = VEProxyModeAutomatic;
   s.gpuAccelerationType = VEExportGpuTypeAuto;
   s.codec = VEExportCodecH264;
   s.videoBitrate = 8000;
@@ -34,6 +35,7 @@
       _width = 1920;
       _height = 1080;
       _defaultImageDuration = 5.0;
+      _proxyMode = VEProxyModeAutomatic;
       _gpuAccelerationType = VEExportGpuTypeAuto;
       _codec = VEExportCodecH264;
       _videoBitrate = 8000;
@@ -52,6 +54,7 @@
       s.width = [dict[@"width"] intValue];
       s.height = [dict[@"height"] intValue];
       s.defaultImageDuration = [dict[@"defaultImageDuration"] doubleValue];
+      s.proxyMode = [dict[@"proxyMode"] integerValue];
       s.gpuAccelerationType = [dict[@"gpuAccelerationType"] integerValue];
       s.codec = [dict[@"codec"] integerValue];
       s.videoBitrate = [dict[@"videoBitrate"] integerValue];
@@ -67,6 +70,7 @@
             @"width": @(_width),
             @"height": @(_height),
             @"defaultImageDuration": @(_defaultImageDuration),
+            @"proxyMode": @(_proxyMode),
             @"gpuAccelerationType": @(_gpuAccelerationType),
             @"codec": @(_codec),
             @"videoBitrate": @(_videoBitrate),
@@ -81,6 +85,7 @@
   copy->_width = _width;
   copy->_height = _height;
   copy->_defaultImageDuration = _defaultImageDuration;
+  copy->_proxyMode = _proxyMode;
   copy->_gpuAccelerationType = _gpuAccelerationType;
   copy->_codec = _codec;
   copy->_videoBitrate = _videoBitrate;

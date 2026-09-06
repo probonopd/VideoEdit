@@ -1289,3 +1289,97 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 }
 
 @end
+
+#pragma mark - VERippleDeleteCommand
+
+@implementation VERippleDeleteCommand
+{
+  VETimeline *_timeline;
+  NSString *_clipID;
+  double _deletedDuration;
+  double _deletedStart;
+  VEClip *_deletedClip;
+  NSDictionary<NSString *, NSNumber *> *_startsBefore;
+  NSArray<VEClip *> *_clipsToMove;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+{
+  self = [super initWithName:@"Ripple Delete"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _clipID = [clipID copy];
+    }
+  return self;
+}
+
+- (BOOL)isValid
+{
+  if (_timeline == nil || _clipID == nil)
+    return NO;
+  VEClip *clip = [_timeline clipWithID:_clipID];
+  if (clip == nil)
+    return NO;
+  VETrack *track = TrackOfClip(_timeline, clip);
+  return track != nil && track.kind == VETrackKindMain;
+}
+
+- (BOOL)execute
+{
+  if ([self isValid] == NO)
+    return NO;
+
+  VEClip *clip = [_timeline clipWithID:_clipID];
+  if (clip == nil)
+    return NO;
+
+  _deletedDuration = clip.timelineDuration;
+  _deletedStart = clip.timelineStart;
+  _deletedClip = [clip copy];
+
+  NSMutableDictionary *starts = [NSMutableDictionary dictionary];
+  for (VEClip *c in _timeline.mainTrack.clips)
+    starts[c.uniqueID] = @(c.timelineStart);
+  _startsBefore = starts;
+
+  NSMutableArray *toMove = [NSMutableArray array];
+  for (VEClip *c in _timeline.mainTrack.clips)
+    {
+      if (c.timelineStart > clip.timelineEnd - VEEps)
+        [toMove addObject:c];
+    }
+  _clipsToMove = toMove;
+
+  for (VEClip *c in _clipsToMove)
+    c.timelineStart -= _deletedDuration;
+
+  [_timeline removeClipsClosingGap:@[ _clipID ]];
+
+  return YES;
+}
+
+- (void)undo
+{
+  VEClip *restored = [_timeline clipWithID:_clipID];
+  if (restored != nil)
+    {
+      [_timeline removeClipsClosingGap:@[ _clipID ]];
+    }
+
+  if (_deletedClip != nil)
+    {
+      _deletedClip.timelineStart = _deletedStart;
+      [_timeline.mainTrack addClip:_deletedClip];
+    }
+
+  for (NSString *cid in _startsBefore)
+    {
+      VEClip *c = [_timeline clipWithID:cid];
+      if (c != nil)
+        c.timelineStart = [_startsBefore[cid] doubleValue];
+    }
+}
+
+@end
