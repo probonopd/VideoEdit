@@ -67,7 +67,7 @@ static NSString * const kSortBySize = @"Size";
       _displayed = [[NSArray alloc] init];
       _selectedIDs = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
-      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
+      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType ]];
       [self buildInterface];
     }
   return self;
