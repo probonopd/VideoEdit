@@ -68,6 +68,7 @@ static NSString * const kSortBySize = @"Size";
       _selectedIDs = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType ]];
+      [self registerForDraggedTypes: @[ @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
       [self buildInterface];
     }
   return self;
@@ -670,8 +671,14 @@ static NSString * const kSortBySize = @"Size";
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
-  if ([sender.draggingPasteboard.types
-        containsObject: NSFilenamesPboardType])
+  if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
+    return NSDragOperationCopy;
+  NSArray *types = sender.draggingPasteboard.types;
+  if ([types containsObject: @"public.png"]
+      || [types containsObject: @"public.jpeg"]
+      || [types containsObject: @"public.gif"]
+      || [types containsObject: @"public.tiff"]
+      || [types containsObject: @"public.image"])
     return NSDragOperationCopy;
   if ([sender.draggingPasteboard.types
         containsObject: VEMediaBrowserAssetsPasteboardType])
@@ -688,6 +695,14 @@ static NSString * const kSortBySize = @"Size";
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
   if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
+    return NSDragOperationCopy;
+
+  NSArray *types = sender.draggingPasteboard.types;
+  if ([types containsObject: @"public.png"]
+      || [types containsObject: @"public.jpeg"]
+      || [types containsObject: @"public.gif"]
+      || [types containsObject: @"public.tiff"]
+      || [types containsObject: @"public.image"])
     return NSDragOperationCopy;
 
   if (!_reorderDragActive)
@@ -729,6 +744,41 @@ static NSString * const kSortBySize = @"Size";
           && [_delegate respondsToSelector:
                 @selector(mediaBrowser:didDropFiles:)])
         [_delegate mediaBrowser: self didDropFiles: urls];
+      return YES;
+    }
+
+  NSArray *types = sender.draggingPasteboard.types;
+  if ([types containsObject: @"public.png"]
+      || [types containsObject: @"public.jpeg"]
+      || [types containsObject: @"public.gif"]
+      || [types containsObject: @"public.tiff"]
+      || [types containsObject: @"public.image"])
+    {
+      NSString *pasteboardType = nil;
+      if ([types containsObject: @"public.png"])
+        pasteboardType = @"public.png";
+      else if ([types containsObject: @"public.jpeg"])
+        pasteboardType = @"public.jpeg";
+      else if ([types containsObject: @"public.gif"])
+        pasteboardType = @"public.gif";
+      else if ([types containsObject: @"public.tiff"])
+        pasteboardType = @"public.tiff";
+      else
+        pasteboardType = @"public.image";
+
+      NSData *imageData = [sender.draggingPasteboard dataForType: pasteboardType];
+      if (!imageData)
+        return NO;
+
+      NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                            [NSString stringWithFormat: @"dropped_image_%@.png",
+                              [[NSUUID UUID] UUIDString]]];
+      if (![imageData writeToFile: tmpPath atomically: YES])
+        return NO;
+
+      NSURL *fileURL = [NSURL fileURLWithPath: tmpPath];
+      if (_delegate && [_delegate respondsToSelector: @selector(mediaBrowser:didDropFiles:)])
+        [_delegate mediaBrowser: self didDropFiles: @[ fileURL ]];
       return YES;
     }
 
