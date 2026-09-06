@@ -65,34 +65,37 @@
     [VEBackgroundTask taskWithWorkBlock:
          ^(VEBackgroundTask *running)
          {
+           signal(SIGPIPE, SIG_IGN);
            VEProbeWorker *probe = [VEProbeWorker new];
            VEThumbnailer *thumbnailer = [VEThumbnailer new];
            VEWaveformStore *waveforms = [VEWaveformStore new];
 
-           /* Serial FIFO: pop from the front until done. A failure is
-            * recorded and the batch moves on (SPEC 7). */
-           while (![running isCancelled])
-             {
-               NSURL *url = nil;
-               @synchronized (self)
-                 {
-                   if (queue.count == 0)
-                     break;
-                   url = queue.firstObject;
-                   [queue removeObjectAtIndex: 0];
-                 }
-               if (!url)
-                 continue;
+            /* Serial FIFO: pop from the front until done. A failure is
+             * recorded and the batch moves on (SPEC 7). */
+            while (![running isCancelled])
+              {
+                NSURL *url = nil;
+                @synchronized (self)
+                  {
+                    if (queue.count == 0)
+                      break;
+                    url = [[queue objectAtIndex: 0] retain];
+                    [queue removeObjectAtIndex: 0];
+                  }
+                if (!url)
+                  continue;
 
-               VEMediaAsset *asset = [VEMediaAsset new];
-               asset.fileURL = url;
+                VEMediaAsset *asset = [VEMediaAsset new];
+                asset.fileURL = url;
+                [url release];
+                url = nil;
 
-               NSError *fileError = nil;
-               if ([probe probeAsset: asset error: &fileError])
-                 {
-                   NSError *thumbError = nil;
-                   [thumbnailer generateThumbnailForAsset: asset
-                                                    error: &thumbError];
+                NSError *fileError = nil;
+                if ([probe probeAsset: asset error: &fileError])
+                  {
+                    NSError *thumbError = nil;
+                    [thumbnailer generateThumbnailForAsset: asset
+                                                     error: &thumbError];
 
                     if (asset.hasAudio
                         && asset.mediaType != VEMediaTypeImage)

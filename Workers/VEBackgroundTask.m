@@ -56,6 +56,7 @@
 /* Runs on the detached thread. */
 - (void)runOnThread
 {
+  signal(SIGPIPE, SIG_IGN);
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   if (_workBlock)
