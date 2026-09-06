@@ -129,7 +129,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] DriveUI smoke test: window, all panels visible
 - [x] App launches without crash and stays running
 
-### Phase 12 - Additional features [in progress]
+### Phase 12 - Additional features [done]
 - [x] Proxy media: VEProxyManager singleton, VEProxyGenerator (ffmpeg 540p H.264),
        VEProjectSettings.proxyMode (automatic/never/ask), Inspector proxy section,
        preview uses proxy when available, export always uses original
@@ -151,7 +151,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
        arrows (frame step), Shift+arrows (1s step), Home/End (project start/end),
        Cmd+[/] (previous/next edit), Cmd+0/+/- (zoom)
 
-### Phase 13 - Accessibility [in progress]
+### Phase 13 - Accessibility [done]
 - [x] Toolbar item labels and tooltips (paletteLabel, toolTip on toolbar items)
 
 ## Known issues / next steps
@@ -163,11 +163,11 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Add to timeline uses asset duration as fallback if probe not yet done
 - [x] MLT preview: fixed fileURL nil checks in VEMediaAsset serialization and
        producerForClip: defensive nil checks
-- [x] Accessibility labels on all major UI elements
+- [x] Accessibility: toolbar item labels and tooltips
+- [x] Audio waveforms on timeline (VEWaveformStore)
 - [ ] End-to-end test: import video, add to timeline, play, export to file
 - [ ] Verify export with multi-track project generates correct MLT XML
 - [ ] Verify proxy media switching works correctly during preview
-- [ ] Verify audio ducking reduces background clip volume during foreground clip playback
 
 ## Agent wave schedule
 
