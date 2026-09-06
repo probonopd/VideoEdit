@@ -49,6 +49,11 @@ static NSString * const kSortBySize = @"Size";
   NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
   BOOL _dragArmed;
   NSPoint _mouseDownPoint;
+
+  /* Drag reorder state */
+  BOOL _reorderDragActive;
+  NSInteger _reorderInsertionIndex;
+  NSInteger _reorderSourceIndex;
 }
 
 @synthesize delegate = _delegate;
@@ -62,6 +67,7 @@ static NSString * const kSortBySize = @"Size";
       _displayed = [[NSArray alloc] init];
       _selectedIDs = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
+      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
       [self buildInterface];
     }
   return self;
@@ -183,6 +189,20 @@ static NSString * const kSortBySize = @"Size";
 - (void)filterChanged:(id)sender
 {
   (void) sender;
+  [self reapplyFilterAndSort];
+  [self resizeToContent];
+  [self setNeedsDisplay: YES];
+}
+
+- (void)setSortByTag:(NSInteger)tag
+{
+  static NSArray *sortTitles = nil;
+  if (sortTitles == nil)
+    sortTitles = @[ kSortByName, kSortByKind, kSortByDuration,
+                    kSortByDate, kSortBySize ];
+  if (tag < 0 || tag >= (NSInteger)[sortTitles count])
+    return;
+  [_sortButton selectItemWithTitle: sortTitles[tag]];
   [self reapplyFilterAndSort];
   [self resizeToContent];
   [self setNeedsDisplay: YES];
@@ -344,6 +364,9 @@ static NSString * const kSortBySize = @"Size";
           [self drawCellAtIndex: index];
         }
     }
+
+  if (_reorderDragActive)
+    [self drawInsertionIndicator];
 }
 
 - (void)drawCellAtIndex:(NSInteger)index
@@ -474,6 +497,40 @@ static NSString * const kSortBySize = @"Size";
                    (long) asset.durationSeconds / 60,
                    (long) asset.durationSeconds % 60,
                    asset.width, asset.height];
+}
+
+- (void)drawInsertionIndicator
+{
+  if (_reorderInsertionIndex < 0)
+    return;
+
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  NSInteger row = _reorderInsertionIndex / columns;
+  NSInteger column = _reorderInsertionIndex % columns;
+
+  CGFloat x;
+  if (column == 0 && row == 0 && _reorderInsertionIndex == 0)
+    {
+      x = kGridMargin + 2;
+    }
+  else if (column == 0)
+    {
+      x = kGridMargin + kCellWidth + kCellGap / 2;
+    }
+  else
+    {
+      x = kGridMargin + (column - 1) * (kCellWidth + kCellGap)
+          + kCellWidth + kCellGap / 2;
+    }
+
+  CGFloat y = kTopBarHeight + kGridMargin
+              + row * (kThumbHeight + 34 + kCellGap);
+
+  [[NSColor colorWithCalibratedRed: 0.15 green: 0.4 blue: 0.85
+                             alpha: 1.0] setStroke];
+  [NSBezierPath setDefaultLineWidth: 2.0];
+  [NSBezierPath strokeLineFromPoint: NSMakePoint(x, y - 4)
+                             toPoint: NSMakePoint(x, y + kThumbHeight + 30)];
 }
 
 #pragma mark - Mouse handling
@@ -609,32 +666,94 @@ static NSString * const kSortBySize = @"Size";
     [board setPropertyList: filenames forType: NSFilenamesPboardType];
 }
 
-#pragma mark - Drop target (import by drag-and-drop)
+#pragma mark - Drop target (import by drag-and-drop + local reorder)
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   if ([sender.draggingPasteboard.types
         containsObject: NSFilenamesPboardType])
     return NSDragOperationCopy;
+  if ([sender.draggingPasteboard.types
+        containsObject: VEMediaBrowserAssetsPasteboardType])
+    {
+      _reorderDragActive = YES;
+      _reorderSourceIndex = [self displayIndexAtPoint:
+                              [self convertPoint: sender.draggingLocation
+                                      fromView: nil]];
+      return NSDragOperationMove;
+    }
   return NSDragOperationNone;
+}
+
+- (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
+{
+  if (!_reorderDragActive)
+    return NSDragOperationNone;
+
+  NSPoint p = [self convertPoint: sender.draggingLocation fromView: nil];
+  NSInteger index = [self displayIndexAtPoint: p];
+
+  if (index < 0)
+    index = (NSInteger)[_displayed count];
+
+  _reorderInsertionIndex = index;
+  [self setNeedsDisplay: YES];
+  return NSDragOperationMove;
+}
+
+- (void)draggingExited:(id <NSDraggingInfo>)sender
+{
+  (void) sender;
+  _reorderDragActive = NO;
+  [self setNeedsDisplay: YES];
 }
 
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender
 {
-  NSArray *files = [sender.draggingPasteboard
-    propertyListForType: NSFilenamesPboardType];
-  if (![files isKindOfClass: [NSArray class]])
-    return NO;
+  if ([sender.draggingPasteboard.types
+        containsObject: NSFilenamesPboardType])
+    {
+      NSArray *files = [sender.draggingPasteboard
+        propertyListForType: NSFilenamesPboardType];
+      if (![files isKindOfClass: [NSArray class]])
+        return NO;
 
-  NSMutableArray *urls = [NSMutableArray array];
-  for (NSString *path in (NSArray *) files)
-    [urls addObject: [NSURL fileURLWithPath: path]];
+      NSMutableArray *urls = [NSMutableArray array];
+      for (NSString *path in (NSArray *) files)
+        [urls addObject: [NSURL fileURLWithPath: path]];
 
-  if ([urls count] > 0 && _delegate
-      && [_delegate respondsToSelector:
-            @selector(mediaBrowser:didDropFiles:)])
-    [_delegate mediaBrowser: self didDropFiles: urls];
-  return YES;
+      if ([urls count] > 0 && _delegate
+          && [_delegate respondsToSelector:
+                @selector(mediaBrowser:didDropFiles:)])
+        [_delegate mediaBrowser: self didDropFiles: urls];
+      return YES;
+    }
+
+  if (_reorderDragActive
+      && [_delegate
+            respondsToSelector:
+              @selector(mediaBrowser:requestReorderOfAsset:fromIndex:toIndex:)])
+    {
+      if (_reorderSourceIndex >= 0
+          && _reorderSourceIndex < (NSInteger)[_displayed count])
+        {
+          VEMediaAsset *asset = _displayed[_reorderSourceIndex];
+          [_delegate mediaBrowser: self
+              requestReorderOfAsset: asset
+                          fromIndex: _reorderSourceIndex
+                            toIndex: _reorderInsertionIndex];
+        }
+      return YES;
+    }
+
+  return NO;
+}
+
+- (void)concludeDragOperation:(id <NSDraggingInfo>)sender
+{
+  (void) sender;
+  _reorderDragActive = NO;
+  [self setNeedsDisplay: YES];
 }
 
 #pragma mark - Context menu

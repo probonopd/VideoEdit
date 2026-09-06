@@ -599,6 +599,12 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   [_timelineController timelineViewDidRequestSelectAll: nil];
 }
 
+- (void)sortByTag:(id)sender
+{
+  NSInteger tag = [sender tag];
+  [_mediaBrowser setSortByTag: tag];
+}
+
 #pragma mark - VETimelineViewDelegate
 
 - (void)timelineViewDidRequestUndo:(id)view

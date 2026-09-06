@@ -133,6 +133,32 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   return YES;
 }
 
+- (void)reorderAsset:(VEMediaAsset *)asset toIndex:(NSInteger)newIndex
+{
+  if (asset == nil)
+    return;
+  NSInteger currentIndex = [_assets indexOfObject: asset];
+  if (currentIndex == NSNotFound || currentIndex == newIndex)
+    return;
+
+  [_assets removeObjectAtIndex: currentIndex];
+  if (newIndex >= (NSInteger)[_assets count])
+    [_assets addObject: asset];
+  else
+    [_assets insertObject: asset atIndex: newIndex];
+}
+
+- (NSArray<NSURL *> *)mediaFileURLs
+{
+  NSMutableSet<NSURL *> *urls = [NSMutableSet set];
+  for (VEMediaAsset *asset in _assets)
+    {
+      if (asset.fileURL != nil)
+        [urls addObject: asset.fileURL];
+    }
+  return [urls allObjects];
+}
+
 - (NSDictionary *)plistRepresentation
 {
   NSMutableArray *assetList =

@@ -45,12 +45,18 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 - (VEMediaAsset *)assetWithID:(NSString *)assetID;
 - (BOOL)timelineReferencesAsset:(NSString *)assetID;
 
+/* Reorder an asset to a new index in the library. */
+- (void)reorderAsset:(VEMediaAsset *)asset toIndex:(NSInteger)newIndex;
+
 /* Missing asset tracking (SPEC 31). */
 @property (nonatomic, readonly) BOOL hasMissingAssets;
 @property (nonatomic, readonly) NSArray<VEMediaAsset *> *missingAssets;
 
 /* Relinks asset to newURL and returns YES on success. */
 - (BOOL)relinkAsset:(VEMediaAsset *)asset withURL:(NSURL *)newURL;
+
+/* Returns all unique media file URLs referenced by this project's assets. */
+- (NSArray<NSURL *> *)mediaFileURLs;
 
 /* Versioned plist round trip. */
 + (instancetype)projectWithPlist:(NSDictionary *)plist;

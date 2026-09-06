@@ -240,6 +240,19 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VEClip.titleClipWithText:durationSeconds:usingTemplate: factory method creates a title clip from a template
 - [x] Added VETitleBackgroundAlphaKey and VETitleAnimationDurationKey to titlePayload
 
+### Phase 24 - Drag-to-Reorder Clips in Media Browser [done]
+- [x] VEMediaBrowserView: registers for VEMediaBrowserAssetsPasteboardType dragged type
+- [x] VEMediaBrowserView: implements draggingEntered:, draggingUpdated:, concludeDragOperation: for local reorder
+- [x] VEMediaBrowserView: tracks _reorderDragActive, _reorderInsertionIndex, _reorderSourceIndex
+- [x] VEMediaBrowserView: draws insertion indicator line during drag
+- [x] VEMediaBrowserViewDelegate: added requestReorderOfAsset:fromIndex:toIndex: delegate method
+- [x] VEProject: added reorderAsset:toIndex: method to reorder assets in the library
+- [x] MediaLibraryController: implements requestReorderOfAsset:fromIndex:toIndex: and calls project reorderAsset:
+- [x] VEMediaBrowserView: added setSortByTag: method for programmatic sort control
+- [x] MainWindowController: added sortByTag: action method
+- [x] AppDelegate: View menu has "Sort By" submenu with Name, Date, Duration, Type items
+- [x] AppDelegate: added sortByTag: handler forwarding to mainWindowController
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

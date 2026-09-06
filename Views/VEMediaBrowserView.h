@@ -21,6 +21,8 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 - (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray<VEMediaAsset *> *)assets;
 /* Files dropped onto the browser from outside (SPEC 7 drag-and-drop import). */
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs;
+/* Drag reorder: asset moved from one index to another within the library. */
+- (void)mediaBrowser:(id)browser requestReorderOfAsset:(VEMediaAsset *)asset fromIndex:(NSInteger)fromIndex toIndex:(NSInteger)toIndex;
 @end
 
 /* Media library pane (SPEC 6): searchable, sortable icon grid drawn by a
@@ -39,5 +41,9 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 /* Re-applies filter/sort and redraws; call after model-side renames so the
  * grid picks up new names without changing selection. */
 - (void)reloadData;
+
+/* Set sort mode programmatically. Tag maps to sort order:
+ * 0=Name, 1=Kind, 2=Duration, 3=Date, 4=Size */
+- (void)setSortByTag:(NSInteger)tag;
 
 @end

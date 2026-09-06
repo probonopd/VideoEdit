@@ -197,4 +197,20 @@
   [self removeSelectedAssets];
 }
 
+- (void)mediaBrowser:(id)browser requestReorderOfAsset:(VEMediaAsset *)asset fromIndex:(NSInteger)fromIndex toIndex:(NSInteger)toIndex
+{
+  (void)browser;
+  if (asset == nil)
+    return;
+
+  if (toIndex > fromIndex)
+    toIndex -= 1;
+
+  if (toIndex < 0)
+    toIndex = 0;
+
+  [_document.project reorderAsset: asset toIndex: toIndex];
+  [self refreshBrowserAssets];
+}
+
 @end

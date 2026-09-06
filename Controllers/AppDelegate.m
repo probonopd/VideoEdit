@@ -135,6 +135,33 @@
   [viewMenu addItemWithTitle: @"Zoom to Selection"
                       action: @selector(zoomToSelection:)
                keyEquivalent: @""];
+  [viewMenu addItem: [NSMenuItem separatorItem]];
+
+  NSMenuItem *sortByItem = [[NSMenuItem alloc] init];
+  [sortByItem setTitle: @"Sort By"];
+  NSMenu *sortMenu = [[NSMenu alloc] initWithTitle: @"Sort By"];
+  [sortByItem setSubmenu: sortMenu];
+  [viewMenu addItem: sortByItem];
+  [sortByItem release];
+  [sortMenu release];
+
+  NSArray *sortItems = @[
+    @{ @"title": @"Name", @"tag": @0 },
+    @{ @"title": @"Date", @"tag": @3 },
+    @{ @"title": @"Duration", @"tag": @2 },
+    @{ @"title": @"Type", @"tag": @1 }
+  ];
+  for (NSDictionary *itemInfo in sortItems)
+    {
+      NSMenuItem *mi = [[NSMenuItem alloc]
+        initWithTitle: itemInfo[@"title"]
+               action: @selector(sortByTag:)
+        keyEquivalent: @""];
+      [mi setTag: [itemInfo[@"tag"] integerValue]];
+      [mi setTarget: nil];
+      [sortMenu addItem: mi];
+      [mi release];
+    }
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
   [windowItem setTitle: @"Window"];
@@ -343,6 +370,14 @@
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController zoomOut: sender];
+}
+
+- (void)sortByTag:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController sortByTag: sender];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
