@@ -34,6 +34,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   VEKeyframes *_rotationKeyframes;
   NSMutableArray<VESpeedKeyframe *> *_speedKeyframes;
   NSMutableDictionary<NSString *, VEKeyframeAnimation *> *_keyframeAnimations;
+  BOOL _stabilizationEnabled;
 }
 
 @synthesize volumeKeyframes = _volumeKeyframes;
@@ -55,6 +56,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _volume = 1.0;
       _opacity = 1.0;
       _autoMotionPreset = VEAutoMotionPresetNone;
+      _flipHorizontal = NO;
+      _flipVertical = NO;
+      _rotationDegrees = 0.0;
       /* defaults chosen so a fresh clip is neutral in every dimension:
        * full speed, full loudness, fully opaque, no transitions */
       _effects = [NSMutableArray new];
@@ -66,6 +70,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _scaleKeyframes = [VEKeyframes new];
       _rotationKeyframes = [VEKeyframes new];
       _speedKeyframes = [NSMutableArray new];
+      _stabilizationEnabled = NO;
     }
   return self;
 }
@@ -193,6 +198,12 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   d[@"opacity"] = @(_opacity);
   if (_autoMotionPreset != VEAutoMotionPresetNone)
     d[@"auto-motion-preset"] = @((NSInteger)_autoMotionPreset);
+  if (_flipHorizontal)
+    d[@"flip-horizontal"] = @(_flipHorizontal);
+  if (_flipVertical)
+    d[@"flip-vertical"] = @(_flipVertical);
+  if (_rotationDegrees != 0.0)
+    d[@"rotation-degrees"] = @(_rotationDegrees);
 
   if ([_effects count] > 0)
     {
@@ -240,6 +251,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       d[@"speed-keyframes"] = skfs;
     }
 
+  if (_stabilizationEnabled)
+    d[@"stabilization-enabled"] = @(_stabilizationEnabled);
+
   return d;
 }
 
@@ -274,6 +288,9 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   NSInteger preset = [dict[@"auto-motion-preset"] integerValue];
   if (preset >= VEAutoMotionPresetNone && preset <= VEAutoMotionPresetPanAndZoom)
     c->_autoMotionPreset = (VEAutoMotionPreset)preset;
+  c->_flipHorizontal = [dict[@"flip-horizontal"] boolValue];
+  c->_flipVertical = [dict[@"flip-vertical"] boolValue];
+  c->_rotationDegrees = [dict[@"rotation-degrees"] doubleValue];
 
   for (NSDictionary *ed in dict[@"effects"])
     [c->_effects addObject:
@@ -333,6 +350,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
         }
     }
 
+  c->_stabilizationEnabled = [dict[@"stabilization-enabled"] boolValue];
+
   return c;
 }
 
@@ -352,6 +371,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_muted = _muted;
   copy->_opacity = _opacity;
   copy->_autoMotionPreset = _autoMotionPreset;
+  copy->_flipHorizontal = _flipHorizontal;
+  copy->_flipVertical = _flipVertical;
+  copy->_rotationDegrees = _rotationDegrees;
+  copy->_stabilizationEnabled = _stabilizationEnabled;
 
   for (VEEffect *e in _effects)
     [copy->_effects addObject: [e copyWithZone: zone]];
@@ -395,6 +418,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;
   _autoMotionPreset = tmp->_autoMotionPreset;
+  _flipHorizontal = tmp->_flipHorizontal;
+  _flipVertical = tmp->_flipVertical;
+  _rotationDegrees = tmp->_rotationDegrees;
+  _stabilizationEnabled = tmp->_stabilizationEnabled;
 
   [_effects removeAllObjects];
   [_effects addObjectsFromArray: tmp->_effects];

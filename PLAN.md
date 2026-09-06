@@ -347,6 +347,36 @@ Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. U
 - [x] VETimelineView: Enter navigates to next match, Shift+Enter navigates to previous match
 - [x] VETimelineView: selectCurrentFoundClip scrolls to and selects the current match
 
+### Phase 33 - Keyboard-Only Timeline Navigation [done]
+- [x] VETimelineView: extended keyDown: to handle arrow keys for selection navigation
+- [x] VETimelineView: Left/Right arrows move selection between clips (selectNextClip, selectPreviousClip)
+- [x] VETimelineView: Up/Down arrows move selection between tracks (selectClipOnNextTrack, selectClipOnPreviousTrack)
+- [x] VETimelineView: Space plays/pauses (already wired via delegate)
+- [x] VETimelineView: Enter selects clip for trimming focus
+- [x] VETimelineView: Tab/Shift+Tab navigate between timeline and other views (window responder chain)
+- [x] MainWindowController: window can make timeline first responder
+- [x] AppDelegate: Window menu "Focus Timeline" (Cmd+Shift+T) menu item
+
+### Phase 34 - Flip and Rotate Controls [done]
+- [x] VEClip: added flipHorizontal, flipVertical BOOL properties and rotationDegrees double property (0-360)
+- [x] VEMLTEngine: apply flip/rotation via affine filter parameters (flip, flop, rotate)
+- [x] InspectorController: "Transform" section showing Flip Horizontal button, Flip Vertical button, and Rotation popup (0, 90, 180, 270 degrees)
+
+### Phase 35 - Video Stabilization [done]
+- [x] VEClip: added stabilizationEnabled BOOL property
+- [x] VEMLTEngine: when stabilizationEnabled, adds deshake filter to video stream
+- [x] InspectorController: "Stabilization" section with "Enable Stabilization" checkbox for non-title clips
+
+### Phase 36 - Crossfade Transitions [done]
+- [x] VETransitionModel: added transition types SmoothDissolve, AdditiveDissolve, NonAddDissolve, RandomDissolve
+- [x] VEMLTEngine: transitionForTransitionModel: method creates MLT transitions
+- [x] VEMLTEngine: SmoothDissolve uses affine transition with animated opacity
+- [x] VEMLTEngine: AdditiveDissolve uses composite transition with blend=add
+- [x] VEMLTEngine: NonAddDissolve uses composite transition with blend=screen
+- [x] VEMLTEngine: RandomDissolve uses dissolve transition with seed
+- [x] TransitionPicker: added Smooth, Additive, NonAdd, Random transition buttons
+- [x] TransitionPicker: preview drawings for each new transition type
+
 ## Known issues / next steps
 
 - [x] In/out range selection (Set In/Set Out buttons in viewer)

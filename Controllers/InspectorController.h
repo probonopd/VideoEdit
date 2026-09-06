@@ -63,6 +63,8 @@
   NSSlider *_duckingTransitionSlider;
   NSTextField *_duckingTransitionField;
 
+  NSButton *_stabilizationCheckbox;
+
   NSButton *_addAudioEffectButton;
   NSPopUpButton *_audioEffectTypePopup;
   NSMutableArray *_audioEffectSliders;
@@ -71,6 +73,10 @@
   NSTextField *_positionXField;
   NSSlider *_positionYSlider;
   NSTextField *_positionYField;
+
+  NSButton *_flipHorizontalButton;
+  NSButton *_flipVerticalButton;
+  NSPopUpButton *_rotationPopup;
 
   NSSlider *_imageDurationSlider;
   NSTextField *_imageDurationField;
@@ -105,5 +111,8 @@
 - (void)setInPointForSelectedClips;
 - (void)setOutPointForSelectedClips;
 - (void)matchDurationForSelectedClips;
+- (void)flipHorizontalChanged:(id)sender;
+- (void)flipVerticalChanged:(id)sender;
+- (void)rotationChanged:(id)sender;
 
 @end

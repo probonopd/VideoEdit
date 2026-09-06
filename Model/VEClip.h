@@ -52,6 +52,12 @@ extern NSString * const VETitleAnimationDurationKey;
 @property (nonatomic, assign) double fadeInSeconds;
 @property (nonatomic, assign) double fadeOutSeconds;
 
+/* Flip and rotation transforms (Phase 33). Applied in addition to
+ * any keyframe-based motion (positionX/Y, scale, rotation). */
+@property (nonatomic, assign) BOOL flipHorizontal;
+@property (nonatomic, assign) BOOL flipVertical;
+@property (nonatomic, assign) double rotationDegrees;
+
 /* Automatic motion preset for still image clips (SPEC 22). Only meaningful
  * when the clip has no source media (title clip) or references an image
  * asset. Defaults to VEAutoMotionPresetNone. */
@@ -82,6 +88,9 @@ extern NSString * const VETitleAnimationDurationKey;
 /* Speed ramping keyframes (SPEC 18). When empty, clip.speed is constant.
  * When populated, speed varies over time according to the keyframes. */
 @property (nonatomic, readonly, strong) NSMutableArray<VESpeedKeyframe *> *speedKeyframes;
+
+/* Video stabilization: when YES, applies deshake filter to the clip. */
+@property (nonatomic, assign) BOOL stabilizationEnabled;
 
 /* UI-facing keyframe animations keyed by property name ("volume", "opacity",
  * "positionX", "positionY", "scale", "rotation"). Each VEKeyframeAnimation

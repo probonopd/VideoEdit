@@ -20,6 +20,10 @@ NSString * const VETransitionFadeToWhite = @"fadeToWhite";
 NSString * const VETransitionFadeFromWhite = @"fadeFromWhite";
 NSString * const VETransitionWipeLeft = @"wipeLeft";
 NSString * const VETransitionWipeRight = @"wipeRight";
+NSString * const VETransitionSmoothDissolve = @"smoothDissolve";
+NSString * const VETransitionAdditiveDissolve = @"additiveDissolve";
+NSString * const VETransitionNonAddDissolve = @"nonAddDissolve";
+NSString * const VETransitionRandomDissolve = @"randomDissolve";
 
 @implementation VETransitionModel
 

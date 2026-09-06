@@ -47,5 +47,8 @@
 - (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset onClipWithID:(NSString *)clipID;
 - (void)updateDuckingOnClipWithID:(NSString *)clipID;
 - (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
+- (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID;
+- (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID;
+- (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID;
 
 @end

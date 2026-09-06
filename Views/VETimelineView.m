@@ -1085,6 +1085,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case '_':
             [self zoomOut];
             return;
+          case '\t':
+            if (shift)
+              [[self window] selectPreviousResponder: nil];
+            else
+              [[self window] selectNextResponder: nil];
+            return;
           default:
             break;
         }
@@ -1118,8 +1124,16 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
             return;
           case 0xF702:
-            self.playheadTime = _playheadTime - (shift ? 1.0 : frame);
-            [self notifyPlayheadMovedByUser];
+            [self selectPreviousClip];
+            return;
+          case 0xF703:
+            [self selectNextClip];
+            return;
+          case 0xF701:
+            [self selectClipOnNextTrack];
+            return;
+          case 0xF700:
+            [self selectClipOnPreviousTrack];
             return;
           case 0xF704:
             self.playheadTime = _playheadTime + (shift ? 1.0 : frame);
@@ -1140,6 +1154,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case '-':
             [self zoomOut];
             return;
+          case '\t':
+            [[self window] selectNextResponder: nil];
+            return;
+          case '\r':
+          case '\n':
+            [self enterClipForTrimming];
+            return;
           case '\e':
             [self cancelOperation: self];
             return;
@@ -1148,6 +1169,225 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         }
     }
   [super keyDown: event];
+}
+
+- (void)selectNextClip
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
+  NSArray<VEClip *> *allClips = [tl allClips];
+  if ([allClips count] == 0)
+    return;
+
+  NSString *currentID = _selectedClipIDs.firstObject;
+  VEClip *current = nil;
+  NSInteger currentIndex = -1;
+
+  if (currentID != nil)
+    {
+      for (NSInteger i = 0; i < (NSInteger)[allClips count]; i++)
+        {
+          if ([allClips[i].uniqueID isEqualToString: currentID])
+            {
+              current = allClips[i];
+              currentIndex = i;
+              break;
+            }
+        }
+    }
+
+  if (current == nil)
+    {
+      self.selectedClipIDs = @[ allClips[0].uniqueID ];
+      [self notifySelectionChanged];
+      [self scrollToTime: allClips[0].timelineStart];
+      return;
+    }
+
+  NSInteger nextIndex = currentIndex + 1;
+  if (nextIndex >= (NSInteger)[allClips count])
+    return;
+
+  VEClip *next = allClips[nextIndex];
+  self.selectedClipIDs = @[ next.uniqueID ];
+  [self notifySelectionChanged];
+  [self scrollToTime: next.timelineStart];
+}
+
+- (void)selectPreviousClip
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
+  NSArray<VEClip *> *allClips = [tl allClips];
+  if ([allClips count] == 0)
+    return;
+
+  NSString *currentID = _selectedClipIDs.firstObject;
+  VEClip *current = nil;
+  NSInteger currentIndex = -1;
+
+  if (currentID != nil)
+    {
+      for (NSInteger i = 0; i < (NSInteger)[allClips count]; i++)
+        {
+          if ([allClips[i].uniqueID isEqualToString: currentID])
+            {
+              current = allClips[i];
+              currentIndex = i;
+              break;
+            }
+        }
+    }
+
+  if (current == nil)
+    {
+      self.selectedClipIDs = @[ allClips.lastObject.uniqueID ];
+      [self notifySelectionChanged];
+      [self scrollToTime: allClips.lastObject.timelineStart];
+      return;
+    }
+
+  NSInteger prevIndex = currentIndex - 1;
+  if (prevIndex < 0)
+    return;
+
+  VEClip *prev = allClips[prevIndex];
+  self.selectedClipIDs = @[ prev.uniqueID ];
+  [self notifySelectionChanged];
+  [self scrollToTime: prev.timelineStart];
+}
+
+- (void)selectClipOnNextTrack
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
+  VEClip *current = [self firstSelectedClip];
+  if (current == nil)
+    {
+      NSArray<VEClip *> *allClips = [tl allClips];
+      if ([allClips count] > 0)
+        {
+          self.selectedClipIDs = @[ allClips[0].uniqueID ];
+          [self notifySelectionChanged];
+        }
+      return;
+    }
+
+  VETrack *currentTrack = nil;
+  for (VETrack *track in tl.tracks)
+    {
+      if ([[track clips] containsObject: current])
+        {
+          currentTrack = track;
+          break;
+        }
+    }
+
+  if (currentTrack == nil)
+    return;
+
+  NSArray<VETrack *> *tracks = tl.tracks;
+  NSInteger currentTrackIndex = [tracks indexOfObject: currentTrack];
+  if (currentTrackIndex == NSNotFound || currentTrackIndex >= (NSInteger)[tracks count] - 1)
+    return;
+
+  VETrack *nextTrack = tracks[currentTrackIndex + 1];
+  if ([nextTrack.clips count] == 0)
+    return;
+
+  VEClip *closest = nil;
+  double closestDist = DBL_MAX;
+  for (VEClip *clip in nextTrack.clips)
+    {
+      double dist = fabs(clip.timelineStart - current.timelineStart);
+      if (dist < closestDist)
+        {
+          closestDist = dist;
+          closest = clip;
+        }
+    }
+
+  if (closest != nil)
+    {
+      self.selectedClipIDs = @[ closest.uniqueID ];
+      [self notifySelectionChanged];
+      [self scrollToTime: closest.timelineStart];
+    }
+}
+
+- (void)selectClipOnPreviousTrack
+{
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
+  VEClip *current = [self firstSelectedClip];
+  if (current == nil)
+    {
+      NSArray<VEClip *> *allClips = [tl allClips];
+      if ([allClips count] > 0)
+        {
+          self.selectedClipIDs = @[ allClips.lastObject.uniqueID ];
+          [self notifySelectionChanged];
+        }
+      return;
+    }
+
+  VETrack *currentTrack = nil;
+  for (VETrack *track in tl.tracks)
+    {
+      if ([[track clips] containsObject: current])
+        {
+          currentTrack = track;
+          break;
+        }
+    }
+
+  if (currentTrack == nil)
+    return;
+
+  NSArray<VETrack *> *tracks = tl.tracks;
+  NSInteger currentTrackIndex = [tracks indexOfObject: currentTrack];
+  if (currentTrackIndex == 0)
+    return;
+
+  VETrack *prevTrack = tracks[currentTrackIndex - 1];
+  if ([prevTrack.clips count] == 0)
+    return;
+
+  VEClip *closest = nil;
+  double closestDist = DBL_MAX;
+  for (VEClip *clip in prevTrack.clips)
+    {
+      double dist = fabs(clip.timelineStart - current.timelineStart);
+      if (dist < closestDist)
+        {
+          closestDist = dist;
+          closest = clip;
+        }
+    }
+
+  if (closest != nil)
+    {
+      self.selectedClipIDs = @[ closest.uniqueID ];
+      [self notifySelectionChanged];
+      [self scrollToTime: closest.timelineStart];
+    }
+}
+
+- (void)enterClipForTrimming
+{
+  VEClip *clip = [self firstSelectedClip];
+  if (clip == nil)
+    return;
+
+  [[self window] makeFirstResponder: self];
 }
 
 - (void)forwardSelector:(SEL)action

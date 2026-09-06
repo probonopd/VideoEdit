@@ -105,6 +105,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_speedStatusField release];
   [_addSpeedKeyframeButton release];
   [_speedKeyframeListView release];
+  [_stabilizationCheckbox release];
   [super dealloc];
 }
 
@@ -363,6 +364,23 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _fadeOutSlider];
   [_contentView addSubview: _fadeOutField];
   [_fadeOutSlider setDoubleValue: _currentClip.fadeOutSeconds];
+
+  /* Video Stabilization section */
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kGroupSpacing;
+      y = [self addGroupHeader: @"Stabilization" atY: y];
+
+      y -= kRowHeight + 4;
+      _stabilizationCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [_stabilizationCheckbox setTitle: @"Enable Stabilization"];
+      [_stabilizationCheckbox setButtonType: NSSwitchButton];
+      [_stabilizationCheckbox setTarget: self];
+      [_stabilizationCheckbox setAction: @selector(stabilizationChanged:)];
+      [_stabilizationCheckbox setState: _currentClip.stabilizationEnabled ? NSOnState : NSOffState];
+      [_contentView addSubview: _stabilizationCheckbox];
+      [_stabilizationCheckbox release];
+    }
 
   /* Positioning section for overlay clips (SPEC 11) */
   if ([self clipIsOnOverlayTrack: _currentClip])
@@ -1047,7 +1065,18 @@ static const CGFloat kGroupSpacing = 12.0;
   [stack executeCommand: cmd];
   [cmd release];
   [(VEMLTEngine *)_document.engine
-      updateDuckingOnClipWithID: _currentClip.uniqueID];
+       updateDuckingOnClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)stabilizationChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+
+  BOOL enabled = (_stabilizationCheckbox.state == NSOnState);
+  _currentClip.stabilizationEnabled = enabled;
+
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
@@ -1782,6 +1811,53 @@ static const CGFloat kGroupSpacing = 12.0;
         }
     }
 
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)flipHorizontalChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSButton *btn = sender;
+  BOOL flip = (btn.state == NSOnState);
+  _currentClip.flipHorizontal = flip;
+  [(VEMLTEngine *)_document.engine
+      updateFlipHorizontal: flip onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)flipVerticalChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSButton *btn = sender;
+  BOOL flip = (btn.state == NSOnState);
+  _currentClip.flipVertical = flip;
+  [(VEMLTEngine *)_document.engine
+      updateFlipVertical: flip onClipWithID: _currentClip.uniqueID];
+  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+- (void)rotationChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSPopUpButton *popup = sender;
+  NSString *title = popup.titleOfSelectedItem;
+  double degrees = 0.0;
+
+  if ([title isEqualToString: @"90 degrees"])
+    degrees = 90.0;
+  else if ([title isEqualToString: @"180 degrees"])
+    degrees = 180.0;
+  else if ([title isEqualToString: @"270 degrees"])
+    degrees = 270.0;
+  else
+    degrees = 0.0;
+
+  _currentClip.rotationDegrees = degrees;
+  [(VEMLTEngine *)_document.engine
+      updateRotationDegrees: degrees onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 

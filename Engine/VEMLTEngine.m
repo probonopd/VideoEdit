@@ -148,6 +148,9 @@ static NSColor *VEColorFromHex(NSString *hex)
   /* Mapping from clipID to array of audio effect filters (NSValue of mlt_filter)
    * in the same order as VEClip.audioEffects, used for audio effect parameter updates. */
   NSMutableDictionary<NSString *, NSMutableArray *> *_audioEffectFiltersByClipID;
+
+  /* Mapping from clipID to affine transform filter for flip/rotation (SPEC 33). */
+  NSMutableDictionary<NSString *, NSValue *> *_transformFilterByClipID;
 }
 
 - (instancetype)init
@@ -170,6 +173,7 @@ static NSColor *VEColorFromHex(NSString *hex)
       _autoMotionFilterByClipID = [[NSMutableDictionary alloc] init];
       _duckingFilterByClipID = [[NSMutableDictionary alloc] init];
       _audioEffectFiltersByClipID = [[NSMutableDictionary alloc] init];
+      _transformFilterByClipID = [[NSMutableDictionary alloc] init];
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -242,6 +246,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_autoMotionFilterByClipID removeAllObjects];
   [_duckingFilterByClipID removeAllObjects];
   [_audioEffectFiltersByClipID removeAllObjects];
+  [_transformFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
 }
 
@@ -762,6 +767,21 @@ static NSColor *VEColorFromHex(NSString *hex)
               clip.uniqueID);
     }
 
+  /* --- video stabilization (deshake filter) --- */
+  if (clip.stabilizationEnabled && !clip.isTitleClip)
+    {
+      mlt_filter stabFilter = mlt_factory_filter(_profile, "deshake", NULL);
+      if (stabFilter)
+        {
+          mlt_service_attach((mlt_service) producer, stabFilter);
+          [_filters addObject: [NSValue valueWithPointer: stabFilter]];
+        }
+      else
+        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'deshake' "
+              @"unavailable; video stabilization skipped for clip %@",
+              clip.uniqueID);
+    }
+
   /* --- audio level (SPEC 19): volume/mute/keyframes --- */
   VEMediaAsset *asset =
     clip.isTitleClip ? nil : [project assetWithID: clip.assetID];
@@ -894,6 +914,12 @@ static NSColor *VEColorFromHex(NSString *hex)
                 [NSValue valueWithPointer: duckVol];
             }
         }
+    }
+
+  /* --- clip transform: flip and rotation (SPEC 33) --- */
+  if (clip.flipHorizontal || clip.flipVertical || clip.rotationDegrees != 0.0)
+    {
+      [self applyTransformToProducer: producer forClip: clip];
     }
 }
 
@@ -1161,6 +1187,32 @@ static NSColor *VEColorFromHex(NSString *hex)
           [VEAudioEffect effectIDForType: type]);
 }
 
+- (void)applyTransformToProducer:(mlt_producer)producer forClip:(VEClip *)clip
+{
+  mlt_filter transform = mlt_factory_filter(_profile, "affine", NULL);
+  if (!transform)
+    {
+      NSLog(@"[VEMediaEngine] WARNING: MLT filter 'affine' unavailable; "
+            @"transform skipped for clip %@",
+            clip.uniqueID);
+      return;
+    }
+
+  mlt_properties fp = mlt_filter_properties(transform);
+
+  double radians = clip.rotationDegrees * M_PI / 180.0;
+  mlt_properties_set(fp, "rotate", VENum(radians).UTF8String);
+
+  if (clip.flipHorizontal)
+    mlt_properties_set(fp, "flip", "horizontal");
+  if (clip.flipVertical)
+    mlt_properties_set(fp, "flop", "vertical");
+
+  mlt_service_attach((mlt_service) producer, transform);
+  [_filters addObject: [NSValue valueWithPointer: transform]];
+  _transformFilterByClipID[clip.uniqueID] = [NSValue valueWithPointer: transform];
+}
+
 - (void)attachFadeToProducer:(mlt_producer)producer
                 transitionID:(NSString *)transitionID
                     duration:(double)durationSeconds
@@ -1175,7 +1227,11 @@ static NSColor *VEColorFromHex(NSString *hex)
     [transitionID isEqualToString: VETransitionFadeToBlack] ||
     [transitionID isEqualToString: VETransitionFadeFromBlack] ||
     [transitionID isEqualToString: VETransitionFadeToWhite] ||
-    [transitionID isEqualToString: VETransitionFadeFromWhite];
+    [transitionID isEqualToString: VETransitionFadeFromWhite] ||
+    [transitionID isEqualToString: VETransitionSmoothDissolve] ||
+    [transitionID isEqualToString: VETransitionAdditiveDissolve] ||
+    [transitionID isEqualToString: VETransitionNonAddDissolve] ||
+    [transitionID isEqualToString: VETransitionRandomDissolve];
   if (!supported)
     {
       /* Wipes need two coexisting video streams which the gapless single
@@ -1262,10 +1318,85 @@ static NSColor *VEColorFromHex(NSString *hex)
           mlt_service_attach((mlt_service) producer, fadeOut);
           mlt_filter_set_in_and_out(fadeOut, fadeStart, lengthFrames - 1);
           [_filters addObject: [NSValue valueWithPointer: fadeOut]];
-          _fadeOutFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: fadeOut];
+           _fadeOutFilterByClipID[clip.uniqueID] =
+             [NSValue valueWithPointer: fadeOut];
+         }
+     }
+}
+
+/* Creates an MLT transition for the given transition model.
+ * Returns a transition that must be planted by the caller, or NULL if
+ * the transition type does not produce a standalone MLT transition object.
+ * The returned transition is owned by the caller and must be closed. */
+- (mlt_transition)transitionForTransitionModel:(VETransitionModel *)model
+{
+  if (model == nil || model.transitionID == nil)
+    return NULL;
+
+  NSString *tid = model.transitionID;
+  double duration = model.durationSeconds;
+  int transFrames = MAX(2, VEFrameForSeconds(duration, _fps));
+
+  if ([tid isEqualToString: VETransitionSmoothDissolve])
+    {
+      /* Smooth dissolve: use affine transition with animated opacity.
+       * The affine filter can animate opacity via the "opacity" property. */
+      mlt_transition t = mlt_factory_transition(_profile, "affine", NULL);
+      if (t)
+        {
+          mlt_properties tp = mlt_transition_properties(t);
+          NSString *opacityAnim =
+            [NSString stringWithFormat: @"0=0;%@=1",
+              VENum((double) (transFrames - 1))];
+          mlt_properties_set(tp, "opacity", opacityAnim.UTF8String);
         }
+      return t;
     }
+
+  if ([tid isEqualToString: VETransitionAdditiveDissolve])
+    {
+      /* Additive dissolve: use composite transition with blend=add.
+       * This adds the two images together, creating a bright glow effect. */
+      mlt_transition t = mlt_factory_transition(_profile, "composite", NULL);
+      if (t)
+        {
+          mlt_properties tp = mlt_transition_properties(t);
+          mlt_properties_set(tp, "blend", "add");
+          mlt_properties_set(tp, "distort", "0");
+        }
+      return t;
+    }
+
+  if ([tid isEqualToString: VETransitionNonAddDissolve])
+    {
+      /* Non-additive dissolve: use composite transition with default blend.
+       * This provides a standard crossfade without the additive glow. */
+      mlt_transition t = mlt_factory_transition(_profile, "composite", NULL);
+      if (t)
+        {
+          mlt_properties tp = mlt_transition_properties(t);
+          mlt_properties_set(tp, "blend", "screen");
+          mlt_properties_set(tp, "distort", "0");
+        }
+      return t;
+    }
+
+  if ([tid isEqualToString: VETransitionRandomDissolve])
+    {
+      /* Random dissolve: use dissolve transition with random dissolve pattern.
+       * MLT's dissolve transition supports a random seed via property. */
+      mlt_transition t = mlt_factory_transition(_profile, "dissolve", NULL);
+      if (t)
+        {
+          mlt_properties tp = mlt_transition_properties(t);
+          /* Use time-based seed derived from frame position for pseudo-random */
+          unsigned int seed = (unsigned int)(duration * 1000.0);
+          mlt_properties_set_int(tp, "seed", seed);
+        }
+      return t;
+    }
+
+  return NULL;
 }
 
 #pragma mark - Playlists and compositing
@@ -2257,6 +2388,76 @@ static NSColor *VEColorFromHex(NSString *hex)
    * triggers synchronizeWithProject: to rebuild the graph with updated
    * ducking animations. No filter update needed here. */
   (void)clip;
+}
+
+- (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.flipHorizontal = flip;
+
+  NSValue *boxed = _transformFilterByClipID[clipID];
+  if (boxed != nil)
+    {
+      mlt_filter transform;
+      [boxed getValue: &transform];
+      if (transform != NULL)
+        {
+          mlt_properties fp = mlt_filter_properties(transform);
+          if (flip)
+            mlt_properties_set(fp, "flip", "horizontal");
+          else
+            mlt_properties_set(fp, "flip", "");
+        }
+    }
+}
+
+- (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.flipVertical = flip;
+
+  NSValue *boxed = _transformFilterByClipID[clipID];
+  if (boxed != nil)
+    {
+      mlt_filter transform;
+      [boxed getValue: &transform];
+      if (transform != NULL)
+        {
+          mlt_properties fp = mlt_filter_properties(transform);
+          if (flip)
+            mlt_properties_set(fp, "flop", "vertical");
+          else
+            mlt_properties_set(fp, "flop", "");
+        }
+    }
+}
+
+- (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_project.timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+
+  clip.rotationDegrees = degrees;
+
+  NSValue *boxed = _transformFilterByClipID[clipID];
+  if (boxed != nil)
+    {
+      mlt_filter transform;
+      [boxed getValue: &transform];
+      if (transform != NULL)
+        {
+          mlt_properties fp = mlt_filter_properties(transform);
+          double radians = degrees * M_PI / 180.0;
+          mlt_properties_set(fp, "rotate", VENum(radians).UTF8String);
+        }
+    }
 }
 
 @end

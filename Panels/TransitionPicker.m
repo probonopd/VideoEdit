@@ -162,6 +162,84 @@
       [line setLineWidth: 2.0];
       [line stroke];
     }
+  else if ([tid isEqualToString: VETransitionSmoothDissolve])
+    {
+      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
+      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
+
+      [[NSColor darkGrayColor] setFill];
+      NSRectFill(leftRect);
+
+      [[NSColor lightGrayColor] setFill];
+      NSRectFill(rightRect);
+
+      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
+        [[NSColor whiteColor] colorWithAlphaComponent: 0.3], 0.0,
+        [[NSColor whiteColor] colorWithAlphaComponent: 0.7], 0.5,
+        [[NSColor whiteColor] colorWithAlphaComponent: 0.3], 1.0,
+        nil];
+      [fade drawInRect: bounds angle: 0.0];
+      [fade release];
+    }
+  else if ([tid isEqualToString: VETransitionAdditiveDissolve])
+    {
+      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
+      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
+
+      [[NSColor darkGrayColor] setFill];
+      NSRectFill(leftRect);
+
+      [[NSColor lightGrayColor] setFill];
+      NSRectFill(rightRect);
+
+      NSGradient *glow = [[NSGradient alloc] initWithColorsAndLocations:
+        [[NSColor yellowColor] colorWithAlphaComponent: 0.4], 0.0,
+        [[NSColor whiteColor] colorWithAlphaComponent: 0.6], 0.5,
+        [[NSColor yellowColor] colorWithAlphaComponent: 0.4], 1.0,
+        nil];
+      [glow drawInRect: bounds angle: 0.0];
+      [glow release];
+    }
+  else if ([tid isEqualToString: VETransitionNonAddDissolve])
+    {
+      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
+      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
+
+      [[NSColor darkGrayColor] setFill];
+      NSRectFill(leftRect);
+
+      [[NSColor lightGrayColor] setFill];
+      NSRectFill(rightRect);
+
+      NSGradient *screen = [[NSGradient alloc] initWithColorsAndLocations:
+        [[NSColor whiteColor] colorWithAlphaComponent: 0.5], 0.0,
+        [[NSColor darkGrayColor] colorWithAlphaComponent: 0.5], 1.0,
+        nil];
+      [screen drawInRect: bounds angle: 0.0];
+      [screen release];
+    }
+  else if ([tid isEqualToString: VETransitionRandomDissolve])
+    {
+      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
+      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
+
+      [[NSColor darkGrayColor] setFill];
+      NSRectFill(leftRect);
+
+      [[NSColor lightGrayColor] setFill];
+      NSRectFill(rightRect);
+
+      srand(12345);
+      for (int i = 0; i < 20; i++)
+        {
+          CGFloat sx = (CGFloat)rand() / RAND_MAX * bounds.size.width;
+          CGFloat sy = (CGFloat)rand() / RAND_MAX * bounds.size.height;
+          CGFloat sr = 5.0 + (CGFloat)rand() / RAND_MAX * 15.0;
+          NSRect speck = NSMakeRect(sx - sr/2, sy - sr/2, sr, sr);
+          [[[NSColor whiteColor] colorWithAlphaComponent: 0.3 + (CGFloat)rand() / RAND_MAX * 0.4] setFill];
+          NSRectFill(speck);
+        }
+    }
 }
 
 @end
@@ -177,6 +255,10 @@
 @property (nonatomic, retain) NSButton *fadeFromWhiteButton;
 @property (nonatomic, retain) NSButton *wipeLeftButton;
 @property (nonatomic, retain) NSButton *wipeRightButton;
+@property (nonatomic, retain) NSButton *smoothDissolveButton;
+@property (nonatomic, retain) NSButton *additiveDissolveButton;
+@property (nonatomic, retain) NSButton *nonAddDissolveButton;
+@property (nonatomic, retain) NSButton *randomDissolveButton;
 @property (nonatomic, retain) NSSlider *durationSlider;
 @property (nonatomic, retain) NSTextField *durationLabel;
 @property (nonatomic, retain) NSTextField *durationValueLabel;
@@ -220,6 +302,10 @@
   [_fadeFromWhiteButton release];
   [_wipeLeftButton release];
   [_wipeRightButton release];
+  [_smoothDissolveButton release];
+  [_additiveDissolveButton release];
+  [_nonAddDissolveButton release];
+  [_randomDissolveButton release];
   [_durationSlider release];
   [_durationLabel release];
   [_durationValueLabel release];
@@ -259,7 +345,7 @@
 
 - (void)buildPanel
 {
-  NSRect frame = NSMakeRect(0, 0, 400, 360);
+  NSRect frame = NSMakeRect(0, 0, 400, 420);
   _panel = [[NSWindow alloc] initWithContentRect: frame
                                        styleMask: (NSTitledWindowMask
                                                   | NSClosableWindowMask
@@ -270,7 +356,7 @@
   [_panel setDelegate: self];
 
   NSView *content = _panel.contentView;
-  CGFloat y = 320;
+  CGFloat y = 380;
   CGFloat buttonW = 80;
   CGFloat buttonH = 50;
   CGFloat gap = 10;
@@ -335,6 +421,32 @@
                                       transitionID: VETransitionWipeRight
                                              frame: NSMakeRect(row3X, y, buttonW, buttonH)];
   [content addSubview: _wipeRightButton];
+
+  row3X += buttonW + gap;
+  _smoothDissolveButton = [self transitionButtonWithTitle: @"Smooth"
+                                     transitionID: VETransitionSmoothDissolve
+                                            frame: NSMakeRect(row3X, y, buttonW, buttonH)];
+  [content addSubview: _smoothDissolveButton];
+
+  y -= buttonH + gap;
+
+  CGFloat row4X = 20;
+  _additiveDissolveButton = [self transitionButtonWithTitle: @"Additive"
+                                      transitionID: VETransitionAdditiveDissolve
+                                             frame: NSMakeRect(row4X, y, buttonW, buttonH)];
+  [content addSubview: _additiveDissolveButton];
+
+  row4X += buttonW + gap;
+  _nonAddDissolveButton = [self transitionButtonWithTitle: @"NonAdd"
+                                     transitionID: VETransitionNonAddDissolve
+                                            frame: NSMakeRect(row4X, y, buttonW, buttonH)];
+  [content addSubview: _nonAddDissolveButton];
+
+  row4X += buttonW + gap;
+  _randomDissolveButton = [self transitionButtonWithTitle: @"Random"
+                                     transitionID: VETransitionRandomDissolve
+                                            frame: NSMakeRect(row4X, y, buttonW, buttonH)];
+  [content addSubview: _randomDissolveButton];
 
   y -= 40;
 

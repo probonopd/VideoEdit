@@ -222,6 +222,12 @@
   [windowMenu addItemWithTitle: @"Zoom"
                         action: @selector(performZoom:)
                  keyEquivalent: @""];
+  [windowMenu addItem: [NSMenuItem separatorItem]];
+  [windowMenu addItemWithTitle: @"Focus Timeline"
+                        action: @selector(focusTimeline:)
+                 keyEquivalent: @"T"];
+  [[windowMenu lastItem] setKeyEquivalentModifierMask:
+     (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
 
   [NSApp setMainMenu: mainMenu];
   [mainMenu release];
@@ -456,6 +462,18 @@
   VideoDocument *doc = (VideoDocument *)dc.currentDocument;
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController setGridInterval: sender];
+}
+
+- (void)focusTimeline:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    {
+      [[doc.mainWindowController window] makeFirstResponder:
+        [doc.mainWindowController timelineView]];
+    }
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification

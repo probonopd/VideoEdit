@@ -14,6 +14,10 @@ extern NSString * const VETransitionFadeToWhite;
 extern NSString * const VETransitionFadeFromWhite;
 extern NSString * const VETransitionWipeLeft;
 extern NSString * const VETransitionWipeRight;
+extern NSString * const VETransitionSmoothDissolve;
+extern NSString * const VETransitionAdditiveDissolve;
+extern NSString * const VETransitionNonAddDissolve;
+extern NSString * const VETransitionRandomDissolve;
 
 /* Which boundary slot of a clip hosts a transition (SPEC 16). */
 typedef NS_ENUM(NSInteger, VETransitionEdge)
