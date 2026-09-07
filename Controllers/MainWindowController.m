@@ -384,6 +384,8 @@
 {
   (void)sender;
   NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle: @"Import"];
+  [panel setPrompt: @"Import"];
   panel.canChooseFiles = YES;
   panel.canChooseDirectories = NO;
   panel.allowsMultipleSelection = YES;

@@ -366,16 +366,28 @@
 {
   (void)sender;
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  if (dc.currentDocument)
-    [dc.currentDocument saveDocument: sender];
+  for (NSDocument *d in [dc documents])
+    {
+      if ([d isKindOfClass: [VideoDocument class]])
+        {
+          [d saveDocument: sender];
+          return;
+        }
+    }
 }
 
 - (void)saveDocumentAs:(id)sender
 {
   (void)sender;
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  if (dc.currentDocument)
-    [dc.currentDocument saveDocumentAs: sender];
+  for (NSDocument *d in [dc documents])
+    {
+      if ([d isKindOfClass: [VideoDocument class]])
+        {
+          [d saveDocumentAs: sender];
+          return;
+        }
+    }
 }
 
 - (void)undo:(id)sender
@@ -454,9 +466,15 @@
 {
   (void)sender;
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController importMedia: sender];
+  for (NSDocument *d in [dc documents])
+    {
+      if ([d isKindOfClass: [VideoDocument class]])
+        {
+          VideoDocument *doc = (VideoDocument *)d;
+          [doc.mainWindowController importMedia: sender];
+          return;
+        }
+    }
 }
 
 #pragma mark - Timeline menu actions
@@ -574,9 +592,15 @@
 {
   (void)sender;
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController showExportPanel: sender];
+  for (NSDocument *d in [dc documents])
+    {
+      if ([d isKindOfClass: [VideoDocument class]])
+        {
+          VideoDocument *doc = (VideoDocument *)d;
+          [doc.mainWindowController showExportPanel: sender];
+          return;
+        }
+    }
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
