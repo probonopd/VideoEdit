@@ -49,6 +49,9 @@
   [fileMenu addItemWithTitle: @"Open..."
                       action: @selector(openDocument:)
                keyEquivalent: @"o"];
+  [fileMenu addItemWithTitle: @"Import Media..."
+                      action: @selector(importMedia:)
+               keyEquivalent: @"i"];
   [fileMenu addItem: [NSMenuItem separatorItem]];
   [fileMenu addItemWithTitle: @"Save"
                       action: @selector(saveDocument:)
@@ -56,6 +59,10 @@
   [fileMenu addItemWithTitle: @"Save As..."
                       action: @selector(saveDocumentAs:)
                keyEquivalent: @"S"];
+  [fileMenu addItem: [NSMenuItem separatorItem]];
+  [fileMenu addItemWithTitle: @"Export..."
+                      action: @selector(showExportPanel:)
+               keyEquivalent: @"e"];
 
   NSMenuItem *editItem = [[NSMenuItem alloc] init];
   [editItem setTitle: @"Edit"];
@@ -443,6 +450,15 @@
     [doc.mainWindowController replaceMedia: sender];
 }
 
+- (void)importMedia:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController importMedia: sender];
+}
+
 #pragma mark - Timeline menu actions
 
 - (void)splitAtPlayhead:(id)sender
@@ -552,6 +568,15 @@
       [[doc.mainWindowController window] makeFirstResponder:
         (NSResponder *)[doc.mainWindowController timelineView]];
     }
+}
+
+- (void)showExportPanel:(id)sender
+{
+  (void)sender;
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+  if ([doc isKindOfClass: [VideoDocument class]])
+    [doc.mainWindowController showExportPanel: sender];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification

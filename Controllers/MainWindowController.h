@@ -29,6 +29,7 @@
 - (void)setTimelineController:(TimelineController *)controller;
 
 - (void)showExportPanel:(id)sender;
+- (void)importMedia:(id)sender;
 - (void)showTitlePanel:(id)sender;
 - (void)showTransitionPicker:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
