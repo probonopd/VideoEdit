@@ -27,7 +27,7 @@ VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*))
 #
 # Debug: uncomment next line to auto-import test video on launch
 #
-# VideoEdit_CCFLAGS = -DDEBUG_IMPORT
+# ADDITIONAL_FLAGS += -DDEBUG_IMPORT
 
 -include GNUmakefile.preamble
 

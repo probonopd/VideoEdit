@@ -105,6 +105,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   NSMutableArray<NSValue *> *_filters;
   NSMutableArray<NSValue *> *_transitions;
   mlt_producer _backgroundProducer;
+  BOOL _destroyingGraph;
 
   /* Track-indexed rotation animations ("frame=value;...") collected while
    * building rect animations, consumed when planting qtblend. */
@@ -184,6 +185,7 @@ static NSColor *VEColorFromHex(NSString *hex)
       _gainFilterByClipID = [[NSMutableDictionary alloc] init];
       _pipTractor = NULL;
       _pipProfile = NULL;
+      _destroyingGraph = NO;
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -195,6 +197,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   [self destroyGraph];
   for (NSString *path in _tempFiles)
     [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
+  [_project release];
   [super dealloc];
 }
 
@@ -202,10 +205,15 @@ static NSColor *VEColorFromHex(NSString *hex)
 
 - (void)destroyGraph
 {
+  if (_destroyingGraph)
+    return;
+  _destroyingGraph = YES;
+
+  /* Close tractor first - this releases multitrack/field and everything
+   * attached to them (including transitions and filters that are also in
+   * our arrays). After this, we must NOT close transitions/filters again. */
   if (_tractor)
     {
-      /* Closing the tractor releases multitrack/field plus everything
-       * planted in them; the extra closes below drop only our own refs. */
       mlt_tractor_close(_tractor);
       _tractor = NULL;
     }
@@ -219,11 +227,14 @@ static NSColor *VEColorFromHex(NSString *hex)
       mlt_tractor_close(_pipTractor);
       _pipTractor = NULL;
     }
-  if (_pipProfile)
-    {
-      mlt_profile_close(_pipProfile);
-      _pipProfile = NULL;
-    }
+  /* Do NOT close _pipProfile here - it shares internal data with _profile
+   * via memcpy, so closing it would corrupt _profile. The PiP tractor
+   * doesn't own the profile, and the next buildPiPTractorForProject will
+   * create a fresh profile anyway. */
+  _pipProfile = NULL;
+  /* Playlists and clip producers are NOT attached to tractor and must be
+   * closed separately. Transitions and filters WERE attached to tractor's
+   * field and are now invalid after tractor_close - just clear the arrays. */
   for (NSValue *boxed in _playlists)
     {
       mlt_playlist p;
@@ -240,21 +251,9 @@ static NSColor *VEColorFromHex(NSString *hex)
         mlt_producer_close(p);
     }
   [_clipProducers removeAllObjects];
-  for (NSValue *boxed in _transitions)
-    {
-      mlt_transition t;
-      [boxed getValue: &t];
-      if (t)
-        mlt_transition_close(t);
-    }
+  /* Transitions and filters were attached to tractor's field and are now
+   * invalid - just clear the arrays without closing (avoids double-close) */
   [_transitions removeAllObjects];
-  for (NSValue *boxed in _filters)
-    {
-      mlt_filter f;
-      [boxed getValue: &f];
-      if (f)
-        mlt_filter_close(f);
-    }
   [_filters removeAllObjects];
   [_rotationAnimations removeAllObjects];
   [_clipProducersByID removeAllObjects];
@@ -269,6 +268,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_transformFilterByClipID removeAllObjects];
   [_gainFilterByClipID removeAllObjects];
   _durationSeconds = 0.0;
+  _destroyingGraph = NO;
 }
 
 - (void)clearTempFiles
@@ -1811,8 +1811,9 @@ static NSColor *VEColorFromHex(NSString *hex)
 #pragma mark - Synchronization
 
 - (BOOL)synchronizeWithProject:(VEProject *)project
-                          error:(NSError **)error
+                    error:(NSError **)error
 {
+
   if (error)
     *error = nil;
   /* Module lazy-loading can reset the process locale behind our back;
@@ -1833,8 +1834,11 @@ static NSColor *VEColorFromHex(NSString *hex)
   if (![self ensureProfileWithSettings: project.settings error: error])
     return NO;
 
-  _project = project;
+  [_project release];
+  _project = [project retain];
+
   [self destroyGraph];
+
   [self clearTempFiles];
   [_rotationAnimations removeAllObjects];
 
@@ -1848,6 +1852,7 @@ static NSColor *VEColorFromHex(NSString *hex)
     totalSeconds = 1.0 / _fps;
 
   _tractor = mlt_tractor_new();
+
   if (!_tractor)
     {
       if (error)

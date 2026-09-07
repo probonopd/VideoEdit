@@ -193,7 +193,6 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   if (asset == nil)
     return;
-  NSLog(@"DEBUG showAsset: name=%@ fileURL=%@ path=%@", asset.name, asset.fileURL, asset.fileURL.path);
   [self ensureEngine];
 
   /* Source preview runs through a throwaway single-clip project: the
