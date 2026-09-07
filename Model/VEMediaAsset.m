@@ -8,6 +8,23 @@
 
 @implementation VEMediaAsset
 
+@synthesize uniqueID = _uniqueID;
+@synthesize name = _name;
+@synthesize fileURL = _fileURL;
+@synthesize mediaType = _mediaType;
+@synthesize durationSeconds = _durationSeconds;
+@synthesize width = _width;
+@synthesize height = _height;
+@synthesize framesPerSecond = _framesPerSecond;
+@synthesize hasAudio = _hasAudio;
+@synthesize audioSampleRate = _audioSampleRate;
+@synthesize audioChannels = _audioChannels;
+@synthesize thumbnailPath = _thumbnailPath;
+@synthesize fileSizeBytes = _fileSizeBytes;
+@synthesize creationDate = _creationDate;
+@synthesize proxyURL = _proxyURL;
+@synthesize metadata = _metadata;
+
 - (instancetype)init
 {
   self = [super init];
