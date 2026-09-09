@@ -92,6 +92,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)setInPointAction:(id)sender;
 - (void)setOutPointAction:(id)sender;
 - (void)clearRangeAction:(id)sender;
+- (void)addAssetToTimelineAction:(id)sender;
 - (void)togglePiP:(id)sender;
 - (void)pipTick:(NSTimer *)timer;
 - (void)exitPiP;
@@ -120,6 +121,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSButton *_setOutButton;
   NSTextField *_rangeField;
   NSButton *_clearRangeButton;
+  NSButton *_addToTimelineButton;
 
   BOOL _sourceMode;
   double _position;
@@ -137,6 +139,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSWindow *_pipWindow;
   NSImageView *_pipImageView;
   NSTimer *_pipTimer;
+  VEMediaAsset *_currentAsset;
 }
 
 @synthesize delegate = _delegate;
@@ -157,6 +160,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)dealloc
 {
   [self shutdown];
+  [_currentAsset release];
   [_engine release];
   [_rootView release];
   [_frameView release];         // our own claim from buildInterface
@@ -192,7 +196,14 @@ static const CGFloat kRangeButtonWidth = 64.0;
     [self exitFullscreen];
 
   if (asset == nil)
-    return;
+    {
+      [_currentAsset release];
+      _currentAsset = nil;
+      return;
+    }
+
+  [_currentAsset release];
+  _currentAsset = [asset retain];
   [self ensureEngine];
 
   /* Source preview runs through a throwaway single-clip project: the
@@ -268,6 +279,11 @@ static const CGFloat kRangeButtonWidth = 64.0;
 {
   return [VETimeRange rangeWithStartTime: _inPoint
                                 duration: _outPoint - _inPoint];
+}
+
+- (VEMediaAsset *)currentAsset
+{
+  return _currentAsset;
 }
 
 - (void)shutdown
@@ -401,11 +417,16 @@ static const CGFloat kRangeButtonWidth = 64.0;
                             action: @selector(clearRangeAction:)
                              width: 56];
   _clearRangeButton = clearButton;
+  NSButton *addToTimelineButton =
+    [self transportButtonWithTitle: @"Add"
+                            action: @selector(addAssetToTimelineAction:)
+                             width: 48];
+  _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
   _rangeField.stringValue = @"";
 
   NSArray *rangeControls = @[ _setInButton, _setOutButton, _clearRangeButton,
-                              _rangeField ];
+                              _addToTimelineButton, _rangeField ];
   for (NSView *control in rangeControls)
     {
       [_inOutBar addSubview: control];
@@ -490,6 +511,11 @@ static const CGFloat kRangeButtonWidth = 64.0;
   _setOutButton.frame = frame;
 
   right = width - kEdgePadding;
+  frame = _addToTimelineButton.frame;
+  frame.origin.x = right - frame.size.width;
+  _addToTimelineButton.frame = frame;
+  right = _addToTimelineButton.frame.origin.x - kControlGap;
+
   frame = _clearRangeButton.frame;
   frame.origin.x = right - frame.size.width;
   _clearRangeButton.frame = frame;
@@ -501,6 +527,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
     labelW = 40;
   _rangeField.frame = NSMakeRect(labelX, 3, labelW, 18);
 
+  [_addToTimelineButton setAutoresizingMask: NSViewMinXMargin];
   [_clearRangeButton setAutoresizingMask: NSViewMinXMargin];
   [_rangeField setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
 }
@@ -714,6 +741,13 @@ static const CGFloat kRangeButtonWidth = 64.0;
 {
   if (_delegate && [_delegate respondsToSelector: @selector(viewerDidChangeRange:)])
     [_delegate viewerDidChangeRange: self];
+}
+
+- (void)addAssetToTimelineAction:(id)sender
+{
+  (void)sender;
+  if (_delegate && [_delegate respondsToSelector: @selector(viewerDidRequestAddToTimeline:)])
+    [_delegate viewerDidRequestAddToTimeline: self];
 }
 
 - (void)updateRangeDisplay

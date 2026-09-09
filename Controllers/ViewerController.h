@@ -18,6 +18,9 @@
  * owner can refresh anything derived from the range (timeline adds,
  * inspector readouts). */
 - (void)viewerDidChangeRange:(id)viewer;
+/* User clicked the Add to Timeline button; viewer provides the current
+ * source asset and in/out range. */
+- (void)viewerDidRequestAddToTimeline:(id)viewer;
 @end
 
 /* Owns the preview pane: frame display, transport controls, seeking,
@@ -55,6 +58,9 @@
 
 /* Combined range object for convenience. */
 - (VETimeRange *)currentInOutRange;
+
+/* Current asset being previewed in source mode. */
+- (VEMediaAsset *)currentAsset;
 
 /* Stops playback, leaves fullscreen and tears down the play timer; call
  * before releasing the controller so the runloop cannot resurrect it. */

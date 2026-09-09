@@ -246,9 +246,11 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   (void)sender;
   NSSavePanel *panel = [NSSavePanel savePanel];
+  [panel setTitle: @"Export"];
+  [panel setPrompt: @"Export"];
   [panel setNameFieldStringValue: @"export.mp4"];
+  [panel setAllowedFileTypes: @[@"mp4", @"mov", @"avi", @"mkv"]];
 
-  [panel beginSheetModalForWindow: _exportWindow completionHandler: nil];
   NSInteger result = [panel runModal];
   if (result == NSOKButton)
     {
@@ -1167,7 +1169,7 @@ static NSString * const kFormatMKVI = @"mkv";
 #if defined(__APPLE__) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
   [panel setAllowedContentTypes: @[[UTType image]]];
 #else
-  [panel setAllowedTypes: @[@"public.image"]];
+  [panel setAllowedFileTypes: @[@"public.image"]];
 #endif
   [panel beginSheetModalForWindow: _exportWindow completionHandler: ^(NSModalResponse result) {
     if (result == NSOKButton)

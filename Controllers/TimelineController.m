@@ -503,4 +503,41 @@
   return matches;
 }
 
+- (void)viewerDidRequestAddToTimeline:(id)viewer
+{
+  (void)viewer;
+  if (_document == nil || _document.project == nil || _document.project.timeline == nil)
+    return;
+
+  VEMediaAsset *asset = [_document.viewerController currentAsset];
+  if (asset == nil)
+    return;
+
+  VETimeRange *range = [_document.viewerController currentInOutRange];
+  double sourceIn = range.startTime;
+  double sourceOut = range.endTime;
+  double dur = asset.durationSeconds;
+  if (dur <= 0.0)
+    dur = 5.0;
+  if (sourceOut <= sourceIn)
+    {
+      sourceIn = 0.0;
+      sourceOut = dur;
+    }
+
+  VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
+  clip.sourceIn = sourceIn;
+  clip.sourceOut = sourceOut;
+
+  VEAddClipsCommand *cmd =
+    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
+                                         clips: @[ clip ]];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  if (_timelineView != nil)
+    [_timelineView reloadData];
+  [self syncEngineWithTimeline];
+}
+
 @end

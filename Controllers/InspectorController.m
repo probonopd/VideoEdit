@@ -1552,41 +1552,41 @@ static const CGFloat kGroupSpacing = 12.0;
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  panel.canChooseFiles = YES;
-  panel.canChooseDirectories = NO;
-  panel.allowsMultipleSelection = NO;
-  panel.message = @"Select replacement media file";
+  [panel setTitle: @"Select Replacement Media"];
+  [panel setPrompt: @"Select"];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: NO];
+  [panel setAllowedFileTypes: @[@"public.movie", @"public.audio",
+    @"mp4", @"mov", @"avi", @"mkv", @"mp3", @"wav", @"m4a", @"m4v",
+    @"flac", @"ogg", @"aac", @"webm", @"ts", @"mts"]];
 
-  NSWindow *window = [_panel window];
-  [panel beginSheetModalForWindow: window completionHandler:
-    ^(NSInteger result) {
-      if (result != NSModalResponseOK)
-        return;
+  NSInteger result = [panel runModal];
+  if (result != NSModalResponseOK)
+    return;
+  NSURL *url = [panel URL];
+  if (url == nil)
+    return;
 
-      NSURL *url = panel.URL;
-      if (url == nil)
-        return;
+  VEImportQueue *queue = [[VEImportQueue alloc] init];
+  [queue importFiles: @[ url ]
+      completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                           NSDictionary<NSURL *, NSError *> *errors) {
+    (void)errors;
+    [queue release];
 
-      VEImportQueue *queue = [[VEImportQueue alloc] init];
-      [queue importFiles: @[ url ]
-          completionHandler: ^(NSArray<VEMediaAsset *> *assets,
-                              NSDictionary<NSURL *, NSError *> *errors) {
-        (void)errors;
-        [queue release];
+    if ([assets count] == 0)
+      return;
 
-        if ([assets count] == 0)
-          return;
+    VEMediaAsset *newAsset = assets.firstObject;
+    [_document.project addAsset: newAsset];
 
-        VEMediaAsset *newAsset = assets.firstObject;
-        [_document.project addAsset: newAsset];
+    [_currentClip replaceSourceWithAssetID: newAsset.uniqueID];
 
-        [_currentClip replaceSourceWithAssetID: newAsset.uniqueID];
-
-        [[NSNotificationCenter defaultCenter]
-            postNotificationName: @"VEClipDidChangeNotification"
-                          object: _currentClip];
-      }];
-    }];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName: @"VEClipDidChangeNotification"
+                      object: _currentClip];
+  }];
 }
 
 - (void)addAudioEffect:(id)sender

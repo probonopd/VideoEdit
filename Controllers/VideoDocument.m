@@ -15,6 +15,7 @@
 #import "InspectorController.h"
 #import "MediaLibraryController.h"
 #import "TimelineController.h"
+#import "VETimelineView.h"
 #import "ViewerController.h"
 #import "VERelinkDialog.h"
 #import "VEProjectSettings.h"
@@ -258,6 +259,13 @@ static NSString *recoveryExtension = @".veproject.recovery";
   VEProject *old = _project;
   _project = [newProject retain];
   [old release];
+
+  /* The timeline view holds an unretained (assign) reference to the
+   * project. After swapping the document's project, propagate the new
+   * pointer so the view does not dereference freed memory. */
+  VETimelineView *tlView = [_timelineController timelineView];
+  if (tlView != nil)
+    tlView.project = _project;
 }
 
 - (void)showRelinkDialogForProject:(VEProject *)project

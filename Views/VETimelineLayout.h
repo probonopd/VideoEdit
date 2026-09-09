@@ -24,7 +24,8 @@
 @property (nonatomic, assign) CGFloat minTrackHeight;
 @property (nonatomic, assign) CGFloat maxTrackHeight;
 
-@property (nonatomic, assign) VETimeline *timeline;
+/* Retained: the layout must not outlive the timeline. */
+@property (nonatomic, retain) VETimeline *timeline;
 
 @property (nonatomic, readonly) CGFloat rulerHeight;
 @property (nonatomic, readonly) CGFloat mainRowHeight;

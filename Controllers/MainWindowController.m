@@ -73,9 +73,8 @@
       _mediaBrowser = [[VEMediaBrowserView alloc]
         initWithFrame: NSMakeRect(0, 0, 200, 400)];
       _mediaBrowser.delegate = self;
-      _timelineView = [[VETimelineView alloc] initWithFrame: NSZeroRect];
-      _timelineView.delegate = self;
-      _timelineView.layout = _timelineLayout;
+      /* VETimelineView is created lazily in buildWindowContent to avoid
+         heap corruption from premature dealloc during startup. */
       _inspectorVisible = YES;
       _currentGridInterval = 0.0;
     }
@@ -97,6 +96,17 @@
   [_searchField release];
   [_zoomSlider release];
   [super dealloc];
+}
+
+- (VETimelineView *)timelineView
+{
+  if (_timelineView == nil)
+    {
+      _timelineView = [[VETimelineView alloc] initWithFrame: NSZeroRect];
+      _timelineView.delegate = self;
+      _timelineView.layout = _timelineLayout;
+    }
+  return _timelineView;
 }
 
 - (void)setInspectorController:(InspectorController *)controller
@@ -242,22 +252,13 @@
 
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser
 {
-  NSWindowController *wc = [self.window windowController];
-  VideoDocument *doc = (VideoDocument *)wc.document;
-  NSLog(@"DEBUG: mediaBrowserDidRequestAddToTimeline: wc=%@ doc=%@", wc, doc);
+  VideoDocument *doc = (VideoDocument *)self.document;
   if (doc == nil)
-    {
-      NSLog(@"DEBUG: doc is nil, returning early");
-      return;
-    }
+    return;
 
   NSArray<VEMediaAsset *> *selected = [browser selectedAssets];
-  NSLog(@"DEBUG: selected assets count = %lu", (unsigned long)[selected count]);
   if ([selected count] == 0)
-    {
-      NSLog(@"DEBUG: no assets selected, returning early");
-      return;
-    }
+    return;
 
   VETimeRange *range = [self.viewerController currentInOutRange];
   double sourceIn = range.startTime;
@@ -384,18 +385,22 @@
 {
   (void)sender;
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Import"];
+  [panel setTitle: @"Import Media"];
   [panel setPrompt: @"Import"];
-  panel.canChooseFiles = YES;
-  panel.canChooseDirectories = NO;
-  panel.allowsMultipleSelection = YES;
-  [panel beginSheetModalForWindow: _mainWindow completionHandler:
-    ^(NSInteger result) {
-      if (result == NSModalResponseOK)
-        {
-          [_mediaLibraryController importFiles: panel.URLs];
-        }
-    }];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: YES];
+  [panel setAllowedFileTypes: @[@"public.movie", @"public.audio",
+    @"mp4", @"mov", @"avi", @"mkv", @"mp3", @"wav", @"m4a", @"m4v",
+    @"flac", @"ogg", @"aac", @"webm", @"ts", @"mts"]];
+
+  NSInteger result = [panel runModal];
+  if (result == NSModalResponseOK)
+    {
+      NSArray<NSURL *> *urls = [panel URLs];
+      if ([urls count] > 0)
+        [_mediaLibraryController importFiles: urls];
+    }
 }
 
 - (void)addTitle:(id)sender
@@ -814,40 +819,41 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  panel.canChooseFiles = YES;
-  panel.canChooseDirectories = NO;
-  panel.allowsMultipleSelection = NO;
-  panel.message = @"Select replacement media file";
+  [panel setTitle: @"Select Replacement Media"];
+  [panel setPrompt: @"Select"];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: NO];
+  [panel setAllowedFileTypes: @[@"public.movie", @"public.audio",
+    @"mp4", @"mov", @"avi", @"mkv", @"mp3", @"wav", @"m4a", @"m4v",
+    @"flac", @"ogg", @"aac", @"webm", @"ts", @"mts"]];
 
-  [panel beginSheetModalForWindow: _mainWindow completionHandler:
-    ^(NSInteger result) {
-      if (result != NSModalResponseOK)
-        return;
+  NSInteger result = [panel runModal];
+  if (result != NSModalResponseOK)
+    return;
+  NSURL *url = [panel URL];
+  if (url == nil)
+    return;
 
-      NSURL *url = panel.URL;
-      if (url == nil)
-        return;
+  VideoDocument *doc = (VideoDocument *)_timelineController.document;
+  VEImportQueue *queue = [[VEImportQueue alloc] init];
+  [queue importFiles: @[ url ]
+      completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                           NSDictionary<NSURL *, NSError *> *errors) {
+    (void)errors;
+    [queue release];
 
-      VideoDocument *doc = (VideoDocument *)_timelineController.document;
-      VEImportQueue *queue = [[VEImportQueue alloc] init];
-      [queue importFiles: @[ url ]
-          completionHandler: ^(NSArray<VEMediaAsset *> *assets,
-                              NSDictionary<NSURL *, NSError *> *errors) {
-        (void)errors;
-        [queue release];
+    if ([assets count] == 0)
+      return;
 
-        if ([assets count] == 0)
-          return;
+    VEMediaAsset *newAsset = assets.firstObject;
+    [doc.project addAsset: newAsset];
 
-        VEMediaAsset *newAsset = assets.firstObject;
-        [doc.project addAsset: newAsset];
+    [clip replaceSourceWithAssetID: newAsset.uniqueID];
 
-        [clip replaceSourceWithAssetID: newAsset.uniqueID];
-
-        [_timelineView reloadData];
-        [_timelineController syncEngineWithTimeline];
-      }];
-    }];
+    [_timelineView reloadData];
+    [_timelineController syncEngineWithTimeline];
+  }];
 }
 
 - (void)matchDurations:(id)sender

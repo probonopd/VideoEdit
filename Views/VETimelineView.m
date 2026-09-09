@@ -150,12 +150,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _snappingEnabled = YES;
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
+      // [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
     }
   return self;
 }
 
 - (void)dealloc
 {
+  [self unregisterDraggedTypes];
+  [_project release];
   [_layout release];
   [_selectedClipIDs release];
   [_moveOrigins release];
@@ -191,7 +194,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)setProject:(VEProject *)project
 {
-  _project = project;
+  if (_project == project)
+    return;
+  [_project release];
+  _project = [project retain];
   _layout.timeline = project.timeline;
   [_thumbnailCache removeAllObjects];
   [self reloadData];
@@ -225,16 +231,22 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)reloadData
 {
+  if (_layout == nil || _project == nil)
+    return;
+
+  VETimeline *tl = [self timeline];
+  if (tl == nil)
+    return;
+
   /* The model may have been replaced wholesale by an open operation, so
    * silently drop selection entries that no longer resolve. */
   NSMutableArray *kept = [NSMutableArray array];
   for (NSString *clipID in _selectedClipIDs)
-    if ([[self timeline] clipWithID: clipID] != nil)
+    if ([tl clipWithID: clipID] != nil)
       [kept addObject: clipID];
   self.selectedClipIDs = kept;
 
-  NSSize content = [_layout contentSizeForDuration:
-                             [self displayedDuration]];
+  NSSize content = [_layout contentSizeForDuration: [tl totalDuration]];
   NSRect frame = self.frame;
   frame.size.width = content.width;
   frame.size.height = [_layout trackAreaHeight];

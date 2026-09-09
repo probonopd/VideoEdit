@@ -44,6 +44,12 @@ static const NSInteger kTickStepCount =
   return self;
 }
 
+- (void)dealloc
+{
+  [_timeline release];
+  [super dealloc];
+}
+
 - (double)zoomLevel
 {
   return _pixelsPerSecond;

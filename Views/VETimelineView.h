@@ -64,8 +64,8 @@
 
 @property (nonatomic, assign) id <VETimelineViewDelegate> delegate;
 
-/* Not retained: the document owns the project and outlives the view. */
-@property (nonatomic, assign) VEProject *project;
+/* Retained: the timeline view may outlive a project replacement. */
+@property (nonatomic, retain) VEProject *project;
 
 @property (nonatomic, retain) VETimelineLayout *layout;
 
