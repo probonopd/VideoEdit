@@ -13,6 +13,8 @@
 extern NSInteger const kVEProjectVersion;
 extern NSString * const kVEProjectVersionKey;
 
+extern NSString * const VEProjectFileType;
+
 extern NSString * const VEProjectErrorDomain;
 
 typedef NS_ENUM(NSInteger, VEProjectError)

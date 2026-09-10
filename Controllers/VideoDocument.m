@@ -123,6 +123,19 @@ static NSString *recoveryExtension = @".veproject.recovery";
   return ok;
 }
 
+- (NSArray<NSString *> *)writableTypesForSaveOperation:(NSSaveOperationType)operation
+{
+  return @[ VEProjectFileType ];
+}
+
+- (NSString *)fileNameExtensionForType:(NSString *)typeName
+                          saveOperation:(NSSaveOperationType)saveOperation
+{
+  if ([typeName isEqualToString: VEProjectFileType])
+    return @"veproject";
+  return [super fileNameExtensionForType: typeName saveOperation: saveOperation];
+}
+
 #pragma mark - Dirty state
 
 - (void)setDirty:(BOOL)dirty

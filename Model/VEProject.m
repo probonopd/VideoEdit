@@ -8,6 +8,7 @@
 
 NSInteger const kVEProjectVersion = 1;
 NSString * const kVEProjectVersionKey = @"project-version";
+NSString * const VEProjectFileType = @"com.videoedit.veproject";
 NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
 
 @implementation VEProject
