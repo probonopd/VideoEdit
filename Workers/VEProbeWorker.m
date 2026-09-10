@@ -135,10 +135,13 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
       @synchronized ([VEProbeWorker class])
         {
           if (!imageCodecs)
+            /* Process-lifetime static: allocate owned so later import
+             * threads (which each get their own autorelease pool) do not
+             * hit a freed set. */
             imageCodecs =
-              [NSSet setWithArray: @[ @"png", @"mjpeg", @"jpeg",
-                                      @"bmp", @"gif", @"tiff",
-                                      @"webp" ]];
+              [[NSSet alloc] initWithArray: @[ @"png", @"mjpeg", @"jpeg",
+                                               @"bmp", @"gif", @"tiff",
+                                               @"webp" ]];
         }
     }
 
