@@ -399,8 +399,6 @@ static NSString * const kFormatMKVI = @"mkv";
 
   if (_engine != nil)
     {
-      if ([_engine respondsToSelector: @selector(setUseProxies:)])
-        [(id)_engine setUseProxies: NO];
       NSError *error = nil;
       [_engine synchronizeWithProject: _project error: &error];
     }

@@ -146,7 +146,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (self != nil)
     {
       _layout = [[VETimelineLayout alloc] init];
-      _selectedClipIDs = @[];
+      _selectedClipIDs = [[NSArray alloc] init];
       _snappingEnabled = YES;
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
@@ -200,7 +200,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _project = [project retain];
   _layout.timeline = project.timeline;
   [_thumbnailCache removeAllObjects];
-  [self reloadData];
+  [self setNeedsDisplay: YES];
 }
 
 - (void)setSelectedClipIDs:(NSArray<NSString *> *)selectedClipIDs
@@ -246,12 +246,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [kept addObject: clipID];
   self.selectedClipIDs = kept;
 
-  NSSize content = [_layout contentSizeForDuration: [tl totalDuration]];
-  NSRect frame = self.frame;
-  frame.size.width = content.width;
-  frame.size.height = [_layout trackAreaHeight];
-  [self setFrame: frame];
-  [self setPlayheadTime: _playheadTime];
   [self setNeedsDisplay: YES];
 }
 

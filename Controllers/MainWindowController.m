@@ -237,6 +237,12 @@
   [content addSubview: timeline];
 
   [_mainSplitView addSubview: _contentSplitView];
+
+  if (_timelineController != nil)
+    {
+      [_timelineController setTimelineView: timeline];
+      timeline.project = _veDocument.project;
+    }
 }
 
 #pragma mark - VEMediaBrowserViewDelegate

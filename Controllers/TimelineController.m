@@ -44,8 +44,8 @@
 
 - (void)dealloc
 {
+  _timelineView.delegate = nil;
   [_waveformStore release];
-  [_timelineView release];
   [super dealloc];
 }
 
@@ -53,10 +53,8 @@
 {
   if (_timelineView == view)
     return;
-  [_timelineView release];
-  _timelineView = [view retain];
+  _timelineView = view;
   _timelineView.delegate = self;
-  _timelineView.project = _document.project;
   _timelineView.waveformStore = _waveformStore;
 }
 
@@ -67,12 +65,12 @@
 
 - (void)setPlayheadTime:(double)seconds
 {
-  _timelineView.playheadTime = seconds;
+  [self timelineView].playheadTime = seconds;
 }
 
 - (double)playheadTime
 {
-  return _timelineView.playheadTime;
+  return [self timelineView].playheadTime;
 }
 
 - (void)syncEngineWithTimeline
@@ -109,7 +107,7 @@
   (void)view;
   if (_document.inspectorController == nil)
     return;
-  NSArray<VEClip *> *clips = [_timelineView selectedClips];
+  NSArray<VEClip *> *clips = [[self timelineView] selectedClips];
   if ([clips count] == 1)
     [_document.inspectorController showForClip: clips.firstObject];
   else if ([clips count] > 1)
@@ -122,7 +120,7 @@
 {
   (void)view;
   if (_document.viewerController != nil)
-    [_document.viewerController showTimelineAtTime: _timelineView.playheadTime];
+    [_document.viewerController showTimelineAtTime: [self timelineView].playheadTime];
 }
 
 - (void)timelineViewDidRequestTogglePlayback:(id)view
@@ -151,14 +149,32 @@
   [self syncEngineWithTimeline];
 }
 
+- (void)timelineViewDidRequestUndo:(id)view
+{
+  (void)view;
+  [self handleUndo: nil];
+}
+
+- (void)timelineViewDidRequestRedo:(id)view
+{
+  (void)view;
+  [self handleRedo: nil];
+}
+
+- (void)timelineViewDidRequestZoomToFit:(id)view
+{
+  (void)view;
+  [[self timelineView] zoomToFitAll];
+}
+
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view
 {
   (void)view;
-  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
   if ([selected count] != 1)
     return;
   VEClip *clip = selected.firstObject;
-  double splitTime = _timelineView.playheadTime;
+  double splitTime = [self timelineView].playheadTime;
 
   if (splitTime <= clip.timelineStart || splitTime >= clip.timelineEnd)
     return;
@@ -170,14 +186,14 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)timelineViewDidRequestDeleteSelected:(id)view
 {
   (void)view;
-  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  NSArray<NSString *> *selectedIDs = [self timelineView].selectedClipIDs;
   if ([selectedIDs count] == 0)
     return;
 
@@ -187,15 +203,15 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView deselectAll];
-  [_timelineView reloadData];
+  [[self timelineView] deselectAll];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view
 {
   (void)view;
-  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  NSArray<NSString *> *selectedIDs = [self timelineView].selectedClipIDs;
   if ([selectedIDs count] != 1)
     return;
 
@@ -222,15 +238,15 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView deselectAll];
-  [_timelineView reloadData];
+  [[self timelineView] deselectAll];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)timelineViewDidRequestDuplicateSelected:(id)view
 {
   (void)view;
-  NSArray<NSString *> *selectedIDs = _timelineView.selectedClipIDs;
+  NSArray<NSString *> *selectedIDs = [self timelineView].selectedClipIDs;
   if ([selectedIDs count] == 0)
     return;
 
@@ -240,14 +256,14 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)timelineViewDidRequestCopySelected:(id)view
 {
   (void)view;
-  NSArray<VEClip *> *clips = [_timelineView selectedClips];
+  NSArray<VEClip *> *clips = [[self timelineView] selectedClips];
   if ([clips count] == 0)
     return;
   [VETimelinePasteboard copyClips: clips];
@@ -263,18 +279,18 @@
   VEAddClipsCommand *cmd =
     [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
                                          clips: clips
-                                   insertAtTime: _timelineView.playheadTime];
+                                   insertAtTime: [self timelineView].playheadTime];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)timelineViewDidRequestSelectAll:(id)view
 {
   (void)view;
-  [_timelineView selectAllClips];
+  [[self timelineView] selectAllClips];
 }
 
 - (void)timelineView:(id)view
@@ -291,7 +307,7 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -309,7 +325,7 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -342,7 +358,7 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -369,14 +385,14 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
 {
   (void)clip;
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -387,7 +403,7 @@
   if (transition == nil)
     return;
 
-  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
   if ([selected count] == 0)
     return;
 
@@ -397,7 +413,7 @@
   if ([selected count] == 1)
     {
       VEClip *clip = selected.firstObject;
-      double playhead = _timelineView.playheadTime;
+      double playhead = [self timelineView].playheadTime;
       double start = clip.timelineStart;
       double end = clip.timelineEnd;
       double halfDuration = (end - start) / 2.0;
@@ -428,7 +444,7 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -438,7 +454,7 @@
 
 - (void)trimSelectedClipsBy:(double)seconds
 {
-  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
   if ([selected count] < 2)
     return;
 
@@ -453,13 +469,13 @@
         }
     }
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
 - (void)matchDurationsForSelectedClips
 {
-  NSArray<VEClip *> *selected = [_timelineView selectedClips];
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
   if ([selected count] < 2)
     return;
 
@@ -473,7 +489,7 @@
         clip.sourceOut = newOut;
     }
 
-  [_timelineView reloadData];
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
@@ -535,8 +551,8 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  if (_timelineView != nil)
-    [_timelineView reloadData];
+  if ([self timelineView] != nil)
+    [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
