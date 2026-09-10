@@ -603,6 +603,11 @@ static const CGFloat kRangeButtonWidth = 64.0;
   _position = newPos;
   [self renderAtPosition: _position];
   [self updateTransportRange];
+
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(viewerDidChangePosition:)])
+    [_delegate viewerDidChangePosition: _position];
 }
 
 - (void)setPosition:(double)position

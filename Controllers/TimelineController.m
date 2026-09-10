@@ -123,14 +123,20 @@
     [_document.viewerController showTimelineAtTime: [self timelineView].playheadTime];
 }
 
-- (void)timelineViewDidRequestTogglePlayback:(id)view
+- (void)toggleTimelinePlayback:(id)sender
 {
-  (void)view;
+  (void)sender;
   if (_document.viewerController != nil)
     {
       [self syncEngineWithTimeline];
       [_document.viewerController togglePlayPause: nil];
     }
+}
+
+- (void)timelineViewDidRequestTogglePlayback:(id)view
+{
+  (void)view;
+  [self toggleTimelinePlayback: nil];
 }
 
 - (void)timelineViewDidZoom:(id)view
@@ -517,6 +523,11 @@
         [matches addObject: clip];
     }
   return matches;
+}
+
+- (void)viewerDidChangePosition:(double)seconds
+{
+  [self setPlayheadTime: seconds];
 }
 
 - (void)viewerDidRequestAddToTimeline:(id)viewer

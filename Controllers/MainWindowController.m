@@ -46,6 +46,7 @@
 @property (nonatomic, retain) NSPopover *searchPopover;
 @property (nonatomic, retain) NSSearchField *searchField;
 @property (nonatomic, retain) NSSlider *zoomSlider;
+@property (nonatomic, retain) NSToolbarItem *playToolbarItem;
 @property (nonatomic, assign) double currentGridInterval;
 
 - (void)importMedia:(id)sender;
@@ -157,7 +158,7 @@
   [_mainWindow setToolbar: _toolbar];
 
   NSArray *itemIdentifiers = @[
-    @"Import", @"Title", @"Transition",
+    @"Import", @"Play", @"Title", @"Transition",
     @"Separator",
     @"MuteAll", @"SoloAll",
     @"Separator",
@@ -193,7 +194,10 @@
   NSRect contentBounds = [content bounds];
 
   CGFloat toolbarHeight = 36;
-  CGFloat timelineHeight = 200;
+  /* Tracks plus the ruler handle strip below them; the tracks alone would
+   * cover every pixel of a 200pt-tall view and hide the playhead grab. */
+  CGFloat timelineHeight = [_timelineLayout trackAreaHeight]
+                           + [_timelineLayout rulerHeight];
   CGFloat mainAreaHeight = contentBounds.size.height - toolbarHeight - timelineHeight;
 
   CGFloat browserWidth = 250;
@@ -386,6 +390,17 @@
 }
 
 #pragma mark - Toolbar Actions
+
+- (void)toggleTimelinePlayback:(id)sender
+{
+  (void)sender;
+  if (_timelineController != nil)
+    [_timelineController toggleTimelinePlayback: nil];
+  [_timelineView setNeedsDisplay: YES];
+  if (self.playToolbarItem != nil)
+    self.playToolbarItem.label = [_viewerController isPlaying]
+                                  ? @"Pause" : @"Play";
+}
 
 - (void)importMedia:(id)sender
 {
@@ -633,7 +648,7 @@
 {
   (void)toolbar;
   return @[
-    @"Import", @"Title", @"Transition", @"AddTrack",
+    @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
     NSToolbarSeparatorItemIdentifier,
     @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
@@ -645,7 +660,7 @@
 {
   (void)toolbar;
   return @[
-    @"Import", @"Title", @"Transition", @"AddTrack",
+    @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
     @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
@@ -668,6 +683,13 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(importMedia:);
       item.paletteLabel = @"Import Media";
       item.toolTip = @"Import media files into the library";
+    }
+  else if ([itemIdentifier isEqualToString: @"Play"])
+    {
+      item.action = @selector(toggleTimelinePlayback:);
+      item.paletteLabel = @"Play / Pause";
+      item.toolTip = @"Play or pause the timeline";
+      self.playToolbarItem = item;
     }
   else if ([itemIdentifier isEqualToString: @"Title"])
     {

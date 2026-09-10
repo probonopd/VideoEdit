@@ -1702,6 +1702,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self drawDragOverlays];
   if (_dropActive)
     [self drawDropIndicator];
+  [self drawRulerArea];
   [self drawPlayhead];
   if (_dragMode == VEDragModeRubberBand)
     [self drawRubberBand];
@@ -2107,12 +2108,75 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSRectFill(NSMakeRect(x, y, 1.5, h));
 }
 
+- (void)drawRulerArea
+{
+  CGFloat topY = [_layout trackAreaHeight];
+  CGFloat rulerY = topY;
+  CGFloat rulerH = [_layout rulerHeight];
+  NSRect rulerRect = NSMakeRect(0, rulerY, self.bounds.size.width, rulerH);
+
+  /* Boundary between the tracks and the ruler: light backdrops both, a
+   * thin line separates them. */
+  [[NSColor colorWithCalibratedWhite: 0.93 alpha: 1.0] setFill];
+  NSRectFill(rulerRect);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.15] setStroke];
+  NSBezierPath *sep = [NSBezierPath bezierPath];
+  [sep moveToPoint: NSMakePoint(0, rulerY)];
+  [sep lineToPoint: NSMakePoint(self.bounds.size.width, rulerY)];
+  [sep setLineWidth: 1.0];
+  [sep stroke];
+
+  double step = [_layout rulerTickInterval];
+  double visibleStart = [_layout timeForX: 0];
+  double visibleEnd = [_layout timeForX: self.bounds.size.width];
+  double tick0 = floor(visibleStart / step) * step;
+
+  NSDictionary *labelAttrs = @{
+    NSFontAttributeName: [NSFont systemFontOfSize: 9],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.25 alpha: 1.0]
+  };
+
+  for (double t = tick0; t <= visibleEnd + step; t += step)
+    {
+      CGFloat x = [_layout xForTime: t];
+      if (x < -50.0 || x > self.bounds.size.width + 50.0)
+        continue;
+
+      [[NSColor colorWithCalibratedWhite: 0.55 alpha: 1.0] setFill];
+      NSRectFill(NSMakeRect(x, rulerY + 14, 1, rulerH - 14));
+
+      NSInteger total = (NSInteger) (t + 0.0005);
+      NSString *label;
+      if (total >= 3600)
+        label = [NSString stringWithFormat: @"%ld:%02ld:%02ld",
+                          (long) total / 3600, (long) (total / 60) % 60,
+                          (long) total % 60];
+      else
+        label = [NSString stringWithFormat: @"%ld:%02ld",
+                          (long) total / 60, (long) total % 60];
+      [label drawAtPoint: NSMakePoint(x + 3, rulerY + 16)
+          withAttributes: labelAttrs];
+    }
+}
+
 - (void)drawPlayhead
 {
   CGFloat x = [_layout xForTime: _playheadTime];
   [[NSColor colorWithCalibratedRed: 0.85 green: 0.15 blue: 0.1 alpha: 1.0]
     setFill];
   NSRectFill(NSMakeRect(x, 0, 1.5, [_layout trackAreaHeight]));
+
+  /* Handle in the ruler strip below the tracks: a rounded tab the user can
+   * grab to scrub. */
+  CGFloat topY = [_layout trackAreaHeight];
+  CGFloat handleH = [_layout rulerHeight] - 8;
+  CGFloat handleW = 7;
+  NSRect handle = NSMakeRect(x - handleW * 0.5, topY + 4, handleW, handleH);
+  NSBezierPath *tab = [NSBezierPath bezierPathWithRoundedRect: handle
+                                                       xRadius: 2
+                                                       yRadius: 2];
+  [tab fill];
 }
 
 - (void)drawRubberBand

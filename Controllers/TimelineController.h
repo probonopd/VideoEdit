@@ -29,6 +29,7 @@
 - (void)setPlayheadTime:(double)seconds;
 - (double)playheadTime;
 - (void)syncEngineWithTimeline;
+- (void)toggleTimelinePlayback:(id)sender;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
 - (void)timelineViewDidRequestCopySelected:(id)view;

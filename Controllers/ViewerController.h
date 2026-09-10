@@ -21,6 +21,9 @@
 /* User clicked the Add to Timeline button; viewer provides the current
  * source asset and in/out range. */
 - (void)viewerDidRequestAddToTimeline:(id)viewer;
+/* Playback advanced to a new timeline position (called ~10x/s while
+ * playing); lets the owner move the timeline playhead in sync. */
+- (void)viewerDidChangePosition:(double)seconds;
 @end
 
 /* Owns the preview pane: frame display, transport controls, seeking,
@@ -68,6 +71,9 @@
 
 /* Toggles between playing and paused states. */
 - (void)togglePlayPause:(id)sender;
+
+/* YES while playback is running. */
+- (BOOL)isPlaying;
 
 /* Current playback/timeline position in seconds. */
 - (double)position;
