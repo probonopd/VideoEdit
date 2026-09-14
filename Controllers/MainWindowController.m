@@ -199,14 +199,21 @@
    * cover every pixel of a 200pt-tall view and hide the playhead grab. */
   CGFloat timelineHeight = [_timelineLayout trackAreaHeight]
                            + [_timelineLayout rulerHeight];
-  CGFloat mainAreaHeight = contentBounds.size.height - toolbarHeight - timelineHeight;
+  NSSize timelineFrameSize =
+    [NSScrollView frameSizeForContentSize: NSMakeSize(contentBounds.size.width,
+                                                      timelineHeight)
+                     hasHorizontalScroller: YES
+                       hasVerticalScroller: NO
+                                borderType: NSNoBorder];
+  CGFloat timelineStripHeight = timelineFrameSize.height;
+  CGFloat mainAreaHeight = contentBounds.size.height - toolbarHeight - timelineStripHeight;
 
   CGFloat browserWidth = 250;
   CGFloat inspectorWidth = 260;
   CGFloat viewerWidth = contentBounds.size.width - browserWidth - inspectorWidth;
 
   _mainSplitView = [[NSSplitView alloc] initWithFrame:
-    NSMakeRect(0, timelineHeight, contentBounds.size.width, mainAreaHeight)];
+    NSMakeRect(0, timelineStripHeight, contentBounds.size.width, mainAreaHeight)];
   [_mainSplitView setVertical: NO];
   [_mainSplitView setAutoresizingMask: NSViewWidthSizable];
 
@@ -234,12 +241,22 @@
   [_contentSplitView addSubview: viewer];
   [_contentSplitView addSubview: _inspectorPanel];
 
-  VETimelineView *timeline = self.timelineView;
-  [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
-  [timeline setAutoresizingMask: NSViewWidthSizable];
-
   [content addSubview: _mainSplitView];
-  [content addSubview: timeline];
+
+  VETimelineView *timeline = self.timelineView;
+  NSScrollView *timelineScrollView =
+    [[NSScrollView alloc] initWithFrame:
+      NSMakeRect(0, 0, timelineFrameSize.width, timelineFrameSize.height)];
+  [timelineScrollView setHasHorizontalScroller: YES];
+  [timelineScrollView setHasVerticalScroller: NO];
+  [timelineScrollView setAutohidesScrollers: NO];
+  [timelineScrollView setAutoresizingMask: NSViewWidthSizable];
+
+  [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
+  [timeline setAutoresizingMask: NSViewNotSizable];
+  [timelineScrollView setDocumentView: timeline];
+  [content addSubview: timelineScrollView];
+  [timelineScrollView release];
 
   [_mainSplitView addSubview: _contentSplitView];
 
@@ -737,7 +754,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.toolTip = @"Drag to zoom the timeline";
 
       NSSlider *slider = [[NSSlider alloc] initWithFrame: NSMakeRect(0, 0, 120, 22)];
-      slider.minValue = 10.0;
+      slider.minValue = 2.0;
       slider.maxValue = 1000.0;
       slider.doubleValue = _timelineLayout.pixelsPerSecond;
       slider.target = self;

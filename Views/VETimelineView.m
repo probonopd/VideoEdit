@@ -29,7 +29,7 @@ typedef NS_ENUM(NSInteger, VEDragMode)
 };
 
 static const double kDragThresholdPixels = 3.0;
-static const double kMinPixelsPerSecond = 10.0;
+static const double kMinPixelsPerSecond = 2.0;
 static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
 static const CGFloat kTrackHeaderWidth = 60.0;
@@ -179,6 +179,22 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return YES;
 }
 
+/* The clip view resizes us per our autoresizing mask (none); re-sync the
+ * width to the larger of viewport and content so a zoomed-out timeline
+ * still fills the window and a zoomed-in one keeps its scroll range. */
+- (void)resizeWithOldSuperviewSize:(NSSize)oldBoundsSize
+{
+  (void)oldBoundsSize;
+  [super resizeWithOldSuperviewSize: oldBoundsSize];
+  [self resizeToContentWidth];
+}
+
+- (void)viewDidMoveToSuperview
+{
+  [super viewDidMoveToSuperview];
+  [self resizeToContentWidth];
+}
+
 #pragma mark - Data plumbing
 
 - (VETimeline *)timeline
@@ -246,7 +262,40 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [kept addObject: clipID];
   self.selectedClipIDs = kept;
 
+  [self resizeToContentWidth];
   [self setNeedsDisplay: YES];
+}
+
+/* Grows the view to its natural content width (duration * zoom) so the
+ * enclosing scroll view gains a scrollable range. Never shrinks below
+ * the viewport: zoomed-out timelines should still fill the window. */
+- (void)resizeToContentWidth
+{
+  NSScrollView *scrollView = nil;
+  NSView *v = self.superview;
+  while (v != nil && scrollView == nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]])
+        scrollView = (NSScrollView *) v;
+      v = v.superview;
+    }
+  if (scrollView == nil)
+    {
+      /* Bare view (tests, or before window assembly): keep whatever the
+       * caller set and let drawing clip naturally. */
+      return;
+    }
+
+  NSSize contentSize = [_layout contentSizeForDuration: self.displayedDuration];
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
+  CGFloat newWidth = MAX(contentSize.width, viewportWidth);
+  if (fabs(newWidth - self.frame.size.width) < 0.5)
+    return;
+
+  NSRect frame = self.frame;
+  frame.size.width = newWidth;
+  self.frame = frame;
+  [scrollView reflectScrolledClipView: scrollView.contentView];
 }
 
 #pragma mark - Zoom
