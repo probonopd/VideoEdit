@@ -22,13 +22,17 @@ typedef void (^VEExportCompletionBlock)(NSURL *outputURL, NSError *error);
 extern NSString * const VEExportWidthKey;         /* NSNumber, pixels */
 extern NSString * const VEExportHeightKey;        /* NSNumber, pixels */
 extern NSString * const VEExportFPSKey;           /* NSNumber */
-extern NSString * const VEExportVideoCodecKey;    /* default "libx264" */
+extern NSString * const VEExportVideoCodecKey;    /* encoder name, used as-is */
 extern NSString * const VEExportAudioCodecKey;    /* default "aac" */
-extern NSString * const VEExportVideoBitrateKey;  /* e.g. @"8M" */
-extern NSString * const VEExportAudioBitrateKey;  /* e.g. @"192k" */
+extern NSString * const VEExportVideoBitrateKey;  /* NSNumber, kbit/s */
+extern NSString * const VEExportAudioBitrateKey;  /* NSNumber, kbit/s */
 extern NSString * const VEExportFormatKey;        /* container, "mp4" */
-extern NSString * const VEExportGpuTypeKey;       /* NSNumber, VEExportGpuType */
-extern NSString * const VEExportCodecKey;         /* NSNumber, VEExportCodec */
+/* NSNumber, VEExportGpuType; default None. Auto uses the first hardware
+ * encoder of the codec whose probe encode succeeds, else software; an
+ * explicit type whose encoder fails the probe fails the export with
+ * VEMediaEngineErrorServiceUnavailable. */
+extern NSString * const VEExportGpuTypeKey;
+extern NSString * const VEExportCodecKey;         /* NSNumber, VEExportCodec; default H.264 */
 extern NSString * const VEExportGOPKey;           /* NSNumber, keyframe interval in frames */
 extern NSString * const VEExportWatermarkEnabledKey;   /* NSNumber BOOL */
 extern NSString * const VEExportWatermarkTextKey;     /* NSString */
@@ -52,8 +56,9 @@ typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
  * `melt` CLI. The XML travels through a temp file so the graph is frozen
  * at start time and later edits cannot corrupt a running export.
  *
- * Concurrency model: one worker thread runs the process supervisor, one
- * reader thread drains both output pipes via select(); progress and
+ * Concurrency model: one worker thread probes encoders, then launches and
+ * supervises melt, one reader thread drains both output pipes via
+ * select(); progress and
  * completion blocks hop to the main thread with performSelectorOnMain-
  * Thread. Deliberately no dispatch queues anywhere so cancellation stays
  * synchronous and debuggable. */

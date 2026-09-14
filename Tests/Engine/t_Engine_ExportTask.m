@@ -100,6 +100,113 @@ static NSString *ffprobeDurationSeconds(NSString *path)
                      [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
+/* Runs one export to completion. Returns the reported error (nil on
+ * success) owned by the current autorelease pool; *completed tells a
+ * timeout apart from success. */
+static NSError *runExport(NSString *xml, NSString *outPath,
+                          NSDictionary *settings, BOOL *completed)
+{
+  __block NSError *doneError = nil;
+  __block BOOL done = NO;
+
+  [[NSFileManager defaultManager] removeItemAtPath: outPath error: nil];
+  VEExportTask *task =
+    [[VEExportTask alloc] initWithXMLString: xml
+                                  outputURL: [NSURL fileURLWithPath: outPath]
+                                   settings: settings];
+  task.completionHandler =
+    ^(NSURL *outputURL, NSError *completionErr) {
+      [doneError release];
+      doneError = [completionErr retain];
+      done = YES;
+    };
+  [task start];
+  pumpUntil(^{ return done; }, 55.0);
+  [task release];
+
+  *completed = done;
+  return [doneError autorelease];
+}
+
+/* Puts a fake melt and nvidia-smi first in PATH so encoder selection is
+ * deterministic whatever GPU the host has. The fake melt logs each call
+ * and rewrites or rejects hardware encoder arguments per caseBody (a
+ * shell case body matched against each argument) before running the
+ * real melt. Returns the previous PATH for restoring. */
+static NSString *installFakeTools(NSString *dir, NSString *realMelt,
+                                  NSString *logPath, NSString *caseBody)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *bin = [dir stringByAppendingPathComponent: @"fakebin"];
+  [fm removeItemAtPath: bin error: nil];
+  [fm createDirectoryAtPath: bin
+      withIntermediateDirectories: YES
+                       attributes: nil
+                            error: nil];
+  [fm removeItemAtPath: logPath error: nil];
+
+  NSString *melt =
+    [NSString stringWithFormat:
+          @"#!/bin/sh\n"
+          @"printf '%%s LIBVA_DRIVER_NAME=%%s\\n' \"$*\" "
+          @"\"$LIBVA_DRIVER_NAME\" >> '%@'\n"
+          @"for a; do\n"
+          @"  shift\n"
+          @"  case \"$a\" in %@ esac\n"
+          @"  set -- \"$@\" \"$a\"\n"
+          @"done\n"
+          @"exec '%@' \"$@\"\n", logPath, caseBody, realMelt];
+  NSDictionary *exec = @{ NSFilePosixPermissions: @0755 };
+  [fm createFileAtPath: [bin stringByAppendingPathComponent: @"melt"]
+              contents: [melt dataUsingEncoding: NSUTF8StringEncoding]
+            attributes: exec];
+  [fm createFileAtPath: [bin stringByAppendingPathComponent: @"nvidia-smi"]
+              contents: [@"#!/bin/sh\nexit 0\n"
+                            dataUsingEncoding: NSUTF8StringEncoding]
+            attributes: exec];
+
+  NSString *oldPath = @(getenv("PATH") ?: "");
+  setenv("PATH",
+         [NSString stringWithFormat: @"%@:%@", bin, oldPath].UTF8String, 1);
+  return oldPath;
+}
+
+static NSArray<NSString *> *loggedMeltCalls(NSString *logPath)
+{
+  NSString *log = [NSString stringWithContentsOfFile: logPath
+                                            encoding: NSUTF8StringEncoding
+                                               error: nil];
+  NSMutableArray *calls = [NSMutableArray array];
+  for (NSString *line in [log componentsSeparatedByString: @"\n"])
+    if (line.length)
+      [calls addObject: line];
+  return calls;
+}
+
+/* The export proper renders the graph file; encoder probes do not. */
+static NSString *loggedExportCall(NSArray<NSString *> *calls)
+{
+  for (NSString *call in [calls reverseObjectEnumerator])
+    if ([call rangeOfString: @"graph.xml"].location != NSNotFound)
+      return call;
+  return nil;
+}
+
+static BOOL loggedProbeUsed(NSArray<NSString *> *calls, NSString *encoder)
+{
+  NSString *arg = [@"vcodec=" stringByAppendingString: encoder];
+  for (NSString *call in calls)
+    if ([call rangeOfString: @"graph.xml"].location == NSNotFound
+        && [call rangeOfString: arg].location != NSNotFound)
+      return YES;
+  return NO;
+}
+
+static BOOL contains(NSString *haystack, NSString *needle)
+{
+  return haystack && [haystack rangeOfString: needle].location != NSNotFound;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -132,8 +239,8 @@ int main(void)
                           @{ VEExportWidthKey: @640,
                              VEExportHeightKey: @360,
                              VEExportFPSKey: @25,
-                             VEExportVideoBitrateKey: @"2M",
-                             VEExportAudioBitrateKey: @"192k" }];
+                             VEExportVideoBitrateKey: @2000,
+                             VEExportAudioBitrateKey: @192 }];
     task.progressHandler =
       ^(double progress, double elapsed) {
         if (progress > lastProgress)
@@ -141,9 +248,12 @@ int main(void)
         if (elapsed > lastElapsed)
           lastElapsed = elapsed;
       };
+    /* The task drops its reference to the error as soon as the handler
+     * returns, so the test must own what it inspects afterwards. */
     task.completionHandler =
       ^(NSURL *outputURL, NSError *completionErr) {
-        doneError = completionErr;
+        [doneError release];
+        doneError = [completionErr retain];
         done = YES;
       };
     [task start];
@@ -153,6 +263,7 @@ int main(void)
     PASS(doneError == nil,
          "%s (%s)", "export completes without error",
          doneError ? doneError.localizedDescription.UTF8String : "-");
+    [doneError release];
 
     NSDictionary *attrs =
       [[NSFileManager defaultManager]
@@ -203,7 +314,8 @@ int main(void)
     task.completionHandler =
       ^(NSURL *outputURL, NSError *completionErr) {
         completions++;
-        doneError = completionErr;
+        [doneError release];
+        doneError = [completionErr retain];
         done = YES;
       };
     [task start];
@@ -219,6 +331,94 @@ int main(void)
          && doneError.code == VEMediaEngineErrorCancelled,
          "%s (code %ld)", "cancel error code is VEMediaEngineErrorCancelled",
          doneError ? (long) doneError.code : -1L);
+  }
+
+  /* --- hardware encoder selection --- */
+  {
+    VEMLTEngine *engine = [VEMLTEngine new];
+    NSError *error = nil;
+    PASS([engine synchronizeWithProject: makeProject(0) error: &error]
+         == YES,
+         "%s", "2s project synchronizes");
+    NSString *xml = engine.mltXMLString;
+    NSString *realMelt = [VEExportTask pathOfExecutable: @"melt"];
+    NSString *logPath = [outDir stringByAppendingPathComponent: @"melt.log"];
+    NSString *outPath = [outDir stringByAppendingPathComponent:
+                                    @"export-gpu.mp4"];
+    BOOL libvaPreset = getenv("LIBVA_DRIVER_NAME") != NULL;
+    BOOL completed = NO;
+
+    /* Auto with no usable hardware encoder: both hardware probes fail,
+     * the export itself runs on the software encoder. */
+    NSString *oldPath =
+      installFakeTools(outDir, realMelt, logPath,
+                       @"vcodec=*_nvenc|vcodec=*_vaapi) exit 1 ;;");
+    NSDictionary *autoH264 =
+      @{ VEExportWidthKey: @640, VEExportHeightKey: @360,
+         VEExportFPSKey: @25, VEExportCodecKey: @(VEExportCodecH264),
+         VEExportGpuTypeKey: @(VEExportGpuTypeAuto),
+         VEExportVideoBitrateKey: @2000, VEExportAudioBitrateKey: @192 };
+    NSError *autoError = runExport(xml, outPath, autoH264, &completed);
+    NSArray *calls = loggedMeltCalls(logPath);
+    NSString *exportCall = loggedExportCall(calls);
+    PASS(completed && autoError == nil,
+         "%s (%s)", "auto export without usable hardware succeeds",
+         autoError ? autoError.localizedDescription.UTF8String : "-");
+    PASS(loggedProbeUsed(calls, @"h264_nvenc"),
+         "%s", "auto probes the hardware encoder before using it");
+    PASS(contains(exportCall, @"vcodec=libx264"),
+         "%s (%s)", "auto falls back to libx264 when no probe succeeds",
+         exportCall ? exportCall.UTF8String : "-");
+    PASS(!contains(exportCall, @"preset=p4")
+         && !contains(exportCall, @"low_power"),
+         "%s", "software export carries no hardware encoder options");
+    if (!libvaPreset)
+      PASS(!contains(exportCall, @"LIBVA_DRIVER_NAME=i"),
+           "%s", "melt runs without a forced VA-API driver");
+    setenv("PATH", oldPath.UTF8String, 1);
+
+    /* Auto with a working NVENC: the export uses the hardware variant of
+     * the requested codec. */
+    oldPath =
+      installFakeTools(outDir, realMelt, logPath,
+                       @"vcodec=*_nvenc) a=vcodec=libx264 ;; "
+                       @"preset=p4) continue ;; "
+                       @"vcodec=*_vaapi) exit 1 ;;");
+    NSMutableDictionary *autoH265 = [[autoH264 mutableCopy] autorelease];
+    autoH265[VEExportCodecKey] = @(VEExportCodecH265);
+    NSError *hwError = runExport(xml, outPath, autoH265, &completed);
+    exportCall = loggedExportCall(loggedMeltCalls(logPath));
+    PASS(completed && hwError == nil,
+         "%s (%s)", "auto export with a working hardware encoder succeeds",
+         hwError ? hwError.localizedDescription.UTF8String : "-");
+    PASS(contains(exportCall, @"vcodec=hevc_nvenc"),
+         "%s (%s)", "auto picks the hardware encoder of the chosen codec",
+         exportCall ? exportCall.UTF8String : "-");
+    setenv("PATH", oldPath.UTF8String, 1);
+
+    /* An explicitly chosen hardware encoder that cannot encode these
+     * settings is reported instead of crashing melt mid-export. */
+    oldPath =
+      installFakeTools(outDir, realMelt, logPath,
+                       @"vcodec=*_nvenc|vcodec=*_vaapi) exit 1 ;;");
+    NSMutableDictionary *vaapi = [[autoH264 mutableCopy] autorelease];
+    vaapi[VEExportGpuTypeKey] = @(VEExportGpuTypeVAAPI);
+    NSError *vaapiError = runExport(xml, outPath, vaapi, &completed);
+    calls = loggedMeltCalls(logPath);
+    PASS(completed && vaapiError != nil
+         && vaapiError.code == VEMediaEngineErrorServiceUnavailable,
+         "%s (code %ld)",
+         "unusable explicit VAAPI reports VEMediaEngineErrorServiceUnavailable",
+         vaapiError ? (long) vaapiError.code : -1L);
+    PASS(contains(vaapiError.localizedDescription, @"h264_vaapi"),
+         "%s (%s)", "the error names the rejected encoder",
+         vaapiError ? vaapiError.localizedDescription.UTF8String : "-");
+    PASS(loggedExportCall(calls) == nil
+         && ![[NSFileManager defaultManager] fileExistsAtPath: outPath],
+         "%s", "no export runs after the explicit encoder is rejected");
+    setenv("PATH", oldPath.UTF8String, 1);
+
+    [engine release];
   }
 
   VETestCleanupFixtures();

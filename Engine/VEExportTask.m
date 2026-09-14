@@ -31,12 +31,48 @@ NSString * const VEExportWatermarkOpacityKey = @"watermarkOpacity";
 NSString * const VEExportAudioOnlyKey = @"audioOnly";
 NSString * const VEExportIncludeChaptersKey = @"includeChapters";
 
-typedef NS_ENUM(NSInteger, VEAutodetectedGpuType)
+/* FFmpeg name of the codec's encoder for a GPU API; nil where that API
+ * has none. */
+static NSString *VEHardwareEncoderName(VEExportCodec codec,
+                                       VEExportGpuType gpuType)
 {
-  VEAutodetectedGpuTypeNone = 0,
-  VEAutodetectedGpuTypeVAAPI,
-  VEAutodetectedGpuTypeNVENC
-};
+  NSString *api = nil;
+  switch (gpuType)
+    {
+      case VEExportGpuTypeVAAPI: api = @"vaapi"; break;
+      case VEExportGpuTypeNVENC: api = @"nvenc"; break;
+      case VEExportGpuTypeAMF: api = @"amf"; break;
+      default: return nil;
+    }
+  NSString *family = nil;
+  switch (codec)
+    {
+      case VEExportCodecH264: family = @"h264"; break;
+      case VEExportCodecH265: family = @"hevc"; break;
+      case VEExportCodecVP9:
+        /* FFmpeg only has a VA-API VP9 encoder. */
+        if (gpuType != VEExportGpuTypeVAAPI)
+          return nil;
+        family = @"vp9";
+        break;
+      case VEExportCodecAV1: family = @"av1"; break;
+    }
+  if (!family)
+    return nil;
+  return [NSString stringWithFormat: @"%@_%@", family, api];
+}
+
+static NSString *VESoftwareEncoderName(VEExportCodec codec)
+{
+  switch (codec)
+    {
+      case VEExportCodecH265: return @"libx265";
+      case VEExportCodecVP9: return @"libvpx-vp9";
+      case VEExportCodecAV1: return @"libaom-av1";
+      case VEExportCodecH264: break;
+    }
+  return @"libx264";
+}
 
 /* melt prints progress as carriage-return-separated status lines on its
  * stderr; "percentage: N" is the only stable field across MLT versions.
@@ -196,31 +232,122 @@ static NSString *VEPercentageInLine(NSString *line)
   return [self pathOfExecutable: @"nvidia-smi"] != nil;
 }
 
-+ (VEAutodetectedGpuType)autodetectedGpuType
+- (VEExportGpuType)requestedGpuType
 {
-  if ([self nvencAvailable])
-    return VEAutodetectedGpuTypeNVENC;
-  if ([self vaapiAvailable])
-    return VEAutodetectedGpuTypeVAAPI;
-  return VEAutodetectedGpuTypeNone;
+  /* Hardware encoding is opt-in: ExportPanel omits the key for "None". */
+  NSNumber *gpuTypeNum = _settings[VEExportGpuTypeKey];
+  return gpuTypeNum ? [gpuTypeNum integerValue] : VEExportGpuTypeNone;
 }
 
-- (VEExportGpuType)effectiveGpuType
+- (VEExportCodec)requestedCodec
 {
-  NSNumber *gpuTypeNum = _settings[VEExportGpuTypeKey];
-  VEExportGpuType gpuType = gpuTypeNum ? [gpuTypeNum integerValue] : VEExportGpuTypeAuto;
+  NSNumber *codecNum = _settings[VEExportCodecKey];
+  return codecNum ? [codecNum integerValue] : VEExportCodecH264;
+}
 
-  if (gpuType == VEExportGpuTypeAuto)
+/* GPU APIs worth probing, in order of preference. */
+- (NSArray<NSNumber *> *)hardwareCandidates
+{
+  VEExportGpuType requested = [self requestedGpuType];
+  if (requested == VEExportGpuTypeNone)
+    return @[];
+  if (requested != VEExportGpuTypeAuto)
+    return @[ @(requested) ];
+  NSMutableArray<NSNumber *> *candidates = [NSMutableArray array];
+  if ([VEExportTask nvencAvailable])
+    [candidates addObject: @(VEExportGpuTypeNVENC)];
+  if ([VEExportTask vaapiAvailable])
+    [candidates addObject: @(VEExportGpuTypeVAAPI)];
+  return candidates;
+}
+
+/* Encodes a few black frames through the export's own consumer arguments
+ * with audio off, so only the video encoder is judged. melt exits 0 with
+ * a file when the encoder opened; otherwise it crashes or fails. */
+- (BOOL)probeMelt:(NSString *)meltPath
+        arguments:(NSArray<NSString *> *)consumerArguments
+        directory:(NSString *)dir
+{
+  NSString *probePath =
+    [dir stringByAppendingPathComponent: @"encoder-probe"];
+  NSMutableArray<NSString *> *arguments =
+    [NSMutableArray arrayWithObjects: @"-silent", @"color:black", @"out=4",
+          @"-consumer",
+          [@"avformat:" stringByAppendingString: probePath], nil];
+  [arguments addObjectsFromArray: consumerArguments];
+  [arguments addObject: @"an=1"];
+
+  NSTask *probe = [[NSTask new] autorelease];
+  probe.launchPath = meltPath;
+  probe.arguments = arguments;
+  probe.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+  probe.standardError = [NSFileHandle fileHandleWithNullDevice];
+  @try
     {
-      VEAutodetectedGpuType detected = [VEExportTask autodetectedGpuType];
-      switch (detected)
-        {
-          case VEAutodetectedGpuTypeNVENC: return VEExportGpuTypeNVENC;
-          case VEAutodetectedGpuTypeVAAPI: return VEExportGpuTypeVAAPI;
-          default: return VEExportGpuTypeNone;
-        }
+      [probe launch];
     }
-  return gpuType;
+  @catch (NSException *exception)
+    {
+      return NO;
+    }
+  [probe waitUntilExit];
+
+  /* A crash reports the signal number as status, so 0 means a clean
+   * exit. */
+  NSFileManager *fm = [NSFileManager defaultManager];
+  BOOL encoded = [probe terminationStatus] == 0
+    && [fm fileExistsAtPath: probePath];
+  [fm removeItemAtPath: probePath error: nil];
+  return encoded;
+}
+
+/* Consumer arguments with the video encoder this export will use. A
+ * hardware encoder is only chosen after a probe encode with the very
+ * same arguments succeeded: a render device says nothing about whether
+ * its driver accepts these settings (CQP-only VA-API drivers reject any
+ * bitrate), and melt crashes mid-export when an encoder fails to open.
+ * Auto then encodes in software; an explicit choice fails the export. */
+- (NSArray<NSString *> *)consumerArgumentsProbingWithMelt:(NSString *)meltPath
+                                                directory:(NSString *)dir
+                                                    error:(NSError **)error
+{
+  NSString *explicitEncoder = _settings[VEExportVideoCodecKey];
+  if (explicitEncoder || [_settings[VEExportAudioOnlyKey] boolValue])
+    return [self consumerArgumentsWithVideoEncoder: explicitEncoder
+                                           gpuType: VEExportGpuTypeNone];
+
+  VEExportCodec codec = [self requestedCodec];
+  NSString *rejected = nil;
+  for (NSNumber *candidate in [self hardwareCandidates])
+    {
+      VEExportGpuType gpuType = [candidate integerValue];
+      NSString *encoder = VEHardwareEncoderName(codec, gpuType);
+      if (!encoder)
+        continue;
+      NSArray<NSString *> *arguments =
+        [self consumerArgumentsWithVideoEncoder: encoder gpuType: gpuType];
+      if ([self probeMelt: meltPath arguments: arguments directory: dir])
+        return arguments;
+      rejected = encoder;
+    }
+
+  VEExportGpuType requested = [self requestedGpuType];
+  if (requested != VEExportGpuTypeNone && requested != VEExportGpuTypeAuto)
+    {
+      NSString *reason = rejected
+        ? [NSString stringWithFormat:
+                        @"The hardware encoder %@ cannot encode with these "
+                        @"settings on this system.", rejected]
+        : @"The selected GPU acceleration has no encoder for this codec.";
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorServiceUnavailable
+                          userInfo: @{ NSLocalizedDescriptionKey: reason }];
+      return nil;
+    }
+  return [self consumerArgumentsWithVideoEncoder: VESoftwareEncoderName(codec)
+                                         gpuType: VEExportGpuTypeNone];
 }
 
 - (NSString *)xmlStringWithWatermark
@@ -381,10 +508,11 @@ static NSString *VEPercentageInLine(NSString *line)
   return [escaped autorelease];
 }
 
-/* Consumer options after "avformat:<path>": geometry from the settings,
- * codec/bitrate/container defaults otherwise. Unknown or empty settings
- * are simply not emitted rather than guessed at. */
-- (NSArray<NSString *> *)consumerArguments
+/* Consumer options after "avformat:<path>" for the given video encoder.
+ * Unknown or empty settings are simply not emitted rather than guessed
+ * at. */
+- (NSArray<NSString *> *)consumerArgumentsWithVideoEncoder:(NSString *)encoder
+                                                   gpuType:(VEExportGpuType)gpuType
 {
   NSMutableArray<NSString *> *args =
     [NSMutableArray arrayWithCapacity: 16];
@@ -408,84 +536,29 @@ static NSString *VEPercentageInLine(NSString *line)
   emit(@"fps", _settings[VEExportFPSKey]);
   emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
 
-  NSNumber *codecNum = _settings[VEExportCodecKey];
-  VEExportGpuType gpuType = [self effectiveGpuType];
-  NSString *vcodec = _settings[VEExportVideoCodecKey];
-  if (vcodec == nil)
-    {
-      if (codecNum != nil)
-        {
-          VEExportCodec codec = [codecNum integerValue];
-          switch (codec)
-            {
-              case VEExportCodecH264:
-                vcodec = @"libx264";
-                break;
-              case VEExportCodecH265:
-                vcodec = @"libx265";
-                break;
-              case VEExportCodecVP9:
-                vcodec = @"libvpx-vp9";
-                break;
-              case VEExportCodecAV1:
-                vcodec = @"libaom-av1";
-                break;
-            }
-        }
-      else
-        {
-          switch (gpuType)
-            {
-              case VEExportGpuTypeVAAPI:
-                vcodec = @"h264_vaapi";
-                break;
-              case VEExportGpuTypeNVENC:
-                vcodec = @"h264_nvenc";
-                break;
-              case VEExportGpuTypeAMF:
-                vcodec = @"h264_amf";
-                break;
-              default:
-                vcodec = @"libx264";
-                break;
-            }
-        }
-    }
-  emit(@"vcodec", vcodec);
-  emit(@"acodec", _settings[VEExportAudioCodecKey] ?: @"aac");
-
-  NSNumber *videoBitrateNum = _settings[VEExportVideoBitrateKey];
-  if (videoBitrateNum != nil)
-    {
-      NSInteger vb = [videoBitrateNum integerValue];
-      emit(@"vb", [NSString stringWithFormat: @"%ldk", (long)vb]);
-    }
-
-  NSNumber *audioBitrateNum = _settings[VEExportAudioBitrateKey];
-  if (audioBitrateNum != nil)
-    {
-      NSInteger ab = [audioBitrateNum integerValue];
-      emit(@"ab", [NSString stringWithFormat: @"%ldk", (long)ab]);
-    }
-
-  NSNumber *gopNum = _settings[VEExportGOPKey];
-  if (gopNum != nil)
-    {
-      emit(@"g", [gopNum stringValue]);
-    }
-
-  if (gpuType == VEExportGpuTypeVAAPI)
-    emit(@"low_power", @"1");
-
-  if (gpuType == VEExportGpuTypeNVENC)
-    emit(@"preset", @"p4");
-
-  NSNumber *audioOnlyNum = _settings[VEExportAudioOnlyKey];
-  if (audioOnlyNum && [audioOnlyNum boolValue])
+  if ([_settings[VEExportAudioOnlyKey] boolValue])
     {
       emit(@"vcodec", @"none");
       emit(@"vn", @"1");
     }
+  else
+    {
+      emit(@"vcodec", encoder);
+      NSNumber *videoBitrateNum = _settings[VEExportVideoBitrateKey];
+      if (videoBitrateNum != nil)
+        emit(@"vb", [NSString stringWithFormat: @"%ldk",
+                              (long) [videoBitrateNum integerValue]]);
+      emit(@"g", _settings[VEExportGOPKey]);
+      /* NVENC's own preset naming; every other encoder rejects "p4". */
+      if (gpuType == VEExportGpuTypeNVENC)
+        emit(@"preset", @"p4");
+    }
+
+  emit(@"acodec", _settings[VEExportAudioCodecKey] ?: @"aac");
+  NSNumber *audioBitrateNum = _settings[VEExportAudioBitrateKey];
+  if (audioBitrateNum != nil)
+    emit(@"ab", [NSString stringWithFormat: @"%ldk",
+                          (long) [audioBitrateNum integerValue]]);
 
   return args;
 }
@@ -494,9 +567,6 @@ static NSString *VEPercentageInLine(NSString *line)
 
 - (void)start
 {
-  NSError *launchError = nil;
-  NSThread *supervisor = nil;
-
   [_stateLock lock];
   if (_started || _finished)
     {
@@ -504,28 +574,31 @@ static NSString *VEPercentageInLine(NSString *line)
       return;
     }
   /* Claim the started flag up front: a failed launch must still produce
-   * exactly one completion, and this makes -cancel a no-op until then. */
+   * exactly one completion, and -cancel must work before melt runs. */
   _started = YES;
   [_stateLock unlock];
 
-  if (![self prepareLaunch: &launchError supervisor: &supervisor])
-    {
-      [self finishWithError: launchError];
-      return;
-    }
-  [supervisor start];
-}
-
-/* Writes the XML temp file, builds and launches the process, spawns the
- * pipe reader thread; hands back the not-yet-started supervisor thread.
- * Returns NO with a ready-made error on any failure. */
-- (BOOL)prepareLaunch:(NSError **)error
-           supervisor:(NSThread **)outSupervisor
-{
   if (!self.completionHandler)
     NSLog(@"[VEExportTask] WARNING: starting an export without a "
           @"completion handler makes its result unobservable");
 
+  /* Encoder probes and the melt launch take noticeable time, so none of
+   * it may block the calling (usually main) thread. */
+  NSThread *supervisor =
+    [[NSThread alloc] initWithTarget: self
+                            selector: @selector(supervisorThreadMain)
+                              object: nil];
+  supervisor.name = @"VEExportTask supervisor";
+  [supervisor start];
+  [supervisor release];
+}
+
+/* Runs on the supervisor thread: writes the XML temp file, picks the
+ * video encoder, launches melt and spawns the pipe reader thread.
+ * Returns NO with a ready-made error on failure, or NO without one when
+ * the export was cancelled before melt started. */
+- (BOOL)launchExport:(NSError **)error
+{
   NSString *meltPath = [VEExportTask pathOfExecutable: @"melt"];
   if (!meltPath)
     {
@@ -577,6 +650,16 @@ static NSString *VEPercentageInLine(NSString *line)
                      @"The render graph could not be written." }];
       return NO;
     }
+  [_stateLock lock];
+  _tempXMLPath = [xmlPath copy];
+  [_stateLock unlock];
+
+  NSArray<NSString *> *consumerArguments =
+    [self consumerArgumentsProbingWithMelt: meltPath
+                                 directory: dir
+                                     error: error];
+  if (!consumerArguments)
+    return NO;
 
   NSTask *task = [NSTask new];
   task.launchPath = meltPath;
@@ -585,23 +668,8 @@ static NSString *VEPercentageInLine(NSString *line)
           @"-consumer",
           [NSString stringWithFormat: @"avformat:%@", _outputURL.path],
           nil];
-  [arguments addObjectsFromArray: [self consumerArguments]];
+  [arguments addObjectsFromArray: consumerArguments];
   task.arguments = arguments;
-
-  VEExportGpuType gpuType = [self effectiveGpuType];
-  NSMutableDictionary *env = [NSMutableDictionary dictionaryWithDictionary: [[NSProcessInfo processInfo] environment]];
-  switch (gpuType)
-    {
-      case VEExportGpuTypeVAAPI:
-        env[@"LIBVA_DRIVER_NAME"] = @"iHD";
-        break;
-      case VEExportGpuTypeNVENC:
-        env[@"NVIDIA_DRIVER_CAPABILITIES"] = @"video";
-        break;
-      default:
-        break;
-    }
-  task.environment = env;
 
   NSPipe *stdoutPipe = [NSPipe pipe];
   NSPipe *stderrPipe = [NSPipe pipe];
@@ -609,8 +677,12 @@ static NSString *VEPercentageInLine(NSString *line)
   task.standardError = stderrPipe;
 
   [_stateLock lock];
-  _task = task;
-  _tempXMLPath = [xmlPath copy];
+  if (_cancelled)
+    {
+      [_stateLock unlock];
+      [task release];
+      return NO;
+    }
   _pipeFDs[0] = stdoutPipe.fileHandleForReading.fileDescriptor;
   _pipeFDs[1] = stderrPipe.fileHandleForReading.fileDescriptor;
   _partialLines[0] = [NSMutableString new];
@@ -625,6 +697,7 @@ static NSString *VEPercentageInLine(NSString *line)
     }
   @catch (NSException *exception)
     {
+      [task release];
       if (error)
         *error =
           [NSError errorWithDomain: VEMediaEngineErrorDomain
@@ -639,24 +712,23 @@ static NSString *VEPercentageInLine(NSString *line)
       return NO;
     }
 
+  [_stateLock lock];
+  _task = task;
+  /* A -cancel that arrived during the launch had no process to stop. */
+  if (_cancelled)
+    [task terminate];
+  [_stateLock unlock];
+
+  /* The reader must already be draining before the supervisor waits: it
+   * decides completion from pipe EOF, which only arrives once both pipes
+   * have been consumed to the end. */
   NSThread *reader =
     [[NSThread alloc] initWithTarget: self
                             selector: @selector(readerThreadMain)
                               object: nil];
   reader.name = @"VEExportTask reader";
-  [reader autorelease];
-
-  NSThread *supervisor =
-    [[NSThread alloc] initWithTarget: self
-                            selector: @selector(supervisorThreadMain)
-                              object: nil];
-  supervisor.name = @"VEExportTask supervisor";
-
-  /* The reader must already be draining before the supervisor can run:
-   * it decides completion from pipe EOF, which only arrives once both
-   * pipes have been consumed to the end. */
   [reader start];
-  *outSupervisor = supervisor;
+  [reader release];
   return YES;
 }
 
@@ -827,13 +899,10 @@ static NSString *VEPercentageInLine(NSString *line)
     self.completionHandler(_outputURL, error);
 }
 
-/* Waits for melt to exit (SIGTERM escalation happens via -cancel's
- * graceful window below), confirms the pipes drained, then reports the
- * outcome exactly once on the main thread. */
-- (void)supervisorThreadMain
+/* Waits for melt to exit and confirms the pipes drained; returns nil on
+ * success. */
+- (NSError *)errorAfterMeltExits
 {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-
   [_task waitUntilExit];
 
   /* Pipe EOF normally precedes process exit by microseconds; the bound
@@ -854,52 +923,60 @@ static NSString *VEPercentageInLine(NSString *line)
   /* GNUstep NSTask reports the plain exit code, not the raw wait status.
    */
   int exitCode = [_task terminationStatus];
-  BOOL wasCancelled = _cancelled;
-  NSString *tempPath = [[_tempXMLPath copy] autorelease];
   NSString *stderrTail =
     [[[_stderrTail copy] autorelease]
       stringByReplacingOccurrencesOfString: @"\r" withString: @"\n"];
   [_stateLock unlock];
 
-  NSError *error = nil;
-  if (wasCancelled)
-    {
-      error =
-        [NSError errorWithDomain: VEMediaEngineErrorDomain
-                            code: VEMediaEngineErrorCancelled
-                        userInfo:
-              @{ NSLocalizedDescriptionKey:
-                   @"The export was cancelled." }];
-    }
-  else if (exitCode != 0)
-    {
-      error =
-        [NSError errorWithDomain: VEMediaEngineErrorDomain
-                            code: VEMediaEngineErrorRenderFailed
-                        userInfo:
-              @{ NSLocalizedDescriptionKey:
-                   [NSString stringWithFormat:
-                                 @"The exporter exited with status %d.",
-                                 exitCode],
-                 NSLocalizedRecoverySuggestionErrorKey:
-                   stderrTail }];
-    }
-  else if (_outputURL.path.length == 0
-           || ![[NSFileManager defaultManager]
-                       fileExistsAtPath: _outputURL.path])
-    {
-      error =
-        [NSError errorWithDomain: VEMediaEngineErrorDomain
-                            code: VEMediaEngineErrorRenderFailed
-                        userInfo:
-              @{ NSLocalizedDescriptionKey:
-                   @"The exporter reported success but produced no "
-                   @"output file." }];
-    }
+  if (exitCode != 0)
+    return
+      [NSError errorWithDomain: VEMediaEngineErrorDomain
+                          code: VEMediaEngineErrorRenderFailed
+                      userInfo:
+            @{ NSLocalizedDescriptionKey:
+                 [NSString stringWithFormat:
+                               @"The exporter exited with status %d.",
+                               exitCode],
+               NSLocalizedRecoverySuggestionErrorKey:
+                 stderrTail }];
+  if (_outputURL.path.length == 0
+      || ![[NSFileManager defaultManager] fileExistsAtPath: _outputURL.path])
+    return
+      [NSError errorWithDomain: VEMediaEngineErrorDomain
+                          code: VEMediaEngineErrorRenderFailed
+                      userInfo:
+            @{ NSLocalizedDescriptionKey:
+                 @"The exporter reported success but produced no "
+                 @"output file." }];
+  return nil;
+}
 
-  NSMutableDictionary *info =
-    [NSMutableDictionary dictionaryWithObjectsAndKeys:
-          tempPath, @"tempXML", nil];
+/* Owns the whole export off the main thread so that every outcome, a
+ * failed launch included, ends in exactly one completion report. */
+- (void)supervisorThreadMain
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  NSError *launchError = nil;
+  NSError *error = [self launchExport: &launchError]
+    ? [self errorAfterMeltExits]
+    : launchError;
+
+  [_stateLock lock];
+  BOOL wasCancelled = _cancelled;
+  NSString *tempPath = [[_tempXMLPath copy] autorelease];
+  [_stateLock unlock];
+
+  if (wasCancelled)
+    error =
+      [NSError errorWithDomain: VEMediaEngineErrorDomain
+                          code: VEMediaEngineErrorCancelled
+                      userInfo:
+            @{ NSLocalizedDescriptionKey: @"The export was cancelled." }];
+
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+  if (tempPath)
+    info[@"tempXML"] = tempPath;
   if (error)
     info[@"error"] = error;
 
@@ -909,51 +986,21 @@ static NSString *VEPercentageInLine(NSString *line)
   [pool release];
 }
 
-- (void)finishWithError:(NSError *)error
-{
-  /* Launch-time failures never had a process, but the temp XML may exist
-   * and the completion contract still holds. */
-  [_stateLock lock];
-  NSString *tempPath = [_tempXMLPath autorelease];
-  _tempXMLPath = nil;
-  [_stateLock unlock];
-
-  NSMutableDictionary *info =
-    [NSMutableDictionary dictionaryWithObject:
-          error ?: [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                       code:
-                                         VEMediaEngineErrorRenderFailed
-                                   userInfo:
-                        @{ NSLocalizedDescriptionKey:
-                             @"The export could not be started." }]
-                                       forKey: @"error"];
-  if (tempPath)
-    {
-      [[NSFileManager defaultManager] removeItemAtPath: tempPath
-                                                 error: nil];
-      info[@"tempXML"] = tempPath;
-    }
-
-  [_stateLock lock];
-  BOOL alreadyDone = _finished;
-  _finished = YES;
-  [_stateLock unlock];
-  if (!alreadyDone)
-    [self performSelectorOnMainThread:
-                @selector(deliverCompletionOnMain:) withObject: info
-                                          waitUntilDone: NO];
-}
-
 #pragma mark - Cancellation
 
 - (void)cancel
 {
   [_stateLock lock];
-  if (!_started || _finished || _cancelled || ![_task isRunning])
+  /* A melt that already exited on its own finished the export; calling
+   * that cancelled would discard a good file. */
+  if (!_started || _finished || _cancelled
+      || (_task && ![_task isRunning]))
     {
       [_stateLock unlock];
       return;
     }
+  /* Before launch there is no process yet; the supervisor sees the flag
+   * and never starts melt. */
   _cancelled = YES;
   [_task terminate];   /* SIGTERM; melt shuts its encoder down cleanly */
   [_stateLock unlock];
