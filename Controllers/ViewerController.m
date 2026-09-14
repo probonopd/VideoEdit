@@ -15,6 +15,7 @@
 #import "VEMediaAsset.h"
 #import "VETimeRange.h"
 #import "VEViewerFrameView.h"
+#import "VETransportBar.h"
 
 /* Borderless windows cannot become key by default, so fullscreen would be
  * deaf to Escape; this subclass exists purely to lift both restrictions. */
@@ -91,12 +92,12 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)toggleFullscreen:(id)sender;
 - (void)setInPointAction:(id)sender;
 - (void)setOutPointAction:(id)sender;
-- (void)clearRangeAction:(id)sender;
 - (void)addAssetToTimelineAction:(id)sender;
 - (void)togglePiP:(id)sender;
 - (void)pipTick:(NSTimer *)timer;
 - (void)exitPiP;
 - (VEViewerFrameView *)frameView;
+- (void)updateInOutButtons;
 @end
 
 @implementation ViewerController
@@ -111,7 +112,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSButton *_playButton;
   NSButton *_forwardButton;
   NSButton *_endButton;
-  NSSlider *_seekSlider;
+  VETransportBar *_seekBar;
   NSTextField *_timeField;
   NSSlider *_volumeSlider;
   NSButton *_fullscreenButton;
@@ -120,7 +121,6 @@ static const CGFloat kRangeButtonWidth = 64.0;
   NSButton *_setInButton;
   NSButton *_setOutButton;
   NSTextField *_rangeField;
-  NSButton *_clearRangeButton;
   NSButton *_addToTimelineButton;
 
   BOOL _sourceMode;
@@ -129,6 +129,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
   double _fps;
   double _inPoint;
   double _outPoint;
+  BOOL _inPointSet;
+  BOOL _outPointSet;
   double _volume;
 
   NSTimer *_playTimer;
@@ -231,6 +233,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
   _sourceMode = YES;
   _duration = [_engine duration];
   _position = 0.0;
+  _inPointSet = NO;
+  _outPointSet = NO;
   _inPoint = 0.0;
   _outPoint = _duration;
   _fps = tempProject.settings.fps > 0.0 ? tempProject.settings.fps : 30.0;
@@ -242,6 +246,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [self updateTransportRange];
   [self renderAtPosition: _position];
   [self updateControlStates];
+  [self updateInOutButtons];
   [self notifyRangeChanged];
 }
 
@@ -263,6 +268,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [self updateTransportRange];
   [self renderAtPosition: _position];
   [self updateControlStates];
+  [self updateInOutButtons];
 }
 
 - (double)inPoint
@@ -291,6 +297,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [self pausePlayback];
   if (_fullscreenWindow)
     [self exitFullscreen];
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
 }
 
 #pragma mark - Interface building
@@ -339,6 +346,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   _frameView = [[VEViewerFrameView alloc]
     initWithFrame: [_stageView bounds]];
   [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  _frameView.keyTarget = self;   // arrow-key frame stepping
   [_frameView retain];          // our ivar claim; hierarchy holds another
   [_stageView addSubview: _frameView];
 
@@ -347,6 +355,18 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_transportBar setAutoresizingMask: NSViewWidthSizable];
   [_rootView addSubview: _transportBar];
   [_transportBar release];
+
+  /* Seek row: a full-width scrubber sitting directly under the video,
+   * above the in/out buttons. Always visible (SPEC 25). */
+  _seekBar = [[VETransportBar alloc]
+    initWithFrame: NSMakeRect(0, 2 * kBarHeight, 480, kBarHeight)];
+  [_seekBar setMinValue: 0.0];
+  [_seekBar setMaxValue: 0.0];
+  [_seekBar setTarget: self];
+  [_seekBar setAction: @selector(seekChanged:)];
+  [_seekBar setAutoresizingMask: NSViewWidthSizable];
+  [_rootView addSubview: _seekBar];
+  [_seekBar release];
 
   _beginButton = [self transportButtonWithTitle: @"|<"
                                          action: @selector(gotoBeginning:)
@@ -367,14 +387,6 @@ static const CGFloat kRangeButtonWidth = 64.0;
                                               action: @selector(toggleFullscreen:)
                                                width: kFullscreenButtonWidth];
 
-  _seekSlider = [[NSSlider alloc]
-    initWithFrame: NSMakeRect(0, 4, 100, kButtonHeight)];
-  [_seekSlider setMinValue: 0.0];
-  [_seekSlider setMaxValue: 0.0];
-  [_seekSlider setContinuous: NO];
-  [_seekSlider setTarget: self];
-  [_seekSlider setAction: @selector(seekChanged:)];
-
   _timeField = [self nonEditableLabelWithFrame:
                          NSMakeRect(0, 3, kTimeFieldWidth, 18)];
 
@@ -392,7 +404,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   NSArray *barControls = @[ _beginButton, _backButton, _playButton,
                             _forwardButton, _endButton, _fullscreenButton,
-                            _seekSlider, _timeField, _volumeSlider ];
+                            _timeField, _volumeSlider ];
   for (NSView *control in barControls)
     {
       [_transportBar addSubview: control];
@@ -406,17 +418,17 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_rootView addSubview: _inOutBar];
   [_inOutBar release];
 
+/* Set In / Set Out are push-on/push-off buttons so "point is set" shows
+   * as a highlighted (blue) pressed state; owner code drives state via
+   * setState:. */
   _setInButton = [self transportButtonWithTitle: @"Set In"
                                          action: @selector(setInPointAction:)
                                           width: kRangeButtonWidth];
+  [_setInButton setButtonType: NSPushOnPushOffButton];
   _setOutButton = [self transportButtonWithTitle: @"Set Out"
-                                          action: @selector(setOutPointAction:)
-                                           width: kRangeButtonWidth + 6];
-  NSButton *clearButton =
-    [self transportButtonWithTitle: @"Clear"
-                            action: @selector(clearRangeAction:)
-                             width: 56];
-  _clearRangeButton = clearButton;
+                                         action: @selector(setOutPointAction:)
+                                          width: kRangeButtonWidth + 6];
+  [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
     [self transportButtonWithTitle: @"Add"
                             action: @selector(addAssetToTimelineAction:)
@@ -425,7 +437,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
   _rangeField.stringValue = @"";
 
-  NSArray *rangeControls = @[ _setInButton, _setOutButton, _clearRangeButton,
+  NSArray *rangeControls = @[ _setInButton, _setOutButton,
                               _addToTimelineButton, _rangeField ];
   for (NSView *control in rangeControls)
     {
@@ -484,21 +496,12 @@ static const CGFloat kRangeButtonWidth = 64.0;
   frame.origin.x = right - frame.size.width;
   _timeField.frame = frame;
 
-  CGFloat sliderX = _endButton.frame.origin.x
-                    + _endButton.frame.size.width + 8;
-  CGFloat sliderW = _timeField.frame.origin.x - kControlGap - sliderX;
-  if (sliderW < 40)
-    sliderW = 40;
-  _seekSlider.frame = NSMakeRect(sliderX, 4, sliderW, kButtonHeight);
-
-  /* Masks: fixed buttons stay put relative to their current edge, the
-   * seek slider stretches between the clusters. */
+  /* Masks: fixed buttons stay put relative to their current edge. */
   [_fullscreenButton setAutoresizingMask: NSViewMinXMargin];
   [_volumeSlider setAutoresizingMask: NSViewMinXMargin];
   [_timeField setAutoresizingMask: NSViewMinXMargin];
-  [_seekSlider setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
 
-  /* Range row: Set In / Set Out on the left, Clear on the right, label
+  /* Range row: Set In / Set Out on the left, Add on the right, label
    * stretching in between. */
   x = kEdgePadding;
   frame = _setInButton.frame;
@@ -514,29 +517,35 @@ static const CGFloat kRangeButtonWidth = 64.0;
   frame = _addToTimelineButton.frame;
   frame.origin.x = right - frame.size.width;
   _addToTimelineButton.frame = frame;
-  right = _addToTimelineButton.frame.origin.x - kControlGap;
-
-  frame = _clearRangeButton.frame;
-  frame.origin.x = right - frame.size.width;
-  _clearRangeButton.frame = frame;
 
   CGFloat labelX = _setOutButton.frame.origin.x
                    + _setOutButton.frame.size.width + kControlGap;
-  CGFloat labelW = _clearRangeButton.frame.origin.x - kControlGap - labelX;
+  CGFloat labelW = _addToTimelineButton.frame.origin.x - kControlGap - labelX;
   if (labelW < 40)
     labelW = 40;
   _rangeField.frame = NSMakeRect(labelX, 3, labelW, 18);
 
   [_addToTimelineButton setAutoresizingMask: NSViewMinXMargin];
-  [_clearRangeButton setAutoresizingMask: NSViewMinXMargin];
   [_rangeField setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
 }
 
 /* Moves the stage above whichever bars are currently visible; called on
- * every mode switch because hiding a view does not reclaim its space. */
+ * every mode switch because hiding a view does not reclaim its space.
+ * Stacking from the bottom: transport (always), in/out (source mode only),
+ * seek (always, directly under the video). */
 - (void)relayoutStage
 {
-  CGFloat barsHeight = [_inOutBar isHidden] ? kBarHeight : 2 * kBarHeight;
+  CGFloat barsHeight = kBarHeight;   // transport row
+  if (![_inOutBar isHidden])
+    barsHeight += kBarHeight;        // in/out row
+  barsHeight += kBarHeight;          // seek row
+
+  CGFloat seekY = kBarHeight;        // above transport
+  if (![_inOutBar isHidden])
+    seekY += kBarHeight;             // above in/out row
+  [_seekBar setFrame: NSMakeRect(0, seekY,
+                                 NSWidth(_rootView.bounds), kBarHeight)];
+
   NSRect rootBounds = _rootView.bounds;
   NSRect stageFrame = NSMakeRect(0, barsHeight,
                                  rootBounds.size.width,
@@ -690,7 +699,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)seekChanged:(id)sender
 {
   (void)sender;
-  double position = [_seekSlider doubleValue];
+  double position = [_seekBar doubleValue];
   if ([self isPlaying])
     {
       /* Restart the clock from the new spot instead of fighting the drag. */
@@ -716,8 +725,20 @@ static const CGFloat kRangeButtonWidth = 64.0;
   (void)sender;
   if (!_sourceMode)
     return;
-  _inPoint = MIN(_position, _outPoint);
+  /* Toggle: clicking Set In again unsets the point. A set flag (not the
+   * value) tracks this, so position 0 remains a valid in point. */
+  if (_inPointSet)
+    {
+      _inPointSet = NO;
+      _inPoint = 0.0;
+    }
+  else
+    {
+      _inPointSet = YES;
+      _inPoint = MIN(_position, _outPoint);
+    }
   [self updateRangeDisplay];
+  [self updateInOutButtons];
   [self notifyRangeChanged];
 }
 
@@ -726,20 +747,31 @@ static const CGFloat kRangeButtonWidth = 64.0;
   (void)sender;
   if (!_sourceMode)
     return;
-  _outPoint = MAX(_position, _inPoint);
+  /* Toggle: clicking Set Out again unsets the point. A set flag (not the
+   * value) tracks this, so the clip end remains a valid out point. */
+  if (_outPointSet)
+    {
+      _outPointSet = NO;
+      _outPoint = _duration;
+    }
+  else
+    {
+      _outPointSet = YES;
+      _outPoint = MAX(_position, _inPoint);
+    }
   [self updateRangeDisplay];
+  [self updateInOutButtons];
   [self notifyRangeChanged];
 }
 
-- (void)clearRangeAction:(id)sender
+/* Button highlight follows the explicit set flags, NOT the values - a set
+ * flag is the only way to distinguish "in at 0" and "out at clip end"
+ * from "never set". */
+- (void)updateInOutButtons
 {
-  (void)sender;
-  if (!_sourceMode)
-    return;
-  _inPoint = 0.0;
-  _outPoint = _duration;
-  [self updateRangeDisplay];
-  [self notifyRangeChanged];
+  BOOL hasContent = _sourceMode && _duration > 0.0;
+  [_setInButton setState: (hasContent && _inPointSet) ? NSOnState : NSOffState];
+  [_setOutButton setState: (hasContent && _outPointSet) ? NSOnState : NSOffState];
 }
 
 - (void)notifyRangeChanged
@@ -835,11 +867,11 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [positionText release];
   [durationText release];
 
-  [_seekSlider setMaxValue: _duration];
+  [_seekBar setMaxValue: _duration];
   /* While playing the timer owns the playhead; a user drag fires
    * seekChanged: which re-anchors playback, so no feedback loop here. */
   if (![self isPlaying])
-    [_seekSlider setDoubleValue: _position];
+    [_seekBar setDoubleValue: _position];
 
   if (_sourceMode)
     [self updateRangeDisplay];
@@ -853,10 +885,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_playButton setEnabled: hasContent];
   [_forwardButton setEnabled: hasContent];
   [_endButton setEnabled: hasContent];
-  [_seekSlider setEnabled: hasContent];
+  [_seekBar setEnabled: hasContent];
   [_setInButton setEnabled: hasContent];
   [_setOutButton setEnabled: hasContent];
-  [_clearRangeButton setEnabled: hasContent];
 }
 
 #pragma mark - Safe Areas

@@ -14,7 +14,7 @@
 
 @protocol ViewerControllerDelegate <NSObject>
 @optional
-/* Sent after the in/out range changed through Set In/Set Out/Clear so the
+/* Sent after the in/out range changed through Set In/Set Out so the
  * owner can refresh anything derived from the range (timeline adds,
  * inspector readouts). */
 - (void)viewerDidChangeRange:(id)viewer;

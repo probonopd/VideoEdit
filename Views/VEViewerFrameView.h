@@ -23,6 +23,9 @@ typedef NS_ENUM(NSInteger, VESafeAreaMode) {
 @property (nonatomic, retain) NSImage *frameImage;
 @property (nonatomic, readonly) VESpectrumView *spectrumView;
 @property (nonatomic, assign) VESafeAreaMode safeAreaMode;
+/* Weak; receives stepBackward:/stepForward: for Left/Right arrow keys
+ * while the frame view is first responder. */
+@property (nonatomic, assign) id keyTarget;
 
 - (void)updateFrequencyBands:(NSArray<NSNumber *> *)bands;
 

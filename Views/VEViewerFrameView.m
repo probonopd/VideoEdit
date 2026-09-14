@@ -14,7 +14,10 @@ enum { kVESpectrumBandCount = 16 };
   NSImage *_frameImage;
   VESpectrumView *_spectrumView;
   VESafeAreaMode _safeAreaMode;
+  __unsafe_unretained id _keyTarget;
 }
+
+@synthesize keyTarget = _keyTarget;
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -80,6 +83,48 @@ enum { kVESpectrumBandCount = 16 };
   [super layout];
 }
 
+/* Arrow keys single-step through frames while the viewer has focus; the
+ * non-arrow keys fall through to the input chain. */
+- (BOOL)acceptsFirstResponder
+{
+  return YES;
+}
+
+- (BOOL)acceptsFirstResponderForEvent:(NSEvent *)event
+{
+  return YES;
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+  if (_keyTarget)
+    {
+      NSString *chars = [event charactersIgnoringModifiers];
+      if ([chars length] == 1)
+        {
+          unichar c = [chars characterAtIndex: 0];
+          if (c == NSLeftArrowFunctionKey)
+            {
+              [NSApp sendAction: @selector(stepBackward:) to: _keyTarget from: self];
+              return;
+            }
+          if (c == NSRightArrowFunctionKey)
+            {
+              [NSApp sendAction: @selector(stepForward:) to: _keyTarget from: self];
+              return;
+            }
+        }
+    }
+  [super keyDown: event];
+}
+
+/* Clicking the picture makes us first responder so arrows work without
+ * tabbing to the frame view first. */
+- (BOOL)needsPanelToBecomeKey
+{
+  return NO;
+}
+
 - (BOOL)isOpaque
 {
   return YES;
@@ -97,13 +142,10 @@ enum { kVESpectrumBandCount = 16 };
   NSSize imageSize = [_frameImage size];
   NSRect bounds = [self bounds];
 
-  CGFloat spectrumHeight = 0.0;
-  if (bounds.size.height > 120.0)
-    spectrumHeight = (bounds.size.height > 300.0) ? 56.0 : 48.0;
-
-  NSRect videoRect = NSMakeRect(0.0, spectrumHeight, bounds.size.width, bounds.size.height - spectrumHeight);
-  if (videoRect.size.height < 40.0)
-    videoRect = bounds;
+  /* Center the picture in the FULL frame. The spectrum strip below is a
+   * translucent overlay (a subview), so it must not reserve space here -
+   * reserving it would push the picture above the true vertical center. */
+  NSRect videoRect = bounds;
 
   CGFloat scale = MIN(videoRect.size.width / imageSize.width,
                       videoRect.size.height / imageSize.height);
