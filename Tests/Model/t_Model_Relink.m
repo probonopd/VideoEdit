@@ -69,7 +69,6 @@ int main(void)
   /* --- relinkAsset:withURL: updates the asset URL --- */
   {
     VEProject *p = [VEProject new];
-    NSString *oldPath = [tempDir() stringByAppendingPathComponent: @"old.mp4"];
     NSString *newPath = [tempDir() stringByAppendingPathComponent: @"new.mp4"];
     [[NSData data] writeToFile: newPath atomically: YES];
 

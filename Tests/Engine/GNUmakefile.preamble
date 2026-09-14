@@ -3,13 +3,21 @@
 MODEL_DIR = ../../Model
 COMMANDS_DIR = ../../Commands
 ENGINE_DIR = ../../Engine
+WORKERS_DIR = ../../Workers
 
+# VEMLTEngine renders from proxies, so it needs the proxy manager and what
+# that pulls in; the rest of the workers layer stays out of these tests.
 ALL_SOURCES = \
 	$(wildcard $(MODEL_DIR)/*.m) \
 	$(wildcard $(COMMANDS_DIR)/*.m) \
-	$(wildcard $(ENGINE_DIR)/*.m)
+	$(wildcard $(ENGINE_DIR)/*.m) \
+	$(WORKERS_DIR)/VEProxyManager.m \
+	$(WORKERS_DIR)/VEProxyGenerator.m \
+	$(WORKERS_DIR)/VEWaveformStore.m \
+	$(WORKERS_DIR)/VEProbeWorker.m
 
-ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7)
+ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7) \
+	-I$(WORKERS_DIR)
 
 t_Engine_Probe_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_GraphRender_OBJC_FILES += $(ALL_SOURCES)

@@ -1,18 +1,12 @@
 # Link every model and command implementation as separate objects: the
 # tests only #import headers, and multiple .m files must never share a TU.
+# A wildcard, because hand-kept lists went stale whenever the model
+# gained a class and then failed to link.
 MODEL_DIR = ../../Model
-MODEL_SOURCES = \
-	$(MODEL_DIR)/VETimeRange.m \
-	$(MODEL_DIR)/VEMediaAsset.m \
-	$(MODEL_DIR)/VEProjectSettings.m \
-	$(MODEL_DIR)/VETrack.m \
-	$(MODEL_DIR)/VEEffect.m \
-	$(MODEL_DIR)/VEEffectCatalog.m \
-	$(MODEL_DIR)/VETransitionModel.m \
-	$(MODEL_DIR)/VEKeyframes.m \
-	$(MODEL_DIR)/VEClip.m \
-	$(MODEL_DIR)/VETimeline.m \
-	$(MODEL_DIR)/VEProject.m
+MODEL_SOURCES = $(wildcard $(MODEL_DIR)/*.m)
+
+# VEProjectSettings.h takes the VEProxyMode enum from the workers layer.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workers
 
 COMMAND_DIR = ../../Commands
 COMMAND_SOURCES = \
@@ -23,9 +17,8 @@ t_Commands_Stack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_AddRemove_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_MoveTrimSplit_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_Properties_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
-# The other tools stay Foundation-only: only this tool needs gui (for
-# NSPasteboard inside the helper).
 t_Commands_TransitionsAndPasteboard_OBJC_FILES += $(MODEL_SOURCES) \
 	$(COMMAND_SOURCES) $(COMMAND_DIR)/VETimelinePasteboard.m
 
-t_Commands_TransitionsAndPasteboard_TOOL_LIBS += -lgnustep-gui
+# The model keeps clip and marker colors as NSColor, so every tool needs gui.
+ADDITIONAL_TOOL_LIBS += -lgnustep-gui
