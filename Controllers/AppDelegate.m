@@ -112,7 +112,7 @@
 
   [timelineMenu addItemWithTitle: @"Split at Playhead"
                           action: @selector(splitAtPlayhead:)
-                   keyEquivalent: @"s"];
+                   keyEquivalent: @"b"];
   [timelineMenu addItemWithTitle: @"Delete Selected"
                           action: @selector(deleteSelected:)
                    keyEquivalent: @"\b"];
@@ -126,9 +126,12 @@
                           action: @selector(matchDurations:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
+  /* The bare N other editors use cannot be a menu equivalent: GNUstep
+     consults the main menu before the first responder, so it would fire
+     while typing in text fields. VETimelineView handles bare N itself. */
   [timelineMenu addItemWithTitle: @"Toggle Snapping"
                           action: @selector(toggleSnapping:)
-                   keyEquivalent: @"n"];
+                   keyEquivalent: @"p"];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: @"Zoom In"
                           action: @selector(zoomIn:)
@@ -148,7 +151,7 @@
 
   [viewMenu addItemWithTitle: @"Enter Full Screen"
                       action: @selector(toggleFullScreen:)
-               keyEquivalent: @"f"];
+               keyEquivalent: @"F"];
   [viewMenu addItem: [NSMenuItem separatorItem]];
   [viewMenu addItemWithTitle: @"Zoom to Fit All"
                       action: @selector(zoomToFitAll:)

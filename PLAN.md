@@ -149,7 +149,8 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Keyboard shortcuts: Space (play/pause), Cmd+Z/Shift+Z (undo/redo),
        Cmd+X/C/V (cut/copy/paste), Cmd+A (select all), Cmd+Delete (delete),
        arrows (frame step), Shift+arrows (1s step), Home/End (project start/end),
-       Cmd+[/] (previous/next edit), Cmd+0/+/- (zoom)
+       Cmd+[/] (previous/next edit), Cmd+0/+/- (zoom), Cmd+B or S (split),
+       Cmd+P or N (toggle snapping), Cmd+Shift+F (full screen)
 
 ### Phase 13 - Accessibility [done]
 - [x] Toolbar item labels and tooltips (paletteLabel, toolTip on toolbar items)

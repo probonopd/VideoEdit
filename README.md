@@ -72,7 +72,7 @@ If you don't set in/out points, the entire clip is used.
 
 ### Split Clips
 1. Position the **playhead** (red vertical line) where you want to split
-2. Press **S** or use **Timeline > Split at Playhead**
+2. Press **Cmd+B** (or **S** in the timeline) or use **Timeline > Split at Playhead**
 
 ### Delete Clips
 - Select a clip and press **Delete** key
@@ -125,7 +125,8 @@ The export runs in the background. You can continue editing while it renders.
 | Go to end | End |
 | Step forward | Right Arrow |
 | Step backward | Left Arrow |
-| Split at playhead | S |
+| Split at playhead | Cmd+B, or S in the timeline |
+| Toggle snapping | Cmd+P, or N in the timeline |
 | Delete selected | Forward Delete |
 | Ripple delete | Shift+Forward Delete |
 | Select all | Cmd+A |
@@ -135,6 +136,8 @@ The export runs in the background. You can continue editing while it renders.
 | Redo | Cmd+Shift+Z |
 | Zoom in | + |
 | Zoom out | - |
+| Find clip | Cmd+F |
+| Full screen | Cmd+Shift+F |
 
 ---
 

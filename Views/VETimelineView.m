@@ -1353,6 +1353,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case 'D':
             [self forwardSelector: @selector(timelineViewDidRequestDuplicateSelected:)];
             return;
+          case 'n':
+          case 'N':
           case 't':
           case 'T':
             _snappingEnabled = !_snappingEnabled;
