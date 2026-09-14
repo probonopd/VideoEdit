@@ -274,7 +274,7 @@ static NSString * const kFormatMKVI = @"mkv";
       return;
     }
 
-  _outputURL = [NSURL fileURLWithPath: path];
+  self.outputURL = [NSURL fileURLWithPath: path];
 
   NSInteger width = [_widthField.stringValue integerValue];
   NSInteger height = [_heightField.stringValue integerValue];
@@ -409,6 +409,13 @@ static NSString * const kFormatMKVI = @"mkv";
   if (xmlString == nil)
     xmlString = @"<?xml version=\"1.0\"?>\n<mlt/>";
 
+  if (_exportTask != nil)
+    {
+      [_exportTask release];
+      _exportTask = nil;
+    }
+  [_exportStartDate release];
+  _exportStartDate = [[NSDate alloc] init];
   _exportTask = [[VEExportTask alloc] initWithXMLString: xmlString
                                               outputURL: _outputURL
                                                settings: settings];
@@ -668,6 +675,7 @@ static NSString * const kFormatMKVI = @"mkv";
                                                  defer: NO];
   [_exportWindow setTitle: @"Export Movie"];
   [_exportWindow setDelegate: self];
+  [_exportWindow setReleasedWhenClosed: NO];
 
   NSView *content = _exportWindow.contentView;
   CGFloat y = 480;
@@ -1022,6 +1030,7 @@ static NSString * const kFormatMKVI = @"mkv";
                                                   defer: NO];
   [_progressWindow setTitle: @"Exporting..."];
   [_progressWindow setDelegate: self];
+  [_progressWindow setReleasedWhenClosed: NO];
 
   NSView *content = _progressWindow.contentView;
   CGFloat y = 120;
@@ -1078,7 +1087,14 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (BOOL)windowShouldClose:(id)window
 {
-  (void)window;
+  /* Closing the progress window mid-export would free its controls while
+     the export task keeps posting progress into them. Redirect the user
+     to the cancel button instead. */
+  if (window == _progressWindow && _exportTask != nil && [_exportTask isRunning])
+    {
+      NSBeep();
+      return NO;
+    }
   return YES;
 }
 

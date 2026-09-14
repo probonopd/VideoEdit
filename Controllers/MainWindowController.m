@@ -144,6 +144,7 @@
                     backing: NSBackingStoreBuffered
                       defer: NO];
       [_mainWindow setTitle: @"VideoEdit"];
+      [_mainWindow setReleasedWhenClosed: NO];
       [self setupToolbar];
       [self buildWindowContent];
       [_mainWindow setInitialFirstResponder: _timelineView];
