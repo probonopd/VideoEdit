@@ -194,7 +194,6 @@
   NSView *content = _mainWindow.contentView;
   NSRect contentBounds = [content bounds];
 
-  CGFloat toolbarHeight = 36;
   /* Tracks plus the ruler handle strip below them; the tracks alone would
    * cover every pixel of a 200pt-tall view and hide the playhead grab. */
   CGFloat timelineHeight = [_timelineLayout trackAreaHeight]
@@ -206,16 +205,19 @@
                        hasVerticalScroller: NO
                                 borderType: NSNoBorder];
   CGFloat timelineStripHeight = timelineFrameSize.height;
-  CGFloat mainAreaHeight = contentBounds.size.height - toolbarHeight - timelineStripHeight;
+  CGFloat mainAreaHeight = contentBounds.size.height - timelineStripHeight;
 
   CGFloat browserWidth = 250;
-  CGFloat inspectorWidth = 260;
+  NSView *inspector = [_inspectorController panel];
+  /* The inspector lays out its rows for its own fixed width. */
+  CGFloat inspectorWidth = NSWidth([inspector frame]);
   CGFloat viewerWidth = contentBounds.size.width - browserWidth - inspectorWidth;
 
   _mainSplitView = [[NSSplitView alloc] initWithFrame:
     NSMakeRect(0, timelineStripHeight, contentBounds.size.width, mainAreaHeight)];
   [_mainSplitView setVertical: NO];
-  [_mainSplitView setAutoresizingMask: NSViewWidthSizable];
+  /* The timeline strip keeps its height, so all vertical growth goes here. */
+  [_mainSplitView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
 
   _contentSplitView = [[NSSplitView alloc] initWithFrame:
     NSMakeRect(0, 0, contentBounds.size.width, mainAreaHeight)];
@@ -230,7 +232,6 @@
   [viewer setFrame: NSMakeRect(browserWidth, 0, viewerWidth, mainAreaHeight)];
   [viewer setAutoresizingMask: NSViewHeightSizable];
 
-  NSView *inspector = [_inspectorController panel];
   _inspectorPanel = [[NSView alloc] initWithFrame:
     NSMakeRect(0, 0, inspectorWidth, mainAreaHeight)];
   [_inspectorPanel setAutoresizingMask: NSViewHeightSizable];
@@ -250,7 +251,7 @@
   [timelineScrollView setHasHorizontalScroller: YES];
   [timelineScrollView setHasVerticalScroller: NO];
   [timelineScrollView setAutohidesScrollers: NO];
-  [timelineScrollView setAutoresizingMask: NSViewWidthSizable];
+  [timelineScrollView setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
 
   [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
   [timeline setAutoresizingMask: NSViewNotSizable];

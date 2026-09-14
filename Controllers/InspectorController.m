@@ -27,21 +27,28 @@
 #import "VEImportQueue.h"
 #import "VESpeedKeyframe.h"
 
-static const CGFloat kInspectorWidth = 260.0;
+/* Wide enough for margin, label, slider, keyframe button and value field
+ * side by side, so neither the button nor the field gets cut off. */
+static const CGFloat kInspectorWidth = 294.0;
 static const CGFloat kRowHeight = 22.0;
 static const CGFloat kLabelWidth = 80.0;
 static const CGFloat kSliderWidth = 120.0;
+static const CGFloat kKeyframeButtonWidth = 20.0;
 static const CGFloat kFieldWidth = 50.0;
+static const CGFloat kControlGap = 4.0;
 static const CGFloat kMargin = 8.0;
 static const CGFloat kGroupSpacing = 12.0;
 
 @interface InspectorController () <NSTextViewDelegate>
 - (void)buildInterface;
 - (void)rebuildContent;
+- (void)buildContent;
 - (CGFloat)addGroupHeader:(NSString *)title atY:(CGFloat)y;
 - (NSTextField *)makeLabeledField:(NSString *)label frame:(NSRect)frame;
 - (NSSlider *)makeSliderAtY:(CGFloat)y getter:(SEL)getter setter:(SEL)setter;
 - (NSTextField *)makeValueFieldRightOf:(NSSlider *)slider atY:(CGFloat)y width:(CGFloat)width;
+- (void)addRowLabel:(NSString *)label atY:(CGFloat)y;
+- (void)showValue:(double)value inField:(NSTextField *)field;
 - (void)titleTextChanged:(id)sender;
 - (void)transitionChanged:(id)sender;
 - (void)autoMotionChanged:(id)sender;
@@ -191,6 +198,15 @@ static const CGFloat kGroupSpacing = 12.0;
 
 - (void)rebuildContent
 {
+  [self buildContent];
+  /* Rows are laid out down from the top edge; keep them there when the
+   * panel grows or shrinks with the window. */
+  for (NSView *sub in [_contentView subviews])
+    [sub setAutoresizingMask: [sub autoresizingMask] | NSViewMinYMargin];
+}
+
+- (void)buildContent
+{
   for (NSView *sub in [_contentView subviews])
     [sub removeFromSuperview];
 
@@ -239,13 +255,15 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
+  [self addRowLabel: @"Volume:" atY: y];
   _volumeSlider = [self makeSliderAtY: y getter: @selector(volume) setter: @selector(setVolume:)];
   _volumeField = [self makeValueFieldRightOf: _volumeSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _volumeSlider];
   [_contentView addSubview: _volumeField];
   [_volumeSlider setDoubleValue: _currentClip.volume];
+  [self showValue: _currentClip.volume inField: _volumeField];
 
-  _volumeKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_volumeSlider.frame) + 2, y, 20, kRowHeight)];
+  _volumeKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_volumeSlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_volumeKeyframeButton setTitle: @"K"];
   [_volumeKeyframeButton setButtonType: NSOnOffButton];
   [_volumeKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
@@ -282,6 +300,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
+  [self addRowLabel: @"Speed:" atY: y];
   _speedSlider = [self makeSliderAtY: y getter: @selector(speed) setter: @selector(setSpeed:)];
   _speedSlider.minValue = 0.1;
   _speedSlider.maxValue = 4.0;
@@ -289,6 +308,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _speedSlider];
   [_contentView addSubview: _speedField];
   [_speedSlider setDoubleValue: _currentClip.speed];
+  [self showValue: _currentClip.speed inField: _speedField];
 
   /* Speed keyframe section (SPEC 18) */
   if (!_currentClip.isTitleClip)
@@ -364,6 +384,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
+  [self addRowLabel: @"Opacity:" atY: y];
   _opacitySlider = [self makeSliderAtY: y getter: @selector(opacity) setter: @selector(setOpacity:)];
   _opacitySlider.minValue = 0.0;
   _opacitySlider.maxValue = 1.0;
@@ -371,8 +392,9 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _opacitySlider];
   [_contentView addSubview: _opacityField];
   [_opacitySlider setDoubleValue: _currentClip.opacity];
+  [self showValue: _currentClip.opacity inField: _opacityField];
 
-  _opacityKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_opacitySlider.frame) + 2, y, 20, kRowHeight)];
+  _opacityKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_opacitySlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_opacityKeyframeButton setTitle: @"K"];
   [_opacityKeyframeButton setButtonType: NSOnOffButton];
   [_opacityKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
@@ -415,6 +437,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_opacityFadeOutSlider release];
 
   y -= kRowHeight + 4;
+  [self addRowLabel: @"From Black:" atY: y];
   _fadeInSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
   _fadeInSlider.minValue = 0.0;
   _fadeInSlider.maxValue = 5.0;
@@ -422,8 +445,10 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _fadeInSlider];
   [_contentView addSubview: _fadeInField];
   [_fadeInSlider setDoubleValue: _currentClip.fadeInSeconds];
+  [self showValue: _currentClip.fadeInSeconds inField: _fadeInField];
 
   y -= kRowHeight + 4;
+  [self addRowLabel: @"To Black:" atY: y];
   _fadeOutSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
   _fadeOutSlider.minValue = 0.0;
   _fadeOutSlider.maxValue = 5.0;
@@ -431,6 +456,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _fadeOutSlider];
   [_contentView addSubview: _fadeOutField];
   [_fadeOutSlider setDoubleValue: _currentClip.fadeOutSeconds];
+  [self showValue: _currentClip.fadeOutSeconds inField: _fadeOutField];
 
   /* Video Stabilization section */
   if (!_currentClip.isTitleClip)
@@ -596,8 +622,11 @@ static const CGFloat kGroupSpacing = 12.0;
       y = [self addGroupHeader: @"Title" atY: y];
       y -= kRowHeight + 4;
 
-      NSRect tf = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
-      _titleTextField = [self makeLabeledField: @"Text" frame: tf];
+      [self addRowLabel: @"Text:" atY: y];
+      NSRect tf = NSMakeRect(kMargin + kLabelWidth, y,
+                             kInspectorWidth - 2 * kMargin - kLabelWidth, kRowHeight);
+      _titleTextField = [[NSTextField alloc] initWithFrame: tf];
+      [_titleTextField setFont: [NSFont systemFontOfSize: 11]];
       _titleTextField.stringValue = _currentClip.titlePayload[VETitleTextKey] ?: @"";
       [_titleTextField setTarget: self];
       [_titleTextField setAction: @selector(titleTextChanged:)];
@@ -900,12 +929,27 @@ static const CGFloat kGroupSpacing = 12.0;
 
 - (NSTextField *)makeValueFieldRightOf:(NSSlider *)slider atY:(CGFloat)y width:(CGFloat)width
 {
-  CGFloat x = NSMaxX(slider.frame) + 4;
+  /* Every row reserves the keyframe button slot so all value fields line up
+   * in one column whether or not the row has a keyframe button. */
+  CGFloat x = NSMaxX(slider.frame) + kControlGap + kKeyframeButtonWidth + kControlGap;
   NSTextField *field = [[NSTextField alloc] initWithFrame: NSMakeRect(x, y, width, kRowHeight)];
   [field setEditable: NO];
   [field setBordered: YES];
   [field setFont: [NSFont systemFontOfSize: 11]];
   return field;
+}
+
+- (void)addRowLabel:(NSString *)label atY:(CGFloat)y
+{
+  NSTextField *field = [self makeLabeledField: label
+                                        frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
+  [_contentView addSubview: field];
+  [field release];
+}
+
+- (void)showValue:(double)value inField:(NSTextField *)field
+{
+  [field setStringValue: [NSString stringWithFormat: @"%.1f", value]];
 }
 
 - (CGFloat)addGroupHeader:(NSString *)title atY:(CGFloat)y
@@ -924,9 +968,9 @@ static const CGFloat kGroupSpacing = 12.0;
   [header release];
 
   NSRect lineRect = NSMakeRect(kMargin, y - 20, kInspectorWidth - 2 * kMargin, 1);
-  NSView *line = [[NSView alloc] initWithFrame: lineRect];
-  [[NSColor colorWithCalibratedWhite: 0.7 alpha: 1.0] setFill];
-  NSRectFill(lineRect);
+  NSBox *line = [[NSBox alloc] initWithFrame: lineRect];
+  [line setBoxType: NSBoxSeparator];
+  [line setTitlePosition: NSNoTitle];
   [_contentView addSubview: line];
   [line release];
 
@@ -971,6 +1015,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   if (sl == _volumeSlider)
     {
+      [self showValue: value inField: _volumeField];
       if (_volumeKeyframeButton.state == NSOnState)
         {
           double playheadTime = _document.viewerController.position;
@@ -996,6 +1041,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
   else if (sl == _speedSlider)
     {
+      [self showValue: value inField: _speedField];
       _currentClip.speed = value;
       VECommandStack *stack = _document.commandStack;
       VESetSpeedCommand *cmd =
@@ -1009,6 +1055,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
   else if (sl == _opacitySlider)
     {
+      [self showValue: value inField: _opacityField];
       if (_opacityKeyframeButton.state == NSOnState)
         {
           double playheadTime = _document.viewerController.position;
@@ -1034,12 +1081,14 @@ static const CGFloat kGroupSpacing = 12.0;
     }
   else if (sl == _fadeInSlider)
     {
+      [self showValue: value inField: _fadeInField];
       _currentClip.fadeInSeconds = value;
       [(VEMLTEngine *)_document.engine
           updateFadeIn: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _fadeOutSlider)
     {
+      [self showValue: value inField: _fadeOutField];
       _currentClip.fadeOutSeconds = value;
       [(VEMLTEngine *)_document.engine
           updateFadeOut: value onClipWithID: _currentClip.uniqueID];
