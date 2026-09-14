@@ -124,9 +124,18 @@ static NSString *VEPercentageInLine(NSString *line)
    * down here keeps the system consistent even against misuse. */
   if (task && task.isRunning)
     [task terminate];
+  [task release];
   if (tempPath)
-    [[NSFileManager defaultManager] removeItemAtPath: tempPath
-                                               error: nil];
+    {
+      [[NSFileManager defaultManager] removeItemAtPath: tempPath
+                                                 error: nil];
+      [tempPath release];
+    }
+  [_partialLines[0] release];
+  [_partialLines[1] release];
+  [_stderrTail release];
+  [_startedAt release];
+  [_tempXMLPath release];
   [_stateLock release];
   [super dealloc];
 }
@@ -601,13 +610,13 @@ static NSString *VEPercentageInLine(NSString *line)
 
   [_stateLock lock];
   _task = task;
-  _tempXMLPath = xmlPath;
+  _tempXMLPath = [xmlPath copy];
   _pipeFDs[0] = stdoutPipe.fileHandleForReading.fileDescriptor;
   _pipeFDs[1] = stderrPipe.fileHandleForReading.fileDescriptor;
-  _partialLines[0] = [NSMutableString string];
-  _partialLines[1] = [NSMutableString string];
-  _stderrTail = [NSMutableString string];
-  _startedAt = [NSDate date];
+  _partialLines[0] = [NSMutableString new];
+  _partialLines[1] = [NSMutableString new];
+  _stderrTail = [NSMutableString new];
+  _startedAt = [[NSDate date] retain];
   [_stateLock unlock];
 
   @try
@@ -732,8 +741,8 @@ static NSString *VEPercentageInLine(NSString *line)
   [_stateLock lock];
   fds[0] = _pipeFDs[0];
   fds[1] = _pipeFDs[1];
-  buffers[0] = _partialLines[0];
-  buffers[1] = _partialLines[1];
+  buffers[0] = [_partialLines[0] retain];
+  buffers[1] = [_partialLines[1] retain];
   [_stateLock unlock];
 
   int openCount = 2;
@@ -789,6 +798,8 @@ static NSString *VEPercentageInLine(NSString *line)
         }
     }
 
+  [buffers[0] release];
+  [buffers[1] release];
   [pool release];
 }
 
@@ -844,10 +855,10 @@ static NSString *VEPercentageInLine(NSString *line)
    */
   int exitCode = [_task terminationStatus];
   BOOL wasCancelled = _cancelled;
-  NSString *tempPath = [_tempXMLPath copy];
+  NSString *tempPath = [[_tempXMLPath copy] autorelease];
   NSString *stderrTail =
-    [[_stderrTail copy] stringByReplacingOccurrencesOfString: @"\r"
-                                                  withString: @"\n"];
+    [[[_stderrTail copy] autorelease]
+      stringByReplacingOccurrencesOfString: @"\r" withString: @"\n"];
   [_stateLock unlock];
 
   NSError *error = nil;
@@ -903,7 +914,7 @@ static NSString *VEPercentageInLine(NSString *line)
   /* Launch-time failures never had a process, but the temp XML may exist
    * and the completion contract still holds. */
   [_stateLock lock];
-  NSString *tempPath = [_tempXMLPath copy];
+  NSString *tempPath = [_tempXMLPath autorelease];
   _tempXMLPath = nil;
   [_stateLock unlock];
 

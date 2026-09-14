@@ -33,4 +33,14 @@ VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*))
 
 include $(GNUSTEP_MAKEFILES)/application.make
 
+#
+# Toolbar icons: SVG sources in Resources/Icons/src, PNGs generated at 32x32.
+# A PNG is rebuilt whenever its SVG is newer, so committed PNGs follow SVG edits.
+# Declared after application.make so before-build is not the default target.
+#
+before-build:: $(patsubst Resources/Icons/src/%.svg,Resources/Icons/%.png,$(wildcard Resources/Icons/src/*.svg))
+
+Resources/Icons/%.png: Resources/Icons/src/%.svg
+	convert -background none -define png:color-type=6 $< -resize 32x32! $@
+
 -include GNUmakefile.postamble

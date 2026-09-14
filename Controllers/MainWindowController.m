@@ -409,6 +409,32 @@
 
 #pragma mark - Toolbar Actions
 
+- (NSImage *)toolbarIconNamed:(NSString *)name
+{
+  static NSMutableDictionary *iconCache = nil;
+  if (iconCache == nil)
+    iconCache = [[NSMutableDictionary alloc] init];
+
+  NSImage *img = iconCache[name];
+  if (img != nil)
+    return img;
+
+  NSString *path = [[NSBundle mainBundle] pathForResource: name
+                                                   ofType: @"png"
+                                              inDirectory: @"Icons"];
+  /* The icons ship inside the bundle, so a missing or unreadable one is a
+   * packaging bug that must not silently yield a blank toolbar item. */
+  if (path == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"Toolbar icon %@ is missing from the bundle", name];
+  img = [[[NSImage alloc] initWithContentsOfFile: path] autorelease];
+  if (img == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"Toolbar icon %@ cannot be read", name];
+  iconCache[name] = img;
+  return img;
+}
+
 - (void)toggleTimelinePlayback:(id)sender
 {
   (void)sender;
@@ -416,8 +442,11 @@
     [_timelineController toggleTimelinePlayback: nil];
   [_timelineView setNeedsDisplay: YES];
   if (self.playToolbarItem != nil)
-    self.playToolbarItem.label = [_viewerController isPlaying]
-                                  ? @"Pause" : @"Play";
+    {
+      BOOL playing = [_viewerController isPlaying];
+      self.playToolbarItem.label = playing ? @"Pause" : @"Play";
+      self.playToolbarItem.image = [self toolbarIconNamed: playing ? @"pause" : @"play"];
+    }
 }
 
 - (void)importMedia:(id)sender
@@ -668,6 +697,8 @@
   return @[
     @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
     NSToolbarSeparatorItemIdentifier,
+    @"MuteAll", @"SoloAll",
+    NSToolbarSeparatorItemIdentifier,
     @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
     @"Inspector"
@@ -679,6 +710,7 @@
   (void)toolbar;
   return @[
     @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
+    @"MuteAll", @"SoloAll",
     @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
@@ -701,12 +733,14 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(importMedia:);
       item.paletteLabel = @"Import Media";
       item.toolTip = @"Import media files into the library";
+      item.image = [self toolbarIconNamed: @"import"];
     }
   else if ([itemIdentifier isEqualToString: @"Play"])
     {
       item.action = @selector(toggleTimelinePlayback:);
       item.paletteLabel = @"Play / Pause";
       item.toolTip = @"Play or pause the timeline";
+      item.image = [self toolbarIconNamed: @"play"];
       self.playToolbarItem = item;
     }
   else if ([itemIdentifier isEqualToString: @"Title"])
@@ -714,17 +748,20 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(addTitle:);
       item.paletteLabel = @"Add Title";
       item.toolTip = @"Add a title clip to the timeline";
+      item.image = [self toolbarIconNamed: @"title"];
     }
   else if ([itemIdentifier isEqualToString: @"Transition"])
     {
       item.action = @selector(addTransition:);
       item.paletteLabel = @"Add Transition";
       item.toolTip = @"Add a transition between clips";
+      item.image = [self toolbarIconNamed: @"transition"];
     }
   else if ([itemIdentifier isEqualToString: @"AddTrack"])
     {
       item.paletteLabel = @"Add Track";
       item.toolTip = @"Add a new track to the timeline";
+      item.image = [self toolbarIconNamed: @"addtrack"];
 
       NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
       [popup addItemWithTitle: @"Video Track"];
@@ -741,12 +778,14 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(zoomIn:);
       item.paletteLabel = @"Zoom In";
       item.toolTip = @"Zoom into the timeline";
+      item.image = [self toolbarIconNamed: @"zoomin"];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomOut"])
     {
       item.action = @selector(zoomOut:);
       item.paletteLabel = @"Zoom Out";
       item.toolTip = @"Zoom out of the timeline";
+      item.image = [self toolbarIconNamed: @"zoomout"];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomSlider"])
     {
@@ -769,24 +808,28 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(toggleSnapping:);
       item.paletteLabel = @"Toggle Snapping";
       item.toolTip = @"Enable or disable clip snapping";
+      item.image = [self toolbarIconNamed: @"snap"];
     }
   else if ([itemIdentifier isEqualToString: @"Inspector"])
     {
       item.action = @selector(toggleInspector:);
       item.paletteLabel = @"Toggle Inspector";
       item.toolTip = @"Show or hide the inspector panel";
+      item.image = [self toolbarIconNamed: @"inspector"];
     }
   else if ([itemIdentifier isEqualToString: @"MuteAll"])
     {
       item.action = @selector(muteAllTracks:);
       item.paletteLabel = @"Mute All";
       item.toolTip = @"Mute all tracks";
+      item.image = [self toolbarIconNamed: @"mute"];
     }
   else if ([itemIdentifier isEqualToString: @"SoloAll"])
     {
       item.action = @selector(soloAllTracks:);
       item.paletteLabel = @"Solo All";
       item.toolTip = @"Solo all tracks (mute all except selected)";
+      item.image = [self toolbarIconNamed: @"solo"];
     }
 
   return [item autorelease];

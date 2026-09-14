@@ -41,6 +41,4 @@ typedef NS_ENUM(NSInteger, VEExportPreset)
 
 - (void)cancelExport;
 
-- (void)toggleAdvancedSettings:(id)sender;
-
 @end

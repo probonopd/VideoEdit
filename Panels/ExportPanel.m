@@ -6,9 +6,8 @@
 
 #import "ExportPanel.h"
 
-#import <objc/runtime.h>
-
 #import "AppearanceMetrics.h"
+#import "VEDialogLayout.h"
 
 #import "VEExportTask.h"
 #import "VEProject.h"
@@ -53,8 +52,6 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSButton *gpuRadioVAAPI;
 @property (nonatomic, retain) NSButton *gpuRadioNVENC;
 @property (nonatomic, retain) NSTextField *gpuTooltipField;
-@property (nonatomic, retain) NSButton *advancedCheckbox;
-@property (nonatomic, retain) NSView *advancedContainer;
 @property (nonatomic, retain) NSPopUpButton *codecPopup;
 @property (nonatomic, retain) NSSlider *videoBitrateSlider;
 @property (nonatomic, retain) NSTextField *videoBitrateLabel;
@@ -65,7 +62,6 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSTextField *watermarkTextField;
 @property (nonatomic, retain) NSPopUpButton *watermarkPositionPopup;
 @property (nonatomic, retain) NSSlider *watermarkOpacitySlider;
-@property (nonatomic, retain) NSTextField *watermarkOpacityLabel;
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
 @property (nonatomic, retain) NSButton *audioOnlyCheckbox;
 @property (nonatomic, retain) NSButton *chaptersCheckbox;
@@ -118,8 +114,6 @@ static NSString * const kFormatMKVI = @"mkv";
   [_gpuRadioVAAPI release];
   [_gpuRadioNVENC release];
   [_gpuTooltipField release];
-  [_advancedCheckbox release];
-  [_advancedContainer release];
   [_codecPopup release];
   [_videoBitrateSlider release];
   [_videoBitrateLabel release];
@@ -130,7 +124,6 @@ static NSString * const kFormatMKVI = @"mkv";
   [_watermarkTextField release];
   [_watermarkPositionPopup release];
   [_watermarkOpacitySlider release];
-  [_watermarkOpacityLabel release];
   [_watermarkBrowseButton release];
   [_audioOnlyCheckbox release];
   [_chaptersCheckbox release];
@@ -505,139 +498,20 @@ static NSString * const kFormatMKVI = @"mkv";
 
   [_progressWindow close];
 
-  NSString *techDetails = error.localizedRecoverySuggestion;
-  BOOL hasDetails = (techDetails.length > 0);
+  NSString *message = error.localizedDescription ?: @"An unknown error occurred.";
+  NSString *details = error.localizedRecoverySuggestion;
+  if (details.length > 0)
+    message = [NSString stringWithFormat: @"%@\n\n%@", message, details];
 
-  NSRect sheetFrame = NSMakeRect(0, 0, 420, hasDetails ? 200 : 150);
-  NSPanel *sheet = [[NSPanel alloc] initWithContentRect: sheetFrame
-                                             styleMask: (NSTitledWindowMask
-                                                        | NSClosableWindowMask
-                                                        | NSUtilityWindowMask)
-                                               backing: NSBackingStoreBuffered
-                                                 defer: NO];
-  [sheet setTitle: @"Export Failed"];
-  [sheet setFloatingPanel: YES];
-
-  NSView *content = sheet.contentView;
-
-  CGFloat y = sheetFrame.size.height - METRICS_CONTENT_TOP_MARGIN - 30;
-  NSTextField *msgLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 372, 30)];
-  [msgLabel setStringValue: error.localizedDescription ?: @"An unknown error occurred."];
-  [msgLabel setEditable: NO];
-  [msgLabel setBordered: NO];
-  [msgLabel setDrawsBackground: NO];
-  [content addSubview: msgLabel];
-  [msgLabel release];
-
-  y -= 30;
-
-  NSScrollView *detailsScrollView = nil;
-  NSButton *toggleButton = nil;
-
-  if (hasDetails)
-    {
-      toggleButton = [[NSButton alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 200, METRICS_RADIO_BUTTON_SIZE)];
-      [toggleButton setButtonType: NSSwitchButton];
-      [toggleButton setTitle: @"Show Technical Details"];
-      [toggleButton setState: NSOffState];
-      [content addSubview: toggleButton];
-      [toggleButton release];
-
-      y -= 90;
-
-      detailsScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 372, 80)];
-      [detailsScrollView setHasVerticalScroller: YES];
-      [detailsScrollView setHasHorizontalScroller: NO];
-      [detailsScrollView setAutohidesScrollers: YES];
-      [detailsScrollView setBorderType: NSBezelBorder];
-      [detailsScrollView setHidden: YES];
-      [content addSubview: detailsScrollView];
-
-      NSTextView *textView = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 352, 80)];
-      [textView setEditable: NO];
-      [textView setSelectable: YES];
-      [textView setString: techDetails];
-      [textView setFont: [NSFont userFixedPitchFontOfSize: 11]];
-      [textView setTextColor: [NSColor secondaryLabelColor]];
-      [[textView textContainer] setContainerSize: NSMakeSize(352, CGFLOAT_MAX)];
-      [[textView textContainer] setWidthTracksTextView: YES];
-      [detailsScrollView setDocumentView: textView];
-      [textView release];
-
-      [detailsScrollView release];
-    }
-
-  y -= 30;
-
-  NSButton *okButton = [[NSButton alloc] initWithFrame: NSMakeRect(420 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, y, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
-  [okButton setTitle: @"OK"];
-  [okButton setButtonType: NSMomentaryLightButton];
-  [okButton setBezelStyle: NSRoundedBezelStyle];
-  [okButton setTarget: self];
-  [okButton setAction: @selector(dismissErrorSheet:)];
-  [content addSubview: okButton];
-  [okButton release];
-
-  if (toggleButton != nil)
-    {
-      [toggleButton setTarget: self];
-      [toggleButton setAction: @selector(toggleTechnicalDetails:)];
-    }
-
-  objc_setAssociatedObject(sheet, "detailsScrollView", detailsScrollView, OBJC_ASSOCIATION_RETAIN);
-  objc_setAssociatedObject(sheet, "toggleButton", toggleButton, OBJC_ASSOCIATION_RETAIN);
-  objc_setAssociatedObject(sheet, "sheetFrameNormal", [NSValue valueWithRect: sheetFrame], OBJC_ASSOCIATION_RETAIN);
-
-  NSRect expandedFrame = sheetFrame;
-  expandedFrame.size.height += 100;
-  objc_setAssociatedObject(sheet, "sheetFrameExpanded", [NSValue valueWithRect: expandedFrame], OBJC_ASSOCIATION_RETAIN);
-
-  [sheet center];
-  [sheet makeKeyAndOrderFront: nil];
-}
-
-- (void)toggleTechnicalDetails:(id)sender
-{
-  NSButton *button = sender;
-  NSView *contentView = [button superview];
-
-  NSScrollView *scrollView = nil;
-  for (NSView *subview in contentView.subviews)
-    {
-      if ([subview isKindOfClass: [NSScrollView class]])
-        {
-          scrollView = (NSScrollView *)subview;
-          break;
-        }
-    }
-
-  if (scrollView == nil)
-    return;
-
-  NSPanel *sheet = (NSPanel *)[contentView window];
-  BOOL currentlyHidden = [scrollView isHidden];
-  [scrollView setHidden: !currentlyHidden];
-
-  NSRect newFrame;
-  if (currentlyHidden)
-    {
-      NSValue *expandedValue = objc_getAssociatedObject(sheet, "sheetFrameExpanded");
-      newFrame = [expandedValue rectValue];
-    }
-  else
-    {
-      NSValue *normalValue = objc_getAssociatedObject(sheet, "sheetFrameNormal");
-      newFrame = [normalValue rectValue];
-    }
-
-  [sheet setFrame: newFrame display: YES animate: YES];
-}
-
-- (void)dismissErrorSheet:(id)sender
-{
-  NSView *contentView = [sender superview];
-  NSWindow *window = [contentView window];
-  [window close];
+  /* The themed alert already follows the dialog metrics and scrolls long
+   * exporter output instead of growing past the screen. */
+  NSAlert *alert = [[NSAlert alloc] init];
+  [alert setAlertStyle: NSWarningAlertStyle];
+  [alert setMessageText: @"Export Failed"];
+  [alert setInformativeText: message];
+  [alert addButtonWithTitle: @"OK"];
+  [alert runModal];
+  [alert release];
 }
 
 - (void)cancelProgress:(id)sender
@@ -668,8 +542,16 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (void)buildExportWindow
 {
-  NSRect frame = NSMakeRect(0, 0, 480, 520);
-  _exportWindow = [[NSWindow alloc] initWithContentRect: frame
+  /* Wide enough for the four GPU choices on one line, which keeps the
+   * tallest pane, and so the window, within the dialog height limit. */
+  const CGFloat contentWidth = 560;
+  const CGFloat paneInset = METRICS_SPACE_16;
+  const CGFloat popupWidth = 200;
+  const CGFloat numberWidth = 80;
+  const CGFloat sliderWidth = 200;
+  const CGFloat valueWidth = 80;
+
+  _exportWindow = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, 300)
                                              styleMask: (NSTitledWindowMask
                                                         | NSClosableWindowMask
                                                         | NSMiniaturizableWindowMask)
@@ -680,339 +562,207 @@ static NSString * const kFormatMKVI = @"mkv";
   [_exportWindow setReleasedWhenClosed: NO];
 
   NSView *content = _exportWindow.contentView;
-  CGFloat contentH = NSHeight([content bounds]);
-  CGFloat y = contentH - METRICS_CONTENT_TOP_MARGIN - METRICS_TEXT_INPUT_FIELD_HEIGHT;
-  CGFloat labelX = METRICS_CONTENT_SIDE_MARGIN;
-  CGFloat fieldX = 138;
-  CGFloat fieldW = 318;
-  CGFloat rowH = METRICS_TEXT_INPUT_FIELD_HEIGHT;
-  CGFloat gap = METRICS_SPACE_8;
+  NSTabView *tabView = [[NSTabView alloc] initWithFrame:
+    NSMakeRect(0, 0, contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2, 300)];
+  NSRect paneFrame = [tabView contentRect];
 
-  NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Preset:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
+  /* One label column for all panes so that switching tabs does not shift
+   * the controls sideways. */
+  CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
+    @"Preset:", @"Output Path:", @"Format:", @"Resolution:", @"Frame Rate:",
+    @"Text:", @"Position:", @"Opacity:", @"Codec:", @"Video Bitrate:",
+    @"Audio Bitrate:", @"GOP Size:", @"GPU Acceleration:"]];
 
-  _presetPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW, rowH)];
-  [_presetPopup addItemsWithTitles: @[kExportPresetWeb, kExportPresetHD, kExportPresetFullHD, kExportPreset4K, kExportPresetCustom]];
+  NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
+  VEDialogLayout *general = [[[VEDialogLayout alloc] initWithView: generalPane
+                                                              left: paneInset
+                                                        labelWidth: labelWidth] autorelease];
+  CGFloat fieldWidth = NSWidth(paneFrame) - paneInset - [general controlX];
+
+  _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[kExportPresetWeb, kExportPresetHD, kExportPresetFullHD, kExportPreset4K, kExportPresetCustom]
+                                                 width: popupWidth] retain];
   [_presetPopup selectItemAtIndex: _selectedPreset];
   [_presetPopup setTarget: self];
   [_presetPopup setAction: @selector(presetChanged:)];
-  [content addSubview: _presetPopup];
+  [general addRowWithLabel: @"Preset:" controls: @[_presetPopup]];
 
-  y -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Output Path:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _outputPathField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW - 70, rowH)];
+  NSButton *browseButton = [VEDialogLayout pushButtonWithTitle: @"Browse..."
+                                                        target: self
+                                                        action: @selector(browseOutputPath:)];
+  _outputPathField = [[VEDialogLayout textFieldWithWidth:
+    fieldWidth - METRICS_SPACE_12 - NSWidth([browseButton frame])] retain];
   [_outputPathField setPlaceholderString: @"/path/to/export.mp4"];
-  [content addSubview: _outputPathField];
+  [general addRowWithLabel: @"Output Path:" controls: @[_outputPathField, browseButton]];
 
-  NSButton *browseBtn = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + fieldW - 70, y, 70, rowH)];
-  [browseBtn setTitle: @"Browse..."];
-  [browseBtn setTarget: self];
-  [browseBtn setAction: @selector(browseOutputPath:)];
-  [content addSubview: browseBtn];
-  [browseBtn release];
-
-  y -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Format:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _formatPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW, rowH)];
-  [_formatPopup addItemsWithTitles: @[@"MP4", @"WebM", @"QuickTime MOV", @"Matroska MKV"]];
+  _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[@"MP4", @"WebM", @"QuickTime MOV", @"Matroska MKV"]
+                                                 width: popupWidth] retain];
   [_formatPopup selectItemAtIndex: 0];
-  [content addSubview: _formatPopup];
+  [general addRowWithLabel: @"Format:" controls: @[_formatPopup]];
 
-  y -= rowH + gap + 10;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Resolution:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _widthField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, 80, rowH)];
+  _widthField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_widthField setStringValue: @"1920"];
-  [content addSubview: _widthField];
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX + 90, y, 20, rowH)];
-  [label setStringValue: @"x"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _heightField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX + 110, y, 80, rowH)];
+  _heightField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_heightField setStringValue: @"1080"];
-  [content addSubview: _heightField];
+  [general addRowWithLabel: @"Resolution:"
+                  controls: @[_widthField, [VEDialogLayout labelWithString: @"x"], _heightField]];
 
-  y -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Frame Rate:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _fpsField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, 80, rowH)];
+  _fpsField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_fpsField setStringValue: @"30"];
-  [content addSubview: _fpsField];
+  [general addRowWithLabel: @"Frame Rate:"
+                  controls: @[_fpsField, [VEDialogLayout labelWithString: @"fps"]]];
 
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX + 90, y, 60, rowH)];
-  [label setStringValue: @"fps"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
+  [general beginGroup];
+  _audioOnlyCheckbox = [[VEDialogLayout checkboxWithTitle: @"Audio Only"
+                                                   target: self
+                                                   action: @selector(audioOnlyToggled:)] retain];
+  _chaptersCheckbox = [[VEDialogLayout checkboxWithTitle: @"Include Chapter Markers"
+                                                  target: self
+                                                  action: @selector(chaptersToggled:)] retain];
+  [general addToggleRowWithLabel: nil controls: @[_audioOnlyCheckbox, _chaptersCheckbox]];
 
-  y -= rowH + gap + 10;
+  NSView *watermarkPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
+  VEDialogLayout *watermark = [[[VEDialogLayout alloc] initWithView: watermarkPane
+                                                                left: paneInset
+                                                          labelWidth: labelWidth] autorelease];
 
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"GPU Acceleration:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
+  _watermarkCheckbox = [[VEDialogLayout checkboxWithTitle: @"Add Watermark"
+                                                   target: self
+                                                   action: @selector(watermarkToggled:)] retain];
+  [watermark addToggleRowWithLabel: nil controls: @[_watermarkCheckbox]];
 
-  NSString *detectedGpuInfo = [self detectGpuForTooltip];
-  NSString *tooltip = detectedGpuInfo ?: @"No GPU detected";
-
-  _gpuRadioNone = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX, y, 80, rowH)];
-  [_gpuRadioNone setButtonType: NSRadioButton];
-  [_gpuRadioNone setTitle: @"None"];
-  [_gpuRadioNone setState: NSOffState];
-  [_gpuRadioNone setTarget: self];
-  [_gpuRadioNone setAction: @selector(gpuRadioChanged:)];
-  [content addSubview: _gpuRadioNone];
-
-  _gpuRadioAuto = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 90, y, 70, rowH)];
-  [_gpuRadioAuto setButtonType: NSRadioButton];
-  [_gpuRadioAuto setTitle: @"Auto"];
-  [_gpuRadioAuto setState: NSOnState];
-  [_gpuRadioAuto setToolTip: tooltip];
-  [_gpuRadioAuto setTarget: self];
-  [_gpuRadioAuto setAction: @selector(gpuRadioChanged:)];
-  [content addSubview: _gpuRadioAuto];
-
-  _gpuRadioVAAPI = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 170, y, 80, rowH)];
-  [_gpuRadioVAAPI setButtonType: NSRadioButton];
-  [_gpuRadioVAAPI setTitle: @"VAAPI"];
-  [_gpuRadioVAAPI setToolTip: @"Intel VAAPI (via iHD driver)"];
-  [_gpuRadioVAAPI setTarget: self];
-  [_gpuRadioVAAPI setAction: @selector(gpuRadioChanged:)];
-  [content addSubview: _gpuRadioVAAPI];
-
-  _gpuRadioNVENC = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + 260, y, 90, rowH)];
-  [_gpuRadioNVENC setButtonType: NSRadioButton];
-  [_gpuRadioNVENC setTitle: @"NVENC"];
-  [_gpuRadioNVENC setToolTip: @"NVIDIA NVENC"];
-  [_gpuRadioNVENC setTarget: self];
-  [_gpuRadioNVENC setAction: @selector(gpuRadioChanged:)];
-  [content addSubview: _gpuRadioNVENC];
-
-  [self updateGpuRadioStates];
-
-  y -= rowH + 10;
-
-  _audioOnlyCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
-  [_audioOnlyCheckbox setButtonType: NSSwitchButton];
-  [_audioOnlyCheckbox setTitle: @"Audio Only"];
-  [_audioOnlyCheckbox setState: NSOffState];
-  [_audioOnlyCheckbox setTarget: self];
-  [_audioOnlyCheckbox setAction: @selector(audioOnlyToggled:)];
-  [content addSubview: _audioOnlyCheckbox];
-
-  y -= rowH + 10;
-
-  _chaptersCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
-  [_chaptersCheckbox setButtonType: NSSwitchButton];
-  [_chaptersCheckbox setTitle: @"Include Chapter Markers"];
-  [_chaptersCheckbox setState: NSOffState];
-  [_chaptersCheckbox setTarget: self];
-  [_chaptersCheckbox setAction: @selector(chaptersToggled:)];
-  [content addSubview: _chaptersCheckbox];
-
-  y -= rowH + 10;
-
-  _watermarkCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
-  [_watermarkCheckbox setButtonType: NSSwitchButton];
-  [_watermarkCheckbox setTitle: @"Watermark"];
-  [_watermarkCheckbox setState: NSOffState];
-  [_watermarkCheckbox setTarget: self];
-  [_watermarkCheckbox setAction: @selector(watermarkToggled:)];
-  [content addSubview: _watermarkCheckbox];
-
-  y -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Watermark Text:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _watermarkTextField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW - 90, rowH)];
+  [watermark beginGroup];
+  _watermarkBrowseButton = [[VEDialogLayout pushButtonWithTitle: @"Browse..."
+                                                         target: self
+                                                         action: @selector(watermarkBrowseImage:)] retain];
+  [_watermarkBrowseButton setEnabled: NO];
+  _watermarkTextField = [[VEDialogLayout textFieldWithWidth:
+    fieldWidth - METRICS_SPACE_12 - NSWidth([_watermarkBrowseButton frame])] retain];
   [_watermarkTextField setPlaceholderString: @"Enter watermark text"];
   [_watermarkTextField setEnabled: NO];
-  [content addSubview: _watermarkTextField];
+  [watermark addRowWithLabel: @"Text:"
+                    controls: @[_watermarkTextField, _watermarkBrowseButton]];
 
-  _watermarkBrowseButton = [[NSButton alloc] initWithFrame: NSMakeRect(fieldX + fieldW - 80, y, 70, rowH)];
-  [_watermarkBrowseButton setTitle: @"Browse..."];
-  [_watermarkBrowseButton setTarget: self];
-  [_watermarkBrowseButton setAction: @selector(watermarkBrowseImage:)];
-  [_watermarkBrowseButton setEnabled: NO];
-  [content addSubview: _watermarkBrowseButton];
-
-  y -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
-  [label setStringValue: @"Position:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _watermarkPositionPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(fieldX, y, 150, rowH)];
-  [_watermarkPositionPopup addItemsWithTitles: @[@"Top Left", @"Top Right", @"Bottom Left", @"Bottom Right", @"Center"]];
+  _watermarkPositionPopup = [[VEDialogLayout popUpButtonWithItems: @[@"Top Left", @"Top Right", @"Bottom Left", @"Bottom Right", @"Center"]
+                                                            width: popupWidth] retain];
   [_watermarkPositionPopup selectItemAtIndex: 3];
   [_watermarkPositionPopup setEnabled: NO];
-  [content addSubview: _watermarkPositionPopup];
+  [watermark addRowWithLabel: @"Position:" controls: @[_watermarkPositionPopup]];
 
-  _watermarkOpacityLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX + 160, y, 60, rowH)];
-  [_watermarkOpacityLabel setStringValue: @"Opacity:"];
-  [_watermarkOpacityLabel setEditable: NO];
-  [_watermarkOpacityLabel setBordered: NO];
-  [content addSubview: _watermarkOpacityLabel];
-
-  _watermarkOpacitySlider = [[NSSlider alloc] initWithFrame: NSMakeRect(fieldX + 220, y, 100, rowH)];
-  [_watermarkOpacitySlider setMinValue: 0.1];
-  [_watermarkOpacitySlider setMaxValue: 1.0];
+  _watermarkOpacitySlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                                    minValue: 0.1
+                                                    maxValue: 1.0] retain];
   [_watermarkOpacitySlider setDoubleValue: 0.7];
   [_watermarkOpacitySlider setEnabled: NO];
-  [content addSubview: _watermarkOpacitySlider];
+  [watermark addRowWithLabel: @"Opacity:" controls: @[_watermarkOpacitySlider]];
 
-  y -= rowH + 10;
+  NSView *advancedPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
+  VEDialogLayout *advanced = [[[VEDialogLayout alloc] initWithView: advancedPane
+                                                               left: paneInset
+                                                         labelWidth: labelWidth] autorelease];
 
-  _advancedCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(labelX, y, 200, rowH)];
-  [_advancedCheckbox setButtonType: NSSwitchButton];
-  [_advancedCheckbox setTitle: @"Advanced"];
-  [_advancedCheckbox setState: NSOffState];
-  [_advancedCheckbox setTarget: self];
-  [_advancedCheckbox setAction: @selector(toggleAdvancedSettings:)];
-  [content addSubview: _advancedCheckbox];
-
-  _advancedContainer = [[NSView alloc] initWithFrame: NSMakeRect(labelX, METRICS_CONTENT_BOTTOM_MARGIN, fieldW, 180)];
-  [_advancedContainer setHidden: YES];
-  [content addSubview: _advancedContainer];
-
-  CGFloat ay = 150;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
-  [label setStringValue: @"Codec:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [_advancedContainer addSubview: label];
-  [label release];
-
-  _codecPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
-  [_codecPopup addItemsWithTitles: @[@"H.264", @"H.265/HEVC", @"VP9", @"AV1"]];
+  _codecPopup = [[VEDialogLayout popUpButtonWithItems: @[@"H.264", @"H.265/HEVC", @"VP9", @"AV1"]
+                                                width: popupWidth] retain];
   [_codecPopup selectItemAtIndex: 0];
-  [_advancedContainer addSubview: _codecPopup];
+  [advanced addRowWithLabel: @"Codec:" controls: @[_codecPopup]];
 
-  ay -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
-  [label setStringValue: @"Video Bitrate:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [_advancedContainer addSubview: label];
-  [label release];
-
-  _videoBitrateSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
-  [_videoBitrateSlider setMinValue: 1000];
-  [_videoBitrateSlider setMaxValue: 20000];
+  _videoBitrateSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                                minValue: 1000
+                                                maxValue: 20000] retain];
   [_videoBitrateSlider setDoubleValue: 8000];
   [_videoBitrateSlider setTarget: self];
   [_videoBitrateSlider setAction: @selector(videoBitrateChanged:)];
-  [_advancedContainer addSubview: _videoBitrateSlider];
+  _videoBitrateLabel = [[VEDialogLayout valueLabelWithString: @"8000 kbps"
+                                                       width: valueWidth] retain];
+  [advanced addRowWithLabel: @"Video Bitrate:"
+                   controls: @[_videoBitrateSlider, _videoBitrateLabel]];
 
-  _videoBitrateLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(330, ay, 100, rowH)];
-  [_videoBitrateLabel setStringValue: @"8000 kbps"];
-  [_videoBitrateLabel setEditable: NO];
-  [_videoBitrateLabel setBordered: NO];
-  [_advancedContainer addSubview: _videoBitrateLabel];
-
-  ay -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
-  [label setStringValue: @"Audio Bitrate:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [_advancedContainer addSubview: label];
-  [label release];
-
-  _audioBitratePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
-  [_audioBitratePopup addItemsWithTitles: @[@"128 kbps", @"192 kbps", @"256 kbps", @"320 kbps"]];
+  _audioBitratePopup = [[VEDialogLayout popUpButtonWithItems: @[@"128 kbps", @"192 kbps", @"256 kbps", @"320 kbps"]
+                                                       width: popupWidth] retain];
   [_audioBitratePopup selectItemAtIndex: 1];
-  [_advancedContainer addSubview: _audioBitratePopup];
+  [advanced addRowWithLabel: @"Audio Bitrate:" controls: @[_audioBitratePopup]];
 
-  ay -= rowH + gap;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(0, ay, 120, rowH)];
-  [label setStringValue: @"GOP Size:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [_advancedContainer addSubview: label];
-  [label release];
-
-  _gopSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(120, ay, 200, rowH)];
-  [_gopSlider setMinValue: 1];
-  [_gopSlider setMaxValue: 30];
+  _gopSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                       minValue: 1
+                                       maxValue: 30] retain];
   [_gopSlider setDoubleValue: 12];
   [_gopSlider setTarget: self];
   [_gopSlider setAction: @selector(gopSizeChanged:)];
-  [_advancedContainer addSubview: _gopSlider];
+  _gopLabel = [[VEDialogLayout valueLabelWithString: @"12 sec"
+                                              width: valueWidth] retain];
+  [advanced addRowWithLabel: @"GOP Size:" controls: @[_gopSlider, _gopLabel]];
 
-  _gopLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(330, ay, 100, rowH)];
-  [_gopLabel setStringValue: @"12 sec"];
-  [_gopLabel setEditable: NO];
-  [_gopLabel setBordered: NO];
-  [_advancedContainer addSubview: _gopLabel];
+  [advanced beginGroup];
+  /* Known before sizing the radio, since its title decides its width. */
+  NSString *autoTitle = ([VEExportTask vaapiAvailable] || [VEExportTask nvencAvailable])
+                        ? @"Auto" : @"Auto (none)";
+  _gpuRadioNone = [[VEDialogLayout radioButtonWithTitle: @"None"
+                                                 target: self
+                                                 action: @selector(gpuRadioChanged:)] retain];
+  _gpuRadioAuto = [[VEDialogLayout radioButtonWithTitle: autoTitle
+                                                 target: self
+                                                 action: @selector(gpuRadioChanged:)] retain];
+  [_gpuRadioAuto setState: NSOnState];
+  [_gpuRadioAuto setToolTip: [self detectGpuForTooltip] ?: @"No GPU detected"];
+  _gpuRadioVAAPI = [[VEDialogLayout radioButtonWithTitle: @"VAAPI"
+                                                  target: self
+                                                  action: @selector(gpuRadioChanged:)] retain];
+  [_gpuRadioVAAPI setToolTip: @"Intel VAAPI (via iHD driver)"];
+  _gpuRadioNVENC = [[VEDialogLayout radioButtonWithTitle: @"NVENC"
+                                                  target: self
+                                                  action: @selector(gpuRadioChanged:)] retain];
+  [_gpuRadioNVENC setToolTip: @"NVIDIA NVENC"];
+  [advanced addToggleRowWithLabel: @"GPU Acceleration:"
+                         controls: @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC]];
+  [self updateGpuRadioStates];
 
-  y -= rowH + 10;
+  NSArray *panes = @[
+    @[@"General", generalPane, general],
+    @[@"Watermark", watermarkPane, watermark],
+    @[@"Advanced", advancedPane, advanced]
+  ];
+  CGFloat paneHeight = 0;
+  for (NSArray *pane in panes)
+    {
+      VEDialogLayout *form = pane[2];
+      paneHeight = MAX(paneHeight, [form height] + paneInset * 2);
+    }
 
-  NSButton *exportBtn = [[NSButton alloc] initWithFrame: NSMakeRect(376, METRICS_CONTENT_BOTTOM_MARGIN, 80, METRICS_BUTTON_HEIGHT + 12)];
-  [exportBtn setTitle: @"Export"];
-  [exportBtn setButtonType: NSMomentaryLightButton];
-  [exportBtn setBezelStyle: NSRoundedBezelStyle];
-  [exportBtn setTarget: self];
-  [exportBtn setAction: @selector(startExport:)];
-  [content addSubview: exportBtn];
-  [exportBtn release];
+  /* The tab strip and border take whatever the theme draws around a pane,
+   * so size the tab view from the pane rather than the other way round. */
+  CGFloat chromeHeight = NSHeight([tabView frame]) - NSHeight(paneFrame);
+  [tabView setFrameSize: NSMakeSize(NSWidth([tabView frame]), paneHeight + chromeHeight)];
+  paneFrame = [tabView contentRect];
+  for (NSArray *pane in panes)
+    {
+      NSView *view = pane[1];
+      VEDialogLayout *form = pane[2];
+      [view setFrame: paneFrame];
+      [form moveToTop: NSHeight(paneFrame) - paneInset];
 
-  NSButton *cancelBtn = [[NSButton alloc] initWithFrame: NSMakeRect(284, METRICS_CONTENT_BOTTOM_MARGIN, 80, METRICS_BUTTON_HEIGHT + 12)];
-  [cancelBtn setTitle: @"Cancel"];
-  [cancelBtn setButtonType: NSMomentaryLightButton];
-  [cancelBtn setBezelStyle: NSRoundedBezelStyle];
-  [cancelBtn setTarget: self];
-  [cancelBtn setAction: @selector(cancelExportAction:)];
-  [content addSubview: cancelBtn];
-  [cancelBtn release];
+      NSTabViewItem *item = [[NSTabViewItem alloc] initWithIdentifier: pane[0]];
+      [item setLabel: pane[0]];
+      [item setView: view];
+      [tabView addTabViewItem: item];
+      [item release];
+    }
+
+  VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
+                                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                                      labelWidth: 0];
+  [layout addFullWidthView: tabView];
+  [tabView release];
+
+  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: @"Cancel"
+                                                        target: self
+                                                        action: @selector(cancelExportAction:)];
+  [cancelButton setKeyEquivalent: @"\e"];
+  NSButton *exportButton = [VEDialogLayout pushButtonWithTitle: @"Export"
+                                                        target: self
+                                                        action: @selector(startExport:)];
+  [exportButton setKeyEquivalent: @"\r"];
+
+  [layout finishInWindow: _exportWindow buttons: @[exportButton, cancelButton]];
+  [layout release];
 
   [self applyPreset: _selectedPreset];
 }
@@ -1025,8 +775,11 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (void)buildProgressWindow
 {
-  NSRect frame = NSMakeRect(0, 0, 400, 160);
-  _progressWindow = [[NSWindow alloc] initWithContentRect: frame
+  const CGFloat contentWidth = METRICS_WIN_MIN_WIDTH;
+  const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+  const CGFloat halfWidth = floor((innerWidth - METRICS_SPACE_8) / 2);
+
+  _progressWindow = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, 100)
                                               styleMask: (NSTitledWindowMask
                                                          | NSClosableWindowMask)
                                                 backing: NSBackingStoreBuffered
@@ -1036,54 +789,40 @@ static NSString * const kFormatMKVI = @"mkv";
   [_progressWindow setReleasedWhenClosed: NO];
 
   NSView *content = _progressWindow.contentView;
-  CGFloat y = 160 - METRICS_CONTENT_TOP_MARGIN - METRICS_TEXT_INPUT_FIELD_HEIGHT;
+  VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
+                                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                                      labelWidth: 0];
 
-  _progressLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 352, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_progressLabel setStringValue: @"Exporting..."];
-  [_progressLabel setEditable: NO];
-  [_progressLabel setBordered: NO];
-  [_progressLabel setDrawsBackground: NO];
-  [content addSubview: _progressLabel];
+  _progressLabel = [[VEDialogLayout valueLabelWithString: @"Exporting..."
+                                                   width: innerWidth] retain];
+  [layout addCaption: _progressLabel];
 
-  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_8;
-
-  _progressBar = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 352, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
+  _progressBar = [[VEDialogLayout progressBarWithWidth: innerWidth] retain];
   [_progressBar setMinValue: 0.0];
   [_progressBar setMaxValue: 100.0];
   [_progressBar setIndeterminate: NO];
   [_progressBar setDoubleValue: 0.0];
-  [content addSubview: _progressBar];
+  [layout addFullWidthView: _progressBar];
 
-  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_8;
+  _elapsedField = [[VEDialogLayout valueLabelWithString: @"Elapsed: 00:00"
+                                                  width: halfWidth] retain];
+  _etaField = [[VEDialogLayout valueLabelWithString: @"ETA: --:--"
+                                              width: halfWidth] retain];
+  [_etaField setAlignment: NSRightTextAlignment];
+  [layout addRowWithLabel: nil controls: @[_elapsedField, _etaField]];
 
-  _elapsedField = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 170, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_elapsedField setStringValue: @"Elapsed: 00:00"];
-  [_elapsedField setEditable: NO];
-  [_elapsedField setBordered: NO];
-  [_elapsedField setDrawsBackground: NO];
-  [content addSubview: _elapsedField];
-
-  _etaField = [[NSTextField alloc] initWithFrame: NSMakeRect(200, y, 176, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_etaField setStringValue: @"ETA: --:--"];
-  [_etaField setEditable: NO];
-  [_etaField setBordered: NO];
-  [_etaField setDrawsBackground: NO];
-  [content addSubview: _etaField];
-
-  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_12;
-
-  _revealButton = [[NSButton alloc] initWithFrame: NSMakeRect(200, METRICS_CONTENT_BOTTOM_MARGIN, 176, METRICS_BUTTON_HEIGHT + 12)];
-  [_revealButton setTitle: @"Reveal in Finder"];
-  [_revealButton setTarget: self];
-  [_revealButton setAction: @selector(revealOutput:)];
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+                                                target: self
+                                                action: @selector(cancelProgress:)] retain];
+  [_cancelButton setKeyEquivalent: @"\e"];
+  _revealButton = [[VEDialogLayout pushButtonWithTitle: @"Show in Workspace"
+                                                target: self
+                                                action: @selector(revealOutput:)] retain];
   [_revealButton setEnabled: NO];
-  [content addSubview: _revealButton];
 
-  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, METRICS_CONTENT_BOTTOM_MARGIN, 100, METRICS_BUTTON_HEIGHT + 12)];
-  [_cancelButton setTitle: @"Cancel"];
-  [_cancelButton setTarget: self];
-  [_cancelButton setAction: @selector(cancelProgress:)];
-  [content addSubview: _cancelButton];
+  [layout finishInWindow: _progressWindow buttons: @[_cancelButton]];
+  [VEDialogLayout placeAlternateButton: _revealButton inView: content];
+  [layout release];
 }
 
 #pragma mark - NSWindowDelegate
@@ -1120,38 +859,16 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (void)updateGpuRadioStates
 {
-  BOOL vaapiAvailable = [VEExportTask vaapiAvailable];
-  BOOL nvencAvailable = [VEExportTask nvencAvailable];
-
-  [_gpuRadioVAAPI setEnabled: vaapiAvailable];
-  [_gpuRadioNVENC setEnabled: nvencAvailable];
-
-  if (!vaapiAvailable && !nvencAvailable)
-    {
-      [_gpuRadioAuto setTitle: @"Auto (none)"];
-    }
-  else
-    {
-      [_gpuRadioAuto setTitle: @"Auto"];
-    }
+  [_gpuRadioVAAPI setEnabled: [VEExportTask vaapiAvailable]];
+  [_gpuRadioNVENC setEnabled: [VEExportTask nvencAvailable]];
 }
 
 - (void)gpuRadioChanged:(id)sender
 {
-  (void)sender;
-}
-
-- (void)toggleAdvancedSettings:(id)sender
-{
-  NSButton *checkbox = sender;
-  BOOL showAdvanced = (checkbox.state == NSOnState);
-  [_advancedContainer setHidden: !showAdvanced];
-
-  NSRect frame = [_exportWindow frame];
-  CGFloat delta = showAdvanced ? 160 : -160;
-  frame.size.height += delta;
-  frame.origin.y -= delta;
-  [_exportWindow setFrame: frame display: YES animate: YES];
+  /* Separate radio buttons are not grouped automatically, so keep exactly
+   * one of them selected. */
+  for (NSButton *radio in @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC])
+    [radio setState: radio == sender ? NSOnState : NSOffState];
 }
 
 - (void)audioOnlyToggled:(id)sender

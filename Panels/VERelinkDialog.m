@@ -7,6 +7,7 @@
 #import "VERelinkDialog.h"
 #import "VEMediaAsset.h"
 #import "AppearanceMetrics.h"
+#import "VEDialogLayout.h"
 
 @interface VERelinkDialog ()
 @property (nonatomic, retain) NSTableView *tableView;
@@ -25,6 +26,9 @@
       _missingAssets = [missingAssets copy];
       _results = [NSMutableDictionary new];
       [self setTitle: @"Locate Missing Media"];
+      /* +presentWithAssets:delegate: owns the dialog and releases it after
+       * the modal session; closing must not free it a second time. */
+      [self setReleasedWhenClosed: NO];
       [self buildUI];
     }
   return self;
@@ -32,25 +36,27 @@
 
 - (void)buildUI
 {
+  const CGFloat listHeight = 240;
   NSView *content = self.contentView;
-  NSRect bounds = [content bounds];
+  CGFloat innerWidth = NSWidth([content bounds]) - METRICS_CONTENT_SIDE_MARGIN * 2;
 
-  NSTextField *header = [[NSTextField alloc] initWithFrame:
-    NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, bounds.size.height - 50, bounds.size.width - METRICS_CONTENT_SIDE_MARGIN * 2, 30)];
-  header.stringValue = @"The following media files could not be found:";
-  header.editable = NO;
-  header.bordered = NO;
-  header.backgroundColor = [NSColor controlColor];
-  [content addSubview: header];
-  [header release];
+  VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
+                                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                                      labelWidth: 0];
+  [layout addCaption: [VEDialogLayout labelWithString:
+    @"The following media files could not be found:"]];
 
   NSScrollView *scroll = [[NSScrollView alloc]
-    initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 60, bounds.size.width - METRICS_CONTENT_SIDE_MARGIN * 2, bounds.size.height - 120)];
+    initWithFrame: NSMakeRect(0, 0, innerWidth, listHeight)];
   scroll.hasVerticalScroller = YES;
-  scroll.autohidesScrollers = YES;
+  /* A permanent scroller keeps the row width, and so the Locate button,
+   * inside the visible area. */
+  scroll.autohidesScrollers = NO;
   scroll.borderType = NSBezelBorder;
+  NSSize listSize = [scroll contentSize];
 
-  NSTableView *tv = [[NSTableView alloc] initWithFrame: NSZeroRect];
+  NSTableView *tv = [[NSTableView alloc]
+    initWithFrame: NSMakeRect(0, 0, listSize.width, listSize.height)];
   tv.delegate = (id<NSTableViewDelegate>)self;
   tv.dataSource = (id<NSTableViewDataSource>)self;
   tv.headerView = nil;
@@ -59,32 +65,30 @@
 
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"asset"];
   col.title = @"Missing Asset";
+  col.width = listSize.width;
   [tv addTableColumn: col];
   [col release];
 
   scroll.documentView = tv;
-  [content addSubview: scroll];
   self.tableView = tv;
   [tv release];
+  [layout addFullWidthView: scroll];
   [scroll release];
 
-  NSButton *relinkAll = [[NSButton alloc]
-    initWithFrame: NSMakeRect(bounds.size.width - METRICS_CONTENT_SIDE_MARGIN - 200, METRICS_CONTENT_BOTTOM_MARGIN, 200, METRICS_BUTTON_HEIGHT + 12)];
-  relinkAll.title = @"Relink Matching";
-  relinkAll.bezelStyle = NSRoundedBezelStyle;
-  relinkAll.target = self;
-  relinkAll.action = @selector(relinkMatching:);
-  [content addSubview: relinkAll];
-  [relinkAll release];
+  NSButton *doneButton = [VEDialogLayout pushButtonWithTitle: @"Done"
+                                                      target: self
+                                                      action: @selector(done:)];
+  [doneButton setKeyEquivalent: @"\r"];
+  NSButton *ignoreAll = [VEDialogLayout pushButtonWithTitle: @"Ignore All"
+                                                     target: self
+                                                     action: @selector(ignoreAll:)];
+  NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: @"Relink Matching"
+                                                          target: self
+                                                          action: @selector(relinkMatching:)];
 
-  NSButton *ignoreAll = [[NSButton alloc]
-    initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
-  ignoreAll.title = @"Ignore All";
-  ignoreAll.bezelStyle = NSRoundedBezelStyle;
-  ignoreAll.target = self;
-  ignoreAll.action = @selector(ignoreAll:);
-  [content addSubview: ignoreAll];
-  [ignoreAll release];
+  [layout finishInWindow: self buttons: @[doneButton, ignoreAll]];
+  [VEDialogLayout placeAlternateButton: relinkMatching inView: content];
+  [layout release];
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tv
@@ -96,41 +100,43 @@
 - (NSView *)tableView:(NSTableView *)tv viewForTableColumn:(NSTableColumn *)c
                                   row:(NSInteger)row
 {
-  (void)c;
   VEMediaAsset *asset = _missingAssets[row];
-  NSView *cell = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, tv.bounds.size.width, 60)];
+  CGFloat rowWidth = [c width];
+  CGFloat rowHeight = [tv rowHeight];
+  NSView *cell = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, rowWidth, rowHeight)];
 
-  NSTextField *name = [[NSTextField alloc] initWithFrame:
-    NSMakeRect(10, 32, tv.bounds.size.width - 20, 20)];
-  name.stringValue = asset.name ?: @"Unknown";
-  name.editable = NO;
-  name.bordered = NO;
-  name.backgroundColor = [NSColor controlColor];
-  name.font = [NSFont boldSystemFontOfSize: 13];
+  NSButton *locate = [VEDialogLayout pushButtonWithTitle: @"Locate File..."
+                                                  target: self
+                                                  action: @selector(locateFile:)];
+  locate.tag = row;
+  /* Each view is added before it is resized or moved, see
+   * -[VEDialogLayout placeRowWithLabel:controls:x:isToggle:]. */
+  [cell addSubview: locate];
+  [locate setFrameOrigin: NSMakePoint(rowWidth - METRICS_SPACE_8 - NSWidth([locate frame]),
+                                      floor((rowHeight - NSHeight([locate frame])) / 2))];
+
+  CGFloat textWidth = NSMinX([locate frame]) - METRICS_SPACE_12 - METRICS_SPACE_8;
+
+  NSTextField *name = [VEDialogLayout transparentLabelWithString: asset.name ?: @"Unknown"];
   [cell addSubview: name];
-  [name release];
+  name.font = METRICS_FONT_SYSTEM_BOLD_13;
+  [name sizeToFit];
 
   NSURL *url = asset.fileURL;
-  NSTextField *path = [[NSTextField alloc] initWithFrame:
-    NSMakeRect(10, 10, tv.bounds.size.width - 150, 16)];
-  path.stringValue = url ? url.path : @"(no path)";
-  path.editable = NO;
-  path.bordered = NO;
-  path.backgroundColor = [NSColor controlColor];
-  path.textColor = [NSColor secondaryLabelColor];
-  path.font = [NSFont systemFontOfSize: 11];
+  NSTextField *path = [VEDialogLayout transparentLabelWithString: url ? url.path : @"(no path)"];
   [cell addSubview: path];
-  [path release];
+  path.font = METRICS_FONT_SYSTEM_REGULAR_11;
+  path.textColor = [NSColor secondaryLabelColor];
+  [path sizeToFit];
+  /* Both the volume and the file name matter when locating media. */
+  [[path cell] setLineBreakMode: NSLineBreakByTruncatingMiddle];
 
-  NSButton *locate = [[NSButton alloc] initWithFrame:
-    NSMakeRect(tv.bounds.size.width - 130, 15, 120, 24)];
-  locate.title = @"Locate File";
-  locate.bezelStyle = NSRoundedBezelStyle;
-  locate.target = self;
-  locate.tag = row;
-  locate.action = @selector(locateFile:);
-  [cell addSubview: locate];
-  [locate release];
+  CGFloat nameHeight = NSHeight([name frame]);
+  CGFloat pathHeight = NSHeight([path frame]);
+  CGFloat pathY = floor((rowHeight - nameHeight - METRICS_SPACE_8 - pathHeight) / 2);
+  [path setFrame: NSMakeRect(METRICS_SPACE_8, pathY, textWidth, pathHeight)];
+  [name setFrame: NSMakeRect(METRICS_SPACE_8, pathY + pathHeight + METRICS_SPACE_8,
+                             textWidth, nameHeight)];
 
   return [cell autorelease];
 }
@@ -207,6 +213,12 @@
         [self.relinkDelegate relinkDialogDidIgnoreAsset: self asset: asset];
     }
   [self.tableView reloadData];
+}
+
+- (void)done:(id)sender
+{
+  (void)sender;
+  [self close];
 }
 
 - (NSDictionary<NSString *, NSNumber *> *)results

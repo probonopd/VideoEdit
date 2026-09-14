@@ -8,6 +8,7 @@
 #import "VEProjectTemplate.h"
 #import "VEProject.h"
 #import "AppearanceMetrics.h"
+#import "VEDialogLayout.h"
 
 @interface NewProjectDialogController () <NSTableViewDataSource, NSTableViewDelegate>
 @end
@@ -48,65 +49,62 @@
 
 - (void)loadWindow
 {
-  [super loadWindow];
+  /* Not calling super: NSWindowController's implementation loads a nib,
+   * and there is none for this code-built window (it raises on the nil
+   * nib path). */
 
-  NSRect contentRect = NSMakeRect(0, 0, 520, 380);
-  NSWindow *win = [[NSWindow alloc] initWithContentRect: contentRect
+  /* Wide enough for the name, description and format of a template row;
+   * the height follows from the content. */
+  const CGFloat contentWidth = 520;
+  const CGFloat listHeight = 260;
+  const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+
+  NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, listHeight)
                                              styleMask: NSTitledWindowMask | NSClosableWindowMask
                                                backing: NSBackingStoreBuffered
                                                  defer: NO];
   [self setWindow: win];
   [win release];
+  [win setTitle: @"New Project"];
 
-  [[self window] setTitle: @"New Project"];
+  NSView *contentView = [win contentView];
+  VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: contentView
+                                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                                      labelWidth: 0];
+  [layout addGroupTitle: @"Choose a Template"];
 
-  NSView *contentView = [[self window] contentView];
-
-  NSTextField *titleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 340, 480, 24)];
-  titleLabel.stringValue = @"Choose a Template";
-  titleLabel.font = [NSFont boldSystemFontOfSize: 16];
-  titleLabel.editable = NO;
-  titleLabel.bordered = NO;
-  titleLabel.backgroundColor = [NSColor clearColor];
-  [contentView addSubview: titleLabel];
-  [titleLabel release];
-
-  NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 70, 480, 260)];
+  NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, innerWidth, listHeight)];
   [scrollView setHasVerticalScroller: YES];
   [scrollView setBorderType: NSBezelBorder];
+  NSSize listSize = [scrollView contentSize];
 
-  _tableView = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 464, 260)];
+  _tableView = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, listSize.width, listSize.height)];
   [_tableView setDataSource: self];
   [_tableView setDelegate: self];
   [_tableView setHeaderView: nil];
   [_tableView setRowHeight: 70];
 
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"template"];
-  col.width = 464;
+  col.width = listSize.width;
   [_tableView addTableColumn: col];
   [col release];
 
   [scrollView setDocumentView: _tableView];
-  [contentView addSubview: scrollView];
+  [_tableView release];
+  [layout addFullWidthView: scrollView];
   [scrollView release];
 
-  [_tableView release];
-
-  NSButton *cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(520 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH * 2 - METRICS_BUTTON_HORIZ_INTERSPACE, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
-  [cancelButton setTitle: @"Cancel"];
-  [cancelButton setTarget: self];
-  [cancelButton setAction: @selector(cancelAction:)];
+  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: @"Cancel"
+                                                        target: self
+                                                        action: @selector(cancelAction:)];
   [cancelButton setKeyEquivalent: @"\e"];
-  [contentView addSubview: cancelButton];
-  [cancelButton release];
-
-  NSButton *createButton = [[NSButton alloc] initWithFrame: NSMakeRect(520 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
-  [createButton setTitle: @"Create"];
-  [createButton setTarget: self];
-  [createButton setAction: @selector(createAction:)];
+  NSButton *createButton = [VEDialogLayout pushButtonWithTitle: @"Create"
+                                                        target: self
+                                                        action: @selector(createAction:)];
   [createButton setKeyEquivalent: @"\r"];
-  [contentView addSubview: createButton];
-  [createButton release];
+
+  [layout finishInWindow: win buttons: @[createButton, cancelButton]];
+  [layout release];
 }
 
 - (void)cancelAction:(id)sender
@@ -139,66 +137,65 @@
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
 {
-  (void)tableView;
-  (void)tableColumn;
-
   VEProjectTemplate *tmpl = _templates[(NSUInteger)row];
+  CGFloat rowWidth = [tableColumn width];
+  CGFloat rowHeight = [tableView rowHeight];
 
-  NSView *cellView = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 464, 70)];
+  NSView *cellView = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, rowWidth, rowHeight)];
 
-  NSRect thumbRect = NSMakeRect(8, 8, 80, 54);
+  NSRect thumbRect = NSMakeRect(METRICS_SPACE_8, METRICS_SPACE_8,
+                                80, rowHeight - METRICS_SPACE_8 * 2);
   NSBox *thumbBox = [[NSBox alloc] initWithFrame: thumbRect];
   [thumbBox setBoxType: NSBoxCustom];
   [thumbBox setBorderWidth: 1];
   [thumbBox setBorderColor: [NSColor grayColor]];
   [thumbBox setFillColor: [NSColor darkGrayColor]];
   [thumbBox setTitlePosition: NSNoTitle];
-  NSTextField *placeholder = [[NSTextField alloc] initWithFrame: NSMakeRect(20, 16, 40, 22)];
-  placeholder.stringValue = [tmpl.name substringToIndex: 1];
+  /* Each label is added before it is resized or moved, see
+   * -[VEDialogLayout placeRowWithLabel:controls:x:isToggle:]. */
+  NSTextField *placeholder = [VEDialogLayout transparentLabelWithString: [tmpl.name substringToIndex: 1]];
+  [thumbBox addSubview: placeholder];
   placeholder.font = [NSFont boldSystemFontOfSize: 18];
   placeholder.textColor = [NSColor whiteColor];
-  placeholder.editable = NO;
-  placeholder.bordered = NO;
-  placeholder.backgroundColor = [NSColor clearColor];
   placeholder.alignment = NSCenterTextAlignment;
-  [thumbBox addSubview: placeholder];
-  [placeholder release];
+  placeholder.frame = NSMakeRect(20, 16, 40, 22);
   [cellView addSubview: thumbBox];
   [thumbBox release];
 
-  NSRect nameRect = NSMakeRect(100, 40, 356, 20);
-  NSTextField *nameLabel = [[NSTextField alloc] initWithFrame: nameRect];
-  nameLabel.stringValue = tmpl.name;
-  nameLabel.font = [NSFont boldSystemFontOfSize: 14];
-  nameLabel.editable = NO;
-  nameLabel.bordered = NO;
-  nameLabel.backgroundColor = [NSColor clearColor];
-  [cellView addSubview: nameLabel];
-  [nameLabel release];
+  CGFloat textX = NSMaxX(thumbRect) + METRICS_SPACE_8;
+  CGFloat textRight = rowWidth - METRICS_SPACE_8;
 
-  NSRect descRect = NSMakeRect(100, 16, 356, 20);
-  NSTextField *descLabel = [[NSTextField alloc] initWithFrame: descRect];
-  descLabel.stringValue = tmpl.templateDescription;
-  descLabel.font = [NSFont systemFontOfSize: 12];
-  descLabel.textColor = [NSColor secondaryLabelColor];
-  descLabel.editable = NO;
-  descLabel.bordered = NO;
-  descLabel.backgroundColor = [NSColor clearColor];
-  [cellView addSubview: descLabel];
-  [descLabel release];
-
-  NSRect infoRect = NSMakeRect(360, 40, 96, 20);
-  NSTextField *infoLabel = [[NSTextField alloc] initWithFrame: infoRect];
-  infoLabel.stringValue = [NSString stringWithFormat: @"%dx%d @ %.0ffps",
-                           tmpl.width, tmpl.height, tmpl.fps];
-  infoLabel.font = [NSFont systemFontOfSize: 10];
-  infoLabel.textColor = [NSColor tertiaryLabelColor];
-  infoLabel.editable = NO;
-  infoLabel.bordered = NO;
-  infoLabel.backgroundColor = [NSColor clearColor];
-  infoLabel.alignment = NSRightTextAlignment;
+  NSTextField *infoLabel = [VEDialogLayout transparentLabelWithString:
+    [NSString stringWithFormat: @"%dx%d @ %.0ffps",
+                                tmpl.width, tmpl.height, tmpl.fps]];
   [cellView addSubview: infoLabel];
-  [infoLabel release];
+  infoLabel.font = METRICS_FONT_SYSTEM_REGULAR_11;
+  infoLabel.textColor = [NSColor tertiaryLabelColor];
+  [infoLabel sizeToFit];
+  NSSize infoSize = infoLabel.frame.size;
+
+  NSTextField *nameLabel = [VEDialogLayout transparentLabelWithString: tmpl.name];
+  [cellView addSubview: nameLabel];
+  nameLabel.font = METRICS_FONT_SYSTEM_BOLD_13;
+  [nameLabel sizeToFit];
+  CGFloat nameHeight = NSHeight(nameLabel.frame);
+  CGFloat nameY = rowHeight - METRICS_SPACE_8 - nameHeight;
+  nameLabel.frame = NSMakeRect(textX, nameY,
+                               textRight - infoSize.width - METRICS_SPACE_8 - textX,
+                               nameHeight);
+
+  infoLabel.frame = NSMakeRect(textRight - infoSize.width,
+                               nameY + floor((nameHeight - infoSize.height) / 2),
+                               infoSize.width, infoSize.height);
+
+  NSTextField *descLabel = [VEDialogLayout transparentLabelWithString: tmpl.templateDescription ?: @""];
+  [cellView addSubview: descLabel];
+  descLabel.font = METRICS_FONT_SYSTEM_REGULAR_11;
+  descLabel.textColor = [NSColor secondaryLabelColor];
+  [descLabel sizeToFit];
+  CGFloat descHeight = NSHeight(descLabel.frame);
+  descLabel.frame = NSMakeRect(textX, nameY - METRICS_SPACE_8 - descHeight,
+                               textRight - textX, descHeight);
 
   return [cellView autorelease];
 }

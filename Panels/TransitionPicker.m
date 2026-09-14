@@ -8,6 +8,7 @@
 
 #import "VETransitionModel.h"
 #import "AppearanceMetrics.h"
+#import "VEDialogLayout.h"
 
 @interface TransitionTypeButton : NSButton
 @property (nonatomic, copy) NSString *transitionID;
@@ -248,26 +249,14 @@
 @interface TransitionPicker () <NSWindowDelegate>
 
 @property (nonatomic, retain) NSWindow *panel;
-@property (nonatomic, retain) NSButton *cutButton;
-@property (nonatomic, retain) NSButton *dissolveButton;
-@property (nonatomic, retain) NSButton *fadeToBlackButton;
-@property (nonatomic, retain) NSButton *fadeFromBlackButton;
-@property (nonatomic, retain) NSButton *fadeToWhiteButton;
-@property (nonatomic, retain) NSButton *fadeFromWhiteButton;
-@property (nonatomic, retain) NSButton *wipeLeftButton;
-@property (nonatomic, retain) NSButton *wipeRightButton;
-@property (nonatomic, retain) NSButton *smoothDissolveButton;
-@property (nonatomic, retain) NSButton *additiveDissolveButton;
-@property (nonatomic, retain) NSButton *nonAddDissolveButton;
-@property (nonatomic, retain) NSButton *randomDissolveButton;
 @property (nonatomic, retain) NSSlider *durationSlider;
-@property (nonatomic, retain) NSTextField *durationLabel;
 @property (nonatomic, retain) NSTextField *durationValueLabel;
 @property (nonatomic, retain) TransitionPreviewView *previewArea;
 @property (nonatomic, retain) NSButton *okButton;
 @property (nonatomic, retain) NSButton *cancelButton;
 @property (nonatomic, retain) VETransitionModel *selectedTransition;
-@property (nonatomic, retain) NSButton *selectedButton;
+/* Owned by the tile grid in the panel. */
+@property (nonatomic, assign) NSButton *selectedButton;
 
 @end
 
@@ -295,26 +284,12 @@
 - (void)dealloc
 {
   [_panel release];
-  [_cutButton release];
-  [_dissolveButton release];
-  [_fadeToBlackButton release];
-  [_fadeFromBlackButton release];
-  [_fadeToWhiteButton release];
-  [_fadeFromWhiteButton release];
-  [_wipeLeftButton release];
-  [_wipeRightButton release];
-  [_smoothDissolveButton release];
-  [_additiveDissolveButton release];
-  [_nonAddDissolveButton release];
-  [_randomDissolveButton release];
   [_durationSlider release];
-  [_durationLabel release];
   [_durationValueLabel release];
   [_previewArea release];
   [_okButton release];
   [_cancelButton release];
   [_selectedTransition release];
-  [_selectedButton release];
   [super dealloc];
 }
 
@@ -346,8 +321,31 @@
 
 - (void)buildPanel
 {
-  NSRect frame = NSMakeRect(0, 0, 400, 420);
-  _panel = [[NSWindow alloc] initWithContentRect: frame
+  /* Four tiles per row keep every transition visible at the minimum dialog
+   * width; tiles are taller than push buttons so they read as a palette. */
+  const NSUInteger tilesPerRow = 4;
+  const CGFloat tileHeight = 36;
+  const CGFloat previewHeight = 60;
+  const CGFloat sliderWidth = 200;
+  const CGFloat valueWidth = 40;
+  const CGFloat contentWidth = METRICS_WIN_MIN_WIDTH;
+  const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+  NSArray *tiles = @[
+    @[@"Cut", VETransitionCut],
+    @[@"Dissolve", VETransitionDissolve],
+    @[@"Fade Black", VETransitionFadeToBlack],
+    @[@"From Black", VETransitionFadeFromBlack],
+    @[@"Fade White", VETransitionFadeToWhite],
+    @[@"From White", VETransitionFadeFromWhite],
+    @[@"Wipe Left", VETransitionWipeLeft],
+    @[@"Wipe Right", VETransitionWipeRight],
+    @[@"Smooth", VETransitionSmoothDissolve],
+    @[@"Additive", VETransitionAdditiveDissolve],
+    @[@"NonAdd", VETransitionNonAddDissolve],
+    @[@"Random", VETransitionRandomDissolve]
+  ];
+
+  _panel = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, previewHeight)
                                        styleMask: (NSTitledWindowMask
                                                   | NSClosableWindowMask
                                                   | NSMiniaturizableWindowMask)
@@ -355,153 +353,73 @@
                                            defer: NO];
   [_panel setTitle: @"Transition"];
   [_panel setDelegate: self];
+  /* The picker is shown again later; closing must not free its window. */
+  [_panel setReleasedWhenClosed: NO];
 
   NSView *content = _panel.contentView;
-  CGFloat contentH = NSHeight([content bounds]);
-  CGFloat y = contentH - METRICS_CONTENT_TOP_MARGIN - 18;
-  CGFloat buttonW = 80;
-  CGFloat buttonH = 50;
-  CGFloat gap = METRICS_SPACE_8;
+  NSString *durationTitle = @"Duration:";
+  VEDialogLayout *layout = [[VEDialogLayout alloc]
+    initWithView: content
+            left: METRICS_CONTENT_SIDE_MARGIN
+      labelWidth: [VEDialogLayout widthOfLabels: @[durationTitle]]];
+  [layout addGroupTitle: @"Transition Type"];
 
-  NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 100, 18)];
-  [label setStringValue: @"Transition Type"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
+  /* Bevel buttons in a palette sit 8px apart. */
+  const CGFloat gap = METRICS_SPACE_8;
+  NSUInteger rows = ([tiles count] + tilesPerRow - 1) / tilesPerRow;
+  CGFloat tileWidth = floor((innerWidth - gap * (tilesPerRow - 1)) / tilesPerRow);
+  CGFloat gridHeight = rows * tileHeight + (rows - 1) * gap;
+  NSView *grid = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, innerWidth, gridHeight)];
+  NSButton *initialTile = nil;
+  for (NSUInteger i = 0; i < [tiles count]; i++)
+    {
+      NSUInteger row = i / tilesPerRow;
+      NSUInteger column = i % tilesPerRow;
+      NSString *transitionID = tiles[i][1];
+      NSRect frame = NSMakeRect(column * (tileWidth + gap),
+                                gridHeight - (row + 1) * tileHeight - row * gap,
+                                tileWidth, tileHeight);
+      NSButton *tile = [self transitionButtonWithTitle: tiles[i][0]
+                                          transitionID: transitionID
+                                                 frame: frame];
+      [grid addSubview: tile];
+      if ([transitionID isEqualToString: VETransitionDissolve])
+        initialTile = tile;
+    }
+  [layout addFullWidthView: grid];
+  [grid release];
 
-  y -= buttonH + gap;
-
-  CGFloat row1X = METRICS_CONTENT_SIDE_MARGIN;
-  _cutButton = [self transitionButtonWithTitle: @"Cut"
-                                transitionID: VETransitionCut
-                                       frame: NSMakeRect(row1X, y, buttonW, buttonH)];
-  [content addSubview: _cutButton];
-
-  row1X += buttonW + gap;
-  _dissolveButton = [self transitionButtonWithTitle: @"Dissolve"
-                                      transitionID: VETransitionDissolve
-                                             frame: NSMakeRect(row1X, y, buttonW, buttonH)];
-  [content addSubview: _dissolveButton];
-
-  row1X += buttonW + gap;
-  _fadeToBlackButton = [self transitionButtonWithTitle: @"Fade Black"
-                                         transitionID: VETransitionFadeToBlack
-                                                frame: NSMakeRect(row1X, y, buttonW, buttonH)];
-  [content addSubview: _fadeToBlackButton];
-
-  y -= buttonH + gap;
-
-  CGFloat row2X = METRICS_CONTENT_SIDE_MARGIN;
-  _fadeFromBlackButton = [self transitionButtonWithTitle: @"From Black"
-                                          transitionID: VETransitionFadeFromBlack
-                                                 frame: NSMakeRect(row2X, y, buttonW, buttonH)];
-  [content addSubview: _fadeFromBlackButton];
-
-  row2X += buttonW + gap;
-  _fadeToWhiteButton = [self transitionButtonWithTitle: @"Fade White"
-                                        transitionID: VETransitionFadeToWhite
-                                               frame: NSMakeRect(row2X, y, buttonW, buttonH)];
-  [content addSubview: _fadeToWhiteButton];
-
-  row2X += buttonW + gap;
-  _fadeFromWhiteButton = [self transitionButtonWithTitle: @"From White"
-                                         transitionID: VETransitionFadeFromWhite
-                                                frame: NSMakeRect(row2X, y, buttonW, buttonH)];
-  [content addSubview: _fadeFromWhiteButton];
-
-  y -= buttonH + gap;
-
-  CGFloat row3X = METRICS_CONTENT_SIDE_MARGIN;
-  _wipeLeftButton = [self transitionButtonWithTitle: @"Wipe Left"
-                                     transitionID: VETransitionWipeLeft
-                                            frame: NSMakeRect(row3X, y, buttonW, buttonH)];
-  [content addSubview: _wipeLeftButton];
-
-  row3X += buttonW + gap;
-  _wipeRightButton = [self transitionButtonWithTitle: @"Wipe Right"
-                                      transitionID: VETransitionWipeRight
-                                             frame: NSMakeRect(row3X, y, buttonW, buttonH)];
-  [content addSubview: _wipeRightButton];
-
-  row3X += buttonW + gap;
-  _smoothDissolveButton = [self transitionButtonWithTitle: @"Smooth"
-                                     transitionID: VETransitionSmoothDissolve
-                                            frame: NSMakeRect(row3X, y, buttonW, buttonH)];
-  [content addSubview: _smoothDissolveButton];
-
-  y -= buttonH + gap;
-
-  CGFloat row4X = METRICS_CONTENT_SIDE_MARGIN;
-  _additiveDissolveButton = [self transitionButtonWithTitle: @"Additive"
-                                      transitionID: VETransitionAdditiveDissolve
-                                             frame: NSMakeRect(row4X, y, buttonW, buttonH)];
-  [content addSubview: _additiveDissolveButton];
-
-  row4X += buttonW + gap;
-  _nonAddDissolveButton = [self transitionButtonWithTitle: @"NonAdd"
-                                     transitionID: VETransitionNonAddDissolve
-                                            frame: NSMakeRect(row4X, y, buttonW, buttonH)];
-  [content addSubview: _nonAddDissolveButton];
-
-  row4X += buttonW + gap;
-  _randomDissolveButton = [self transitionButtonWithTitle: @"Random"
-                                     transitionID: VETransitionRandomDissolve
-                                            frame: NSMakeRect(row4X, y, buttonW, buttonH)];
-  [content addSubview: _randomDissolveButton];
-
-  y -= 40;
-
-  _durationLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 80, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_durationLabel setStringValue: @"Duration:"];
-  [_durationLabel setEditable: NO];
-  [_durationLabel setBordered: NO];
-  [content addSubview: _durationLabel];
-
-  _durationSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(95, y, 200, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_durationSlider setMinValue: 0.0];
-  [_durationSlider setMaxValue: 5.0];
+  [layout beginGroup];
+  _durationSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                            minValue: 0.0
+                                            maxValue: 5.0] retain];
   [_durationSlider setDoubleValue: 1.0];
   [_durationSlider setTarget: self];
   [_durationSlider setAction: @selector(durationChanged:)];
-  [content addSubview: _durationSlider];
+  _durationValueLabel = [[VEDialogLayout valueLabelWithString: @"1.0s"
+                                                        width: valueWidth] retain];
+  [layout addRowWithLabel: durationTitle
+                 controls: @[_durationSlider, _durationValueLabel]];
 
-  _durationValueLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(300, y, 80, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
-  [_durationValueLabel setStringValue: @"1.0s"];
-  [_durationValueLabel setEditable: NO];
-  [_durationValueLabel setBordered: NO];
-  [content addSubview: _durationValueLabel];
-
-  y -= 100;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 80, 18)];
-  [label setStringValue: @"Preview"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  y -= 70;
-
-  _previewArea = [[TransitionPreviewView alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 400 - METRICS_CONTENT_SIDE_MARGIN * 2, 60)];
+  [layout beginGroup];
+  _previewArea = [[TransitionPreviewView alloc]
+    initWithFrame: NSMakeRect(0, 0, innerWidth, previewHeight)];
   [_previewArea setTransitionID: VETransitionDissolve];
-  [content addSubview: _previewArea];
+  [layout addFullWidthView: _previewArea];
 
-  y -= 10;
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+                                                target: self
+                                                action: @selector(cancelAction:)] retain];
+  [_cancelButton setKeyEquivalent: @"\e"];
+  _okButton = [[VEDialogLayout pushButtonWithTitle: @"OK"
+                                            target: self
+                                            action: @selector(okAction:)] retain];
+  [_okButton setKeyEquivalent: @"\r"];
 
-  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(400 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
-  [_cancelButton setTitle: @"Cancel"];
-  [_cancelButton setTarget: self];
-  [_cancelButton setAction: @selector(cancelAction:)];
-  [content addSubview: _cancelButton];
+  [layout finishInWindow: _panel buttons: @[_okButton, _cancelButton]];
+  [layout release];
 
-  _okButton = [[NSButton alloc] initWithFrame: NSMakeRect(400 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH * 2 - METRICS_BUTTON_HORIZ_INTERSPACE, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
-  [_okButton setTitle: @"OK"];
-  [_okButton setTarget: self];
-  [_okButton setAction: @selector(okAction:)];
-  [content addSubview: _okButton];
-
-  [self selectButton: _dissolveButton];
+  [self selectButton: initialTile];
 }
 
 - (NSButton *)transitionButtonWithTitle:(NSString *)title
@@ -510,12 +428,13 @@
 {
   TransitionTypeButton *button = [[TransitionTypeButton alloc] initWithFrame: frame];
   [button setTitle: title];
-  [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  /* On/off bevel tiles keep the chosen transition visibly selected. */
+  [button setButtonType: NSPushOnPushOffButton];
+  [button setBezelStyle: NSRegularSquareBezelStyle];
   [button setTarget: self];
   [button setAction: @selector(transitionButtonClicked:)];
   button.transitionID = transitionID;
-  return button;
+  return [button autorelease];
 }
 
 #pragma mark - Actions

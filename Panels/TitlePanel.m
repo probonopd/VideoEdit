@@ -11,6 +11,7 @@
 #import "VEAutoMotionPreset.h"
 #import "VETitleTemplate.h"
 #import "AppearanceMetrics.h"
+#import "VEDialogLayout.h"
 
 @interface TitlePanel () <NSWindowDelegate>
 
@@ -87,6 +88,7 @@
   [_selectedBgColor release];
   [_templates release];
   [_stylePopup release];
+  [_motionPopup release];
   [super dealloc];
 }
 
@@ -193,8 +195,23 @@
 
 - (void)buildPanel
 {
-  NSRect frame = NSMakeRect(0, 0, 640, 480);
-  _panel = [[NSWindow alloc] initWithContentRect: frame
+  /* The preview sits beside the form at 16:9, the default project
+   * format, large enough to judge the title's placement. */
+  const CGFloat previewWidth = 400;
+  const CGFloat previewHeight = 225;
+  const CGFloat fieldWidth = 240;
+  const CGFloat sliderWidth = 180;
+  const CGFloat valueWidth = 40;
+  const CGFloat colorWellWidth = 44;
+
+  CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
+    @"Style:", @"Text:", @"Font:", @"Text Color:", @"Background:",
+    @"Fade In:", @"Fade Out:", @"Motion:"]];
+  CGFloat formWidth = labelWidth + METRICS_SPACE_8 + fieldWidth;
+  CGFloat contentWidth = METRICS_CONTENT_SIDE_MARGIN + formWidth + METRICS_SPACE_20
+                         + previewWidth + METRICS_CONTENT_SIDE_MARGIN;
+
+  _panel = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, previewHeight)
                                        styleMask: (NSTitledWindowMask
                                                   | NSClosableWindowMask
                                                   | NSMiniaturizableWindowMask)
@@ -205,189 +222,112 @@
   [_panel setReleasedWhenClosed: NO];
 
   NSView *content = _panel.contentView;
-  CGFloat contentH = NSHeight([content bounds]);
-  CGFloat rightX = 180;
-  CGFloat rightW = contentH > 0 ? NSWidth([content bounds]) - rightX - METRICS_CONTENT_SIDE_MARGIN : 440;
-  CGFloat fieldH = METRICS_TEXT_INPUT_FIELD_HEIGHT;
-  CGFloat y = contentH - METRICS_CONTENT_TOP_MARGIN - fieldH;
+  VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
+                                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                                      labelWidth: labelWidth];
 
-  NSTextField *styleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [styleLabel setStringValue: @"Style:"];
-  [styleLabel setEditable: NO];
-  [styleLabel setBordered: NO];
-  [content addSubview: styleLabel];
-  [styleLabel release];
-
-  NSArray<VETitleTemplate *> *templates = [VETitleTemplate allTemplates];
   NSMutableArray *templateNames = [NSMutableArray array];
-  for (VETitleTemplate *tmpl in templates)
+  for (VETitleTemplate *tmpl in _templates)
     [templateNames addObject: tmpl.name];
 
-  _stylePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(rightX + 85, y, 200, fieldH)
-                                         pullsDown: NO];
-  [_stylePopup addItemsWithTitles: templateNames];
+  _stylePopup = [[VEDialogLayout popUpButtonWithItems: templateNames
+                                                width: fieldWidth] retain];
   [_stylePopup setTarget: self];
   [_stylePopup setAction: @selector(styleChanged:)];
-  [content addSubview: _stylePopup];
+  [layout addRowWithLabel: @"Style:" controls: @[_stylePopup]];
 
-  y -= fieldH + METRICS_SPACE_8;
-
-  NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Text:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _textField = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX + 85, y, rightW - 85, fieldH)];
+  _textField = [[VEDialogLayout textFieldWithWidth: fieldWidth] retain];
   [_textField setPlaceholderString: @"Enter title text"];
   [_textField setTarget: self];
   [_textField setAction: @selector(textDidChange:)];
-  [content addSubview: _textField];
+  [layout addRowWithLabel: @"Text:" controls: @[_textField]];
 
-  y -= fieldH + METRICS_SPACE_8;
+  _fontButton = [[VEDialogLayout pushButtonWithTitle: @"Helvetica 48"
+                                              target: self
+                                              action: @selector(showFontPanel:)] retain];
+  /* The title names the chosen font and changes; a fixed width keeps the
+   * row stable. */
+  [_fontButton setFrameSize: NSMakeSize(fieldWidth, NSHeight([_fontButton frame]))];
+  [layout addRowWithLabel: @"Font:" controls: @[_fontButton]];
 
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Font:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _fontButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + 85, y, 200, fieldH)];
-  [_fontButton setTitle: @"Helvetica 48"];
-  [_fontButton setTarget: self];
-  [_fontButton setAction: @selector(showFontPanel:)];
-  [content addSubview: _fontButton];
-
-  y -= fieldH + METRICS_SPACE_8;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Text Color:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _textColorWell = [[NSColorWell alloc] initWithFrame: NSMakeRect(rightX + 85, y, 50, fieldH)];
+  [layout beginGroup];
+  _textColorWell = [[NSColorWell alloc] initWithFrame:
+    NSMakeRect(0, 0, colorWellWidth, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_textColorWell setColor: [NSColor whiteColor]];
   [_textColorWell setTarget: self];
   [_textColorWell setAction: @selector(textColorDidChange:)];
-  [content addSubview: _textColorWell];
+  [layout addRowWithLabel: @"Text Color:" controls: @[_textColorWell]];
 
-  y -= fieldH + METRICS_SPACE_8;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 100, fieldH)];
-  [label setStringValue: @"Background:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _bgColorWell = [[NSColorWell alloc] initWithFrame: NSMakeRect(rightX + 85, y, 50, fieldH)];
+  _bgColorWell = [[NSColorWell alloc] initWithFrame:
+    NSMakeRect(0, 0, colorWellWidth, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_bgColorWell setColor: [NSColor blackColor]];
   [_bgColorWell setTarget: self];
   [_bgColorWell setAction: @selector(bgColorDidChange:)];
-  [content addSubview: _bgColorWell];
-
-  _backgroundToggle = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + 145, y, 120, fieldH)];
-  [_backgroundToggle setTitle: @"Show Background"];
-  [_backgroundToggle setButtonType: NSSwitchButton];
+  _backgroundToggle = [[VEDialogLayout checkboxWithTitle: @"Show Background"
+                                                  target: self
+                                                  action: @selector(backgroundToggleChanged:)] retain];
   [_backgroundToggle setState: NSOnState];
-  [_backgroundToggle setTarget: self];
-  [_backgroundToggle setAction: @selector(backgroundToggleChanged:)];
-  [content addSubview: _backgroundToggle];
+  [layout addRowWithLabel: @"Background:"
+                 controls: @[_bgColorWell, _backgroundToggle]];
 
-  y -= fieldH + METRICS_SPACE_8;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Fade In:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _fadeInSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(rightX + 85, y, 200, fieldH)];
-  [_fadeInSlider setMinValue: 0.0];
-  [_fadeInSlider setMaxValue: 3.0];
+  [layout beginGroup];
+  _fadeInSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                          minValue: 0.0
+                                          maxValue: 3.0] retain];
   [_fadeInSlider setDoubleValue: 0.5];
   [_fadeInSlider setTarget: self];
   [_fadeInSlider setAction: @selector(fadeInChanged:)];
-  [content addSubview: _fadeInSlider];
+  _fadeInLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
+                                                 width: valueWidth] retain];
+  [layout addRowWithLabel: @"Fade In:" controls: @[_fadeInSlider, _fadeInLabel]];
 
-  _fadeInLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX + 295, y, 50, fieldH)];
-  [_fadeInLabel setStringValue: @"0.5s"];
-  [_fadeInLabel setEditable: NO];
-  [_fadeInLabel setBordered: NO];
-  [content addSubview: _fadeInLabel];
-
-  y -= fieldH + METRICS_SPACE_8;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Fade Out:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _fadeOutSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(rightX + 85, y, 200, fieldH)];
-  [_fadeOutSlider setMinValue: 0.0];
-  [_fadeOutSlider setMaxValue: 3.0];
+  _fadeOutSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                           minValue: 0.0
+                                           maxValue: 3.0] retain];
   [_fadeOutSlider setDoubleValue: 0.5];
   [_fadeOutSlider setTarget: self];
   [_fadeOutSlider setAction: @selector(fadeOutChanged:)];
-  [content addSubview: _fadeOutSlider];
+  _fadeOutLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
+                                                  width: valueWidth] retain];
+  [layout addRowWithLabel: @"Fade Out:" controls: @[_fadeOutSlider, _fadeOutLabel]];
 
-  _fadeOutLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX + 295, y, 50, fieldH)];
-  [_fadeOutLabel setStringValue: @"0.5s"];
-  [_fadeOutLabel setEditable: NO];
-  [_fadeOutLabel setBordered: NO];
-  [content addSubview: _fadeOutLabel];
-
-  y -= fieldH + METRICS_SPACE_12;
-
-  label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
-  [label setStringValue: @"Motion:"];
-  [label setEditable: NO];
-  [label setBordered: NO];
-  [content addSubview: label];
-  [label release];
-
-  _motionPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(rightX + 85, y, 140, fieldH)
-                                          pullsDown: NO];
-  [_motionPopup addItemsWithTitles: @[
+  _motionPopup = [[VEDialogLayout popUpButtonWithItems: @[
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone),
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn),
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut),
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft),
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight),
     VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)
-  ]];
+  ] width: fieldWidth] retain];
   [_motionPopup setTarget: self];
   [_motionPopup setAction: @selector(motionChanged:)];
-  [content addSubview: _motionPopup];
-  [_motionPopup release];
+  [layout addRowWithLabel: @"Motion:" controls: @[_motionPopup]];
 
-  y -= 170;
-
-  _previewContainer = [[NSView alloc] initWithFrame: NSMakeRect(rightX, y, rightW, 140)];
+  _previewContainer = [[NSView alloc] initWithFrame:
+    NSMakeRect(0, 0, previewWidth, previewHeight)];
   [content addSubview: _previewContainer];
 
   _previewView = [[VEViewerFrameView alloc] initWithFrame: [_previewContainer bounds]];
   [_previewView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   [_previewContainer addSubview: _previewView];
 
-  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH * 2 - METRICS_BUTTON_HORIZ_INTERSPACE, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
-  [_cancelButton setTitle: @"Cancel"];
-  [_cancelButton setTarget: self];
-  [_cancelButton setAction: @selector(cancelAction:)];
-  [content addSubview: _cancelButton];
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+                                                target: self
+                                                action: @selector(cancelAction:)] retain];
+  [_cancelButton setKeyEquivalent: @"\e"];
+  _doneButton = [[VEDialogLayout pushButtonWithTitle: @"Done"
+                                              target: self
+                                              action: @selector(doneAction:)] retain];
+  [_doneButton setKeyEquivalent: @"\r"];
 
-  _doneButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
-  [_doneButton setTitle: @"Done"];
-  [_doneButton setTarget: self];
-  [_doneButton setAction: @selector(doneAction:)];
-  [content addSubview: _doneButton];
+  layout.minimumHeight = previewHeight;
+  CGFloat contentHeight = [layout finishInWindow: _panel
+                                         buttons: @[_doneButton, _cancelButton]];
+  [layout release];
+
+  [_previewContainer setFrameOrigin:
+    NSMakePoint(contentWidth - METRICS_CONTENT_SIDE_MARGIN - previewWidth,
+                contentHeight - METRICS_CONTENT_TOP_MARGIN - previewHeight)];
 }
 
 #pragma mark - Actions

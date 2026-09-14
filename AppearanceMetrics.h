@@ -9,6 +9,8 @@
 
 #import <AppKit/AppKit.h>
 
+static const float METRICS_WIN_MIN_WIDTH = 500.0;
+
 static const float METRICS_CONTENT_TOP_MARGIN = 15.0;
 static const float METRICS_CONTENT_SIDE_MARGIN = 24.0;
 static const float METRICS_CONTENT_BOTTOM_MARGIN = 20.0;
@@ -30,5 +32,6 @@ static const float METRICS_RADIO_BUTTON_LINE_SPACING = 20.0;
 #define METRICS_FONT_SYSTEM_REGULAR_13 ([NSFont systemFontOfSize: 13])
 #define METRICS_FONT_SYSTEM_BOLD_13 ([NSFont boldSystemFontOfSize: 13])
 #define METRICS_FONT_APPLICATION_13 ([NSFont systemFontOfSize: 13])
+#define METRICS_FONT_SYSTEM_REGULAR_11 ([NSFont systemFontOfSize: 11])
 
 #endif /* APPEARANCE_METRICS_H */
