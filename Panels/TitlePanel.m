@@ -10,6 +10,7 @@
 #import "VEViewerFrameView.h"
 #import "VEAutoMotionPreset.h"
 #import "VETitleTemplate.h"
+#import "AppearanceMetrics.h"
 
 @interface TitlePanel () <NSWindowDelegate>
 
@@ -201,12 +202,14 @@
                                            defer: NO];
   [_panel setTitle: @"Title Editor"];
   [_panel setDelegate: self];
+  [_panel setReleasedWhenClosed: NO];
 
   NSView *content = _panel.contentView;
+  CGFloat contentH = NSHeight([content bounds]);
   CGFloat rightX = 180;
-  CGFloat rightW = 440;
-  CGFloat fieldH = 22;
-  CGFloat y = 460;
+  CGFloat rightW = contentH > 0 ? NSWidth([content bounds]) - rightX - METRICS_CONTENT_SIDE_MARGIN : 440;
+  CGFloat fieldH = METRICS_TEXT_INPUT_FIELD_HEIGHT;
+  CGFloat y = contentH - METRICS_CONTENT_TOP_MARGIN - fieldH;
 
   NSTextField *styleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [styleLabel setStringValue: @"Style:"];
@@ -227,7 +230,7 @@
   [_stylePopup setAction: @selector(styleChanged:)];
   [content addSubview: _stylePopup];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Text:"];
@@ -242,7 +245,7 @@
   [_textField setAction: @selector(textDidChange:)];
   [content addSubview: _textField];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Font:"];
@@ -257,7 +260,7 @@
   [_fontButton setAction: @selector(showFontPanel:)];
   [content addSubview: _fontButton];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Text Color:"];
@@ -272,7 +275,7 @@
   [_textColorWell setAction: @selector(textColorDidChange:)];
   [content addSubview: _textColorWell];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 100, fieldH)];
   [label setStringValue: @"Background:"];
@@ -295,7 +298,7 @@
   [_backgroundToggle setAction: @selector(backgroundToggleChanged:)];
   [content addSubview: _backgroundToggle];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Fade In:"];
@@ -318,7 +321,7 @@
   [_fadeInLabel setBordered: NO];
   [content addSubview: _fadeInLabel];
 
-  y -= fieldH + 8;
+  y -= fieldH + METRICS_SPACE_8;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Fade Out:"];
@@ -341,7 +344,7 @@
   [_fadeOutLabel setBordered: NO];
   [content addSubview: _fadeOutLabel];
 
-  y -= fieldH + 12;
+  y -= fieldH + METRICS_SPACE_12;
 
   label = [[NSTextField alloc] initWithFrame: NSMakeRect(rightX, y, 80, fieldH)];
   [label setStringValue: @"Motion:"];
@@ -374,13 +377,13 @@
   [_previewView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   [_previewContainer addSubview: _previewView];
 
-  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - 170, 10, 80, 28)];
+  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH * 2 - METRICS_BUTTON_HORIZ_INTERSPACE, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
   [_cancelButton setTitle: @"Cancel"];
   [_cancelButton setTarget: self];
   [_cancelButton setAction: @selector(cancelAction:)];
   [content addSubview: _cancelButton];
 
-  _doneButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - 85, 10, 80, 28)];
+  _doneButton = [[NSButton alloc] initWithFrame: NSMakeRect(rightX + rightW - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
   [_doneButton setTitle: @"Done"];
   [_doneButton setTarget: self];
   [_doneButton setAction: @selector(doneAction:)];
@@ -620,6 +623,15 @@
   clip.titlePayload = payload;
   clip.autoMotionPreset = _selectedMotionPreset;
   return clip;
+}
+
+#pragma mark - NSWindowDelegate
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+  (void)notification;
+  [_panel release];
+  _panel = nil;
 }
 
 #pragma mark - Color Utilities

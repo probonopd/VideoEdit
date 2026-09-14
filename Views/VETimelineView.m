@@ -832,6 +832,21 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
                 != 0;
 
+  if (clip != nil && event.clickCount == 2 && [clip isTitleClip])
+    {
+      if (![_selectedClipIDs containsObject: clip.uniqueID])
+        {
+          self.selectedClipIDs = @[ clip.uniqueID ];
+          [self notifySelectionChanged];
+        }
+      if (_delegate
+          && [_delegate respondsToSelector:
+                @selector(timelineView:didDoubleClickTitleClipWithID:)])
+        [_delegate timelineView: self
+            didDoubleClickTitleClipWithID: clip.uniqueID];
+      return;
+    }
+
   if (clip == nil)
     {
       BOOL inRulerArea = p.y < 0 || p.y >= [_layout trackAreaHeight];
@@ -1649,6 +1664,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _contextClipID = [clip.uniqueID retain];
 
   NSMenu *menu = [[NSMenu alloc] init];
+  if (clip != nil && [clip isTitleClip])
+    {
+      [menu addItemWithTitle: @"Edit Title..."
+                       action: @selector(editTitleAction:)
+                keyEquivalent: @""];
+      [menu addItem: [NSMenuItem separatorItem]];
+    }
   [menu addItemWithTitle: @"Split at Playhead"
                    action: @selector(splitAction:)
             keyEquivalent: @""];
@@ -1686,6 +1708,20 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       && [[self timeline] clipWithID: _contextClipID] != nil)
     return _contextClipID;
   return _selectedClipIDs.firstObject;
+}
+
+- (void)editTitleAction:(id)sender
+{
+  (void) sender;
+  if (_delegate
+      && [_delegate respondsToSelector:
+            @selector(timelineView:didRequestEditTitleClipWithID:)])
+    {
+      NSString *clipID = [self contextOrFirstSelectedClipID];
+      if (clipID != nil)
+        [_delegate timelineView: self
+            didRequestEditTitleClipWithID: clipID];
+    }
 }
 
 - (void)splitAction:(id)sender

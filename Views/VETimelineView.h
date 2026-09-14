@@ -53,6 +53,10 @@
 - (void)timelineView:(id)view
     requestResizeTrackOfKind:(VETrackKind)kind
                     toHeight:(CGFloat)height;
+- (void)timelineView:(id)view
+    didDoubleClickTitleClipWithID:(NSString *)clipID;
+- (void)timelineView:(id)view
+    didRequestEditTitleClipWithID:(NSString *)clipID;
 @end
 
 /* Single custom timeline surface (PLAN decision 9): one view draws all

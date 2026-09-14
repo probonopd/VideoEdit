@@ -9,6 +9,7 @@ ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3)
 # Headers live in per-layer directories; sources import them flat as
 # #import "VEFoo.h".
 ADDITIONAL_INCLUDE_DIRS += \
+	-I. \
 	-IModel \
 	-ICommands \
 	-IEngine \

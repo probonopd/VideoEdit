@@ -7,6 +7,7 @@
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VEProject.h"
+#import "AppearanceMetrics.h"
 
 @interface NewProjectDialogController () <NSTableViewDataSource, NSTableViewDelegate>
 @end
@@ -61,7 +62,7 @@
 
   NSView *contentView = [[self window] contentView];
 
-  NSTextField *titleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(20, 340, 480, 24)];
+  NSTextField *titleLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 340, 480, 24)];
   titleLabel.stringValue = @"Choose a Template";
   titleLabel.font = [NSFont boldSystemFontOfSize: 16];
   titleLabel.editable = NO;
@@ -70,7 +71,7 @@
   [contentView addSubview: titleLabel];
   [titleLabel release];
 
-  NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(20, 70, 480, 260)];
+  NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 70, 480, 260)];
   [scrollView setHasVerticalScroller: YES];
   [scrollView setBorderType: NSBezelBorder];
 
@@ -91,7 +92,7 @@
 
   [_tableView release];
 
-  NSButton *cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(320, 20, 90, 32)];
+  NSButton *cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(520 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH * 2 - METRICS_BUTTON_HORIZ_INTERSPACE, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
   [cancelButton setTitle: @"Cancel"];
   [cancelButton setTarget: self];
   [cancelButton setAction: @selector(cancelAction:)];
@@ -99,7 +100,7 @@
   [contentView addSubview: cancelButton];
   [cancelButton release];
 
-  NSButton *createButton = [[NSButton alloc] initWithFrame: NSMakeRect(420, 20, 80, 32)];
+  NSButton *createButton = [[NSButton alloc] initWithFrame: NSMakeRect(520 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
   [createButton setTitle: @"Create"];
   [createButton setTarget: self];
   [createButton setAction: @selector(createAction:)];

@@ -8,6 +8,8 @@
 
 #import <objc/runtime.h>
 
+#import "AppearanceMetrics.h"
+
 #import "VEExportTask.h"
 #import "VEProject.h"
 #import "VETimeline.h"
@@ -518,8 +520,8 @@ static NSString * const kFormatMKVI = @"mkv";
 
   NSView *content = sheet.contentView;
 
-  CGFloat y = sheetFrame.size.height - 40;
-  NSTextField *msgLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(20, y, 380, 30)];
+  CGFloat y = sheetFrame.size.height - METRICS_CONTENT_TOP_MARGIN - 30;
+  NSTextField *msgLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 372, 30)];
   [msgLabel setStringValue: error.localizedDescription ?: @"An unknown error occurred."];
   [msgLabel setEditable: NO];
   [msgLabel setBordered: NO];
@@ -534,7 +536,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
   if (hasDetails)
     {
-      toggleButton = [[NSButton alloc] initWithFrame: NSMakeRect(20, y, 200, 24)];
+      toggleButton = [[NSButton alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 200, METRICS_RADIO_BUTTON_SIZE)];
       [toggleButton setButtonType: NSSwitchButton];
       [toggleButton setTitle: @"Show Technical Details"];
       [toggleButton setState: NSOffState];
@@ -543,7 +545,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
       y -= 90;
 
-      detailsScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(20, y, 380, 80)];
+      detailsScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 372, 80)];
       [detailsScrollView setHasVerticalScroller: YES];
       [detailsScrollView setHasHorizontalScroller: NO];
       [detailsScrollView setAutohidesScrollers: YES];
@@ -551,13 +553,13 @@ static NSString * const kFormatMKVI = @"mkv";
       [detailsScrollView setHidden: YES];
       [content addSubview: detailsScrollView];
 
-      NSTextView *textView = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 360, 80)];
+      NSTextView *textView = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 352, 80)];
       [textView setEditable: NO];
       [textView setSelectable: YES];
       [textView setString: techDetails];
       [textView setFont: [NSFont userFixedPitchFontOfSize: 11]];
       [textView setTextColor: [NSColor secondaryLabelColor]];
-      [[textView textContainer] setContainerSize: NSMakeSize(360, CGFLOAT_MAX)];
+      [[textView textContainer] setContainerSize: NSMakeSize(352, CGFLOAT_MAX)];
       [[textView textContainer] setWidthTracksTextView: YES];
       [detailsScrollView setDocumentView: textView];
       [textView release];
@@ -567,7 +569,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= 30;
 
-  NSButton *okButton = [[NSButton alloc] initWithFrame: NSMakeRect(170, y, 80, 28)];
+  NSButton *okButton = [[NSButton alloc] initWithFrame: NSMakeRect(420 - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH, y, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 8)];
   [okButton setTitle: @"OK"];
   [okButton setButtonType: NSMomentaryLightButton];
   [okButton setBezelStyle: NSRoundedBezelStyle];
@@ -678,12 +680,13 @@ static NSString * const kFormatMKVI = @"mkv";
   [_exportWindow setReleasedWhenClosed: NO];
 
   NSView *content = _exportWindow.contentView;
-  CGFloat y = 480;
-  CGFloat labelX = 20;
-  CGFloat fieldX = 150;
-  CGFloat fieldW = 300;
-  CGFloat rowH = 24;
-  CGFloat gap = 8;
+  CGFloat contentH = NSHeight([content bounds]);
+  CGFloat y = contentH - METRICS_CONTENT_TOP_MARGIN - METRICS_TEXT_INPUT_FIELD_HEIGHT;
+  CGFloat labelX = METRICS_CONTENT_SIDE_MARGIN;
+  CGFloat fieldX = 138;
+  CGFloat fieldW = 318;
+  CGFloat rowH = METRICS_TEXT_INPUT_FIELD_HEIGHT;
+  CGFloat gap = METRICS_SPACE_8;
 
   NSTextField *label = [[NSTextField alloc] initWithFrame: NSMakeRect(labelX, y, 120, rowH)];
   [label setStringValue: @"Preset:"];
@@ -708,7 +711,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [content addSubview: label];
   [label release];
 
-  _outputPathField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW - 80, rowH)];
+  _outputPathField = [[NSTextField alloc] initWithFrame: NSMakeRect(fieldX, y, fieldW - 70, rowH)];
   [_outputPathField setPlaceholderString: @"/path/to/export.mp4"];
   [content addSubview: _outputPathField];
 
@@ -913,7 +916,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_advancedCheckbox setAction: @selector(toggleAdvancedSettings:)];
   [content addSubview: _advancedCheckbox];
 
-  _advancedContainer = [[NSView alloc] initWithFrame: NSMakeRect(labelX, 20, 440, 180)];
+  _advancedContainer = [[NSView alloc] initWithFrame: NSMakeRect(labelX, METRICS_CONTENT_BOTTOM_MARGIN, fieldW, 180)];
   [_advancedContainer setHidden: YES];
   [content addSubview: _advancedContainer];
 
@@ -993,7 +996,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
   y -= rowH + 10;
 
-  NSButton *exportBtn = [[NSButton alloc] initWithFrame: NSMakeRect(380 - 80, 20, 80, 32)];
+  NSButton *exportBtn = [[NSButton alloc] initWithFrame: NSMakeRect(376, METRICS_CONTENT_BOTTOM_MARGIN, 80, METRICS_BUTTON_HEIGHT + 12)];
   [exportBtn setTitle: @"Export"];
   [exportBtn setButtonType: NSMomentaryLightButton];
   [exportBtn setBezelStyle: NSRoundedBezelStyle];
@@ -1002,7 +1005,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [content addSubview: exportBtn];
   [exportBtn release];
 
-  NSButton *cancelBtn = [[NSButton alloc] initWithFrame: NSMakeRect(280 - 80, 20, 80, 32)];
+  NSButton *cancelBtn = [[NSButton alloc] initWithFrame: NSMakeRect(284, METRICS_CONTENT_BOTTOM_MARGIN, 80, METRICS_BUTTON_HEIGHT + 12)];
   [cancelBtn setTitle: @"Cancel"];
   [cancelBtn setButtonType: NSMomentaryLightButton];
   [cancelBtn setBezelStyle: NSRoundedBezelStyle];
@@ -1033,50 +1036,50 @@ static NSString * const kFormatMKVI = @"mkv";
   [_progressWindow setReleasedWhenClosed: NO];
 
   NSView *content = _progressWindow.contentView;
-  CGFloat y = 120;
+  CGFloat y = 160 - METRICS_CONTENT_TOP_MARGIN - METRICS_TEXT_INPUT_FIELD_HEIGHT;
 
-  _progressLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(20, y, 360, 20)];
+  _progressLabel = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 352, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_progressLabel setStringValue: @"Exporting..."];
   [_progressLabel setEditable: NO];
   [_progressLabel setBordered: NO];
   [_progressLabel setDrawsBackground: NO];
   [content addSubview: _progressLabel];
 
-  y -= 30;
+  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_8;
 
-  _progressBar = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(20, y, 360, 20)];
+  _progressBar = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 352, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_progressBar setMinValue: 0.0];
   [_progressBar setMaxValue: 100.0];
   [_progressBar setIndeterminate: NO];
   [_progressBar setDoubleValue: 0.0];
   [content addSubview: _progressBar];
 
-  y -= 24;
+  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_8;
 
-  _elapsedField = [[NSTextField alloc] initWithFrame: NSMakeRect(20, y, 170, 20)];
+  _elapsedField = [[NSTextField alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, y, 170, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_elapsedField setStringValue: @"Elapsed: 00:00"];
   [_elapsedField setEditable: NO];
   [_elapsedField setBordered: NO];
   [_elapsedField setDrawsBackground: NO];
   [content addSubview: _elapsedField];
 
-  _etaField = [[NSTextField alloc] initWithFrame: NSMakeRect(200, y, 170, 20)];
+  _etaField = [[NSTextField alloc] initWithFrame: NSMakeRect(200, y, 176, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_etaField setStringValue: @"ETA: --:--"];
   [_etaField setEditable: NO];
   [_etaField setBordered: NO];
   [_etaField setDrawsBackground: NO];
   [content addSubview: _etaField];
 
-  y -= 36;
+  y -= METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_SPACE_12;
 
-  _revealButton = [[NSButton alloc] initWithFrame: NSMakeRect(200, y, 170, 28)];
+  _revealButton = [[NSButton alloc] initWithFrame: NSMakeRect(200, METRICS_CONTENT_BOTTOM_MARGIN, 176, METRICS_BUTTON_HEIGHT + 12)];
   [_revealButton setTitle: @"Reveal in Finder"];
   [_revealButton setTarget: self];
   [_revealButton setAction: @selector(revealOutput:)];
   [_revealButton setEnabled: NO];
   [content addSubview: _revealButton];
 
-  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(20, y, 100, 28)];
+  _cancelButton = [[NSButton alloc] initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, METRICS_CONTENT_BOTTOM_MARGIN, 100, METRICS_BUTTON_HEIGHT + 12)];
   [_cancelButton setTitle: @"Cancel"];
   [_cancelButton setTarget: self];
   [_cancelButton setAction: @selector(cancelProgress:)];

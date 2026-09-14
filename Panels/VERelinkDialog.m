@@ -6,6 +6,7 @@
 
 #import "VERelinkDialog.h"
 #import "VEMediaAsset.h"
+#import "AppearanceMetrics.h"
 
 @interface VERelinkDialog ()
 @property (nonatomic, retain) NSTableView *tableView;
@@ -35,7 +36,7 @@
   NSRect bounds = [content bounds];
 
   NSTextField *header = [[NSTextField alloc] initWithFrame:
-    NSMakeRect(20, bounds.size.height - 50, bounds.size.width - 40, 30)];
+    NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, bounds.size.height - 50, bounds.size.width - METRICS_CONTENT_SIDE_MARGIN * 2, 30)];
   header.stringValue = @"The following media files could not be found:";
   header.editable = NO;
   header.bordered = NO;
@@ -44,7 +45,7 @@
   [header release];
 
   NSScrollView *scroll = [[NSScrollView alloc]
-    initWithFrame: NSMakeRect(20, 60, bounds.size.width - 40, bounds.size.height - 120)];
+    initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, 60, bounds.size.width - METRICS_CONTENT_SIDE_MARGIN * 2, bounds.size.height - 120)];
   scroll.hasVerticalScroller = YES;
   scroll.autohidesScrollers = YES;
   scroll.borderType = NSBezelBorder;
@@ -68,7 +69,7 @@
   [scroll release];
 
   NSButton *relinkAll = [[NSButton alloc]
-    initWithFrame: NSMakeRect(bounds.size.width - 220, 20, 200, 32)];
+    initWithFrame: NSMakeRect(bounds.size.width - METRICS_CONTENT_SIDE_MARGIN - 200, METRICS_CONTENT_BOTTOM_MARGIN, 200, METRICS_BUTTON_HEIGHT + 12)];
   relinkAll.title = @"Relink Matching";
   relinkAll.bezelStyle = NSRoundedBezelStyle;
   relinkAll.target = self;
@@ -77,7 +78,7 @@
   [relinkAll release];
 
   NSButton *ignoreAll = [[NSButton alloc]
-    initWithFrame: NSMakeRect(20, 20, 100, 32)];
+    initWithFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, METRICS_CONTENT_BOTTOM_MARGIN, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT + 12)];
   ignoreAll.title = @"Ignore All";
   ignoreAll.bezelStyle = NSRoundedBezelStyle;
   ignoreAll.target = self;

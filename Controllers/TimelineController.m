@@ -378,6 +378,33 @@
   [_document.inspectorController showForClip: clip];
 }
 
+#pragma mark - Title editing from timeline
+
+- (void)timelineView:(id)view
+    didDoubleClickTitleClipWithID:(NSString *)clipID
+{
+  (void)view;
+  [self showTitleEditorForClipWithID: clipID];
+}
+
+- (void)timelineView:(id)view
+    didRequestEditTitleClipWithID:(NSString *)clipID
+{
+  (void)view;
+  [self showTitleEditorForClipWithID: clipID];
+}
+
+- (void)showTitleEditorForClipWithID:(NSString *)clipID
+{
+  VEClip *clip = [_document.project.timeline clipWithID: clipID];
+  if (clip == nil || ![clip isTitleClip])
+    return;
+
+  TitlePanel *panel = [TitlePanel sharedPanel];
+  panel.delegate = self;
+  [panel showTitlePanelForClip: clip];
+}
+
 #pragma mark - TitlePanelDelegate
 
 - (void)titlePanelDidCreateTitleClip:(VEClip *)clip
@@ -400,6 +427,7 @@
   (void)clip;
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
+  [_document.viewerController showTimelineAtTime: [self playheadTime]];
 }
 
 #pragma mark - TransitionPickerDelegate
