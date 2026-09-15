@@ -142,7 +142,7 @@ static NSString *VEPercentageInLine(NSString *line)
   _outputURL = [outputURL copy];
   /* Copied defensively: the caller may mutate its dictionary while the
    * export runs in the background. */
-  _settings = settings ? [settings copy] : @{};
+  _settings = [(settings ?: @{}) copy];
   _stateLock = [NSLock new];
   _pipeFDs[0] = -1;
   _pipeFDs[1] = -1;
@@ -173,6 +173,11 @@ static NSString *VEPercentageInLine(NSString *line)
   [_startedAt release];
   [_tempXMLPath release];
   [_stateLock release];
+  [_xmlString release];
+  [_outputURL release];
+  [_settings release];
+  [_progressHandler release];
+  [_completionHandler release];
   [super dealloc];
 }
 

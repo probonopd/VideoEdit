@@ -5,8 +5,10 @@
  */
 
 /* VEExportTask end to end: exporting the 4s red/blue graph produces a
- * playable mp4 of matching duration with progress callbacks, and a
- * cancelled long export reports VEMediaEngineErrorCancelled. */
+ * playable mp4 of matching duration with progress callbacks, a
+ * cancelled long export reports VEMediaEngineErrorCancelled, and a launch
+ * without melt on PATH still completes once with
+ * VEMediaEngineErrorServiceUnavailable. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
@@ -419,6 +421,63 @@ int main(void)
     setenv("PATH", oldPath.UTF8String, 1);
 
     [engine release];
+  }
+
+  /* --- launch failure when melt is not on PATH --- */
+  {
+    NSString *outPath = [outDir stringByAppendingPathComponent:
+                                    @"export-no-melt.mp4"];
+    const char *savedPath = getenv("PATH");
+    NSString *restorePath = savedPath ? @(savedPath) : nil;
+    /* An empty directory on PATH makes the lookup fail deterministically
+     * without touching the real melt installation. */
+    NSString *emptyDir = [outDir stringByAppendingPathComponent:
+                                     [NSString stringWithFormat:
+                                                   @"no-melt-%d", getpid()]];
+    [[NSFileManager defaultManager] createDirectoryAtPath: emptyDir
+                              withIntermediateDirectories: YES
+                                               attributes: nil
+                                                    error: nil];
+    setenv("PATH", emptyDir.fileSystemRepresentation, 1);
+
+    __block NSInteger completions = 0;
+    __block NSInteger doneCode = 0;
+    __block NSString *doneDomain = nil;
+
+    VEExportTask *task =
+      [[VEExportTask alloc] initWithXMLString: @"<mlt/>"
+                                    outputURL: [NSURL fileURLWithPath: outPath]
+                                     settings: @{ }];
+    task.completionHandler =
+      ^(NSURL *outputURL, NSError *completionErr) {
+        completions++;
+        doneCode = completionErr ? completionErr.code : 0;
+        [doneDomain release];
+        doneDomain = [completionErr.domain copy];
+      };
+    [task start];
+    /* Keep pumping after the first delivery so a duplicate would show. */
+    pumpUntil(^{ return NO; }, 1.0);
+
+    if (restorePath)
+      setenv("PATH", restorePath.UTF8String, 1);
+    else
+      unsetenv("PATH");
+    [[NSFileManager defaultManager] removeItemAtPath: emptyDir error: nil];
+
+    PASS(completions == 1, "%s (%ld)",
+         "missing melt still fires completion exactly once",
+         (long) completions);
+    PASS([doneDomain isEqualToString: VEMediaEngineErrorDomain],
+         "%s", "missing melt error is in the media engine domain");
+    PASS(doneCode == VEMediaEngineErrorServiceUnavailable,
+         "%s (code %ld)",
+         "missing melt reports VEMediaEngineErrorServiceUnavailable",
+         (long) doneCode);
+    PASS(task.isRunning == NO, "%s",
+         "failed launch no longer reports running");
+    [doneDomain release];
+    [task release];
   }
 
   VETestCleanupFixtures();
