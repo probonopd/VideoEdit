@@ -3,10 +3,14 @@ include ../GNUmakefile.appsources
 ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS)
 ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
 
+t_Controllers_SnappingIndicator_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_SnappingIndicator_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_DocumentWindow_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentWindow_TOOL_LIBS += $(APP_LIBS)
 
 # MainWindowController loads toolbar icons from the main bundle, which for
 # an uninstalled tool is Resources/<tool> next to obj/.
+t_Controllers_SnappingIndicator_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_SnappingIndicator_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_DocumentWindow_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_DocumentWindow_RESOURCE_FILES = ../../Resources/Icons

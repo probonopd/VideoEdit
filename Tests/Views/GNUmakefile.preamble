@@ -1,0 +1,7 @@
+include ../GNUmakefile.appsources
+
+ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS)
+ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
+
+t_Views_TimelineSnapping_OBJC_FILES += $(APP_SOURCES)
+t_Views_TimelineSnapping_TOOL_LIBS += $(APP_LIBS)

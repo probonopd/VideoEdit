@@ -2,10 +2,11 @@
 # objects such as toolbar buttons, so run them with DISPLAY set.
 include $(GNUSTEP_MAKEFILES)/common.make
 
-TEST_TOOL_NAME = t_Controllers_DocumentWindow
+TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
+t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_DocumentWindow_OBJC_FILES = t_Controllers_DocumentWindow.m
 
 -include GNUmakefile.preamble

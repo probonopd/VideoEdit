@@ -606,6 +606,27 @@
     }
 }
 
+#pragma mark - NSMenuItemValidation
+
+/* While a panel is key, untargeted menu items resolve to this delegate
+ * instead of the document's window controller, so the snapping checkmark
+ * is looked up there. */
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  if (item.action == @selector(toggleSnapping:))
+    {
+      NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+      VideoDocument *doc = (VideoDocument *)dc.currentDocument;
+      if (![doc isKindOfClass: [VideoDocument class]])
+        {
+          [item setState: NSOffState];
+          return NO;
+        }
+      return [doc.mainWindowController validateMenuItem: item];
+    }
+  return YES;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
   (void)aNotification;

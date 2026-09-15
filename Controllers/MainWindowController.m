@@ -47,6 +47,7 @@
 @property (nonatomic, retain) NSSearchField *searchField;
 @property (nonatomic, retain) NSSlider *zoomSlider;
 @property (nonatomic, retain) NSToolbarItem *playToolbarItem;
+@property (nonatomic, retain) NSToolbarItem *snapToolbarItem;
 @property (nonatomic, assign) double currentGridInterval;
 
 - (void)importMedia:(id)sender;
@@ -61,6 +62,8 @@
 - (void)setSafeAreaMode:(id)sender;
 
 @end
+
+static void *VESnappingObservationContext = &VESnappingObservationContext;
 
 @implementation MainWindowController
 
@@ -86,7 +89,9 @@
 {
   [_mediaBrowser release];
   [_viewerController release];
+  [_timelineView removeObserver: self forKeyPath: @"snappingEnabled"];
   [_timelineView release];
+  [_snapToolbarItem release];
   [_timelineLayout release];
   [_mainWindow release];
   [_toolbar release];
@@ -106,6 +111,12 @@
       _timelineView = [[VETimelineView alloc] initWithFrame: NSZeroRect];
       _timelineView.delegate = self;
       _timelineView.layout = _timelineLayout;
+      /* Snapping is also toggled by the timeline's own keys, so observe
+       * the property rather than hooking each toggle path. */
+      [_timelineView addObserver: self
+                      forKeyPath: @"snappingEnabled"
+                         options: 0
+                         context: VESnappingObservationContext];
     }
   return _timelineView;
 }
@@ -367,11 +378,36 @@
   (void)view;
 }
 
+#pragma mark - Key-value observing
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary *)change
+                       context:(void *)context
+{
+  if (context != VESnappingObservationContext)
+    {
+      [super observeValueForKeyPath: keyPath
+                           ofObject: object
+                             change: change
+                            context: context];
+      return;
+    }
+  [self showSnappingState: [_timelineView isSnappingEnabled]
+            onToolbarItem: _snapToolbarItem];
+}
+
 #pragma mark - NSMenuItemValidation
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
   SEL action = item.action;
+  if (action == @selector(toggleSnapping:))
+    {
+      [item setState: [_timelineView isSnappingEnabled] ? NSOnState
+                                                        : NSOffState];
+      return _timelineView != nil;
+    }
   if (action == @selector(zoomToSelection:))
     {
       return _timelineView != nil
@@ -441,6 +477,15 @@
                 format: @"Toolbar icon %@ cannot be read", name];
   iconCache[name] = img;
   return img;
+}
+
+/* A plain image toolbar item has no on/off look, so the icon and tooltip
+ * themselves carry the snapping state. */
+- (void)showSnappingState:(BOOL)enabled onToolbarItem:(NSToolbarItem *)item
+{
+  item.image = [self toolbarIconNamed: enabled ? @"snap" : @"snap-off"];
+  item.toolTip = enabled ? @"Clip snapping is on - click to turn it off"
+                         : @"Clip snapping is off - click to turn it on";
 }
 
 - (void)toggleTimelinePlayback:(id)sender
@@ -730,7 +775,6 @@ itemForItemIdentifier:(NSString *)itemIdentifier
 willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)toolbar;
-  (void)willInsert;
 
   NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier: itemIdentifier];
   item.label = itemIdentifier;
@@ -815,8 +859,12 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     {
       item.action = @selector(toggleSnapping:);
       item.paletteLabel = @"Toggle Snapping";
-      item.toolTip = @"Enable or disable clip snapping";
-      item.image = [self toolbarIconNamed: @"snap"];
+      [self showSnappingState: [self.timelineView isSnappingEnabled]
+                onToolbarItem: item];
+      /* Customization palette copies are never shown in the toolbar, so
+       * only the inserted item needs to follow later state changes. */
+      if (willInsert)
+        self.snapToolbarItem = item;
     }
   else if ([itemIdentifier isEqualToString: @"Inspector"])
     {

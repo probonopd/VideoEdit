@@ -1357,8 +1357,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case 'N':
           case 't':
           case 'T':
-            _snappingEnabled = !_snappingEnabled;
-            [self setNeedsDisplay: YES];
+            /* Through the setter so key-value observers (Snap toolbar
+               icon, menu checkmark) follow the keyboard too. */
+            self.snappingEnabled = !_snappingEnabled;
             if (_delegate
                 && [_delegate respondsToSelector:
                       @selector(timelineViewDidChangeSnapping:)])
