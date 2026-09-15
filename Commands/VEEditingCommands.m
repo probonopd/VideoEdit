@@ -146,12 +146,19 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (self != nil)
     {
       _timeline = timeline;
-      _templates = DeepCopyClips(clips ?: @[]);
+      _templates = [DeepCopyClips(clips ?: @[]) retain];
       _mode = mode;
       _time = time;
       _trackKind = kind;
     }
   return self;
+}
+
+- (void)dealloc
+{
+  [_templates release];
+  [_addedIDs release];
+  [super dealloc];
 }
 
 - (BOOL)isValid
@@ -203,7 +210,10 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
           break;
         }
     }
-  _addedIDs = ids;
+  /* Redo runs -execute again, and undo reads these long after the
+   * autorelease pool that held the array has drained. */
+  [_addedIDs release];
+  _addedIDs = [ids copy];
   return YES;
 }
 
