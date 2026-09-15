@@ -80,10 +80,12 @@ int main(void)
       [NSMutableDictionary dictionaryWithDictionary: t.titlePayload];
     payload[VETitleTextKey] = @"Changed";
     t.titlePayload = payload;
+    NSUInteger storedCount = [payload count];
     [payload setObject: @"Mutated" forKey: @"extra"];
     PASS([t.titlePayload[VETitleTextKey] isEqual: @"Changed"],
          "payload setter stores a copy");
-    PASS([t.titlePayload count] == 8, "mutating source dict does not leak in");
+    PASS([t.titlePayload count] == storedCount,
+         "mutating source dict does not leak in");
   }
 
   /* --- transitions attach/detach --- */

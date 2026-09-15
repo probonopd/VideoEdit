@@ -333,6 +333,7 @@ int main(void)
          && doneError.code == VEMediaEngineErrorCancelled,
          "%s (code %ld)", "cancel error code is VEMediaEngineErrorCancelled",
          doneError ? (long) doneError.code : -1L);
+    [doneError release];
   }
 
   /* --- hardware encoder selection --- */

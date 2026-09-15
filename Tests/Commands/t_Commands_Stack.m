@@ -158,7 +158,15 @@ static NSMutableArray *gLog;
 - (void)changed:(NSNotification *)n
 {
   _count++;
+  /* The center releases the notification right after delivery. */
+  [n retain];
+  [_last release];
   _last = n;
+}
+- (void)dealloc
+{
+  [_last release];
+  [super dealloc];
 }
 - (NSInteger)count
 {
@@ -331,6 +339,7 @@ int main(void)
     CoalescingCommand *c2 =
       [[CoalescingCommand alloc] initWithName:@"C2" value:20 tag:102];
 
+    [gLog removeAllObjects];
     [st executeCommand:c1];
     [st executeCommand:c2];
 
@@ -342,7 +351,6 @@ int main(void)
                "merged step keeps first command's identity");
 
     NSArray *expected = (@[ @"exec-101", @"exec-102", @"undo-101" ]);
-    [gLog removeAllObjects];
     [st undo];
     PASS_EQUAL(gLog, expected, "single undo covers both executions");
     PASS([st canUndo] == NO, "coalesced pair was one undo step");
@@ -360,10 +368,10 @@ int main(void)
       [[TestCommand alloc] initWithName:@"T" succeeds:YES tag:201];
     CoalescingCommand *c =
       [[CoalescingCommand alloc] initWithName:@"CC" value:5 tag:202];
+    [gLog removeAllObjects];
     [st executeCommand:t];
     [st executeCommand:c];
     PASS([c didCoalesce] == NO, "different classes refuse to merge");
-    [gLog removeAllObjects];
     [st undo];
     [st undo];
     NSArray *expected =
