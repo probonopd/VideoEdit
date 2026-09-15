@@ -126,6 +126,34 @@
                           action: @selector(matchDurations:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
+  NSMenuItem *addTrackItem = [[NSMenuItem alloc] initWithTitle: @"Add Track"
+                                                        action: NULL
+                                                 keyEquivalent: @""];
+  [timelineMenu addItem: addTrackItem];
+  [addTrackItem release];
+  NSMenu *addTrackMenu = [[NSMenu alloc] initWithTitle: @"Add Track"];
+  [addTrackItem setSubmenu: addTrackMenu];
+  [addTrackMenu release];
+  /* The tag is the track kind; a video track is an overlay layer, as the
+   * storyline stays the one main track. */
+  NSArray *trackChoices = @[
+    @[ @"Video Track", @(VETrackKindOverlay) ],
+    @[ @"Audio Track", @(VETrackKindMusic) ],
+    @[ @"Title Track", @(VETrackKindTitles) ]
+  ];
+  for (NSArray *choice in trackChoices)
+    {
+      NSMenuItem *mi = [[NSMenuItem alloc] initWithTitle: choice[0]
+                                                  action: @selector(addTrack:)
+                                           keyEquivalent: @""];
+      [mi setTag: [choice[1] integerValue]];
+      [addTrackMenu addItem: mi];
+      [mi release];
+    }
+  [timelineMenu addItemWithTitle: @"Remove Track"
+                          action: @selector(removeCurrentTrack:)
+                   keyEquivalent: @""];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* The bare N other editors use cannot be a menu equivalent: GNUstep
      consults the main menu before the first responder, so it would fire
      while typing in text fields. VETimelineView handles bare N itself. */
@@ -535,7 +563,6 @@
   if ([doc isKindOfClass: [VideoDocument class]])
     [doc.mainWindowController zoomOut: sender];
 }
-
 - (void)sortByTag:(id)sender
 {
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];

@@ -229,15 +229,25 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   NSView *content = _mainWindow.contentView;
   NSRect contentBounds = [content bounds];
 
+  /* The rows come from the project's tracks, so the timeline needs its
+   * project before the strip can be sized. */
+  VETimelineView *timeline = self.timelineView;
+  if (_timelineController != nil)
+    {
+      [_timelineController setTimelineView: timeline];
+      timeline.project = _veDocument.project;
+    }
+
   /* Tracks plus the ruler handle strip below them; the tracks alone would
-   * cover every pixel of a 200pt-tall view and hide the playhead grab. */
+   * cover every pixel of a 200pt-tall view and hide the playhead grab.
+   * Tracks added later scroll vertically instead of growing the strip. */
   CGFloat timelineHeight = [_timelineLayout trackAreaHeight]
                            + [_timelineLayout rulerHeight];
   NSSize timelineFrameSize =
     [NSScrollView frameSizeForContentSize: NSMakeSize(contentBounds.size.width,
                                                       timelineHeight)
                      hasHorizontalScroller: YES
-                       hasVerticalScroller: NO
+                       hasVerticalScroller: YES
                                 borderType: NSNoBorder];
   CGFloat timelineStripHeight = timelineFrameSize.height;
   CGFloat mainAreaHeight = contentBounds.size.height - timelineStripHeight;
@@ -279,12 +289,13 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
   [content addSubview: _mainSplitView];
 
-  VETimelineView *timeline = self.timelineView;
+  /* Only the height comes from the content size: the vertical scroller
+   * takes its width from the content, not from outside the window. */
   NSScrollView *timelineScrollView =
     [[NSScrollView alloc] initWithFrame:
-      NSMakeRect(0, 0, timelineFrameSize.width, timelineFrameSize.height)];
+      NSMakeRect(0, 0, contentBounds.size.width, timelineFrameSize.height)];
   [timelineScrollView setHasHorizontalScroller: YES];
-  [timelineScrollView setHasVerticalScroller: NO];
+  [timelineScrollView setHasVerticalScroller: YES];
   [timelineScrollView setAutohidesScrollers: NO];
   [timelineScrollView setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
 
@@ -295,12 +306,6 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [timelineScrollView release];
 
   [_mainSplitView addSubview: _contentSplitView];
-
-  if (_timelineController != nil)
-    {
-      [_timelineController setTimelineView: timeline];
-      timeline.project = _veDocument.project;
-    }
 }
 
 #pragma mark - VEMediaBrowserViewDelegate
@@ -424,6 +429,12 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
       [item setState: [_timelineView isSnappingEnabled] ? NSOnState
                                                         : NSOffState];
       return _timelineView != nil;
+    }
+  if (action == @selector(removeCurrentTrack:))
+    {
+      VETrack *track = _timelineView.currentTrack;
+      return track != nil
+             && [_timelineController canRemoveTrackWithID: track.uniqueID];
     }
   if (action == @selector(zoomToSelection:))
     {
@@ -553,29 +564,19 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [self showTransitionPicker: nil];
 }
 
-- (void)addTrackFromPopup:(NSPopUpButton *)sender
+/* Timeline > Add Track items carry the track kind as their tag; an added
+ * video track is an overlay layer, the storyline stays the one main track. */
+- (void)addTrack:(id)sender
 {
-  VETrackKind kind = VETrackKindMain;
-  VETrackMediaType mediaType = VETrackMediaTypeVideo;
+  [_timelineController addTrackOfKind: (VETrackKind) [sender tag]];
+}
 
-  if (sender.selectedItem.tag == 0)
-    {
-      kind = VETrackKindMain;
-      mediaType = VETrackMediaTypeVideo;
-    }
-  else
-    {
-      kind = VETrackKindMusic;
-      mediaType = VETrackMediaTypeAudio;
-    }
-
-  VideoDocument *doc = (VideoDocument *)_timelineController.document;
-  VEAddTrackCommand *cmd = [[VEAddTrackCommand alloc] initWithTimeline: doc.project.timeline
-                                                                  kind: kind
-                                                             mediaType: mediaType];
-  [doc.commandStack executeCommand: cmd];
-  [cmd release];
-  [_timelineView reloadData];
+- (void)removeCurrentTrack:(id)sender
+{
+  (void)sender;
+  VETrack *track = _timelineView.currentTrack;
+  if (track != nil)
+    [_timelineController removeTrackWithID: track.uniqueID];
 }
 
 - (void)zoomIn:(id)sender
@@ -765,7 +766,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)toolbar;
   return @[
-    @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
+    @"Import", @"Play", @"Title", @"Transition",
     NSToolbarSeparatorItemIdentifier,
     @"MuteAll", @"SoloAll",
     NSToolbarSeparatorItemIdentifier,
@@ -779,7 +780,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)toolbar;
   return @[
-    @"Import", @"Play", @"Title", @"Transition", @"AddTrack",
+    @"Import", @"Play", @"Title", @"Transition",
     @"MuteAll", @"SoloAll",
     @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
@@ -825,22 +826,6 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.paletteLabel = @"Add Transition";
       item.toolTip = @"Add a transition between clips";
       item.image = [self toolbarIconNamed: @"transition"];
-    }
-  else if ([itemIdentifier isEqualToString: @"AddTrack"])
-    {
-      item.paletteLabel = @"Add Track";
-      item.toolTip = @"Add a new track to the timeline";
-      item.image = [self toolbarIconNamed: @"addtrack"];
-
-      NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-      [popup addItemWithTitle: @"Video Track"];
-      [[popup lastItem] setTag: 0];
-      [popup addItemWithTitle: @"Audio Track"];
-      [[popup lastItem] setTag: 1];
-      popup.target = self;
-      popup.action = @selector(addTrackFromPopup:);
-      item.view = popup;
-      [popup release];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomIn"])
     {

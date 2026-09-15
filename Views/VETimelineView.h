@@ -35,9 +35,10 @@
 - (void)timelineViewDidRequestUndo:(id)view;
 - (void)timelineViewDidRequestRedo:(id)view;
 - (void)timelineViewDidRequestZoomToFit:(id)view;
+/* Tracks are named by their uniqueID: several tracks can share a kind. */
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
-              toTrackKind:(VETrackKind)kind
+            toTrackWithID:(NSString *)trackID
                    atTime:(double)time;
 - (void)timelineView:(id)view
        requestTrimClipWithID:(NSString *)clipID
@@ -46,21 +47,23 @@
 - (void)timelineView:(id)view
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
-                         onTrack:(VETrackKind)kind;
+                   onTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
     requestTransitionEditorForClipWithID:(NSString *)clipID;
 - (void)timelineViewDidChangeTrackStates:(id)view;
 - (void)timelineView:(id)view
-    requestResizeTrackOfKind:(VETrackKind)kind
+    requestResizeTrackWithID:(NSString *)trackID
                     toHeight:(CGFloat)height;
+- (void)timelineView:(id)view
+    requestRemoveTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID;
 - (void)timelineView:(id)view
     didRequestEditTitleClipWithID:(NSString *)clipID;
 @end
 
-/* Single custom timeline surface (PLAN decision 9): one view draws all
- * four track rows and their clips straight from layout queries over the
+/* Single custom timeline surface (PLAN decision 9): one view draws one
+ * row per track and their clips straight from layout queries over the
  * model - no per-clip GUI objects (SPEC 33). Handles selection, trim,
  * move, rubber band, playhead scrubbing, keyboard editing and drag &
  * drop from the media browser. */
@@ -80,6 +83,10 @@
 @property (nonatomic, copy) NSArray<NSString *> *selectedClipIDs;
 @property (nonatomic, assign, getter=isSnappingEnabled) BOOL snappingEnabled;
 @property (nonatomic, assign) double gridInterval;
+
+/* The row the user last clicked, or the one just added: what Timeline >
+ * Remove Track acts on. Cleared when the track leaves the timeline. */
+@property (nonatomic, retain) VETrack *currentTrack;
 
 /* Total duration currently displayed (drives content sizing). */
 @property (nonatomic, readonly) double displayedDuration;

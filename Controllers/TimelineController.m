@@ -98,13 +98,56 @@
   [self refreshAfterUndoOrRedo: sender];
 }
 
-/* An undone or redone command can change any clip, so the timeline view
- * is reloaded along with the engine. */
+/* An undone or redone command can change any clip or make track rows
+ * appear or disappear, so the timeline view is reloaded along with the
+ * engine. */
 - (void)refreshAfterUndoOrRedo:(id)sender
 {
   (void)sender;
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
+}
+
+#pragma mark - Tracks
+
+- (void)addTrackOfKind:(VETrackKind)kind
+{
+  VETimeline *timeline = _document.project.timeline;
+  VEAddTrackCommand *cmd =
+    [[VEAddTrackCommand alloc] initWithTimeline: timeline
+                                           kind: kind
+                                      mediaType: kind == VETrackKindMusic
+                                                   ? VETrackMediaTypeAudio
+                                                   : VETrackMediaTypeVideo];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  /* The new, still empty row is what the user fills or removes next. */
+  [self timelineView].currentTrack = [timeline.tracks lastObject];
+  [[self timelineView] reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (BOOL)canRemoveTrackWithID:(NSString *)trackID
+{
+  VETimeline *timeline = _document.project.timeline;
+  return [timeline canRemoveTrack: [timeline trackWithID: trackID]];
+}
+
+- (void)removeTrackWithID:(NSString *)trackID
+{
+  VERemoveTrackCommand *cmd =
+    [[VERemoveTrackCommand alloc] initWithTimeline: _document.project.timeline
+                                           trackID: trackID];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [[self timelineView] reloadData];
+  [self syncEngineWithTimeline];
+}
+
+- (void)timelineView:(id)view requestRemoveTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [self removeTrackWithID: trackID];
 }
 
 #pragma mark - VETimelineViewDelegate
@@ -308,14 +351,14 @@
 
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
-              toTrackKind:(VETrackKind)kind
+            toTrackWithID:(NSString *)trackID
                    atTime:(double)time
 {
   (void)view;
   VEMoveClipCommand *cmd =
     [[VEMoveClipCommand alloc] initWithTimeline: _document.project.timeline
                                         clipID: clipID
-                                  toTrackKind: kind
+                                 toTrackWithID: trackID
                                         atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
@@ -345,7 +388,7 @@
 - (void)timelineView:(id)view
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
-                         onTrack:(VETrackKind)kind
+                   onTrackWithID:(NSString *)trackID
 {
   (void)view;
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
@@ -366,7 +409,7 @@
   VEAddClipsCommand *cmd =
     [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
                                          clips: clips
-                                       onTrack: kind
+                                 onTrackWithID: trackID
                                         atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];

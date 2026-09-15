@@ -35,28 +35,38 @@
 /* Half-open width of the trim hit zones at clip edges, in pixels. */
 @property (nonatomic, readonly) CGFloat trimHandleWidth;
 
-+ (NSArray<NSNumber *> *)trackKindsTopToBottom;
+/* One row per track, top to bottom in the timeline's display order; empty
+ * without a timeline. */
+- (NSArray<VETrack *> *)tracksTopToBottom;
 
-- (CGFloat)rowHeightForKind:(VETrackKind)kind;
+- (CGFloat)rowHeightForTrack:(VETrack *)track;
 
-/* Returns the track kind below the divider at y, or VETrackKindMain if none.
- * A divider is the 4-pixel zone between tracks. */
-- (VETrackKind)trackKindForDividerAtY:(CGFloat)y;
+/* The track whose divider (the gap below its row) contains y, or nil. */
+- (VETrack *)trackForDividerAtY:(CGFloat)y;
 
-/* Y position of the divider below a track (top of the gap below the track row). */
-- (CGFloat)dividerYForTrackKind:(VETrackKind)kind;
+/* Y position of the middle of the gap below a track's row. */
+- (CGFloat)dividerYForTrack:(VETrack *)track;
 
 /* Flipped coordinates (y from the top of the track area, which starts at
- * y = 0; the ruler lives above and is not part of this space). */
-- (CGFloat)yForTrackKind:(VETrackKind)kind;
+ * y = 0; the ruler lives below it and is not part of this space). Raises
+ * NSInvalidArgumentException for a track without a row. */
+- (CGFloat)yForTrack:(VETrack *)track;
 - (CGFloat)trackAreaHeight;
 
 - (CGFloat)xForTime:(double)time;
 - (double)timeForX:(CGFloat)x;
 
-- (NSRect)clipRectForClip:(VEClip *)clip inTrackKind:(VETrackKind)kind;
-- (VETrackKind)trackKindAtY:(CGFloat)y;
-- (double)timeAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind;
+- (NSRect)clipRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
+
+/* The track whose row contains y, or nil over gaps and outside the rows. */
+- (VETrack *)trackAtY:(CGFloat)y;
+
+/* Like trackAtY: but never nil while there are rows: a gap belongs to the
+ * row above it and points beyond the rows clamp to the first or last row,
+ * so drags always have a destination. */
+- (VETrack *)trackNearestY:(CGFloat)y;
+
+- (double)timeAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
 
 /* Whole document-view size for a given timeline duration, including a
  * right margin so the end of the project stays comfortably reachable. */

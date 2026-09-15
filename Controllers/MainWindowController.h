@@ -53,6 +53,10 @@
 - (void)setGridInterval:(id)sender;
 - (void)muteAllTracks:(id)sender;
 - (void)soloAllTracks:(id)sender;
+/* The sender's tag is the VETrackKind to add. */
+- (void)addTrack:(id)sender;
+/* Removes the timeline's current track (the row last clicked or added). */
+- (void)removeCurrentTrack:(id)sender;
 - (void)setSafeAreaMode:(id)sender;
 
 @end

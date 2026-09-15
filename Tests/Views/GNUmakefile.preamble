@@ -5,3 +5,9 @@ ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
 
 t_Views_TimelineSnapping_OBJC_FILES += $(APP_SOURCES)
 t_Views_TimelineSnapping_TOOL_LIBS += $(APP_LIBS)
+
+# The layout depends only on the model, so this tool links that rather
+# than the whole app; timeline markers carry an NSColor, hence gui.
+t_Views_TimelineLayout_OBJC_FILES += $(wildcard $(APP_ROOT)/Model/*.m) \
+	$(APP_ROOT)/Views/VETimelineLayout.m
+t_Views_TimelineLayout_TOOL_LIBS += -lgnustep-gui -lgnustep-base

@@ -7,6 +7,7 @@
 #import "VETimelineLayout.h"
 
 #import "VEClip.h"
+#import "VETimeline.h"
 
 static const CGFloat kRulerHeight = 26.0;
 static const CGFloat kMainRowHeight = 60.0;
@@ -60,12 +61,11 @@ static const NSInteger kTickStepCount =
   _pixelsPerSecond = MAX(kMinPixelsPerSecond, MIN(kMaxPixelsPerSecond, level));
 }
 
-+ (NSArray<NSNumber *> *)trackKindsTopToBottom
+- (NSArray<VETrack *> *)tracksTopToBottom
 {
-  /* Screen order: overlay above the storyline, then main, music, titles
-   * (the fixed order contract from VETimeline.h). */
-  return @[ @(VETrackKindOverlay), @(VETrackKindMain),
-            @(VETrackKindMusic), @(VETrackKindTitles) ];
+  if (_timeline == nil)
+    return @[];
+  return [_timeline tracksInDisplayOrder];
 }
 
 - (CGFloat)rulerHeight
@@ -93,57 +93,51 @@ static const NSInteger kTickStepCount =
   return kTrimHandleWidth;
 }
 
-- (CGFloat)rowHeightForKind:(VETrackKind)kind
+- (CGFloat)rowHeightForTrack:(VETrack *)track
 {
-  if (_timeline != nil)
+  return track.effectiveHeight;
+}
+
+- (CGFloat)dividerYForTrack:(VETrack *)track
+{
+  return [self yForTrack:track] + track.effectiveHeight + kTrackGap * 0.5;
+}
+
+- (VETrack *)trackForDividerAtY:(CGFloat)y
+{
+  CGFloat rowY = 0.0;
+  for (VETrack *row in [self tracksTopToBottom])
     {
-      VETrack *track = [_timeline trackForKind: kind];
-      if (track != nil)
-        return track.effectiveHeight;
+      CGFloat gapTop = rowY + row.effectiveHeight;
+      if (y >= gapTop && y <= gapTop + kTrackGap)
+        return row;
+      rowY = gapTop + kTrackGap;
     }
-  return kind == VETrackKindMain ? kMainRowHeight : kRowHeight;
+  return nil;
 }
 
-- (CGFloat)dividerYForTrackKind:(VETrackKind)kind
-{
-  CGFloat y = [self yForTrackKind:kind];
-  return y + [self rowHeightForKind:kind] + kTrackGap * 0.5;
-}
-
-- (VETrackKind)trackKindForDividerAtY:(CGFloat)y
-{
-  CGFloat halfGap = kTrackGap * 0.5;
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
-    {
-      VETrackKind k = (VETrackKind) boxed.integerValue;
-      CGFloat divTop = [self dividerYForTrackKind:k] - halfGap;
-      CGFloat divBottom = divTop + kTrackGap;
-      if (y >= divTop && y <= divBottom)
-        return k;
-    }
-  return VETrackKindMain;
-}
-
-- (CGFloat)yForTrackKind:(VETrackKind)kind
+- (CGFloat)yForTrack:(VETrack *)track
 {
   /* Both timeline views are flipped, so y grows downwards from the top
-   * edge of the track area; Overlay is the first row. */
+   * edge of the track area. */
   CGFloat y = 0.0;
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *row in [self tracksTopToBottom])
     {
-      VETrackKind k = (VETrackKind) boxed.integerValue;
-      if (k == kind)
+      if (row == track)
         return y;
-      y += [self rowHeightForKind:k] + kTrackGap;
+      y += row.effectiveHeight + kTrackGap;
     }
+  [NSException raise: NSInvalidArgumentException
+              format: @"Track %@ has no row in this timeline",
+                      track.uniqueID];
   return 0.0;
 }
 
 - (CGFloat)trackAreaHeight
 {
   CGFloat total = 0.0;
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
-    total += [self rowHeightForKind:boxed.integerValue] + kTrackGap;
+  for (VETrack *row in [self tracksTopToBottom])
+    total += row.effectiveHeight + kTrackGap;
   return total;
 }
 
@@ -159,30 +153,43 @@ static const NSInteger kTickStepCount =
   return x / _pixelsPerSecond;
 }
 
-- (NSRect)clipRectForClip:(VEClip *)clip inTrackKind:(VETrackKind)kind
+- (NSRect)clipRectForClip:(VEClip *)clip inTrack:(VETrack *)track
 {
   CGFloat x = [self xForTime:clip.timelineStart];
   CGFloat w = [self xForTime:clip.timelineDuration];
-  return NSMakeRect(x, [self yForTrackKind:kind],
-                    MAX(w, 2.0), [self rowHeightForKind:kind]);
+  return NSMakeRect(x, [self yForTrack:track],
+                    MAX(w, 2.0), track.effectiveHeight);
 }
 
-- (VETrackKind)trackKindAtY:(CGFloat)y
+- (VETrack *)trackAtY:(CGFloat)y
 {
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  CGFloat rowY = 0.0;
+  for (VETrack *row in [self tracksTopToBottom])
     {
-      VETrackKind k = (VETrackKind) boxed.integerValue;
-      CGFloat rowY = [self yForTrackKind:k];
-      if (y >= rowY && y < rowY + [self rowHeightForKind:k])
-        return k;
+      if (y >= rowY && y < rowY + row.effectiveHeight)
+        return row;
+      rowY += row.effectiveHeight + kTrackGap;
     }
-  return VETrackKindMain;
+  return nil;
 }
 
-- (double)timeAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+- (VETrack *)trackNearestY:(CGFloat)y
 {
-  if (outKind != NULL)
-    *outKind = [self trackKindAtY:p.y];
+  NSArray<VETrack *> *rows = [self tracksTopToBottom];
+  CGFloat rowBottom = 0.0;
+  for (VETrack *row in rows)
+    {
+      rowBottom += row.effectiveHeight + kTrackGap;
+      if (y < rowBottom)
+        return row;
+    }
+  return [rows lastObject];
+}
+
+- (double)timeAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
+{
+  if (outTrack != NULL)
+    *outTrack = [self trackAtY:p.y];
   return [self timeForX:p.x];
 }
 

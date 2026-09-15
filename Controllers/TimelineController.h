@@ -15,6 +15,7 @@
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
 #import "ViewerController.h"
+#import "VETrack.h"
 
 @interface TimelineController : NSObject <TitlePanelDelegate, TransitionPickerDelegate, ViewerControllerDelegate>
 {
@@ -34,6 +35,12 @@
 - (void)handleRedo:(id)sender;
 /* Brings views and engine up to date after the command stack moved. */
 - (void)refreshAfterUndoOrRedo:(id)sender;
+
+/* Track management shared by the Timeline menu and the timeline's context
+ * menu; both go through the command stack so they can be undone. */
+- (void)addTrackOfKind:(VETrackKind)kind;
+- (BOOL)canRemoveTrackWithID:(NSString *)trackID;
+- (void)removeTrackWithID:(NSString *)trackID;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;

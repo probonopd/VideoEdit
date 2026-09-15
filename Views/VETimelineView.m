@@ -106,12 +106,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSPoint _dragStartPoint;
   NSPoint _dragCurrentPoint;
 
-  NSMutableArray *_moveOrigins;   // dicts: id, kind, start, duration
+  NSMutableArray *_moveOrigins;   // dicts: id, trackID, start, duration
   NSString *_moveAnchorClipID;
   double _moveAnchorOriginalStart;
   double _moveGrabOffset;
   double _moveTargetTime;
-  VETrackKind _moveDestKind;
+  /* Tracks referenced during a drag are owned by the timeline, which
+   * cannot change before the mouse is released. */
+  VETrack *_moveDestTrack;
 
   NSString *_trimClipID;
   VETrimEdge _trimEdge;
@@ -121,11 +123,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   BOOL _dropActive;
   double _dropTime;
-  VETrackKind _dropKind;
+  VETrack *_dropTrack;
 
   NSString *_contextClipID;
 
-  VETrackKind _resizeTrackKind;
+  VETrack *_resizeTrack;
+  VETrack *_currentTrack;
   CGFloat _resizeStartY;
   CGFloat _resizeOriginalHeight;
   CGFloat _resizeCurrentHeight;
@@ -139,6 +142,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 @synthesize selectedClipIDs = _selectedClipIDs;
 @synthesize snappingEnabled = _snappingEnabled;
 @synthesize gridInterval = _gridInterval;
+@synthesize currentTrack = _currentTrack;
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -165,6 +169,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_moveAnchorClipID release];
   [_trimClipID release];
   [_contextClipID release];
+  [_currentTrack release];
   [_thumbnailCache release];
   [super dealloc];
 }
@@ -186,13 +191,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   (void)oldBoundsSize;
   [super resizeWithOldSuperviewSize: oldBoundsSize];
-  [self resizeToContentWidth];
+  [self resizeToContent];
 }
 
 - (void)viewDidMoveToSuperview
 {
   [super viewDidMoveToSuperview];
-  [self resizeToContentWidth];
+  [self resizeToContent];
 }
 
 #pragma mark - Data plumbing
@@ -215,6 +220,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_project release];
   _project = [project retain];
   _layout.timeline = project.timeline;
+  self.currentTrack = nil;
   [_thumbnailCache removeAllObjects];
   [self setNeedsDisplay: YES];
 }
@@ -245,6 +251,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self setNeedsDisplay: YES];
 }
 
+- (void)setCurrentTrack:(VETrack *)track
+{
+  if (_currentTrack == track)
+    return;
+  [_currentTrack release];
+  _currentTrack = [track retain];
+  [self setNeedsDisplay: YES];
+}
+
 - (void)reloadData
 {
   if (_layout == nil || _project == nil)
@@ -261,15 +276,18 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     if ([tl clipWithID: clipID] != nil)
       [kept addObject: clipID];
   self.selectedClipIDs = kept;
+  if (_currentTrack != nil
+      && [tl.tracks indexOfObjectIdenticalTo: _currentTrack] == NSNotFound)
+    self.currentTrack = nil;
 
-  [self resizeToContentWidth];
+  [self resizeToContent];
   [self setNeedsDisplay: YES];
 }
 
 /* Grows the view to its natural content width (duration * zoom) so the
  * enclosing scroll view gains a scrollable range. Never shrinks below
  * the viewport: zoomed-out timelines should still fill the window. */
-- (void)resizeToContentWidth
+- (void)resizeToContent
 {
   NSScrollView *scrollView = nil;
   NSView *v = self.superview;
@@ -288,13 +306,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   NSSize contentSize = [_layout contentSizeForDuration: self.displayedDuration];
   CGFloat viewportWidth = scrollView.contentView.frame.size.width;
-  CGFloat newWidth = MAX(contentSize.width, viewportWidth);
-  if (fabs(newWidth - self.frame.size.width) < 0.5)
+  /* Every track row plus the ruler strip below them: added tracks make
+   * the view taller and the scroll view scrolls vertically. */
+  NSSize newSize = NSMakeSize(MAX(contentSize.width, viewportWidth),
+                              contentSize.height + [_layout rulerHeight]);
+  if (fabs(newSize.width - self.frame.size.width) < 0.5
+      && fabs(newSize.height - self.frame.size.height) < 0.5)
     return;
 
-  NSRect frame = self.frame;
-  frame.size.width = newWidth;
-  self.frame = frame;
+  [self setFrameSize: newSize];
   [scrollView reflectScrolledClipView: scrollView.contentView];
 }
 
@@ -631,20 +651,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Hit testing
 
-- (VEClip *)clipAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+- (VEClip *)clipAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  if (p.y < 0 || p.y >= [_layout trackAreaHeight])
+  VETrack *track = [_layout trackAtY: p.y];
+  if (outTrack != NULL)
+    *outTrack = track;
+  if (track == nil)
     return nil;
-  VETrackKind kind = [_layout trackKindAtY: p.y];
-  if (outKind != NULL)
-    *outKind = kind;
 
-  VETrack *track = [[self timeline] trackForKind: kind];
   NSArray<VEClip *> *clips = track.clips;
   for (NSInteger i = (NSInteger) [clips count] - 1; i >= 0; i--)
     {
       VEClip *clip = clips[i];
-      NSRect rect = [_layout clipRectForClip: clip inTrackKind: kind];
+      NSRect rect = [_layout clipRectForClip: clip inTrack: track];
       if (NSPointInRect(p, rect))
         return clip;
     }
@@ -656,10 +675,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
  * which is exactly the direct-manipulation behavior SPEC 12 asks for. */
 - (VETrimEdge)trimEdgeAtPoint:(NSPoint)p
                    insideClip:(VEClip *)clip
-                  inTrackKind:(VETrackKind)kind
+                      inTrack:(VETrack *)track
                  outHitOnEdge:(BOOL *)outHit
 {
-  NSRect rect = [_layout clipRectForClip: clip inTrackKind: kind];
+  NSRect rect = [_layout clipRectForClip: clip inTrack: track];
   CGFloat handle = _layout.trimHandleWidth;
   double distanceToLeft = fabs(p.x - rect.origin.x);
   double distanceToRight = fabs(NSMaxX(rect) - p.x);
@@ -678,11 +697,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return VETrimEdgeRight;
 }
 
-- (VETrackKind)trackKindForDividerAtPoint:(NSPoint)p
+- (VETrack *)trackForDividerAtPoint:(NSPoint)p
 {
   if (p.x > kTrackHeaderWidth)
-    return VETrackKindMain;
-  return [_layout trackKindForDividerAtY:p.y];
+    return nil;
+  return [_layout trackForDividerAtY:p.y];
 }
 
 #pragma mark - Snapping
@@ -714,31 +733,22 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Mute/Solo buttons
 
-- (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+- (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint:p isMute:YES outTrackKind:outKind];
+  return [self muteSoloButtonAtPoint:p isMute:YES outTrack:outTrack];
 }
 
-- (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrackKind:(VETrackKind *)outKind
+- (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint:p isMute:NO outTrackKind:outKind];
+  return [self muteSoloButtonAtPoint:p isMute:NO outTrack:outTrack];
 }
 
-- (BOOL)muteSoloButtonAtPoint:(NSPoint)p isMute:(BOOL)isMute outTrackKind:(VETrackKind *)outKind
+- (BOOL)muteSoloButtonAtPoint:(NSPoint)p isMute:(BOOL)isMute outTrack:(VETrack **)outTrack
 {
-  VETimeline *tl = [self timeline];
-  if (tl == nil)
-    return NO;
-
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *track in [_layout tracksTopToBottom])
     {
-      VETrackKind kind = (VETrackKind) boxed.integerValue;
-      CGFloat y = [_layout yForTrackKind: kind];
-      CGFloat rowH = [_layout rowHeightForKind: kind];
-
-      VETrack *track = [tl trackForKind: kind];
-      if (track == nil)
-        continue;
+      CGFloat y = [_layout yForTrack: track];
+      CGFloat rowH = track.effectiveHeight;
 
       CGFloat buttonY = y + (rowH - kMuteSoloButtonSize * 2 - 4) / 2;
       CGFloat buttonX = (kTrackHeaderWidth - kMuteSoloButtonSize) / 2;
@@ -749,35 +759,23 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
       if (NSPointInRect(p, buttonRect))
         {
-          if (outKind != NULL)
-            *outKind = kind;
+          if (outTrack != NULL)
+            *outTrack = track;
           return YES;
         }
     }
   return NO;
 }
 
-- (void)toggleMuteForTrackKind:(VETrackKind)kind
+- (void)toggleMuteForTrack:(VETrack *)track
 {
-  VETimeline *tl = [self timeline];
-  if (tl == nil)
-    return;
-  VETrack *track = [tl trackForKind: kind];
-  if (track == nil)
-    return;
   track.muted = !track.muted;
   [self setNeedsDisplay: YES];
   [self notifyTrackStateChanged];
 }
 
-- (void)toggleSoloForTrackKind:(VETrackKind)kind
+- (void)toggleSoloForTrack:(VETrack *)track
 {
-  VETimeline *tl = [self timeline];
-  if (tl == nil)
-    return;
-  VETrack *track = [tl trackForKind: kind];
-  if (track == nil)
-    return;
   track.soloed = !track.soloed;
   [self setNeedsDisplay: YES];
   [self notifyTrackStateChanged];
@@ -805,30 +803,24 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   if (p.x <= kTrackHeaderWidth && p.y >= 0 && p.y <= [_layout trackAreaHeight])
     {
-      VETrackKind dividerKind = [self trackKindForDividerAtPoint: p];
-      if (dividerKind != VETrackKindMain)
+      VETrack *dividerTrack = [self trackForDividerAtPoint: p];
+      if (dividerTrack != nil)
         {
-          VETimeline *tl = [self timeline];
-          if (tl != nil)
-            {
-              VETrack *track = [tl trackForKind: dividerKind];
-              if (track != nil)
-                {
-                  _dragMode = VEDragModeTrackResize;
-                  _resizeTrackKind = dividerKind;
-                  _resizeStartY = p.y;
-                  _resizeOriginalHeight = track.effectiveHeight;
-                  _resizeCurrentHeight = _resizeOriginalHeight;
-                  [[NSCursor resizeUpDownCursor] set];
-                  [self setNeedsDisplay: YES];
-                  return;
-                }
-            }
+          _dragMode = VEDragModeTrackResize;
+          _resizeTrack = dividerTrack;
+          _resizeStartY = p.y;
+          _resizeOriginalHeight = dividerTrack.effectiveHeight;
+          _resizeCurrentHeight = _resizeOriginalHeight;
+          [[NSCursor resizeUpDownCursor] set];
+          [self setNeedsDisplay: YES];
+          return;
         }
     }
 
-  VETrackKind kind = VETrackKindMain;
-  VEClip *clip = [self clipAtPoint: p outTrackKind: &kind];
+  VETrack *track = nil;
+  VEClip *clip = [self clipAtPoint: p outTrack: &track];
+  if (track != nil)
+    self.currentTrack = track;
   BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
                 != 0;
 
@@ -869,7 +861,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   BOOL hitEdge = NO;
   VETrimEdge edge = [self trimEdgeAtPoint: p
                                insideClip: clip
-                              inTrackKind: kind
+                                  inTrack: track
                              outHitOnEdge: &hitEdge];
   if (hitEdge)
     {
@@ -1006,10 +998,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     {
       if (_delegate
           && [_delegate respondsToSelector:
-                @selector(timelineView:requestResizeTrackOfKind:toHeight:)])
+                @selector(timelineView:requestResizeTrackWithID:toHeight:)])
         [_delegate timelineView: self
-            requestResizeTrackOfKind: _resizeTrackKind
-                           toHeight: _resizeCurrentHeight];
+            requestResizeTrackWithID: _resizeTrack.uniqueID
+                            toHeight: _resizeCurrentHeight];
     }
 }
 
@@ -1032,10 +1024,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if ([self timeline] == nil)
     return;
 
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *row in [_layout tracksTopToBottom])
     {
-      VETrackKind kind = (VETrackKind) boxed.integerValue;
-      CGFloat divY = [_layout dividerYForTrackKind: kind];
+      CGFloat divY = [_layout dividerYForTrack: row];
       NSRect dividerRect = NSMakeRect(0, divY - 2, kTrackHeaderWidth, kTrackGap + 4);
       [self addCursorRect: dividerRect cursor: [NSCursor resizeUpDownCursor]];
     }
@@ -1079,7 +1070,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
       [_moveOrigins addObject:
         @{ @"id": clip.uniqueID,
-           @"kind": @(track.kind),
+           @"trackID": track.uniqueID,
            @"start": @(clip.timelineStart),
            @"duration": @(clip.timelineDuration) }];
     }
@@ -1101,13 +1092,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _moveTargetTime = [self snappedTime: raw
                             excluding: [self selectedClipIDs]];
 
+  /* Straying into the ruler keeps the clip on its own track rather than
+   * sending it to the bottom row. */
   if (p.y >= 0 && p.y < [_layout trackAreaHeight])
-    _moveDestKind = [_layout trackKindAtY: p.y];
+    _moveDestTrack = [_layout trackNearestY: p.y];
   else
     {
       NSDictionary *anchor = [self moveOriginForID: _moveAnchorClipID];
       if (anchor != nil)
-        _moveDestKind = (VETrackKind) [anchor[@"kind"] integerValue];
+        _moveDestTrack = [[self timeline] trackWithID: anchor[@"trackID"]];
     }
   [self setNeedsDisplay: YES];
 }
@@ -1118,19 +1111,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (anchor == nil)
     return;
 
-  VETrackKind sourceKind
-    = (VETrackKind) [anchor[@"kind"] integerValue];
+  if (_moveDestTrack == nil)
+    return;
   if (fabs(_moveTargetTime - _moveAnchorOriginalStart) < 1e-9
-      && _moveDestKind == sourceKind)
+      && [_moveDestTrack.uniqueID isEqualToString: anchor[@"trackID"]])
     return;                     // a click, not a move
 
   if (_delegate
       && [_delegate respondsToSelector:
-            @selector(timelineView:requestMoveClipWithID:toTrackKind:
-                                                                atTime:)])
+            @selector(timelineView:requestMoveClipWithID:toTrackWithID:
+                                                                  atTime:)])
     [_delegate timelineView: self
         requestMoveClipWithID: _moveAnchorClipID
-                  toTrackKind: _moveDestKind
+                toTrackWithID: _moveDestTrack.uniqueID
                        atTime: _moveTargetTime];
 }
 
@@ -1161,8 +1154,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     {
       for (VEClip *clip in track.clips)
         {
-          NSRect rect = [_layout clipRectForClip: clip
-                                     inTrackKind: track.kind];
+          NSRect rect = [_layout clipRectForClip: clip inTrack: track];
           if (NSIntersectsRect(rect, _rubberBandRect))
             [hits addObject: clip.uniqueID];
         }
@@ -1217,7 +1209,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSPoint p = [self convertPoint: sender.draggingLocation fromView: nil];
   _dropActive = YES;
   _dropTime = MAX([_layout timeForX: p.x], 0.0);
-  _dropKind = [_layout trackKindAtY: p.y];
+  _dropTrack = [_layout trackNearestY: p.y];
   [self setNeedsDisplay: YES];
   return NSDragOperationCopy;
 }
@@ -1249,11 +1241,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_delegate
       && [_delegate respondsToSelector:
             @selector(timelineView:requestInsertOfAssetsWithIDs:atTime:
-                                                              onTrack:)])
+                                                        onTrackWithID:)])
     [_delegate timelineView: self
         requestInsertOfAssetsWithIDs: assetIDs
                               atTime: _dropTime
-                             onTrack: _dropKind];
+                       onTrackWithID: _dropTrack.uniqueID];
   return YES;
 }
 
@@ -1538,7 +1530,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (currentTrack == nil)
     return;
 
-  NSArray<VETrack *> *tracks = tl.tracks;
+  NSArray<VETrack *> *tracks = [tl tracksInDisplayOrder];
   NSInteger currentTrackIndex = [tracks indexOfObject: currentTrack];
   if (currentTrackIndex == NSNotFound || currentTrackIndex >= (NSInteger)[tracks count] - 1)
     return;
@@ -1598,7 +1590,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (currentTrack == nil)
     return;
 
-  NSArray<VETrack *> *tracks = tl.tracks;
+  NSArray<VETrack *> *tracks = [tl tracksInDisplayOrder];
   NSInteger currentTrackIndex = [tracks indexOfObject: currentTrack];
   if (currentTrackIndex == 0)
     return;
@@ -1655,8 +1647,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
-  VETrackKind kind = VETrackKindMain;
-  VEClip *clip = [self clipAtPoint: p outTrackKind: &kind];
+  VETrack *rowTrack = nil;
+  VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
+  if (rowTrack != nil)
+    self.currentTrack = rowTrack;
   if (clip != nil && ![_selectedClipIDs containsObject: clip.uniqueID])
     {
       self.selectedClipIDs = @[ clip.uniqueID ];
@@ -1696,8 +1690,24 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [menu addItemWithTitle: @"Ripple Delete"
                    action: @selector(rippleDeleteAction:)
             keyEquivalent: @""];
+  if (rowTrack != nil)
+    {
+      [menu addItem: [NSMenuItem separatorItem]];
+      NSString *title = [NSString stringWithFormat: @"Remove Track %@",
+                                  [[self timeline] nameForTrack: rowTrack]];
+      [menu addItemWithTitle: title
+                      action: @selector(removeTrackAction:)
+               keyEquivalent: @""];
+    }
+  /* Enabled explicitly: only the track entry depends on state, and it
+   * must stay disabled for the tracks editing relies on. */
+  [menu setAutoenablesItems: NO];
   for (NSMenuItem *item in menu.itemArray)
-    [item setTarget: self];
+    {
+      [item setTarget: self];
+      if (item.action == @selector(removeTrackAction:))
+        [item setEnabled: [[self timeline] canRemoveTrack: rowTrack]];
+    }
 
   [menu autorelease];
   return menu;
@@ -1778,6 +1788,16 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self forwardSelector: @selector(timelineViewDidRequestRippleDeleteSelected:)];
 }
 
+- (void)removeTrackAction:(id)sender
+{
+  (void) sender;
+  if (_currentTrack != nil && _delegate
+      && [_delegate respondsToSelector:
+            @selector(timelineView:requestRemoveTrackWithID:)])
+    [_delegate timelineView: self
+        requestRemoveTrackWithID: _currentTrack.uniqueID];
+}
+
 #pragma mark - Drawing
 
 - (void)drawRect:(NSRect)dirtyRect
@@ -1787,6 +1807,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
   [self drawTrackDividers];
+  [self drawTrackNames];
   [self drawDragOverlays];
   if (_dropActive)
     [self drawDropIndicator];
@@ -1798,28 +1819,22 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)drawTrackBackgrounds
 {
-  CGFloat height = [_layout trackAreaHeight];
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *track in [_layout tracksTopToBottom])
     {
-      VETrackKind kind = (VETrackKind) boxed.integerValue;
-      CGFloat y = [_layout yForTrackKind: kind];
-      NSRect row = NSMakeRect(0, y, self.bounds.size.width,
-                              [_layout rowHeightForKind: kind]);
-      [VETrackColor(kind) setFill];
+      NSRect row = NSMakeRect(0, [_layout yForTrack: track],
+                              self.bounds.size.width, track.effectiveHeight);
+      [VETrackColor(track.kind) setFill];
       NSRectFill(row);
     }
-  (void) height;
 }
 
 - (void)drawTrackDividers
 {
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *track in [_layout tracksTopToBottom])
     {
-      VETrackKind kind = (VETrackKind) boxed.integerValue;
-      CGFloat divY = [_layout dividerYForTrackKind: kind];
-      CGFloat rowH = [_layout rowHeightForKind: kind];
+      CGFloat divY = [_layout dividerYForTrack: track];
 
-      BOOL isResizing = (_dragMode == VEDragModeTrackResize && _resizeTrackKind == kind);
+      BOOL isResizing = (_dragMode == VEDragModeTrackResize && _resizeTrack == track);
       if (isResizing)
         {
           [[NSColor colorWithCalibratedRed: 0.3 green: 0.5 blue: 0.9 alpha: 0.4] setFill];
@@ -1832,7 +1847,46 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [path lineToPoint: NSMakePoint(self.bounds.size.width, divY)];
       [path setLineWidth: 1.0];
       [path stroke];
-      (void) rowH;
+    }
+}
+
+/* Rows of one kind share a color, so the name is what tells V2 from V3;
+ * it stays at the left edge of the visible area while scrolling. */
+- (void)drawTrackNames
+{
+  VETimeline *timeline = [self timeline];
+  if (timeline == nil)
+    return;
+
+  NSFont *font = [NSFont boldSystemFontOfSize: 9];
+  NSDictionary *attributes = @{
+    NSFontAttributeName: font,
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.2 alpha: 1.0]
+  };
+  /* The current track is what Timeline > Remove Track acts on, so its
+   * name stands out. */
+  NSDictionary *currentAttributes = @{
+    NSFontAttributeName: font,
+    NSForegroundColorAttributeName: [NSColor whiteColor]
+  };
+  CGFloat x = NSMinX([self visibleRect]) + 4;
+  for (VETrack *track in [_layout tracksTopToBottom])
+    {
+      BOOL current = track == _currentTrack;
+      NSDictionary *attrs = current ? currentAttributes : attributes;
+      NSString *name = [timeline nameForTrack: track];
+      NSSize size = [name sizeWithAttributes: attrs];
+      CGFloat y = [_layout yForTrack: track] + track.effectiveHeight
+                  - size.height - 3;
+      NSRect badge = NSMakeRect(x - 2, y - 1, size.width + 4, size.height + 2);
+      NSColor *fill = current
+        ? [NSColor colorWithCalibratedRed: 0.2 green: 0.4 blue: 0.8 alpha: 1.0]
+        : [NSColor colorWithCalibratedWhite: 1.0 alpha: 0.75];
+      [fill setFill];
+      [[NSBezierPath bezierPathWithRoundedRect: badge xRadius: 2 yRadius: 2]
+        fill];
+      [name drawAtPoint: NSMakePoint(x, y) withAttributes: attrs];
     }
 }
 
@@ -1863,19 +1917,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETimeline *timeline = [self timeline];
   if (timeline == nil)
     return;
-  for (NSNumber *boxed in [VETimelineLayout trackKindsTopToBottom])
+  for (VETrack *track in [_layout tracksTopToBottom])
     {
-      VETrackKind kind = (VETrackKind) boxed.integerValue;
-      VETrack *track = [timeline trackForKind: kind];
       for (VEClip *clip in track.clips)
         {
           if (_dragMode == VEDragModeTrim
               && [clip.uniqueID isEqualToString: _trimClipID])
             continue;
-          NSRect rect = [_layout clipRectForClip: clip inTrackKind: kind];
+          NSRect rect = [_layout clipRectForClip: clip inTrack: track];
           if (!NSIntersectsRect(rect, dirtyRect))
             continue;
-          [self drawClip: clip rect: rect kind: kind];
+          [self drawClip: clip rect: rect kind: track.kind];
         }
     }
 }
@@ -2137,18 +2189,18 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           double start = [origin[@"start"] doubleValue] + offset;
           if (start < 0)
             start = 0;
-          VETrackKind targetKind
-            = (VETrackKind) [origin[@"kind"] integerValue];
-          if (_moveDestKind != (VETrackKind) [origin[@"kind"] integerValue]
+          VETrack *target = [[self timeline] trackWithID: origin[@"trackID"]];
+          if (_moveDestTrack != nil
               && [origin[@"id"] isEqualToString: _moveAnchorClipID])
-            targetKind = _moveDestKind;
+            target = _moveDestTrack;
+          if (target == nil)
+            continue;
 
-          CGFloat y = [_layout yForTrackKind: targetKind];
+          CGFloat y = [_layout yForTrack: target];
           CGFloat x = [_layout xForTime: start];
           CGFloat w = [_layout xForTime: duration];
           [self drawGhostRect: NSMakeRect(x, y + 1, w,
-                                          [_layout rowHeightForKind:
-                                                     targetKind] - 2)];
+                                          target.effectiveHeight - 2)];
         }
     }
   else if (_dragMode == VEDragModeTrim && _trimClipID != nil)
@@ -2156,15 +2208,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       VEClip *clip = [[self timeline] clipWithID: _trimClipID];
       if (clip == nil)
         return;
-      VETrackKind kind = VETrackKindMain;
+      VETrack *owner = nil;
       for (VETrack *track in [[self timeline] tracks])
         if ([track.clips containsObject: clip])
           {
-            kind = track.kind;
+            owner = track;
             break;
           }
-      CGFloat y = [_layout yForTrackKind: kind];
-      CGFloat h = [_layout rowHeightForKind: kind] - 2;
+      if (owner == nil)
+        return;
+      CGFloat y = [_layout yForTrack: owner];
+      CGFloat h = owner.effectiveHeight - 2;
       double originalStart = clip.timelineStart;
       double originalEnd = clip.timelineEnd;
       CGFloat x;
@@ -2185,8 +2239,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)drawDropIndicator
 {
-  CGFloat y = [_layout yForTrackKind: _dropKind];
-  CGFloat h = [_layout rowHeightForKind: _dropKind];
+  if (_dropTrack == nil)
+    return;
+  CGFloat y = [_layout yForTrack: _dropTrack];
+  CGFloat h = _dropTrack.effectiveHeight;
   NSRect row = NSMakeRect(0, y, self.bounds.size.width, h);
   [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.15] setFill];
   NSRectFill(row);
