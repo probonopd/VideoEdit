@@ -87,8 +87,6 @@
 
                 VEMediaAsset *asset = [VEMediaAsset new];
                 asset.fileURL = url;
-                [url release];
-                url = nil;
 
                 NSError *fileError = nil;
                 if ([probe probeAsset: asset error: &fileError])
@@ -137,6 +135,8 @@
                                 @[ @(completed), @(totalCount) ]
                               waitUntilDone: YES];
                  }
+               /* Released only here because a failed file is keyed by it. */
+               [url release];
              }
 
            VEImportBatchResult *result = [VEImportBatchResult new];
