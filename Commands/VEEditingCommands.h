@@ -35,10 +35,17 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                            clips:(NSArray<VEClip *> *)clips
                     insertAtTime:(double)time;
 
-/* Places on one secondary track (never Main) at a fixed time. */
+/* Places on the first secondary track (never Main) of a kind at a fixed
+ * time. */
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                            clips:(NSArray<VEClip *> *)clips
                          onTrack:(VETrackKind)kind
+                          atTime:(double)time;
+
+/* Places on one specific secondary track (never Main) at a fixed time. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                           clips:(NSArray<VEClip *> *)clips
+                   onTrackWithID:(NSString *)trackID
                           atTime:(double)time;
 
 @end
@@ -59,9 +66,17 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
  * free placements. */
 @interface VEMoveClipCommand : VECommand
 
+/* Moves onto the first track of a kind. */
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
                     toTrackKind:(VETrackKind)destKind
+                          atTime:(double)newStart;
+
+/* Moves onto one specific track; undo returns the clip to the exact track
+ * it came from. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+                   toTrackWithID:(NSString *)trackID
                           atTime:(double)newStart;
 
 @end
@@ -188,6 +203,16 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                              kind:(VETrackKind)kind
                         mediaType:(VETrackMediaType)mediaType;
+
+@end
+
+/* Removes a track together with its clips (SPEC 11). Only tracks the
+ * timeline allows to go (-canRemoveTrack:) are valid. Undo puts the very
+ * same track back at its old position, so later commands still find it. */
+@interface VERemoveTrackCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                         trackID:(NSString *)trackID;
 
 @end
 

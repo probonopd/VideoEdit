@@ -126,6 +126,24 @@ int main(void)
     [tl release];
   }
 
+  /* --- redo brings back the very same track, so commands recorded after
+   * the add can still find it by identity --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEAddTrackCommand *cmd = [[VEAddTrackCommand alloc] initWithTimeline: tl
+                                                                    kind: VETrackKindOverlay
+                                                               mediaType: VETrackMediaTypeVideo];
+    [cmd execute];
+    NSString *addedID = [[[tl.tracks lastObject] uniqueID] copy];
+    [cmd undo];
+    [cmd execute];
+    PASS([tl trackWithID: addedID] != nil,
+         "redo restores the track under its original identity");
+    [addedID release];
+    [cmd release];
+    [tl release];
+  }
+
   /* --- serialization round-trip with track properties --- */
   {
     VETimeline *tl = [VETimeline new];

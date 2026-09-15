@@ -96,21 +96,21 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSArray<VEClip *> *_templates;
   VEAddClipsMode _mode;
   double _time;
-  VETrackKind _trackKind;
+  NSString *_trackID;
   NSArray<NSString *> *_addedIDs;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                            clips:(NSArray<VEClip *> *)clips
 {
-  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsAppendToMain time:0.0 kind:VETrackKindMain];
+  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsAppendToMain time:0.0 trackID:nil];
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                            clips:(NSArray<VEClip *> *)clips
                     insertAtTime:(double)time
 {
-  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsInsertIntoMain time:time kind:VETrackKindMain];
+  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsInsertIntoMain time:time trackID:nil];
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -118,7 +118,18 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                          onTrack:(VETrackKind)kind
                           atTime:(double)time
 {
-  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsSecondaryTrack time:time kind:kind];
+  return [self initWithTimeline:timeline
+                          clips:clips
+                  onTrackWithID:[timeline trackForKind:kind].uniqueID
+                         atTime:time];
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                           clips:(NSArray<VEClip *> *)clips
+                   onTrackWithID:(NSString *)trackID
+                          atTime:(double)time
+{
+  return [self initWithTimeline:timeline clips:clips mode:VEAddClipsSecondaryTrack time:time trackID:trackID];
 }
 
 /* Templates are deep copies of the caller's clips: later caller-side
@@ -127,7 +138,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                            clips:(NSArray<VEClip *> *)clips
                             mode:(VEAddClipsMode)mode
                             time:(double)time
-                            kind:(VETrackKind)kind
+                         trackID:(NSString *)trackID
 {
   NSString *name = nil;
   switch (mode)
@@ -149,7 +160,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       _templates = [DeepCopyClips(clips ?: @[]) retain];
       _mode = mode;
       _time = time;
-      _trackKind = kind;
+      _trackID = [trackID copy];
     }
   return self;
 }
@@ -158,6 +169,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   [_templates release];
   [_addedIDs release];
+  [_trackID release];
   [super dealloc];
 }
 
@@ -167,9 +179,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     return NO;
   if (_mode == VEAddClipsSecondaryTrack)
     {
-      if (_trackKind == VETrackKindMain)
-        return NO;
-      if ([_timeline trackForKind:_trackKind] == nil)
+      VETrack *track = [_timeline trackWithID:_trackID];
+      if (track == nil || track.kind == VETrackKindMain)
         return NO;
       if (_time < 0.0)
         return NO;
@@ -204,7 +215,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
           double cursor = _time;
           for (VEClip *c in toAdd)
             {
-              PlaceClip(c, cursor, [_timeline trackForKind:_trackKind]);
+              PlaceClip(c, cursor, [_timeline trackWithID:_trackID]);
               cursor += [c timelineDuration];
             }
           break;
@@ -303,7 +314,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       VETrack *track = TrackOfClip(_timeline, c);
       NSDictionary *entry =
         @{ @"clip": [c copy],
-           @"kind": @(track.kind),
+           @"trackID": track.uniqueID,
            @"start": @(c.timelineStart) };
       if (track.kind == VETrackKindMain)
         {
@@ -333,7 +344,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     {
       VEClip *c = e[@"clip"];
       PlaceClip(c, [e[@"start"] doubleValue],
-                [_timeline trackForKind:[e[@"kind"] integerValue]]);
+                [_timeline trackWithID:e[@"trackID"]]);
     }
 
   /* The main line is rebuilt rather than patched: stable sorted
@@ -374,10 +385,10 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   VETimeline *_timeline;
   NSString *_clipID;
-  VETrackKind _destKind;
+  NSString *_destTrackID;
   double _newStart;
   BOOL _fromWasMain;
-  VETrackKind _fromKind;
+  NSString *_fromTrackID;
   double _fromStart;
 }
 
@@ -386,22 +397,41 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                     toTrackKind:(VETrackKind)destKind
                           atTime:(double)newStart
 {
+  return [self initWithTimeline:timeline
+                         clipID:clipID
+                  toTrackWithID:[timeline trackForKind:destKind].uniqueID
+                         atTime:newStart];
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+                   toTrackWithID:(NSString *)trackID
+                          atTime:(double)newStart
+{
   self = [super initWithName:@"Move Clip"];
   if (self != nil)
     {
       _timeline = timeline;
       _clipID = [clipID copy];
-      _destKind = destKind;
+      _destTrackID = [trackID copy];
       _newStart = newStart;
     }
   return self;
+}
+
+- (void)dealloc
+{
+  [_clipID release];
+  [_destTrackID release];
+  [_fromTrackID release];
+  [super dealloc];
 }
 
 - (BOOL)isValid
 {
   if (_timeline == nil || _clipID == nil)
     return NO;
-  if (_destKind < VETrackKindOverlay || _destKind > VETrackKindTitles)
+  if ([_timeline trackWithID:_destTrackID] == nil)
     return NO;
   if (_newStart < 0.0)
     return NO;
@@ -415,27 +445,29 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     return NO;
 
   VETrack *source = TrackOfClip(_timeline, clip);
-  VETrack *dest = [_timeline trackForKind:_destKind];
+  VETrack *dest = [_timeline trackWithID:_destTrackID];
   if (source == nil || dest == nil)
     return NO;
 
   _fromWasMain = source.kind == VETrackKindMain;
-  _fromKind = source.kind;
+  [_fromTrackID release];
+  _fromTrackID = [source.uniqueID copy];
   _fromStart = clip.timelineStart;
+  BOOL toMain = dest.kind == VETrackKindMain;
 
   if (_fromWasMain)
     {
       /* remove+insert keeps the primary line magnetic through the move */
       if ([_timeline removeClipsClosingGap:@[ _clipID ]] == NO)
         return NO;
-      if (_destKind == VETrackKindMain)
+      if (toMain)
         [_timeline insertClipsIntoMain:@[ clip ] atTime:_newStart];
       else
         PlaceClip(clip, _newStart, dest);
     }
   else
     {
-      if (_destKind == VETrackKindMain)
+      if (toMain)
         {
           [_timeline dropClipWithID:_clipID];
           [_timeline insertClipsIntoMain:@[ clip ] atTime:_newStart];
@@ -444,7 +476,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
         {
           if ([_timeline moveClipWithID:_clipID
                                  toTime:_newStart
-                                inTrack:_destKind] == NO)
+                                toTrack:dest] == NO)
             return NO;
         }
     }
@@ -469,7 +501,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (_fromWasMain)
     [_timeline insertClipsIntoMain:@[ clip ] atTime:_fromStart];
   else
-    PlaceClip(clip, _fromStart, [_timeline trackForKind:_fromKind]);
+    PlaceClip(clip, _fromStart, [_timeline trackWithID:_fromTrackID]);
 }
 
 @end
@@ -1282,20 +1314,85 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   return self;
 }
 
+- (void)dealloc
+{
+  [_addedTrack release];
+  [super dealloc];
+}
+
 - (BOOL)isValid
 {
   return _timeline != nil;
 }
 
+/* Redo re-adds the track object from the first run, so commands recorded
+ * after it still find that track by its identity. */
 - (BOOL)execute
 {
-  _addedTrack = [_timeline addTrackOfKind:_kind mediaType:_mediaType];
-  return _addedTrack != nil;
+  if (_addedTrack == nil)
+    _addedTrack = [[_timeline addTrackOfKind:_kind mediaType:_mediaType] retain];
+  else
+    [_timeline addTrack:_addedTrack];
+  return YES;
 }
 
 - (void)undo
 {
   [_timeline removeTrack:_addedTrack];
+}
+
+@end
+
+#pragma mark - VERemoveTrackCommand
+
+@implementation VERemoveTrackCommand
+{
+  VETimeline *_timeline;
+  NSString *_trackID;
+  VETrack *_removedTrack;
+  NSUInteger _removedIndex;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                         trackID:(NSString *)trackID
+{
+  self = [super initWithName:@"Remove Track"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _trackID = [trackID copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_trackID release];
+  [_removedTrack release];
+  [super dealloc];
+}
+
+- (BOOL)isValid
+{
+  return [_timeline canRemoveTrack:[_timeline trackWithID:_trackID]];
+}
+
+- (BOOL)execute
+{
+  VETrack *track = [_timeline trackWithID:_trackID];
+  if ([_timeline canRemoveTrack:track] == NO)
+    return NO;
+  [_removedTrack release];
+  _removedTrack = [track retain];
+  _removedIndex = [_timeline.tracks indexOfObjectIdenticalTo:track];
+  [_timeline removeTrack:track];
+  return YES;
+}
+
+- (void)undo
+{
+  if (_removedTrack != nil)
+    [_timeline insertTrack:_removedTrack atIndex:_removedIndex];
 }
 
 @end
