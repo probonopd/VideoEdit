@@ -42,7 +42,8 @@ static const CGFloat kGroupSpacing = 12.0;
 @interface InspectorController () <NSTextViewDelegate>
 - (void)buildInterface;
 - (void)rebuildContent;
-- (void)buildContent;
+- (void)showClipProperties;
+- (void)fitContentToRows;
 - (CGFloat)addGroupHeader:(NSString *)title atY:(CGFloat)y;
 - (NSTextField *)makeLabeledField:(NSString *)label frame:(NSRect)frame;
 - (NSSlider *)makeSliderAtY:(CGFloat)y getter:(SEL)getter setter:(SEL)setter;
@@ -75,6 +76,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_panel release];
   [_contentView release];
   [_titleField release];
@@ -188,55 +190,119 @@ static const CGFloat kGroupSpacing = 12.0;
 
 - (void)buildInterface
 {
-  _panel = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, kInspectorWidth, 400)];
-  [_panel setAutoresizingMask: NSViewHeightSizable];
+  /* A video clip shows far more rows than fit in the window, so the rows
+   * scroll instead of being cut off; the scroller gets its own strip so it
+   * never covers the right edge of the rows. */
+  NSSize panelSize =
+    [NSScrollView frameSizeForContentSize: NSMakeSize(kInspectorWidth, 400)
+                    hasHorizontalScroller: NO
+                      hasVerticalScroller: YES
+                               borderType: NSNoBorder];
+  _panel = [[NSScrollView alloc] initWithFrame:
+    NSMakeRect(0, 0, panelSize.width, panelSize.height)];
+  [_panel setHasVerticalScroller: YES];
+  [_panel setHasHorizontalScroller: NO];
+  [_panel setBackgroundColor: [NSColor windowBackgroundColor]];
+  /* The split view gives the pane less width than requested (its dividers
+   * take a share), so the scroll view follows the pane's width; otherwise
+   * the scroller would stick out of the pane and be cut off. */
+  [_panel setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
 
-  _contentView = [[NSView alloc] initWithFrame: [_panel bounds]];
-  [_contentView setAutoresizingMask: NSViewHeightSizable | NSViewWidthSizable];
-  [_panel addSubview: _contentView];
+  _contentView = [[NSView alloc] initWithFrame:
+    NSMakeRect(0, 0, kInspectorWidth, [_panel contentSize].height)];
+  [_panel setDocumentView: _contentView];
+
+  NSClipView *clipView = [_panel contentView];
+  [clipView setPostsFrameChangedNotifications: YES];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self
+       selector: @selector(visibleAreaDidResize:)
+           name: NSViewFrameDidChangeNotification
+         object: clipView];
+}
+
+- (void)visibleAreaDidResize:(NSNotification *)notification
+{
+  (void)notification;
+  [self fitContentToRows];
+}
+
+/* The builders stack rows downwards from the top of the document view as
+ * it currently is, so the last rows can end up below y = 0. Sizing the
+ * document view to the rows and moving them up by the overflow keeps the
+ * first row at the top edge and makes every row reachable by scrolling. */
+- (void)fitContentToRows
+{
+  NSClipView *clipView = [_panel contentView];
+  CGFloat visibleHeight = NSHeight([clipView bounds]);
+  NSRect oldFrame = [_contentView frame];
+  /* Keeps the row the user was looking at in place across a rebuild. */
+  CGFloat scrolledFromTop = NSHeight(oldFrame) - NSMaxY([clipView bounds]);
+
+  NSArray *rows = [_contentView subviews];
+  CGFloat lowest = 0.0;
+  CGFloat highest = 0.0;
+  if ([rows count] > 0)
+    {
+      lowest = CGFLOAT_MAX;
+      highest = -CGFLOAT_MAX;
+      for (NSView *row in rows)
+        {
+          lowest = MIN(lowest, NSMinY([row frame]));
+          highest = MAX(highest, NSMaxY([row frame]));
+        }
+    }
+
+  CGFloat height = MAX(visibleHeight, highest - lowest + 2 * kMargin);
+  CGFloat shift = height - kMargin - highest;
+  for (NSView *row in rows)
+    {
+      NSRect frame = [row frame];
+      [row setFrameOrigin: NSMakePoint(NSMinX(frame), NSMinY(frame) + shift)];
+    }
+  [_contentView setFrameSize: NSMakeSize(NSWidth(oldFrame), height)];
+
+  CGFloat y = MAX(0.0, MIN(height - visibleHeight,
+                           height - visibleHeight - scrolledFromTop));
+  [clipView scrollToPoint: NSMakePoint(0.0, y)];
+  [_panel reflectScrolledClipView: clipView];
+  [_contentView setNeedsDisplay: YES];
 }
 
 - (void)rebuildContent
-{
-  [self buildContent];
-  /* Rows are laid out down from the top edge; keep them there when the
-   * panel grows or shrinks with the window. */
-  for (NSView *sub in [_contentView subviews])
-    [sub setAutoresizingMask: [sub autoresizingMask] | NSViewMinYMargin];
-}
-
-- (void)buildContent
 {
   for (NSView *sub in [_contentView subviews])
     [sub removeFromSuperview];
 
   if (_currentClip == nil && [_selectedClips count] == 0)
-    {
-      [self showProjectSettings];
-      return;
-    }
+    [self showProjectSettings];
+  else if (_currentClip == nil && [_selectedClips count] > 1)
+    [self showMultiSelectUI];
+  else
+    [self showClipProperties];
 
-  if (_currentClip == nil && [_selectedClips count] > 1)
-    {
-      [self showMultiSelectUI];
-      return;
-    }
+  [self fitContentToRows];
+}
 
+- (void)showClipProperties
+{
   CGFloat y = [_contentView bounds].size.height - kMargin;
 
   y = [self addGroupHeader: @"Clip" atY: y];
   y -= kRowHeight + 4;
 
-  NSRect startFrame = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
-  _startField = [self makeLabeledField: @"Start" frame: startFrame];
+  [self addRowLabel: @"Start:" atY: y];
+  NSRect startFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
+  _startField = [self makeLabeledField: @"" frame: startFrame];
 
   [_contentView addSubview: _startField];
   NSString *startStr = [NSString stringWithFormat: @"%.2f", _currentClip.timelineStart];
   [_startField setStringValue: startStr];
 
   y -= kRowHeight + 4;
-  NSRect durFrame = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
-  _durationField = [self makeLabeledField: @"Duration" frame: durFrame];
+  [self addRowLabel: @"Duration:" atY: y];
+  NSRect durFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
+  _durationField = [self makeLabeledField: @"" frame: durFrame];
   [_contentView addSubview: _durationField];
   NSString *durStr = [NSString stringWithFormat: @"%.2f", [_currentClip timelineDuration]];
   [_durationField setStringValue: durStr];

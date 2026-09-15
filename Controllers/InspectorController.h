@@ -15,7 +15,7 @@
 @interface InspectorController : NSObject
 {
   VideoDocument *_document;
-  NSView *_panel;
+  NSScrollView *_panel;
   NSView *_contentView;
 
   NSTextField *_titleField;
