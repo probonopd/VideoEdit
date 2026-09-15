@@ -1810,6 +1810,27 @@ static NSColor *VEColorFromHex(NSString *hex)
 
 #pragma mark - Synchronization
 
+/* Bottom to top: the storyline, overlays from the lowest row upwards (the
+ * reverse of the display order, where newer overlays sit on top), title
+ * tracks, then audio tracks, which composite nothing. */
+- (NSArray<VETrack *> *)compositeOrderForTimeline:(VETimeline *)timeline
+{
+  NSMutableArray<VETrack *> *order = [NSMutableArray array];
+  for (VETrack *track in timeline.tracks)
+    if (track.kind == VETrackKindMain)
+      [order addObject: track];
+  for (VETrack *track in [[timeline tracksInDisplayOrder] reverseObjectEnumerator])
+    if (track.kind == VETrackKindOverlay)
+      [order addObject: track];
+  for (VETrack *track in timeline.tracks)
+    if (track.kind == VETrackKindTitles)
+      [order addObject: track];
+  for (VETrack *track in timeline.tracks)
+    if (track.kind == VETrackKindMusic)
+      [order addObject: track];
+  return order;
+}
+
 - (BOOL)synchronizeWithProject:(VEProject *)project
                     error:(NSError **)error
 {
@@ -1843,11 +1864,6 @@ static NSColor *VEColorFromHex(NSString *hex)
   [_rotationAnimations removeAllObjects];
 
   double totalSeconds = project.timeline.totalDuration;
-  for (int k = 0; k < 4; k++)
-    {
-      VETrack *track = [project.timeline trackForKind: (VETrackKind) k];
-      totalSeconds = MAX(totalSeconds, track.lastClipEnd);
-    }
   if (totalSeconds <= 0.0)
     totalSeconds = 1.0 / _fps;
 
@@ -1891,20 +1907,15 @@ static NSColor *VEColorFromHex(NSString *hex)
   mlt_multitrack_connect(multitrack, _backgroundProducer, 0);
 
   /* Track order matters: lower multitrack indices composite first, so the
-   * background sits at 0, then the storyline, then overlays above. Music
-   * carries audio only by convention and gets no compositor. */
-  VETrack *orderedTracks[4];
-  orderedTracks[0] = project.timeline.mainTrack;
-  orderedTracks[1] = [project.timeline trackForKind: VETrackKindOverlay];
-  orderedTracks[2] = [project.timeline trackForKind: VETrackKindTitles];
-  orderedTracks[3] = [project.timeline trackForKind: VETrackKindMusic];
-  BOOL trackIsMain[4] = { YES, NO, NO, NO };
-  BOOL trackIsVideo[4] = { YES, YES, YES, NO };
+   * background sits at 0 and every track after it lands above the ones
+   * before. Audio tracks get no compositor. */
+  NSArray<VETrack *> *orderedTracks =
+    [self compositeOrderForTimeline: project.timeline];
 
   BOOL anyTrackSoloed = NO;
-  for (int i = 0; i < 4; i++)
+  for (VETrack *track in orderedTracks)
     {
-      if (orderedTracks[i] && orderedTracks[i].soloed)
+      if (track.soloed)
         {
           anyTrackSoloed = YES;
           break;
@@ -1916,10 +1927,9 @@ static NSColor *VEColorFromHex(NSString *hex)
    * so an empty middle track (e.g. no overlays but titles present) must
    * shift later tracks down into the next free slot. */
   int slot = 1;
-  for (int i = 0; i < 4; i++)
+  for (VETrack *track in orderedTracks)
     {
-      VETrack *track = orderedTracks[i];
-      if (!track || track.clips.count == 0)
+      if (track.clips.count == 0)
         continue;
 
       BOOL trackMuted = track.muted;
@@ -1927,14 +1937,15 @@ static NSColor *VEColorFromHex(NSString *hex)
       if (!trackShouldPlay)
         continue;
 
-      mlt_playlist playlist = [self playlistForTrack: track
-                                              isMain: trackIsMain[i]
-                                               error: error];
+      mlt_playlist playlist =
+        [self playlistForTrack: track
+                        isMain: track.kind == VETrackKindMain
+                         error: error];
       if (!playlist)
         return NO;
       mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
                              slot);
-      if (!trackIsVideo[i])
+      if (track.mediaType != VETrackMediaTypeVideo)
         {
           slot++;
           continue;

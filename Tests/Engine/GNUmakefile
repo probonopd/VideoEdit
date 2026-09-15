@@ -2,7 +2,8 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
-	t_Engine_OverlaysEffects t_Engine_XML t_Engine_ExportTask
+	t_Engine_OverlaysEffects t_Engine_XML t_Engine_ExportTask \
+	t_Engine_MultiTrack
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands -I../../Engine
@@ -12,6 +13,7 @@ t_Engine_GraphRender_OBJC_FILES = t_Engine_GraphRender.m VETestFixtures.m
 t_Engine_OverlaysEffects_OBJC_FILES = t_Engine_OverlaysEffects.m VETestFixtures.m
 t_Engine_XML_OBJC_FILES = t_Engine_XML.m VETestFixtures.m
 t_Engine_ExportTask_OBJC_FILES = t_Engine_ExportTask.m VETestFixtures.m
+t_Engine_MultiTrack_OBJC_FILES = t_Engine_MultiTrack.m VETestFixtures.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

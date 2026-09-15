@@ -24,6 +24,7 @@ t_Engine_GraphRender_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_OverlaysEffects_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_XML_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ExportTask_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_MultiTrack_OBJC_FILES += $(ALL_SOURCES)
 
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
@@ -34,4 +35,6 @@ t_Engine_OverlaysEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7)
 t_Engine_XML_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_ExportTask_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_MultiTrack_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
