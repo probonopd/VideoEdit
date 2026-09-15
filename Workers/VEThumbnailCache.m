@@ -6,6 +6,7 @@
 
 #import "VEThumbnailCache.h"
 #import "VEMediaAsset.h"
+#import "VEWaveformStore.h"
 
 static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
@@ -36,32 +37,15 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
       _memoryCache = [[NSCache alloc] init];
       _memoryCache.countLimit = 200;
       _maxCacheSize = kDefaultMaxCacheSize;
-      [self ensureCacheDirectoryExists];
     }
   return self;
 }
 
+/* Shares the store's base so every per-asset cache lives under one root
+ * that tests can redirect to a scratch directory. */
 + (NSString *)cacheDirectory
 {
-  NSArray *cacheDirs = NSSearchPathForDirectoriesInDomains(
-      NSCachesDirectory, NSUserDomainMask, YES);
-  NSString *cacheDir = cacheDirs.firstObject;
-  if (!cacheDir)
-    return nil;
-  NSString *dir = [[cacheDir stringByAppendingPathComponent: @"VideoEdit"]
-                   stringByAppendingPathComponent: @"Thumbnails"];
-  return dir;
-}
-
-- (void)ensureCacheDirectoryExists
-{
-  NSString *dir = [[self class] cacheDirectory];
-  if (!dir)
-    return;
-  [[NSFileManager defaultManager] createDirectoryAtPath: dir
-                            withIntermediateDirectories: YES
-                                             attributes: nil
-                                                  error: nil];
+  return [VEWaveformStore cacheDirectoryForKind: @"Thumbnails"];
 }
 
 - (NSString *)cachePathForAssetID:(NSString *)assetID
@@ -117,8 +101,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
   NSString *path = [self cachePathForAssetID: assetID];
   if (!path)
     return;
-
-  [self ensureCacheDirectoryExists];
 
   NSBitmapImageRep *rep = nil;
   for (NSImageRep *r in image.representations)

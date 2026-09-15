@@ -6,6 +6,7 @@
 
 #import "VEWaveformCache.h"
 #import "VEMediaAsset.h"
+#import "VEWaveformStore.h"
 
 static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
@@ -36,32 +37,17 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
       _memoryCache = [[NSCache alloc] init];
       _memoryCache.countLimit = 200;
       _maxCacheSize = kDefaultMaxCacheSize;
-      [self ensureCacheDirectoryExists];
     }
   return self;
 }
 
+/* Shares the store's base so every per-asset cache lives under one root
+ * that tests can redirect to a scratch directory.  Not the store's own
+ * "Waveforms" kind: eviction and clearing empty the whole directory and
+ * would take the store's .vepeak files with them. */
 + (NSString *)cacheDirectory
 {
-  NSArray *cacheDirs = NSSearchPathForDirectoriesInDomains(
-      NSCachesDirectory, NSUserDomainMask, YES);
-  NSString *cacheDir = cacheDirs.firstObject;
-  if (!cacheDir)
-    return nil;
-  NSString *dir = [[cacheDir stringByAppendingPathComponent: @"VideoEdit"]
-                   stringByAppendingPathComponent: @"Waveforms"];
-  return dir;
-}
-
-- (void)ensureCacheDirectoryExists
-{
-  NSString *dir = [[self class] cacheDirectory];
-  if (!dir)
-    return;
-  [[NSFileManager defaultManager] createDirectoryAtPath: dir
-                            withIntermediateDirectories: YES
-                                             attributes: nil
-                                                  error: nil];
+  return [VEWaveformStore cacheDirectoryForKind: @"WaveformCache"];
 }
 
 - (NSString *)cachePathForAssetID:(NSString *)assetID
@@ -110,8 +96,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 {
   if (!data || !asset || !asset.uniqueID)
     return;
-
-  [self ensureCacheDirectoryExists];
 
   NSString *assetID = asset.uniqueID;
   NSString *path = [self cachePathForAssetID: assetID];
