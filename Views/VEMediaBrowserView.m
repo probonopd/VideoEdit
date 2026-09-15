@@ -123,6 +123,7 @@ static NSString * const kSortBySize = @"Size";
   [_sortButton setAutoresizingMask: NSViewMinXMargin];
   [self addSubview: _sortButton];
   [_sortButton release];
+  [self layoutHorizontalControls];
 }
 
 - (void)layoutHorizontalControls
@@ -140,9 +141,12 @@ static NSString * const kSortBySize = @"Size";
   _searchField.frame = searchFrame;
 }
 
-- (void)setFrameSize:(NSSize)newSize
+/* GNUstep's -setFrame: (used by NSSplitView) changes the size without
+ * going through -setFrameSize:, but both paths end up here, so the search
+ * field and sort button can never be left overlapping after a resize. */
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
 {
-  [super setFrameSize: newSize];
+  [super resizeSubviewsWithOldSize: oldSize];
   [self layoutHorizontalControls];
 }
 
