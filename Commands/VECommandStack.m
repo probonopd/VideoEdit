@@ -22,6 +22,12 @@ NSString * const VECommandStackDidChangeNotification =
   return self;
 }
 
+- (void)dealloc
+{
+  [_name release];
+  [super dealloc];
+}
+
 - (NSString *)name
 {
   return _name;
