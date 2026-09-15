@@ -19,6 +19,8 @@ t_Commands_MoveTrimSplit_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_Properties_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_TransitionsAndPasteboard_OBJC_FILES += $(MODEL_SOURCES) \
 	$(COMMAND_SOURCES) $(COMMAND_DIR)/VETimelinePasteboard.m
+t_Commands_UndoManager_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VECommandUndoManager.m
 
 # The model keeps clip and marker colors as NSColor, so every tool needs gui.
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui

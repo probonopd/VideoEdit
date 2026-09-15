@@ -27,6 +27,7 @@
 #import "VideoDocument.h"
 #import "VEImportQueue.h"
 #import "VEViewerFrameView.h"
+#import "VECommandUndoManager.h"
 
 @interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate, NSTextFieldDelegate>
 
@@ -49,6 +50,7 @@
 @property (nonatomic, retain) NSToolbarItem *playToolbarItem;
 @property (nonatomic, retain) NSToolbarItem *snapToolbarItem;
 @property (nonatomic, assign) double currentGridInterval;
+@property (nonatomic, retain) VECommandUndoManager *commandUndoManager;
 
 - (void)importMedia:(id)sender;
 - (void)addTitle:(id)sender;
@@ -101,7 +103,19 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [_searchPopover release];
   [_searchField release];
   [_zoomSlider release];
+  [_commandUndoManager release];
   [super dealloc];
+}
+
+- (NSUndoManager *)windowWillReturnUndoManager:(NSWindow *)window
+{
+  (void)window;
+  if (_commandUndoManager == nil)
+    _commandUndoManager =
+      [[VECommandUndoManager alloc] initWithCommandStack: _veDocument.commandStack
+                                                  target: _timelineController
+                                             afterChange: @selector(refreshAfterUndoOrRedo:)];
+  return _commandUndoManager;
 }
 
 - (VETimelineView *)timelineView
@@ -163,6 +177,9 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
        * which would close the document and deallocate this controller;
        * that teardown path is not safe yet (VEMediaBrowserView dealloc). */
       [_mainWindow setReleasedWhenClosed: NO];
+      /* NSWindow answers Edit > Undo itself with the undo manager its
+       * delegate returns; ours routes that to the command stack. */
+      [_mainWindow setDelegate: self];
       [self setupToolbar];
       [self buildWindowContent];
       [_mainWindow setInitialFirstResponder: _timelineView];

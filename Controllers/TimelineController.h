@@ -32,6 +32,8 @@
 - (void)toggleTimelinePlayback:(id)sender;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
+/* Brings views and engine up to date after the command stack moved. */
+- (void)refreshAfterUndoOrRedo:(id)sender;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;

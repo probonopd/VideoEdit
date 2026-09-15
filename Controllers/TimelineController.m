@@ -88,15 +88,22 @@
 
 - (void)handleUndo:(id)sender
 {
-  (void)sender;
   [_document.commandStack undo];
-  [self syncEngineWithTimeline];
+  [self refreshAfterUndoOrRedo: sender];
 }
 
 - (void)handleRedo:(id)sender
 {
-  (void)sender;
   [_document.commandStack redo];
+  [self refreshAfterUndoOrRedo: sender];
+}
+
+/* An undone or redone command can change any clip, so the timeline view
+ * is reloaded along with the engine. */
+- (void)refreshAfterUndoOrRedo:(id)sender
+{
+  (void)sender;
+  [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
 }
 
