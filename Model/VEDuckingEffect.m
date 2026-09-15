@@ -62,9 +62,14 @@
   if (dict == nil)
     return nil;
   VEDuckingEffect *e = [[self alloc] init];
-  e->_enabled = [dict[@"enabled"] boolValue];
-  e->_reduction = [dict[@"reduction"] doubleValue];
-  e->_transitionDuration = [dict[@"transitionDuration"] doubleValue];
+  /* A missing key keeps the -init default instead of silently turning
+   * into 0, which would disable ducking in older projects. */
+  if (dict[@"enabled"] != nil)
+    e->_enabled = [dict[@"enabled"] boolValue];
+  if (dict[@"reduction"] != nil)
+    e->_reduction = [dict[@"reduction"] doubleValue];
+  if (dict[@"transitionDuration"] != nil)
+    e->_transitionDuration = [dict[@"transitionDuration"] doubleValue];
   return e;
 }
 
