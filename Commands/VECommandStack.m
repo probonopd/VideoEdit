@@ -121,10 +121,13 @@ NSString * const VECommandStackDidChangeNotification =
   if ([_undoStack count] == 0)
     return;
 
+  /* Callers release a command right after executing it, so the stack is
+   * usually its only owner: it must reach the other stack before it
+   * leaves this one, or removing it frees it. */
   VECommand *command = [_undoStack lastObject];
   [command undo];
-  [_undoStack removeLastObject];
   [_redoStack addObject:command];
+  [_undoStack removeLastObject];
 
   [[NSNotificationCenter defaultCenter]
     postNotificationName:VECommandStackDidChangeNotification
@@ -138,8 +141,8 @@ NSString * const VECommandStackDidChangeNotification =
 
   VECommand *command = [_redoStack lastObject];
   [command redo];
-  [_redoStack removeLastObject];
   [_undoStack addObject:command];
+  [_redoStack removeLastObject];
 
   [[NSNotificationCenter defaultCenter]
     postNotificationName:VECommandStackDidChangeNotification

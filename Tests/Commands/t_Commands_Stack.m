@@ -178,6 +178,21 @@ static NSMutableArray *gLog;
 }
 @end
 
+/* Records its own deallocation, so a test can tell whether the stack
+ * really keeps alive a command that nobody else owns any more. */
+static BOOL gSpyDeallocated = NO;
+
+@interface DeallocSpyCommand : VECommand
+@end
+
+@implementation DeallocSpyCommand
+- (void)dealloc
+{
+  gSpyDeallocated = YES;
+  [super dealloc];
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -378,6 +393,19 @@ int main(void)
       (@[ @"exec-201", @"exec-202", @"undo-202", @"undo-201" ]);
     PASS_EQUAL(gLog, expected,
                "incompatible commands stay separate steps");
+  }
+
+  /* --- the stack alone keeps its commands alive: callers release a
+   * command right after executing it --- */
+  {
+    VECommandStack *st = [[VECommandStack new] autorelease];
+    DeallocSpyCommand *spy = [[DeallocSpyCommand alloc] initWithName: @"Spy"];
+    [st executeCommand: spy];
+    [spy release];
+    [st undo];
+    PASS(gSpyDeallocated == NO, "undo keeps a command only the stack owns");
+    [st redo];
+    PASS(gSpyDeallocated == NO, "redo keeps it as well");
   }
 
   [arp release];
