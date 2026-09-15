@@ -8,12 +8,13 @@
 #import "VETransitionModel.h"
 #import "VETimelineMarker.h"
 
-/* Multi-track model (SPEC 11): starts with four tracks - overlay above the
- * storyline, the primary main line, background music and titles. The fixed
- * order is part of the layout contract used by the timeline view. Additional
- * tracks can be added via addTrackOfKind:mediaType:. */
+/* Multi-track model (SPEC 11): starts with one track of each kind - overlay
+ * above the storyline, the primary main line, background music and titles.
+ * More overlay, music and title tracks can be added; -tracks keeps creation
+ * order while -tracksInDisplayOrder is what the view and engine lay out. */
 @interface VETimeline : NSObject <NSCopying>
 
+/* Creation order; each track's trackIndex is its position here. */
 @property (nonatomic, readonly, copy) NSArray<VETrack *> *tracks;
 @property (nonatomic, readonly, strong) VETrack *mainTrack;
 @property (nonatomic, readonly, strong) NSMutableArray<VETimelineMarker *> *markers;
@@ -21,9 +22,34 @@
 /* Returns the first track with the given kind, or nil. */
 - (VETrack *)trackForKind:(VETrackKind)kind;
 
+/* Returns the track with the given uniqueID, or nil. */
+- (VETrack *)trackWithID:(NSString *)trackID;
+
+/* Top to bottom: overlays with the newest on top (they composite like
+ * layers), then the storyline, music tracks and title tracks in creation
+ * order. */
+- (NSArray<VETrack *> *)tracksInDisplayOrder;
+
+/* Short row name: V1 is the storyline and overlays count up from it
+ * (V2, V3, ...); music tracks are A1, A2, ...; title tracks T1, T2, ...
+ * Raises NSInvalidArgumentException for a track not in this timeline. */
+- (NSString *)nameForTrack:(VETrack *)track;
+
 /* Adds a new track and returns it. The timeline owns the track. */
 - (VETrack *)addTrackOfKind:(VETrackKind)kind
                   mediaType:(VETrackMediaType)mediaType;
+
+/* Appends an existing track object, so redo brings back the very track
+ * that later commands refer to. */
+- (void)addTrack:(VETrack *)track;
+
+/* Puts an existing track at a position in -tracks, so undoing a removal
+ * restores the old row order. */
+- (void)insertTrack:(VETrack *)track atIndex:(NSUInteger)index;
+
+/* Never the storyline and never the last track of a kind: the storyline
+ * primitives and kind-based placement rely on one track of each kind. */
+- (BOOL)canRemoveTrack:(VETrack *)track;
 
 /* Removes a track by object; does nothing if the track is not in the
  * timeline. Used by undo of VEAddTrackCommand. */
@@ -60,6 +86,12 @@
 - (BOOL)moveClipWithID:(NSString *)clipID
                 toTime:(double)time
                inTrack:(VETrackKind)destKind;
+
+/* Same as above onto one specific track; NO when either the clip or the
+ * destination is on the storyline, or the track is not in this timeline. */
+- (BOOL)moveClipWithID:(NSString *)clipID
+                toTime:(double)time
+               toTrack:(VETrack *)destination;
 
 /* Removes a clip without touching neighbours (secondary tracks, or forced
  * asset removal). */

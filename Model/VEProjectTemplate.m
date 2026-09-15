@@ -69,13 +69,24 @@
   project.settings.height = _height;
   project.settings.defaultImageDuration = _defaultImageDuration;
 
+  /* A new timeline already has one track of each kind; the first template
+   * track of a kind describes that track and only further ones are added,
+   * otherwise every template would show a second, dead storyline row. */
+  NSMutableSet *describedDefaults = [NSMutableSet set];
   for (VETemplateTrack *tt in _tracks)
     {
-      VETrack *track = [project.timeline addTrackOfKind: tt.kind
-                                              mediaType: (tt.trackType == VETemplateTrackTypeVideo)
-                                                       ? VETrackMediaTypeVideo
-                                                       : VETrackMediaTypeAudio];
-      (void)track;
+      VETrackMediaType mediaType = (tt.trackType == VETemplateTrackTypeVideo)
+                                   ? VETrackMediaTypeVideo
+                                   : VETrackMediaTypeAudio;
+      VETrack *existing = [project.timeline trackForKind: tt.kind];
+      if (existing != nil
+          && ![describedDefaults containsObject: existing.uniqueID])
+        {
+          existing.mediaType = mediaType;
+          [describedDefaults addObject: existing.uniqueID];
+        }
+      else
+        [project.timeline addTrackOfKind: tt.kind mediaType: mediaType];
     }
 
   return project;

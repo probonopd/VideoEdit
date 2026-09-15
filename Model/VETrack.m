@@ -11,6 +11,7 @@
   NSMutableArray<VEClip *> *_clips;
 }
 
+@synthesize uniqueID = _uniqueID;
 @synthesize kind = _kind;
 @synthesize mediaType = _mediaType;
 @synthesize trackIndex = _trackIndex;
@@ -36,6 +37,7 @@
   if (self != nil)
     {
       _clips = [NSMutableArray new];
+      _uniqueID = [[[NSUUID UUID] UUIDString] copy];
       _kind = VETrackKindMain;
       _mediaType = VETrackMediaTypeVideo;
       _trackIndex = -1;
@@ -46,11 +48,21 @@
   return self;
 }
 
+- (void)dealloc
+{
+  [_uniqueID release];
+  [_clips release];
+  [super dealloc];
+}
+
 + (instancetype)trackWithSerializedRepresentation:(NSDictionary *)dict
 {
   VETrack *t = [[self alloc] init];
   if (dict != nil)
     {
+      /* Projects saved before tracks had identities keep the fresh one. */
+      if ([dict[@"uniqueID"] isKindOfClass: [NSString class]])
+        t.uniqueID = dict[@"uniqueID"];
       t.kind = (VETrackKind)[dict[@"kind"] integerValue];
       if (dict[@"mediaType"] != nil)
         t.mediaType = (VETrackMediaType)[dict[@"mediaType"] integerValue];
@@ -130,7 +142,8 @@
   NSMutableArray *out = [NSMutableArray arrayWithCapacity: [_clips count]];
   for (VEClip *c in _clips)
     [out addObject: [c serializedRepresentation]];
-  return @{ @"kind": @(_kind),
+  return @{ @"uniqueID": _uniqueID,
+            @"kind": @(_kind),
             @"mediaType": @(_mediaType),
             @"trackIndex": @(_trackIndex),
             @"muted": @(_muted),
@@ -142,6 +155,7 @@
 - (id)copyWithZone:(NSZone *)zone
 {
   VETrack *copy = [[VETrack allocWithZone: zone] init];
+  copy.uniqueID = _uniqueID;
   copy->_kind = _kind;
   copy->_mediaType = _mediaType;
   copy->_trackIndex = _trackIndex;

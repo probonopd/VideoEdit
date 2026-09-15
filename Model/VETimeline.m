@@ -11,6 +11,10 @@
 static const double VEMinSplitSegmentSeconds = 0.1;
 static const double VEEps = 1e-9;
 
+@interface VETimeline ()
+- (void)setTrackList:(NSArray<VETrack *> *)tracks;
+@end
+
 @implementation VETimeline
 {
   NSArray<VETrack *> *_tracks;
@@ -59,26 +63,134 @@ static const double VEEps = 1e-9;
   return nil;
 }
 
+/* trackIndex mirrors the array position so it stays meaningful whatever
+ * was added or removed before. */
+- (void)setTrackList:(NSArray<VETrack *> *)tracks
+{
+  NSArray *old = _tracks;
+  _tracks = [tracks copy];
+  [old release];
+  NSInteger index = 0;
+  for (VETrack *t in _tracks)
+    t.trackIndex = index++;
+}
+
+- (VETrack *)trackWithID:(NSString *)trackID
+{
+  if (trackID == nil)
+    return nil;
+  for (VETrack *t in _tracks)
+    {
+      if ([t.uniqueID isEqualToString: trackID])
+        return t;
+    }
+  return nil;
+}
+
+- (NSArray<VETrack *> *)tracksInDisplayOrder
+{
+  NSMutableArray *order = [NSMutableArray arrayWithCapacity: [_tracks count]];
+  for (VETrack *t in [_tracks reverseObjectEnumerator])
+    {
+      if (t.kind == VETrackKindOverlay)
+        [order addObject: t];
+    }
+  const VETrackKind below[] = {
+    VETrackKindMain, VETrackKindMusic, VETrackKindTitles
+  };
+  for (NSUInteger i = 0; i < sizeof(below) / sizeof(below[0]); i++)
+    {
+      for (VETrack *t in _tracks)
+        {
+          if (t.kind == below[i])
+            [order addObject: t];
+        }
+    }
+  return order;
+}
+
+- (NSString *)nameForTrack:(VETrack *)track
+{
+  if (track == nil || [_tracks indexOfObjectIdenticalTo: track] == NSNotFound)
+    [NSException raise: NSInvalidArgumentException
+                format: @"Track %@ is not part of this timeline",
+                        track.uniqueID];
+
+  NSUInteger mainTracks = 0;
+  NSUInteger sameKindBefore = 0;
+  BOOL reached = NO;
+  for (VETrack *t in _tracks)
+    {
+      if (t.kind == VETrackKindMain)
+        mainTracks++;
+      if (t == track)
+        reached = YES;
+      else if (!reached && t.kind == track.kind)
+        sameKindBefore++;
+    }
+
+  switch (track.kind)
+    {
+      case VETrackKindMain:
+        return [NSString stringWithFormat: @"V%lu",
+                         (unsigned long) (sameKindBefore + 1)];
+      case VETrackKindOverlay:
+        return [NSString stringWithFormat: @"V%lu",
+                         (unsigned long) (mainTracks + sameKindBefore + 1)];
+      case VETrackKindMusic:
+        return [NSString stringWithFormat: @"A%lu",
+                         (unsigned long) (sameKindBefore + 1)];
+      case VETrackKindTitles:
+        return [NSString stringWithFormat: @"T%lu",
+                         (unsigned long) (sameKindBefore + 1)];
+    }
+  [NSException raise: NSInternalInconsistencyException
+              format: @"Unknown track kind %ld", (long) track.kind];
+  return nil;
+}
+
 - (VETrack *)addTrackOfKind:(VETrackKind)kind
                     mediaType:(VETrackMediaType)mediaType
 {
-  VETrack *track = [[VETrack alloc] init];
+  VETrack *track = [[[VETrack alloc] init] autorelease];
   track.kind = kind;
   track.mediaType = mediaType;
-  track.trackIndex = (NSInteger)[_tracks count];
-  NSMutableArray *mutable = [_tracks mutableCopy];
-  [mutable addObject: track];
-  _tracks = [mutable copy];
+  [self addTrack: track];
   return track;
+}
+
+- (void)addTrack:(VETrack *)track
+{
+  [self insertTrack: track atIndex: [_tracks count]];
+}
+
+- (void)insertTrack:(VETrack *)track atIndex:(NSUInteger)index
+{
+  NSMutableArray *list = [NSMutableArray arrayWithArray: _tracks];
+  [list insertObject: track atIndex: index];
+  [self setTrackList: list];
+}
+
+- (BOOL)canRemoveTrack:(VETrack *)track
+{
+  if (track == nil || track == [self mainTrack]
+      || [_tracks indexOfObjectIdenticalTo: track] == NSNotFound)
+    return NO;
+  for (VETrack *t in _tracks)
+    {
+      if (t != track && t.kind == track.kind)
+        return YES;
+    }
+  return NO;
 }
 
 - (void)removeTrack:(VETrack *)track
 {
   if (track == nil)
     return;
-  NSMutableArray *mutable = [_tracks mutableCopy];
-  [mutable removeObjectIdenticalTo: track];
-  _tracks = [mutable copy];
+  NSMutableArray *list = [NSMutableArray arrayWithArray: _tracks];
+  [list removeObjectIdenticalTo: track];
+  [self setTrackList: list];
 }
 
 - (VETrack *)mainTrack
@@ -234,21 +346,31 @@ static const double VEEps = 1e-9;
                  toTime:(double)time
                 inTrack:(VETrackKind)destKind
 {
+  return [self moveClipWithID: clipID
+                       toTime: time
+                      toTrack: [self trackForKind: destKind]];
+}
+
+- (BOOL)moveClipWithID:(NSString *)clipID
+                 toTime:(double)time
+                toTrack:(VETrack *)destination
+{
   VEClip *clip = [self clipWithID: clipID];
-  if (clip == nil)
+  if (clip == nil || destination == nil)
+    return NO;
+  if ([_tracks indexOfObjectIdenticalTo: destination] == NSNotFound)
     return NO;
 
+  /* primary positions derive from the storyline primitives above */
   VETrack *source = [self trackOfClip: clip];
-  if (source.kind == VETrackKindMain)
-    return NO;   /* primary positions derive from the primitives above */
-
-  VETrack *dest = [self trackForKind: destKind];
-  if (dest == nil)
+  if (source.kind == VETrackKindMain || destination.kind == VETrackKindMain)
     return NO;
 
+  [clip retain];
   [source removeClip: clip];
   clip.timelineStart = time;
-  [dest addClip: clip];
+  [destination addClip: clip];
+  [clip release];
   return YES;
 }
 
@@ -392,16 +514,29 @@ static const double VEEps = 1e-9;
   if (dict != nil)
     {
       NSArray *trackDicts = dict[@"tracks"];
-      for (NSDictionary *td in trackDicts)
+      if ([trackDicts count] > 0)
         {
-          VETrack *restored =
-            [VETrack trackWithSerializedRepresentation: td];
-          VETrack *slot = [tl trackForKind: restored.kind];
-          if (slot != nil)
+          NSMutableArray *restored = [NSMutableArray array];
+          for (NSDictionary *td in trackDicts)
+            [restored addObject:
+              [VETrack trackWithSerializedRepresentation: td]];
+          /* The storyline primitives, the view and the engine rely on one
+           * track of each kind; older projects may lack some. */
+          for (VETrack *fallbackKind in tl->_tracks)
             {
-              for (VEClip *c in restored.clips)
-                [slot addClip: c];
+              BOOL present = NO;
+              for (VETrack *t in restored)
+                {
+                  if (t.kind == fallbackKind.kind)
+                    {
+                      present = YES;
+                      break;
+                    }
+                }
+              if (!present)
+                [restored addObject: fallbackKind];
             }
+          [tl setTrackList: restored];
         }
       NSArray *markerDicts = dict[@"markers"];
       if ([markerDicts isKindOfClass: [NSArray class]])
@@ -435,7 +570,7 @@ static const double VEEps = 1e-9;
     [NSMutableArray arrayWithCapacity: [_tracks count]];
   for (VETrack *t in _tracks)
     [copiedTracks addObject: [t copyWithZone: zone]];
-  copy->_tracks = copiedTracks;
+  [copy setTrackList: copiedTracks];
   for (VETimelineMarker *m in _markers)
     [copy->_markers addObject: [m copyWithZone: zone]];
   return copy;

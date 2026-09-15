@@ -27,6 +27,9 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 
 @interface VETrack : NSObject <NSCopying>
 
+/* Several tracks can share a kind, so commands and the timeline view refer
+ * to a track by this identity; it survives copies and save/load. */
+@property (nonatomic, copy) NSString *uniqueID;
 @property (nonatomic, assign) VETrackKind kind;
 @property (nonatomic, assign) VETrackMediaType mediaType;
 @property (nonatomic, assign) BOOL muted;
