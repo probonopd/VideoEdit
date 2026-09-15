@@ -1,0 +1,27 @@
+# Shared by the view and controller tests: their units import most app
+# layers, so each tool links the whole app (minus main.m) as separate
+# objects and only #imports headers.
+APP_ROOT = ../..
+
+APP_SOURCES = \
+	$(wildcard $(APP_ROOT)/Model/*.m) \
+	$(wildcard $(APP_ROOT)/Commands/*.m) \
+	$(wildcard $(APP_ROOT)/Engine/*.m) \
+	$(wildcard $(APP_ROOT)/Workers/*.m) \
+	$(wildcard $(APP_ROOT)/Views/*.m) \
+	$(wildcard $(APP_ROOT)/Controllers/*.m) \
+	$(wildcard $(APP_ROOT)/Panels/*.m)
+
+APP_INCLUDE_DIRS = \
+	-I$(APP_ROOT) \
+	-I$(APP_ROOT)/Model \
+	-I$(APP_ROOT)/Commands \
+	-I$(APP_ROOT)/Engine \
+	-I$(APP_ROOT)/Workers \
+	-I$(APP_ROOT)/Views \
+	-I$(APP_ROOT)/Controllers \
+	-I$(APP_ROOT)/Panels
+
+APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3)
+APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui -lgnustep-base

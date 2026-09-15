@@ -144,6 +144,13 @@
                     backing: NSBackingStoreBuffered
                       defer: NO];
       [_mainWindow setTitle: @"VideoEdit"];
+      /* NSDocumentController -currentDocument finds the document through
+       * the main window's controller, and untargeted menu actions reach us
+       * through the responder chain only once we own the window. */
+      [self setWindow: _mainWindow];
+      /* -setWindow: makes a document's window release itself on close,
+       * which would close the document and deallocate this controller;
+       * that teardown path is not safe yet (VEMediaBrowserView dealloc). */
       [_mainWindow setReleasedWhenClosed: NO];
       [self setupToolbar];
       [self buildWindowContent];
