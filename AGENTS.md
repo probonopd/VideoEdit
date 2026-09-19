@@ -1,0 +1,132 @@
+# AGENTS.md - working on VideoEdit
+
+VideoEdit is a GNUstep non-linear video editor on top of MLT. Read
+`SPEC.md` for what it must do and `PLAN.md` for the binding architecture
+decisions and directory layout; this file holds what those two do not:
+how to build, test and verify, and the traps that have cost time.
+
+## Build
+
+```sh
+make                 # app in ./VideoEdit.app, must build without warnings
+make clean && make   # before finishing work
+sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
+```
+
+- `VideoEditInfo.plist` (XML) is merged by gnustep-make into
+  `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
+  document type. Without `NSTypes` there, File > Open cannot open anything.
+- `GNUmakefile.postamble` overrides the `.desktop` rule because the system
+  `pl2link` is broken; make warns that a recipe is overridden. That warning
+  is expected.
+- Never install to the LOCAL domain; check that nothing lands in `/Local`.
+
+## Tests
+
+ObjectTesting tools, one directory per layer, each with its own
+`GNUmakefile` and `GNUmakefile.preamble`:
+
+| Directory | Links | Notes |
+|---|---|---|
+| `Tests/Model` | `Model/*.m` | Foundation only |
+| `Tests/Commands` | Model + Commands | |
+| `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
+| `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
+| `Tests/Workers` | | |
+
+```sh
+cd Tests/Controllers && (make -j8 || make)   # -j8 has a mkdir race; retry serially
+DISPLAY=:77 timeout -s KILL 120 ./obj/t_Controllers_ProjectDocumentType
+```
+
+- Write the test first (red), then the code (green).
+- Wire every new test in both `GNUmakefile` (`TEST_TOOL_NAME`, `_OBJC_FILES`)
+  and `GNUmakefile.preamble` (app sources and libs).
+- Always run with `timeout -s KILL`: an uncaught exception opens GNUstep's
+  modal "Critical error" panel and the tool hangs forever. Take a screenshot
+  of the display to read the exception.
+- Tests that create a `MainWindowController` need the toolbar icons:
+  `<tool>_HAS_RESOURCE_BUNDLE = yes` and `<tool>_RESOURCE_FILES =
+  ../../Resources/Icons`.
+- Tests that go through `NSDocumentController` also list
+  `../../VideoEdit.app/Resources/Info-gnustep.plist` there, so the tool's
+  main bundle has the application's document types (build the app first).
+- Documents with window controllers are leaked on purpose in tests:
+  releasing them crashes in `VEMediaBrowserView`'s dealloc (known, unfixed).
+- Documents that are edited in a test get their own `VERecoveryStore` in a
+  temporary directory, or they leave recovery records in the user's
+  Application Support directory.
+
+## Verifying the UI
+
+Only on an isolated Xvfb display (for example `:77`), never on the user's
+desktop, and only touch your own processes. See the `driveui` skill; the
+`gnustep-nsdocument-apps` skill covers document types, saving and crash
+recovery.
+
+```sh
+DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/film.veproject
+```
+
+- `-NSUseRunningCopy NO` is needed when another VideoEdit already runs for
+  the same user, or the new one exits silently.
+- `-GSFilePath` opens a project at launch. To get media into an empty
+  project: File > Import Media, click the asset, then the viewer's **Add**
+  button (dragging from the browser to the timeline with xdotool is not
+  reliable).
+- There is no window manager on the test display: the first click into a
+  freshly shown panel or alert often only focuses it; click again.
+- `drive_ui menu_select "File/Save"` has been seen to do nothing; use
+  `drive_ui menu_invoke <top> <item>` with indices from `drive_ui menu`.
+- A running instance can be inspected with gdb in C syntax, for example
+  `print (void*)objc_msgSend($dc, (void*)sel_registerName("currentDocument"))`.
+- Crash recovery can be tried for real: edit, wait 3 s, `kill -9`, relaunch.
+
+## Code conventions that are easy to get wrong
+
+- Manual retain/release. Several factories return **owned (+1)** objects
+  although their names suggest otherwise: `+[VEClip clipWithAssetID:]`,
+  `+[VEClip titleClipWithText:durationSeconds:]`,
+  `+[VETransitionModel transitionWithID:durationSeconds:]`,
+  `+[VEProject projectWithPlist:]`, `+[VEProject projectWithURL:error:]`.
+  Check the implementation before assuming autorelease.
+- Commands own everything they keep across execute, undo and redo.
+- Every edit goes through `VECommandStack`. `VideoDocument` listens to its
+  change notification to mark itself edited (Save, close prompt) and to
+  write a recovery record 2 s later; changes that bypass the stack are
+  neither saved-state tracked nor recovered.
+- After a command, call `-[TimelineController refreshAfterModelChange:]`: it
+  reloads the timeline, syncs the engine and, deferred, rebuilds the
+  inspector (deferred because the rebuild removes the control whose action
+  is running).
+- Menu actions go to `-[AppDelegate currentVideoDocument]`, the project in
+  front; several projects can be open.
+- No GCD. No fallbacks: fail hard (raise) instead of guessing.
+
+## Timeline and engine facts
+
+- Storyline transitions live on the left clip's `transitionOut`; the
+  storyline is packed (`-[VETimeline packMainTrack]`) after every change of
+  lengths or transitions. Dissolves and wipes overlap the clips
+  (min(duration, half of either clip)); dips through black or white do not.
+- MLT: 8-digit `#` colors are `#AARRGGBB` (`#ff000000` is opaque black).
+  When a color clip is the first input of `luma`, the RGBA preview comes out
+  transparent; swap `a_track`/`b_track` and set `reverse=1`.
+- `mlt_playlist_mix` puts the mix at `index` or `index + 1`; check with
+  `mlt_playlist_clip_is_mix`.
+- Engine fixture videos are colored only between x = 0.15 and 0.85.
+- Titles are drawn only by `VETitleRenderer`, at the project's frame size,
+  for both the video and the Title Editor's preview; font sizes are pixels
+  of the video frame. Change title looks there, never in one caller.
+- The default title font "Helvetica" does not exist on most systems. The
+  Eau theme swizzles `+[NSFont fontWithName:size:]` to substitute it; before
+  its fix on branch `fix-substitute-font-size` the substitute was always
+  13 pt, so titles ignored the chosen size.
+  `t_Controllers_TitlePreview` checks the size and fails with such a theme.
+
+## Git
+
+- Commit directly to `main` (this repo has no `dev` branch). Commit and
+  push only when the user says so.
+- Messages: paragraphs without a headline, each saying what was wrong, what
+  the user gains and how; plain ASCII, no double spaces, no AI attribution.
