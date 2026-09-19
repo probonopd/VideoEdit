@@ -64,6 +64,14 @@ static const CGFloat kGroupSpacing = 12.0;
 
 @synthesize document = _document;
 
+/* Nothing else asks for the project settings before the first clip
+ * selection, so they show as soon as the inspector has its document. */
+- (void)setDocument:(VideoDocument *)document
+{
+  _document = document;
+  [self rebuildContent];
+}
+
 - (instancetype)init
 {
   self = [super init];

@@ -58,7 +58,6 @@ static NSString *recoveryExtension = @".veproject.recovery";
   [_autosaveTimer release];
   [_project release];
   [_commandStack release];
-  [_engine shutdown];
   [_engine release];
   [_mainWindowController release];
   [_inspectorController release];

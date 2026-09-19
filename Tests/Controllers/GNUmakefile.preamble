@@ -7,6 +7,8 @@ t_Controllers_SnappingIndicator_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_SnappingIndicator_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_DocumentWindow_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentWindow_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_Inspector_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_Inspector_TOOL_LIBS += $(APP_LIBS)
 
 # MainWindowController loads toolbar icons from the main bundle, which for
 # an uninstalled tool is Resources/<tool> next to obj/.
