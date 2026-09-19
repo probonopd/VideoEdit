@@ -5,6 +5,8 @@ ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
 
 t_Views_TimelineSnapping_OBJC_FILES += $(APP_SOURCES)
 t_Views_TimelineSnapping_TOOL_LIBS += $(APP_LIBS)
+t_Views_TimelineSelection_OBJC_FILES += $(APP_SOURCES)
+t_Views_TimelineSelection_TOOL_LIBS += $(APP_LIBS)
 
 # The layout depends only on the model, so this tool links that rather
 # than the whole app; timeline markers carry an NSColor, hence gui.

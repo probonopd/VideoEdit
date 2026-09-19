@@ -850,8 +850,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           _dragMode = VEDragModePlayhead;
           return;
         }
-      if (!extend)
-        [self deselectAll];
+      /* Whoever shows the selection (the inspector) must learn that it
+       * is gone; an empty click on an empty selection changes nothing. */
+      if (!extend && [_selectedClipIDs count] > 0)
+        {
+          [self deselectAll];
+          [self notifySelectionChanged];
+        }
       _rubberBandRect = NSMakeRect(p.x, p.y, 0, 0);
       _dragMode = VEDragModeRubberBand;
       [self setNeedsDisplay: YES];
