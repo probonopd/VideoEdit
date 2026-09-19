@@ -25,12 +25,11 @@
  *                            qtblend transition whose animated rect opacity
  *                            carries per-clip opacity plus fades
  *
- * Transitions between adjacent main-line clips are rendered as boundary
- * brightness fades through black: the model keeps the storyline as one gap
- * less playlist, so neighbouring frames never coexist in the graph and a
- * true cross-dissolve would require re-timing clips behind the user's
- * back. Fading both sides of the boundary renders deterministically and is
- * exactly the fade-to-black/fade-from-black behaviour SPEC 16 lists.
+ * Transitions on the storyline (SPEC 16) are MLT playlist mixes: a
+ * dissolve or wipe overlaps the two clips by its duration (the model lays
+ * the storyline out that way), a dip mixes through a colour clip, and the
+ * first and last clip fade from and to a colour clip; luma blends the
+ * pictures and mix the sound. Overlay and title clips fade their layer.
  *
  * Threading contract: owning thread only; see VEMediaEngine.h. */
 @interface VEMLTEngine : NSObject <VEMediaEngine>

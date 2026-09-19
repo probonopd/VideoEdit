@@ -42,6 +42,38 @@ static void PlaceClip(VEClip *clip, double time, VETrack *track)
   [track addClip:clip];
 }
 
+/* Between two storyline clips a transition lives on the left clip's
+ * outgoing slot, whichever of the two clips it is set from, so there is
+ * only ever one transition per boundary. */
+static VEClip *TransitionSlotOwner(VETimeline *timeline, VEClip *clip,
+                                   VETransitionEdge *edge)
+{
+  if (*edge == VETransitionEdgeIn)
+    {
+      VEClip *previous = [timeline clipBefore:clip];
+      if (previous != nil)
+        {
+          *edge = VETransitionEdgeOut;
+          return previous;
+        }
+    }
+  return clip;
+}
+
+static VETransitionModel *TransitionInSlot(VEClip *clip, VETransitionEdge edge)
+{
+  return edge == VETransitionEdgeIn ? clip.transitionIn : clip.transitionOut;
+}
+
+static void SetTransitionInSlot(VEClip *clip, VETransitionEdge edge,
+                                VETransitionModel *transition)
+{
+  if (edge == VETransitionEdgeIn)
+    clip.transitionIn = transition;
+  else
+    clip.transitionOut = transition;
+}
+
 static void RestoreKeyframes(VEKeyframes *live, VEKeyframes *snap)
 {
   for (NSNumber *t in live.keyTimes)
@@ -387,6 +419,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   [_timeline.mainTrack removeAllClips];
   for (VEClip *c in combined)
     [_timeline.mainTrack addClip:c];
+  [_timeline packMainTrack];
 }
 
 @end
@@ -669,6 +702,9 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
             }
         }
     }
+  /* a shorter clip can hold less of a dissolve overlap */
+  if (_wasOnMain)
+    [_timeline packMainTrack];
   return YES;
 }
 
@@ -692,6 +728,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
             c.timelineStart = [_mainStartsBefore[cid] doubleValue];
         }
     }
+  if (_wasOnMain)
+    [_timeline packMainTrack];
 }
 
 @end
@@ -840,7 +878,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       dup.uniqueID = [[NSUUID UUID] UUIDString];
       VETrack *track = TrackOfClip(_timeline, o);
       if (track.kind == VETrackKindMain)
-        [_timeline insertClipsIntoMain:@[ dup ] atTime:o.timelineEnd];
+        [_timeline insertClipsIntoMain:@[ dup ] afterClip:o];
       else
         {
           dup.timelineStart = o.timelineStart + o.timelineDuration;
@@ -944,6 +982,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       _hasOld = YES;
     }
   [self applyValue:_value toClip:clip];
+  [self clipDidChange];
   return YES;
 }
 
@@ -956,11 +995,24 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
 }
 
+- (BOOL)changesDuration
+{
+  return NO;
+}
+
+/* A changed duration moves the storyline clips after it. */
+- (void)clipDidChange
+{
+  if ([self changesDuration])
+    [_timeline packMainTrack];
+}
+
 - (void)undo
 {
   VEClip *clip = [self targetClip];
   if (clip != nil)
     [self applyValue:_oldValue toClip:clip];
+  [self clipDidChange];
 }
 
 - (void)redo
@@ -969,6 +1021,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   VEClip *clip = [self targetClip];
   if (clip != nil)
     [self applyValue:_value toClip:clip];
+  [self clipDidChange];
 }
 
 - (BOOL)coalesceWithCommand:(VECommand *)command
@@ -1049,6 +1102,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   /* the source range stays put; timelineDuration derives from speed, so
      slow/fast motion changes project length without touching media */
   clip.speed = value;
+}
+
+- (BOOL)changesDuration
+{
+  return YES;
 }
 @end
 
@@ -1160,6 +1218,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSString *_type;
   double _duration;
   VETransitionModel *_previous;
+  NSString *_ownerID;
+  VETransitionEdge _ownerEdge;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -1185,6 +1245,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   [_clipID release];
   [_type release];
   [_previous release];
+  [_ownerID release];
   [super dealloc];
 }
 
@@ -1205,33 +1266,40 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (clip == nil || [self isValid] == NO)
     return NO;
 
-  VETransitionModel *slot =
-    _edge == VETransitionEdgeIn ? clip.transitionIn : clip.transitionOut;
+  VETransitionEdge edge = _edge;
+  VEClip *owner = TransitionSlotOwner(_timeline, clip, &edge);
+  [_ownerID release];
+  _ownerID = [owner.uniqueID copy];
+  _ownerEdge = edge;
+
+  VETransitionModel *slot = TransitionInSlot(owner, edge);
   [_previous release];
   _previous = slot != nil ? [slot copy] : nil;
 
-  VETransitionModel *fresh =
-    [VETransitionModel transitionWithID:_type
-                         durationSeconds:_duration];
-  if (_edge == VETransitionEdgeIn)
-    clip.transitionIn = fresh;
+  /* A cut is the absence of a transition, not a transition of its own. */
+  if ([_type isEqualToString:VETransitionCut])
+    SetTransitionInSlot(owner, edge, nil);
   else
-    clip.transitionOut = fresh;
-  /* transitionWithID:durationSeconds: hands back an owned object despite
-   * its convenience-constructor name */
-  [fresh release];
+    {
+      VETransitionModel *fresh =
+        [VETransitionModel transitionWithID:_type
+                             durationSeconds:_duration];
+      SetTransitionInSlot(owner, edge, fresh);
+      /* transitionWithID:durationSeconds: hands back an owned object
+       * despite its convenience-constructor name */
+      [fresh release];
+    }
+  [_timeline packMainTrack];
   return YES;
 }
 
 - (void)undo
 {
-  VEClip *clip = [_timeline clipWithID:_clipID];
-  if (clip == nil)
+  VEClip *owner = [_timeline clipWithID:_ownerID];
+  if (owner == nil)
     return;
-  if (_edge == VETransitionEdgeIn)
-    clip.transitionIn = _previous;
-  else
-    clip.transitionOut = _previous;
+  SetTransitionInSlot(owner, _ownerEdge, _previous);
+  [_timeline packMainTrack];
 }
 
 @end
@@ -1242,6 +1310,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSString *_clipID;
   VETransitionEdge _edge;
   VETransitionModel *_removed;
+  NSString *_ownerID;
+  VETransitionEdge _ownerEdge;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -1262,16 +1332,24 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   [_clipID release];
   [_removed release];
+  [_ownerID release];
   [super dealloc];
 }
 
-- (VETransitionModel *)currentSlot
+- (VEClip *)slotOwnerWithEdge:(VETransitionEdge *)edge
 {
   VEClip *clip = [_timeline clipWithID:_clipID];
   if (clip == nil)
     return nil;
-  return _edge == VETransitionEdgeIn ? clip.transitionIn
-                                     : clip.transitionOut;
+  *edge = _edge;
+  return TransitionSlotOwner(_timeline, clip, edge);
+}
+
+- (VETransitionModel *)currentSlot
+{
+  VETransitionEdge edge;
+  VEClip *owner = [self slotOwnerWithEdge:&edge];
+  return owner != nil ? TransitionInSlot(owner, edge) : nil;
 }
 
 - (BOOL)isValid
@@ -1282,29 +1360,28 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 
 - (BOOL)execute
 {
-  VETransitionModel *slot = [self currentSlot];
+  VETransitionEdge edge;
+  VEClip *owner = [self slotOwnerWithEdge:&edge];
+  VETransitionModel *slot = owner != nil ? TransitionInSlot(owner, edge) : nil;
   if (slot == nil)
     return NO;
   [_removed release];
   _removed = [slot copy];
-
-  VEClip *clip = [_timeline clipWithID:_clipID];
-  if (_edge == VETransitionEdgeIn)
-    clip.transitionIn = nil;
-  else
-    clip.transitionOut = nil;
+  [_ownerID release];
+  _ownerID = [owner.uniqueID copy];
+  _ownerEdge = edge;
+  SetTransitionInSlot(owner, edge, nil);
+  [_timeline packMainTrack];
   return YES;
 }
 
 - (void)undo
 {
-  VEClip *clip = [_timeline clipWithID:_clipID];
-  if (clip == nil)
+  VEClip *owner = [_timeline clipWithID:_ownerID];
+  if (owner == nil)
     return;
-  if (_edge == VETransitionEdgeIn)
-    clip.transitionIn = _removed;
-  else
-    clip.transitionOut = _removed;
+  SetTransitionInSlot(owner, _ownerEdge, _removed);
+  [_timeline packMainTrack];
 }
 
 @end
@@ -1579,6 +1656,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       if (c != nil)
         c.timelineStart = [_startsBefore[cid] doubleValue];
     }
+  [_timeline packMainTrack];
 }
 
 @end

@@ -1676,8 +1676,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [menu addItemWithTitle: @"Split at Playhead"
                    action: @selector(splitAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Transitions..."
-                   action: @selector(transitionsAction:)
+  [menu addItemWithTitle: @"Transition In..."
+                   action: @selector(transitionInAction:)
+            keyEquivalent: @""];
+  [menu addItemWithTitle: @"Transition Out..."
+                   action: @selector(transitionOutAction:)
             keyEquivalent: @""];
   [menu addItemWithTitle: @"Duplicate"
                    action: @selector(duplicateAction:)
@@ -1748,18 +1751,30 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
 }
 
-- (void)transitionsAction:(id)sender
+- (void)requestTransitionPickerForEdge:(VETransitionEdge)edge
 {
-  (void) sender;
   if (_delegate
       && [_delegate respondsToSelector:
-            @selector(timelineView:requestTransitionEditorForClipWithID:)])
+            @selector(timelineView:requestTransitionPickerForClipWithID:edge:)])
     {
       NSString *clipID = [self contextOrFirstSelectedClipID];
       if (clipID != nil)
         [_delegate timelineView: self
-            requestTransitionEditorForClipWithID: clipID];
+            requestTransitionPickerForClipWithID: clipID
+                                            edge: edge];
     }
+}
+
+- (void)transitionInAction:(id)sender
+{
+  (void) sender;
+  [self requestTransitionPickerForEdge: VETransitionEdgeIn];
+}
+
+- (void)transitionOutAction:(id)sender
+{
+  (void) sender;
+  [self requestTransitionPickerForEdge: VETransitionEdgeOut];
 }
 
 - (void)duplicateAction:(id)sender
@@ -1811,6 +1826,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_gridInterval > 0.0)
     [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
+  [self drawTransitions];
   [self drawTrackDividers];
   [self drawTrackNames];
   [self drawDragOverlays];
@@ -2029,8 +2045,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
          withAttributes: labelAttributes];
     }
 
-  [self drawTransitionMarkersForClip: clip rect: inner];
-
   if (selected)
     {
       [[NSColor whiteColor] setStroke];
@@ -2130,34 +2144,108 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [wave stroke];
 }
 
-- (void)drawTransitionMarkersForClip:(VEClip *)clip rect:(NSRect)inner
+/* A crossfade band shows both clips blending (an X); a fade band shows one
+ * ramp, rising for a fade in and falling for a fade out. */
+- (void)drawTransitionBandFrom:(double)start
+                            to:(double)end
+                         inRow:(NSRect)row
+                          rise:(BOOL)rise
+                          fall:(BOOL)fall
 {
-  [[NSColor colorWithCalibratedRed: 1.0 green: 0.62 blue: 0.1 alpha: 1.0]
+  CGFloat x0 = [_layout xForTime: start];
+  CGFloat x1 = [_layout xForTime: end];
+  if (x1 - x0 < 2)
+    return;
+  NSRect band = NSMakeRect(x0, NSMinY(row) + 2, x1 - x0,
+                           NSHeight(row) - 4);
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.62 blue: 0.1 alpha: 0.35]
     setFill];
-  CGFloat h = 8.0;
-  if (clip.transitionIn != nil)
+  NSRectFillUsingOperation(band, NSCompositeSourceOver);
+
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.62 blue: 0.1 alpha: 1.0]
+    setStroke];
+  NSBezierPath *path = [NSBezierPath bezierPathWithRect:
+                                       NSInsetRect(band, 0.5, 0.5)];
+  /* Flipped view: the top of the band is its minimum y. */
+  if (rise)
     {
-      NSBezierPath *triangle = [NSBezierPath bezierPath];
-      [triangle moveToPoint: NSMakePoint(inner.origin.x,
-                                         inner.origin.y + 2)];
-      [triangle lineToPoint: NSMakePoint(inner.origin.x,
-                                         inner.origin.y + 2 + h)];
-      [triangle lineToPoint: NSMakePoint(inner.origin.x + 5,
-                                         inner.origin.y + 2 + h / 2)];
-      [triangle closePath];
-      [triangle fill];
+      [path moveToPoint: NSMakePoint(NSMinX(band), NSMaxY(band))];
+      [path lineToPoint: NSMakePoint(NSMaxX(band), NSMinY(band))];
     }
-  if (clip.transitionOut != nil)
+  if (fall)
     {
-      NSBezierPath *triangle = [NSBezierPath bezierPath];
-      [triangle moveToPoint: NSMakePoint(NSMaxX(inner),
-                                         inner.origin.y + 2)];
-      [triangle lineToPoint: NSMakePoint(NSMaxX(inner),
-                                         inner.origin.y + 2 + h)];
-      [triangle lineToPoint: NSMakePoint(NSMaxX(inner) - 5,
-                                         inner.origin.y + 2 + h / 2)];
-      [triangle closePath];
-      [triangle fill];
+      [path moveToPoint: NSMakePoint(NSMinX(band), NSMinY(band))];
+      [path lineToPoint: NSMakePoint(NSMaxX(band), NSMaxY(band))];
+    }
+  [path setLineWidth: 1.0];
+  [path stroke];
+}
+
+- (void)drawTransitions
+{
+  VETimeline *timeline = [self timeline];
+  if (timeline == nil)
+    return;
+  VETrack *main = timeline.mainTrack;
+  for (VETrack *track in [_layout tracksTopToBottom])
+    {
+      for (VEClip *clip in track.clips)
+        {
+          NSRect row = [_layout clipRectForClip: clip inTrack: track];
+          VETransitionModel *in = clip.transitionIn;
+          VETransitionModel *out = clip.transitionOut;
+          double length = clip.timelineEnd - clip.timelineStart;
+          if (in != nil && ![in.transitionID isEqual: VETransitionCut])
+            [self drawTransitionBandFrom: clip.timelineStart
+                                      to: clip.timelineStart
+                                          + MIN(in.durationSeconds, length)
+                                   inRow: row
+                                    rise: YES
+                                    fall: NO];
+          if (out == nil || [out.transitionID isEqual: VETransitionCut])
+            continue;
+
+          /* On the storyline an outgoing transition belongs to the
+           * boundary with the next clip: overlapping ones span the
+           * overlap, dips are centred on the cut. */
+          VEClip *next = nil;
+          if (track == main)
+            {
+              for (VEClip *c in track.clips)
+                {
+                  if ([timeline clipBefore: c] == clip)
+                    next = c;
+                }
+            }
+          if (next == nil)
+            {
+              [self drawTransitionBandFrom: clip.timelineEnd
+                                            - MIN(out.durationSeconds, length)
+                                        to: clip.timelineEnd
+                                     inRow: row
+                                      rise: NO
+                                      fall: YES];
+              continue;
+            }
+          double overlap = [timeline overlapAfterClip: clip];
+          if (overlap > 0.0)
+            [self drawTransitionBandFrom: next.timelineStart
+                                      to: clip.timelineEnd
+                                   inRow: row
+                                    rise: YES
+                                    fall: YES];
+          else
+            {
+              double nextLength = next.timelineEnd - next.timelineStart;
+              double half = MIN(out.durationSeconds / 2.0,
+                                MIN(length, nextLength) / 2.0);
+              [self drawTransitionBandFrom: clip.timelineEnd - half
+                                        to: clip.timelineEnd + half
+                                     inRow: row
+                                      rise: YES
+                                      fall: YES];
+            }
+        }
     }
 }
 

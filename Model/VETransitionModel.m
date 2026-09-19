@@ -27,6 +27,46 @@ NSString * const VETransitionRandomDissolve = @"randomDissolve";
 
 @implementation VETransitionModel
 
+- (BOOL)overlapsClips
+{
+  NSArray *overlapping = @[
+    VETransitionDissolve, VETransitionSmoothDissolve,
+    VETransitionAdditiveDissolve, VETransitionNonAddDissolve,
+    VETransitionRandomDissolve, VETransitionWipeLeft, VETransitionWipeRight
+  ];
+  return [overlapping containsObject: _transitionID];
+}
+
++ (NSArray<NSString *> *)offeredTransitionIDs
+{
+  return @[ VETransitionCut, VETransitionDissolve, VETransitionRandomDissolve,
+            VETransitionWipeLeft, VETransitionWipeRight,
+            VETransitionFadeToBlack, VETransitionFadeToWhite ];
+}
+
++ (NSString *)displayNameForTransitionID:(NSString *)transitionID
+{
+  NSDictionary *names = @{
+    VETransitionCut: @"Cut",
+    VETransitionDissolve: @"Dissolve",
+    VETransitionSmoothDissolve: @"Dissolve",
+    VETransitionAdditiveDissolve: @"Dissolve",
+    VETransitionNonAddDissolve: @"Dissolve",
+    VETransitionRandomDissolve: @"Random Dissolve",
+    VETransitionWipeLeft: @"Wipe Left",
+    VETransitionWipeRight: @"Wipe Right",
+    VETransitionFadeToBlack: @"Through Black",
+    VETransitionFadeFromBlack: @"Through Black",
+    VETransitionFadeToWhite: @"Through White",
+    VETransitionFadeFromWhite: @"Through White"
+  };
+  NSString *name = names[transitionID];
+  if (name == nil)
+    [NSException raise: NSInvalidArgumentException
+                format: @"Unknown transition %@", transitionID];
+  return name;
+}
+
 + (instancetype)transitionWithID:(NSString *)transitionID
                  durationSeconds:(double)durationSeconds
 {

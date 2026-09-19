@@ -46,6 +46,7 @@
 {
   _timelineView.delegate = nil;
   [_waveformStore release];
+  [_transitionTargetClipID release];
   [super dealloc];
 }
 
@@ -89,23 +90,29 @@
 - (void)handleUndo:(id)sender
 {
   [_document.commandStack undo];
-  [self refreshAfterUndoOrRedo: sender];
+  [self refreshAfterModelChange: sender];
 }
 
 - (void)handleRedo:(id)sender
 {
   [_document.commandStack redo];
-  [self refreshAfterUndoOrRedo: sender];
+  [self refreshAfterModelChange: sender];
 }
 
-/* An undone or redone command can change any clip or make track rows
- * appear or disappear, so the timeline view is reloaded along with the
- * engine. */
-- (void)refreshAfterUndoOrRedo:(id)sender
+/* A command, undo or redo can change any clip, move the storyline clips
+ * that follow a transition or make track rows appear or disappear, so the
+ * timeline view is reloaded along with the engine. */
+- (void)refreshAfterModelChange:(id)sender
 {
   (void)sender;
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
+  /* The inspector shows values the change may have altered. It is rebuilt
+   * only after the control that caused the change has finished its action,
+   * because rebuilding removes that control. */
+  [self performSelector: @selector(timelineViewDidChangeSelection:)
+             withObject: nil
+             afterDelay: 0.0];
 }
 
 #pragma mark - Tracks
@@ -419,13 +426,16 @@
 }
 
 - (void)timelineView:(id)view
-    requestTransitionEditorForClipWithID:(NSString *)clipID
+    requestTransitionPickerForClipWithID:(NSString *)clipID
+                                    edge:(VETransitionEdge)edge
 {
   (void)view;
-  VEClip *clip = [_document.project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-  [_document.inspectorController showForClip: clip];
+  [_transitionTargetClipID release];
+  _transitionTargetClipID = [clipID copy];
+  _transitionTargetEdge = edge;
+  TransitionPicker *picker = [TransitionPicker sharedPicker];
+  picker.delegate = self;
+  [picker showTransitionPicker];
 }
 
 #pragma mark - Title editing from timeline
@@ -482,58 +492,86 @@
 
 #pragma mark - TransitionPickerDelegate
 
+/* Where a transition from the picker goes when it was not opened for one
+ * clip edge: between two selected neighbours; otherwise at the edge of the
+ * (first) selected clip nearer to the playhead; without a selection at the
+ * nearer edge of the storyline clip under the playhead. */
+- (BOOL)boundaryForNewTransitionClip:(VEClip **)outClip
+                                edge:(VETransitionEdge *)outEdge
+{
+  VETimeline *timeline = _document.project.timeline;
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
+  if ([selected count] == 2)
+    {
+      VEClip *first = selected[0];
+      VEClip *second = selected[1];
+      VEClip *left = [timeline clipBefore: second] == first ? first
+                   : [timeline clipBefore: first] == second ? second : nil;
+      if (left != nil)
+        {
+          *outClip = left;
+          *outEdge = VETransitionEdgeOut;
+          return YES;
+        }
+    }
+
+  VEClip *clip = [selected firstObject];
+  double playhead = [self timelineView].playheadTime;
+  if (clip == nil)
+    {
+      for (VEClip *c in timeline.mainTrack.clips)
+        {
+          if (playhead >= c.timelineStart && playhead < c.timelineEnd)
+            clip = c;
+        }
+    }
+  if (clip == nil)
+    return NO;
+  *outClip = clip;
+  *outEdge = fabs(playhead - clip.timelineStart)
+             < fabs(clip.timelineEnd - playhead)
+    ? VETransitionEdgeIn : VETransitionEdgeOut;
+  return YES;
+}
+
 - (void)transitionPickerDidSelectTransition:(VETransitionModel *)transition
 {
   if (transition == nil)
     return;
 
-  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
-  if ([selected count] == 0)
-    return;
-
-  NSString *clipID = nil;
+  VETimeline *timeline = _document.project.timeline;
+  VEClip *clip = nil;
   VETransitionEdge edge = VETransitionEdgeOut;
-
-  if ([selected count] == 1)
+  if (_transitionTargetClipID != nil)
     {
-      VEClip *clip = selected.firstObject;
-      double playhead = [self timelineView].playheadTime;
-      double start = clip.timelineStart;
-      double end = clip.timelineEnd;
-      double halfDuration = (end - start) / 2.0;
-
-      if (fabs(playhead - start) < halfDuration)
-        edge = VETransitionEdgeIn;
-      else
-        edge = VETransitionEdgeOut;
-
-      clipID = clip.uniqueID;
+      clip = [timeline clipWithID: _transitionTargetClipID];
+      edge = (VETransitionEdge) _transitionTargetEdge;
+      [_transitionTargetClipID release];
+      _transitionTargetClipID = nil;
     }
-  else if ([selected count] >= 2)
+  else if (![self boundaryForNewTransitionClip: &clip edge: &edge])
+    clip = nil;
+  if (clip == nil)
     {
-      VEClip *first = selected[0];
-      clipID = first.uniqueID;
-      edge = VETransitionEdgeOut;
+      NSBeep();
+      return;
     }
-
-  if (clipID == nil)
-    return;
 
   VEAddTransitionCommand *cmd =
-    [[VEAddTransitionCommand alloc] initWithTimeline: _document.project.timeline
-                                              clipID: clipID
+    [[VEAddTransitionCommand alloc] initWithTimeline: timeline
+                                              clipID: clip.uniqueID
                                                 edge: edge
                                       transitionType: transition.transitionID
                                      durationSeconds: transition.durationSeconds];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)transitionPickerDidCancel
 {
+  [_transitionTargetClipID release];
+  _transitionTargetClipID = nil;
 }
 
 - (void)trimSelectedClipsBy:(double)seconds

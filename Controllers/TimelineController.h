@@ -21,6 +21,10 @@
 {
   VideoDocument *_document;
   VEWaveformStore *_waveformStore;
+  /* Set while the transition picker was opened for one edge of one clip
+   * from the timeline's context menu. */
+  NSString *_transitionTargetClipID;
+  NSInteger _transitionTargetEdge;
 }
 
 @property (nonatomic, assign) VideoDocument *document;
@@ -33,8 +37,9 @@
 - (void)toggleTimelinePlayback:(id)sender;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
-/* Brings views and engine up to date after the command stack moved. */
-- (void)refreshAfterUndoOrRedo:(id)sender;
+/* Brings the timeline view and the engine up to date after a command, an
+ * undo or a redo changed the project. */
+- (void)refreshAfterModelChange:(id)sender;
 
 /* Track management shared by the Timeline menu and the timeline's context
  * menu; both go through the command stack so they can be undone. */

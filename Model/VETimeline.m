@@ -198,66 +198,156 @@ static const double VEEps = 1e-9;
   return [self trackForKind: VETrackKindMain];
 }
 
-- (void)appendClipsToMain:(NSArray<VEClip *> *)clips
+#pragma mark - Storyline layout
+
+/* The track keeps its array sorted only when clips are added, and with
+ * overlapping transitions a time can belong to two clips, so the storyline
+ * order is read from the start times once and then carried explicitly. */
+- (NSArray<VEClip *> *)mainClipsInOrder
+{
+  return [[self mainTrack].clips
+           sortedArrayWithOptions: NSSortStable
+                  usingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+    if (a.timelineStart < b.timelineStart - VEEps)
+      return NSOrderedAscending;
+    if (a.timelineStart > b.timelineStart + VEEps)
+      return NSOrderedDescending;
+    return NSOrderedSame;
+  }];
+}
+
+/* Only dissolves and wipes overlap, and never by more than half of either
+ * clip, so the overlaps at both ends of a clip always fit into it. */
+static double OverlapBetween(VEClip *left, VEClip *right)
+{
+  VETransitionModel *transition = left.transitionOut;
+  if (right == nil || transition == nil || ![transition overlapsClips])
+    return 0.0;
+  double limit =
+    MIN([left timelineDuration], [right timelineDuration]) / 2.0;
+  return MAX(0.0, MIN(transition.durationSeconds, limit));
+}
+
+/* The storyline is magnetic: it starts at zero, has no gaps, and each
+ * clip starts where the previous one ends minus their overlap. */
+- (void)packMainTrackInOrder:(NSArray<VEClip *> *)order
 {
   VETrack *main = [self mainTrack];
-  if (main == nil || clips == nil)
+  if (main == nil)
     return;
-  double cursor = [main lastClipEnd];
-  for (VEClip *c in clips)
+  [order retain];
+  [main removeAllClips];
+  double cursor = 0.0;
+  NSUInteger count = [order count];
+  for (NSUInteger i = 0; i < count; i++)
     {
-      c.timelineStart = cursor;
-      cursor += [c timelineDuration];
-      [main addClip: c];
+      VEClip *clip = order[i];
+      VEClip *next = i + 1 < count ? order[i + 1] : nil;
+      clip.timelineStart = cursor;
+      [main addClip: clip];
+      cursor = clip.timelineEnd - OverlapBetween(clip, next);
     }
+  [order release];
+}
+
+/* Projects written before each boundary had one owner can hold a
+ * transition on an inner clip's incoming slot. It belongs to the previous
+ * clip's outgoing slot now, which wins where both were set. */
+- (void)adoptIncomingTransitionsOnStoryline
+{
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  for (NSUInteger i = 1; i < [order count]; i++)
+    {
+      VEClip *clip = order[i];
+      VEClip *previous = order[i - 1];
+      if (clip.transitionIn == nil)
+        continue;
+      if (previous.transitionOut == nil)
+        previous.transitionOut = clip.transitionIn;
+      clip.transitionIn = nil;
+    }
+  [self packMainTrackInOrder: order];
+}
+
+- (void)packMainTrack
+{
+  [self packMainTrackInOrder: [self mainClipsInOrder]];
+}
+
+- (VEClip *)clipBefore:(VEClip *)clip
+{
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  NSUInteger index = [order indexOfObjectIdenticalTo: clip];
+  if (index == NSNotFound || index == 0)
+    return nil;
+  return order[index - 1];
+}
+
+- (VETransitionModel *)transitionBeforeClip:(VEClip *)clip
+{
+  VEClip *previous = [self clipBefore: clip];
+  return previous != nil ? previous.transitionOut : clip.transitionIn;
+}
+
+- (double)overlapAfterClip:(VEClip *)clip
+{
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  NSUInteger index = [order indexOfObjectIdenticalTo: clip];
+  if (index == NSNotFound || index + 1 >= [order count])
+    return 0.0;
+  return OverlapBetween(clip, order[index + 1]);
+}
+
+- (void)appendClipsToMain:(NSArray<VEClip *> *)clips
+{
+  if ([self mainTrack] == nil || clips == nil)
+    return;
+  [self packMainTrackInOrder:
+    [[self mainClipsInOrder] arrayByAddingObjectsFromArray: clips]];
 }
 
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
                      atTime:(double)time
 {
-  VETrack *main = [self mainTrack];
-  if (main == nil || clips == nil || [clips count] == 0)
+  if ([self mainTrack] == nil || clips == nil || [clips count] == 0)
     return;
 
-  /* an empty storyline starts at zero no matter where the drop happened */
-  double insertAt = time;
-  if ([main.clips count] == 0)
+  /* A time inside a clip means after that clip, so an insert never splits
+   * a clip and never lands inside an overlap. */
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  NSUInteger index = [order count];
+  for (NSUInteger i = 0; i < [order count]; i++)
     {
-      insertAt = 0.0;
-    }
-  else
-    {
-      /* landing inside an existing clip would overlap it; snapping to the
-       * clip's end keeps the primary line gap-free and overlap-free */
-      for (VEClip *existing in main.clips)
+      VEClip *existing = order[i];
+      if (time <= existing.timelineStart + VEEps)
         {
-          double s = existing.timelineStart;
-          double e = existing.timelineEnd;
-          if (s < insertAt - VEEps && insertAt < e - VEEps)
-            {
-              insertAt = e;
-              break;
-            }
+          index = i;
+          break;
+        }
+      if (time < existing.timelineEnd - VEEps)
+        {
+          index = i + 1;
+          break;
         }
     }
 
-  double insertedDuration = 0.0;
-  for (VEClip *c in clips)
-    insertedDuration += [c timelineDuration];
+  NSMutableArray<VEClip *> *newOrder = [NSMutableArray arrayWithArray: order];
+  [newOrder replaceObjectsInRange: NSMakeRange(index, 0)
+             withObjectsFromArray: clips];
+  [self packMainTrackInOrder: newOrder];
+}
 
-  for (VEClip *existing in main.clips)
-    {
-      if (existing.timelineStart >= insertAt - VEEps)
-        existing.timelineStart += insertedDuration;
-    }
-
-  double cursor = insertAt;
-  for (VEClip *c in clips)
-    {
-      c.timelineStart = cursor;
-      cursor += [c timelineDuration];
-      [main addClip: c];
-    }
+- (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
+                  afterClip:(VEClip *)clip
+{
+  NSMutableArray<VEClip *> *order =
+    [NSMutableArray arrayWithArray: [self mainClipsInOrder]];
+  NSUInteger index = [order indexOfObjectIdenticalTo: clip];
+  if (index == NSNotFound || clips == nil)
+    return;
+  [order replaceObjectsInRange: NSMakeRange(index + 1, 0)
+          withObjectsFromArray: clips];
+  [self packMainTrackInOrder: order];
 }
 
 - (BOOL)removeClipsClosingGap:(NSArray<NSString *> *)clipIDs
@@ -266,46 +356,27 @@ static const double VEEps = 1e-9;
   if (main == nil || clipIDs == nil || [clipIDs count] == 0)
     return NO;
 
-  NSMutableArray *removed = [NSMutableArray array];
-  NSMutableSet *removedIDs = [NSMutableSet set];
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  NSMutableArray<VEClip *> *removed = [NSMutableArray array];
   for (NSString *cid in clipIDs)
     {
       VEClip *c = [self clipWithID: cid];
       if (c == nil)
         return NO;   /* unknown id: refuse the whole operation */
-      if (c != nil && [main.clips containsObject: c] == NO)
+      if ([order indexOfObjectIdenticalTo: c] == NSNotFound)
         return NO;   /* non-main clips must not close gaps */
-      if ([removedIDs containsObject: cid])
-        continue;
-      [removed addObject: c];
-      [removedIDs addObject: cid];
-    }
-  if ([removed count] == 0)
-    return NO;
-
-  /* slide each survivor left by the total length removed before it */
-  for (VEClip *survivor in main.clips)
-    {
-      if ([removed containsObject: survivor])
-        continue;
-      double shift = 0.0;
-      for (VEClip *r in removed)
-        {
-          double rend = r.timelineEnd;
-          if (rend <= survivor.timelineStart + VEEps)
-            shift += r.timelineEnd - r.timelineStart;
-        }
-      survivor.timelineStart -= shift;
+      if ([removed indexOfObjectIdenticalTo: c] == NSNotFound)
+        [removed addObject: c];
     }
 
-  for (VEClip *r in removed)
-    [main removeClip: r];
-
+  NSMutableArray<VEClip *> *survivors = [NSMutableArray arrayWithArray: order];
+  [survivors removeObjectsInArray: removed];
+  [self packMainTrackInOrder: survivors];
   return YES;
 }
 
 - (NSString *)splitClipWithID:(NSString *)clipID
-                        atTime:(double)time
+                       atTime:(double)time
 {
   VEClip *left = [self clipWithID: clipID];
   if (left == nil)
@@ -321,14 +392,27 @@ static const double VEEps = 1e-9;
 
   VETrack *track = [self trackOfClip: left];
 
-  VEClip *right = [left copy];
+  VEClip *right = [[left copy] autorelease];
   right.uniqueID = [[NSUUID UUID] UUIDString];
   right.timelineStart = time;
   right.sourceIn = cutSourceTime;
+  /* The cut itself is plain: the incoming transition stays with the left
+   * half and the outgoing one moves to the right half. */
+  right.transitionIn = nil;
+  left.transitionOut = nil;
 
   left.sourceOut = cutSourceTime;
 
-  [track addClip: right];
+  if (track == [self mainTrack])
+    {
+      NSMutableArray<VEClip *> *order =
+        [NSMutableArray arrayWithArray: [self mainClipsInOrder]];
+      [order insertObject: right
+                  atIndex: [order indexOfObjectIdenticalTo: left] + 1];
+      [self packMainTrackInOrder: order];
+    }
+  else
+    [track addClip: right];
   return right.uniqueID;
 }
 
@@ -382,31 +466,6 @@ static const double VEEps = 1e-9;
   VETrack *t = [self trackOfClip: clip];
   [t removeClip: clip];
   return YES;
-}
-
-- (void)addTransition:(VETransitionModel *)transition
-                toClip:(NSString *)clipID
-            atBoundary:(VETransitionEdge)edge
-{
-  if (transition == nil || clipID == nil)
-    return;
-
-  VEClip *clip = [self clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  if (edge == VETransitionEdgeIn)
-    {
-      [transition retain];
-      [clip.transitionIn release];
-      clip.transitionIn = transition;
-    }
-  else
-    {
-      [transition retain];
-      [clip.transitionOut release];
-      clip.transitionOut = transition;
-    }
 }
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
@@ -537,6 +596,7 @@ static const double VEEps = 1e-9;
                 [restored addObject: fallbackKind];
             }
           [tl setTrackList: restored];
+          [tl adoptIncomingTransitionsOnStoryline];
         }
       NSArray *markerDicts = dict[@"markers"];
       if ([markerDicts isKindOfClass: [NSArray class]])

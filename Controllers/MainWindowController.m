@@ -114,7 +114,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     _commandUndoManager =
       [[VECommandUndoManager alloc] initWithCommandStack: _veDocument.commandStack
                                                   target: _timelineController
-                                             afterChange: @selector(refreshAfterUndoOrRedo:)];
+                                             afterChange: @selector(refreshAfterModelChange:)];
   return _commandUndoManager;
 }
 

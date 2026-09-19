@@ -8,6 +8,7 @@
 
 #import "VETimelineLayout.h"
 #import "VERulerView.h"
+#import "VETransitionModel.h"
 
 @class VEProject;
 @class VEClip;
@@ -49,7 +50,8 @@
                           atTime:(double)time
                    onTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
-    requestTransitionEditorForClipWithID:(NSString *)clipID;
+    requestTransitionPickerForClipWithID:(NSString *)clipID
+                                    edge:(VETransitionEdge)edge;
 - (void)timelineViewDidChangeTrackStates:(id)view;
 - (void)timelineView:(id)view
     requestResizeTrackWithID:(NSString *)trackID

@@ -60,12 +60,17 @@
 /* Places clips back to back after the current end of the main track. */
 - (void)appendClipsToMain:(NSArray<VEClip *> *)clips;
 
-/* Ripple insert at a timeline position: clips starting at or after that
- * position shift right by the inserted duration. A position falling
- * strictly inside a clip snaps to that clip's end so the storyline never
- * develops overlaps. */
+/* Ripple insert at a timeline position: the clips go in before the first
+ * clip starting at or after that position, and everything after them
+ * moves right. A position strictly inside a clip means after that clip, so
+ * an insert never splits a clip or lands inside a transition overlap. */
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
                     atTime:(double)time;
+
+/* Inserts right after a storyline clip; a time would be ambiguous where a
+ * dissolve overlaps two clips. Does nothing for clips off the storyline. */
+- (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
+                  afterClip:(VEClip *)clip;
 
 /* Removes the clips with the given IDs from the main track and closes the
  * gap by sliding later material left. Fails (NO) when any ID is unknown or
@@ -97,11 +102,30 @@
  * asset removal). */
 - (BOOL)dropClipWithID:(NSString *)clipID;
 
-/* --- queries --- */
+/* --- transitions on the storyline (SPEC 16) --- */
 
-- (void)addTransition:(VETransitionModel *)transition
-               toClip:(NSString *)clipID
-           atBoundary:(VETransitionEdge)edge;
+/* A transition between two storyline clips is stored on the left clip's
+ * outgoing slot. Dissolves and wipes overlap the two clips by their
+ * duration, limited to half of the shorter clip; the storyline gets
+ * shorter accordingly. Dips to black or white do not overlap. */
+
+/* Re-lays out the storyline after its clips or their transitions changed:
+ * from zero, without gaps, each clip starting where the previous one ends
+ * minus their overlap. */
+- (void)packMainTrack;
+
+/* The storyline clip right before a clip, or nil for the first clip and
+ * for clips on other tracks. */
+- (VEClip *)clipBefore:(VEClip *)clip;
+
+/* The transition into a clip: the previous storyline clip's outgoing
+ * transition, or the clip's own incoming one when nothing precedes it. */
+- (VETransitionModel *)transitionBeforeClip:(VEClip *)clip;
+
+/* How far the next storyline clip overlaps this one, in seconds. */
+- (double)overlapAfterClip:(VEClip *)clip;
+
+/* --- queries --- */
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
                            acrossTracks:(BOOL)acrossTracks;

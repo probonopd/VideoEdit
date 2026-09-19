@@ -39,4 +39,16 @@ typedef NS_ENUM(NSInteger, VETransitionEdge)
 + (instancetype)transitionWithSerializedRepresentation:(NSDictionary *)dict;
 - (NSDictionary *)serializedRepresentation;
 
+/* Crossfading types (dissolves, wipes) need both clips at once, so on the
+ * storyline they overlap the two clips by their duration. */
+- (BOOL)overlapsClips;
+
+/* The transitions offered to the user, in that order. The other IDs stay
+ * readable from older projects: the From fades act like their To
+ * counterparts, the dissolve variants like a plain dissolve. */
++ (NSArray<NSString *> *)offeredTransitionIDs;
+
+/* User-visible name, also for the IDs that are no longer offered. */
++ (NSString *)displayNameForTransitionID:(NSString *)transitionID;
+
 @end

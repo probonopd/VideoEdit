@@ -144,6 +144,10 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Writes the value onto the clip's matching property. */
 - (void)applyValue:(double)value toClip:(VEClip *)clip;
 
+/* YES when the value changes the clip's length, so the storyline has to be
+ * laid out again. Default: NO. */
+- (BOOL)changesDuration;
+
 @end
 
 @interface VESetVolumeCommand : VEClipScalarCommand
@@ -164,9 +168,11 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                            value:(double)value;
 @end
 
-/* Attaches a transition model to the incoming or outgoing slot of a
- * clip. An occupied slot is replaced and its previous content restored
- * by undo. */
+/* Attaches a transition to the incoming or outgoing edge of a clip. On
+ * the storyline a transition into a clip that has a predecessor lands on
+ * that predecessor's outgoing slot, so each boundary has one transition;
+ * dissolves and wipes then overlap the two clips. VETransitionCut clears
+ * the slot. An occupied slot is replaced and restored by undo. */
 @interface VEAddTransitionCommand : VECommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -177,7 +183,8 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 
 @end
 
-/* Detaches the transition from one slot; undo restores it exactly. */
+/* Detaches the transition from one edge of a clip, resolving the edge the
+ * same way as VEAddTransitionCommand; undo restores it exactly. */
 @interface VERemoveTransitionCommand : VECommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline

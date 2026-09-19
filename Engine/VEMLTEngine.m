@@ -958,25 +958,6 @@ static NSColor *VEColorFromHex(NSString *hex)
             toProducer: producer];
     }
 
-  /* --- boundary transitions (SPEC 16): see header comment for why these
-   * render as matched fades through black. --- */
-  if (clip.transitionOut &&
-      ![clip.transitionOut.transitionID isEqualToString: VETransitionCut])
-    [self attachFadeToProducer: producer
-                  transitionID: clip.transitionOut.transitionID
-                      duration: clip.transitionOut.durationSeconds
-                       inFrame: inFrame
-                  lengthFrames: lengthFrames
-                        fadeIn: NO];
-  if (clip.transitionIn &&
-      ![clip.transitionIn.transitionID isEqualToString: VETransitionCut])
-    [self attachFadeToProducer: producer
-                  transitionID: clip.transitionIn.transitionID
-                      duration: clip.transitionIn.durationSeconds
-                       inFrame: inFrame
-                  lengthFrames: lengthFrames
-                        fadeIn: YES];
-
   /* --- audio ducking (SPEC 20): reduce volume on background clips during
    * foreground clip's active range. The ducking effect lives on the
    * foreground clip; this block handles the volume reduction on other clips. */
@@ -1296,74 +1277,6 @@ static NSColor *VEColorFromHex(NSString *hex)
   _transformFilterByClipID[clip.uniqueID] = [NSValue valueWithPointer: transform];
 }
 
-- (void)attachFadeToProducer:(mlt_producer)producer
-                transitionID:(NSString *)transitionID
-                    duration:(double)durationSeconds
-                     inFrame:(int)inFrame
-                lengthFrames:(int)totalLengthFrames
-                      fadeIn:(BOOL)fadeIn
-{
-  (void) inFrame;   /* filters follow the producer window after attach */
-
-  BOOL supported =
-    [transitionID isEqualToString: VETransitionDissolve] ||
-    [transitionID isEqualToString: VETransitionFadeToBlack] ||
-    [transitionID isEqualToString: VETransitionFadeFromBlack] ||
-    [transitionID isEqualToString: VETransitionFadeToWhite] ||
-    [transitionID isEqualToString: VETransitionFadeFromWhite] ||
-    [transitionID isEqualToString: VETransitionSmoothDissolve] ||
-    [transitionID isEqualToString: VETransitionAdditiveDissolve] ||
-    [transitionID isEqualToString: VETransitionNonAddDissolve] ||
-    [transitionID isEqualToString: VETransitionRandomDissolve];
-  if (!supported)
-    {
-      /* Wipes need two coexisting video streams which the gapless single
-       * playlist does not provide; degrade with a loud log rather than
-       * silently rendering something wrong. */
-      NSLog(@"[VEMediaEngine] WARNING: transition '%@' renders as fade "
-            @"through black in this graph topology",
-            transitionID);
-    }
-
-  /* totalLengthFrames arrives in frames; derive seconds for clamping the
-   * requested fade duration against what the clip can hold. */
-  double clipLengthSeconds = _fps > 0.0
-    ? (double) totalLengthFrames / _fps
-    : 0.0;
-  double d = durationSeconds > 0.0 ? durationSeconds : 0.5;
-  d = VEClamp(d, 0.04,
-              clipLengthSeconds > 0.0 ? clipLengthSeconds : 0.04);
-  int fadeFrames = MAX(2, VEFrameForSeconds(d, _fps));
-  int totalFrames = MAX(fadeFrames, totalLengthFrames);
-
-  mlt_filter fade = mlt_factory_filter(_profile, "brightness", NULL);
-  if (!fade)
-    {
-      NSLog(@"[VEMediaEngine] WARNING: MLT filter 'brightness' unavailable; "
-            @"transition '%@' skipped",
-            transitionID);
-      return;
-    }
-  mlt_properties fp = mlt_filter_properties(fade);
-  if (fadeIn)
-    mlt_properties_set(fp, "level",
-        [[NSString stringWithFormat: @"0=0;%@=1",
-              VENum((double) (fadeFrames - 1))] UTF8String]);
-  else
-    mlt_properties_set(fp, "level",
-        [[NSString stringWithFormat: @"0=1;%@=0",
-              VENum((double) (fadeFrames - 1))] UTF8String]);
-  /* Attach first, then narrow: an attached filter follows this exact
-   * window once in/out are set afterwards. */
-  mlt_service_attach((mlt_service) producer, fade);
-  if (fadeIn)
-    mlt_filter_set_in_and_out(fade, 0, fadeFrames - 1);
-  else
-    mlt_filter_set_in_and_out(fade, totalFrames - fadeFrames,
-                              totalFrames - 1);
-  [_filters addObject: [NSValue valueWithPointer: fade]];
-}
-
 - (void)attachClipFadesToProducer:(mlt_producer)producer
                            forClip:(VEClip *)clip
                             inFrame:(int)inFrame
@@ -1407,85 +1320,255 @@ static NSColor *VEColorFromHex(NSString *hex)
      }
 }
 
-/* Creates an MLT transition for the given transition model.
- * Returns a transition that must be planted by the caller, or NULL if
- * the transition type does not produce a standalone MLT transition object.
- * The returned transition is owned by the caller and must be closed. */
-- (mlt_transition)transitionForTransitionModel:(VETransitionModel *)model
-{
-  if (model == nil || model.transitionID == nil)
-    return NULL;
-
-  NSString *tid = model.transitionID;
-  double duration = model.durationSeconds;
-  int transFrames = MAX(2, VEFrameForSeconds(duration, _fps));
-
-  if ([tid isEqualToString: VETransitionSmoothDissolve])
-    {
-      /* Smooth dissolve: use affine transition with animated opacity.
-       * The affine filter can animate opacity via the "opacity" property. */
-      mlt_transition t = mlt_factory_transition(_profile, "affine", NULL);
-      if (t)
-        {
-          mlt_properties tp = mlt_transition_properties(t);
-          NSString *opacityAnim =
-            [NSString stringWithFormat: @"0=0;%@=1",
-              VENum((double) (transFrames - 1))];
-          mlt_properties_set(tp, "opacity", opacityAnim.UTF8String);
-        }
-      return t;
-    }
-
-  if ([tid isEqualToString: VETransitionAdditiveDissolve])
-    {
-      /* Additive dissolve: use composite transition with blend=add.
-       * This adds the two images together, creating a bright glow effect. */
-      mlt_transition t = mlt_factory_transition(_profile, "composite", NULL);
-      if (t)
-        {
-          mlt_properties tp = mlt_transition_properties(t);
-          mlt_properties_set(tp, "blend", "add");
-          mlt_properties_set(tp, "distort", "0");
-        }
-      return t;
-    }
-
-  if ([tid isEqualToString: VETransitionNonAddDissolve])
-    {
-      /* Non-additive dissolve: use composite transition with default blend.
-       * This provides a standard crossfade without the additive glow. */
-      mlt_transition t = mlt_factory_transition(_profile, "composite", NULL);
-      if (t)
-        {
-          mlt_properties tp = mlt_transition_properties(t);
-          mlt_properties_set(tp, "blend", "screen");
-          mlt_properties_set(tp, "distort", "0");
-        }
-      return t;
-    }
-
-  if ([tid isEqualToString: VETransitionRandomDissolve])
-    {
-      /* Random dissolve: use dissolve transition with random dissolve pattern.
-       * MLT's dissolve transition supports a random seed via property. */
-      mlt_transition t = mlt_factory_transition(_profile, "dissolve", NULL);
-      if (t)
-        {
-          mlt_properties tp = mlt_transition_properties(t);
-          /* Use time-based seed derived from frame position for pseudo-random */
-          unsigned int seed = (unsigned int)(duration * 1000.0);
-          mlt_properties_set_int(tp, "seed", seed);
-        }
-      return t;
-    }
-
-  return NULL;
-}
-
 #pragma mark - Playlists and compositing
 
 /* One playlist per model track; blanks fill secondary-track gaps so clip
  * timeline positions map 1:1 onto playlist time. */
+#pragma mark - Storyline transitions (SPEC 16)
+
+static NSError *VETransitionServiceError(NSString *service)
+{
+  return [NSError errorWithDomain: VEMediaEngineErrorDomain
+                             code: VEMediaEngineErrorServiceUnavailable
+                         userInfo:
+                           @{ NSLocalizedDescriptionKey:
+                                [NSString stringWithFormat:
+                                  @"The MLT service '%@' needed for "
+                                  @"transitions is unavailable.", service] }];
+}
+
+/* Dips and the fades at either end of the storyline go through white only
+ * for the white fades; everything else, including a dissolve at an end of
+ * the storyline, which has nothing to dissolve with, goes through black. */
+static const char *VETransitionColour(VETransitionModel *model)
+{
+  NSString *tid = model.transitionID;
+  if ([tid isEqualToString: VETransitionFadeToWhite]
+      || [tid isEqualToString: VETransitionFadeFromWhite])
+    return "#ffffffff";
+  return "#ff000000";
+}
+
+/* luma changes darker pixels of its map first: a ramp rising to the right
+ * wipes from left to right, noise gives the random (pixel) dissolve. The
+ * map is written as a portable graymap because luma reads those directly. */
+- (NSString *)lumaMapForTransition:(VETransitionModel *)model
+{
+  NSString *tid = model.transitionID;
+  BOOL rightwards = [tid isEqualToString: VETransitionWipeRight];
+  BOOL leftwards = [tid isEqualToString: VETransitionWipeLeft];
+  BOOL random = [tid isEqualToString: VETransitionRandomDissolve];
+  if (!rightwards && !leftwards && !random)
+    return nil;
+
+  const int width = 320;
+  const int height = 180;
+  NSMutableData *pgm = [NSMutableData dataWithData:
+    [[NSString stringWithFormat: @"P5\n%d %d\n255\n", width, height]
+      dataUsingEncoding: NSASCIIStringEncoding]];
+  NSMutableData *pixels = [NSMutableData dataWithLength: width * height];
+  unsigned char *p = [pixels mutableBytes];
+  /* a fixed seed keeps the pixel dissolve the same in preview and export */
+  unsigned int seed = 12345;
+  for (int y = 0; y < height; y++)
+    for (int x = 0; x < width; x++)
+      {
+        unsigned char value;
+        if (random)
+          {
+            seed = seed * 1103515245u + 12345u;
+            value = (unsigned char) (seed >> 16);
+          }
+        else
+          {
+            value = (unsigned char) (x * 255 / (width - 1));
+            if (leftwards)
+              value = 255 - value;
+          }
+        p[y * width + x] = value;
+      }
+  [pgm appendData: pixels];
+
+  NSString *dir =
+    [NSTemporaryDirectory() stringByAppendingPathComponent:
+           [NSString stringWithFormat: @"VideoEdit-lumas-%ld",
+                 (long) getpid()]];
+  [[NSFileManager defaultManager] createDirectoryAtPath: dir
+                            withIntermediateDirectories: YES
+                                                 attributes: nil
+                                                      error: nil];
+  NSString *path =
+    [dir stringByAppendingPathComponent:
+           [NSString stringWithFormat: @"%@-%@.pgm", tid,
+                 [NSUUID UUID].UUIDString]];
+  if (![pgm writeToFile: path atomically: YES])
+    return nil;
+  [_tempFiles addObject: path];
+  return path;
+}
+
+/* Overlaps playlist entry index with the next one by frames, blending the
+ * pictures with luma (and its map for wipes) and the sound with mix, so
+ * both crossfade. */
+- (BOOL)mixEntry:(int)index
+      withNextFor:(int)frames
+       transition:(VETransitionModel *)model
+      colourFirst:(BOOL)colourFirst
+       inPlaylist:(mlt_playlist)playlist
+          profile:(mlt_profile)profile
+            error:(NSError **)error
+{
+  mlt_transition picture = mlt_factory_transition(profile, "luma", NULL);
+  if (!picture)
+    {
+      if (error)
+        *error = VETransitionServiceError(@"luma");
+      return NO;
+    }
+  NSString *map = model != nil ? [self lumaMapForTransition: model] : nil;
+  if (map != nil)
+    {
+      mlt_properties lp = mlt_transition_properties(picture);
+      mlt_properties_set(lp, "resource", [map UTF8String]);
+      /* a slightly soft edge keeps a wipe from stair-stepping */
+      if (![model.transitionID isEqualToString: VETransitionRandomDissolve])
+        mlt_properties_set(lp, "softness", "0.05");
+    }
+  if (mlt_playlist_mix(playlist, index, frames, picture) != 0)
+    {
+      if (error)
+        *error = VETransitionServiceError(@"playlist mix");
+      return NO;
+    }
+  [_transitions addObject: [NSValue valueWithPointer: picture]];
+  if (colourFirst)
+    {
+      /* luma takes the alpha of its first input, and a colour clip there
+       * leaves the RGBA preview nearly transparent; running it from the
+       * clip backwards gives the same picture with the clip's alpha. */
+      mlt_properties lp = mlt_transition_properties(picture);
+      mlt_properties_set_int(lp, "a_track", 1);
+      mlt_properties_set_int(lp, "b_track", 0);
+      mlt_properties_set_int(lp, "reverse", 1);
+    }
+
+  mlt_transition sound = mlt_factory_transition(profile, "mix", NULL);
+  if (!sound)
+    {
+      if (error)
+        *error = VETransitionServiceError(@"mix");
+      return NO;
+    }
+  mlt_properties mp = mlt_transition_properties(sound);
+  mlt_properties_set(mp, "start", "0");
+  mlt_properties_set(mp, "end", "1");
+  /* the mix follows the shortened first entry, or replaces it when the
+   * mix used all of it (a colour clip at the start of the storyline) */
+  int mixIndex = mlt_playlist_clip_is_mix(playlist, index) ? index : index + 1;
+  if (!mlt_playlist_clip_is_mix(playlist, mixIndex)
+      || mlt_playlist_mix_add(playlist, mixIndex, sound) != 0)
+    {
+      if (error)
+        *error = VETransitionServiceError(@"playlist mix");
+      return NO;
+    }
+  [_transitions addObject: [NSValue valueWithPointer: sound]];
+  return YES;
+}
+
+- (BOOL)insertColour:(VETransitionModel *)model
+              frames:(int)frames
+             atEntry:(int)index
+          inPlaylist:(mlt_playlist)playlist
+             profile:(mlt_profile)profile
+               error:(NSError **)error
+{
+  mlt_producer colour =
+    mlt_factory_producer(profile, "color", (char *) VETransitionColour(model));
+  if (!colour)
+    {
+      if (error)
+        *error = VETransitionServiceError(@"color");
+      return NO;
+    }
+  mlt_properties_set_int(mlt_producer_properties(colour), "length", frames);
+  mlt_producer_set_in_and_out(colour, 0, frames - 1);
+  mlt_playlist_insert(playlist, colour, index, 0, frames - 1);
+  [_clipProducers addObject: [NSValue valueWithPointer: colour]];
+  return YES;
+}
+
+/* The storyline's clips sit in the playlist at full length; every
+ * transition then becomes an MLT mix that overlaps neighbouring entries:
+ * dissolves and wipes overlap the two clips (the model already shortened
+ * the storyline by that much), dips mix into and out of a colour clip, and
+ * the first and last clip fade from and to a colour clip. Boundaries are
+ * handled from the last clip backwards because a mix or an inserted colour
+ * clip renumbers the entries after it. */
+- (BOOL)applyStorylineTransitionsOfClips:(NSArray<VEClip *> *)clips
+                              toPlaylist:(mlt_playlist)playlist
+                                 profile:(mlt_profile)profile
+                                   error:(NSError **)error
+{
+  VETimeline *timeline = _project.timeline;
+  int count = (int) [clips count];
+  for (int i = count - 1; i >= 0; i--)
+    {
+      VEClip *clip = clips[i];
+      int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      VETransitionModel *out = clip.transitionOut;
+      if (out != nil && i + 1 < count && [out overlapsClips])
+        {
+          int frames =
+            VEFrameForSeconds([timeline overlapAfterClip: clip], _fps);
+          if (frames > 0
+              && ![self mixEntry: i withNextFor: frames transition: out
+                     colourFirst: NO inPlaylist: playlist profile: profile error: error])
+            return NO;
+        }
+      else if (out != nil && i + 1 < count)
+        {
+          int nextLength =
+            MAX(1, VEFrameForSeconds(clips[i + 1].timelineDuration, _fps));
+          int half = MIN(VEFrameForSeconds(out.durationSeconds / 2.0, _fps),
+                         MIN(length, nextLength) / 2);
+          if (half > 0
+              && (![self insertColour: out frames: 2 * half atEntry: i + 1
+                           inPlaylist: playlist profile: profile error: error]
+                  || ![self mixEntry: i + 1 withNextFor: half transition: nil
+                         colourFirst: YES inPlaylist: playlist profile: profile error: error]
+                  || ![self mixEntry: i withNextFor: half transition: nil
+                         colourFirst: NO inPlaylist: playlist profile: profile error: error]))
+            return NO;
+        }
+      else if (out != nil)
+        {
+          int frames = MIN(VEFrameForSeconds(out.durationSeconds, _fps),
+                           length / 2);
+          if (frames > 0
+              && (![self insertColour: out frames: frames atEntry: i + 1
+                           inPlaylist: playlist profile: profile error: error]
+                  || ![self mixEntry: i withNextFor: frames transition: nil
+                         colourFirst: NO inPlaylist: playlist profile: profile error: error]))
+            return NO;
+        }
+
+      VETransitionModel *in = clip.transitionIn;
+      if (i == 0 && in != nil)
+        {
+          int frames = MIN(VEFrameForSeconds(in.durationSeconds, _fps),
+                           length / 2);
+          if (frames > 0
+              && (![self insertColour: in frames: frames atEntry: 0
+                           inPlaylist: playlist profile: profile error: error]
+                  || ![self mixEntry: 0 withNextFor: frames transition: nil
+                         colourFirst: YES inPlaylist: playlist profile: profile error: error]))
+            return NO;
+        }
+    }
+  return YES;
+}
+
 - (mlt_playlist)playlistForTrack:(VETrack *)track
                           isMain:(BOOL)isMain
                            error:(NSError **)error
@@ -1504,6 +1587,27 @@ static NSColor *VEColorFromHex(NSString *hex)
       return NULL;
     }
   [_playlists addObject: [NSValue valueWithPointer: playlist]];
+
+  if (isMain)
+    {
+      /* The storyline is gapless and its clips are laid out by the model
+       * with their transition overlaps, so the clips go in at full length
+       * and the boundaries then become mixes. */
+      for (VEClip *clip in track.clips)
+        {
+          mlt_producer producer =
+            [self producerForClip: clip inProject: _project error: error];
+          if (!producer)
+            return NULL;
+          mlt_playlist_append(playlist, producer);
+        }
+      if (![self applyStorylineTransitionsOfClips: track.clips
+                                       toPlaylist: playlist
+                                          profile: _profile
+                                            error: error])
+        return NULL;
+      return playlist;
+    }
 
   int cursorFrames = 0;
   for (VEClip *clip in track.clips)
@@ -1668,12 +1772,26 @@ static NSColor *VEColorFromHex(NSString *hex)
 {
   NSMutableString *rect = [NSMutableString string];
   NSMutableString *rotationAnim = [NSMutableString string];
+  VETimeline *timeline = _project.timeline;
+  BOOL storyline = track.kind == VETrackKindMain;
 
   for (VEClip *clip in track.clips)
     {
       int startF = VEFrameForSeconds(clip.timelineStart, _fps);
       int endF = startF +
                  MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      if (storyline)
+        {
+          /* During a dissolve both clips are in the mixed picture, so each
+           * keeps its geometry up to the middle of the overlap; otherwise
+           * the keyframes of neighbouring clips would interleave. */
+          VEClip *previous = [timeline clipBefore: clip];
+          if (previous != nil)
+            startF += VEFrameForSeconds(
+              [timeline overlapAfterClip: previous] / 2.0, _fps);
+          endF -= VEFrameForSeconds([timeline overlapAfterClip: clip] / 2.0,
+                                    _fps);
+        }
       double opacity = (_opacityFilterByClipID[clip.uniqueID] != nil)
                         ? 100.0
                         : VEClamp(clip.opacity * 100.0, 0.0, 100.0);
@@ -1714,13 +1832,13 @@ static NSColor *VEColorFromHex(NSString *hex)
         [clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
       double fadeOutSeconds =
         [clip.titlePayload[VETitleFadeOutSecondsKey] doubleValue];
-      if (clip.transitionIn &&
-          [clip.transitionIn.transitionID
-            isEqualToString: VETransitionDissolve])
+      /* Overlay and title clips have no neighbour to mix with; their
+       * transitions fade the layer itself. The storyline mixes instead. */
+      if (!storyline && clip.transitionIn != nil
+          && ![clip.transitionIn.transitionID isEqualToString: VETransitionCut])
         fadeInSeconds = MAX(fadeInSeconds, clip.transitionIn.durationSeconds);
-      if (clip.transitionOut &&
-          [clip.transitionOut.transitionID
-            isEqualToString: VETransitionDissolve])
+      if (!storyline && clip.transitionOut != nil
+          && ![clip.transitionOut.transitionID isEqualToString: VETransitionCut])
         fadeOutSeconds =
           MAX(fadeOutSeconds, clip.transitionOut.durationSeconds);
 
@@ -2069,6 +2187,14 @@ static NSColor *VEColorFromHex(NSString *hex)
           mlt_playlist_append(playlist, clipProducer);
         }
     }
+  /* Without the same mixes the mirrored storyline would run longer than
+   * the real one as soon as a dissolve overlaps two clips. */
+  if (![self applyStorylineTransitionsOfClips: track.clips
+                                   toPlaylist: playlist
+                                      profile: profile
+                                        error: NULL])
+    NSLog(@"[VEMediaEngine] WARNING: picture in picture shows the "
+          @"storyline without its transitions");
 
   mlt_producer playlistProducer = mlt_playlist_producer(playlist);
   int length = mlt_producer_get_length(playlistProducer);

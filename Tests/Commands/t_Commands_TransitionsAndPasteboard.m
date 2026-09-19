@@ -60,15 +60,19 @@ int main(void)
                                         transitionType:VETransitionDissolve
                                        durationSeconds:0.5];
     PASS([cmd execute] == YES, "transition add executes");
-    PASS(b.transitionIn != nil, "incoming slot filled");
-    PASS([b.transitionIn.transitionID isEqual:VETransitionDissolve],
+    /* On the storyline the boundary into B belongs to A's outgoing slot. */
+    VETransitionModel *into = [tl transitionBeforeClip:b];
+    PASS(into != nil && b.transitionIn == nil,
+         "the boundary into the clip holds the transition");
+    PASS([into.transitionID isEqual:VETransitionDissolve],
          "dissolve attached");
-    PASS_NEAR(b.transitionIn.durationSeconds, 0.5, "duration kept");
+    PASS_NEAR(into.durationSeconds, 0.5, "duration kept");
 
     [cmd undo];
-    PASS(b.transitionIn == nil, "undo detaches the transition");
+    PASS([tl transitionBeforeClip:b] == nil, "undo detaches the transition");
     [cmd redo];
-    PASS(b.transitionIn != nil && EQ(b.transitionIn.durationSeconds, 0.5),
+    into = [tl transitionBeforeClip:b];
+    PASS(into != nil && EQ(into.durationSeconds, 0.5),
          "redo reattaches with same settings");
   }
 

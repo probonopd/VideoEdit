@@ -70,65 +70,22 @@
       [fade drawInRect: rightRect angle: 0.0];
       [fade release];
     }
-  else if ([tid isEqualToString: VETransitionFadeToBlack])
+  else if ([tid isEqualToString: VETransitionFadeToBlack]
+           || [tid isEqualToString: VETransitionFadeToWhite])
     {
+      /* a dip: the first clip fades into the colour, the next out of it */
+      NSColor *colour = [tid isEqualToString: VETransitionFadeToBlack]
+        ? [NSColor blackColor] : [NSColor whiteColor];
       NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
       NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor clearColor] colorWithAlphaComponent: 1.0], 0.0,
-        [[NSColor blackColor] colorWithAlphaComponent: 1.0], 1.0,
-        nil];
-      [fade drawInRect: rightRect angle: 0.0];
-      [fade release];
-    }
-  else if ([tid isEqualToString: VETransitionFadeFromBlack])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor blackColor] colorWithAlphaComponent: 1.0], 0.0,
-        [[NSColor clearColor] colorWithAlphaComponent: 1.0], 1.0,
-        nil];
-      [fade drawInRect: rightRect angle: 0.0];
-      [fade release];
-    }
-  else if ([tid isEqualToString: VETransitionFadeToWhite])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor clearColor] colorWithAlphaComponent: 1.0], 0.0,
-        [[NSColor whiteColor] colorWithAlphaComponent: 1.0], 1.0,
-        nil];
-      [fade drawInRect: rightRect angle: 0.0];
-      [fade release];
-    }
-  else if ([tid isEqualToString: VETransitionFadeFromWhite])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor whiteColor] colorWithAlphaComponent: 1.0], 0.0,
-        [[NSColor clearColor] colorWithAlphaComponent: 1.0], 1.0,
-        nil];
-      [fade drawInRect: rightRect angle: 0.0];
-      [fade release];
+      NSGradient *into = [[NSGradient alloc]
+        initWithStartingColor: [NSColor darkGrayColor] endingColor: colour];
+      [into drawInRect: leftRect angle: 0.0];
+      [into release];
+      NSGradient *outOf = [[NSGradient alloc]
+        initWithStartingColor: colour endingColor: [NSColor lightGrayColor]];
+      [outOf drawInRect: rightRect angle: 0.0];
+      [outOf release];
     }
   else if ([tid isEqualToString: VETransitionWipeLeft])
     {
@@ -163,62 +120,6 @@
       [[NSColor blackColor] setStroke];
       [line setLineWidth: 2.0];
       [line stroke];
-    }
-  else if ([tid isEqualToString: VETransitionSmoothDissolve])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.3], 0.0,
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.7], 0.5,
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.3], 1.0,
-        nil];
-      [fade drawInRect: bounds angle: 0.0];
-      [fade release];
-    }
-  else if ([tid isEqualToString: VETransitionAdditiveDissolve])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      NSGradient *glow = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor yellowColor] colorWithAlphaComponent: 0.4], 0.0,
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.6], 0.5,
-        [[NSColor yellowColor] colorWithAlphaComponent: 0.4], 1.0,
-        nil];
-      [glow drawInRect: bounds angle: 0.0];
-      [glow release];
-    }
-  else if ([tid isEqualToString: VETransitionNonAddDissolve])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      NSGradient *screen = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.5], 0.0,
-        [[NSColor darkGrayColor] colorWithAlphaComponent: 0.5], 1.0,
-        nil];
-      [screen drawInRect: bounds angle: 0.0];
-      [screen release];
     }
   else if ([tid isEqualToString: VETransitionRandomDissolve])
     {
@@ -275,8 +176,9 @@
   self = [super init];
   if (self != nil)
     {
-      _selectedTransition = [[VETransitionModel transitionWithID: VETransitionDissolve
-                                             durationSeconds: 1.0] retain];
+      /* transitionWithID:durationSeconds: already returns an owned object */
+      _selectedTransition = [VETransitionModel transitionWithID: VETransitionDissolve
+                                               durationSeconds: 1.0];
     }
   return self;
 }
@@ -330,20 +232,10 @@
   const CGFloat valueWidth = 40;
   const CGFloat contentWidth = METRICS_WIN_MIN_WIDTH;
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
-  NSArray *tiles = @[
-    @[@"Cut", VETransitionCut],
-    @[@"Dissolve", VETransitionDissolve],
-    @[@"Fade Black", VETransitionFadeToBlack],
-    @[@"From Black", VETransitionFadeFromBlack],
-    @[@"Fade White", VETransitionFadeToWhite],
-    @[@"From White", VETransitionFadeFromWhite],
-    @[@"Wipe Left", VETransitionWipeLeft],
-    @[@"Wipe Right", VETransitionWipeRight],
-    @[@"Smooth", VETransitionSmoothDissolve],
-    @[@"Additive", VETransitionAdditiveDissolve],
-    @[@"NonAdd", VETransitionNonAddDissolve],
-    @[@"Random", VETransitionRandomDissolve]
-  ];
+  NSMutableArray *tiles = [NSMutableArray array];
+  for (NSString *offered in [VETransitionModel offeredTransitionIDs])
+    [tiles addObject: @[ [VETransitionModel displayNameForTransitionID: offered],
+                         offered ]];
 
   _panel = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, previewHeight)
                                        styleMask: (NSTitledWindowMask

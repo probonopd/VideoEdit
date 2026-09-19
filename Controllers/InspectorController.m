@@ -26,6 +26,7 @@
 #import "VEWaveformCache.h"
 #import "VEImportQueue.h"
 #import "VESpeedKeyframe.h"
+#import "TimelineController.h"
 
 /* Wide enough for margin, label, slider, keyframe button and value field
  * side by side, so neither the button nor the field gets cut off. */
@@ -52,6 +53,7 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)showValue:(double)value inField:(NSTextField *)field;
 - (void)titleTextChanged:(id)sender;
 - (void)transitionChanged:(id)sender;
+- (void)transitionDurationChanged:(id)sender;
 - (void)autoMotionChanged:(id)sender;
 - (void)duckingChanged:(id)sender;
 - (BOOL)clipIsImageClip:(VEClip *)clip;
@@ -833,44 +835,22 @@ static const CGFloat kGroupSpacing = 12.0;
   y = [self addGroupHeader: @"Transitions" atY: y];
 
   y -= kRowHeight + 4;
-  _transitionInPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin, y, 120, 20)
-                                                 pullsDown: NO];
-  [_transitionInPopup addItemsWithTitles: @[ @"None", @"Dissolve", @"Fade to Black",
-                                             @"Fade to White" ]];
-  [_transitionInPopup setTarget: self];
-  [_transitionInPopup setAction: @selector(transitionChanged:)];
-  [_contentView addSubview: _transitionInPopup];
-
-  if (_currentClip.transitionIn != nil)
-    {
-      NSString *tid = _currentClip.transitionIn.transitionID;
-      if ([tid isEqualToString: VETransitionDissolve])
-        [_transitionInPopup selectItemWithTitle: @"Dissolve"];
-      else if ([tid isEqualToString: VETransitionFadeToBlack])
-        [_transitionInPopup selectItemWithTitle: @"Fade to Black"];
-      else if ([tid isEqualToString: VETransitionFadeToWhite])
-        [_transitionInPopup selectItemWithTitle: @"Fade to White"];
-    }
+  [self addRowLabel: @"In:" atY: y];
+  VETransitionModel *into = [self transitionInto: VETransitionEdgeIn];
+  [_transitionInPopup release];
+  _transitionInPopup = [self transitionPopupAtY: y showing: into];
+  [_transitionInDurationField release];
+  _transitionInDurationField = [self transitionDurationFieldAtY: y
+                                                        showing: into];
 
   y -= kRowHeight + 4;
-  _transitionOutPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin, y, 120, 20)
-                                                  pullsDown: NO];
-  [_transitionOutPopup addItemsWithTitles: @[ @"None", @"Dissolve", @"Fade to Black",
-                                              @"Fade to White" ]];
-  [_transitionOutPopup setTarget: self];
-  [_transitionOutPopup setAction: @selector(transitionChanged:)];
-  [_contentView addSubview: _transitionOutPopup];
-
-  if (_currentClip.transitionOut != nil)
-    {
-      NSString *tid = _currentClip.transitionOut.transitionID;
-      if ([tid isEqualToString: VETransitionDissolve])
-        [_transitionOutPopup selectItemWithTitle: @"Dissolve"];
-      else if ([tid isEqualToString: VETransitionFadeToBlack])
-        [_transitionOutPopup selectItemWithTitle: @"Fade to Black"];
-      else if ([tid isEqualToString: VETransitionFadeToWhite])
-        [_transitionOutPopup selectItemWithTitle: @"Fade to White"];
-     }
+  [self addRowLabel: @"Out:" atY: y];
+  VETransitionModel *outOf = [self transitionInto: VETransitionEdgeOut];
+  [_transitionOutPopup release];
+  _transitionOutPopup = [self transitionPopupAtY: y showing: outOf];
+  [_transitionOutDurationField release];
+  _transitionOutDurationField = [self transitionDurationFieldAtY: y
+                                                         showing: outOf];
 
   /* Audio Ducking section (SPEC 20) */
   y -= kGroupSpacing;
@@ -1247,59 +1227,119 @@ static const CGFloat kGroupSpacing = 12.0;
   [cmd release];
 }
 
+/* On the storyline the boundary into a clip belongs to the clip before it,
+ * so In shows that boundary's transition, wherever the model keeps it. */
+- (VETransitionModel *)transitionInto:(VETransitionEdge)edge
+{
+  if (edge == VETransitionEdgeIn)
+    return [_document.project.timeline transitionBeforeClip: _currentClip];
+  return _currentClip.transitionOut;
+}
+
+- (NSPopUpButton *)transitionPopupAtY:(CGFloat)y
+                              showing:(VETransitionModel *)transition
+{
+  NSPopUpButton *popup = [[NSPopUpButton alloc]
+    initWithFrame: NSMakeRect(kMargin + kLabelWidth, y,
+                              kSliderWidth + kControlGap + kKeyframeButtonWidth,
+                              kRowHeight)
+        pullsDown: NO];
+  [popup setFont: [NSFont systemFontOfSize: 11]];
+  /* A cut is the absence of a transition, so it is offered as None. */
+  [popup addItemWithTitle: @"None"];
+  [[popup lastItem] setRepresentedObject: VETransitionCut];
+  for (NSString *tid in [VETransitionModel offeredTransitionIDs])
+    {
+      if ([tid isEqualToString: VETransitionCut])
+        continue;
+      [popup addItemWithTitle:
+               [VETransitionModel displayNameForTransitionID: tid]];
+      [[popup lastItem] setRepresentedObject: tid];
+    }
+  if (transition != nil)
+    [popup selectItemWithTitle:
+      [VETransitionModel displayNameForTransitionID: transition.transitionID]];
+  [popup setTarget: self];
+  [popup setAction: @selector(transitionChanged:)];
+  [_contentView addSubview: popup];
+  return popup;
+}
+
+- (NSTextField *)transitionDurationFieldAtY:(CGFloat)y
+                                    showing:(VETransitionModel *)transition
+{
+  CGFloat x = kMargin + kLabelWidth + kSliderWidth + kControlGap
+              + kKeyframeButtonWidth + kControlGap;
+  NSTextField *field = [[NSTextField alloc]
+    initWithFrame: NSMakeRect(x, y, kFieldWidth, kRowHeight)];
+  [field setFont: [NSFont systemFontOfSize: 11]];
+  [field setBordered: YES];
+  [field setEditable: transition != nil];
+  [field setEnabled: transition != nil];
+  [field setStringValue: transition != nil
+    ? [NSString stringWithFormat: @"%.2f s", transition.durationSeconds]
+    : @""];
+  [field setTarget: self];
+  [field setAction: @selector(transitionDurationChanged:)];
+  [_contentView addSubview: field];
+  return field;
+}
+
+- (void)setTransition:(NSString *)transitionID
+             duration:(double)duration
+                 into:(VETransitionEdge)edge
+{
+  VEAddTransitionCommand *cmd =
+    [[VEAddTransitionCommand alloc] initWithTimeline: _document.project.timeline
+                                              clipID: _currentClip.uniqueID
+                                                edge: edge
+                                      transitionType: transitionID
+                                     durationSeconds: duration];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  /* Overlapping transitions move every storyline clip after the boundary;
+   * this also rebuilds these rows. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
 - (void)transitionChanged:(id)sender
 {
   if (_currentClip == nil)
     return;
-
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-  VETransitionEdge edge = (popup == _transitionInPopup)
+  VETransitionEdge edge = sender == _transitionInPopup
     ? VETransitionEdgeIn : VETransitionEdgeOut;
+  NSString *transitionID = [[sender selectedItem] representedObject];
+  VETransitionModel *current = [self transitionInto: edge];
+  if (current == nil && [transitionID isEqualToString: VETransitionCut])
+    return;
+  [self setTransition: transitionID
+             duration: current != nil ? current.durationSeconds : 1.0
+                 into: edge];
+}
 
-  VECommandStack *stack = _document.commandStack;
-
-  if ([title isEqualToString: @"None"])
+- (void)transitionDurationChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  VETransitionEdge edge = sender == _transitionInDurationField
+    ? VETransitionEdgeIn : VETransitionEdgeOut;
+  VETransitionModel *current = [self transitionInto: edge];
+  if (current == nil)
+    return;
+  /* Accept a decimal comma as typed in many locales. */
+  NSString *text = [[sender stringValue]
+    stringByReplacingOccurrencesOfString: @"," withString: @"."];
+  double duration = [text doubleValue];
+  if (duration <= 0.0)
     {
-      if (edge == VETransitionEdgeIn && _currentClip.transitionIn != nil)
-        {
-          VERemoveTransitionCommand *cmd =
-            [[VERemoveTransitionCommand alloc] initWithTimeline: _document.project.timeline
-                                                       clipID: _currentClip.uniqueID
-                                                         edge: VETransitionEdgeIn];
-          [stack executeCommand: cmd];
-          [cmd release];
-        }
-      else if (edge == VETransitionEdgeOut && _currentClip.transitionOut != nil)
-        {
-          VERemoveTransitionCommand *cmd =
-            [[VERemoveTransitionCommand alloc] initWithTimeline: _document.project.timeline
-                                                       clipID: _currentClip.uniqueID
-                                                         edge: VETransitionEdgeOut];
-          [stack executeCommand: cmd];
-          [cmd release];
-        }
+      NSBeep();
+      [sender setStringValue:
+        [NSString stringWithFormat: @"%.2f s", current.durationSeconds]];
+      return;
     }
-  else
-    {
-      NSString *transitionID = VETransitionCut;
-      double duration = 0.5;
-      if ([title isEqualToString: @"Dissolve"])
-        transitionID = VETransitionDissolve;
-      else if ([title isEqualToString: @"Fade to Black"])
-        transitionID = VETransitionFadeToBlack;
-      else if ([title isEqualToString: @"Fade to White"])
-        transitionID = VETransitionFadeToWhite;
-
-      VEAddTransitionCommand *cmd =
-        [[VEAddTransitionCommand alloc] initWithTimeline: _document.project.timeline
-                                                clipID: _currentClip.uniqueID
-                                                  edge: edge
-                                        transitionType: transitionID
-                                       durationSeconds: duration];
-      [stack executeCommand: cmd];
-      [cmd release];
-    }
+  [self setTransition: current.transitionID
+             duration: duration
+                 into: edge];
 }
 
 - (void)autoMotionChanged:(id)sender
