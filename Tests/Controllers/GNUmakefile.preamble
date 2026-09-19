@@ -9,6 +9,8 @@ t_Controllers_DocumentWindow_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentWindow_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_Inspector_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_Inspector_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_ProjectDocumentType_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_ProjectDocumentType_TOOL_LIBS += $(APP_LIBS)
 
 # MainWindowController loads toolbar icons from the main bundle, which for
 # an uninstalled tool is Resources/<tool> next to obj/.
@@ -16,3 +18,8 @@ t_Controllers_SnappingIndicator_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_SnappingIndicator_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_DocumentWindow_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_DocumentWindow_RESOURCE_FILES = ../../Resources/Icons
+t_Controllers_ProjectDocumentType_HAS_RESOURCE_BUNDLE = yes
+# The built application's Info plist becomes the tool's own, so that
+# NSDocumentController sees exactly the document types the application has.
+t_Controllers_ProjectDocumentType_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/Info-gnustep.plist

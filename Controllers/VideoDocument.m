@@ -48,12 +48,25 @@ static NSString *recoveryExtension = @".veproject.recovery";
       _commandStack = [[VECommandStack alloc] init];
       _engine = (VEMediaEngine *)[[VEMLTEngine alloc] init];
       _isDirty = NO;
+      /* Every edit, undo and redo goes through the command stack. */
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(commandStackDidChange:)
+               name: VECommandStackDidChangeNotification
+             object: _commandStack];
     }
   return self;
 }
 
+- (void)commandStackDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  [self setDirty: YES];
+}
+
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_autosaveTimer invalidate];
   [_autosaveTimer release];
   [_project release];
@@ -98,6 +111,10 @@ static NSString *recoveryExtension = @".veproject.recovery";
 
   [_mainWindowController showWindow: nil];
   [self checkForCrashRecovery];
+  /* A project read from a file or recovered above reaches the engine only
+   * now that the timeline controller exists. */
+  [_timelineController syncEngineWithTimeline];
+  [_viewerController showTimelineAtTime: 0.0];
 }
 
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error
@@ -142,6 +159,9 @@ static NSString *recoveryExtension = @".veproject.recovery";
   if (_isDirty == dirty)
     return;
   _isDirty = dirty;
+  /* NSDocument enables Save, marks the window and asks before closing
+   * according to its change count. */
+  [self updateChangeCount: dirty ? NSChangeDone : NSChangeCleared];
   if (_isDirty)
     [self startAutosaveTimer];
   else

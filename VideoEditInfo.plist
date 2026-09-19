@@ -1,0 +1,11 @@
+{
+  NSTypes = (
+    {
+      NSName = "com.videoedit.veproject";
+      NSHumanReadableName = "VideoEdit Project";
+      NSUnixExtensions = ( "veproject" );
+      NSRole = "Editor";
+      NSDocumentClass = "VideoDocument";
+    }
+  );
+}

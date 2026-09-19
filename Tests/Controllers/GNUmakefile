@@ -3,13 +3,15 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
-	t_Controllers_Inspector
+	t_Controllers_Inspector t_Controllers_ProjectDocumentType
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_DocumentWindow_OBJC_FILES = t_Controllers_DocumentWindow.m
 t_Controllers_Inspector_OBJC_FILES = t_Controllers_Inspector.m
+t_Controllers_ProjectDocumentType_OBJC_FILES = \
+	t_Controllers_ProjectDocumentType.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

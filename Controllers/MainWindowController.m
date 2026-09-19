@@ -158,6 +158,14 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     }
 }
 
+/* The window is built in code rather than loaded from a nib, so
+ * NSWindowController never marks it loaded by itself; without this the title
+ * would not follow the document's name when it is opened, saved or renamed. */
+- (BOOL)isWindowLoaded
+{
+  return _mainWindow != nil;
+}
+
 - (void)showWindow:(id)sender
 {
   if (_mainWindow == nil)
@@ -168,11 +176,11 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
                               | NSMiniaturizableWindowMask | NSResizableWindowMask)
                     backing: NSBackingStoreBuffered
                       defer: NO];
-      [_mainWindow setTitle: @"VideoEdit"];
       /* NSDocumentController -currentDocument finds the document through
        * the main window's controller, and untargeted menu actions reach us
        * through the responder chain only once we own the window. */
       [self setWindow: _mainWindow];
+      [self synchronizeWindowTitleWithDocumentName];
       /* -setWindow: makes a document's window release itself on close,
        * which would close the document and deallocate this controller;
        * that teardown path is not safe yet (VEMediaBrowserView dealloc). */

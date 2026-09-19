@@ -393,119 +393,79 @@
   [[NSDocumentController sharedDocumentController] openDocument: sender];
 }
 
+/* Menu actions go to the project whose window is in front, now that
+ * several projects can be open at once; nil when none is. */
+- (VideoDocument *)currentVideoDocument
+{
+  NSDocument *doc = [[NSDocumentController sharedDocumentController]
+                      currentDocument];
+  return [doc isKindOfClass: [VideoDocument class]] ? (VideoDocument *)doc : nil;
+}
+
 - (void)saveDocument:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  for (NSDocument *d in [dc documents])
-    {
-      if ([d isKindOfClass: [VideoDocument class]])
-        {
-          [d saveDocument: sender];
-          return;
-        }
-    }
+  [[self currentVideoDocument] saveDocument: sender];
 }
 
 - (void)saveDocumentAs:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  for (NSDocument *d in [dc documents])
-    {
-      if ([d isKindOfClass: [VideoDocument class]])
-        {
-          [d saveDocumentAs: sender];
-          return;
-        }
-    }
+  [[self currentVideoDocument] saveDocumentAs: sender];
 }
 
 - (void)undo:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController handleUndo: sender];
+  [[self currentVideoDocument].mainWindowController handleUndo: sender];
 }
 
 - (void)redo:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController handleRedo: sender];
+  [[self currentVideoDocument].mainWindowController handleRedo: sender];
 }
 
 - (void)cut:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController cut: sender];
+  [[self currentVideoDocument].mainWindowController cut: sender];
 }
 
 - (void)copy:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController copy: sender];
+  [[self currentVideoDocument].mainWindowController copy: sender];
 }
 
 - (void)paste:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController paste: sender];
+  [[self currentVideoDocument].mainWindowController paste: sender];
 }
 
 - (void)delete:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController deleteSelected: sender];
+  [[self currentVideoDocument].mainWindowController deleteSelected: sender];
 }
 
 - (void)selectAll:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController selectAll: sender];
+  [[self currentVideoDocument].mainWindowController selectAll: sender];
 }
 
 - (void)replaceMedia:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController replaceMedia: sender];
+  [[self currentVideoDocument].mainWindowController replaceMedia: sender];
 }
 
 - (void)importMedia:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  for (NSDocument *d in [dc documents])
-    {
-      if ([d isKindOfClass: [VideoDocument class]])
-        {
-          VideoDocument *doc = (VideoDocument *)d;
-          [doc.mainWindowController importMedia: sender];
-          return;
-        }
-    }
+  [[self currentVideoDocument].mainWindowController importMedia: sender];
 }
 
 #pragma mark - Timeline menu actions
@@ -513,77 +473,52 @@
 - (void)splitAtPlayhead:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController splitAtPlayhead: sender];
+  [[self currentVideoDocument].mainWindowController splitAtPlayhead: sender];
 }
 
 - (void)deleteSelected:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController deleteSelected: sender];
+  [[self currentVideoDocument].mainWindowController deleteSelected: sender];
 }
 
 - (void)rippleDeleteSelected:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController rippleDeleteSelected: sender];
+  [[self currentVideoDocument].mainWindowController rippleDeleteSelected: sender];
 }
 
 - (void)toggleSnapping:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController toggleSnapping: sender];
+  [[self currentVideoDocument].mainWindowController toggleSnapping: sender];
 }
 
 - (void)zoomIn:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController zoomIn: sender];
+  [[self currentVideoDocument].mainWindowController zoomIn: sender];
 }
 
 - (void)zoomOut:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController zoomOut: sender];
+  [[self currentVideoDocument].mainWindowController zoomOut: sender];
 }
 - (void)sortByTag:(id)sender
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController sortByTag: sender];
+  [[self currentVideoDocument].mainWindowController sortByTag: sender];
 }
 
 - (void)findClip:(id)sender
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController findClip: sender];
+  [[self currentVideoDocument].mainWindowController findClip: sender];
 }
 
 - (void)setClipColorLabel:(id)sender
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if (![doc isKindOfClass: [VideoDocument class]])
+  VideoDocument *doc = [self currentVideoDocument];
+  if (doc == nil)
     return;
 
   NSString *hex = [sender representedObject];
@@ -592,45 +527,27 @@
 
 - (void)setGridInterval:(id)sender
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController setGridInterval: sender];
+  [[self currentVideoDocument].mainWindowController setGridInterval: sender];
 }
 
 - (void)setSafeAreaMode:(id)sender
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    [doc.mainWindowController setSafeAreaMode: sender];
+  [[self currentVideoDocument].mainWindowController setSafeAreaMode: sender];
 }
 
 - (void)focusTimeline:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-  if ([doc isKindOfClass: [VideoDocument class]])
-    {
-      [[doc.mainWindowController window] makeFirstResponder:
-        (NSResponder *)[doc.mainWindowController timelineView]];
-    }
+  MainWindowController *controller =
+    [self currentVideoDocument].mainWindowController;
+  [[controller window] makeFirstResponder:
+    (NSResponder *)[controller timelineView]];
 }
 
 - (void)showExportPanel:(id)sender
 {
   (void)sender;
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  for (NSDocument *d in [dc documents])
-    {
-      if ([d isKindOfClass: [VideoDocument class]])
-        {
-          VideoDocument *doc = (VideoDocument *)d;
-          [doc.mainWindowController showExportPanel: sender];
-          return;
-        }
-    }
+  [[self currentVideoDocument].mainWindowController showExportPanel: sender];
 }
 
 #pragma mark - NSMenuItemValidation
@@ -642,9 +559,8 @@
 {
   if (item.action == @selector(toggleSnapping:))
     {
-      NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-      VideoDocument *doc = (VideoDocument *)dc.currentDocument;
-      if (![doc isKindOfClass: [VideoDocument class]])
+      VideoDocument *doc = [self currentVideoDocument];
+      if (doc == nil)
         {
           [item setState: NSOffState];
           return NO;
@@ -654,12 +570,23 @@
   return YES;
 }
 
+/* The first document is created after the recovery check below, which may
+ * offer a recovered project instead of an empty one. */
+- (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender
+{
+  (void)sender;
+  return NO;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
   (void)aNotification;
   [self buildMenu];
   [NSApp activateIgnoringOtherApps: YES];
-  [self checkForRecoveryFiles];
+  /* A project passed on the command line or from the file manager has
+   * already been opened by now and needs no empty document beside it. */
+  if ([[[NSDocumentController sharedDocumentController] documents] count] == 0)
+    [self checkForRecoveryFiles];
 }
 
 - (void)dealloc
