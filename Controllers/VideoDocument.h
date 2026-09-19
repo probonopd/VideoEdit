@@ -15,8 +15,8 @@
 @class MediaLibraryController;
 @class TimelineController;
 @class ViewerController;
-
-extern NSString * const VEAutosaveDidWriteRecoveryNotification;
+@class VERecoveryStore;
+@class VERecoveryRecord;
 
 @interface VideoDocument : NSDocument <VERelinkDialogDelegate>
 {
@@ -28,7 +28,8 @@ extern NSString * const VEAutosaveDidWriteRecoveryNotification;
   MediaLibraryController *_mediaLibraryController;
   TimelineController *_timelineController;
   ViewerController *_viewerController;
-  NSTimer *_autosaveTimer;
+  VERecoveryStore *_recoveryStore;
+  NSString *_recoveryIdentifier;
   BOOL _isDirty;
 }
 
@@ -41,9 +42,14 @@ extern NSString * const VEAutosaveDidWriteRecoveryNotification;
 @property (nonatomic, strong) TimelineController *timelineController;
 @property (nonatomic, strong) ViewerController *viewerController;
 
+/* Where unsaved changes are kept until they are saved or discarded;
+ * defaults to the user's store. */
+@property (nonatomic, strong) VERecoveryStore *recoveryStore;
+
 - (void)setDirty:(BOOL)dirty;
-- (NSURL *)recoveryFileURL;
-- (void)writeRecoveryFile;
-+ (NSArray<NSURL *> *)allRecoveryFiles;
+
+/* Continues the unsaved work of a document that was open when the
+ * application ended unexpectedly; call before -makeWindowControllers. */
+- (void)restoreFromRecoveryRecord:(VERecoveryRecord *)record;
 
 @end

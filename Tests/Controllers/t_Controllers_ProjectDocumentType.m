@@ -21,6 +21,7 @@
 #import "MainWindowController.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VERecoveryStore.h"
 
 int main(void)
 {
@@ -67,6 +68,11 @@ int main(void)
   NSError *error = nil;
   VideoDocument *document =
     [dc openDocumentWithContentsOfURL: url display: YES error: &error];
+  /* Keeps the edit below out of the user's own recovery records. */
+  VERecoveryStore *store = [[VERecoveryStore alloc] initWithDirectory:
+    [path stringByAppendingString: @"-recovery"]];
+  document.recoveryStore = store;
+  [store release];
   PASS([document isKindOfClass: [VideoDocument class]] && error == nil,
        "the document controller opens the project");
   PASS_EQUAL(document.project.metadata.notes, saved.metadata.notes,
@@ -105,6 +111,8 @@ int main(void)
   [saveItem release];
 
   [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
+  [[NSFileManager defaultManager]
+    removeItemAtPath: [path stringByAppendingString: @"-recovery"] error: NULL];
   /* The document is deliberately leaked: releasing its window controller
    * crashes in VEMediaBrowserView's dealloc. */
   [saved release];

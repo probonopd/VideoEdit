@@ -4,7 +4,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 TEST_TOOL_NAME = t_Model_Asset t_Model_Clip t_Model_Keyframes \
 	t_Model_EffectsCatalog t_Model_TimelineStoryline t_Model_ProjectPersistence \
 	t_Model_Relink t_VEKeyframeAnimation t_VEAutoMotionPreset t_VEDuckingEffect \
-	t_Model_MultiTrack t_VETimeline t_Model_Transitions
+	t_Model_MultiTrack t_VETimeline t_Model_Transitions t_Model_Recovery
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework -I../../Model
 
@@ -20,6 +20,7 @@ t_VEAutoMotionPreset_OBJC_FILES = t_VEAutoMotionPreset.m $(MODEL_SOURCES)
 t_VEDuckingEffect_OBJC_FILES = t_VEDuckingEffect.m $(MODEL_SOURCES)
 t_Model_MultiTrack_OBJC_FILES = t_Model_MultiTrack.m $(MODEL_SOURCES)
 t_Model_Transitions_OBJC_FILES = t_Model_Transitions.m $(MODEL_SOURCES)
+t_Model_Recovery_OBJC_FILES = t_Model_Recovery.m $(MODEL_SOURCES)
 t_VETimeline_OBJC_FILES = t_VETimeline.m $(MODEL_SOURCES) \
 	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m
 

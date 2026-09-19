@@ -18,13 +18,13 @@
 #import "VETimelineView.h"
 #import "ViewerController.h"
 #import "VERelinkDialog.h"
+#import "VERecoveryStore.h"
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 
-NSString * const VEAutosaveDidWriteRecoveryNotification =
-  @"VEAutosaveDidWriteRecoveryNotification";
-
-static NSString *recoveryExtension = @".veproject.recovery";
+/* Long enough to write once for a burst of edits such as a slider drag,
+ * short enough that little is lost in a crash. */
+static const NSTimeInterval kRecoveryWriteDelay = 2.0;
 
 @interface VideoDocument ()
 @end
@@ -38,6 +38,7 @@ static NSString *recoveryExtension = @".veproject.recovery";
 @synthesize mediaLibraryController = _mediaLibraryController;
 @synthesize timelineController = _timelineController;
 @synthesize viewerController = _viewerController;
+@synthesize recoveryStore = _recoveryStore;
 
 - (instancetype)init
 {
@@ -48,6 +49,9 @@ static NSString *recoveryExtension = @".veproject.recovery";
       _commandStack = [[VECommandStack alloc] init];
       _engine = (VEMediaEngine *)[[VEMLTEngine alloc] init];
       _isDirty = NO;
+      _recoveryStore = [[VERecoveryStore defaultStore] retain];
+      _recoveryIdentifier =
+        [[[NSProcessInfo processInfo] globallyUniqueString] copy];
       /* Every edit, undo and redo goes through the command stack. */
       [[NSNotificationCenter defaultCenter]
         addObserver: self
@@ -67,8 +71,8 @@ static NSString *recoveryExtension = @".veproject.recovery";
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver: self];
-  [_autosaveTimer invalidate];
-  [_autosaveTimer release];
+  [_recoveryStore release];
+  [_recoveryIdentifier release];
   [_project release];
   [_commandStack release];
   [_engine release];
@@ -110,9 +114,8 @@ static NSString *recoveryExtension = @".veproject.recovery";
   [_mainWindowController setTimelineController: _timelineController];
 
   [_mainWindowController showWindow: nil];
-  [self checkForCrashRecovery];
-  /* A project read from a file or recovered above reaches the engine only
-   * now that the timeline controller exists. */
+  /* A project read from a file or recovered reaches the engine only now
+   * that the timeline controller exists. */
   [_timelineController syncEngineWithTimeline];
   [_viewerController showTimelineAtTime: 0.0];
 }
@@ -123,8 +126,9 @@ static NSString *recoveryExtension = @".veproject.recovery";
   if (loaded == nil)
     return NO;
   [self replaceProject: loaded];
-  if ([loaded hasMissingAssets])
-    [self showRelinkDialogForProject: loaded];
+  [loaded release];
+  if ([_project hasMissingAssets])
+    [self showRelinkDialogForProject: _project];
   return YES;
 }
 
@@ -132,10 +136,7 @@ static NSString *recoveryExtension = @".veproject.recovery";
 {
   BOOL ok = [_project writeToURL: url error: error];
   if (ok)
-    {
-      [self setDirty: NO];
-      [self deleteRecoveryFile];
-    }
+    [self setDirty: NO];
   return ok;
 }
 
@@ -156,130 +157,64 @@ static NSString *recoveryExtension = @".veproject.recovery";
 
 - (void)setDirty:(BOOL)dirty
 {
+  if (dirty)
+    [self scheduleRecoveryWrite];
   if (_isDirty == dirty)
     return;
   _isDirty = dirty;
   /* NSDocument enables Save, marks the window and asks before closing
    * according to its change count. */
   [self updateChangeCount: dirty ? NSChangeDone : NSChangeCleared];
-  if (_isDirty)
-    [self startAutosaveTimer];
-  else
-    [self stopAutosaveTimer];
+  if (!dirty)
+    [self discardRecoveryRecord];
 }
 
-- (void)startAutosaveTimer
+#pragma mark - Recovery
+
+- (void)scheduleRecoveryWrite
 {
-  if (_autosaveTimer != nil)
-    return;
-  _autosaveTimer = [[NSTimer scheduledTimerWithTimeInterval: 60.0
-                                                     target: self
-                                                   selector: @selector(autosaveTimerFired:)
-                                                   userInfo: nil
-                                                    repeats: YES] retain];
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(writeRecoveryRecord)
+                                             object: nil];
+  [self performSelector: @selector(writeRecoveryRecord)
+             withObject: nil
+             afterDelay: kRecoveryWriteDelay];
 }
 
-- (void)stopAutosaveTimer
+- (void)writeRecoveryRecord
 {
-  [_autosaveTimer invalidate];
-  [_autosaveTimer release];
-  _autosaveTimer = nil;
+  NSError *error = nil;
+  if (![_recoveryStore saveProject: _project
+                        identifier: _recoveryIdentifier
+                       originalURL: [self fileURL]
+                             error: &error])
+    [NSException raise: NSInternalInconsistencyException
+                format: @"Cannot write recovery record: %@",
+                        [error localizedDescription]];
 }
 
-- (void)autosaveTimerFired:(NSTimer *)timer
+- (void)discardRecoveryRecord
 {
-  (void)timer;
-  if (_isDirty)
-    [self writeRecoveryFile];
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(writeRecoveryRecord)
+                                             object: nil];
+  [_recoveryStore removeRecordWithIdentifier: _recoveryIdentifier];
 }
 
-#pragma mark - Crash recovery
-
-- (void)checkForCrashRecovery
+- (void)restoreFromRecoveryRecord:(VERecoveryRecord *)record
 {
-  NSArray<NSURL *> *recoveries = [self existingRecoveryFiles];
-  if ([recoveries count] == 0)
-    return;
-
-  NSAlert *alert = [[NSAlert alloc] init];
-  [alert setMessageText: @"Recover Previous Session?"];
-  [alert setInformativeText:
-    @"VideoEdit found unsaved work from a previous session. "
-    @"Would you like to recover it?"];
-  [alert addButtonWithTitle: @"Recover"];
-  [alert addButtonWithTitle: @"Discard"];
-  [alert setAlertStyle: NSWarningAlertStyle];
-
-  NSInteger result = [alert runModal];
-  [alert release];
-
-  if (result == NSAlertFirstButtonReturn)
+  [self replaceProject: record.project];
+  /* Saving goes back to the file the work came from, if it had one. */
+  if (record.originalURL != nil)
     {
-      NSURL *latest = recoveries.lastObject;
-      NSError *error = nil;
-      VEProject *recovered = [VEProject projectWithURL: latest error: &error];
-      if (recovered != nil)
-        {
-          [self replaceProject: recovered];
-          [self setDirty: YES];
-        }
+      [self setFileURL: record.originalURL];
+      [self setFileType: VEProjectFileType];
     }
-  else
-    {
-      for (NSURL *url in recoveries)
-        [[NSFileManager defaultManager] removeItemAtURL: url error: nil];
-    }
-}
-
-- (NSArray<NSURL *> *)existingRecoveryFiles
-{
-  NSURL *dir = [self appSupportDirectory];
-  if (dir == nil)
-    return @[];
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSArray *contents = [fm contentsOfDirectoryAtURL: dir
-                       includingPropertiesForKeys: @[ NSURLContentModificationDateKey ]
-                                          options: 0
-                                            error: nil];
-  if (contents == nil)
-    return @[];
-
-  NSMutableArray *recoveryFiles = [NSMutableArray array];
-  for (NSURL *url in contents)
-    {
-      if ([[url lastPathComponent] hasPrefix: @"~"]
-          && [[url pathExtension] isEqualToString: @"veproject"])
-        [recoveryFiles addObject: url];
-    }
-  [recoveryFiles sortUsingComparator: ^NSComparisonResult(NSURL *a, NSURL *b)
-    {
-      NSDate *da = nil, *db = nil;
-      [a getResourceValue: &da forKey: NSURLContentModificationDateKey error: nil];
-      [b getResourceValue: &db forKey: NSURLContentModificationDateKey error: nil];
-      if (da == nil || db == nil)
-        return NSOrderedSame;
-      return [da compare: db];
-    }];
-  return recoveryFiles;
-}
-
-+ (NSArray<NSURL *> *)allRecoveryFiles
-{
-  NSArray *paths = NSSearchPathForDirectoriesInDomains(
-    NSApplicationSupportDirectory, NSUserDomainMask, YES);
-  if ([paths count] == 0)
-    return @[];
-  NSString *appSupport = [paths[0] stringByAppendingPathComponent: @"VideoEdit"];
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSArray *contents = [fm contentsOfDirectoryAtPath: appSupport error: nil];
-  NSMutableArray *recoveryFiles = [NSMutableArray array];
-  for (NSString *entry in contents)
-    {
-      if ([entry hasPrefix: @"~"] && [entry hasSuffix: @".veproject"])
-        [recoveryFiles addObject:
-          [NSURL fileURLWithPath: [appSupport stringByAppendingPathComponent: entry]]];
-    }
-  return recoveryFiles;
+  /* Keep updating the same record, so that it is gone once the work is
+   * saved or discarded. */
+  [_recoveryIdentifier release];
+  _recoveryIdentifier = [record.identifier copy];
+  [self setDirty: YES];
 }
 
 #pragma mark - Project management
@@ -327,73 +262,12 @@ static NSString *recoveryExtension = @".veproject.recovery";
   (void)dialog;
 }
 
+/* Closing is an orderly end: the user saved or chose to discard the work,
+ * so nothing is left to recover. */
 - (void)close
 {
-  [self stopAutosaveTimer];
-  if (_isDirty == NO)
-    [self deleteRecoveryFile];
+  [self discardRecoveryRecord];
   [super close];
-}
-
-#pragma mark - Recovery file
-
-- (NSURL *)appSupportDirectory
-{
-  NSArray *paths = NSSearchPathForDirectoriesInDomains(
-    NSApplicationSupportDirectory, NSUserDomainMask, YES);
-  if ([paths count] == 0)
-    return nil;
-  NSString *appSupport = [paths[0] stringByAppendingPathComponent: @"VideoEdit"];
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSError *err = nil;
-  if ([fm fileExistsAtPath: appSupport] == NO)
-    {
-      if ([fm createDirectoryAtPath: appSupport
-          withIntermediateDirectories: YES
-                           attributes: nil
-                                error: &err] == NO)
-        return nil;
-    }
-  return [NSURL fileURLWithPath: appSupport];
-}
-
-- (NSString *)recoveryFilenameForURL:(NSURL *)url
-{
-  NSString *name = [[url URLByDeletingPathExtension] lastPathComponent];
-  if (name == nil)
-    name = @"Untitled";
-  return [NSString stringWithFormat: @"~%@%@", name, recoveryExtension];
-}
-
-- (NSURL *)recoveryFileURL
-{
-  NSURL *dir = [self appSupportDirectory];
-  if (dir == nil)
-    return nil;
-  NSString *name = [self recoveryFilenameForURL: self.fileURL];
-  return [NSURL fileURLWithPath: [dir.path stringByAppendingPathComponent: name]];
-}
-
-- (void)writeRecoveryFile
-{
-  NSURL *recoveryURL = [self recoveryFileURL];
-  if (recoveryURL == nil)
-    return;
-  NSError *err = nil;
-  if ([_project writeToURL: recoveryURL error: &err] == NO)
-    return;
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName: VEAutosaveDidWriteRecoveryNotification
-    object: self
-    userInfo: @{ @"URL": recoveryURL }];
-}
-
-- (void)deleteRecoveryFile
-{
-  NSURL *recoveryURL = [self recoveryFileURL];
-  if (recoveryURL == nil)
-    return;
-  [[NSFileManager defaultManager] removeItemAtURL: recoveryURL error: nil];
 }
 
 #pragma mark - ViewerControllerDelegate

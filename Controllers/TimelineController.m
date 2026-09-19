@@ -462,6 +462,8 @@
 
   TitlePanel *panel = [TitlePanel sharedPanel];
   panel.delegate = self;
+  VEProjectSettings *settings = _document.project.settings;
+  panel.frameSize = NSMakeSize(settings.width, settings.height);
   [panel showTitlePanelForClip: clip];
 }
 

@@ -6,6 +6,7 @@
 
 #import "AppDelegate.h"
 #import "VideoDocument.h"
+#import "VERecoveryStore.h"
 #import "MainWindowController.h"
 #import "VETimelineView.h"
 
@@ -330,45 +331,52 @@
   [mainMenu release];
 }
 
+/* Documents that were open with unsaved changes when VideoEdit last ended
+ * unexpectedly are offered back before anything else is opened. */
 - (void)checkForRecoveryFiles
 {
-  NSArray<NSURL *> *recoveryFiles = [VideoDocument allRecoveryFiles];
-  if ([recoveryFiles count] == 0)
+  VERecoveryStore *store = [VERecoveryStore defaultStore];
+  NSArray<VERecoveryRecord *> *records = [store recordsLeftByEndedProcesses];
+  if ([records count] == 0)
     {
       [self createNewDocument];
       return;
     }
 
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (VERecoveryRecord *record in records)
+    [names addObject: record.originalURL != nil
+                        ? [[record.originalURL path] lastPathComponent]
+                        : @"an untitled project"];
+
   NSAlert *alert = [[NSAlert alloc] init];
-  alert.messageText = @"A recovery file was found.";
-  alert.informativeText =
-    @"An unsaved project was recovered from a previous session. "
-    @"Would you like to open it?";
+  alert.messageText = @"Recover unsaved changes?";
+  alert.informativeText = [NSString stringWithFormat:
+    @"VideoEdit ended unexpectedly while these projects had unsaved "
+    @"changes: %@.", [names componentsJoinedByString: @", "]];
   [alert addButtonWithTitle: @"Recover"];
   [alert addButtonWithTitle: @"Discard"];
-
-  [alert beginSheetModalForWindow: nil completionHandler:
-    ^(NSInteger result) {
-      if (result == NSAlertFirstButtonReturn)
-        {
-          NSURL *fileToOpen = recoveryFiles.lastObject;
-          NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-          [dc openDocumentWithContentsOfURL: fileToOpen
-                                      display: YES
-                            completionHandler: ^(NSDocument *doc, BOOL wasOpen, NSError *err) {
-            (void)doc;
-            (void)wasOpen;
-            (void)err;
-          }];
-        }
-      else
-        {
-          for (NSURL *url in recoveryFiles)
-            [[NSFileManager defaultManager] removeItemAtURL: url error: nil];
-          [self createNewDocument];
-        }
-    }];
+  NSInteger result = [alert runModal];
   [alert release];
+
+  if (result != NSAlertFirstButtonReturn)
+    {
+      for (VERecoveryRecord *record in records)
+        [store removeRecordWithIdentifier: record.identifier];
+      [self createNewDocument];
+      return;
+    }
+
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  for (VERecoveryRecord *record in records)
+    {
+      VideoDocument *doc = [[VideoDocument alloc] init];
+      [doc restoreFromRecoveryRecord: record];
+      [dc addDocument: doc];
+      [doc makeWindowControllers];
+      [doc showWindows];
+      [doc release];
+    }
 }
 
 - (void)createNewDocument

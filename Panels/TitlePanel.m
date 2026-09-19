@@ -12,8 +12,9 @@
 #import "VETitleTemplate.h"
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
+#import "VETitleRenderer.h"
 
-@interface TitlePanel () <NSWindowDelegate>
+@interface TitlePanel () <NSWindowDelegate, NSTextFieldDelegate>
 
 @property (nonatomic, retain) NSWindow *panel;
 @property (nonatomic, retain) NSTextField *textField;
@@ -39,8 +40,12 @@
 @property (nonatomic, assign) VEAutoMotionPreset selectedMotionPreset;
 @property (nonatomic, assign) CGFloat selectedBgAlpha;
 @property (nonatomic, assign) double selectedAnimationDuration;
+@property (nonatomic, copy) NSString *selectedAlignment;
 
 @end
+
+/* The style a new title starts from. */
+static NSString * const kDefaultStyleID = @"centered-title";
 
 @implementation TitlePanel
 
@@ -89,6 +94,7 @@
   [_templates release];
   [_stylePopup release];
   [_motionPopup release];
+  [_selectedAlignment release];
   [super dealloc];
 }
 
@@ -142,6 +148,7 @@
 
       _selectedBgAlpha = [payload[VETitleBackgroundAlphaKey] floatValue] ?: 1.0;
       _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
+      self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
 
       [_backgroundToggle setState: payload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
 
@@ -153,17 +160,13 @@
   else
     {
       [_textField setStringValue: @"Title Text"];
-      [_selectedFont release];
-      _selectedFont = [[NSFont systemFontOfSize: 48] retain];
-      [self updateFontButtonTitle];
-      [_textColorWell setColor: [NSColor whiteColor]];
-      [_bgColorWell setColor: [NSColor blackColor]];
-      [_backgroundToggle setState: NSOnState];
-      [_fadeInSlider setDoubleValue: 0.5];
-      [_fadeOutSlider setDoubleValue: 0.5];
+      VETitleTemplate *style = [VETitleTemplate templateWithID: kDefaultStyleID];
+      if (style == nil)
+        [NSException raise: NSInternalInconsistencyException
+                    format: @"Title style %@ is missing", kDefaultStyleID];
+      [_stylePopup selectItemWithTitle: style.name];
+      [self applyStyle: style];
       _selectedMotionPreset = VEAutoMotionPresetNone;
-      _selectedBgAlpha = 1.0;
-      _selectedAnimationDuration = 0.0;
     }
 
   switch (_selectedMotionPreset)
@@ -240,6 +243,7 @@
   [_textField setPlaceholderString: @"Enter title text"];
   [_textField setTarget: self];
   [_textField setAction: @selector(textDidChange:)];
+  [_textField setDelegate: self];
   [layout addRowWithLabel: @"Text:" controls: @[_textField]];
 
   _fontButton = [[VEDialogLayout pushButtonWithTitle: @"Helvetica 48"
@@ -335,14 +339,33 @@
 - (void)showFontPanel:(id)sender
 {
   (void)sender;
+  NSFontManager *fm = [NSFontManager sharedFontManager];
+  [fm setAction: @selector(changeTitleFont:)];
+  [fm setSelectedFont: _selectedFont isMultiple: NO];
   NSFontPanel *fontPanel = [NSFontPanel sharedFontPanel];
   [fontPanel setPanelFont: _selectedFont isMultiple: NO];
   [fontPanel orderFront: nil];
 }
 
-- (void)fontDidChange:(id)sender
+/* The font window sends its action along the responder chain. Under the
+ * usual changeFont: the text field's editor would take it for its own text,
+ * so while this window is in front the action is one only this panel
+ * answers (it is the window's delegate, so the chain reaches it). */
+- (void)windowDidBecomeMain:(NSNotification *)notification
 {
-  NSFontManager *fm = [NSFontManager sharedFontManager];
+  (void)notification;
+  [[NSFontManager sharedFontManager] setAction: @selector(changeTitleFont:)];
+}
+
+- (void)windowDidResignMain:(NSNotification *)notification
+{
+  (void)notification;
+  [[NSFontManager sharedFontManager] setAction: @selector(changeFont:)];
+}
+
+- (void)changeTitleFont:(id)sender
+{
+  NSFontManager *fm = sender;
   NSFont *oldFont = _selectedFont;
   _selectedFont = [[fm convertFont: oldFont] retain];
   [oldFont release];
@@ -361,18 +384,27 @@
 
 - (void)styleChanged:(id)sender
 {
-  NSPopUpButton *popup = sender;
-  NSInteger idx = popup.indexOfSelectedItem;
-  NSArray<VETitleTemplate *> *templates = [VETitleTemplate allTemplates];
-  if (idx < 0 || idx >= (NSInteger)[templates count])
+  NSInteger idx = [sender indexOfSelectedItem];
+  if (idx < 0 || idx >= (NSInteger)[_templates count])
     return;
+  [self applyStyle: _templates[idx]];
+  [self updatePreview];
+}
 
-  VETitleTemplate *tmpl = templates[idx];
+/* Style sizes are pixels of a 1080-line frame, so a style looks the same
+ * on every project format. */
+- (CGFloat)frameSizeForStyleSize:(CGFloat)styleSize
+{
+  return round(styleSize * _frameSize.height / 1080.0);
+}
 
+- (void)applyStyle:(VETitleTemplate *)tmpl
+{
+  CGFloat size = [self frameSizeForStyleSize: tmpl.fontSize];
   [_selectedFont release];
-  _selectedFont = [[NSFont fontWithName: tmpl.fontName size: tmpl.fontSize] retain];
+  _selectedFont = [[NSFont fontWithName: tmpl.fontName size: size] retain];
   if (_selectedFont == nil)
-    _selectedFont = [[NSFont systemFontOfSize: tmpl.fontSize] retain];
+    _selectedFont = [[NSFont boldSystemFontOfSize: size] retain];
   [self updateFontButtonTitle];
 
   [_selectedTextColor release];
@@ -385,6 +417,7 @@
 
   _selectedBgAlpha = tmpl.backgroundAlpha;
   _selectedAnimationDuration = tmpl.animationDuration;
+  self.selectedAlignment = tmpl.alignment ?: @"center";
 
   [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
 
@@ -392,13 +425,18 @@
   [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
   [_fadeInLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeIn]];
   [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeOut]];
-
-  [self updatePreview];
 }
 
 - (void)textDidChange:(id)sender
 {
   (void)sender;
+  [self updatePreview];
+}
+
+/* The preview follows every keystroke, not only Return. */
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+  (void)notification;
   [self updatePreview];
 }
 
@@ -489,68 +527,49 @@
   [_previewView setFrameImage: preview];
 }
 
+/* Rendered exactly as the engine renders the video frame and then scaled
+ * by the preview view, so sizes and placement match the video. */
 - (NSImage *)renderTitlePreview
 {
-  NSSize size = NSMakeSize(640, 140);
-  NSImage *image = [[NSImage alloc] initWithSize: size];
-
-  [image lockFocus];
-
-  if (_backgroundToggle.state == NSOnState)
-    {
-      [_selectedBgColor setFill];
-      NSRectFill(NSMakeRect(0, 0, size.width, size.height));
-    }
-
-  NSString *text = _textField.stringValue;
-  if (text.length == 0)
-    text = @"Preview";
-
-  NSMutableParagraphStyle *pStyle = [[NSMutableParagraphStyle alloc] init];
-  [pStyle setAlignment: NSCenterTextAlignment];
-
-  NSDictionary *attrs = @{
-    NSFontAttributeName: _selectedFont,
-    NSForegroundColorAttributeName: _selectedTextColor,
-    NSParagraphStyleAttributeName: pStyle
-  };
-
-  NSSize textSize = [text sizeWithAttributes: attrs];
-  NSPoint drawPoint = NSMakePoint((size.width - textSize.width) / 2.0,
-                                  (size.height - textSize.height) / 2.0);
-  [text drawAtPoint: drawPoint withAttributes: attrs];
-
-  [pStyle release];
-  [image unlockFocus];
-
-  return [image autorelease];
+  if (_frameSize.width <= 0 || _frameSize.height <= 0)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"TitlePanel needs the project's frame size"];
+  return [VETitleRenderer imageForTitlePayload: [self currentPayload]
+                                     frameSize: _frameSize];
 }
 
 #pragma mark - Clip Creation
 
-- (VEClip *)createOrUpdateClip
+/* What the editor currently shows, in the form stored on the clip; the
+ * preview draws from the same dictionary. */
+- (NSDictionary *)currentPayload
 {
   NSString *text = _textField.stringValue;
   if (text.length == 0)
     text = @"Title";
 
-  NSString *textHex = [self hexStringFromColor: _selectedTextColor];
-  NSString *bgHex = [self hexStringFromColor: _selectedBgColor];
-  NSString *fontName = _selectedFont.fontName ?: @"Helvetica";
-  CGFloat fontSize = _selectedFont.pointSize ?: 48;
+  NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+  payload[VETitleTextKey] = text;
+  payload[VETitleFontNameKey] = _selectedFont.fontName ?: @"Helvetica";
+  payload[VETitleFontSizeKey] = @(_selectedFont.pointSize ?: 48);
+  payload[VETitleColorHexKey] = [self hexStringFromColor: _selectedTextColor];
+  /* A title without a background color has no background at all. */
+  if (_backgroundToggle.state == NSOnState)
+    {
+      payload[VETitleBackgroundColorHexKey] =
+        [self hexStringFromColor: _selectedBgColor];
+      payload[VETitleBackgroundAlphaKey] = @(_selectedBgAlpha);
+    }
+  payload[VETitleAlignmentKey] = _selectedAlignment ?: @"center";
+  payload[VETitleFadeInSecondsKey] = @(_fadeInSlider.doubleValue);
+  payload[VETitleFadeOutSecondsKey] = @(_fadeOutSlider.doubleValue);
+  payload[VETitleAnimationDurationKey] = @(_selectedAnimationDuration);
+  return payload;
+}
 
-  NSDictionary *payload = @{
-    VETitleTextKey: text,
-    VETitleFontNameKey: fontName,
-    VETitleFontSizeKey: @(fontSize),
-    VETitleColorHexKey: textHex,
-    VETitleBackgroundColorHexKey: bgHex,
-    VETitleBackgroundAlphaKey: @(_selectedBgAlpha),
-    VETitleAlignmentKey: @"center",
-    VETitleFadeInSecondsKey: @(_fadeInSlider.doubleValue),
-    VETitleFadeOutSecondsKey: @(_fadeOutSlider.doubleValue),
-    VETitleAnimationDurationKey: @(_selectedAnimationDuration)
-  };
+- (VEClip *)createOrUpdateClip
+{
+  NSDictionary *payload = [self currentPayload];
 
   if (_editingClip != nil)
     {
@@ -559,7 +578,8 @@
       return _editingClip;
     }
 
-  VEClip *clip = [VEClip titleClipWithText: text durationSeconds: 5.0];
+  VEClip *clip = [VEClip titleClipWithText: payload[VETitleTextKey]
+                           durationSeconds: 5.0];
   clip.titlePayload = payload;
   clip.autoMotionPreset = _selectedMotionPreset;
   return clip;
@@ -570,6 +590,7 @@
 - (void)windowWillClose:(NSNotification *)notification
 {
   (void)notification;
+  [[NSFontManager sharedFontManager] setAction: @selector(changeFont:)];
   [_panel release];
   _panel = nil;
 }

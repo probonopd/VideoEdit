@@ -1,11 +1,23 @@
-{
-  NSTypes = (
-    {
-      NSName = "com.videoedit.veproject";
-      NSHumanReadableName = "VideoEdit Project";
-      NSUnixExtensions = ( "veproject" );
-      NSRole = "Editor";
-      NSDocumentClass = "VideoDocument";
-    }
-  );
-}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSTypes</key>
+	<array>
+		<dict>
+			<key>NSName</key>
+			<string>com.videoedit.veproject</string>
+			<key>NSHumanReadableName</key>
+			<string>VideoEdit Project</string>
+			<key>NSUnixExtensions</key>
+			<array>
+				<string>veproject</string>
+			</array>
+			<key>NSRole</key>
+			<string>Editor</string>
+			<key>NSDocumentClass</key>
+			<string>VideoDocument</string>
+		</dict>
+	</array>
+</dict>
+</plist>

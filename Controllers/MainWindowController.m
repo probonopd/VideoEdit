@@ -757,6 +757,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   (void)sender;
   TitlePanel *panel = [TitlePanel sharedPanel];
   panel.delegate = _timelineController;
+  VEProjectSettings *settings = _veDocument.project.settings;
+  panel.frameSize = NSMakeSize(settings.width, settings.height);
   [panel showTitlePanel];
 }
 

@@ -1,0 +1,222 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* The Title Editor's preview has to show a title as the video will: the
+ * text as large relative to the frame, in the same place, with the same
+ * background. Both are compared against the frame the engine renders for
+ * the clip the editor produces. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "TitlePanel.h"
+#import "VEClip.h"
+#import "VEProject.h"
+#import "VEMLTEngine.h"
+
+/* Internal entry points exercised by this test. */
+@interface TitlePanel (Testing)
+- (NSImage *)renderTitlePreview;
+- (VEClip *)createOrUpdateClip;
+- (void)showFontPanel:(id)sender;
+@end
+
+@interface VEMLTEngine (Testing)
+- (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error;
+@end
+
+static NSBitmapImageRep *BitmapOf(NSImage *image)
+{
+  return [NSBitmapImageRep imageRepWithData: [image TIFFRepresentation]];
+}
+
+/* Top and bottom of the bright (text) pixels as fractions of the height,
+ * sampled in the middle column band where the text is. */
+static NSRange TextRows(NSBitmapImageRep *rep)
+{
+  NSInteger first = -1, last = -1;
+  NSInteger w = [rep pixelsWide];
+  for (NSInteger y = 0; y < [rep pixelsHigh]; y++)
+    {
+      for (NSInteger x = w / 4; x < 3 * w / 4; x++)
+        {
+          NSColor *c = [rep colorAtX: x y: y];
+          if ([c alphaComponent] > 0.5 && [c redComponent] > 0.5
+              && [c greenComponent] > 0.5 && [c blueComponent] > 0.5)
+            {
+              if (first < 0)
+                first = y;
+              last = y;
+              break;
+            }
+        }
+    }
+  return first < 0 ? NSMakeRange(NSNotFound, 0)
+                   : NSMakeRange(first, last - first + 1);
+}
+
+/* Columns with text pixels anywhere, i.e. how wide the text is. */
+static NSUInteger BrightColumns(NSImage *image)
+{
+  NSBitmapImageRep *rep = BitmapOf(image);
+  NSUInteger count = 0;
+  for (NSInteger x = 0; x < [rep pixelsWide]; x++)
+    {
+      for (NSInteger y = 0; y < [rep pixelsHigh]; y += 2)
+        {
+          NSColor *c = [rep colorAtX: x y: y];
+          if ([c alphaComponent] > 0.5 && [c redComponent] > 0.5
+              && [c greenComponent] > 0.5 && [c blueComponent] > 0.5)
+            {
+              count++;
+              break;
+            }
+        }
+    }
+  return count;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  VEProject *project = [[VEProject alloc] init];
+  project.settings.width = 1920;
+  project.settings.height = 1080;
+  VEMLTEngine *engine = [[VEMLTEngine alloc] init];
+  PASS([engine synchronizeWithProject: project error: NULL],
+       "the engine takes the project's frame size");
+
+  VEClip *title = [VEClip titleClipWithText: @"SIZE" durationSeconds: 3.0];
+  NSMutableDictionary *payload = [[title.titlePayload mutableCopy] autorelease];
+  payload[VETitleFontNameKey] = @"Helvetica";
+  payload[VETitleFontSizeKey] = @96;
+  payload[VETitleColorHexKey] = @"#FFFFFF";
+  payload[VETitleBackgroundColorHexKey] = @"#000000";
+  payload[VETitleBackgroundAlphaKey] = @1.0;
+  title.titlePayload = payload;
+
+  TitlePanel *panel = [TitlePanel sharedPanel];
+  panel.frameSize = NSMakeSize(1920, 1080);
+  [panel showTitlePanelForClip: title];
+
+  NSBitmapImageRep *preview = BitmapOf([panel renderTitlePreview]);
+  PASS([preview pixelsWide] * 1080 == [preview pixelsHigh] * 1920,
+       "the preview has the shape of the video frame");
+
+  NSString *png = [engine renderTitlePNG: [panel createOrUpdateClip].titlePayload
+                                   error: NULL];
+  NSBitmapImageRep *video = (NSBitmapImageRep *)
+    [NSBitmapImageRep imageRepWithContentsOfFile: png];
+  PASS(video != nil && [video pixelsWide] == 1920,
+       "the engine renders the title at the frame size");
+
+  NSRange previewRows = TextRows(preview);
+  NSRange videoRows = TextRows(video);
+  PASS(previewRows.location != NSNotFound && videoRows.location != NSNotFound,
+       "both show the text");
+  double previewHeight = (double)previewRows.length / [preview pixelsHigh];
+  double videoHeight = (double)videoRows.length / [video pixelsHigh];
+  PASS(fabs(previewHeight - videoHeight) < 0.01,
+       "the text is as large relative to the frame in the preview as in "
+       "the video (preview %.3f, video %.3f)", previewHeight, videoHeight);
+  /* Capitals of a 96 px font are about 70 px tall. */
+  PASS(videoRows.length > 50 && videoRows.length < 100,
+       "the chosen font size reaches the video (%lu px tall text)",
+       (unsigned long)videoRows.length);
+  double previewTop = (double)previewRows.location / [preview pixelsHigh];
+  double videoTop = (double)videoRows.location / [video pixelsHigh];
+  PASS(fabs(previewTop - videoTop) < 0.01,
+       "the text sits at the same height (preview %.3f, video %.3f)",
+       previewTop, videoTop);
+
+  /* Background: switched off in the editor means none in the video. */
+  payload[VETitleBackgroundAlphaKey] = @0.5;
+  title.titlePayload = payload;
+  [panel showTitlePanelForClip: title];
+  NSDictionary *halfAlpha = [panel createOrUpdateClip].titlePayload;
+  video = (NSBitmapImageRep *)[NSBitmapImageRep imageRepWithContentsOfFile:
+    [engine renderTitlePNG: halfAlpha error: NULL]];
+  double cornerAlpha = [[video colorAtX: 5 y: 5] alphaComponent];
+  PASS(cornerAlpha > 0.4 && cornerAlpha < 0.6,
+       "the video honours the background opacity (%.2f)", cornerAlpha);
+
+  NSMutableDictionary *noBackground = [[payload mutableCopy] autorelease];
+  [noBackground removeObjectForKey: VETitleBackgroundColorHexKey];
+  title.titlePayload = noBackground;
+  [panel showTitlePanelForClip: title];
+  NSDictionary *saved = [panel createOrUpdateClip].titlePayload;
+  PASS(saved[VETitleBackgroundColorHexKey] == nil,
+       "a title without background keeps having none after editing");
+  video = (NSBitmapImageRep *)[NSBitmapImageRep imageRepWithContentsOfFile:
+    [engine renderTitlePNG: saved error: NULL]];
+  PASS([[video colorAtX: 5 y: 5] alphaComponent] < 0.01,
+       "the video shows no background when it is switched off");
+
+  /* A new title starts from a style sized for the frame. */
+  panel.frameSize = NSMakeSize(1920, 1080);
+  [panel showTitlePanel];
+  NSDictionary *fresh = [panel createOrUpdateClip].titlePayload;
+  PASS([fresh[VETitleFontSizeKey] doubleValue] == 120,
+       "a new title on a 1080-line frame is 120 px (got %@)",
+       fresh[VETitleFontSizeKey]);
+  PASS_EQUAL([[panel valueForKey: @"stylePopup"] titleOfSelectedItem],
+             @"Centered Title", "the style it starts from is shown");
+  panel.frameSize = NSMakeSize(1280, 720);
+  [panel showTitlePanel];
+  fresh = [panel createOrUpdateClip].titlePayload;
+  PASS([fresh[VETitleFontSizeKey] doubleValue] == 80,
+       "style sizes follow the frame height (got %@)",
+       fresh[VETitleFontSizeKey]);
+
+  /* Choosing a size in the font window updates the editor and preview. */
+  NSImage *before = [[panel valueForKey: @"previewView"] frameImage];
+  NSRange rowsBefore = TextRows(BitmapOf(before));
+  [panel showFontPanel: nil];
+  NSFontPanel *fontPanel = [NSFontPanel sharedFontPanel];
+  NSFont *current = [[NSFontManager sharedFontManager] selectedFont];
+  [fontPanel setPanelFont: [NSFont fontWithDescriptor: [current fontDescriptor]
+                                                 size: 160]
+               isMultiple: NO];
+  /* The font window sends the font manager's action along the responder
+   * chain; the text field's editor must not be able to take it. Delivery
+   * itself needs a main window, which a test without a window manager
+   * never has, so the action is sent to the editor directly. */
+  NSFontManager *fm = [NSFontManager sharedFontManager];
+  PASS([panel respondsToSelector: [fm action]]
+       && ![NSTextView instancesRespondToSelector: [fm action]],
+       "the font window's action reaches the editor, not the text field");
+  /* What the font window does on a change, minus the delivery. */
+  [fm modifyFontViaPanel: fontPanel];
+  [NSApp sendAction: [fm action] to: panel from: fm];
+  NSDictionary *resized = [panel createOrUpdateClip].titlePayload;
+  PASS([resized[VETitleFontSizeKey] doubleValue] == 160,
+       "the size chosen in the font window is used (got %@)",
+       resized[VETitleFontSizeKey]);
+  NSImage *after = [[panel valueForKey: @"previewView"] frameImage];
+  NSRange rowsAfter = TextRows(BitmapOf(after));
+  PASS(rowsAfter.length > rowsBefore.length * 1.5,
+       "the preview shows the larger text (%lu -> %lu rows)",
+       (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
+
+  /* Typing updates the preview too. */
+  NSTextField *textField = [panel valueForKey: @"textField"];
+  NSUInteger wide = BrightColumns([[panel valueForKey: @"previewView"] frameImage]);
+  [textField setStringValue: @"I"];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: NSControlTextDidChangeNotification
+                  object: textField];
+  NSUInteger narrow =
+    BrightColumns([[panel valueForKey: @"previewView"] frameImage]);
+  PASS(narrow > 0 && narrow * 4 < wide,
+       "the preview shows the typed text (%lu -> %lu bright columns)",
+       (unsigned long)wide, (unsigned long)narrow);
+
+  [engine release];
+  [project release];
+  [arp release];
+  return 0;
+}

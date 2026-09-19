@@ -38,9 +38,10 @@
     return _cachedTemplates;
 
   NSMutableArray<VETitleTemplate *> *templates = [NSMutableArray array];
-  NSBundle *bundle = [NSBundle mainBundle];
-  NSString *resourcePath = [bundle resourcePath];
-  NSString *templatesPath = [resourcePath stringByAppendingPathComponent: @"TitleTemplates"];
+  /* pathForResource: also finds the resources of an uninstalled tool, which
+   * -resourcePath does not point at. */
+  NSString *templatesPath = [[NSBundle mainBundle] pathForResource: @"TitleTemplates"
+                                                            ofType: nil];
 
   NSFileManager *fm = [NSFileManager defaultManager];
   NSArray *files = [fm contentsOfDirectoryAtPath: templatesPath error: nil];

@@ -12,6 +12,8 @@
 @property (nonatomic, copy, readonly) NSString *name;
 @property (nonatomic, copy, readonly) NSString *templateDescription;
 @property (nonatomic, copy, readonly) NSString *fontName;
+/* Pixels of a 1080-line frame; the Title Editor scales it to the
+ * project's frame height. */
 @property (nonatomic, assign, readonly) CGFloat fontSize;
 @property (nonatomic, copy, readonly) NSString *textColorHex;
 @property (nonatomic, copy, readonly) NSString *backgroundColorHex;

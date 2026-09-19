@@ -11,7 +11,7 @@
     <key>fontName</key>
     <string>Helvetica</string>
     <key>fontSize</key>
-    <real>32</real>
+    <real>64</real>
     <key>textColorHex</key>
     <string>#FFFFFF</string>
     <key>backgroundColorHex</key>

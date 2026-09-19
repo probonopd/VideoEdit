@@ -5,6 +5,7 @@
  */
 
 #import "VEMLTEngine.h"
+#import "VETitleRenderer.h"
 
 #import "VEDuckingEffect.h"
 #import "VEClip.h"
@@ -60,35 +61,6 @@ static double VEClamp(double v, double lo, double hi)
   if (v > hi)
     return hi;
   return v;
-}
-
-/* "#RRGGBB"/"#RRGGBBAA" hex colors from title payloads (the model stays
- * AppKit-free per PLAN decision 2; only the engine turns them into
- * NSColor). */
-static NSColor *VEColorFromHex(NSString *hex)
-{
-  if (![hex isKindOfClass: [NSString class]] || hex.length == 0)
-    return nil;
-  NSString *s = [hex stringByReplacingOccurrencesOfString: @"#"
-                                               withString: @""];
-  if (s.length != 6 && s.length != 8)
-    return nil;
-  unsigned long value = strtoul(s.UTF8String, NULL, 16);
-  double r, g, b, a = 1.0;
-  if (s.length == 6)
-    {
-      r = ((value >> 16) & 0xFF) / 255.0;
-      g = ((value >> 8) & 0xFF) / 255.0;
-      b = (value & 0xFF) / 255.0;
-    }
-  else
-    {
-      r = ((value >> 24) & 0xFF) / 255.0;
-      g = ((value >> 16) & 0xFF) / 255.0;
-      b = ((value >> 8) & 0xFF) / 255.0;
-      a = (value & 0xFF) / 255.0;
-    }
-  return [NSColor colorWithCalibratedRed: r green: g blue: b alpha: a];
 }
 
 @implementation VEMLTEngine
@@ -375,67 +347,16 @@ static NSColor *VEColorFromHex(NSString *hex)
 }
 
 /* Renders a title payload into a transparent PNG sized to the profile so
- * qtblend can composite it full-frame (PLAN decision 6).
- *
- * Drawing goes through an NSImage lockFocus canvas because the cairo
- * backend never syncs bitmap-rep-backed contexts outside a window
- * (flushGraphics even crashes against X11); lockFocus is the one
- * offscreen path that reliably produces pixels headless. */
+ * qtblend can composite it full-frame (PLAN decision 6). */
 - (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
 {
   if (![self canRenderTitles: error])
     return nil;
 
-  int w = _width;
-  int h = _height;
-  NSImage *canvas = [[NSImage alloc] initWithSize: NSMakeSize(w, h)];
-  [canvas lockFocus];
-
-  NSColor *bg = VEColorFromHex(payload[VETitleBackgroundColorHexKey]);
-  if (bg)
-    {
-      [bg setFill];
-      [NSBezierPath fillRect: NSMakeRect(0, 0, w, h)];
-    }
-
-  NSString *text = payload[VETitleTextKey];
-  if (![text isKindOfClass: [NSString class]])
-    text = @"";
-  CGFloat fontSize = [payload[VETitleFontSizeKey] doubleValue];
-  if (fontSize <= 0.0)
-    fontSize = h / 8.0;
-  NSString *fontName = payload[VETitleFontNameKey];
-  NSFont *font = nil;
-  if ([fontName isKindOfClass: [NSString class]] && fontName.length > 0)
-    font = [NSFont fontWithName: fontName size: fontSize];
-  if (!font)
-    font = [NSFont boldSystemFontOfSize: fontSize];
-  NSColor *fg = VEColorFromHex(payload[VETitleColorHexKey]);
-  if (!fg)
-    fg = [NSColor whiteColor];
-
-  NSAttributedString *attributed =
-    [[NSAttributedString alloc]
-        initWithString: text
-            attributes: @{ NSFontAttributeName: font,
-                           NSForegroundColorAttributeName: fg }];
-  NSSize tsz = attributed.size;
-  CGFloat margin = w / 20.0;
-  NSPoint origin = NSZeroPoint;
-  NSString *alignment = payload[VETitleAlignmentKey];
-  if ([alignment isEqualToString: @"left"])
-    origin.x = margin;
-  else if ([alignment isEqualToString: @"right"])
-    origin.x = w - tsz.width - margin;
-  else
-    origin.x = (w - tsz.width) / 2.0;
-  origin.y = (h - tsz.height) / 2.0;
-  [attributed drawAtPoint: origin];
-  [canvas unlockFocus];
-
+  NSImage *canvas = [VETitleRenderer imageForTitlePayload: payload
+                                                frameSize: NSMakeSize(_width, _height)];
   NSBitmapImageRep *rep =
     [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
-  [canvas release];
   if (!rep)
     {
       if (error)
@@ -450,7 +371,6 @@ static NSColor *VEColorFromHex(NSString *hex)
   NSData *png = [rep representationUsingType: NSPNGFileType properties: @{}];
   if (!png || png.length == 0)
     {
-      [attributed release];
       if (error)
         *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
                                      code: VEMediaEngineErrorRenderFailed
@@ -473,7 +393,6 @@ static NSColor *VEColorFromHex(NSString *hex)
                  [NSUUID UUID].UUIDString]];
   if (![png writeToFile: path atomically: YES])
     {
-      [attributed release];
       if (error)
         *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
                                      code: VEMediaEngineErrorRenderFailed
@@ -482,7 +401,6 @@ static NSColor *VEColorFromHex(NSString *hex)
                          @"The title graphic could not be written." }];
       return nil;
     }
-  [attributed release];
   [_tempFiles addObject: path];
   return path;
 }
