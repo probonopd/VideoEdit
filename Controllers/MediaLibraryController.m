@@ -9,6 +9,7 @@
 #import "VideoDocument.h"
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
+#import "TimelineController.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VEClip.h"
@@ -57,6 +58,20 @@
 {
   [_browserView setAssets: _document.project.assets];
   [_browserView reloadData];
+}
+
+- (void)prepareMissingAssetPreviews
+{
+  if (_document.project == nil)
+    return;
+  MediaLibraryController *controller = self;
+  [_importQueue prepareAssets: _document.project.assets
+                   completion: ^(NSArray<VEMediaAsset *> *prepared) {
+                     (void)prepared;
+                     [controller refreshBrowserAssets];
+                     [controller->_document.timelineController
+                       refreshAfterModelChange: controller];
+                   }];
 }
 
 #pragma mark - Import

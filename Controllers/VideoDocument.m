@@ -120,6 +120,8 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
    * that the timeline controller exists. */
   [_timelineController syncEngineWithTimeline];
   [_viewerController showTimelineAtTime: 0.0];
+  /* A project carries its media but not the pictures made from it. */
+  [_mediaLibraryController prepareMissingAssetPreviews];
 }
 
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error

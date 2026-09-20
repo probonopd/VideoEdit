@@ -23,6 +23,10 @@
 - (VEMediaBrowserView *)browserView;
 - (void)importFiles:(NSArray<NSURL *> *)urls;
 - (void)importData:(NSData *)data withExtension:(NSString *)extension;
+/* Fills in the thumbnails and waveforms a project opened from disk does
+ * not carry, in the background, and shows them as they arrive. */
+- (void)prepareMissingAssetPreviews;
+- (void)refreshBrowserAssets;
 - (void)removeSelectedAssets;
 - (void)renameSelectedAsset:(NSString *)newName;
 

@@ -159,6 +159,79 @@
   [task start];
 }
 
+- (void)prepareAssets:(NSArray<VEMediaAsset *> *)assets
+           completion:(void (^)(NSArray<VEMediaAsset *> *prepared))completion
+{
+  if ([assets count] == 0)
+    {
+      if (completion)
+        completion(@[]);
+      return;
+    }
+
+  NSArray<VEMediaAsset *> *work = [assets copy];
+  void (^done)(NSArray<VEMediaAsset *> *) = [completion copy];
+
+  VEBackgroundTask *task =
+    [VEBackgroundTask taskWithWorkBlock:
+         ^(VEBackgroundTask *running)
+         {
+           signal(SIGPIPE, SIG_IGN);
+           VEThumbnailer *thumbnailer = [VEThumbnailer new];
+           VEWaveformStore *waveforms = [VEWaveformStore new];
+           NSFileManager *fm = [NSFileManager defaultManager];
+
+           for (VEMediaAsset *asset in work)
+             {
+               if ([running isCancelled])
+                 break;
+               if (asset.fileURL == nil
+                   || ![fm fileExistsAtPath: [asset.fileURL path]])
+                 continue;
+
+               BOOL hasThumbnail = asset.thumbnailPath != nil
+                 && [fm fileExistsAtPath: asset.thumbnailPath];
+               if (!hasThumbnail)
+                 [thumbnailer generateThumbnailForAsset: asset error: NULL];
+
+               if (asset.hasAudio && asset.mediaType != VEMediaTypeImage
+                   && [[VEWaveformCache sharedCache]
+                        waveformDataForAsset: asset] == nil)
+                 {
+                   if ([waveforms generatePeaksForAsset: asset error: NULL])
+                     {
+                       NSString *path =
+                         [waveforms peakFilePathForAssetID: asset.uniqueID];
+                       NSData *data = path != nil
+                         ? [NSData dataWithContentsOfFile: path] : nil;
+                       if (data != nil)
+                         [[VEWaveformCache sharedCache]
+                           cacheWaveformData: data forAsset: asset];
+                     }
+                 }
+             }
+
+           [thumbnailer release];
+           [waveforms release];
+           id payloadBlock = done != nil ? (id)done : (id)[NSNull null];
+           [self performSelectorOnMainThread: @selector(deliverPrepared:)
+                                  withObject: @[ work, payloadBlock ]
+                               waitUntilDone: NO];
+         }];
+  [task start];
+  [work release];
+  [done release];
+}
+
+/* Main thread only. */
+- (void)deliverPrepared:(NSArray *)payload
+{
+  NSArray<VEMediaAsset *> *prepared = payload[0];
+  id block = payload[1];
+  if (block != [NSNull null])
+    ((void (^)(NSArray<VEMediaAsset *> *))block)(prepared);
+}
+
 /* Main thread only. */
 - (void)deliverProgress:(NSArray *)numbers
 {

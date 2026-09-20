@@ -24,6 +24,14 @@
                               NSDictionary<NSURL *, NSError *> *errors))
         completion;
 
+/* Makes the pictures a project needs but does not carry: thumbnails and
+ * waveform peaks live in caches, so a project opened on another machine,
+ * by another user or after the cache was cleared has none. Assets that
+ * already have theirs are left alone. Runs in the background; the
+ * completion runs on the main thread (SPEC 6). */
+- (void)prepareAssets:(NSArray<VEMediaAsset *> *)assets
+           completion:(void (^)(NSArray<VEMediaAsset *> *prepared))completion;
+
 /* Import raw image/video data. Saves to temp file with given extension,
  * then processes like a normal file import. */
 - (void)importData:(NSData *)data
