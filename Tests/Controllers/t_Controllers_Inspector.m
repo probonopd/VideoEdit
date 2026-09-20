@@ -53,9 +53,9 @@ int main(void)
   PASS(showsGroup(inspector, @"Project"),
        "clearing the selection brings them back");
 
-  /* The inspector is leaked on purpose: its -dealloc releases controls
-   * it already released after adding them, and the app never tears one
-   * down yet (documents stay alive after their window closes). */
+  [inspector showForClip: clip];
+  PASS_RUNS([inspector release],
+            "an inspector showing a clip is released without a crash");
   PASS_RUNS([document release],
             "a closed document tears its engine down without raising");
   [arp release];

@@ -79,8 +79,6 @@ static NSString * const kSortBySize = @"Size";
   [_assets release];
   [_displayed release];
   [_selectedIDs release];
-  [_searchField release];
-  [_sortButton release];
   [_thumbnailCache release];
   [super dealloc];
 }

@@ -8,6 +8,7 @@
 #import <signal.h>
 
 #import "AppDelegate.h"
+#import "VEDocumentController.h"
 
 // Manual NSApplication setup instead of NSApplicationMain so the delegate
 // is wired programmatically and no .gorm principal object is needed.
@@ -23,6 +24,9 @@ int main(int argc, char **argv)
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   AppDelegate *delegate = [[AppDelegate alloc] init];
 
+  /* The first document controller created becomes the shared one, and
+   * NSApplication asks for it while launching. */
+  [VEDocumentController sharedDocumentController];
   [NSApplication sharedApplication];
   [NSApp setDelegate: delegate];
 

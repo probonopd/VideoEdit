@@ -43,6 +43,7 @@ static const CGFloat kGroupSpacing = 12.0;
 @interface InspectorController () <NSTextViewDelegate>
 - (void)buildInterface;
 - (void)rebuildContent;
+- (void)forgetRowControls;
 - (void)showClipProperties;
 - (void)fitContentToRows;
 - (CGFloat)addGroupHeader:(NSString *)title atY:(CGFloat)y;
@@ -89,51 +90,6 @@ static const CGFloat kGroupSpacing = 12.0;
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_panel release];
   [_contentView release];
-  [_titleField release];
-  [_startField release];
-  [_durationField release];
-  [_volumeSlider release];
-  [_volumeField release];
-  [_speedSlider release];
-  [_speedField release];
-  [_opacitySlider release];
-  [_opacityField release];
-  [_fadeInSlider release];
-  [_fadeInField release];
-  [_fadeOutSlider release];
-  [_fadeOutField release];
-  [_opacityFadeInSlider release];
-  [_opacityFadeInField release];
-  [_opacityFadeOutSlider release];
-  [_opacityFadeOutField release];
-  [_audioGainSlider release];
-  [_audioGainField release];
-  [_brightnessSlider release];
-  [_contrastSlider release];
-  [_saturationSlider release];
-  [_blurSlider release];
-  [_cropLeftSlider release];
-  [_cropRightSlider release];
-  [_cropTopSlider release];
-  [_cropBottomSlider release];
-  [_titleTextField release];
-  [_titleFontField release];
-  [_titleSizeField release];
-  [_titleColorField release];
-  [_titleBgColorField release];
-  [_transitionInPopup release];
-  [_transitionOutPopup release];
-  [_transitionInDurationField release];
-  [_transitionOutDurationField release];
-  [_imageDurationSlider release];
-  [_imageDurationField release];
-  [_replaceMediaButton release];
-  [_speedStatusField release];
-  [_addSpeedKeyframeButton release];
-  [_speedKeyframeListView release];
-  [_stabilizationCheckbox release];
-  [_notesTextView release];
-  [_colorLabelPopup release];
   [super dealloc];
 }
 
@@ -279,8 +235,82 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView setNeedsDisplay: YES];
 }
 
+/* The rows belong to the content view; these are only references to the
+ * current ones, which go away with the rows below. */
+- (void)forgetRowControls
+{
+  _titleField = nil;
+  _startField = nil;
+  _durationField = nil;
+  _replaceMediaButton = nil;
+  _volumeSlider = nil;
+  _volumeField = nil;
+  _volumeKeyframeButton = nil;
+  _volumeKeyframeTrack = nil;
+  _speedSlider = nil;
+  _speedField = nil;
+  _opacitySlider = nil;
+  _opacityField = nil;
+  _opacityKeyframeButton = nil;
+  _opacityKeyframeTrack = nil;
+  _fadeInSlider = nil;
+  _fadeInField = nil;
+  _fadeOutSlider = nil;
+  _fadeOutField = nil;
+  _opacityFadeInSlider = nil;
+  _opacityFadeInField = nil;
+  _opacityFadeOutSlider = nil;
+  _opacityFadeOutField = nil;
+  _audioGainSlider = nil;
+  _audioGainField = nil;
+  _brightnessSlider = nil;
+  _contrastSlider = nil;
+  _saturationSlider = nil;
+  _blurSlider = nil;
+  _cropLeftSlider = nil;
+  _cropRightSlider = nil;
+  _cropTopSlider = nil;
+  _cropBottomSlider = nil;
+  _titleTextField = nil;
+  _titleFontField = nil;
+  _titleSizeField = nil;
+  _titleColorField = nil;
+  _titleBgColorField = nil;
+  _transitionInPopup = nil;
+  _transitionOutPopup = nil;
+  _transitionInDurationField = nil;
+  _transitionOutDurationField = nil;
+  _duckingCheckbox = nil;
+  _duckingAmountSlider = nil;
+  _duckingAmountField = nil;
+  _duckingTransitionSlider = nil;
+  _duckingTransitionField = nil;
+  _stabilizationCheckbox = nil;
+  _addAudioEffectButton = nil;
+  _audioEffectTypePopup = nil;
+  _positionXSlider = nil;
+  _positionXField = nil;
+  _positionYSlider = nil;
+  _positionYField = nil;
+  _flipHorizontalButton = nil;
+  _flipVerticalButton = nil;
+  _rotationPopup = nil;
+  _imageDurationSlider = nil;
+  _imageDurationField = nil;
+  _authorField = nil;
+  _descriptionField = nil;
+  _creationDateField = nil;
+  _tagsField = nil;
+  _notesTextView = nil;
+  _colorLabelPopup = nil;
+  _speedStatusField = nil;
+  _addSpeedKeyframeButton = nil;
+  _speedKeyframeListView = nil;
+}
+
 - (void)rebuildContent
 {
+  [self forgetRowControls];
   for (NSView *sub in [_contentView subviews])
     [sub removeFromSuperview];
 
@@ -306,6 +336,8 @@ static const CGFloat kGroupSpacing = 12.0;
   _startField = [self makeLabeledField: @"" frame: startFrame];
 
   [_contentView addSubview: _startField];
+
+  [_startField release];
   NSString *startStr = [NSString stringWithFormat: @"%.2f", _currentClip.timelineStart];
   [_startField setStringValue: startStr];
 
@@ -314,6 +346,7 @@ static const CGFloat kGroupSpacing = 12.0;
   NSRect durFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
   _durationField = [self makeLabeledField: @"" frame: durFrame];
   [_contentView addSubview: _durationField];
+  [_durationField release];
   NSString *durStr = [NSString stringWithFormat: @"%.2f", [_currentClip timelineDuration]];
   [_durationField setStringValue: durStr];
 
@@ -328,6 +361,7 @@ static const CGFloat kGroupSpacing = 12.0;
       [_replaceMediaButton setTarget: self];
       [_replaceMediaButton setAction: @selector(replaceMedia:)];
       [_contentView addSubview: _replaceMediaButton];
+      [_replaceMediaButton release];
     }
 
   y -= kRowHeight + 4;
@@ -335,7 +369,9 @@ static const CGFloat kGroupSpacing = 12.0;
   _volumeSlider = [self makeSliderAtY: y getter: @selector(volume) setter: @selector(setVolume:)];
   _volumeField = [self makeValueFieldRightOf: _volumeSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _volumeSlider];
+  [_volumeSlider release];
   [_contentView addSubview: _volumeField];
+  [_volumeField release];
   [_volumeSlider setDoubleValue: _currentClip.volume];
   [self showValue: _currentClip.volume inField: _volumeField];
 
@@ -382,7 +418,9 @@ static const CGFloat kGroupSpacing = 12.0;
   _speedSlider.maxValue = 4.0;
   _speedField = [self makeValueFieldRightOf: _speedSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _speedSlider];
+  [_speedSlider release];
   [_contentView addSubview: _speedField];
+  [_speedField release];
   [_speedSlider setDoubleValue: _currentClip.speed];
   [self showValue: _currentClip.speed inField: _speedField];
 
@@ -466,7 +504,9 @@ static const CGFloat kGroupSpacing = 12.0;
   _opacitySlider.maxValue = 1.0;
   _opacityField = [self makeValueFieldRightOf: _opacitySlider atY: y width: kFieldWidth];
   [_contentView addSubview: _opacitySlider];
+  [_opacitySlider release];
   [_contentView addSubview: _opacityField];
+  [_opacityField release];
   [_opacitySlider setDoubleValue: _currentClip.opacity];
   [self showValue: _currentClip.opacity inField: _opacityField];
 
@@ -492,6 +532,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _opacityFadeInSlider];
   _opacityFadeInField = [self makeValueFieldRightOf: _opacityFadeInSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _opacityFadeInField];
+  [_opacityFadeInField release];
   [_opacityFadeInSlider setDoubleValue: _currentClip.opacityFadeInDuration];
   [_opacityFadeInField setStringValue: [NSString stringWithFormat: @"%.1f", _currentClip.opacityFadeInDuration]];
   [_opacityFadeInSlider release];
@@ -508,6 +549,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _opacityFadeOutSlider];
   _opacityFadeOutField = [self makeValueFieldRightOf: _opacityFadeOutSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _opacityFadeOutField];
+  [_opacityFadeOutField release];
   [_opacityFadeOutSlider setDoubleValue: _currentClip.opacityFadeOutDuration];
   [_opacityFadeOutField setStringValue: [NSString stringWithFormat: @"%.1f", _currentClip.opacityFadeOutDuration]];
   [_opacityFadeOutSlider release];
@@ -519,7 +561,9 @@ static const CGFloat kGroupSpacing = 12.0;
   _fadeInSlider.maxValue = 5.0;
   _fadeInField = [self makeValueFieldRightOf: _fadeInSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _fadeInSlider];
+  [_fadeInSlider release];
   [_contentView addSubview: _fadeInField];
+  [_fadeInField release];
   [_fadeInSlider setDoubleValue: _currentClip.fadeInSeconds];
   [self showValue: _currentClip.fadeInSeconds inField: _fadeInField];
 
@@ -530,7 +574,9 @@ static const CGFloat kGroupSpacing = 12.0;
   _fadeOutSlider.maxValue = 5.0;
   _fadeOutField = [self makeValueFieldRightOf: _fadeOutSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _fadeOutSlider];
+  [_fadeOutSlider release];
   [_contentView addSubview: _fadeOutField];
+  [_fadeOutField release];
   [_fadeOutSlider setDoubleValue: _currentClip.fadeOutSeconds];
   [self showValue: _currentClip.fadeOutSeconds inField: _fadeOutField];
 
@@ -615,9 +661,11 @@ static const CGFloat kGroupSpacing = 12.0;
       _positionXSlider.target = self;
       _positionXSlider.action = @selector(sliderChanged:);
       [_contentView addSubview: _positionXSlider];
+      [_positionXSlider release];
 
       _positionXField = [self makeValueFieldRightOf: _positionXSlider atY: y width: kFieldWidth];
       [_contentView addSubview: _positionXField];
+      [_positionXField release];
       double posX = _currentClip.positionXKeyframes.isEmpty ? 0.0 : [_currentClip.positionXKeyframes valueAtTime: 0];
       [_positionXSlider setDoubleValue: posX];
       [_positionXField setStringValue: [NSString stringWithFormat: @"%.1f", posX]];
@@ -634,9 +682,11 @@ static const CGFloat kGroupSpacing = 12.0;
       _positionYSlider.target = self;
       _positionYSlider.action = @selector(sliderChanged:);
       [_contentView addSubview: _positionYSlider];
+      [_positionYSlider release];
 
       _positionYField = [self makeValueFieldRightOf: _positionYSlider atY: y width: kFieldWidth];
       [_contentView addSubview: _positionYField];
+      [_positionYField release];
       double posY = _currentClip.positionYKeyframes.isEmpty ? 0.0 : [_currentClip.positionYKeyframes valueAtTime: 0];
       [_positionYSlider setDoubleValue: posY];
       [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", posY]];
@@ -707,6 +757,7 @@ static const CGFloat kGroupSpacing = 12.0;
       [_titleTextField setTarget: self];
       [_titleTextField setAction: @selector(titleTextChanged:)];
       [_contentView addSubview: _titleTextField];
+      [_titleTextField release];
     }
   else
     {
@@ -837,18 +888,14 @@ static const CGFloat kGroupSpacing = 12.0;
   y -= kRowHeight + 4;
   [self addRowLabel: @"In:" atY: y];
   VETransitionModel *into = [self transitionInto: VETransitionEdgeIn];
-  [_transitionInPopup release];
   _transitionInPopup = [self transitionPopupAtY: y showing: into];
-  [_transitionInDurationField release];
   _transitionInDurationField = [self transitionDurationFieldAtY: y
                                                         showing: into];
 
   y -= kRowHeight + 4;
   [self addRowLabel: @"Out:" atY: y];
   VETransitionModel *outOf = [self transitionInto: VETransitionEdgeOut];
-  [_transitionOutPopup release];
   _transitionOutPopup = [self transitionPopupAtY: y showing: outOf];
-  [_transitionOutDurationField release];
   _transitionOutDurationField = [self transitionDurationFieldAtY: y
                                                          showing: outOf];
 
@@ -863,6 +910,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_duckingCheckbox setTarget: self];
   [_duckingCheckbox setAction: @selector(duckingChanged:)];
   [_contentView addSubview: _duckingCheckbox];
+  [_duckingCheckbox release];
 
   VEDuckingEffect *de = _currentClip.duckingEffect;
   BOOL duckingEnabled = (de != nil && de.isEnabled);
@@ -880,8 +928,10 @@ static const CGFloat kGroupSpacing = 12.0;
   _duckingAmountSlider.target = self;
   _duckingAmountSlider.action = @selector(duckingChanged:);
   [_contentView addSubview: _duckingAmountSlider];
+  [_duckingAmountSlider release];
   _duckingAmountField = [self makeValueFieldRightOf: _duckingAmountSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _duckingAmountField];
+  [_duckingAmountField release];
   double reduction = duckingEnabled ? de.reduction : 0.5;
   [_duckingAmountSlider setDoubleValue: reduction];
   double dbReduction = 20.0 * log10(MAX(0.001, 1.0 - reduction));
@@ -899,8 +949,10 @@ static const CGFloat kGroupSpacing = 12.0;
   _duckingTransitionSlider.target = self;
   _duckingTransitionSlider.action = @selector(duckingChanged:);
   [_contentView addSubview: _duckingTransitionSlider];
+  [_duckingTransitionSlider release];
   _duckingTransitionField = [self makeValueFieldRightOf: _duckingTransitionSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _duckingTransitionField];
+  [_duckingTransitionField release];
   double transDur = duckingEnabled ? de.transitionDuration : 0.3;
   [_duckingTransitionSlider setDoubleValue: transDur];
   [_duckingTransitionField setStringValue: [NSString stringWithFormat: @"%.1f s", transDur]];
@@ -1262,6 +1314,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [popup setTarget: self];
   [popup setAction: @selector(transitionChanged:)];
   [_contentView addSubview: popup];
+  [popup release];
   return popup;
 }
 
@@ -1282,6 +1335,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [field setTarget: self];
   [field setAction: @selector(transitionDurationChanged:)];
   [_contentView addSubview: field];
+  [field release];
   return field;
 }
 
@@ -1543,6 +1597,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_imageDurationSlider setTarget: self];
   [_imageDurationSlider setAction: @selector(defaultImageDurationChanged:)];
   [_contentView addSubview: _imageDurationSlider];
+  [_imageDurationSlider release];
 
   NSRect fieldRect = NSMakeRect(NSMaxX(_imageDurationSlider.frame) + 4, y, kFieldWidth, kRowHeight);
   _imageDurationField = [[NSTextField alloc] initWithFrame: fieldRect];
@@ -1552,6 +1607,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs",
                                          _document.project.settings.defaultImageDuration]];
   [_contentView addSubview: _imageDurationField];
+  [_imageDurationField release];
 
   y -= kGroupSpacing;
   y = [self addGroupHeader: @"Notes" atY: y];

@@ -113,8 +113,7 @@ int main(void)
   [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
   [[NSFileManager defaultManager]
     removeItemAtPath: [path stringByAppendingString: @"-recovery"] error: NULL];
-  /* The document is deliberately leaked: releasing its window controller
-   * crashes in VEMediaBrowserView's dealloc. */
+  PASS_RUNS([document close], "the opened project closes");
   [saved release];
   [arp release];
   return 0;

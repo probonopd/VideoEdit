@@ -102,7 +102,6 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [_inspectorPanel release];
   [_searchPopover release];
   [_searchField release];
-  [_zoomSlider release];
   [_commandUndoManager release];
   [super dealloc];
 }
@@ -181,9 +180,9 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
        * through the responder chain only once we own the window. */
       [self setWindow: _mainWindow];
       [self synchronizeWindowTitleWithDocumentName];
-      /* -setWindow: makes a document's window release itself on close,
-       * which would close the document and deallocate this controller;
-       * that teardown path is not safe yet (VEMediaBrowserView dealloc). */
+      /* -setWindow: makes a document's window release itself on close;
+       * this controller already owns _mainWindow and releases it in
+       * -dealloc, so closing must not release it a second time. */
       [_mainWindow setReleasedWhenClosed: NO];
       /* NSWindow answers Edit > Undo itself with the undo manager its
        * delegate returns; ours routes that to the command stack. */
@@ -667,8 +666,10 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
       [_searchField setAction: @selector(performFind:)];
       [content addSubview: _searchField];
 
-      _searchPopover.contentViewController = [[NSViewController alloc] init];
-      [_searchPopover.contentViewController setView: content];
+      NSViewController *controller = [[NSViewController alloc] init];
+      [controller setView: content];
+      _searchPopover.contentViewController = controller;
+      [controller release];
       [content release];
     }
 
@@ -863,7 +864,10 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       slider.target = self;
       slider.action = @selector(zoomSliderChanged:);
       slider.continuous = YES;
-      _zoomSlider = slider;
+      /* Not retained: the toolbar owns the slider, and palette copies are
+       * never shown, so only the inserted one is kept track of. */
+      if (willInsert)
+        _zoomSlider = slider;
       item.view = slider;
       [slider release];
     }

@@ -33,8 +33,8 @@ int main(void)
   PASS(![window isReleasedWhenClosed],
        "closing the main window does not release it");
 
-  /* Controller and document are deliberately leaked: releasing the
-   * controller crashes in VEMediaBrowserView's dealloc. */
+  PASS_RUNS(([document close], [document release], [controller release]),
+            "closing the document releases it and its window controller");
   [arp release];
   return 0;
 }

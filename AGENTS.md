@@ -51,8 +51,8 @@ DISPLAY=:77 timeout -s KILL 120 ./obj/t_Controllers_ProjectDocumentType
 - Tests that go through `NSDocumentController` also list
   `../../VideoEdit.app/Resources/Info-gnustep.plist` there, so the tool's
   main bundle has the application's document types (build the app first).
-- Documents with window controllers are leaked on purpose in tests:
-  releasing them crashes in `VEMediaBrowserView`'s dealloc (known, unfixed).
+- Close documents at the end of a test (`[document close]`); run new
+  controller tests once with `NSZombieEnabled=YES` to catch over-releases.
 - Documents that are edited in a test get their own `VERecoveryStore` in a
   temporary directory, or they leave recovery records in the user's
   Application Support directory.
@@ -101,6 +101,15 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   is running).
 - Menu actions go to `-[AppDelegate currentVideoDocument]`, the project in
   front; several projects can be open.
+- `VEDocumentController` must be created before anything asks for the shared
+  document controller (see `main.m`); it replaces the untouched Untitled
+  project when a file is opened.
+- The inspector's row controls belong to its content view; its ivars are
+  only references to the current rows and are cleared in `rebuildContent`.
+- Without a window manager (test display) nothing becomes key by itself:
+  click into a window before keyboard shortcuts, and use real keys
+  (`xdotool key alt+w`) rather than `drive_ui menu_invoke` for window
+  actions such as File > Close.
 - No GCD. No fallbacks: fail hard (raise) instead of guessing.
 
 ## Timeline and engine facts

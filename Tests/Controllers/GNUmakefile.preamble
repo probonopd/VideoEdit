@@ -15,6 +15,8 @@ t_Controllers_DocumentRecovery_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentRecovery_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_TitlePreview_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_TitlePreview_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_DocumentLifecycle_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_DocumentLifecycle_TOOL_LIBS += $(APP_LIBS)
 
 # MainWindowController loads toolbar icons from the main bundle, which for
 # an uninstalled tool is Resources/<tool> next to obj/.
@@ -32,3 +34,6 @@ t_Controllers_DocumentRecovery_RESOURCE_FILES = ../../Resources/Icons \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
 t_Controllers_TitlePreview_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_TitlePreview_RESOURCE_FILES = ../../Resources/TitleTemplates
+t_Controllers_DocumentLifecycle_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_DocumentLifecycle_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/Info-gnustep.plist

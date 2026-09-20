@@ -132,8 +132,8 @@ int main(void)
   [saved release];
 
   [[NSFileManager defaultManager] removeItemAtPath: base error: NULL];
-  /* Documents are deliberately leaked: releasing their window controllers
-   * crashes in VEMediaBrowserView's dealloc. */
+  PASS_RUNS(([document close], [restored close], [restored release]),
+            "both projects close");
   [initial release];
   [arp release];
   return 0;

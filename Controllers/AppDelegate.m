@@ -54,6 +54,10 @@
                       action: @selector(importMedia:)
                keyEquivalent: @"i"];
   [fileMenu addItem: [NSMenuItem separatorItem]];
+  /* Closing the window closes its project, asking to save it first. */
+  [fileMenu addItemWithTitle: @"Close"
+                      action: @selector(performClose:)
+               keyEquivalent: @"w"];
   [fileMenu addItemWithTitle: @"Save"
                       action: @selector(saveDocument:)
                keyEquivalent: @"s"];
@@ -312,6 +316,8 @@
 
   NSMenu *windowMenu = [[NSMenu alloc] initWithTitle: @"Window"];
   [windowItem setSubmenu: windowMenu];
+  /* AppKit appends every open window to this menu. */
+  [NSApp setWindowsMenu: windowMenu];
   [windowMenu release];
 
   [windowMenu addItemWithTitle: @"Minimize"

@@ -105,7 +105,9 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
   _timelineController = [[TimelineController alloc] init];
   _timelineController.document = self;
 
-  _viewerController = _mainWindowController.viewerController;
+  /* Released in -dealloc like the other controllers, so it is owned here
+   * too, not only by the window controller that created it. */
+  _viewerController = [_mainWindowController.viewerController retain];
   [_viewerController setEngine: (id<VEMediaEngine>)_engine];
   [_viewerController setDelegate: _timelineController];
 

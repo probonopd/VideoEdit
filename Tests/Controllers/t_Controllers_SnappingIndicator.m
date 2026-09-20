@@ -92,9 +92,8 @@ int main(void)
     PASS(paletteItem.image == offIcon, "new Snap item shows the off icon");
   }
 
-  /* The controller is deliberately leaked: releasing it crashes in
-   * VEMediaBrowserView's dealloc, which is unrelated to snapping. */
   [menuItem release];
+  PASS_RUNS([controller release], "the window controller is released");
   [arp release];
   return 0;
 }

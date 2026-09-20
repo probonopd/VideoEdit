@@ -4,7 +4,8 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
-	t_Controllers_DocumentRecovery t_Controllers_TitlePreview
+	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
+	t_Controllers_DocumentLifecycle
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -15,6 +16,7 @@ t_Controllers_ProjectDocumentType_OBJC_FILES = \
 	t_Controllers_ProjectDocumentType.m
 t_Controllers_DocumentRecovery_OBJC_FILES = t_Controllers_DocumentRecovery.m
 t_Controllers_TitlePreview_OBJC_FILES = t_Controllers_TitlePreview.m
+t_Controllers_DocumentLifecycle_OBJC_FILES = t_Controllers_DocumentLifecycle.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make
