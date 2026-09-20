@@ -81,7 +81,8 @@ int main(void)
     VETrack *hit = nil;
     NSPoint p = NSMakePoint(120.0, rowY + 2.0);
     double time = [layout timeAtPoint: p outTrack: &hit];
-    PASS(hit == music2 && time == 120.0 / layout.pixelsPerSecond,
+    PASS(hit == music2
+         && time == (120.0 - layout.headerWidth) / layout.pixelsPerSecond,
          "timeAtPoint reports the time and the track under the point");
   }
 
@@ -125,8 +126,9 @@ int main(void)
     PASS(NSMinY(r) == [layout yForTrack: overlay2]
          && NSHeight(r) == [layout rowHeightForTrack: overlay2],
          "a clip is drawn in its own track's row");
-    PASS(NSMinX(r) == [layout xForTime: 1.0] && NSWidth(r) == [layout xForTime: 2.0],
-         "at its time position");
+    PASS(NSMinX(r) == [layout xForTime: 1.0]
+         && NSWidth(r) == [layout widthForDuration: 2.0],
+         "at its time position, right of the track headers");
   }
 
   /* --- tracks outside the timeline are a programming error --- */

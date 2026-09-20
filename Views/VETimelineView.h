@@ -105,6 +105,16 @@
  * Remove Track acts on. Cleared when the track leaves the timeline. */
 @property (nonatomic, retain) VETrack *currentTrack;
 
+/* Track headers: the column at the left edge that carries each track's
+ * name and its mute and solo buttons. Laid out against the visible area,
+ * so they stay put while the film scrolls. */
+@property (nonatomic, readonly) CGFloat headerWidth;
+- (NSRect)headerRectForTrack:(VETrack *)track;
+- (NSRect)muteButtonRectForTrack:(VETrack *)track;
+- (NSRect)soloButtonRectForTrack:(VETrack *)track;
+- (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
+- (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
+
 /* Total duration currently displayed (drives content sizing). */
 @property (nonatomic, readonly) double displayedDuration;
 

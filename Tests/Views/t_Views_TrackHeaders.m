@@ -1,0 +1,132 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* Every track has a header at the left of the timeline carrying its name
+ * and its mute and solo buttons (SPEC 9/19). The header keeps its place
+ * while the timeline is scrolled sideways, and the clips begin to its
+ * right instead of underneath it. Needs DISPLAY: the view sits in a real
+ * window. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "VETimelineView.h"
+#import "VETimelineLayout.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VETrack.h"
+#import "VEClip.h"
+
+static NSEvent *mouseEvent(VETimelineView *view, NSPoint p, NSEventType type)
+{
+  return [NSEvent mouseEventWithType: type
+                            location: [view convertPoint: p toView: nil]
+                       modifierFlags: 0
+                           timestamp: 0
+                        windowNumber: [[view window] windowNumber]
+                             context: nil
+                         eventNumber: 0
+                          clickCount: 1
+                            pressure: 1.0];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  VEProject *project = [[VEProject new] autorelease];
+  VEClip *clip = [VEClip clipWithAssetID: @"asset"];
+  clip.sourceOut = 20.0;
+  [project.timeline appendClipsToMain: @[ clip ]];
+  [clip release];
+
+  NSWindow *window =
+    [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 600, 300)
+                                styleMask: NSBorderlessWindowMask
+                                  backing: NSBackingStoreBuffered
+                                    defer: YES];
+  NSScrollView *scrollView =
+    [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 600, 300)];
+  [scrollView setHasHorizontalScroller: YES];
+  VETimelineView *view =
+    [[VETimelineView alloc] initWithFrame: NSMakeRect(0, 0, 3000, 300)];
+  [scrollView setDocumentView: view];
+  [window setContentView: scrollView];
+  view.project = project;
+
+  VETimelineLayout *layout = view.layout;
+  VETrack *main = project.timeline.mainTrack;
+
+  PASS(layout.headerWidth > 0.0, "the timeline reserves a header column");
+  PASS([layout xForTime: 0.0] == layout.headerWidth,
+       "the film starts to the right of it");
+  PASS([layout widthForDuration: 2.0]
+         == [layout xForTime: 2.0] - [layout xForTime: 0.0],
+       "a duration is a width, without the header in it");
+  PASS(fabs([layout timeForX: [layout xForTime: 7.5]] - 7.5) < 1e-9,
+       "times and positions convert back and forth");
+
+  NSRect clipRect = [layout clipRectForClip: main.clips.firstObject
+                                    inTrack: main];
+  PASS(NSMinX(clipRect) >= layout.headerWidth,
+       "and no clip is drawn underneath the header");
+
+  /* The header stays where it is when the timeline scrolls sideways. */
+  NSRect atOrigin = [view headerRectForTrack: main];
+  PASS(NSMinX(atOrigin) == 0.0 && NSWidth(atOrigin) == layout.headerWidth,
+       "the header sits at the left edge");
+  [view scrollPoint: NSMakePoint(400.0, 0.0)];
+  NSRect scrolled = [view headerRectForTrack: main];
+  PASS(NSMinX(scrolled) == NSMinX([view visibleRect]),
+       "and follows the visible area when scrolling (%g vs %g)",
+       NSMinX(scrolled), NSMinX([view visibleRect]));
+  [view scrollPoint: NSZeroPoint];
+
+  /* Mute and solo are reachable in the header, and only there. */
+  VETrack *hit = nil;
+  NSPoint mutePoint = [view muteButtonRectForTrack: main].origin;
+  mutePoint.x += 4;
+  mutePoint.y += 4;
+  PASS([view isMuteButtonAtPoint: mutePoint outTrack: &hit] && hit == main,
+       "the mute button is in the header");
+
+  PASS(main.muted == NO, "a track starts unmuted");
+  [view mouseDown: mouseEvent(view, mutePoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, mutePoint, NSLeftMouseUp)];
+  PASS(main.muted == YES, "clicking it mutes the track");
+  [view mouseDown: mouseEvent(view, mutePoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, mutePoint, NSLeftMouseUp)];
+  PASS(main.muted == NO, "and clicking it again unmutes it");
+
+  NSPoint soloPoint = [view soloButtonRectForTrack: main].origin;
+  soloPoint.x += 4;
+  soloPoint.y += 4;
+  [view mouseDown: mouseEvent(view, soloPoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, soloPoint, NSLeftMouseUp)];
+  PASS(main.soloed == YES, "the solo button solos the track");
+  [view mouseDown: mouseEvent(view, soloPoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, soloPoint, NSLeftMouseUp)];
+
+  /* A click in the header selects the track it belongs to, and a click
+   * on the film still selects the clip under it. */
+  NSPoint namePoint = NSMakePoint(NSMidX([view headerRectForTrack: main]),
+                                  [layout yForTrack: main] + 4);
+  [view mouseDown: mouseEvent(view, namePoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, namePoint, NSLeftMouseUp)];
+  PASS(view.currentTrack == main, "clicking a header makes its track current");
+
+  NSPoint onClip = NSMakePoint(NSMidX(clipRect), NSMidY(clipRect));
+  [view mouseDown: mouseEvent(view, onClip, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, onClip, NSLeftMouseUp)];
+  PASS([view.selectedClipIDs count] == 1,
+       "and a click beside the header still selects the clip there");
+
+  [view release];
+  [scrollView release];
+  [window release];
+  [arp release];
+  return 0;
+}

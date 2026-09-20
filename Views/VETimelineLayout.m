@@ -14,6 +14,7 @@ static const CGFloat kMainRowHeight = 60.0;
 static const CGFloat kRowHeight = 46.0;
 static const CGFloat kTrackGap = 3.0;
 static const CGFloat kTrimHandleWidth = 6.0;
+static const CGFloat kHeaderWidth = 84.0;
 static const CGFloat kSnapScreenTolerance = 7.0;
 static const CGFloat kContentMarginSeconds = 30.0;
 static const CGFloat kMinPixelsPerSecond = 2.0;
@@ -39,6 +40,7 @@ static const NSInteger kTickStepCount =
     {
       _pixelsPerSecond = 60.0;
       _gridInterval = 0.0;
+      _headerWidth = kHeaderWidth;
       _minTrackHeight = kMinTrackHeight;
       _maxTrackHeight = kMaxTrackHeight;
     }
@@ -141,22 +143,29 @@ static const NSInteger kTickStepCount =
   return total;
 }
 
+/* The track headers occupy the left edge of the timeline, so the film
+ * begins where they end. */
 - (CGFloat)xForTime:(double)time
 {
-  return (CGFloat) (time * _pixelsPerSecond);
+  return (CGFloat) (_headerWidth + time * _pixelsPerSecond);
 }
 
 - (double)timeForX:(CGFloat)x
 {
   if (_pixelsPerSecond <= 0.0)
     return 0.0;
-  return x / _pixelsPerSecond;
+  return (x - _headerWidth) / _pixelsPerSecond;
+}
+
+- (CGFloat)widthForDuration:(double)duration
+{
+  return (CGFloat) (duration * _pixelsPerSecond);
 }
 
 - (NSRect)clipRectForClip:(VEClip *)clip inTrack:(VETrack *)track
 {
   CGFloat x = [self xForTime:clip.timelineStart];
-  CGFloat w = [self xForTime:clip.timelineDuration];
+  CGFloat w = [self widthForDuration:clip.timelineDuration];
   return NSMakeRect(x, [self yForTrack:track],
                     MAX(w, 2.0), track.effectiveHeight);
 }

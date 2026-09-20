@@ -27,6 +27,10 @@
 /* Retained: the layout must not outlive the timeline. */
 @property (nonatomic, retain) VETimeline *timeline;
 
+/* Width of the track header column at the left edge; the film starts
+ * behind it, so time zero is at x = headerWidth. */
+@property (nonatomic, assign) CGFloat headerWidth;
+
 @property (nonatomic, readonly) CGFloat rulerHeight;
 @property (nonatomic, readonly) CGFloat mainRowHeight;
 @property (nonatomic, readonly) CGFloat rowHeight;
@@ -55,6 +59,10 @@
 
 - (CGFloat)xForTime:(double)time;
 - (double)timeForX:(CGFloat)x;
+
+/* Pixels a duration covers; unlike xForTime: this is free of the header
+ * offset, so it is what widths are measured with. */
+- (CGFloat)widthForDuration:(double)duration;
 
 - (NSRect)clipRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
 

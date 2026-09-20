@@ -34,7 +34,6 @@ static const double kDragThresholdPixels = 3.0;
 static const double kMinPixelsPerSecond = 2.0;
 static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
-static const CGFloat kTrackHeaderWidth = 60.0;
 static const CGFloat kMuteSoloButtonSize = 18.0;
 static const CGFloat kTrackGap = 3.0;
 
@@ -707,7 +706,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (VETrack *)trackForDividerAtPoint:(NSPoint)p
 {
-  if (p.x > kTrackHeaderWidth)
+  CGFloat left = NSMinX([self visibleRect]);
+  if (p.x < left || p.x > left + _layout.headerWidth)
     return nil;
   return [_layout trackForDividerAtY:p.y];
 }
@@ -739,33 +739,62 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                              excluded]], 0.0);
 }
 
-#pragma mark - Mute/Solo buttons
+#pragma mark - Track headers
+
+/* The headers keep their place at the left edge while the film scrolls
+ * past them, so they are laid out against the visible area and drawn
+ * last, on top of everything else. */
+- (CGFloat)headerWidth
+{
+  return _layout.headerWidth;
+}
+
+- (NSRect)headerRectForTrack:(VETrack *)track
+{
+  return NSMakeRect(NSMinX([self visibleRect]), [_layout yForTrack: track],
+                    [self headerWidth], track.effectiveHeight);
+}
+
+- (NSRect)muteButtonRectForTrack:(VETrack *)track
+{
+  NSRect header = [self headerRectForTrack: track];
+  return NSMakeRect(NSMinX(header) + 8,
+                    NSMaxY(header) - kMuteSoloButtonSize - 5,
+                    kMuteSoloButtonSize, kMuteSoloButtonSize);
+}
+
+- (NSRect)soloButtonRectForTrack:(VETrack *)track
+{
+  NSRect mute = [self muteButtonRectForTrack: track];
+  return NSOffsetRect(mute, kMuteSoloButtonSize + 5, 0);
+}
+
+- (BOOL)isPointInHeaderColumn:(NSPoint)p
+{
+  CGFloat left = NSMinX([self visibleRect]);
+  return p.x >= left && p.x < left + [self headerWidth]
+         && p.y >= 0 && p.y <= [_layout trackAreaHeight];
+}
 
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint:p isMute:YES outTrack:outTrack];
+  return [self muteSoloButtonAtPoint: p isMute: YES outTrack: outTrack];
 }
 
 - (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint:p isMute:NO outTrack:outTrack];
+  return [self muteSoloButtonAtPoint: p isMute: NO outTrack: outTrack];
 }
 
-- (BOOL)muteSoloButtonAtPoint:(NSPoint)p isMute:(BOOL)isMute outTrack:(VETrack **)outTrack
+- (BOOL)muteSoloButtonAtPoint:(NSPoint)p
+                       isMute:(BOOL)isMute
+                     outTrack:(VETrack **)outTrack
 {
   for (VETrack *track in [_layout tracksTopToBottom])
     {
-      CGFloat y = [_layout yForTrack: track];
-      CGFloat rowH = track.effectiveHeight;
-
-      CGFloat buttonY = y + (rowH - kMuteSoloButtonSize * 2 - 4) / 2;
-      CGFloat buttonX = (kTrackHeaderWidth - kMuteSoloButtonSize) / 2;
-
-      NSRect buttonRect = isMute
-        ? NSMakeRect(buttonX, buttonY, kMuteSoloButtonSize, kMuteSoloButtonSize)
-        : NSMakeRect(buttonX, buttonY + kMuteSoloButtonSize + 2, kMuteSoloButtonSize, kMuteSoloButtonSize);
-
-      if (NSPointInRect(p, buttonRect))
+      NSRect rect = isMute ? [self muteButtonRectForTrack: track]
+                           : [self soloButtonRectForTrack: track];
+      if (NSPointInRect(p, rect))
         {
           if (outTrack != NULL)
             *outTrack = track;
@@ -809,10 +838,31 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _dragMode = VEDragModeNone;
   [self invalidateCursorRectsForActiveCursor];
 
-  if (p.x <= kTrackHeaderWidth && p.y >= 0 && p.y <= [_layout trackAreaHeight])
+  if ([self isPointInHeaderColumn: p])
     {
+      VETrack *buttonTrack = nil;
+      if ([self isMuteButtonAtPoint: p outTrack: &buttonTrack])
+        {
+          [self toggleMuteForTrack: buttonTrack];
+          return;
+        }
+      if ([self isSoloButtonAtPoint: p outTrack: &buttonTrack])
+        {
+          [self toggleSoloForTrack: buttonTrack];
+          return;
+        }
       VETrack *dividerTrack = [self trackForDividerAtPoint: p];
-      if (dividerTrack != nil)
+      if (dividerTrack == nil)
+        {
+          /* Selecting the track the Timeline menu acts on. */
+          VETrack *headerTrack = [_layout trackAtY: p.y];
+          if (headerTrack != nil)
+            {
+              self.currentTrack = headerTrack;
+              [self setNeedsDisplay: YES];
+            }
+          return;
+        }
         {
           _dragMode = VEDragModeTrackResize;
           _resizeTrack = dividerTrack;
@@ -1071,7 +1121,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   for (VETrack *row in [_layout tracksTopToBottom])
     {
       CGFloat divY = [_layout dividerYForTrack: row];
-      NSRect dividerRect = NSMakeRect(0, divY - 2, kTrackHeaderWidth, kTrackGap + 4);
+      NSRect dividerRect = NSMakeRect(NSMinX([self visibleRect]), divY - 2,
+                                      _layout.headerWidth, kTrackGap + 4);
       [self addCursorRect: dividerRect cursor: [NSCursor resizeUpDownCursor]];
     }
 }
@@ -1932,13 +1983,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self drawClipsInRect: dirtyRect];
   [self drawTransitions];
   [self drawTrackDividers];
-  [self drawTrackNames];
   [self drawDragOverlays];
   if (_dropActive)
     [self drawDropIndicator];
   [self drawRulerArea];
   [self drawMarkers];
   [self drawPlayhead];
+  [self drawTrackHeaders];
   if (_dragMode == VEDragModeRubberBand)
     [self drawRubberBand];
 }
@@ -1969,51 +2020,109 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
       [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.15] setStroke];
       NSBezierPath *path = [NSBezierPath bezierPath];
-      [path moveToPoint: NSMakePoint(kTrackHeaderWidth, divY)];
+      [path moveToPoint: NSMakePoint(_layout.headerWidth, divY)];
       [path lineToPoint: NSMakePoint(self.bounds.size.width, divY)];
       [path setLineWidth: 1.0];
       [path stroke];
     }
 }
 
-/* Rows of one kind share a color, so the name is what tells V2 from V3;
- * it stays at the left edge of the visible area while scrolling. */
-- (void)drawTrackNames
+/* Rows of one kind share a colour, so the header is what tells V2 from
+ * V3. It also carries the track's mute and solo buttons and stays at the
+ * left edge of the visible area while the film scrolls past it. */
+- (void)drawTrackHeaders
 {
   VETimeline *timeline = [self timeline];
   if (timeline == nil)
     return;
 
-  NSFont *font = [NSFont boldSystemFontOfSize: 9];
-  NSDictionary *attributes = @{
+  NSFont *font = [NSFont boldSystemFontOfSize: 10];
+  NSDictionary *nameAttributes = @{
     NSFontAttributeName: font,
     NSForegroundColorAttributeName:
-      [NSColor colorWithCalibratedWhite: 0.2 alpha: 1.0]
+      [NSColor colorWithCalibratedWhite: 0.15 alpha: 1.0]
   };
   /* The current track is what Timeline > Remove Track acts on, so its
-   * name stands out. */
+   * header stands out. */
   NSDictionary *currentAttributes = @{
     NSFontAttributeName: font,
     NSForegroundColorAttributeName: [NSColor whiteColor]
   };
-  CGFloat x = NSMinX([self visibleRect]) + 4;
+
+  CGFloat left = NSMinX([self visibleRect]);
+
+  /* The strip beside the ruler belongs to the headers too, so that no
+   * tick label slides out from under them. */
+  NSRect corner = NSMakeRect(left, [_layout trackAreaHeight],
+                             _layout.headerWidth, [_layout rulerHeight]);
+  [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
+  NSRectFill(corner);
+
   for (VETrack *track in [_layout tracksTopToBottom])
     {
-      BOOL current = track == _currentTrack;
-      NSDictionary *attrs = current ? currentAttributes : attributes;
+      BOOL current = (track == _currentTrack);
+      NSRect header = [self headerRectForTrack: track];
+
+      [(current
+        ? [NSColor colorWithCalibratedRed: 0.24 green: 0.42 blue: 0.76
+                                    alpha: 1.0]
+        : [NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0]) setFill];
+      NSRectFill(header);
+
+      [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.2] setStroke];
+      NSBezierPath *edge = [NSBezierPath bezierPath];
+      [edge moveToPoint: NSMakePoint(NSMaxX(header), NSMinY(header))];
+      [edge lineToPoint: NSMakePoint(NSMaxX(header), NSMaxY(header))];
+      [edge moveToPoint: NSMakePoint(NSMinX(header), NSMaxY(header))];
+      [edge lineToPoint: NSMakePoint(NSMaxX(header), NSMaxY(header))];
+      [edge setLineWidth: 1.0];
+      [edge stroke];
+
       NSString *name = [timeline nameForTrack: track];
-      NSSize size = [name sizeWithAttributes: attrs];
-      CGFloat y = [_layout yForTrack: track] + track.effectiveHeight
-                  - size.height - 3;
-      NSRect badge = NSMakeRect(x - 2, y - 1, size.width + 4, size.height + 2);
-      NSColor *fill = current
-        ? [NSColor colorWithCalibratedRed: 0.2 green: 0.4 blue: 0.8 alpha: 1.0]
-        : [NSColor colorWithCalibratedWhite: 1.0 alpha: 0.75];
-      [fill setFill];
-      [[NSBezierPath bezierPathWithRoundedRect: badge xRadius: 2 yRadius: 2]
-        fill];
-      [name drawAtPoint: NSMakePoint(x, y) withAttributes: attrs];
+      [name drawAtPoint: NSMakePoint(NSMinX(header) + 8, NSMinY(header) + 5)
+         withAttributes: current ? currentAttributes : nameAttributes];
+
+      [self drawTrackButton: [self muteButtonRectForTrack: track]
+                      title: @"M"
+                         on: track.muted
+                    onColor: [NSColor colorWithCalibratedRed: 0.85
+                                                       green: 0.25
+                                                        blue: 0.2
+                                                       alpha: 1.0]];
+      [self drawTrackButton: [self soloButtonRectForTrack: track]
+                      title: @"S"
+                         on: track.soloed
+                    onColor: [NSColor colorWithCalibratedRed: 0.95
+                                                       green: 0.7
+                                                        blue: 0.15
+                                                       alpha: 1.0]];
     }
+}
+
+- (void)drawTrackButton:(NSRect)rect
+                  title:(NSString *)title
+                     on:(BOOL)on
+                onColor:(NSColor *)onColor
+{
+  [(on ? onColor : [NSColor colorWithCalibratedWhite: 0.97 alpha: 1.0])
+    setFill];
+  NSBezierPath *path =
+    [NSBezierPath bezierPathWithRoundedRect: rect xRadius: 3 yRadius: 3];
+  [path fill];
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.3] setStroke];
+  [path setLineWidth: 1.0];
+  [path stroke];
+
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [NSFont boldSystemFontOfSize: 9],
+    NSForegroundColorAttributeName:
+      on ? [NSColor whiteColor]
+         : [NSColor colorWithCalibratedWhite: 0.3 alpha: 1.0]
+  };
+  NSSize size = [title sizeWithAttributes: attributes];
+  [title drawAtPoint: NSMakePoint(NSMidX(rect) - size.width / 2.0,
+                                  NSMidY(rect) - size.height / 2.0)
+      withAttributes: attributes];
 }
 
 - (void)drawGridLines
