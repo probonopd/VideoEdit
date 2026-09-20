@@ -25,6 +25,18 @@
 @synthesize proxyURL = _proxyURL;
 @synthesize metadata = _metadata;
 
+- (void)dealloc
+{
+  [_uniqueID release];
+  [_name release];
+  [_fileURL release];
+  [_thumbnailPath release];
+  [_creationDate release];
+  [_proxyURL release];
+  [_metadata release];
+  [super dealloc];
+}
+
 - (instancetype)init
 {
   self = [super init];

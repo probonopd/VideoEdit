@@ -267,3 +267,23 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                           toTime:(double)time;
 
 @end
+
+/* Where an overlay clip sits, how large it is and how far it is turned
+ * (SPEC 23). The engine reads these as the keyframe value at the start of
+ * the clip, so that is where they are kept. */
+typedef NS_ENUM(NSInteger, VEClipGeometryParameter)
+{
+  VEClipGeometryPositionX = 0,
+  VEClipGeometryPositionY = 1,
+  VEClipGeometryScale = 2,
+  VEClipGeometryRotation = 3
+};
+
+@interface VESetClipGeometryCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+                       parameter:(VEClipGeometryParameter)parameter
+                           value:(double)value;
+
+@end

@@ -43,6 +43,11 @@ static const double VEEps = 1e-9;
       titles.mediaType = VETrackMediaTypeVideo;
       titles.trackIndex = 3;
       _tracks = [@[ overlay, main, music, titles ] copy];
+      /* The array holds them now. */
+      [overlay release];
+      [main release];
+      [music release];
+      [titles release];
       _markers = [[NSMutableArray alloc] init];
     }
   return self;
@@ -51,6 +56,13 @@ static const double VEEps = 1e-9;
 - (NSArray<VETrack *> *)tracks
 {
   return _tracks;
+}
+
+- (void)dealloc
+{
+  [_tracks release];
+  [_markers release];
+  [super dealloc];
 }
 
 - (VETrack *)trackForKind:(VETrackKind)kind

@@ -8,6 +8,13 @@
 
 @implementation VEEffect
 
+- (void)dealloc
+{
+  [_effectID release];
+  [_params release];
+  [super dealloc];
+}
+
 + (instancetype)effectWithID:(NSString *)effectID
                       params:(NSDictionary<NSString *, NSNumber *> *)params
 {

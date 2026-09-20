@@ -11,14 +11,19 @@ typedef NS_ENUM(NSInteger, VEAudioEffectType) {
   VEAudioEffectTypeEQ,
   VEAudioEffectTypeCompressor,
   VEAudioEffectTypeReverb,
-  VEAudioEffectTypeNoiseReduction
+  VEAudioEffectTypeNoiseReduction,
+  /* Brings a clip to a target loudness, so background music and speech
+   * sit at a comparable level without manual gain matching. */
+  VEAudioEffectTypeNormalize
 };
 
 /* One audio effect instance attached to a clip (SPEC 19). */
 @interface VEAudioEffect : NSObject <NSCopying>
 
 @property (nonatomic, assign) VEAudioEffectType effectType;
-@property (nonatomic, copy) NSMutableDictionary<NSString *, NSNumber *> *params;
+/* Retained rather than copied: the parameters are changed in place while
+ * a slider moves, and a copy of a mutable dictionary is immutable. */
+@property (nonatomic, retain) NSMutableDictionary<NSString *, NSNumber *> *params;
 
 + (instancetype)audioEffectWithType:(VEAudioEffectType)type
                              params:(NSDictionary<NSString *, NSNumber *> *)params;

@@ -49,6 +49,13 @@
   return NSNotFound;
 }
 
+- (void)dealloc
+{
+  [_times release];
+  [_values release];
+  [super dealloc];
+}
+
 - (void)setValue:(double)value atTime:(double)time
 {
   NSUInteger i = [self indexOfKeyAtTime: time];

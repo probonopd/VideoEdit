@@ -40,6 +40,9 @@ DISPLAY=:77 timeout -s KILL 120 ./obj/t_Controllers_ProjectDocumentType
 ```
 
 - Write the test first (red), then the code (green).
+- `make` writing `*.m.d` files next to the sources under `Tests/<layer>/`:
+  a parallel build can truncate one, and every later build then dies with
+  "missing separator". `find Tests -name '*.m.d' -delete` and build again.
 - Wire every new test in both `GNUmakefile` (`TEST_TOOL_NAME`, `_OBJC_FILES`)
   and `GNUmakefile.preamble` (app sources and libs).
 - Always run with `timeout -s KILL`: an uncaught exception opens GNUstep's

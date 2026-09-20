@@ -4,7 +4,8 @@ include $(GNUSTEP_MAKEFILES)/common.make
 TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
 	t_Commands_MoveTrimSplit t_Commands_Properties \
 	t_Commands_TransitionsAndPasteboard t_Commands_UndoManager \
-	t_Commands_MultiTrack t_Commands_BoundaryTransitions t_Commands_Markers
+	t_Commands_MultiTrack t_Commands_BoundaryTransitions t_Commands_Markers \
+	t_Commands_Geometry
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands
@@ -17,6 +18,7 @@ t_Commands_TransitionsAndPasteboard_OBJC_FILES = \
 	t_Commands_TransitionsAndPasteboard.m
 t_Commands_UndoManager_OBJC_FILES = t_Commands_UndoManager.m
 t_Commands_Markers_OBJC_FILES = t_Commands_Markers.m
+t_Commands_Geometry_OBJC_FILES = t_Commands_Geometry.m
 t_Commands_BoundaryTransitions_OBJC_FILES = t_Commands_BoundaryTransitions.m
 t_Commands_MultiTrack_OBJC_FILES = t_Commands_MultiTrack.m
 

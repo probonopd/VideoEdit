@@ -82,6 +82,28 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return self;
 }
 
+- (void)dealloc
+{
+  [_uniqueID release];
+  [_assetID release];
+  [_titlePayload release];
+  [_colorLabelHex release];
+  [_effects release];
+  [_audioEffects release];
+  [_volumeKeyframes release];
+  [_opacityKeyframes release];
+  [_positionXKeyframes release];
+  [_positionYKeyframes release];
+  [_scaleKeyframes release];
+  [_rotationKeyframes release];
+  [_speedKeyframes release];
+  [_keyframeAnimations release];
+  [_transitionIn release];
+  [_transitionOut release];
+  [_duckingEffect release];
+  [super dealloc];
+}
+
 + (instancetype)clipWithAssetID:(NSString *)assetID
 {
   VEClip *c = [[self alloc] init];
@@ -390,6 +412,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   /* deep copy so commands can keep before/after snapshots without aliasing
    * effects, keyframes or transitions between undo states */
   VEClip *copy = [[VEClip allocWithZone: zone] init];
+  [copy->_uniqueID release];
   copy->_uniqueID = [_uniqueID copy];
   copy->_assetID = [_assetID copy];
   copy->_titlePayload = [_titlePayload copy];
@@ -411,10 +434,20 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_opacityFadeOutDuration = _opacityFadeOutDuration;
   copy->_colorLabelHex = [_colorLabelHex copy];
 
+  /* Copies of the effects, not the same objects, so that undo snapshots
+   * and duplicated clips never share state. */
   for (VEEffect *e in _effects)
-    [copy->_effects addObject: [e copyWithZone: zone]];
+    {
+      VEEffect *effectCopy = [e copyWithZone: zone];
+      [copy->_effects addObject: effectCopy];
+      [effectCopy release];
+    }
   for (VEAudioEffect *ae in _audioEffects)
-    [copy->_audioEffects addObject: [ae copyWithZone: zone]];
+    {
+      VEAudioEffect *audioCopy = [ae copyWithZone: zone];
+      [copy->_audioEffects addObject: audioCopy];
+      [audioCopy release];
+    }
   if (_transitionIn != nil)
     copy->_transitionIn = [_transitionIn copyWithZone: zone];
   if (_transitionOut != nil)
@@ -422,6 +455,15 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_duckingEffect != nil)
     copy->_duckingEffect = [_duckingEffect copyWithZone: zone];
 
+  /* -init already made empty ones; they go before the copies take their
+   * place. */
+  [copy->_volumeKeyframes release];
+  [copy->_opacityKeyframes release];
+  [copy->_positionXKeyframes release];
+  [copy->_positionYKeyframes release];
+  [copy->_scaleKeyframes release];
+  [copy->_rotationKeyframes release];
+  [copy->_speedKeyframes release];
   copy->_volumeKeyframes = [_volumeKeyframes copyWithZone: zone];
   copy->_opacityKeyframes = [_opacityKeyframes copyWithZone: zone];
   copy->_positionXKeyframes = [_positionXKeyframes copyWithZone: zone];

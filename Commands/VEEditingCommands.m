@@ -1896,3 +1896,85 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 }
 
 @end
+
+@implementation VESetClipGeometryCommand
+{
+  VETimeline *_timeline;
+  NSString *_clipID;
+  VEClipGeometryParameter _parameter;
+  double _value;
+  double _previousValue;
+  BOOL _hadValue;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                          clipID:(NSString *)clipID
+                       parameter:(VEClipGeometryParameter)parameter
+                           value:(double)value
+{
+  static NSString * const names[] = { @"Move Clip", @"Move Clip",
+                                      @"Scale Clip", @"Rotate Clip" };
+  self = [super initWithName:names[parameter]];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _clipID = [clipID copy];
+      _parameter = parameter;
+      _value = value;
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_clipID release];
+  [super dealloc];
+}
+
+- (VEKeyframes *)keyframesOfClip:(VEClip *)clip
+{
+  switch (_parameter)
+    {
+      case VEClipGeometryPositionX: return clip.positionXKeyframes;
+      case VEClipGeometryPositionY: return clip.positionYKeyframes;
+      case VEClipGeometryScale:     return clip.scaleKeyframes;
+      case VEClipGeometryRotation:  return clip.rotationKeyframes;
+    }
+  return nil;
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil && [_timeline clipWithID:_clipID] != nil;
+}
+
+- (BOOL)execute
+{
+  VEClip *clip = [_timeline clipWithID:_clipID];
+  if (clip == nil)
+    return NO;
+  VEKeyframes *keyframes = [self keyframesOfClip:clip];
+  /* Only the value at the start belongs to this command; keyframes the
+   * user set later stay as they are. */
+  _hadValue = [[keyframes keyTimes] containsObject:@0.0];
+  _previousValue = _hadValue ? [keyframes valueAtTime:0.0] : 0.0;
+  [keyframes setValue:_value atTime:0.0];
+  return YES;
+}
+
+- (void)undo
+{
+  VEClip *clip = [_timeline clipWithID:_clipID];
+  VEKeyframes *keyframes = [self keyframesOfClip:clip];
+  if (_hadValue)
+    [keyframes setValue:_previousValue atTime:0.0];
+  else
+    [keyframes removeValueAtTime:0.0];
+}
+
+- (void)redo
+{
+  [self execute];
+}
+
+@end

@@ -80,6 +80,11 @@
   NSTextField *_positionXField;
   NSSlider *_positionYSlider;
   NSTextField *_positionYField;
+  NSSlider *_scaleSlider;
+  NSTextField *_scaleField;
+  NSSlider *_rotationSlider;
+  NSTextField *_rotationField;
+  NSPopUpButton *_proxyModePopup;
 
   NSButton *_flipHorizontalButton;
   NSButton *_flipVerticalButton;
@@ -121,6 +126,8 @@
 - (void)setInPointForSelectedClips;
 - (void)setOutPointForSelectedClips;
 - (void)matchDurationForSelectedClips;
+- (void)sliderChanged:(id)sender;
+- (void)proxyModeChanged:(id)sender;
 - (void)flipHorizontalChanged:(id)sender;
 - (void)flipVerticalChanged:(id)sender;
 - (void)rotationChanged:(id)sender;

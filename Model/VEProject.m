@@ -26,6 +26,15 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   return self;
 }
 
+- (void)dealloc
+{
+  [_settings release];
+  [_metadata release];
+  [_assets release];
+  [_timeline release];
+  [super dealloc];
+}
+
 - (void)addAsset:(VEMediaAsset *)asset
 {
   if (asset != nil)

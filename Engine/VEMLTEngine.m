@@ -1141,6 +1141,29 @@ static double VEClamp(double v, double lo, double hi)
           arr[index] = [NSValue valueWithPointer: filter];
         }
     }
+  else if (type == VEAudioEffectTypeNormalize)
+    {
+      /* Single pass, so it needs no analysis run before playback. */
+      filter = mlt_factory_filter(_profile, "dynamic_loudness", NULL);
+      if (filter)
+        {
+          mlt_properties fp = mlt_filter_properties(filter);
+          double target = [audioEffect valueForParameterNamed: @"target"];
+          mlt_properties_set(fp, "target_loudness",
+                             [VENum(target) UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _audioEffectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
   else if (type == VEAudioEffectTypeNoiseReduction)
     {
       filter = mlt_factory_filter(_profile, "noisered", NULL);
@@ -2657,6 +2680,12 @@ static const char *VETransitionColour(VETransitionModel *model)
       mlt_properties fp = mlt_filter_properties(filter);
       double strength = [audioEffect valueForParameterNamed: @"strength"];
       mlt_properties_set(fp, "d", [VENum(strength) UTF8String]);
+    }
+  else if (type == VEAudioEffectTypeNormalize)
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      double target = [audioEffect valueForParameterNamed: @"target"];
+      mlt_properties_set(fp, "target_loudness", [VENum(target) UTF8String]);
     }
 }
 

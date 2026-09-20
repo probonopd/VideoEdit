@@ -291,6 +291,11 @@ static const CGFloat kGroupSpacing = 12.0;
   _positionXSlider = nil;
   _positionXField = nil;
   _positionYSlider = nil;
+  _scaleSlider = nil;
+  _rotationSlider = nil;
+  _scaleField = nil;
+  _rotationField = nil;
+  _proxyModePopup = nil;
   _positionYField = nil;
   _flipHorizontalButton = nil;
   _flipVerticalButton = nil;
@@ -690,6 +695,36 @@ static const CGFloat kGroupSpacing = 12.0;
       double posY = _currentClip.positionYKeyframes.isEmpty ? 0.0 : [_currentClip.positionYKeyframes valueAtTime: 0];
       [_positionYSlider setDoubleValue: posY];
       [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", posY]];
+
+      y -= kRowHeight + 4;
+      [self addRowLabel: @"Scale" atY: y];
+      _scaleSlider = [self geometrySliderAtY: y
+                                    minValue: 0.1
+                                    maxValue: 4.0];
+      _scaleField = [self makeValueFieldRightOf: _scaleSlider atY: y
+                                          width: kFieldWidth];
+      [_contentView addSubview: _scaleField];
+      [_scaleField release];
+      double scaleValue = _currentClip.scaleKeyframes.isEmpty
+        ? 1.0 : [_currentClip.scaleKeyframes valueAtTime: 0];
+      [_scaleSlider setDoubleValue: scaleValue];
+      [_scaleField setStringValue:
+        [NSString stringWithFormat: @"%.2f", scaleValue]];
+
+      y -= kRowHeight + 4;
+      [self addRowLabel: @"Rotation" atY: y];
+      _rotationSlider = [self geometrySliderAtY: y
+                                       minValue: -180.0
+                                       maxValue: 180.0];
+      _rotationField = [self makeValueFieldRightOf: _rotationSlider atY: y
+                                             width: kFieldWidth];
+      [_contentView addSubview: _rotationField];
+      [_rotationField release];
+      double rotationValue = _currentClip.rotationKeyframes.isEmpty
+        ? 0.0 : [_currentClip.rotationKeyframes valueAtTime: 0];
+      [_rotationSlider setDoubleValue: rotationValue];
+      [_rotationField setStringValue:
+        [NSString stringWithFormat: @"%.0f deg", rotationValue]];
 
       y -= kRowHeight + 4;
       NSRect blendLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
@@ -1092,6 +1127,7 @@ static const CGFloat kGroupSpacing = 12.0;
   if ([notification object] == _notesTextView)
     {
       _document.project.metadata.notes = _notesTextView.string;
+      [_document setDirty: YES];
     }
 }
 
@@ -1112,12 +1148,58 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 }
 
+- (NSSlider *)geometrySliderAtY:(CGFloat)y
+                      minValue:(double)minValue
+                      maxValue:(double)maxValue
+{
+  NSSlider *slider = [[NSSlider alloc]
+    initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth,
+                              kRowHeight)];
+  slider.minValue = minValue;
+  slider.maxValue = maxValue;
+  slider.continuous = YES;
+  slider.target = self;
+  slider.action = @selector(sliderChanged:);
+  [_contentView addSubview: slider];
+  [slider release];
+  return slider;
+}
+
+/* Geometry goes through the command stack like every other edit, so a
+ * misplaced overlay can be undone. */
+- (void)setGeometry:(VEClipGeometryParameter)parameter to:(double)value
+{
+  VESetClipGeometryCommand *cmd =
+    [[VESetClipGeometryCommand alloc] initWithTimeline: _document.project.timeline
+                                                clipID: _currentClip.uniqueID
+                                             parameter: parameter
+                                                 value: value];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_document.viewerController renderAtPosition:
+    [_document.viewerController position]];
+}
+
 - (void)sliderChanged:(id)sender
 {
   if (_currentClip == nil)
     return;
   NSSlider *sl = sender;
   double value = [sl doubleValue];
+
+  if (sl == _scaleSlider)
+    {
+      [_scaleField setStringValue: [NSString stringWithFormat: @"%.2f", value]];
+      [self setGeometry: VEClipGeometryScale to: value];
+      return;
+    }
+  if (sl == _rotationSlider)
+    {
+      [_rotationField setStringValue:
+        [NSString stringWithFormat: @"%.0f deg", value]];
+      [self setGeometry: VEClipGeometryRotation to: value];
+      return;
+    }
 
   if (sl == _volumeSlider)
     {
@@ -1215,15 +1297,13 @@ static const CGFloat kGroupSpacing = 12.0;
     }
   else if (sl == _positionXSlider)
     {
-      [_currentClip.positionXKeyframes setValue: value atTime: 0];
       [_positionXField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
-      [_document.viewerController renderAtPosition: [_document.viewerController position]];
+      [self setGeometry: VEClipGeometryPositionX to: value];
     }
   else if (sl == _positionYSlider)
     {
-      [_currentClip.positionYKeyframes setValue: value atTime: 0];
       [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
-      [_document.viewerController renderAtPosition: [_document.viewerController position]];
+      [self setGeometry: VEClipGeometryPositionY to: value];
     }
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
@@ -1609,6 +1689,18 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _imageDurationField];
   [_imageDurationField release];
 
+  y -= kRowHeight + 4;
+  [self addRowLabel: @"Proxies" atY: y];
+  _proxyModePopup = [[NSPopUpButton alloc]
+    initWithFrame: NSMakeRect(kMargin + kLabelWidth + 4, y, 140, 20)
+        pullsDown: NO];
+  [_proxyModePopup addItemsWithTitles: @[ @"Automatic", @"Never", @"Ask" ]];
+  [_proxyModePopup selectItemAtIndex: _document.project.settings.proxyMode];
+  [_proxyModePopup setTarget: self];
+  [_proxyModePopup setAction: @selector(proxyModeChanged:)];
+  [_contentView addSubview: _proxyModePopup];
+  [_proxyModePopup release];
+
   y -= kGroupSpacing;
   y = [self addGroupHeader: @"Notes" atY: y];
   y -= 60;
@@ -1748,6 +1840,18 @@ static const CGFloat kGroupSpacing = 12.0;
   double value = [sl doubleValue];
   _document.project.settings.defaultImageDuration = value;
   [_imageDurationField setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+  /* Project settings are not edits of the timeline, so nothing else marks
+   * them as work that still has to be saved. */
+  [_document setDirty: YES];
+}
+
+- (void)proxyModeChanged:(id)sender
+{
+  if (_document == nil || _document.project == nil)
+    return;
+  _document.project.settings.proxyMode =
+    (VEProxyMode)[sender indexOfSelectedItem];
+  [_document setDirty: YES];
 }
 
 - (void)clearThumbnailCache:(id)sender
@@ -1819,6 +1923,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [menu addItemWithTitle: @"Compressor" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
   [menu addItemWithTitle: @"Reverb" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
   [menu addItemWithTitle: @"Noise Reduction" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
+  [menu addItemWithTitle: @"Normalize" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
 
   for (NSMenuItem *item in menu.itemArray)
     {
@@ -1830,6 +1935,8 @@ static const CGFloat kGroupSpacing = 12.0;
         item.tag = VEAudioEffectTypeReverb;
       else if ([item.title isEqualToString: @"Noise Reduction"])
         item.tag = VEAudioEffectTypeNoiseReduction;
+      else if ([item.title isEqualToString: @"Normalize"])
+        item.tag = VEAudioEffectTypeNormalize;
       item.target = self;
     }
 
@@ -1877,6 +1984,10 @@ static const CGFloat kGroupSpacing = 12.0;
         break;
       case VEAudioEffectTypeNoiseReduction:
         [ae setNumber: 0.5 forParameterNamed: @"strength"];
+        break;
+      case VEAudioEffectTypeNormalize:
+        /* Broadcast loudness, the level most material is mastered to. */
+        [ae setNumber: -23.0 forParameterNamed: @"target"];
         break;
     }
 
@@ -2007,6 +2118,31 @@ static const CGFloat kGroupSpacing = 12.0;
       [valField setStringValue: [NSString stringWithFormat: @"%.0f%%", [effect valueForParameterNamed: @"strength"] * 100.0]];
       [_contentView addSubview: valField];
     }
+  else if (type == VEAudioEffectTypeNormalize)
+    {
+      *y -= kRowHeight + 4;
+      NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
+      NSTextField *label = [self makeLabeledField: @"Loudness:" frame: labelRect];
+      [_contentView addSubview: label];
+
+      NSSlider *sl = [[NSSlider alloc] initWithFrame:
+        NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
+      sl.minValue = -40.0;
+      sl.maxValue = -6.0;
+      sl.continuous = YES;
+      sl.tag = index;
+      [sl setDoubleValue: [effect valueForParameterNamed: @"target"]];
+      [sl setTarget: self];
+      [sl setAction: @selector(audioEffectSliderChanged:)];
+      [_contentView addSubview: sl];
+      [sl release];
+
+      NSTextField *valField = [self makeValueFieldRightOf: sl atY: *y
+                                                    width: kFieldWidth];
+      [valField setStringValue: [NSString stringWithFormat: @"%.0f LUFS",
+                                  [effect valueForParameterNamed: @"target"]]];
+      [_contentView addSubview: valField];
+    }
 }
 
 - (void)audioEffectSliderChanged:(id)sender
@@ -2034,6 +2170,9 @@ static const CGFloat kGroupSpacing = 12.0;
             break;
           case VEAudioEffectTypeNoiseReduction:
             [ae setNumber: value forParameterNamed: @"strength"];
+            break;
+          case VEAudioEffectTypeNormalize:
+            [ae setNumber: value forParameterNamed: @"target"];
             break;
           default:
             break;

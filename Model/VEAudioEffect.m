@@ -14,7 +14,7 @@
   VEAudioEffect *e = [[self alloc] init];
   e.effectType = type;
   if (params != nil)
-    e.params = [params mutableCopy];
+    e.params = [[params mutableCopy] autorelease];
   return e;
 }
 
@@ -46,6 +46,7 @@
       case VEAudioEffectTypeCompressor: return @"compressor";
       case VEAudioEffectTypeReverb: return @"reverb";
       case VEAudioEffectTypeNoiseReduction: return @"noisered";
+      case VEAudioEffectTypeNormalize: return @"normalize";
     }
   return @"";
 }
@@ -60,6 +61,8 @@
     return VEAudioEffectTypeReverb;
   if ([effectID isEqualToString: @"noisered"])
     return VEAudioEffectTypeNoiseReduction;
+  if ([effectID isEqualToString: @"normalize"])
+    return VEAudioEffectTypeNormalize;
   return VEAudioEffectTypeEQ;
 }
 
@@ -71,6 +74,7 @@
       case VEAudioEffectTypeCompressor: return @"Compressor";
       case VEAudioEffectTypeReverb: return @"Reverb";
       case VEAudioEffectTypeNoiseReduction: return @"Noise Reduction";
+      case VEAudioEffectTypeNormalize: return @"Normalize";
     }
   return @"";
 }
@@ -81,9 +85,15 @@
   if (self != nil)
     {
       _effectType = VEAudioEffectTypeEQ;
-      _params = [NSMutableDictionary dictionary];
+      self.params = [NSMutableDictionary dictionary];
     }
   return self;
+}
+
+- (void)dealloc
+{
+  [_params release];
+  [super dealloc];
 }
 
 - (double)valueForParameterNamed:(NSString *)name
@@ -94,7 +104,7 @@
 - (void)setNumber:(double)value forParameterNamed:(NSString *)name
 {
   if (_params == nil)
-    _params = [NSMutableDictionary dictionary];
+    self.params = [NSMutableDictionary dictionary];
   _params[name] = @(value);
 }
 
@@ -110,7 +120,7 @@
 {
   VEAudioEffect *copy = [[VEAudioEffect allocWithZone: zone] init];
   copy.effectType = _effectType;
-  copy.params = [_params mutableCopy];
+  copy.params = [[_params mutableCopy] autorelease];
   return copy;
 }
 
