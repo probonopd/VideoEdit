@@ -52,6 +52,18 @@
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
+/* Markers and playhead navigation (SPEC 9, SPEC 42). */
+- (void)addMarkerAtPlayhead:(id)sender;
+- (void)goToNextMarker:(id)sender;
+- (void)goToPreviousMarker:(id)sender;
+- (void)goToNextEdit:(id)sender;
+- (void)goToPreviousEdit:(id)sender;
+- (void)goToStart:(id)sender;
+- (void)goToEnd:(id)sender;
+- (void)timelineView:(id)view
+    requestRenameMarkerWithID:(NSString *)markerID
+                        label:(NSString *)label;
+
 - (void)trimSelectedClipsBy:(double)seconds;
 - (void)matchDurationsForSelectedClips;
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name;

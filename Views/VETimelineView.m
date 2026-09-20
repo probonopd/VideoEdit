@@ -9,6 +9,7 @@
 #import "VETimeline.h"
 #import "VETrack.h"
 #import "VEClip.h"
+#import "VETimelineMarker.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
@@ -25,7 +26,8 @@ typedef NS_ENUM(NSInteger, VEDragMode)
   VEDragModeTrim = 3,
   VEDragModeRubberBand = 4,
   VEDragModePlayhead = 5,
-  VEDragModeTrackResize = 6
+  VEDragModeTrackResize = 6,
+  VEDragModeMarker = 7
 };
 
 static const double kDragThresholdPixels = 3.0;
@@ -126,6 +128,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETrack *_dropTrack;
 
   NSString *_contextClipID;
+  NSString *_selectedMarkerID;
+  NSString *_dragMarkerID;
+  double _dragMarkerTime;
+  double _rulerMenuTime;
 
   VETrack *_resizeTrack;
   VETrack *_currentTrack;
@@ -169,6 +175,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_moveAnchorClipID release];
   [_trimClipID release];
   [_contextClipID release];
+  [_selectedMarkerID release];
+  [_dragMarkerID release];
   [_currentTrack release];
   [_thumbnailCache release];
   [super dealloc];
@@ -844,6 +852,27 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       BOOL inRulerArea = p.y < 0 || p.y >= [_layout trackAreaHeight];
       if (inRulerArea)
         {
+          NSString *markerID = [self markerIDAtPoint: p];
+          if (markerID != nil)
+            {
+              self.selectedMarkerID = markerID;
+              if (event.clickCount >= 2)
+                {
+                  if ([_delegate respondsToSelector:
+                        @selector(timelineView:requestRenameMarkerWithID:)])
+                    [_delegate timelineView: self
+                  requestRenameMarkerWithID: markerID];
+                  return;
+                }
+              [_dragMarkerID release];
+              _dragMarkerID = [markerID retain];
+              _dragMarkerTime = [[self timeline] markerWithID: markerID].time;
+              _dragMode = VEDragModeMarker;
+              [self setNeedsDisplay: YES];
+              return;
+            }
+          if (_selectedMarkerID != nil)
+            self.selectedMarkerID = nil;
           double t = [_layout timeForX: p.x];
           self.playheadTime = t;
           [self notifyPlayheadMovedByUser];
@@ -945,6 +974,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         }
         break;
 
+      case VEDragModeMarker:
+        /* The marker follows the pointer on screen; the model learns
+         * about it on mouse up, so one drag is one undo step. */
+        _dragMarkerTime = MAX(0.0, [_layout timeForX: p.x]);
+        [self setNeedsDisplay: YES];
+        break;
+
       case VEDragModeTrackResize:
         {
           CGFloat delta = _dragStartPoint.y - p.y;
@@ -977,6 +1013,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         break;
       case VEDragModeTrackResize:
         [self finishTrackResize];
+        break;
+      case VEDragModeMarker:
+        [self finishMarkerDrag];
         break;
       case VEDragModePlayhead:
       case VEDragModeMayMove:
@@ -1350,6 +1389,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case 'D':
             [self forwardSelector: @selector(timelineViewDidRequestDuplicateSelected:)];
             return;
+          case 'm':
+          case 'M':
+            if ([_delegate respondsToSelector:
+                  @selector(timelineView:requestAddMarkerAtTime:)])
+              [_delegate timelineView: self
+               requestAddMarkerAtTime: _playheadTime];
+            return;
           case 'n':
           case 'N':
           case 't':
@@ -1649,9 +1695,67 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Context menu
 
+/* The ruler carries the markers, so its menu is about them. */
+- (NSMenu *)rulerMenuAtPoint:(NSPoint)p
+{
+  _rulerMenuTime = MAX(0.0, [_layout timeForX: p.x]);
+  NSString *markerID = [self markerIDAtPoint: p];
+  self.selectedMarkerID = markerID;
+
+  NSMenu *menu = [[NSMenu alloc] init];
+  if (markerID != nil)
+    {
+      [menu addItemWithTitle: @"Rename Marker..."
+                      action: @selector(renameMarkerAction:)
+               keyEquivalent: @""];
+      [menu addItemWithTitle: @"Delete Marker"
+                      action: @selector(deleteMarkerAction:)
+               keyEquivalent: @""];
+    }
+  else
+    {
+      [menu addItemWithTitle: @"Add Marker Here"
+                      action: @selector(addMarkerHereAction:)
+               keyEquivalent: @""];
+    }
+  for (NSMenuItem *item in [menu itemArray])
+    [item setTarget: self];
+  return [menu autorelease];
+}
+
+- (void)addMarkerHereAction:(id)sender
+{
+  (void) sender;
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestAddMarkerAtTime:)])
+    [_delegate timelineView: self requestAddMarkerAtTime: _rulerMenuTime];
+}
+
+- (void)renameMarkerAction:(id)sender
+{
+  (void) sender;
+  if (_selectedMarkerID != nil
+      && [_delegate respondsToSelector:
+            @selector(timelineView:requestRenameMarkerWithID:)])
+    [_delegate timelineView: self
+     requestRenameMarkerWithID: _selectedMarkerID];
+}
+
+- (void)deleteMarkerAction:(id)sender
+{
+  (void) sender;
+  if (_selectedMarkerID != nil
+      && [_delegate respondsToSelector:
+            @selector(timelineView:requestRemoveMarkerWithID:)])
+    [_delegate timelineView: self
+     requestRemoveMarkerWithID: _selectedMarkerID];
+}
+
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
+  if (p.y < 0 || p.y >= [_layout trackAreaHeight])
+    return [self rulerMenuAtPoint: p];
   VETrack *rowTrack = nil;
   VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
   if (rowTrack != nil)
@@ -1833,6 +1937,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_dropActive)
     [self drawDropIndicator];
   [self drawRulerArea];
+  [self drawMarkers];
   [self drawPlayhead];
   if (_dragMode == VEDragModeRubberBand)
     [self drawRubberBand];
@@ -2343,6 +2448,108 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   CGFloat x = [_layout xForTime: _dropTime];
   [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.9] setStroke];
   NSRectFill(NSMakeRect(x, y, 1.5, h));
+}
+
+#pragma mark - Markers
+
+- (NSString *)selectedMarkerID
+{
+  return _selectedMarkerID;
+}
+
+- (void)setSelectedMarkerID:(NSString *)markerID
+{
+  if (_selectedMarkerID == markerID)
+    return;
+  [_selectedMarkerID release];
+  _selectedMarkerID = [markerID copy];
+  [self setNeedsDisplay: YES];
+}
+
+/* Half the width of a marker's diamond; also how far beside it still
+ * counts as hitting it. */
+static const CGFloat kMarkerHalfWidth = 6.0;
+
+- (NSRect)rectForMarker:(VETimelineMarker *)marker
+{
+  CGFloat x = [_layout xForTime:
+    ([_dragMarkerID isEqualToString: marker.uniqueID]
+      && _dragMode == VEDragModeMarker) ? _dragMarkerTime : marker.time];
+  CGFloat y = [_layout trackAreaHeight];
+  return NSMakeRect(x - kMarkerHalfWidth, y + 2,
+                    2 * kMarkerHalfWidth, [_layout rulerHeight] - 4);
+}
+
+- (NSString *)markerIDAtPoint:(NSPoint)point
+{
+  for (VETimelineMarker *marker in [[self timeline] markersInTimeOrder])
+    {
+      if (NSPointInRect(point, [self rectForMarker: marker]))
+        return marker.uniqueID;
+    }
+  return nil;
+}
+
+- (void)finishMarkerDrag
+{
+  NSString *markerID = [[_dragMarkerID retain] autorelease];
+  double time = _dragMarkerTime;
+  [_dragMarkerID release];
+  _dragMarkerID = nil;
+  _dragMode = VEDragModeNone;
+  [self setNeedsDisplay: YES];
+  if (markerID == nil)
+    return;
+  /* A click that did not drag the marker anywhere is no edit. */
+  VETimelineMarker *marker = [[self timeline] markerWithID: markerID];
+  if (marker != nil && fabs(marker.time - time) < 1e-9)
+    return;
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestMoveMarkerWithID:toTime:)])
+    [_delegate timelineView: self requestMoveMarkerWithID: markerID
+                     toTime: time];
+}
+
+/* A diamond on the ruler with its label beside it, in the marker's own
+ * colour; the selected one is outlined so it can be told apart. */
+- (void)drawMarkers
+{
+  NSDictionary *labelAttributes = @{
+    NSFontAttributeName: [NSFont systemFontOfSize: 9],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.2 alpha: 1.0]
+  };
+  for (VETimelineMarker *marker in [[self timeline] markersInTimeOrder])
+    {
+      NSRect rect = [self rectForMarker: marker];
+      CGFloat midX = NSMidX(rect);
+      CGFloat midY = NSMidY(rect);
+      NSBezierPath *diamond = [NSBezierPath bezierPath];
+      [diamond moveToPoint: NSMakePoint(midX, midY - kMarkerHalfWidth)];
+      [diamond lineToPoint: NSMakePoint(midX + kMarkerHalfWidth, midY)];
+      [diamond lineToPoint: NSMakePoint(midX, midY + kMarkerHalfWidth)];
+      [diamond lineToPoint: NSMakePoint(midX - kMarkerHalfWidth, midY)];
+      [diamond closePath];
+      [(marker.color ?: [NSColor colorWithCalibratedRed: 0.95
+                                                  green: 0.75
+                                                   blue: 0.15
+                                                  alpha: 1.0]) setFill];
+      [diamond fill];
+      if ([marker.uniqueID isEqualToString: _selectedMarkerID])
+        {
+          [[NSColor blackColor] setStroke];
+          [diamond setLineWidth: 1.5];
+          [diamond stroke];
+        }
+      if ([marker.label length] > 0)
+        {
+          NSSize size = [marker.label sizeWithAttributes: labelAttributes];
+          [marker.label drawAtPoint:
+                          NSMakePoint(midX + kMarkerHalfWidth + 2,
+                                      midY - size.height / 2.0)
+                     withAttributes: labelAttributes];
+        }
+    }
 }
 
 - (void)drawRulerArea

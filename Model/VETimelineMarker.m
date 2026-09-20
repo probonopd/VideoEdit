@@ -12,9 +12,10 @@
 {
   VETimelineMarker *marker = [[self alloc] init];
   marker.time = time;
-  marker.label = [label copy];
-  marker.color = color;
-  marker.uniqueID = [[NSUUID UUID] UUIDString];
+  if (label != nil)
+    marker.label = label;
+  if (color != nil)
+    marker.color = color;
   return marker;
 }
 
@@ -23,10 +24,15 @@
   self = [super init];
   if (self != nil)
     {
+      /* Through the properties, so that what the marker keeps is what it
+       * releases in -dealloc. */
       _time = 0.0;
-      _label = @"";
-      _color = [NSColor colorWithCalibratedRed: 0.9 green: 0.6 blue: 0.0 alpha: 1.0];
-      _uniqueID = [[NSUUID UUID] UUIDString];
+      self.label = @"";
+      self.color = [NSColor colorWithCalibratedRed: 0.9
+                                             green: 0.6
+                                              blue: 0.0
+                                             alpha: 1.0];
+      self.uniqueID = [[NSUUID UUID] UUIDString];
     }
   return self;
 }

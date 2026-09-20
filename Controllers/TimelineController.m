@@ -12,6 +12,8 @@
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEClip.h"
+#import "VETimelineMarker.h"
+#import "VETextPrompt.h"
 #import "VEMediaAsset.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
@@ -490,6 +492,188 @@
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
   [_document.viewerController showTimelineAtTime: [self playheadTime]];
+}
+
+#pragma mark - Markers
+
+- (void)addMarkerAtPlayhead:(id)sender
+{
+  (void)sender;
+  VEAddMarkerCommand *cmd =
+    [[VEAddMarkerCommand alloc] initWithTimeline: _document.project.timeline
+                                            time: [self playheadTime]
+                                           label: @""];
+  [_document.commandStack executeCommand: cmd];
+  [self timelineView].selectedMarkerID = [cmd markerID];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view requestAddMarkerAtTime:(double)time
+{
+  (void)view;
+  VEAddMarkerCommand *cmd =
+    [[VEAddMarkerCommand alloc] initWithTimeline: _document.project.timeline
+                                            time: time
+                                           label: @""];
+  [_document.commandStack executeCommand: cmd];
+  [self timelineView].selectedMarkerID = [cmd markerID];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+  [self timelineView: view requestRenameMarkerWithID:
+    [self timelineView].selectedMarkerID];
+}
+
+/* Asks for the name in a panel, as there is nowhere on the ruler to type.
+ * The request usually comes from a menu or a double click, whose own event
+ * loop is still running; a second modal loop inside it corrupts AppKit's
+ * modal session, so the panel waits for the current one to finish. */
+- (void)timelineView:(id)view requestRenameMarkerWithID:(NSString *)markerID
+{
+  (void)view;
+  if ([_document.project.timeline markerWithID: markerID] == nil)
+    return;
+  [self performSelector: @selector(promptForMarkerName:)
+             withObject: markerID
+             afterDelay: 0.0];
+}
+
+- (void)promptForMarkerName:(NSString *)markerID
+{
+  VETimelineMarker *marker =
+    [_document.project.timeline markerWithID: markerID];
+  if (marker == nil)
+    return;
+
+  NSString *label = [VETextPrompt runWithTitle: @"Marker"
+                                         label: @"Name:"
+                                          text: marker.label];
+  if (label == nil)
+    return;
+
+  [self timelineView: [self timelineView]
+    requestRenameMarkerWithID: markerID
+                        label: label];
+}
+
+- (void)timelineView:(id)view
+    requestRenameMarkerWithID:(NSString *)markerID
+                        label:(NSString *)label
+{
+  (void)view;
+  VERenameMarkerCommand *cmd =
+    [[VERenameMarkerCommand alloc] initWithTimeline: _document.project.timeline
+                                           markerID: markerID
+                                              label: label];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view requestRemoveMarkerWithID:(NSString *)markerID
+{
+  (void)view;
+  VERemoveMarkerCommand *cmd =
+    [[VERemoveMarkerCommand alloc] initWithTimeline: _document.project.timeline
+                                           markerID: markerID];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self timelineView].selectedMarkerID = nil;
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view
+    requestMoveMarkerWithID:(NSString *)markerID
+                     toTime:(double)time
+{
+  (void)view;
+  VEMoveMarkerCommand *cmd =
+    [[VEMoveMarkerCommand alloc] initWithTimeline: _document.project.timeline
+                                         markerID: markerID
+                                           toTime: time];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+#pragma mark - Playhead navigation
+
+- (void)movePlayheadTo:(double)time
+{
+  [self setPlayheadTime: MAX(0.0, time)];
+  [[self timelineView] scrollToTime: MAX(0.0, time)];
+  [_document.viewerController showTimelineAtTime: MAX(0.0, time)];
+}
+
+- (void)goToNextMarker:(id)sender
+{
+  (void)sender;
+  VETimelineMarker *marker =
+    [_document.project.timeline markerAfterTime: [self playheadTime]];
+  if (marker != nil)
+    [self movePlayheadTo: marker.time];
+}
+
+- (void)goToPreviousMarker:(id)sender
+{
+  (void)sender;
+  VETimelineMarker *marker =
+    [_document.project.timeline markerBeforeTime: [self playheadTime]];
+  if (marker != nil)
+    [self movePlayheadTo: marker.time];
+}
+
+/* The edit points are the starts and ends of the storyline clips. */
+- (NSArray<NSNumber *> *)editPoints
+{
+  NSMutableArray<NSNumber *> *points = [NSMutableArray array];
+  for (VEClip *clip in _document.project.timeline.mainTrack.clips)
+    {
+      [points addObject: @(clip.timelineStart)];
+      [points addObject: @(clip.timelineEnd)];
+    }
+  [points sortUsingSelector: @selector(compare:)];
+  return points;
+}
+
+- (void)goToNextEdit:(id)sender
+{
+  (void)sender;
+  double now = [self playheadTime];
+  for (NSNumber *point in [self editPoints])
+    {
+      if ([point doubleValue] > now + 1e-6)
+        {
+          [self movePlayheadTo: [point doubleValue]];
+          return;
+        }
+    }
+}
+
+- (void)goToPreviousEdit:(id)sender
+{
+  (void)sender;
+  double now = [self playheadTime];
+  double target = -1.0;
+  for (NSNumber *point in [self editPoints])
+    {
+      if ([point doubleValue] < now - 1e-6)
+        target = [point doubleValue];
+    }
+  if (target >= 0.0)
+    [self movePlayheadTo: target];
+}
+
+- (void)goToStart:(id)sender
+{
+  (void)sender;
+  [self movePlayheadTo: 0.0];
+}
+
+- (void)goToEnd:(id)sender
+{
+  (void)sender;
+  [self movePlayheadTo: [_document.project.timeline totalDuration]];
 }
 
 #pragma mark - TransitionPickerDelegate

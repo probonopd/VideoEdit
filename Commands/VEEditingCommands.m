@@ -8,6 +8,7 @@
 #import "VETrack.h"
 #import "VETransitionModel.h"
 #import "VEKeyframes.h"
+#import "VETimelineMarker.h"
 
 /* Tolerance shared by all boundary math so float dust from ripple shifts
  * cannot flip a validation verdict. */
@@ -1657,6 +1658,241 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
         c.timelineStart = [_startsBefore[cid] doubleValue];
     }
   [_timeline packMainTrack];
+}
+
+@end
+
+@implementation VEAddMarkerCommand
+{
+  VETimeline *_timeline;
+  double _time;
+  NSString *_label;
+  VETimelineMarker *_marker;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                            time:(double)time
+                           label:(NSString *)label
+{
+  self = [super initWithName:@"Add Marker"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _time = time;
+      _label = [label copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_label release];
+  [_marker release];
+  [super dealloc];
+}
+
+- (NSString *)markerID
+{
+  return _marker.uniqueID;
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil && _time >= 0.0;
+}
+
+- (BOOL)execute
+{
+  if (![self isValid])
+    return NO;
+  if (_marker == nil)
+    {
+      VETimelineMarker *marker =
+        [VETimelineMarker markerWithTime:_time label:_label color:nil];
+      _marker = marker;
+    }
+  [_timeline addMarker:_marker];
+  return YES;
+}
+
+- (void)undo
+{
+  [_timeline removeMarkerWithID:_marker.uniqueID];
+}
+
+- (void)redo
+{
+  [self execute];
+}
+
+@end
+
+@implementation VERemoveMarkerCommand
+{
+  VETimeline *_timeline;
+  NSString *_markerID;
+  VETimelineMarker *_removed;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID
+{
+  self = [super initWithName:@"Remove Marker"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _markerID = [markerID copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_markerID release];
+  [_removed release];
+  [super dealloc];
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil && [_timeline markerWithID:_markerID] != nil;
+}
+
+- (BOOL)execute
+{
+  VETimelineMarker *marker = [_timeline markerWithID:_markerID];
+  if (marker == nil)
+    return NO;
+  /* Kept so that undo restores the marker itself, not a copy with a new
+   * identity that the selection would no longer match. */
+  [_removed release];
+  _removed = [marker retain];
+  [_timeline removeMarkerWithID:_markerID];
+  return YES;
+}
+
+- (void)undo
+{
+  [_timeline addMarker:_removed];
+}
+
+- (void)redo
+{
+  [self execute];
+}
+
+@end
+
+@implementation VERenameMarkerCommand
+{
+  VETimeline *_timeline;
+  NSString *_markerID;
+  NSString *_label;
+  NSString *_previousLabel;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID
+                           label:(NSString *)label
+{
+  self = [super initWithName:@"Rename Marker"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _markerID = [markerID copy];
+      _label = [label copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_markerID release];
+  [_label release];
+  [_previousLabel release];
+  [super dealloc];
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil && [_timeline markerWithID:_markerID] != nil;
+}
+
+- (BOOL)execute
+{
+  VETimelineMarker *marker = [_timeline markerWithID:_markerID];
+  if (marker == nil)
+    return NO;
+  [_previousLabel release];
+  _previousLabel = [marker.label copy];
+  marker.label = _label;
+  return YES;
+}
+
+- (void)undo
+{
+  [_timeline markerWithID:_markerID].label = _previousLabel;
+}
+
+- (void)redo
+{
+  [self execute];
+}
+
+@end
+
+@implementation VEMoveMarkerCommand
+{
+  VETimeline *_timeline;
+  NSString *_markerID;
+  double _time;
+  double _previousTime;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID
+                          toTime:(double)time
+{
+  self = [super initWithName:@"Move Marker"];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _markerID = [markerID copy];
+      _time = time;
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_markerID release];
+  [super dealloc];
+}
+
+- (BOOL)isValid
+{
+  return _timeline != nil && _time >= 0.0
+         && [_timeline markerWithID:_markerID] != nil;
+}
+
+- (BOOL)execute
+{
+  VETimelineMarker *marker = [_timeline markerWithID:_markerID];
+  if (marker == nil || _time < 0.0)
+    return NO;
+  _previousTime = marker.time;
+  marker.time = _time;
+  return YES;
+}
+
+- (void)undo
+{
+  [_timeline markerWithID:_markerID].time = _previousTime;
+}
+
+- (void)redo
+{
+  [self execute];
 }
 
 @end

@@ -555,6 +555,50 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   return nil;
 }
 
+/* A marker the playhead sits on is neither before nor after it, so the
+ * comparisons keep a frame's worth of distance. */
+static const double kMarkerTimeSlack = 1e-6;
+
+- (NSArray<VETimelineMarker *> *)markersInTimeOrder
+{
+  return [_markers sortedArrayUsingComparator:
+    ^NSComparisonResult(VETimelineMarker *a, VETimelineMarker *b) {
+      if (a.time < b.time)
+        return NSOrderedAscending;
+      if (a.time > b.time)
+        return NSOrderedDescending;
+      return NSOrderedSame;
+    }];
+}
+
+- (VETimelineMarker *)markerAfterTime:(double)time
+{
+  for (VETimelineMarker *m in [self markersInTimeOrder])
+    {
+      if (m.time > time + kMarkerTimeSlack)
+        return m;
+    }
+  return nil;
+}
+
+- (VETimelineMarker *)markerBeforeTime:(double)time
+{
+  VETimelineMarker *previous = nil;
+  for (VETimelineMarker *m in [self markersInTimeOrder])
+    {
+      if (m.time < time - kMarkerTimeSlack)
+        previous = m;
+    }
+  return previous;
+}
+
+- (void)removeMarkerWithID:(NSString *)markerID
+{
+  VETimelineMarker *marker = [self markerWithID: markerID];
+  if (marker != nil)
+    [_markers removeObject: marker];
+}
+
 - (VETimelineMarker *)markerWithID:(NSString *)markerID
 {
   if (markerID == nil)

@@ -60,6 +60,12 @@
     requestRemoveTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID;
+- (void)timelineView:(id)view requestAddMarkerAtTime:(double)time;
+- (void)timelineView:(id)view requestRenameMarkerWithID:(NSString *)markerID;
+- (void)timelineView:(id)view requestRemoveMarkerWithID:(NSString *)markerID;
+- (void)timelineView:(id)view
+    requestMoveMarkerWithID:(NSString *)markerID
+                     toTime:(double)time;
 - (void)timelineView:(id)view
     didRequestEditTitleClipWithID:(NSString *)clipID;
 @end
@@ -77,6 +83,15 @@
 @property (nonatomic, retain) VEProject *project;
 
 @property (nonatomic, retain) VETimelineLayout *layout;
+
+/* The marker the user clicked on the ruler, or nil. */
+@property (nonatomic, copy) NSString *selectedMarkerID;
+
+/* The marker drawn under this point on the ruler, or nil. */
+- (NSString *)markerIDAtPoint:(NSPoint)point;
+
+/* Scrolls so that this time is visible. */
+- (void)scrollToTime:(double)time;
 
 /* Not retained; owned by the timeline controller. */
 @property (nonatomic, assign) VEWaveformStore *waveformStore;

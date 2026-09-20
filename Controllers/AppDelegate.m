@@ -127,6 +127,39 @@
   [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
+  /* Markers sit on the ruler; the timeline view also takes a bare M. */
+  [timelineMenu addItemWithTitle: @"Add Marker"
+                          action: @selector(addMarkerAtPlayhead:)
+                   keyEquivalent: @"M"];
+  [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [timelineMenu addItemWithTitle: @"Next Marker"
+                          action: @selector(goToNextMarker:)
+                   keyEquivalent: @"'"];
+  [timelineMenu addItemWithTitle: @"Previous Marker"
+                          action: @selector(goToPreviousMarker:)
+                   keyEquivalent: @";"];
+
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  [timelineMenu addItemWithTitle: @"Go to Start"
+                          action: @selector(goToStart:)
+                   keyEquivalent: [NSString stringWithFormat: @"%C",
+                                     (unichar)NSHomeFunctionKey]];
+  [timelineMenu addItemWithTitle: @"Go to End"
+                          action: @selector(goToEnd:)
+                   keyEquivalent: [NSString stringWithFormat: @"%C",
+                                     (unichar)NSEndFunctionKey]];
+  [timelineMenu addItemWithTitle: @"Previous Edit"
+                          action: @selector(goToPreviousEdit:)
+                   keyEquivalent: [NSString stringWithFormat: @"%C",
+                                     (unichar)NSUpArrowFunctionKey]];
+  [timelineMenu addItemWithTitle: @"Next Edit"
+                          action: @selector(goToNextEdit:)
+                   keyEquivalent: [NSString stringWithFormat: @"%C",
+                                     (unichar)NSDownArrowFunctionKey]];
+
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: @"Match Durations"
                           action: @selector(matchDurations:)
                    keyEquivalent: @""];
@@ -483,6 +516,41 @@
 }
 
 #pragma mark - Timeline menu actions
+
+- (void)addMarkerAtPlayhead:(id)sender
+{
+  [[self currentVideoDocument].timelineController addMarkerAtPlayhead: sender];
+}
+
+- (void)goToNextMarker:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToNextMarker: sender];
+}
+
+- (void)goToPreviousMarker:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToPreviousMarker: sender];
+}
+
+- (void)goToStart:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToStart: sender];
+}
+
+- (void)goToEnd:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToEnd: sender];
+}
+
+- (void)goToNextEdit:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToNextEdit: sender];
+}
+
+- (void)goToPreviousEdit:(id)sender
+{
+  [[self currentVideoDocument].timelineController goToPreviousEdit: sender];
+}
 
 - (void)splitAtPlayhead:(id)sender
 {

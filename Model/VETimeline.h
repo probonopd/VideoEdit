@@ -139,6 +139,12 @@
 - (void)removeMarkerAtTime:(double)time;
 - (VETimelineMarker *)markerAtTime:(double)time;
 - (VETimelineMarker *)markerWithID:(NSString *)markerID;
+- (void)removeMarkerWithID:(NSString *)markerID;
+
+/* For drawing and for jumping from marker to marker. */
+- (NSArray<VETimelineMarker *> *)markersInTimeOrder;
+- (VETimelineMarker *)markerAfterTime:(double)time;
+- (VETimelineMarker *)markerBeforeTime:(double)time;
 
 + (instancetype)timelineWithSerializedRepresentation:(NSDictionary *)dict;
 - (NSDictionary *)serializedRepresentation;

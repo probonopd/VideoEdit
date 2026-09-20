@@ -13,3 +13,5 @@ t_Views_TimelineSelection_TOOL_LIBS += $(APP_LIBS)
 t_Views_TimelineLayout_OBJC_FILES += $(wildcard $(APP_ROOT)/Model/*.m) \
 	$(APP_ROOT)/Views/VETimelineLayout.m
 t_Views_TimelineLayout_TOOL_LIBS += -lgnustep-gui -lgnustep-base
+t_Views_Markers_OBJC_FILES += $(APP_SOURCES)
+t_Views_Markers_TOOL_LIBS += $(APP_LIBS)

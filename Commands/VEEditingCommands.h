@@ -231,3 +231,39 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                           clipID:(NSString *)clipID;
 
 @end
+
+/* Markers on the timeline ruler (SPEC 9). Each command changes one marker
+ * so that undo puts back exactly what was there before. */
+@interface VEAddMarkerCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                            time:(double)time
+                           label:(NSString *)label;
+
+/* The marker it added, for selecting or renaming it right away. */
+- (NSString *)markerID;
+
+@end
+
+@interface VERemoveMarkerCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID;
+
+@end
+
+@interface VERenameMarkerCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID
+                           label:(NSString *)label;
+
+@end
+
+@interface VEMoveMarkerCommand : VECommand
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+                        markerID:(NSString *)markerID
+                          toTime:(double)time;
+
+@end
