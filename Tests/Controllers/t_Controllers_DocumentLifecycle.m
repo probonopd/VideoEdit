@@ -82,6 +82,21 @@ int main(void)
        && [[closeItem keyEquivalent] isEqualToString: @"w"],
        "File > Close (Cmd+W) closes the front window");
 
+  /* Shortcuts the spec asks for, so none of them goes missing again. */
+  NSDictionary *expected = @{
+    @"Undo": @"z", @"Redo": @"Z", @"Cut": @"x", @"Copy": @"c",
+    @"Paste": @"v", @"Duplicate": @"d", @"Select All": @"a",
+    @"Deselect All": @"A"
+  };
+  NSMenu *editMenu = [[[NSApp mainMenu] itemWithTitle: @"Edit"] submenu];
+  for (NSString *title in expected)
+    {
+      NSMenuItem *item = [editMenu itemWithTitle: title];
+      PASS(item != nil
+           && [[item keyEquivalent] isEqualToString: expected[title]],
+           "Edit > %@ has its shortcut", title);
+    }
+
   /* --- closing a project frees it --- */
   {
     NSAutoreleasePool *inner = [NSAutoreleasePool new];

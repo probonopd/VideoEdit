@@ -46,6 +46,8 @@
 - (void)copy:(id)sender;
 - (void)paste:(id)sender;
 - (void)selectAll:(id)sender;
+- (void)deselectAll:(id)sender;
+- (void)duplicateSelected:(id)sender;
 - (void)sortByTag:(id)sender;
 - (void)replaceMedia:(id)sender;
 - (void)matchDurations:(id)sender;

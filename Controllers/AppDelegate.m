@@ -98,9 +98,20 @@
                       action: @selector(delete:)
                keyEquivalent: @""];
   [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: @"Duplicate"
+                      action: @selector(duplicateSelected:)
+               keyEquivalent: @"d"];
+  [editMenu addItem: [NSMenuItem separatorItem]];
   [editMenu addItemWithTitle: @"Select All"
                       action: @selector(selectAll:)
                keyEquivalent: @"a"];
+  [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: @"Deselect All"
+                      action: @selector(deselectAll:)
+               keyEquivalent: @"A"];
+  [[editMenu itemAtIndex: [editMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [editMenu addItem: [NSMenuItem separatorItem]];
   [editMenu addItemWithTitle: @"Replace Media"
                       action: @selector(replaceMedia:)
@@ -495,6 +506,16 @@
 {
   (void)sender;
   [[self currentVideoDocument].mainWindowController deleteSelected: sender];
+}
+
+- (void)duplicateSelected:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController duplicateSelected: sender];
+}
+
+- (void)deselectAll:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController deselectAll: sender];
 }
 
 - (void)selectAll:(id)sender

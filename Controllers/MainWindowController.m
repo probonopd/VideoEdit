@@ -963,6 +963,19 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   [_timelineController timelineViewDidRequestSelectAll: nil];
 }
 
+- (void)deselectAll:(id)sender
+{
+  (void)sender;
+  [_timelineView deselectAll];
+  [_timelineController timelineViewDidChangeSelection: _timelineView];
+}
+
+- (void)duplicateSelected:(id)sender
+{
+  (void)sender;
+  [_timelineController timelineViewDidRequestDuplicateSelected: _timelineView];
+}
+
 - (void)sortByTag:(id)sender
 {
   NSInteger tag = [sender tag];

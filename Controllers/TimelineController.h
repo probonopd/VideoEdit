@@ -46,6 +46,8 @@
 - (void)addTrackOfKind:(VETrackKind)kind;
 - (BOOL)canRemoveTrackWithID:(NSString *)trackID;
 - (void)removeTrackWithID:(NSString *)trackID;
+- (void)timelineViewDidChangeSelection:(id)view;
+- (void)timelineViewDidRequestDuplicateSelected:(id)view;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;
