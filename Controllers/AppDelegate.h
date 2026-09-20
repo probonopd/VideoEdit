@@ -10,10 +10,13 @@
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
 {
+  NSMenu *_openRecentMenu;
 }
 
 @property (retain) MainWindowController *mainWindowController;
 
 - (void)findClip:(id)sender;
+- (void)openRecentProject:(id)sender;
+- (void)clearRecentProjects:(id)sender;
 
 @end

@@ -73,11 +73,12 @@ int main(void)
 
   AppDelegate *delegate = [[AppDelegate alloc] init];
   [delegate buildMenu];
-  NSMenuItem *windowItem = [[NSApp mainMenu] itemWithTitle: @"Window"];
+  NSMenuItem *windowItem =
+    (NSMenuItem *)[[NSApp mainMenu] itemWithTitle: @"Window"];
   PASS(windowItem != nil && [NSApp windowsMenu] == [windowItem submenu],
        "the Window menu lists the open windows");
   NSMenu *fileMenu = [[[NSApp mainMenu] itemWithTitle: @"File"] submenu];
-  NSMenuItem *closeItem = [fileMenu itemWithTitle: @"Close"];
+  NSMenuItem *closeItem = (NSMenuItem *)[fileMenu itemWithTitle: @"Close"];
   PASS(closeItem != nil && [closeItem action] == @selector(performClose:)
        && [[closeItem keyEquivalent] isEqualToString: @"w"],
        "File > Close (Cmd+W) closes the front window");
@@ -91,11 +92,52 @@ int main(void)
   NSMenu *editMenu = [[[NSApp mainMenu] itemWithTitle: @"Edit"] submenu];
   for (NSString *title in expected)
     {
-      NSMenuItem *item = [editMenu itemWithTitle: title];
+      NSMenuItem *item = (NSMenuItem *)[editMenu itemWithTitle: title];
       PASS(item != nil
            && [[item keyEquivalent] isEqualToString: expected[title]],
-           "Edit > %@ has its shortcut", title);
+           "Edit > %s has its shortcut", [title UTF8String]);
     }
+
+  /* No two menu items may claim the same shortcut, or one of them never
+   * reaches the user. */
+  {
+    NSMutableDictionary *seen = [NSMutableDictionary dictionary];
+    NSMutableArray *queue =
+      [NSMutableArray arrayWithArray: [[NSApp mainMenu] itemArray]];
+    NSMutableArray *clashes = [NSMutableArray array];
+    while ([queue count] > 0)
+      {
+        NSMenuItem *item = (NSMenuItem *)[queue objectAtIndex: 0];
+        [queue removeObjectAtIndex: 0];
+        if ([item submenu] != nil)
+          [queue addObjectsFromArray: [[item submenu] itemArray]];
+        NSString *key = [item keyEquivalent];
+        if ([key length] == 0)
+          continue;
+        /* An upper case letter means the shift key, whether or not the
+         * item's mask says so; both spellings show up as one shortcut. */
+        NSUInteger mask = [item keyEquivalentModifierMask];
+        if (![key isEqualToString: [key lowercaseString]])
+          mask |= NSEventModifierFlagShift;
+        NSString *shortcut =
+          [[NSNumber numberWithUnsignedLong: (unsigned long)mask]
+            stringValue];
+        shortcut = [shortcut stringByAppendingString: [key lowercaseString]];
+        NSString *other = seen[shortcut];
+        if (other != nil)
+          [clashes addObject:
+            [[other stringByAppendingString: @" and "]
+              stringByAppendingString: [item title]]];
+        else
+          seen[shortcut] = [item title];
+      }
+    PASS([clashes count] == 0, "every shortcut belongs to one menu item (%s)",
+         [[clashes componentsJoinedByString: @", "] UTF8String]);
+  }
+
+  /* Menu items whose action nothing implements stay grey forever. */
+  PASS([delegate respondsToSelector: @selector(toggleFullScreen:)],
+       "View > Enter Full Screen has an action that exists");
 
   /* --- closing a project frees it --- */
   {

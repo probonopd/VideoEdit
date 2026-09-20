@@ -72,6 +72,10 @@
 /* Toggles between playing and paused states. */
 - (void)togglePlayPause:(id)sender;
 
+/* Shows the film on a window of its own that covers the screen, and
+ * brings it back from there. */
+- (void)toggleFullscreen:(id)sender;
+
 /* YES while playback is running. */
 - (BOOL)isPlaying;
 

@@ -5,10 +5,19 @@
  */
 
 #import "VEDocumentController.h"
+#import "VERecentProjectsController.h"
 #import "VideoDocument.h"
 #import "MainWindowController.h"
 
 @implementation VEDocumentController
+
+/* Every project the user opens or saves is offered again under
+ * File > Open Recent. */
+- (void)noteNewRecentDocumentURL:(NSURL *)url
+{
+  [super noteNewRecentDocumentURL: url];
+  [[VERecentProjectsController sharedController] addRecentProjectURL: url];
+}
 
 /* The empty project VideoEdit starts with, while it is the only one and
  * nothing was done in it; opening a file replaces it, as in other editors,

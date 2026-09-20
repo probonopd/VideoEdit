@@ -5,9 +5,11 @@
  */
 
 #import "AppDelegate.h"
+#import "VERecentProjectsController.h"
 #import "VideoDocument.h"
 #import "VERecoveryStore.h"
 #import "MainWindowController.h"
+#import "ViewerController.h"
 #import "VETimelineView.h"
 
 @implementation AppDelegate
@@ -50,6 +52,24 @@
   [fileMenu addItemWithTitle: @"Open..."
                       action: @selector(openDocument:)
                keyEquivalent: @"o"];
+  /* Projects that were opened or saved before, so a film can be
+   * continued without hunting for its file. */
+  NSMenuItem *recentItem =
+    (NSMenuItem *)[fileMenu addItemWithTitle: @"Open Recent"
+                                      action: NULL
+                               keyEquivalent: @""];
+  NSMenu *recentMenu = [[NSMenu alloc] initWithTitle: @"Open Recent"];
+  [recentItem setSubmenu: recentMenu];
+  [recentMenu release];
+  [_openRecentMenu release];
+  _openRecentMenu = [recentMenu retain];
+  [self updateOpenRecentMenu];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self
+       selector: @selector(recentProjectsDidChange:)
+           name: VERecentProjectsDidChangeNotification
+         object: nil];
+
   [fileMenu addItemWithTitle: @"Import Media..."
                       action: @selector(importMedia:)
                keyEquivalent: @"i"];
@@ -64,6 +84,9 @@
   [fileMenu addItemWithTitle: @"Save As..."
                       action: @selector(saveDocumentAs:)
                keyEquivalent: @"S"];
+  [[fileMenu itemAtIndex: [fileMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [fileMenu addItem: [NSMenuItem separatorItem]];
   [fileMenu addItemWithTitle: @"Export..."
                       action: @selector(showExportPanel:)
@@ -229,6 +252,9 @@
   [viewMenu addItemWithTitle: @"Enter Full Screen"
                       action: @selector(toggleFullScreen:)
                keyEquivalent: @"F"];
+  [[viewMenu itemAtIndex: [viewMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [viewMenu addItem: [NSMenuItem separatorItem]];
   [viewMenu addItemWithTitle: @"Zoom to Fit All"
                       action: @selector(zoomToFitAll:)
@@ -508,6 +534,14 @@
   [[self currentVideoDocument].mainWindowController deleteSelected: sender];
 }
 
+/* The viewer owns the full screen window; the menu reaches it through
+ * the project in front. */
+- (void)toggleFullScreen:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController.viewerController
+    toggleFullscreen: sender];
+}
+
 - (void)duplicateSelected:(id)sender
 {
   [[self currentVideoDocument].mainWindowController duplicateSelected: sender];
@@ -692,8 +726,51 @@
     [self checkForRecoveryFiles];
 }
 
+#pragma mark - Recent projects
+
+- (void)updateOpenRecentMenu
+{
+  [[VERecentProjectsController sharedController]
+    updateOpenRecentMenu: _openRecentMenu
+                  target: self
+                  action: @selector(openRecentProject:)];
+}
+
+- (void)recentProjectsDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  [self updateOpenRecentMenu];
+}
+
+- (void)openRecentProject:(id)sender
+{
+  NSURL *url = [sender representedObject];
+  if (url == nil)
+    return;
+  NSError *error = nil;
+  id document = [[NSDocumentController sharedDocumentController]
+    openDocumentWithContentsOfURL: url display: YES error: &error];
+  /* A project whose file is gone must not stay in the list, or the same
+   * dead entry is offered forever. */
+  if (document == nil)
+    {
+      [[VERecentProjectsController sharedController]
+        removeRecentProjectURL: url];
+      if (error != nil)
+        [[NSAlert alertWithError: error] runModal];
+    }
+}
+
+- (void)clearRecentProjects:(id)sender
+{
+  (void)sender;
+  [[VERecentProjectsController sharedController] clearRecentProjects];
+}
+
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [_openRecentMenu release];
   [mainWindowController release];
   [super dealloc];
 }

@@ -32,21 +32,33 @@ static NSString *kRecentProjectsKey = @"VERecentProjectURLs";
   return self;
 }
 
+/* The defaults hold plain paths: an NSURL is not a property list object,
+ * and writing one raises. */
 - (NSArray<NSURL *> *)recentProjectURLs
 {
-  NSArray *urls = [[NSUserDefaults standardUserDefaults] arrayForKey: kRecentProjectsKey];
+  NSArray *paths = [[NSUserDefaults standardUserDefaults]
+                     arrayForKey: kRecentProjectsKey];
   NSMutableArray<NSURL *> *result = [NSMutableArray array];
-  for (id item in urls)
+  for (id item in paths)
     {
-      if ([item isKindOfClass: [NSURL class]])
-        [result addObject: item];
+      if ([item isKindOfClass: [NSString class]])
+        [result addObject: [NSURL fileURLWithPath: item]];
     }
   return result;
 }
 
 - (void)saveRecentURLs:(NSArray<NSURL *> *)urls
 {
-  [[NSUserDefaults standardUserDefaults] setObject: urls forKey: kRecentProjectsKey];
+  NSMutableArray<NSString *> *paths =
+    [NSMutableArray arrayWithCapacity: [urls count]];
+  for (NSURL *url in urls)
+    {
+      NSString *path = [url path];
+      if (path != nil)
+        [paths addObject: path];
+    }
+  [[NSUserDefaults standardUserDefaults] setObject: paths
+                                            forKey: kRecentProjectsKey];
   [[NSUserDefaults standardUserDefaults] synchronize];
   [[NSNotificationCenter defaultCenter]
     postNotificationName: VERecentProjectsDidChangeNotification
@@ -114,10 +126,6 @@ static NSString *kRecentProjectsKey = @"VERecentProjectURLs";
                                        keyEquivalent: @""];
           [item setTarget: target];
           [item setRepresentedObject: url];
-
-          NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile: [url path]];
-          [icon setSize: NSMakeSize(16, 16)];
-          [item setImage: icon];
         }
     }
 

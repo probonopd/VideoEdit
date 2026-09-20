@@ -17,6 +17,8 @@ t_Controllers_TitlePreview_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_TitlePreview_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_DocumentLifecycle_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentLifecycle_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_RecentProjects_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_RecentProjects_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_Markers_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_Markers_TOOL_LIBS += $(APP_LIBS)
 
@@ -41,3 +43,6 @@ t_Controllers_DocumentLifecycle_RESOURCE_FILES = ../../Resources/Icons \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
 t_Controllers_Markers_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_Markers_RESOURCE_FILES = ../../Resources/Icons
+t_Controllers_RecentProjects_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_RecentProjects_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/Info-gnustep.plist
