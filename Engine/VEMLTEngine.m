@@ -2391,6 +2391,49 @@ static const char *VETransitionColour(VETransitionModel *model)
   return xml;
 }
 
++ (NSString *)exportXMLStringForProject:(VEProject *)project
+                                  width:(NSInteger)width
+                                 height:(NSInteger)height
+                                    fps:(double)fps
+                                  error:(NSError **)error
+{
+  if (project == nil || width <= 0 || height <= 0 || fps <= 0.0)
+    {
+      if (error)
+        *error =
+          [NSError errorWithDomain: VEMediaEngineErrorDomain
+                              code: VEMediaEngineErrorRenderFailed
+                          userInfo:
+                @{ NSLocalizedDescriptionKey:
+                     @"The export settings do not describe a film." }];
+      return nil;
+    }
+
+  /* Through the save format, so the export never shares model objects
+   * with the document it renders while the user keeps editing. */
+  VEProject *copy = [VEProject projectWithPlist:
+                                 [project plistRepresentation]];
+  copy.settings.width = (int) width;
+  copy.settings.height = (int) height;
+  copy.settings.fps = fps;
+
+  VEMLTEngine *engine = [VEMLTEngine new];
+  engine.useProxies = NO;
+  NSString *xml = nil;
+  if ([engine synchronizeWithProject: copy error: error])
+    xml = [[[engine mltXMLString] retain] autorelease];
+  [engine release];
+  [copy release];
+
+  if (xml == nil && error != NULL && *error == nil)
+    *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                 code: VEMediaEngineErrorRenderFailed
+                             userInfo:
+                @{ NSLocalizedDescriptionKey:
+                     @"The render graph could not be serialized." }];
+  return xml;
+}
+
 #pragma mark - Filter updates for live editing
 
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID

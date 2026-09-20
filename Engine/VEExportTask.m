@@ -538,7 +538,10 @@ static NSString *VEPercentageInLine(NSString *line)
 
   emit(@"width", _settings[VEExportWidthKey]);
   emit(@"height", _settings[VEExportHeightKey]);
-  emit(@"fps", _settings[VEExportFPSKey]);
+  /* "r" and not "fps": the consumer's fps property is read-only, it
+   * reports the profile's rate. The graph is already built for this rate,
+   * so this only pins what the encoder writes. */
+  emit(@"r", _settings[VEExportFPSKey]);
   emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
 
   if ([_settings[VEExportAudioOnlyKey] boolValue])

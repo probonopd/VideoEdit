@@ -10,6 +10,7 @@
 #import "VEDialogLayout.h"
 
 #import "VEExportTask.h"
+#import "VEMLTEngine.h"
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEMediaEngine.h"
@@ -392,17 +393,24 @@ static NSString * const kFormatMKVI = @"mkv";
       return;
     }
 
-  if (_engine != nil)
-    {
-      NSError *error = nil;
-      [_engine synchronizeWithProject: _project error: &error];
-    }
-
-  NSString *xmlString = nil;
-  if (_engine != nil)
-    xmlString = [_engine mltXMLString];
+  /* Built for the export's own profile, not the preview's: the film
+   * would run too fast or too slow when melt encodes a graph whose frame
+   * numbers mean another frame rate. */
+  NSError *graphError = nil;
+  NSString *xmlString =
+    [VEMLTEngine exportXMLStringForProject: _project
+                                     width: [settings[VEExportWidthKey]
+                                              integerValue]
+                                    height: [settings[VEExportHeightKey]
+                                              integerValue]
+                                       fps: [settings[VEExportFPSKey]
+                                              doubleValue]
+                                     error: &graphError];
   if (xmlString == nil)
-    xmlString = @"<?xml version=\"1.0\"?>\n<mlt/>";
+    {
+      [self exportDidFailWithError: graphError];
+      return;
+    }
 
   if (_exportTask != nil)
     {

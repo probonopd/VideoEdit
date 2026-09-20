@@ -38,6 +38,19 @@
  * Export should always set this to NO. */
 @property (nonatomic, assign) BOOL useProxies;
 
+/* A render graph for an export whose frame size or frame rate need not
+ * be the project's. Everything inside an MLT graph is counted in frames,
+ * so a graph serialized at the project's rate and then encoded at another
+ * one plays the film too fast or too slow; the graph is therefore built
+ * on a copy of the project that carries the export's own profile, and
+ * always from the original media rather than from proxies. Returns nil
+ * with an error when the graph cannot be built. */
++ (NSString *)exportXMLStringForProject:(VEProject *)project
+                                  width:(NSInteger)width
+                                 height:(NSInteger)height
+                                    fps:(double)fps
+                                  error:(NSError **)error;
+
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID;
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;

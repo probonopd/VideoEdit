@@ -27,6 +27,7 @@ t_Engine_ExportTask_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_MultiTrack_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Transitions_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_AudioEffects_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_ExportProfile_OBJC_FILES += $(ALL_SOURCES)
 
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
@@ -43,4 +44,6 @@ t_Engine_Transitions_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 t_Engine_MultiTrack_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_AudioEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_ExportProfile_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
