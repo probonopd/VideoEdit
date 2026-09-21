@@ -1,0 +1,76 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* A title belongs over the film, not behind it (SPEC 15): the timeline
+ * has a title track, and a new title lands there at the playhead instead
+ * of being hung on to the end of the storyline, where it would make the
+ * film longer and show nothing but the title. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "VideoDocument.h"
+#import "TimelineController.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VETrack.h"
+#import "VEClip.h"
+#import "VECommandStack.h"
+#import "VERecoveryStore.h"
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  VideoDocument *document = [VideoDocument new];
+  VERecoveryStore *store = [[VERecoveryStore alloc] initWithDirectory:
+    [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-titles-%d", (int)getpid()]]];
+  document.recoveryStore = store;
+  [store release];
+  [document makeWindowControllers];
+
+  TimelineController *controller = document.timelineController;
+  VETimeline *timeline = document.project.timeline;
+
+  for (int i = 0; i < 2; i++)
+    {
+      VEClip *clip = [VEClip clipWithAssetID: @"asset"];
+      clip.sourceOut = 5.0;
+      [timeline appendClipsToMain: @[ clip ]];
+      [clip release];
+    }
+  double filmLength = [timeline.mainTrack lastClipEnd];
+
+  [controller setPlayheadTime: 4.0];
+  VEClip *title = [VEClip titleClipWithText: @"Chapter One"
+                            durationSeconds: 3.0];
+  [controller titlePanelDidCreateTitleClip: title];
+  [title release];
+
+  VETrack *titleTrack = [timeline trackForKind: VETrackKindTitles];
+  PASS([titleTrack.clips count] == 1,
+       "the title lands on the title track");
+  PASS([timeline.mainTrack.clips count] == 2,
+       "and the storyline is left alone");
+  VEClip *placed = [titleTrack.clips firstObject];
+  PASS(fabs(placed.timelineStart - 4.0) < 1e-6,
+       "at the playhead (%g)", placed.timelineStart);
+  PASS(fabs([timeline.mainTrack lastClipEnd] - filmLength) < 1e-6,
+       "so the film is no longer than it was");
+
+  [document.commandStack undo];
+  PASS([[timeline trackForKind: VETrackKindTitles].clips count] == 0,
+       "and adding a title can be undone");
+
+  [document close];
+  [document release];
+  [[NSFileManager defaultManager] removeItemAtPath:
+    [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-titles-%d", (int)getpid()]] error: NULL];
+  [arp release];
+  return 0;
+}

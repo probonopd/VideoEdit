@@ -483,6 +483,8 @@
 
 #pragma mark - TitlePanelDelegate
 
+/* Over the film at the playhead, on the title track: a title appended to
+ * the storyline would lengthen the film and play on its own. */
 - (void)titlePanelDidCreateTitleClip:(VEClip *)clip
 {
   if (clip == nil)
@@ -490,12 +492,14 @@
 
   VEAddClipsCommand *cmd =
     [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                         clips: @[clip]];
+                                          clips: @[clip]
+                                        onTrack: VETrackKindTitles
+                                         atTime: [self playheadTime]];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
+  [_document.viewerController showTimelineAtTime: [self playheadTime]];
 }
 
 - (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
