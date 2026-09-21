@@ -150,6 +150,5 @@
 - (void)revealPlayhead;
 
 /* Sets the color label on all selected clips. Pass nil or empty hex to clear. */
-- (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly;
 
 @end

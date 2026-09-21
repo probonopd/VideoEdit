@@ -14,6 +14,7 @@
 #import "MainWindowController.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
+#import "TimelineController.h"
 
 @implementation AppDelegate
 

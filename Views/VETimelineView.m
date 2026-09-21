@@ -641,21 +641,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return nil;
 }
 
-- (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly
-{
-  VETimeline *tl = [self timeline];
-  if (tl == nil)
-    return;
-
-  for (VEClip *clip in [tl allClips])
-    {
-      if (selectedOnly && ![_selectedClipIDs containsObject: clip.uniqueID])
-        continue;
-      clip.colorLabelHex = hex;
-    }
-  [self setNeedsDisplay: YES];
-}
-
 #pragma mark - Hit testing
 
 - (VEClip *)clipAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
