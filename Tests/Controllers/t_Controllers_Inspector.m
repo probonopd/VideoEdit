@@ -91,6 +91,35 @@ int main(void)
     PASS(documentWidth <= visibleWidth + 0.001,
          "the inspector's rows are never wider than what is visible"
          " (%.3f in %.3f)", documentWidth, visibleWidth);
+
+    /* Full-width rows keep the same margin on both sides of what is
+     * visible, whatever width the split view gave the pane. */
+    [inspector showForClip: clip];
+    NSView *replace = nil;
+    NSTextField *speedStatus = nil;
+    for (NSView *row in [[panel documentView] subviews])
+      {
+        if ([row isKindOfClass: [NSButton class]]
+            && [[(NSButton *)row title] hasPrefix: @"Replace Media"])
+          replace = row;
+        if ([row isKindOfClass: [NSTextField class]]
+            && [[(NSTextField *)row stringValue] hasPrefix: @"Speed: "])
+          speedStatus = (NSTextField *)row;
+      }
+    visibleWidth = NSWidth([[panel contentView] bounds]);
+    PASS(replace != nil
+         && fabs(NSMaxX([replace frame]) - (visibleWidth - 8.0)) < 0.01,
+         "a full-width button ends one margin before the right edge"
+         " (%.3f, visible %.3f)", NSMaxX([replace frame]), visibleWidth);
+    PASS(speedStatus != nil && ![speedStatus drawsBackground],
+         "the speed status is a plain label without a white box");
+    CGFloat rightmost = 0.0;
+    for (NSView *row in [[panel documentView] subviews])
+      rightmost = MAX(rightmost, NSMaxX([row frame]));
+    PASS(rightmost <= visibleWidth - 8.0 + 0.01,
+         "no row reaches into the right margin (%.3f, visible %.3f)",
+         rightmost, visibleWidth);
+    [inspector clearSelection];
   }
 
   /* --- an overlay clip can be placed, sized and turned, undoably --- */
