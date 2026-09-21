@@ -705,9 +705,21 @@
  * several projects can be open at once; nil when none is. */
 - (VideoDocument *)currentVideoDocument
 {
-  NSDocument *doc = [[NSDocumentController sharedDocumentController]
-                      currentDocument];
-  return [doc isKindOfClass: [VideoDocument class]] ? (VideoDocument *)doc : nil;
+  /* The document controller only knows the main window's document; with
+   * the Mixer, Subtitles or Preferences window main it has none, and Window
+   * > Mixer said no project was open. The frontmost project window in the
+   * window order is the project in front. */
+  NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+  NSDocument *doc = [controller currentDocument];
+  if ([doc isKindOfClass: [VideoDocument class]])
+    return (VideoDocument *)doc;
+  for (NSWindow *window in [NSApp orderedWindows])
+    {
+      doc = [controller documentForWindow: window];
+      if ([doc isKindOfClass: [VideoDocument class]])
+        return (VideoDocument *)doc;
+    }
+  return nil;
 }
 
 - (void)saveDocument:(id)sender
