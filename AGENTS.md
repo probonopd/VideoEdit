@@ -48,6 +48,9 @@ make && Tests/EndToEnd/e2e.sh 77 uitest87
 ```
 
 It leaves a screenshot and the application log in `/tmp` when it fails.
+It also checks that the viewer shows the picture, that playback leaves no
+image cache windows, and it exports to the suggested path in the test
+user's Movies (Videos) folder, deleting the file afterwards.
 It passes `-NSDefaultOpenDirectory`: the open panel otherwise starts in
 the directory of the last run and the click on the fixture misses.
 
@@ -107,10 +110,14 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 - Crash recovery can be tried for real: edit, wait 3 s, `kill -9`, relaunch.
 - Recording (`VECaptureSession`) is only ever tried on the test display.
   Never record from the machine's cameras or sound inputs in a test.
-- Do not judge start-up time as the test user: its fontconfig does not
-  find the theme font Inter, so every menu title is measured through font
-  substitution and the start takes seconds instead of well under one.
-  Time it as yourself on the test display.
+- The test user's fontconfig does not find the theme font Inter unless it
+  gets the desktop's `FONTCONFIG_PATH=/System/Library/Preferences
+  FONTCONFIG_FILE=/System/Library/Preferences/fonts.conf`; without them
+  every menu title goes through font substitution, the start takes seconds
+  and text looks different from the user's desktop.
+- Look at the interface at the user's `GSScaleFactor` too
+  (`defaults read NSGlobalDomain GSScaleFactor`, pass `-GSScaleFactor 1.1`)
+  and in German: both found layout bugs that English at 1.0 hides.
 
 ## Traps that have cost time here
 
@@ -165,7 +172,9 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   inspector (deferred because the rebuild removes the control whose action
   is running).
 - Menu actions go to `-[AppDelegate currentVideoDocument]`, the project in
-  front; several projects can be open.
+  front; several projects can be open. It looks past a Mixer, Subtitles or
+  Preferences window that is main (the document controller's
+  `currentDocument` is nil then) to the frontmost project window.
 - `VEDocumentController` must be created before anything asks for the shared
   document controller (see `main.m`); it replaces the untouched Untitled
   project when a file is opened.
@@ -208,7 +217,28 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   English gives the effect parameter keys (`gain-b`) their words.
 - Never decide what a menu or popup item means by its title: give it a
   tag or represented object, the title changes with the language.
+- Titles in `@{ @"title": ... }` tables and similar literals are easy to
+  miss; they need `_()` too (the View submenus did not have it).
+- German words are longer. A dialog built with `VEDialogLayout` must list
+  every row label in its `widthOfLabels:` (`t_Model_Translations` checks
+  it); the inspector widens its label column after building the rows
+  (`-widenLabelColumn`), and wrapped text is measured with the text system,
+  because `-boundingRectWithSize:options:attributes:` returns one line.
 - Try it: `./VideoEdit.app/VideoEdit -NSLanguages '(German)'`.
+
+## Look of dialogs and panels
+
+- `VEDialogLayout` labels paint the window colour behind their text (the
+  old answer to bold text, see `Tests/EndToEnd/overdraw.sh`); in a tab
+  view pane set `labelsFillBackground = NO` and use
+  `+transparentLabelWithString:`, or the labels sit on grey bands.
+- A plain `NSTextField` made as a label must `setDrawsBackground: NO`, or
+  it shows as a white box; the inspector's rows are checked for that.
+- Menu items added straight to a popup's menu keep their on-state image,
+  which the popup then draws in its title; clear it
+  (`setOnStateImage: nil`) as `VEMenuChoices` does.
+- Inspector rows span `-rowWidth` (what is visible), never
+  `kInspectorWidth`; sliders take `-sliderWidth`.
 
 ## Timeline and engine facts
 
