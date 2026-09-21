@@ -5,6 +5,9 @@
  */
 
 #import "VEMLTEngine.h"
+
+#import <fftw3.h>
+#import <math.h>
 #import "VESubtitleFile.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
@@ -1112,6 +1115,45 @@ static double VEClamp(double v, double lo, double hi)
           eid);
 }
 
+/* What the whole track does to its sound: one gain and one place
+ * between the speakers for everything on it, on top of what each clip
+ * says for itself. Nothing is attached while the track is neutral, so a
+ * project that never touched the mixer builds the same graph as before. */
+- (void)applyMixForTrack:(VETrack *)track toPlaylist:(mlt_playlist)playlist
+{
+  mlt_producer producer = mlt_playlist_producer(playlist);
+  if (producer == NULL)
+    return;
+
+  if (fabs(track.gain - 1.0) > 1e-9)
+    {
+      mlt_filter gain = mlt_factory_filter(_profile, "volume", NULL);
+      if (gain)
+        {
+          mlt_properties_set(mlt_filter_properties(gain), "gain",
+                             [VENum(track.gain) UTF8String]);
+          mlt_service_attach((mlt_service) producer, gain);
+          [_filters addObject: [NSValue valueWithPointer: gain]];
+        }
+    }
+
+  if (fabs(track.pan) > 1e-9)
+    {
+      mlt_filter pan = mlt_factory_filter(_profile, "panner", NULL);
+      if (pan)
+        {
+          /* The panner counts from the left speaker at 0 to the right
+           * at 1, while a track says -1 left, 0 middle, 1 right. */
+          mlt_properties properties = mlt_filter_properties(pan);
+          mlt_properties_set_int(properties, "channel", -1);
+          mlt_properties_set(properties, "split",
+            [VENum((track.pan + 1.0) / 2.0) UTF8String]);
+          mlt_service_attach((mlt_service) producer, pan);
+          [_filters addObject: [NSValue valueWithPointer: pan]];
+        }
+    }
+}
+
 /* The nine numbers of a grade, named the same way in the model and in
  * the filter apart from the separator. */
 - (void)applyGrade:(VEEffect *)effect toFilter:(mlt_filter)filter
@@ -2071,6 +2113,8 @@ static const char *VETransitionColour(VETransitionModel *model)
                          error: error];
       if (!playlist)
         return NO;
+      [self applyMixForTrack: track
+                 toPlaylist: playlist];
       mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
                              slot);
       if (track.mediaType != VETrackMediaTypeVideo)
@@ -2329,10 +2373,115 @@ static const char *VETransitionColour(VETransitionModel *model)
   return producer;
 }
 
+/* What the sound of a moment looks like, as sixteen bands from low to
+ * high, each between nothing and full. The viewer draws these; they come
+ * from the frame's own audio, so what is drawn is what is heard. */
 - (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds
 {
-  (void)seconds;
-  return nil;
+  if (!_tractor)
+    return nil;
+  setlocale(LC_NUMERIC, "C");
+
+  double dur = [self duration];
+  if (seconds < 0.0)
+    seconds = 0.0;
+  if (dur > 0.0 && seconds >= dur)
+    seconds = MAX(0.0, dur - 0.5 / _fps);
+  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor),
+                    VEFrameForSeconds(seconds, _fps));
+
+  mlt_frame frame = NULL;
+  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &frame, 0) != 0
+      || frame == NULL)
+    return nil;
+
+  mlt_audio_format format = mlt_audio_float;
+  int frequency = 48000;
+  int channels = 2;
+  int samples = mlt_audio_calculate_frame_samples(_fps, frequency,
+                                                  mlt_frame_get_position(frame));
+  float *audio = NULL;
+  if (mlt_frame_get_audio(frame, (void **) &audio, &format, &frequency,
+                          &channels, &samples) != 0
+      || audio == NULL || samples <= 0 || channels <= 0)
+    {
+      mlt_frame_close(frame);
+      return nil;
+    }
+
+  /* One plan and one pair of buffers for the life of the process: the
+   * engine is used from its owning thread only, and building a plan per
+   * frame would cost more than the transform. */
+  static const int kWindow = 512;
+  static double *input = NULL;
+  static double *output = NULL;
+  static fftw_plan plan = NULL;
+  if (plan == NULL)
+    {
+      input = (double *) fftw_malloc(sizeof(double) * kWindow);
+      output = (double *) fftw_malloc(sizeof(double) * kWindow);
+      if (input == NULL || output == NULL)
+        {
+          mlt_frame_close(frame);
+          return nil;
+        }
+      plan = fftw_plan_r2r_1d(kWindow, input, output, FFTW_R2HC,
+                              FFTW_MEASURE);
+    }
+
+  /* Channels mixed down, and a Hann window so a tone does not smear
+   * across the whole spectrum. */
+  int usable = MIN(samples, kWindow);
+  for (int i = 0; i < kWindow; i++)
+    {
+      double value = 0.0;
+      if (i < usable)
+        {
+          for (int c = 0; c < channels; c++)
+            value += audio[i * channels + c];
+          value /= (double) channels;
+          double window =
+            0.5 * (1.0 - cos(2.0 * M_PI * (double) i / (kWindow - 1)));
+          value *= window;
+        }
+      input[i] = value;
+    }
+  fftw_execute(plan);
+
+  /* Half-complex output: magnitudes of the first half of the spectrum,
+   * gathered into bands that grow towards the high end, the way hearing
+   * does. */
+  static const int kBands = 16;
+  NSMutableArray<NSNumber *> *bands =
+    [NSMutableArray arrayWithCapacity: kBands];
+  int bins = kWindow / 2;
+  for (int band = 0; band < kBands; band++)
+    {
+      double lowEdge = pow((double) bins, (double) band / kBands);
+      double highEdge = pow((double) bins, (double) (band + 1) / kBands);
+      int first = MAX(1, (int) lowEdge);
+      int last = MIN(bins - 1, MAX(first, (int) highEdge));
+
+      double peak = 0.0;
+      for (int bin = first; bin <= last; bin++)
+        {
+          double real = output[bin];
+          double imaginary = output[kWindow - bin];
+          double magnitude = sqrt(real * real + imaginary * imaginary)
+                             / (double) (kWindow / 2);
+          if (magnitude > peak)
+            peak = magnitude;
+        }
+
+      /* Loudness is heard in decibels, so the bar follows them: -80 dB
+       * is the bottom of the scale, 0 dB the top. */
+      double decibels = 20.0 * log10(MAX(peak, 1e-9));
+      double level = (decibels + 80.0) / 80.0;
+      [bands addObject: @(MAX(0.0, MIN(1.0, level)))];
+    }
+
+  mlt_frame_close(frame);
+  return bands;
 }
 
 - (NSImage *)renderPiPFrameAtTime:(double)seconds

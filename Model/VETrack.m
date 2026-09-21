@@ -16,6 +16,8 @@
 @synthesize mediaType = _mediaType;
 @synthesize trackIndex = _trackIndex;
 @synthesize muted = _muted;
+@synthesize gain = _gain;
+@synthesize pan = _pan;
 @synthesize soloed = _soloed;
 @synthesize height = _height;
 
@@ -24,6 +26,19 @@
   if (_height > 0.0)
     return _height;
   return self.isOverlayTrack ? 46.0 : (_kind == VETrackKindMain ? 60.0 : 46.0);
+}
+
+- (void)setGain:(double)gain
+{
+  /* Silence is a gain of zero; below that there is nothing. */
+  if (gain < 0.0)
+    return;
+  _gain = gain;
+}
+
+- (void)setPan:(double)pan
+{
+  _pan = MAX(-1.0, MIN(1.0, pan));
 }
 
 - (BOOL)isOverlayTrack
@@ -42,6 +57,8 @@
       _mediaType = VETrackMediaTypeVideo;
       _trackIndex = -1;
       _muted = NO;
+      _gain = 1.0;
+      _pan = 0.0;
       _soloed = NO;
       _height = 0.0;
     }
@@ -70,6 +87,10 @@
         t.trackIndex = [dict[@"trackIndex"] integerValue];
       if (dict[@"muted"] != nil)
         t.muted = [dict[@"muted"] boolValue];
+      if (dict[@"gain"] != nil)
+        t.gain = [dict[@"gain"] doubleValue];
+      if (dict[@"pan"] != nil)
+        t.pan = [dict[@"pan"] doubleValue];
       if (dict[@"soloed"] != nil)
         t.soloed = [dict[@"soloed"] boolValue];
       if (dict[@"height"] != nil)
@@ -147,6 +168,8 @@
             @"mediaType": @(_mediaType),
             @"trackIndex": @(_trackIndex),
             @"muted": @(_muted),
+            @"gain": @(_gain),
+            @"pan": @(_pan),
             @"soloed": @(_soloed),
             @"height": @(_height),
             @"clips": out };
@@ -160,6 +183,8 @@
   copy->_mediaType = _mediaType;
   copy->_trackIndex = _trackIndex;
   copy->_muted = _muted;
+  copy->_gain = _gain;
+  copy->_pan = _pan;
   copy->_soloed = _soloed;
   copy->_height = _height;
   for (VEClip *c in _clips)

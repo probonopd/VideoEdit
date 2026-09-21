@@ -33,6 +33,11 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 @property (nonatomic, assign) VETrackKind kind;
 @property (nonatomic, assign) VETrackMediaType mediaType;
 @property (nonatomic, assign) BOOL muted;
+
+/* What the track does to the sound of the clips on it: a factor, and
+ * where it sits between the speakers (-1 left, 0 middle, 1 right). */
+@property (nonatomic, assign) double gain;
+@property (nonatomic, assign) double pan;
 @property (nonatomic, assign) BOOL soloed;
 @property (nonatomic, assign) CGFloat height;
 

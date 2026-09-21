@@ -16,7 +16,7 @@ ALL_SOURCES = \
 	$(WORKERS_DIR)/VEWaveformStore.m \
 	$(WORKERS_DIR)/VEProbeWorker.m
 
-ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7) \
+ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7 fftw3) \
 	-I$(WORKERS_DIR)
 
 t_Engine_Probe_OBJC_FILES += $(ALL_SOURCES)
@@ -32,30 +32,36 @@ t_Engine_ColorEffects_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Speed_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_TitlePosition_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Subtitles_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_TrackMix_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_Spectrum_OBJC_FILES += $(ALL_SOURCES)
 
-t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_GraphRender_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_GraphRender_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_OverlaysEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_OverlaysEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_XML_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_XML_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_ExportTask_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_ExportTask_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_Transitions_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_Transitions_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_MultiTrack_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_MultiTrack_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_AudioEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_AudioEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_ExportProfile_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_ExportProfile_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_ColorEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_ColorEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_Speed_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_Speed_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_TitlePosition_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_TitlePosition_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
-t_Engine_Subtitles_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+t_Engine_Subtitles_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_TrackMix_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_Spectrum_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base

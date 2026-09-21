@@ -208,6 +208,30 @@ int main(void)
     [music release];
   }
 
+  /* --- what a track does to its sound --- */
+  {
+    VETimeline *tl = [[VETimeline new] autorelease];
+    VETrack *music = [tl trackForKind: VETrackKindMusic];
+    PASS(music.gain == 1.0, "a track passes its sound through as it is");
+    PASS(music.pan == 0.0, "in the middle");
+
+    music.gain = 1.5;
+    music.pan = -0.5;
+    NSDictionary *dict = [music serializedRepresentation];
+    VETrack *back = [VETrack trackWithSerializedRepresentation: dict];
+    PASS(back.gain == 1.5 && back.pan == -0.5,
+         "gain and pan survive saving the project (%g, %g)",
+         back.gain, back.pan);
+
+    /* Nonsense is refused rather than kept. */
+    music.gain = -1.0;
+    PASS(music.gain == 1.5, "a gain below nothing is not taken (%g)",
+         music.gain);
+    music.pan = 4.0;
+    PASS(music.pan == 1.0, "and a pan past the side stops there (%g)",
+         music.pan);
+  }
+
   [arp release];
   return 0;
 }
