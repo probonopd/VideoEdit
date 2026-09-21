@@ -18,6 +18,10 @@
  * Import Media and Replace Media agree on what can be used. */
 + (NSArray<NSString *> *)importableFileTypes;
 
+/* The media behind what the user handed over: files stay as they are,
+ * folders are walked and the media inside them is taken (SPEC 7). */
++ (NSArray<NSURL *> *)mediaFilesInURLs:(NSArray<NSURL *> *)urls;
+
 /* Optional progress callback, called on the main thread after each file
  * finishes with (completedCount, totalCount). */
 @property (nonatomic, copy) void (^progressHandler)(NSInteger completed,

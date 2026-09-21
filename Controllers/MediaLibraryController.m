@@ -79,6 +79,8 @@
 
 - (void)importFiles:(NSArray<NSURL *> *)urls
 {
+  /* A folder stands for the media inside it (SPEC 7). */
+  urls = [VEImportQueue mediaFilesInURLs: urls];
   if ([urls count] == 0)
     return;
 

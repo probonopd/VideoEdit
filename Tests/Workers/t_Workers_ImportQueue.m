@@ -156,6 +156,44 @@ int main(void)
            "%s can be imported", [extension UTF8String]);
   }
 
+  /* Whole folders can be handed to the import: the media inside them is
+   * found, anything else is left alone (SPEC 7). */
+  {
+    NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-folder-%d", (int)getpid()]];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath: [root stringByAppendingPathComponent: @"deeper"]
+  withIntermediateDirectories: YES attributes: nil error: NULL];
+    for (NSString *name in @[ @"a.mp4", @"notes.txt", @"deeper/b.wav",
+                              @"deeper/c.png", @"deeper/readme.md" ])
+      [@"x" writeToFile: [root stringByAppendingPathComponent: name]
+             atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+
+    NSArray<NSURL *> *found = [VEImportQueue mediaFilesInURLs:
+      @[ [NSURL fileURLWithPath: root] ]];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSURL *url in found)
+      [names addObject: [[url path] lastPathComponent]];
+
+    PASS([found count] == 3,
+         "the media in a folder is found (%lu)", (unsigned long)[found count]);
+    PASS([names containsObject: @"a.mp4"] && [names containsObject: @"b.wav"]
+         && [names containsObject: @"c.png"],
+         "film, sound and pictures, however deep they sit");
+    PASS(![names containsObject: @"notes.txt"]
+         && ![names containsObject: @"readme.md"],
+         "and nothing that is not media");
+
+    /* A file that was named directly is taken as it is. */
+    NSURL *single = [NSURL fileURLWithPath:
+      [root stringByAppendingPathComponent: @"a.mp4"]];
+    NSArray<NSURL *> *one = [VEImportQueue mediaFilesInURLs: @[ single ]];
+    PASS([one count] == 1 && [[one firstObject] isEqual: single],
+         "a file that is named stays what it is");
+
+    [fm removeItemAtPath: root error: NULL];
+  }
+
   WECleanupFixtures();
   [outer release];
   return 0;

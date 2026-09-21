@@ -43,6 +43,44 @@
             @"heic", @"webp" ];
 }
 
++ (NSArray<NSURL *> *)mediaFilesInURLs:(NSArray<NSURL *> *)urls
+{
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  NSSet<NSString *> *extensions =
+    [NSSet setWithArray: [self importableFileTypes]];
+  NSMutableArray<NSURL *> *found = [NSMutableArray array];
+
+  for (NSURL *url in urls)
+    {
+      NSString *path = [url path];
+      BOOL isDirectory = NO;
+      if (![fileManager fileExistsAtPath: path isDirectory: &isDirectory])
+        continue;
+      if (!isDirectory)
+        {
+          [found addObject: url];
+          continue;
+        }
+
+      /* Sorted, so a folder of takes arrives in the order it is read in
+       * the file manager rather than in whatever order the disk gives. */
+      NSMutableArray<NSString *> *inside = [NSMutableArray array];
+      for (NSString *entry in [fileManager enumeratorAtPath: path])
+        {
+          NSString *extension = [[entry pathExtension] lowercaseString];
+          if ([extension length] == 0
+              || ![extensions containsObject: extension])
+            continue;
+          [inside addObject: entry];
+        }
+      [inside sortUsingSelector: @selector(localizedStandardCompare:)];
+      for (NSString *entry in inside)
+        [found addObject: [NSURL fileURLWithPath:
+          [path stringByAppendingPathComponent: entry]]];
+    }
+  return found;
+}
+
 - (void)importFiles:(NSArray<NSURL *> *)urls
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
                               NSDictionary<NSURL *, NSError *> *))completion

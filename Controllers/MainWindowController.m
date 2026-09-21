@@ -546,7 +546,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [panel setTitle: @"Import Media"];
   [panel setPrompt: @"Import"];
   [panel setCanChooseFiles: YES];
-  [panel setCanChooseDirectories: NO];
+  /* A whole folder of takes can be handed over at once. */
+  [panel setCanChooseDirectories: YES];
   [panel setAllowsMultipleSelection: YES];
   [panel setAllowedFileTypes: [VEImportQueue importableFileTypes]];
 
