@@ -55,7 +55,7 @@ Engine/                VEMediaEngine.h protocol, VEMLTEngine (graph build,
 Workers/               VEImportWorker (async import queue), thumbnail +
                        waveform generation, VEBackgroundTask, VEProxyManager,
                        VEProxyGenerator
-Views/                 VETimelineView VERulerView VETimelineLayout
+Views/                 VETimelineView VETimelineLayout
                        VEMediaBrowserView VEViewerFrameView
 Controllers/           AppDelegate VideoDocument MainWindowController
                        ViewerController InspectorController
