@@ -1,0 +1,317 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VESubtitlePanel.h"
+
+#import "VideoDocument.h"
+#import "VEProject.h"
+#import "VESubtitle.h"
+#import "VETimecode.h"
+#import "VECommandStack.h"
+#import "VEAssetCommands.h"
+#import "TimelineController.h"
+#import "ViewerController.h"
+#import "VEDialogLayout.h"
+#import "AppearanceMetrics.h"
+
+static const CGFloat kPanelWidth = 520.0;
+static const CGFloat kListHeight = 220.0;
+/* What a new subtitle lasts until it is given its own end. */
+static const double kDefaultDuration = 2.0;
+
+@implementation VESubtitlePanel
+
++ (instancetype)sharedPanel
+{
+  static VESubtitlePanel *shared = nil;
+  if (shared == nil)
+    shared = [[VESubtitlePanel alloc] init];
+  return shared;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    [self build];
+  return self;
+}
+
+- (void)dealloc
+{
+  [_window release];
+  [super dealloc];
+}
+
+- (double)projectFPS
+{
+  double fps = _document.project.settings.fps;
+  return fps > 0.0 ? fps : 25.0;
+}
+
+- (NSArray<VESubtitle *> *)subtitles
+{
+  return _document.project.subtitles ?: @[];
+}
+
+- (void)build
+{
+  _window = [[NSWindow alloc]
+    initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 380)
+              styleMask: (NSTitledWindowMask | NSClosableWindowMask)
+                backing: NSBackingStoreBuffered
+                  defer: YES];
+  [_window setTitle: @"Subtitles"];
+  [_window setReleasedWhenClosed: NO];
+
+  NSView *content = [_window contentView];
+  VEDialogLayout *layout =
+    [[VEDialogLayout alloc] initWithView: content
+                                    left: METRICS_CONTENT_SIDE_MARGIN
+                              labelWidth: 60];
+  CGFloat innerWidth = kPanelWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+
+  NSScrollView *scroll = [[NSScrollView alloc]
+    initWithFrame: NSMakeRect(0, 0, innerWidth, kListHeight)];
+  [scroll setHasVerticalScroller: YES];
+  [scroll setAutohidesScrollers: NO];
+  [scroll setBorderType: NSBezelBorder];
+
+  NSSize listSize = [scroll contentSize];
+  _tableView = [[NSTableView alloc]
+    initWithFrame: NSMakeRect(0, 0, listSize.width, listSize.height)];
+  [_tableView setDelegate: (id<NSTableViewDelegate>) self];
+  [_tableView setDataSource: (id<NSTableViewDataSource>) self];
+  [_tableView setHeaderView: nil];
+  [_tableView setRowHeight: 20];
+  NSTableColumn *column =
+    [[NSTableColumn alloc] initWithIdentifier: @"subtitle"];
+  [column setWidth: listSize.width];
+  [_tableView addTableColumn: column];
+  [column release];
+  [scroll setDocumentView: _tableView];
+  [_tableView release];
+  [layout addFullWidthView: scroll];
+  [scroll release];
+
+  _startField = [VEDialogLayout textFieldWithWidth: 110];
+  [_startField setTarget: self];
+  [_startField setAction: @selector(timesEdited:)];
+  _endField = [VEDialogLayout textFieldWithWidth: 110];
+  [_endField setTarget: self];
+  [_endField setAction: @selector(timesEdited:)];
+  [layout addRowWithLabel: @"From:" controls: @[ _startField,
+    [VEDialogLayout labelWithString: @"to"], _endField ]];
+
+  _textField = [VEDialogLayout textFieldWithWidth: innerWidth - 70];
+  [_textField setTarget: self];
+  [_textField setAction: @selector(textEdited:)];
+  [layout addRowWithLabel: @"Text:" controls: @[ _textField ]];
+
+  NSButton *closeButton =
+    [VEDialogLayout pushButtonWithTitle: @"Close"
+                                 target: self
+                                 action: @selector(close:)];
+  NSButton *addButton =
+    [VEDialogLayout pushButtonWithTitle: @"Add at Playhead"
+                                 target: self
+                                 action: @selector(addAtPlayhead:)];
+  NSButton *removeButton =
+    [VEDialogLayout pushButtonWithTitle: @"Remove"
+                                 target: self
+                                 action: @selector(removeSelected:)];
+  [layout finishInWindow: _window
+                 buttons: @[ closeButton, removeButton, addButton ]];
+  [layout release];
+}
+
+#pragma mark - The list
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
+{
+  (void)tableView;
+  return (NSInteger) [[self subtitles] count];
+}
+
+- (id)tableView:(NSTableView *)tableView
+    objectValueForTableColumn:(NSTableColumn *)column
+                          row:(NSInteger)row
+{
+  (void)tableView;
+  (void)column;
+  NSArray<VESubtitle *> *subtitles = [self subtitles];
+  if (row < 0 || row >= (NSInteger) [subtitles count])
+    return @"";
+  VESubtitle *subtitle = subtitles[row];
+  return [NSString stringWithFormat: @"%@ - %@   %@",
+                   [VETimecode stringFromSeconds: subtitle.startTime
+                                             fps: [self projectFPS]],
+                   [VETimecode stringFromSeconds: subtitle.endTime
+                                             fps: [self projectFPS]],
+                   subtitle.text ?: @""];
+}
+
+- (void)tableViewSelectionDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  [self showSelection];
+}
+
+- (void)showSelection
+{
+  NSInteger row = [_tableView selectedRow];
+  NSArray<VESubtitle *> *subtitles = [self subtitles];
+  if (row < 0 || row >= (NSInteger) [subtitles count])
+    {
+      [_textField setStringValue: @""];
+      [_startField setStringValue: @""];
+      [_endField setStringValue: @""];
+      return;
+    }
+  VESubtitle *subtitle = subtitles[row];
+  [_textField setStringValue: subtitle.text ?: @""];
+  [_startField setStringValue:
+    [VETimecode stringFromSeconds: subtitle.startTime fps: [self projectFPS]]];
+  [_endField setStringValue:
+    [VETimecode stringFromSeconds: subtitle.endTime fps: [self projectFPS]]];
+}
+
+- (void)reload
+{
+  [_tableView reloadData];
+  [self showSelection];
+}
+
+#pragma mark - Changing them
+
+/* Every change replaces the whole list in one command, which keeps undo
+ * simple and the list always in the order it is shown in. */
+- (void)applyList:(NSArray<VESubtitle *> *)subtitles name:(NSString *)name
+{
+  if (_document == nil)
+    return;
+  VESetSubtitlesCommand *cmd =
+    [[VESetSubtitlesCommand alloc] initWithProject: _document.project
+                                         subtitles: subtitles
+                                              name: name];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_document.timelineController syncEngineWithTimeline];
+  [_document.viewerController
+    showTimelineAtTime: [_document.viewerController position]];
+  [self reload];
+}
+
+- (NSMutableArray<VESubtitle *> *)mutableSubtitles
+{
+  NSMutableArray<VESubtitle *> *copy = [NSMutableArray array];
+  for (VESubtitle *subtitle in [self subtitles])
+    [copy addObject: [[subtitle copy] autorelease]];
+  return copy;
+}
+
+- (void)addSubtitleAtTime:(double)time
+{
+  NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
+  [subtitles addObject: [[VESubtitle subtitleWithStart: time
+                                                   end: time + kDefaultDuration
+                                                  text: @""] autorelease]];
+  [self applyList: subtitles name: @"Add Subtitle"];
+}
+
+- (void)removeSubtitleAtIndex:(NSInteger)index
+{
+  NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
+  if (index < 0 || index >= (NSInteger) [subtitles count])
+    return;
+  [subtitles removeObjectAtIndex: index];
+  [self applyList: subtitles name: @"Remove Subtitle"];
+}
+
+- (void)setText:(NSString *)text forSubtitleAtIndex:(NSInteger)index
+{
+  NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
+  if (index < 0 || index >= (NSInteger) [subtitles count])
+    return;
+  subtitles[index].text = text ?: @"";
+  [self applyList: subtitles name: @"Subtitle Text"];
+}
+
+- (void)setStart:(double)start end:(double)end
+    forSubtitleAtIndex:(NSInteger)index
+{
+  NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
+  if (index < 0 || index >= (NSInteger) [subtitles count]
+      || start < 0.0 || end <= start)
+    return;
+  subtitles[index].startTime = start;
+  subtitles[index].endTime = end;
+  [self applyList: subtitles name: @"Subtitle Times"];
+}
+
+#pragma mark - What the buttons do
+
+- (void)addAtPlayhead:(id)sender
+{
+  (void)sender;
+  [self addSubtitleAtTime: [_document.timelineController playheadTime]];
+}
+
+- (void)removeSelected:(id)sender
+{
+  (void)sender;
+  [self removeSubtitleAtIndex: [_tableView selectedRow]];
+}
+
+- (void)textEdited:(id)sender
+{
+  (void)sender;
+  [self setText: [_textField stringValue]
+    forSubtitleAtIndex: [_tableView selectedRow]];
+}
+
+- (void)timesEdited:(id)sender
+{
+  (void)sender;
+  double start = [VETimecode secondsFromString: [_startField stringValue]
+                                           fps: [self projectFPS]];
+  double end = [VETimecode secondsFromString: [_endField stringValue]
+                                         fps: [self projectFPS]];
+  if (start < 0.0 || end < 0.0)
+    {
+      /* A time that is not a time leaves the subtitle alone. */
+      [self showSelection];
+      return;
+    }
+  [self setStart: start end: end
+    forSubtitleAtIndex: [_tableView selectedRow]];
+}
+
+- (void)close:(id)sender
+{
+  (void)sender;
+  [_window orderOut: nil];
+}
+
+- (void)setDocument:(VideoDocument *)document
+{
+  _document = document;
+  [self reload];
+}
+
+- (void)showForDocument:(VideoDocument *)document
+{
+  [self setDocument: document];
+  [_window center];
+  [_window makeKeyAndOrderFront: nil];
+}
+
+- (NSWindow *)window
+{
+  return _window;
+}
+
+@end

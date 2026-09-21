@@ -11,6 +11,7 @@
 #import "VEErrorPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEMixerPanel.h"
+#import "VESubtitlePanel.h"
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
@@ -421,6 +422,9 @@
                         action: @selector(performZoom:)
                  keyEquivalent: @""];
   [windowMenu addItem: [NSMenuItem separatorItem]];
+  [windowMenu addItemWithTitle: @"Subtitles"
+                        action: @selector(showSubtitles:)
+                 keyEquivalent: @""];
   [windowMenu addItemWithTitle: @"Mixer"
                         action: @selector(showMixer:)
                  keyEquivalent: @""];
@@ -627,6 +631,13 @@
   if (![document exportSubtitlesToURL:
           [NSURL fileURLWithPath: [panel filename]] error: &error])
     [VEErrorPanel presentError: error];
+}
+
+- (void)showSubtitles:(id)sender
+{
+  (void)sender;
+  [[VESubtitlePanel sharedPanel]
+    showForDocument: [self currentVideoDocument]];
 }
 
 - (void)showMixer:(id)sender

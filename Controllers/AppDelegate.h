@@ -20,6 +20,7 @@
 - (void)newDocumentFromTemplate:(VEProjectTemplate *)projectTemplate;
 - (void)showPreferences:(id)sender;
 - (void)showMixer:(id)sender;
+- (void)showSubtitles:(id)sender;
 - (void)archiveProject:(id)sender;
 - (void)importSubtitles:(id)sender;
 - (void)exportSubtitles:(id)sender;
