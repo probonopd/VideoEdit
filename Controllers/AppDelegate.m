@@ -18,6 +18,7 @@
 #import "VEProject.h"
 #import "MainWindowController.h"
 #import "VEMenuChoices.h"
+#import "VECapturePanel.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "TimelineController.h"
@@ -87,6 +88,12 @@
   [fileMenu addItemWithTitle: _(@"Import Media...")
                       action: @selector(importMedia:)
                keyEquivalent: @"i"];
+  [fileMenu addItemWithTitle: _(@"Record...")
+                      action: @selector(showRecordPanel:)
+               keyEquivalent: @"R"];
+  [[fileMenu itemAtIndex: [fileMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [fileMenu addItem: [NSMenuItem separatorItem]];
   /* Closing the window closes its project, asking to save it first. */
   [fileMenu addItemWithTitle: _(@"Close")
@@ -926,6 +933,18 @@
 - (void)nudgeRight:(id)sender
 {
   [[self currentVideoDocument].mainWindowController nudgeRight: sender];
+}
+
+- (void)showRecordPanel:(id)sender
+{
+  (void)sender;
+  VideoDocument *document = [self currentVideoDocument];
+  if (document == nil)
+    {
+      NSBeep();
+      return;
+    }
+  [[VECapturePanel sharedPanel] showForDocument: document];
 }
 
 - (void)synchronizeClipsByAudio:(id)sender

@@ -152,6 +152,11 @@ The export runs in the background. You can continue editing while it renders.
 | Rename chosen media | F2 in the browser |
 | Cut to the camera on track V1 ... V9 | 1 ... 9 in the timeline |
 
+Recording: File > Record... (Cmd+Shift+R) records the screen or a
+camera, with sound from PulseAudio, ALSA, sndio or OSS or without, into
+the Movies folder ("VideoEdit Recordings") and puts the recording into
+the project's library when it is stopped.
+
 Multicam: put each camera's clip on its own video track (V1 is the
 storyline, then V2, V3, ...), select them and choose Timeline >
 Synchronize Clips by Audio; then play and press 1, 2, 3 ... in the

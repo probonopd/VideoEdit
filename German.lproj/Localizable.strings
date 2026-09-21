@@ -63,6 +63,7 @@
 "Brightness" = "Helligkeit";
 "Browse..." = "Auswählen …";
 "Cache" = "Zwischenspeicher";
+"Camera (%@)" = "Kamera (%@)";
 "Cancel" = "Abbrechen";
 "Center" = "Mitte";
 "Centered Title" = "Zentrierter Titel";
@@ -130,6 +131,7 @@
 "Enter Full Screen" = "Vollbild";
 "Enter title text" = "Titeltext eingeben";
 "Enter watermark text" = "Text des Wasserzeichens eingeben";
+"Entire Screen" = "Ganzer Bildschirm";
 "Exclusion" = "Ausschluss";
 "Exit Full Screen" = "Vollbild beenden";
 "Exit PiP" = "Bild-in-Bild beenden";
@@ -248,6 +250,7 @@
 "No GPU detected" = "Keine GPU gefunden";
 "No Output Path" = "Kein Zielort";
 "No Recent Projects" = "Keine zuletzt benutzten Projekte";
+"No Sound" = "Kein Ton";
 "No audio effects applied" = "Keine Audioeffekte";
 "No effects applied" = "Keine Effekte";
 "No media yet. Import files to get started." = "Noch keine Medien. Zum Anfangen Dateien importieren.";
@@ -259,6 +262,7 @@
 "Normal" = "Normal";
 "Normalize" = "Normalisieren";
 "Notes" = "Notizen";
+"Nothing is being recorded." = "Es wird nichts aufgenommen.";
 "Nothing matches the current search." = "Nichts passt zur Suche.";
 "Nothing was written. Check the settings and the place the film should be written to." = "Es wurde nichts geschrieben. Die Einstellungen und den Zielort des Films prüfen.";
 "Nudge" = "Verschieben";
@@ -308,6 +312,13 @@
 "Quit VideoEdit" = "VideoEdit beenden";
 "Random Dissolve" = "Zufälliges Überblenden";
 "Ratio:" = "Verhältnis:";
+"Record" = "Aufnehmen";
+"Record..." = "Aufnehmen …";
+"Record:" = "Aufnehmen:";
+"Recording" = "Aufnahme";
+"Recording %02ld:%02ld" = "Aufnahme %02ld:%02ld";
+"Recording could not start." = "Die Aufnahme konnte nicht beginnen.";
+"Recording could not start: %@" = "Die Aufnahme konnte nicht beginnen: %@";
 "Recover" = "Wiederherstellen";
 "Recover unsaved changes?" = "Nicht gesicherte Änderungen wiederherstellen?";
 "Red" = "Rot";
@@ -376,6 +387,7 @@
 "Something went wrong." = "Etwas ist schiefgegangen.";
 "Sort By" = "Sortieren nach";
 "Sort order" = "Reihenfolge";
+"Sound:" = "Ton:";
 "Speed Keyframes" = "Tempo-Schlüsselbilder";
 "Speed:" = "Tempo:";
 "Speed: %lu keyframes" = "Tempo: %lu Schlüsselbilder";
@@ -384,8 +396,10 @@
 "Split Clip" = "Clip teilen";
 "Split at Playhead" = "An der Abspielposition teilen";
 "Stabilization" = "Stabilisierung";
+"Start Recording" = "Aufnahme starten";
 "Start the part of the media to add here" = "Hier beginnt der Teil der Medien, der hinzugefügt wird";
 "Start:" = "Anfang:";
+"Stop Recording" = "Aufnahme beenden";
 "Straight" = "Gerade";
 "Strength:" = "Stärke:";
 "Strong Sharpen" = "Stark scharfzeichnen";
@@ -406,6 +420,7 @@
 "The MLT tractor could not be created." = "Der MLT-Tractor konnte nicht erstellt werden.";
 "The audio analysis could not be saved." = "Die Tonanalyse konnte nicht gesichert werden.";
 "The audio could not be analyzed." = "Der Ton konnte nicht analysiert werden.";
+"The camera %@ is not there." = "Die Kamera %@ ist nicht vorhanden.";
 "The clips could not be put in step." = "Die Clips konnten nicht in Gleichlauf gebracht werden.";
 "The export settings do not describe a film." = "Die Exporteinstellungen beschreiben keinen Film.";
 "The export was cancelled." = "Der Export wurde abgebrochen.";
@@ -428,6 +443,8 @@
 "The project has no settings." = "Das Projekt hat keine Einstellungen.";
 "The project was archived" = "Das Projekt wurde archiviert";
 "The qtblend compositor is required but unavailable." = "Der Compositor qtblend wird gebraucht, ist aber nicht verfügbar.";
+"The recording could not be finished: %@" = "Die Aufnahme konnte nicht abgeschlossen werden: %@";
+"The recording could not be kept." = "Die Aufnahme konnte nicht behalten werden.";
 "The render graph could not be serialized." = "Der Wiedergabegraph konnte nicht geschrieben werden.";
 "The render graph could not be written." = "Der Wiedergabegraph konnte nicht gesichert werden.";
 "The title graphic could not be rendered." = "Die Titelgrafik konnte nicht erstellt werden.";
@@ -478,6 +495,7 @@
 "VP9" = "VP9";
 "Video Bitrate:" = "Video-Bitrate:";
 "Video Track" = "Videospur";
+"VideoEdit Recordings" = "VideoEdit-Aufnahmen";
 "VideoEdit ended unexpectedly while these projects had unsaved changes: %@." = "VideoEdit wurde unerwartet beendet, während diese Projekte nicht gesicherte Änderungen hatten: %@.";
 "VideoEdit reads SRT files, where each entry has a number, a line with its times and its text." = "VideoEdit liest SRT-Dateien, in denen jeder Eintrag eine Nummer, eine Zeile mit seinen Zeiten und seinen Text hat.";
 "View" = "Darstellung";
@@ -511,6 +529,7 @@
 "ffmpeg exited with status %d" = "ffmpeg wurde mit Status %d beendet";
 "ffmpeg not found on PATH." = "ffmpeg wurde nicht gefunden.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip." = "ffmpeg wurde nicht gefunden. VideoEdit braucht FFmpeg, um den Ton eines Clips zu lesen.";
+"ffmpeg was not found. VideoEdit needs FFmpeg to record." = "ffmpeg wurde nicht gefunden. VideoEdit braucht FFmpeg zum Aufnehmen.";
 "ffprobe was not found. VideoEdit needs FFmpeg to read media files." = "ffprobe wurde nicht gefunden. VideoEdit braucht FFmpeg, um Mediendateien zu lesen.";
 "gain-b" = "Lichter Blau";
 "gain-g" = "Lichter Grün";

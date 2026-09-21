@@ -125,6 +125,22 @@ int main(void)
   PASS([english count] > 400 && [german count] == [english count],
        "both tables are read (%lu and %lu entries)",
        (unsigned long)[english count], (unsigned long)[german count]);
+  /* One text, two meanings ("Screen" the blend mode and the recording
+   * source) would get one translation; each key must appear once. */
+  for (NSString *language in @[ @"English", @"German" ])
+    {
+      NSString *text = [NSString stringWithContentsOfFile:
+        [NSString stringWithFormat: @"../../%@.lproj/Localizable.strings",
+                  language] encoding: NSUTF8StringEncoding error: NULL];
+      NSUInteger entries = 0;
+      for (NSString *line in [text componentsSeparatedByString: @"\n"])
+        if ([line hasPrefix: @"\""])
+          entries++;
+      PASS(entries == [table(language) count],
+           "every text is in the %s table once (%lu lines, %lu texts)",
+           [language UTF8String], (unsigned long)entries,
+           (unsigned long)[table(language) count]);
+    }
 
   NSMutableSet *needed = [NSMutableSet setWithSet: sourceKeys()];
   PASS([needed count] > 400, "the sources mark their texts (%lu)",

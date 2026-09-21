@@ -63,6 +63,7 @@
 "Brightness" = "Brightness";
 "Browse..." = "Browse...";
 "Cache" = "Cache";
+"Camera (%@)" = "Camera (%@)";
 "Cancel" = "Cancel";
 "Center" = "Center";
 "Centered Title" = "Centered Title";
@@ -130,6 +131,7 @@
 "Enter Full Screen" = "Enter Full Screen";
 "Enter title text" = "Enter title text";
 "Enter watermark text" = "Enter watermark text";
+"Entire Screen" = "Entire Screen";
 "Exclusion" = "Exclusion";
 "Exit Full Screen" = "Exit Full Screen";
 "Exit PiP" = "Exit PiP";
@@ -248,6 +250,7 @@
 "No GPU detected" = "No GPU detected";
 "No Output Path" = "No Output Path";
 "No Recent Projects" = "No Recent Projects";
+"No Sound" = "No Sound";
 "No audio effects applied" = "No audio effects applied";
 "No effects applied" = "No effects applied";
 "No media yet. Import files to get started." = "No media yet. Import files to get started.";
@@ -259,6 +262,7 @@
 "Normal" = "Normal";
 "Normalize" = "Normalize";
 "Notes" = "Notes";
+"Nothing is being recorded." = "Nothing is being recorded.";
 "Nothing matches the current search." = "Nothing matches the current search.";
 "Nothing was written. Check the settings and the place the film should be written to." = "Nothing was written. Check the settings and the place the film should be written to.";
 "Nudge" = "Nudge";
@@ -308,6 +312,13 @@
 "Quit VideoEdit" = "Quit VideoEdit";
 "Random Dissolve" = "Random Dissolve";
 "Ratio:" = "Ratio:";
+"Record" = "Record";
+"Record..." = "Record...";
+"Record:" = "Record:";
+"Recording" = "Recording";
+"Recording %02ld:%02ld" = "Recording %02ld:%02ld";
+"Recording could not start." = "Recording could not start.";
+"Recording could not start: %@" = "Recording could not start: %@";
 "Recover" = "Recover";
 "Recover unsaved changes?" = "Recover unsaved changes?";
 "Red" = "Red";
@@ -376,6 +387,7 @@
 "Something went wrong." = "Something went wrong.";
 "Sort By" = "Sort By";
 "Sort order" = "Sort order";
+"Sound:" = "Sound:";
 "Speed Keyframes" = "Speed Keyframes";
 "Speed:" = "Speed:";
 "Speed: %lu keyframes" = "Speed: %lu keyframes";
@@ -384,8 +396,10 @@
 "Split Clip" = "Split Clip";
 "Split at Playhead" = "Split at Playhead";
 "Stabilization" = "Stabilization";
+"Start Recording" = "Start Recording";
 "Start the part of the media to add here" = "Start the part of the media to add here";
 "Start:" = "Start:";
+"Stop Recording" = "Stop Recording";
 "Straight" = "Straight";
 "Strength:" = "Strength:";
 "Strong Sharpen" = "Strong Sharpen";
@@ -406,6 +420,7 @@
 "The MLT tractor could not be created." = "The MLT tractor could not be created.";
 "The audio analysis could not be saved." = "The audio analysis could not be saved.";
 "The audio could not be analyzed." = "The audio could not be analyzed.";
+"The camera %@ is not there." = "The camera %@ is not there.";
 "The clips could not be put in step." = "The clips could not be put in step.";
 "The export settings do not describe a film." = "The export settings do not describe a film.";
 "The export was cancelled." = "The export was cancelled.";
@@ -428,6 +443,8 @@
 "The project has no settings." = "The project has no settings.";
 "The project was archived" = "The project was archived";
 "The qtblend compositor is required but unavailable." = "The qtblend compositor is required but unavailable.";
+"The recording could not be finished: %@" = "The recording could not be finished: %@";
+"The recording could not be kept." = "The recording could not be kept.";
 "The render graph could not be serialized." = "The render graph could not be serialized.";
 "The render graph could not be written." = "The render graph could not be written.";
 "The title graphic could not be rendered." = "The title graphic could not be rendered.";
@@ -478,6 +495,7 @@
 "VP9" = "VP9";
 "Video Bitrate:" = "Video Bitrate:";
 "Video Track" = "Video Track";
+"VideoEdit Recordings" = "VideoEdit Recordings";
 "VideoEdit ended unexpectedly while these projects had unsaved changes: %@." = "VideoEdit ended unexpectedly while these projects had unsaved changes: %@.";
 "VideoEdit reads SRT files, where each entry has a number, a line with its times and its text." = "VideoEdit reads SRT files, where each entry has a number, a line with its times and its text.";
 "View" = "View";
@@ -511,6 +529,7 @@
 "ffmpeg exited with status %d" = "ffmpeg exited with status %d";
 "ffmpeg not found on PATH." = "ffmpeg not found on PATH.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip." = "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip.";
+"ffmpeg was not found. VideoEdit needs FFmpeg to record." = "ffmpeg was not found. VideoEdit needs FFmpeg to record.";
 "ffprobe was not found. VideoEdit needs FFmpeg to read media files." = "ffprobe was not found. VideoEdit needs FFmpeg to read media files.";
 "gain-b" = "Gain Blue";
 "gain-g" = "Gain Green";
