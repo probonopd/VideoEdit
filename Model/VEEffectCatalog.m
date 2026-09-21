@@ -154,6 +154,27 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
       VEEffectParameterSpec *opacityLevel =
         [[VEEffectParameterSpec alloc] initWithName: @"opacity"
                                             default: 1.0 min: 0.0 max: 1.0];
+      /* A grade in three bands per channel: what the shadows, the
+       * middle and the highlights do. Neutral is lift 0, gamma 1,
+       * gain 1. */
+      NSMutableArray<VEEffectParameterSpec *> *gradeParameters =
+        [NSMutableArray array];
+      for (NSString *channel in @[ @"r", @"g", @"b" ])
+        [gradeParameters addObject:
+          [[VEEffectParameterSpec alloc]
+              initWithName: [@"lift-" stringByAppendingString: channel]
+                   default: 0.0 min: 0.0 max: 0.5]];
+      for (NSString *channel in @[ @"r", @"g", @"b" ])
+        [gradeParameters addObject:
+          [[VEEffectParameterSpec alloc]
+              initWithName: [@"gamma-" stringByAppendingString: channel]
+                   default: 1.0 min: 0.1 max: 3.0]];
+      for (NSString *channel in @[ @"r", @"g", @"b" ])
+        [gradeParameters addObject:
+          [[VEEffectParameterSpec alloc]
+              initWithName: [@"gain-" stringByAppendingString: channel]
+                   default: 1.0 min: 0.0 max: 3.0]];
+
       /* Kelvin like a camera's white balance: lower is warmer. */
       VEEffectParameterSpec *temperatureKelvin =
         [[VEEffectParameterSpec alloc] initWithName: @"kelvin"
@@ -181,6 +202,10 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
                                          label: @"Saturation"
                                        category: VEEffectCategoryColor
                                     parameters: @[ sLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"grade"
+                                         label: @"Color Grade"
+                                       category: VEEffectCategoryColor
+                                    parameters: gradeParameters],
         [[VEEffectDefinition alloc] initWithID: @"temperature"
                                          label: @"Color Temperature"
                                        category: VEEffectCategoryColor

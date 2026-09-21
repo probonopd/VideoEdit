@@ -122,6 +122,33 @@ int main(void)
        "a warmer temperature makes the picture warmer than a colder one "
        "(%.3f against %.3f)", warmRed - warmBlue, coldRed - coldBlue);
 
+  /* Colour grading: the shadows, the middle and the highlights of each
+   * channel, on one filter (SPEC 17 goes as far as basic colour; this is
+   * what a grade needs beyond it). */
+  {
+    VEProject *graded = redProject(@"grade", @"gain-b", 2.0);
+    NSImage *bluer = renderWith(graded);
+    PASS(bluer != nil, "a graded clip renders");
+
+    double plainRed = 0.0, plainBlue = 0.0, gradedRed = 0.0, gradedBlue = 0.0;
+    meanColor(plain, &plainRed, &plainBlue);
+    meanColor(bluer, &gradedRed, &gradedBlue);
+    PASS(gradedBlue > plainBlue * 1.5,
+         "lifting the blue gain puts blue into the picture (%.3f to %.3f)",
+         plainBlue, gradedBlue);
+    PASS(fabs(gradedRed - plainRed) < 0.1,
+         "and leaves the other channels alone (%.3f to %.3f)",
+         plainRed, gradedRed);
+
+    /* Pulling a channel's gain down takes it out of the picture. */
+    NSImage *darker = renderWith(redProject(@"grade", @"gain-r", 0.4));
+    double darkRed = 0.0, darkBlue = 0.0;
+    meanColor(darker, &darkRed, &darkBlue);
+    PASS(darkRed < plainRed - 0.1,
+         "and pulling the red gain down takes red out (%.3f to %.3f)",
+         plainRed, darkRed);
+  }
+
   VETestCleanupFixtures();
   [arp release];
   return 0;

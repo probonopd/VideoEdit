@@ -952,6 +952,25 @@ static double VEClamp(double v, double lo, double hi)
         [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
       paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
     }
+  else if ([eid isEqualToString: @"grade"])
+    {
+      filter = mlt_factory_filter(_profile, "lift_gamma_gain", NULL);
+      if (filter)
+        {
+          [self applyGrade: effect toFilter: filter];
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
   else if ([eid isEqualToString: @"temperature"])
     {
       filterService = "avfilter.colortemperature";
@@ -1091,6 +1110,22 @@ static double VEClamp(double v, double lo, double hi)
     NSLog(@"[VEMediaEngine] WARNING: MLT service for effect '%@' "
           @"unavailable; effect skipped",
           eid);
+}
+
+/* The nine numbers of a grade, named the same way in the model and in
+ * the filter apart from the separator. */
+- (void)applyGrade:(VEEffect *)effect toFilter:(mlt_filter)filter
+{
+  mlt_properties properties = mlt_filter_properties(filter);
+  for (NSString *band in @[ @"lift", @"gamma", @"gain" ])
+    for (NSString *channel in @[ @"r", @"g", @"b" ])
+      {
+        NSString *name = [NSString stringWithFormat: @"%@-%@", band, channel];
+        NSString *property =
+          [NSString stringWithFormat: @"%@_%@", band, channel];
+        mlt_properties_set(properties, [property UTF8String],
+          [VENum([effect valueForParameterNamed: name]) UTF8String]);
+      }
 }
 
 - (void)applyAudioEffect:(VEAudioEffect *)audioEffect
@@ -2716,6 +2751,10 @@ static const char *VETransitionColour(VETransitionModel *model)
       mlt_properties fp = mlt_filter_properties(filter);
       mlt_properties_set(fp, "av.saturation",
           [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"grade"])
+    {
+      [self applyGrade: effect toFilter: filter];
     }
   else if ([eid isEqualToString: @"temperature"])
     {
