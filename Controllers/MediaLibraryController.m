@@ -10,6 +10,7 @@
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
 #import "VEErrorPanel.h"
+#import "VETextPrompt.h"
 #import "TimelineController.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
@@ -228,12 +229,14 @@
 
 #pragma mark - Rename
 
-- (void)renameSelectedAsset:(NSString *)newName
+/* Asks for the new name; there is no place in the browser to type it. */
+- (void)promptToRenameAsset:(VEMediaAsset *)asset
 {
-  NSArray<VEMediaAsset *> *selected = [_browserView selectedAssets];
-  if ([selected count] != 1)
-    return;
-  [self renameAsset: [selected firstObject] to: newName];
+  NSString *name = [VETextPrompt runWithTitle: _(@"Rename Media")
+                                        label: _(@"Name:")
+                                         text: asset.name];
+  if (name != nil)
+    [self renameAsset: asset to: name];
 }
 
 - (void)renameAsset:(VEMediaAsset *)asset to:(NSString *)newName

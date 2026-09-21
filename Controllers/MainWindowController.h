@@ -40,6 +40,7 @@
 - (void)trimEndToPlayhead:(id)sender;
 - (void)nudgeLeft:(id)sender;
 - (void)nudgeRight:(id)sender;
+- (void)renameMedia:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
 - (void)deleteSelected:(id)sender;
 - (void)rippleDeleteSelected:(id)sender;

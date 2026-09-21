@@ -916,7 +916,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 #pragma mark - Keyboard
 
 /* The browser can be used without a mouse (SPEC 41): arrows walk the
- * grid, shift extends the choice, Return adds, Delete removes. */
+ * grid, shift extends the choice, Return adds, Delete removes and F2
+ * renames, as in file managers. */
 - (void)keyDown:(NSEvent *)event
 {
   NSString *characters = [event charactersIgnoringModifiers];
@@ -966,6 +967,9 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       case 0x08:
       case NSDeleteFunctionKey:
         [self removeAction: self];
+        return;
+      case NSF2FunctionKey:
+        [self renameAction: self];
         return;
       default:
         [super keyDown: event];

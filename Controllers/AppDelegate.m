@@ -162,6 +162,9 @@
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [editMenu addItem: [NSMenuItem separatorItem]];
+  [editMenu addItemWithTitle: _(@"Rename Media...")
+                      action: @selector(renameMedia:)
+               keyEquivalent: @""];
   [editMenu addItemWithTitle: _(@"Replace Media")
                       action: @selector(replaceMedia:)
                keyEquivalent: @"r"];
@@ -908,6 +911,11 @@
 - (void)nudgeRight:(id)sender
 {
   [[self currentVideoDocument].mainWindowController nudgeRight: sender];
+}
+
+- (void)renameMedia:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController renameMedia: sender];
 }
 
 - (void)focusMediaBrowser:(id)sender

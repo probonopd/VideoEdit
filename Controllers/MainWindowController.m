@@ -384,7 +384,19 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 - (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset
 {
   (void)browser;
-  [_mediaLibraryController renameSelectedAsset: asset.name];
+  [_mediaLibraryController promptToRenameAsset: asset];
+}
+
+- (void)renameMedia:(id)sender
+{
+  (void)sender;
+  NSArray<VEMediaAsset *> *selected = [_mediaBrowser selectedAssets];
+  if ([selected count] != 1)
+    {
+      NSBeep();
+      return;
+    }
+  [_mediaLibraryController promptToRenameAsset: [selected firstObject]];
 }
 
 - (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray<VEMediaAsset *> *)assets

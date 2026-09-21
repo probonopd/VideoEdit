@@ -1,4 +1,4 @@
-/* Generated from the sources; see AGENTS.md, Translations. */
+/* Kept in step with the sources by t_Model_Translations; see AGENTS.md. */
 
 "%.0f deg" = "%.0f deg";
 "%@ could not be imported." = "%@ could not be imported.";
@@ -319,6 +319,7 @@
 "Rename Marker" = "Rename Marker";
 "Rename Marker..." = "Rename Marker...";
 "Rename Media" = "Rename Media";
+"Rename Media..." = "Rename Media...";
 "Replace Media" = "Replace Media";
 "Replace Media..." = "Replace Media...";
 "Resize" = "Resize";

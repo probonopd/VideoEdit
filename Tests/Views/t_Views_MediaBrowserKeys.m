@@ -19,6 +19,7 @@
 @public
   NSUInteger adds;
   NSArray *removed;
+  VEMediaAsset *renamed;
 }
 @end
 
@@ -27,6 +28,11 @@
 {
   (void)browser;
   adds++;
+}
+- (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset
+{
+  (void)browser;
+  renamed = asset;
 }
 - (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray *)assets
 {
@@ -102,6 +108,16 @@ int main(void)
                              NSShiftKeyMask)];
   PASS([[browser selectedAssets] count] == 2,
        "with shift the choice grows instead of moving");
+
+  [browser keyDown: keyEvent(browser, NSF2FunctionKey, 0)];
+  PASS(delegate->renamed == nil,
+       "F2 renames nothing while several files are chosen");
+  [browser keyDown: keyEvent(browser, NSHomeFunctionKey, 0)];
+  [browser keyDown: keyEvent(browser, NSF2FunctionKey, 0)];
+  PASS_EQUAL([delegate->renamed name], @"a.mp4",
+             "and asks to rename the one that is chosen");
+  [browser keyDown: keyEvent(browser, NSRightArrowFunctionKey,
+                             NSShiftKeyMask)];
 
   [browser keyDown: keyEvent(browser, '\r', 0)];
   PASS(delegate->adds == 1, "Return puts the chosen media into the film");

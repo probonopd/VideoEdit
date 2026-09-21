@@ -197,7 +197,8 @@ int main(void)
   PASS(findItem(menu, @"Trim Start to Playhead") != nil
        && findItem(menu, @"Trim End to Playhead") != nil
        && findItem(menu, @"Nudge Left") != nil
-       && findItem(menu, @"Nudge Right") != nil,
+       && findItem(menu, @"Nudge Right") != nil
+       && findItem(menu, @"Rename Media...") != nil,
        "the timeline's own keys are listed in the menus too");
 
   [delegate release];

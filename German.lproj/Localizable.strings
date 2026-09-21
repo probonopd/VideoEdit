@@ -1,4 +1,4 @@
-/* Generated from the sources; see AGENTS.md, Translations. */
+/* Kept in step with the sources by t_Model_Translations; see AGENTS.md. */
 
 "%.0f deg" = "%.0f Grad";
 "%@ could not be imported." = "%@ konnte nicht importiert werden.";
@@ -20,7 +20,7 @@
 "AV1" = "AV1";
 "About VideoEdit" = "Über VideoEdit";
 "Across:" = "Waagerecht:";
-"Add" = "Hinzufügen";
+"Add" = "Dazu";
 "Add Effect" = "Effekt hinzufügen";
 "Add Marker" = "Marker setzen";
 "Add Marker Here" = "Marker hier setzen";
@@ -319,6 +319,7 @@
 "Rename Marker" = "Marker umbenennen";
 "Rename Marker..." = "Marker umbenennen …";
 "Rename Media" = "Medien umbenennen";
+"Rename Media..." = "Medien umbenennen …";
 "Replace Media" = "Medien ersetzen";
 "Replace Media..." = "Medien ersetzen …";
 "Resize" = "Größe ändern";
