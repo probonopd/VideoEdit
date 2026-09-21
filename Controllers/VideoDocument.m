@@ -9,6 +9,7 @@
 #import <AppKit/AppKit.h>
 #import "VEProject.h"
 #import "VESubtitleFile.h"
+#import "VEPreferences.h"
 #import "VEAssetCommands.h"
 #import "VECommandStack.h"
 #import "VEMediaEngine.h"
@@ -26,7 +27,6 @@
 
 /* Long enough to write once for a burst of edits such as a slider drag,
  * short enough that little is lost in a crash. */
-static const NSTimeInterval kRecoveryWriteDelay = 2.0;
 
 @interface VideoDocument ()
 @end
@@ -194,7 +194,8 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
                                              object: nil];
   [self performSelector: @selector(writeRecoveryRecord)
              withObject: nil
-             afterDelay: kRecoveryWriteDelay];
+             afterDelay: [[VEPreferences sharedPreferences]
+                            recoveryDelay]];
 }
 
 - (void)writeRecoveryRecord

@@ -1,0 +1,111 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEPreferences.h"
+
+static NSString * const kWidthKey = @"VEDefaultWidth";
+static NSString * const kHeightKey = @"VEDefaultHeight";
+static NSString * const kFPSKey = @"VEDefaultFPS";
+static NSString * const kProxyModeKey = @"VEDefaultProxyMode";
+static NSString * const kRecoveryDelayKey = @"VERecoveryDelay";
+
+@implementation VEPreferences
+
++ (instancetype)sharedPreferences
+{
+  static VEPreferences *shared = nil;
+  if (shared == nil)
+    shared = [[VEPreferences alloc] init];
+  return shared;
+}
+
+- (NSUserDefaults *)defaults
+{
+  return [NSUserDefaults standardUserDefaults];
+}
+
+- (int)defaultWidth
+{
+  NSInteger width = [[self defaults] integerForKey: kWidthKey];
+  return width > 0 ? (int) width : 1920;
+}
+
+- (void)setDefaultWidth:(int)width
+{
+  if (width <= 0)
+    return;
+  [[self defaults] setInteger: width forKey: kWidthKey];
+}
+
+- (int)defaultHeight
+{
+  NSInteger height = [[self defaults] integerForKey: kHeightKey];
+  return height > 0 ? (int) height : 1080;
+}
+
+- (void)setDefaultHeight:(int)height
+{
+  if (height <= 0)
+    return;
+  [[self defaults] setInteger: height forKey: kHeightKey];
+}
+
+- (double)defaultFPS
+{
+  double fps = [[self defaults] doubleForKey: kFPSKey];
+  return fps > 0.0 ? fps : 30.0;
+}
+
+- (void)setDefaultFPS:(double)fps
+{
+  if (fps <= 0.0)
+    return;
+  [[self defaults] setDouble: fps forKey: kFPSKey];
+}
+
+- (VEProxyMode)proxyMode
+{
+  if ([[self defaults] objectForKey: kProxyModeKey] == nil)
+    return VEProxyModeAutomatic;
+  return (VEProxyMode) [[self defaults] integerForKey: kProxyModeKey];
+}
+
+- (void)setProxyMode:(VEProxyMode)mode
+{
+  [[self defaults] setInteger: mode forKey: kProxyModeKey];
+}
+
+- (NSTimeInterval)recoveryDelay
+{
+  double delay = [[self defaults] doubleForKey: kRecoveryDelayKey];
+  return delay > 0.0 ? delay : 2.0;
+}
+
+- (void)setRecoveryDelay:(NSTimeInterval)delay
+{
+  if (delay <= 0.0)
+    return;
+  [[self defaults] setDouble: delay forKey: kRecoveryDelayKey];
+}
+
+- (VEProjectSettings *)settingsForNewProject
+{
+  VEProjectSettings *settings = [VEProjectSettings defaultSettings];
+  settings.width = [self defaultWidth];
+  settings.height = [self defaultHeight];
+  settings.fps = [self defaultFPS];
+  settings.proxyMode = [self proxyMode];
+  return settings;
+}
+
+- (void)resetToDefaults
+{
+  for (NSString *key in @[ kWidthKey, kHeightKey, kFPSKey, kProxyModeKey,
+                           kRecoveryDelayKey ])
+    [[self defaults] removeObjectForKey: key];
+}
+
+@end

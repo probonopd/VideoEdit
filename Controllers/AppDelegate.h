@@ -18,6 +18,7 @@
 
 - (void)findClip:(id)sender;
 - (void)newDocumentFromTemplate:(VEProjectTemplate *)projectTemplate;
+- (void)showPreferences:(id)sender;
 - (void)archiveProject:(id)sender;
 - (void)importSubtitles:(id)sender;
 - (void)exportSubtitles:(id)sender;

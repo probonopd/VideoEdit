@@ -1,0 +1,31 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <AppKit/AppKit.h>
+
+/* What the editor does before a project says otherwise (SPEC 41: the UI
+ * has to be adjustable): the format a new film gets, whether proxies are
+ * made and how soon unsaved work is written away. */
+@interface VEPreferencesPanel : NSObject
+{
+  NSWindow *_window;
+  NSTextField *_widthField;
+  NSTextField *_heightField;
+  NSTextField *_fpsField;
+  NSPopUpButton *_proxyPopup;
+  NSSlider *_recoverySlider;
+  NSTextField *_recoveryLabel;
+}
+
++ (instancetype)sharedPanel;
+
+- (void)show;
+/* Reads the controls into the preferences; the panel writes on every
+ * change, so there is nothing to confirm. */
+- (void)apply:(id)sender;
+- (NSWindow *)window;
+
+@end

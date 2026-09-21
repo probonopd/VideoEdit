@@ -5,6 +5,7 @@
  */
 
 #import "VEProject.h"
+#import "VEPreferences.h"
 #import "VESubtitle.h"
 
 /* 2 adds the subtitles of the film; a project of version 1 has none and
@@ -24,7 +25,9 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   self = [super init];
   if (self != nil)
     {
-      _settings = [[VEProjectSettings defaultSettings] copy];
+      /* A new film starts in the format the user works in. */
+      _settings = [[[VEPreferences sharedPreferences] settingsForNewProject]
+                    copy];
       _metadata = [[VEProjectMetadata metadata] retain];
       _assets = [NSMutableArray new];
       _timeline = [[VETimeline alloc] init];

@@ -1,0 +1,148 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEPreferencesPanel.h"
+#import "VEPreferences.h"
+#import "VEDialogLayout.h"
+#import "AppearanceMetrics.h"
+
+static const CGFloat kPanelWidth = 420.0;
+
+@implementation VEPreferencesPanel
+
++ (instancetype)sharedPanel
+{
+  static VEPreferencesPanel *shared = nil;
+  if (shared == nil)
+    shared = [[VEPreferencesPanel alloc] init];
+  return shared;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    [self build];
+  return self;
+}
+
+- (void)dealloc
+{
+  [_window release];
+  [super dealloc];
+}
+
+- (void)build
+{
+  _window = [[NSWindow alloc]
+    initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 200)
+              styleMask: (NSTitledWindowMask | NSClosableWindowMask)
+                backing: NSBackingStoreBuffered
+                  defer: YES];
+  [_window setTitle: @"Preferences"];
+  [_window setReleasedWhenClosed: NO];
+
+  NSView *content = [_window contentView];
+  VEDialogLayout *layout =
+    [[VEDialogLayout alloc] initWithView: content
+                                    left: METRICS_CONTENT_SIDE_MARGIN
+                              labelWidth: 150];
+
+  [layout addGroupTitle: @"New Projects"];
+  _widthField = [VEDialogLayout textFieldWithWidth: 70];
+  _heightField = [VEDialogLayout textFieldWithWidth: 70];
+  [_widthField setTarget: self];
+  [_widthField setAction: @selector(apply:)];
+  [_heightField setTarget: self];
+  [_heightField setAction: @selector(apply:)];
+  [layout addRowWithLabel: @"Frame Size:"
+                 controls: @[ _widthField,
+                              [VEDialogLayout labelWithString: @"x"],
+                              _heightField ]];
+
+  _fpsField = [VEDialogLayout textFieldWithWidth: 70];
+  [_fpsField setTarget: self];
+  [_fpsField setAction: @selector(apply:)];
+  [layout addRowWithLabel: @"Frame Rate:"
+                 controls: @[ _fpsField,
+                              [VEDialogLayout labelWithString: @"fps"] ]];
+
+  _proxyPopup = [VEDialogLayout popUpButtonWithItems:
+    @[ @"Automatic", @"Never", @"Ask" ] width: 140];
+  [_proxyPopup setTarget: self];
+  [_proxyPopup setAction: @selector(apply:)];
+  [layout addRowWithLabel: @"Proxies:" controls: @[ _proxyPopup ]];
+
+  [layout beginGroup];
+  [layout addGroupTitle: @"Unsaved Work"];
+  _recoverySlider = [VEDialogLayout sliderWithWidth: 160
+                                           minValue: 1.0
+                                           maxValue: 30.0];
+  [_recoverySlider setTarget: self];
+  [_recoverySlider setAction: @selector(apply:)];
+  _recoveryLabel = [VEDialogLayout valueLabelWithString: @"2s" width: 60];
+  [layout addRowWithLabel: @"Write After:"
+                 controls: @[ _recoverySlider, _recoveryLabel ]];
+
+  NSButton *closeButton =
+    [VEDialogLayout pushButtonWithTitle: @"Close"
+                                 target: self
+                                 action: @selector(close:)];
+  [closeButton setKeyEquivalent: @"\r"];
+  [layout finishInWindow: _window buttons: @[ closeButton ]];
+  [layout release];
+
+  [self load];
+}
+
+- (void)load
+{
+  VEPreferences *preferences = [VEPreferences sharedPreferences];
+  [_widthField setStringValue:
+    [NSString stringWithFormat: @"%d", preferences.defaultWidth]];
+  [_heightField setStringValue:
+    [NSString stringWithFormat: @"%d", preferences.defaultHeight]];
+  [_fpsField setStringValue:
+    [NSString stringWithFormat: @"%g", preferences.defaultFPS]];
+  [_proxyPopup selectItemAtIndex: preferences.proxyMode];
+  [_recoverySlider setDoubleValue: preferences.recoveryDelay];
+  [_recoveryLabel setStringValue:
+    [NSString stringWithFormat: @"%.0fs", preferences.recoveryDelay]];
+}
+
+- (void)apply:(id)sender
+{
+  (void)sender;
+  VEPreferences *preferences = [VEPreferences sharedPreferences];
+  preferences.defaultWidth = [[_widthField stringValue] intValue];
+  preferences.defaultHeight = [[_heightField stringValue] intValue];
+  preferences.defaultFPS = [[_fpsField stringValue] doubleValue];
+  preferences.proxyMode = (VEProxyMode) [_proxyPopup indexOfSelectedItem];
+  preferences.recoveryDelay = [_recoverySlider doubleValue];
+  /* Values that make no sense are refused, so the fields say again what
+   * is really set. */
+  [self load];
+}
+
+- (void)close:(id)sender
+{
+  (void)sender;
+  [_window orderOut: nil];
+}
+
+- (void)show
+{
+  [self load];
+  [_window center];
+  [_window makeKeyAndOrderFront: nil];
+}
+
+- (NSWindow *)window
+{
+  return _window;
+}
+
+@end

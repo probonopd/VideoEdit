@@ -9,6 +9,7 @@
 #import "VideoDocument.h"
 #import "VEArchiveWriter.h"
 #import "VEErrorPanel.h"
+#import "VEPreferencesPanel.h"
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
@@ -38,6 +39,10 @@
   [appMenu addItemWithTitle: @"About VideoEdit"
                      action: @selector(orderFrontStandardAboutPanel:)
               keyEquivalent: @""];
+  [appMenu addItem: [NSMenuItem separatorItem]];
+  [appMenu addItemWithTitle: @"Preferences..."
+                     action: @selector(showPreferences:)
+              keyEquivalent: @","];
   [appMenu addItem: [NSMenuItem separatorItem]];
   [appMenu addItemWithTitle: @"Quit VideoEdit"
                      action: @selector(terminate:)
@@ -618,6 +623,12 @@
   if (![document exportSubtitlesToURL:
           [NSURL fileURLWithPath: [panel filename]] error: &error])
     [VEErrorPanel presentError: error];
+}
+
+- (void)showPreferences:(id)sender
+{
+  (void)sender;
+  [[VEPreferencesPanel sharedPanel] show];
 }
 
 - (void)openDocument:(id)sender
