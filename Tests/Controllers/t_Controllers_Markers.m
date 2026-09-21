@@ -39,6 +39,9 @@ int main(void)
   [store release];
   [document makeWindowControllers];
   TimelineController *controller = document.timelineController;
+  /* The controller adopts the timeline's delegate protocol privately. */
+  id <VETimelineViewDelegate> timelineDelegate =
+    (id <VETimelineViewDelegate>) controller;
   VETimeline *timeline = document.project.timeline;
 
   for (int i = 0; i < 3; i++)
@@ -62,9 +65,9 @@ int main(void)
   PASS_EQUAL([timeline markerWithID: marker.uniqueID].label, @"Cut here",
              "renaming a marker works");
 
-  [controller timelineView: [controller timelineView]
-   requestMoveMarkerWithID: marker.uniqueID
-                    toTime: 3.0];
+  [timelineDelegate timelineView: [controller timelineView]
+         requestMoveMarkerWithID: marker.uniqueID
+                          toTime: 3.0];
   PASS_NEAR([timeline markerWithID: marker.uniqueID].time, 3.0,
             "a marker can be moved");
 
@@ -75,8 +78,8 @@ int main(void)
   PASS_EQUAL([timeline markerWithID: marker.uniqueID].label, @"",
              "undo takes the label back");
 
-  [controller timelineView: [controller timelineView]
-   requestRemoveMarkerWithID: marker.uniqueID];
+  [timelineDelegate timelineView: [controller timelineView]
+       requestRemoveMarkerWithID: marker.uniqueID];
   PASS([timeline.markers count] == 0, "a marker can be removed");
   [document.commandStack undo];
   PASS([timeline.markers count] == 1, "and comes back on undo");
