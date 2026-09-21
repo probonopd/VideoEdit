@@ -1,0 +1,117 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* Media can be picked and used without a mouse (SPEC 41): the arrow keys
+ * walk the browser from one file to the next, Return puts the chosen
+ * media into the film and Delete takes it out of the project. Needs
+ * DISPLAY: the view sits in a real window. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "VEMediaBrowserView.h"
+#import "VEMediaAsset.h"
+
+@interface BrowserKeyDelegate : NSObject <VEMediaBrowserViewDelegate>
+{
+@public
+  NSUInteger adds;
+  NSArray *removed;
+}
+@end
+
+@implementation BrowserKeyDelegate
+- (void)mediaBrowserDidRequestAddToTimeline:(id)browser
+{
+  (void)browser;
+  adds++;
+}
+- (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray *)assets
+{
+  (void)browser;
+  [removed release];
+  removed = [assets copy];
+}
+@end
+
+static NSEvent *keyEvent(NSView *view, unichar key, NSUInteger mods)
+{
+  NSString *characters = [NSString stringWithCharacters: &key length: 1];
+  return [NSEvent keyEventWithType: NSKeyDown
+                          location: NSZeroPoint
+                     modifierFlags: mods
+                         timestamp: 0
+                      windowNumber: [[view window] windowNumber]
+                           context: nil
+                        characters: characters
+       charactersIgnoringModifiers: characters
+                         isARepeat: NO
+                           keyCode: 0];
+}
+
+static NSString *selectedName(VEMediaBrowserView *browser)
+{
+  NSArray *selected = [browser selectedAssets];
+  return [selected count] == 1 ? [[selected firstObject] name] : nil;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  NSMutableArray *assets = [NSMutableArray array];
+  for (NSString *name in @[ @"a.mp4", @"b.mp4", @"c.mp4" ])
+    {
+      VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+      asset.name = name;
+      asset.mediaType = VEMediaTypeVideo;
+      asset.durationSeconds = 2.0;
+      [assets addObject: asset];
+    }
+
+  NSWindow *window =
+    [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 600, 400)
+                                styleMask: NSBorderlessWindowMask
+                                  backing: NSBackingStoreBuffered
+                                    defer: YES];
+  VEMediaBrowserView *browser =
+    [[VEMediaBrowserView alloc] initWithFrame: NSMakeRect(0, 0, 600, 400)];
+  [window setContentView: browser];
+  BrowserKeyDelegate *delegate = [[BrowserKeyDelegate new] autorelease];
+  browser.delegate = delegate;
+  [browser setAssets: assets];
+
+  [browser keyDown: keyEvent(browser, NSRightArrowFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"a.mp4",
+             "with nothing chosen, an arrow chooses the first file");
+  [browser keyDown: keyEvent(browser, NSRightArrowFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"b.mp4", "the next arrow the next one");
+  [browser keyDown: keyEvent(browser, NSLeftArrowFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"a.mp4", "and back");
+  [browser keyDown: keyEvent(browser, NSLeftArrowFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"a.mp4", "the first stays the first");
+  [browser keyDown: keyEvent(browser, NSEndFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"c.mp4", "End goes to the last");
+  [browser keyDown: keyEvent(browser, NSHomeFunctionKey, 0)];
+  PASS_EQUAL(selectedName(browser), @"a.mp4", "Home to the first");
+
+  [browser keyDown: keyEvent(browser, NSRightArrowFunctionKey,
+                             NSShiftKeyMask)];
+  PASS([[browser selectedAssets] count] == 2,
+       "with shift the choice grows instead of moving");
+
+  [browser keyDown: keyEvent(browser, '\r', 0)];
+  PASS(delegate->adds == 1, "Return puts the chosen media into the film");
+
+  [browser keyDown: keyEvent(browser, 0x7F, 0)];
+  PASS([delegate->removed count] == 2,
+       "Delete asks to take the chosen media out of the project");
+
+  [browser release];
+  [window release];
+  [arp release];
+  return 0;
+}

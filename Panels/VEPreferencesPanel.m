@@ -11,6 +11,11 @@
 
 static const CGFloat kPanelWidth = 420.0;
 
+/* The text sizes offered for the timeline, in points, in the order of the
+ * popup's items. */
+static const double kTextSizes[] = { 9.0, 11.0, 13.0, 16.0 };
+static const NSUInteger kTextSizeCount = 4;
+
 @implementation VEPreferencesPanel
 
 + (instancetype)sharedPanel
@@ -87,6 +92,19 @@ static const CGFloat kPanelWidth = 420.0;
   [layout addRowWithLabel: @"Write After:"
                  controls: @[ _recoverySlider, _recoveryLabel ]];
 
+  [layout beginGroup];
+  [layout addGroupTitle: @"Timeline"];
+  _textSizePopup = [VEDialogLayout popUpButtonWithItems:
+    @[ @"Small", @"Medium", @"Large", @"Largest" ] width: 140];
+  [_textSizePopup setTarget: self];
+  [_textSizePopup setAction: @selector(apply:)];
+  [layout addRowWithLabel: @"Text Size:" controls: @[ _textSizePopup ]];
+  _contrastCheckbox =
+    [VEDialogLayout checkboxWithTitle: @"High Contrast Timeline"
+                               target: self
+                               action: @selector(apply:)];
+  [layout addRowWithLabel: @"" controls: @[ _contrastCheckbox ]];
+
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: @"Close"
                                  target: self
@@ -111,6 +129,13 @@ static const CGFloat kPanelWidth = 420.0;
   [_recoverySlider setDoubleValue: preferences.recoveryDelay];
   [_recoveryLabel setStringValue:
     [NSString stringWithFormat: @"%.0fs", preferences.recoveryDelay]];
+  NSUInteger size = 0;
+  while (size + 1 < kTextSizeCount
+         && kTextSizes[size + 1] <= preferences.timelineTextSize)
+    size++;
+  [_textSizePopup selectItemAtIndex: size];
+  [_contrastCheckbox setState: preferences.highContrast ? NSOnState
+                                                        : NSOffState];
 }
 
 - (void)apply:(id)sender
@@ -122,6 +147,12 @@ static const CGFloat kPanelWidth = 420.0;
   preferences.defaultFPS = [[_fpsField stringValue] doubleValue];
   preferences.proxyMode = (VEProxyMode) [_proxyPopup indexOfSelectedItem];
   preferences.recoveryDelay = [_recoverySlider doubleValue];
+  double size = kTextSizes[[_textSizePopup indexOfSelectedItem]];
+  if (size != preferences.timelineTextSize)
+    preferences.timelineTextSize = size;
+  BOOL contrast = [_contrastCheckbox state] == NSOnState;
+  if (contrast != preferences.highContrast)
+    preferences.highContrast = contrast;
   /* Values that make no sense are refused, so the fields say again what
    * is really set. */
   [self load];

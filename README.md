@@ -120,7 +120,7 @@ The export runs in the background. You can continue editing while it renders.
 
 | Action | Shortcut |
 |--------|----------|
-| Play/Pause | Space |
+| Play/Pause | Space, or Cmd+L anywhere |
 | Go to start | Home |
 | Go to end | End |
 | Step forward | Right Arrow |
@@ -138,6 +138,20 @@ The export runs in the background. You can continue editing while it renders.
 | Zoom out | - |
 | Find clip | Cmd+F |
 | Full screen | Cmd+Shift+F |
+| Trim start / end to playhead | [ / ] in the timeline |
+| Nudge a clip on a track one frame | , / . in the timeline |
+| Select the next or previous clip | Alt+Right / Alt+Left in the timeline |
+| Add title | Cmd+Y |
+| Add transition | Cmd+T |
+| Show or hide the inspector | Cmd+Shift+I |
+| Go to the media browser | Cmd+Shift+B |
+| Go to the timeline | Cmd+Shift+T |
+| Choose media in the browser | Arrows, Home, End; Shift extends |
+| Add chosen media to the film | Return in the browser |
+| Remove chosen media from the project | Delete in the browser |
+
+Larger text and high-contrast clips for the timeline are in
+Preferences (Cmd+,) under Timeline.
 
 ---
 

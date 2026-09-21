@@ -68,6 +68,31 @@ int main(void)
   PASS([VEPreferences sharedPreferences].defaultWidth == 1920,
        "and they can be put back to what they were");
 
+  /* How the timeline looks can be made easier to read (SPEC 41). */
+  PASS(preferences.timelineTextSize == 9.0 && !preferences.highContrast,
+       "the timeline starts with small text in its usual colours");
+  __block NSUInteger changes = 0;
+  id observer = [[NSNotificationCenter defaultCenter]
+    addObserverForName: VEPreferencesDidChangeNotification
+                object: nil
+                 queue: nil
+            usingBlock: ^(NSNotification *note) { (void)note; changes++; }];
+  preferences.timelineTextSize = 13.0;
+  preferences.highContrast = YES;
+  PASS(preferences.timelineTextSize == 13.0 && preferences.highContrast,
+       "larger text and high contrast can be chosen");
+  PASS(changes == 2, "and whoever draws is told (%lu)",
+       (unsigned long)changes);
+  preferences.timelineTextSize = 3.0;
+  preferences.timelineTextSize = 60.0;
+  PASS(preferences.timelineTextSize == 13.0,
+       "text too small to read or too large to fit is refused (%g)",
+       preferences.timelineTextSize);
+  [[NSNotificationCenter defaultCenter] removeObserver: observer];
+  [preferences resetToDefaults];
+  PASS(preferences.timelineTextSize == 9.0 && !preferences.highContrast,
+       "and they are put back with the rest");
+
   [arp release];
   return 0;
 }

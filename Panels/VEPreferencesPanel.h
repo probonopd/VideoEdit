@@ -18,6 +18,8 @@
   NSPopUpButton *_proxyPopup;
   NSSlider *_recoverySlider;
   NSTextField *_recoveryLabel;
+  NSPopUpButton *_textSizePopup;
+  NSButton *_contrastCheckbox;
 }
 
 + (instancetype)sharedPanel;

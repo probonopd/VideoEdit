@@ -9,6 +9,9 @@
 
 @class VEProjectSettings;
 
+/* Posted when something that changes how the editor looks was set. */
+extern NSString * const VEPreferencesDidChangeNotification;
+
 /* What the editor does before a project says otherwise: the format a new
  * film gets, whether proxies are made, and how soon unsaved work reaches
  * the recovery record. Kept in the user defaults; a value that makes no
@@ -23,6 +26,12 @@
 @property (nonatomic, assign) VEProxyMode proxyMode;
 /* Seconds between an edit and the recovery record being written. */
 @property (nonatomic, assign) NSTimeInterval recoveryDelay;
+
+/* For those who find the timeline hard to read (SPEC 41): the size of
+ * the text on clips in points, and drawing clips with the strongest
+ * contrast instead of their usual colours. */
+@property (nonatomic, assign) double timelineTextSize;
+@property (nonatomic, assign) BOOL highContrast;
 
 /* Project settings for a film that is just being started. */
 - (VEProjectSettings *)settingsForNewProject;

@@ -900,6 +900,98 @@ static NSString * const kSortBySize = @"Size";
     [_delegate mediaBrowser: self requestRemovalOfAssets: selected];
 }
 
+#pragma mark - Keyboard
+
+/* The browser can be used without a mouse (SPEC 41): arrows walk the
+ * grid, shift extends the choice, Return adds, Delete removes. */
+- (void)keyDown:(NSEvent *)event
+{
+  NSString *characters = [event charactersIgnoringModifiers];
+  if ([characters length] == 0 || [_displayed count] == 0)
+    {
+      [super keyDown: event];
+      return;
+    }
+  if (([event modifierFlags] & NSCommandKeyMask) != 0)
+    {
+      [super keyDown: event];
+      return;
+    }
+  BOOL extend = ([event modifierFlags] & NSShiftKeyMask) != 0;
+  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
+  NSInteger last = (NSInteger)[_displayed count] - 1;
+  NSInteger current = [self focusedIndex];
+
+  switch ([characters characterAtIndex: 0])
+    {
+      case NSLeftArrowFunctionKey:
+        [self moveChoiceTo: current < 0 ? 0 : current - 1 extend: extend];
+        return;
+      case NSRightArrowFunctionKey:
+        [self moveChoiceTo: current < 0 ? 0 : current + 1 extend: extend];
+        return;
+      case NSUpArrowFunctionKey:
+        [self moveChoiceTo: current < 0 ? 0 : current - columns
+                    extend: extend];
+        return;
+      case NSDownArrowFunctionKey:
+        [self moveChoiceTo: current < 0 ? 0 : current + columns
+                    extend: extend];
+        return;
+      case NSHomeFunctionKey:
+        [self moveChoiceTo: 0 extend: extend];
+        return;
+      case NSEndFunctionKey:
+        [self moveChoiceTo: last extend: extend];
+        return;
+      case '\r':
+      case '\n':
+      case 0x03:
+        [self addAction: self];
+        return;
+      case 0x7F:
+      case 0x08:
+      case NSDeleteFunctionKey:
+        [self removeAction: self];
+        return;
+      default:
+        [super keyDown: event];
+        return;
+    }
+}
+
+/* Where the keyboard is in the grid: the file last chosen. */
+- (NSInteger)focusedIndex
+{
+  if ([_selectedIDs count] == 0)
+    return -1;
+  NSString *lastChosen = [_selectedIDs lastObject];
+  for (NSUInteger i = 0; i < [_displayed count]; i++)
+    if ([[_displayed[i] uniqueID] isEqualToString: lastChosen])
+      return (NSInteger)i;
+  return -1;
+}
+
+- (void)moveChoiceTo:(NSInteger)index extend:(BOOL)extend
+{
+  index = MAX(0, MIN(index, (NSInteger)[_displayed count] - 1));
+  NSString *assetID = [_displayed[index] uniqueID];
+  if (extend)
+    {
+      [_selectedIDs removeObject: assetID];
+      [_selectedIDs addObject: assetID];
+    }
+  else
+    {
+      [_selectedIDs removeAllObjects];
+      [_selectedIDs addObject: assetID];
+      _anchorIndex = index;
+    }
+  [self scrollRectToVisible: [[self cellFrameForIndex: index] wholeRect]];
+  [self notifySelectionChanged];
+  [self setNeedsDisplay: YES];
+}
+
 #pragma mark - Selection notification
 
 - (void)notifySelectionChanged

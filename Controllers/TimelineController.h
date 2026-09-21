@@ -16,6 +16,7 @@
 #import "TransitionPicker.h"
 #import "ViewerController.h"
 #import "VETrack.h"
+#import "VEEditingCommands.h"
 
 @interface TimelineController : NSObject <TitlePanelDelegate, TransitionPickerDelegate, ViewerControllerDelegate>
 {
@@ -69,6 +70,8 @@
                         label:(NSString *)label;
 
 - (void)trimSelectedClipsBy:(double)seconds;
+- (void)trimSelectedClipEdge:(VETrimEdge)edge;
+- (void)nudgeSelectedClipsByFrames:(NSInteger)frames;
 - (void)matchDurationsForSelectedClips;
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name;
 

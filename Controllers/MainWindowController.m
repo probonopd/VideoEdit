@@ -55,13 +55,10 @@
 @property (nonatomic, retain) VECommandUndoManager *commandUndoManager;
 
 - (void)importMedia:(id)sender;
-- (void)addTitle:(id)sender;
-- (void)addTransition:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
 - (void)zoomSliderChanged:(id)sender;
 - (void)toggleSnapping:(id)sender;
-- (void)toggleInspector:(id)sender;
 - (void)setGridInterval:(id)sender;
 - (void)setSafeAreaMode:(id)sender;
 
@@ -439,6 +436,11 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
                                                         : NSOffState];
       return _timelineView != nil;
     }
+  if (action == @selector(toggleInspector:))
+    {
+      [item setState: _inspectorVisible ? NSOnState : NSOffState];
+      return YES;
+    }
   if (action == @selector(removeCurrentTrack:))
     {
       VETrack *track = _timelineView.currentTrack;
@@ -640,6 +642,30 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)sender;
   _timelineView.snappingEnabled = !_timelineView.snappingEnabled;
+}
+
+- (void)trimStartToPlayhead:(id)sender
+{
+  (void)sender;
+  [_timelineController trimSelectedClipEdge: VETrimEdgeLeft];
+}
+
+- (void)trimEndToPlayhead:(id)sender
+{
+  (void)sender;
+  [_timelineController trimSelectedClipEdge: VETrimEdgeRight];
+}
+
+- (void)nudgeLeft:(id)sender
+{
+  (void)sender;
+  [_timelineController nudgeSelectedClipsByFrames: -1];
+}
+
+- (void)nudgeRight:(id)sender
+{
+  (void)sender;
+  [_timelineController nudgeSelectedClipsByFrames: 1];
 }
 
 - (void)toggleInspector:(id)sender

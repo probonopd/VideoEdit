@@ -12,7 +12,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_MenuValidation t_Controllers_AddMedia \
 	t_Controllers_MediaLibrary t_Controllers_BatchEdits \
 	t_Controllers_ErrorPanel t_Controllers_Subtitles t_Controllers_TitleTemplatePlugins \
-	t_Controllers_SubtitleEditing
+	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -39,6 +39,7 @@ t_Controllers_ErrorPanel_OBJC_FILES = t_Controllers_ErrorPanel.m
 t_Controllers_Subtitles_OBJC_FILES = t_Controllers_Subtitles.m
 t_Controllers_TitleTemplatePlugins_OBJC_FILES = t_Controllers_TitleTemplatePlugins.m
 t_Controllers_SubtitleEditing_OBJC_FILES = t_Controllers_SubtitleEditing.m
+t_Controllers_KeyboardEditing_OBJC_FILES = t_Controllers_KeyboardEditing.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

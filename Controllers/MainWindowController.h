@@ -32,6 +32,14 @@
 - (void)importMedia:(id)sender;
 - (void)showTitlePanel:(id)sender;
 - (void)showTransitionPicker:(id)sender;
+- (void)addTitle:(id)sender;
+- (void)addTransition:(id)sender;
+- (void)toggleTimelinePlayback:(id)sender;
+- (void)toggleInspector:(id)sender;
+- (void)trimStartToPlayhead:(id)sender;
+- (void)trimEndToPlayhead:(id)sender;
+- (void)nudgeLeft:(id)sender;
+- (void)nudgeRight:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
 - (void)deleteSelected:(id)sender;
 - (void)rippleDeleteSelected:(id)sender;

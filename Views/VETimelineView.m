@@ -15,6 +15,7 @@
 #import "VEWaveformStore.h"
 #import "VEWaveformCache.h"
 #import "VEMediaBrowserView.h"
+#import "VEPreferences.h"
 
 /* Drag state machine: MayMove arms on click, switches to Move after the
  * drag threshold, so a plain click never reads as an edit. */
@@ -160,12 +161,30 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       // [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(preferencesDidChange:)
+               name: VEPreferencesDidChangeNotification
+             object: nil];
     }
   return self;
 }
 
+- (void)preferencesDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  [self setNeedsDisplay: YES];
+}
+
+- (NSFont *)clipLabelFont
+{
+  return [NSFont systemFontOfSize:
+                   [[VEPreferences sharedPreferences] timelineTextSize]];
+}
+
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   [self unregisterDraggedTypes];
   [_project release];
   [_layout release];
@@ -1500,6 +1519,23 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case '\n':
             [self enterClipForTrimming];
             return;
+          /* Cutting at the playhead and nudging, the keys other editors
+           * use, so a clip can be shortened and placed without a mouse. */
+          case '[':
+            [self forwardSelector:
+                    @selector(timelineViewDidRequestTrimStartToPlayhead:)];
+            return;
+          case ']':
+            [self forwardSelector:
+                    @selector(timelineViewDidRequestTrimEndToPlayhead:)];
+            return;
+          case ',':
+          case '.':
+            if ([_delegate respondsToSelector:
+                  @selector(timelineView:requestNudgeByFrames:)])
+              [_delegate timelineView: self
+                 requestNudgeByFrames: key == ',' ? -1 : 1];
+            return;
           case '\e':
             [self cancelOperation: self];
             return;
@@ -2189,10 +2225,16 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)drawClip:(VEClip *)clip rect:(NSRect)rect kind:(VETrackKind)kind
 {
   BOOL selected = [_selectedClipIDs containsObject: clip.uniqueID];
+  /* Dark clips with bright edges and text for those who cannot tell the
+   * usual colours apart or read small text on them. */
+  BOOL contrast = [[VEPreferences sharedPreferences] highContrast];
   NSRect inner = NSInsetRect(rect, 1, 1);
 
   NSColor *base = VEClipColor(kind);
-  if (selected)
+  if (contrast)
+    base = [NSColor colorWithCalibratedWhite: selected ? 0.2 : 0.0
+                                       alpha: 1.0];
+  else if (selected)
     base = [base blendedColorWithFraction: 0.3
                               ofColor: [NSColor whiteColor]];
   [base setFill];
@@ -2230,8 +2272,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [self drawWaveformForClip: clip inRect: inner atX: textLeft];
 
   NSDictionary *labelAttributes = @{
-    NSFontAttributeName: [NSFont systemFontOfSize: 9],
-    NSForegroundColorAttributeName: [NSColor whiteColor]
+    NSFontAttributeName: [self clipLabelFont],
+    NSForegroundColorAttributeName: contrast ? [NSColor yellowColor]
+                                             : [NSColor whiteColor]
   };
   NSString *label = clip.isTitleClip
     ? [NSString stringWithFormat: @"T: %@",
@@ -2239,6 +2282,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     : (asset.name ?: @"?");
   CGFloat labelWidth = inner.size.width - (textLeft - inner.origin.x) - 8;
   NSString *visible = VETruncatedText(label, labelWidth, labelAttributes);
+  if (contrast)
+    {
+      /* A thumbnail or waveform under the text must not eat into it. */
+      NSSize textSize = [visible sizeWithAttributes: labelAttributes];
+      [[NSColor blackColor] setFill];
+      NSRectFill(NSMakeRect(textLeft - 2, inner.origin.y + 2,
+                            textSize.width + 4, textSize.height + 2));
+    }
   [visible drawAtPoint: NSMakePoint(textLeft, inner.origin.y + 3)
         withAttributes: labelAttributes];
 
@@ -2258,13 +2309,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
          withAttributes: labelAttributes];
     }
 
-  if (selected)
+  if (selected || contrast)
     {
-      [[NSColor whiteColor] setStroke];
+      [(contrast && selected ? [NSColor yellowColor] : [NSColor whiteColor])
+        setStroke];
+      CGFloat width = contrast ? (selected ? 3.0 : 1.0) : 1.5;
       NSBezierPath *outline = [NSBezierPath
-        bezierPathWithRoundedRect: NSInsetRect(inner, 0.5, 0.5)
+        bezierPathWithRoundedRect: NSInsetRect(inner, width / 2, width / 2)
                             xRadius: 4 yRadius: 4];
-      [outline setLineWidth: 1.5];
+      [outline setLineWidth: width];
       [outline stroke];
     }
 

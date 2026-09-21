@@ -103,12 +103,14 @@ static const CGFloat kPanelWidth = 460.0;
                                                   action: @selector(muteChanged:)];
       [mute setState: track.muted ? NSOnState : NSOffState];
       [mute setTag: index];
+      [mute setToolTip: @"Mute"];
 
       NSButton *solo = [VEDialogLayout checkboxWithTitle: @"S"
                                                   target: self
                                                   action: @selector(soloChanged:)];
       [solo setState: track.soloed ? NSOnState : NSOffState];
       [solo setTag: index];
+      [solo setToolTip: @"Solo"];
 
       [layout addRowWithLabel:
                 [_document.project.timeline nameForTrack: track]

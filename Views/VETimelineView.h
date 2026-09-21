@@ -37,6 +37,10 @@
 - (void)timelineViewDidRequestZoomToFit:(id)view;
 - (void)timelineViewDidRequestNextEdit:(id)view;
 - (void)timelineViewDidRequestPreviousEdit:(id)view;
+- (void)timelineViewDidRequestTrimStartToPlayhead:(id)view;
+- (void)timelineViewDidRequestTrimEndToPlayhead:(id)view;
+/* Moves the selected clips on their tracks by whole frames. */
+- (void)timelineView:(id)view requestNudgeByFrames:(NSInteger)frames;
 /* Tracks are named by their uniqueID: several tracks can share a kind. */
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
@@ -84,6 +88,9 @@
 @property (nonatomic, retain) VEProject *project;
 
 @property (nonatomic, retain) VETimelineLayout *layout;
+
+/* The text on clips, in the size the preferences ask for. */
+- (NSFont *)clipLabelFont;
 
 /* The marker the user clicked on the ruler, or nil. */
 @property (nonatomic, copy) NSString *selectedMarkerID;

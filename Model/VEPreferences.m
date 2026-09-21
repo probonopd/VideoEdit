@@ -11,6 +11,16 @@ static NSString * const kHeightKey = @"VEDefaultHeight";
 static NSString * const kFPSKey = @"VEDefaultFPS";
 static NSString * const kProxyModeKey = @"VEDefaultProxyMode";
 static NSString * const kRecoveryDelayKey = @"VERecoveryDelay";
+static NSString * const kTimelineTextSizeKey = @"VETimelineTextSize";
+static NSString * const kHighContrastKey = @"VEHighContrast";
+
+NSString * const VEPreferencesDidChangeNotification =
+  @"VEPreferencesDidChangeNotification";
+
+/* Below this the text on a clip cannot be read, above it no longer fits
+ * on the tallest track. */
+static const double kMinTextSize = 8.0;
+static const double kMaxTextSize = 18.0;
 
 @implementation VEPreferences
 
@@ -91,6 +101,37 @@ static NSString * const kRecoveryDelayKey = @"VERecoveryDelay";
   [[self defaults] setDouble: delay forKey: kRecoveryDelayKey];
 }
 
+- (double)timelineTextSize
+{
+  double size = [[self defaults] doubleForKey: kTimelineTextSizeKey];
+  return size > 0.0 ? size : 9.0;
+}
+
+- (void)setTimelineTextSize:(double)size
+{
+  if (size < kMinTextSize || size > kMaxTextSize)
+    return;
+  [[self defaults] setDouble: size forKey: kTimelineTextSizeKey];
+  [self announceChange];
+}
+
+- (BOOL)highContrast
+{
+  return [[self defaults] boolForKey: kHighContrastKey];
+}
+
+- (void)setHighContrast:(BOOL)highContrast
+{
+  [[self defaults] setBool: highContrast forKey: kHighContrastKey];
+  [self announceChange];
+}
+
+- (void)announceChange
+{
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEPreferencesDidChangeNotification object: self];
+}
+
 - (VEProjectSettings *)settingsForNewProject
 {
   VEProjectSettings *settings = [VEProjectSettings defaultSettings];
@@ -104,8 +145,10 @@ static NSString * const kRecoveryDelayKey = @"VERecoveryDelay";
 - (void)resetToDefaults
 {
   for (NSString *key in @[ kWidthKey, kHeightKey, kFPSKey, kProxyModeKey,
-                           kRecoveryDelayKey ])
+                           kRecoveryDelayKey, kTimelineTextSizeKey,
+                           kHighContrastKey ])
     [[self defaults] removeObjectForKey: key];
+  [self announceChange];
 }
 
 @end

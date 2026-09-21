@@ -3,7 +3,8 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Views_TimelineSnapping t_Views_TimelineLayout \
 	t_Views_TimelineSelection t_Views_Markers \
-	t_Views_TrackHeaders t_Views_Keyboard t_Views_Waveform
+	t_Views_TrackHeaders t_Views_Keyboard t_Views_Waveform \
+	t_Views_MediaBrowserKeys t_Views_Contrast
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -14,6 +15,8 @@ t_Views_Markers_OBJC_FILES = t_Views_Markers.m
 t_Views_TrackHeaders_OBJC_FILES = t_Views_TrackHeaders.m
 t_Views_Keyboard_OBJC_FILES = t_Views_Keyboard.m
 t_Views_Waveform_OBJC_FILES = t_Views_Waveform.m
+t_Views_MediaBrowserKeys_OBJC_FILES = t_Views_MediaBrowserKeys.m
+t_Views_Contrast_OBJC_FILES = t_Views_Contrast.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

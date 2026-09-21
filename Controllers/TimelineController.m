@@ -826,6 +826,79 @@
   _transitionTargetClipID = nil;
 }
 
+- (void)timelineViewDidRequestTrimStartToPlayhead:(id)view
+{
+  (void)view;
+  [self trimSelectedClipEdge: VETrimEdgeLeft];
+}
+
+- (void)timelineViewDidRequestTrimEndToPlayhead:(id)view
+{
+  (void)view;
+  [self trimSelectedClipEdge: VETrimEdgeRight];
+}
+
+- (void)timelineView:(id)view requestNudgeByFrames:(NSInteger)frames
+{
+  (void)view;
+  [self nudgeSelectedClipsByFrames: frames];
+}
+
+/* Cuts the selected clip's start or end off where the playhead is; a
+ * playhead outside the clip has nothing to cut. */
+- (void)trimSelectedClipEdge:(VETrimEdge)edge
+{
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
+  double playhead = [self timelineView].playheadTime;
+  VEClip *clip = [selected count] == 1 ? selected.firstObject : nil;
+  if (clip == nil || playhead <= clip.timelineStart
+      || playhead >= clip.timelineEnd)
+    {
+      NSBeep();
+      return;
+    }
+  VETrimClipCommand *cmd =
+    [[VETrimClipCommand alloc] initWithTimeline: _document.project.timeline
+                                         clipID: clip.uniqueID
+                                           edge: edge
+                                 toBoundaryTime: playhead];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+/* Clips on the storyline have no place of their own to be nudged to, so
+ * only clips on the other tracks move; each nudge is one step to undo. */
+- (void)nudgeSelectedClipsByFrames:(NSInteger)frames
+{
+  VETimeline *timeline = _document.project.timeline;
+  double step = (double)frames / _document.project.settings.fps;
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in [[self timelineView] selectedClips])
+    {
+      VETrack *track = [timeline trackContainingClipID: clip.uniqueID];
+      if (track == nil || track.kind == VETrackKindMain)
+        continue;
+      VEMoveClipCommand *part =
+        [[VEMoveClipCommand alloc]
+            initWithTimeline: timeline
+                      clipID: clip.uniqueID
+               toTrackWithID: track.uniqueID
+                      atTime: MAX(0.0, clip.timelineStart + step)];
+      [parts addObject: [part autorelease]];
+    }
+  if ([parts count] == 0)
+    {
+      NSBeep();
+      return;
+    }
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Nudge"
+                                                    commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
 - (void)trimSelectedClipsBy:(double)seconds
 {
   NSArray<VEClip *> *selected = [[self timelineView] selectedClips];

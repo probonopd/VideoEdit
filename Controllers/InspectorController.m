@@ -403,6 +403,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   _volumeKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_volumeSlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_volumeKeyframeButton setTitle: @"K"];
+  [_volumeKeyframeButton setToolTip: @"Key the volume at the playhead"];
   [_volumeKeyframeButton setButtonType: NSOnOffButton];
   [_volumeKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
   [_volumeKeyframeButton setFont: [NSFont systemFontOfSize: 10]];
@@ -587,6 +588,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   _opacityKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_opacitySlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_opacityKeyframeButton setTitle: @"K"];
+  [_opacityKeyframeButton setToolTip: @"Key the opacity at the playhead"];
   [_opacityKeyframeButton setButtonType: NSOnOffButton];
   [_opacityKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
   [_opacityKeyframeButton setFont: [NSFont systemFontOfSize: 10]];

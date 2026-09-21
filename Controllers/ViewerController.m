@@ -299,7 +299,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 - (NSButton *)transportButtonWithTitle:(NSString *)title
                                 action:(SEL)action
-                                width:(CGFloat)width
+                               toolTip:(NSString *)toolTip
+                                 width:(CGFloat)width
 {
   NSButton *button =
     [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, width, kButtonHeight)];
@@ -309,6 +310,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [button setFont: [NSFont systemFontOfSize: 11]];
   [button setTarget: self];
   [button setAction: action];
+  [button setToolTip: toolTip];
   return button;
 }
 
@@ -365,21 +367,27 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   _beginButton = [self transportButtonWithTitle: @"|<"
                                          action: @selector(gotoBeginning:)
+                                        toolTip: @"Go to Start (Home)"
                                           width: 32];
   _backButton = [self transportButtonWithTitle: @"<"
                                         action: @selector(stepBackward:)
+                                       toolTip: @"Previous Frame (Left Arrow)"
                                          width: 30];
   _playButton = [self transportButtonWithTitle: @"Play"
                                         action: @selector(togglePlayPause:)
+                                       toolTip: @"Play or Pause (Space)"
                                          width: 60];
   _forwardButton = [self transportButtonWithTitle: @">"
                                            action: @selector(stepForward:)
+                                          toolTip: @"Next Frame (Right Arrow)"
                                             width: 30];
   _endButton = [self transportButtonWithTitle: @">|"
                                        action: @selector(gotoEnd:)
+                                      toolTip: @"Go to End (End)"
                                         width: 32];
   _fullscreenButton = [self transportButtonWithTitle: @"Full Screen"
                                               action: @selector(toggleFullscreen:)
+                                             toolTip: @"Full Screen (Shift Command F)"
                                                width: kFullscreenButtonWidth];
 
   _timeField = [self nonEditableLabelWithFrame:
@@ -418,15 +426,18 @@ static const CGFloat kRangeButtonWidth = 64.0;
    * setState:. */
   _setInButton = [self transportButtonWithTitle: @"Set In"
                                          action: @selector(setInPointAction:)
+                                        toolTip: @"Start the part of the media to add here"
                                           width: kRangeButtonWidth];
   [_setInButton setButtonType: NSPushOnPushOffButton];
   _setOutButton = [self transportButtonWithTitle: @"Set Out"
-                                         action: @selector(setOutPointAction:)
-                                          width: kRangeButtonWidth + 6];
+                                          action: @selector(setOutPointAction:)
+                                         toolTip: @"End the part of the media to add here"
+                                           width: kRangeButtonWidth + 6];
   [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
     [self transportButtonWithTitle: @"Add"
                             action: @selector(addAssetToTimelineAction:)
+                           toolTip: @"Add the media to the film (Return in the browser)"
                              width: 48];
   _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];

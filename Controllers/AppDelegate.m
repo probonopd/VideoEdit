@@ -174,6 +174,10 @@
   [timelineItem setSubmenu: timelineMenu];
   [timelineMenu release];
 
+  [timelineMenu addItemWithTitle: @"Play/Pause"
+                          action: @selector(toggleTimelinePlayback:)
+                   keyEquivalent: @"l"];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: @"Split at Playhead"
                           action: @selector(splitAtPlayhead:)
                    keyEquivalent: @"b"];
@@ -185,6 +189,28 @@
                    keyEquivalent: @"\b"];
   [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  /* The timeline view takes bare [ ] , and . for these; a bare key
+   * cannot be a menu equivalent, or it would fire while typing in a
+   * text field, so the menu only lists them. */
+  [timelineMenu addItemWithTitle: @"Trim Start to Playhead"
+                          action: @selector(trimStartToPlayhead:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: @"Trim End to Playhead"
+                          action: @selector(trimEndToPlayhead:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: @"Nudge Left"
+                          action: @selector(nudgeLeft:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: @"Nudge Right"
+                          action: @selector(nudgeRight:)
+                   keyEquivalent: @""];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  [timelineMenu addItemWithTitle: @"Add Title"
+                          action: @selector(addTitle:)
+                   keyEquivalent: @"y"];
+  [timelineMenu addItemWithTitle: @"Add Transition"
+                          action: @selector(addTransition:)
+                   keyEquivalent: @"t"];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* Markers sit on the ruler; the timeline view also takes a bare M. */
   [timelineMenu addItemWithTitle: @"Add Marker"
@@ -277,6 +303,12 @@
   [viewMenu addItemWithTitle: @"Enter Full Screen"
                       action: @selector(toggleFullScreen:)
                keyEquivalent: @"F"];
+  [[viewMenu itemAtIndex: [viewMenu numberOfItems] - 1]
+    setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [viewMenu addItemWithTitle: @"Show Inspector"
+                      action: @selector(toggleInspector:)
+               keyEquivalent: @"I"];
   [[viewMenu itemAtIndex: [viewMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
@@ -428,6 +460,11 @@
   [windowMenu addItemWithTitle: @"Mixer"
                         action: @selector(showMixer:)
                  keyEquivalent: @""];
+  [windowMenu addItemWithTitle: @"Focus Media Browser"
+                        action: @selector(focusMediaBrowser:)
+                 keyEquivalent: @"B"];
+  [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
+      (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [windowMenu addItemWithTitle: @"Focus Timeline"
                         action: @selector(focusTimeline:)
                  keyEquivalent: @"T"];
@@ -853,6 +890,55 @@
   [[self currentVideoDocument].mainWindowController setSafeAreaMode: sender];
 }
 
+- (void)addTitle:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController addTitle: sender];
+}
+
+- (void)addTransition:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController addTransition: sender];
+}
+
+- (void)toggleTimelinePlayback:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController toggleTimelinePlayback: sender];
+}
+
+- (void)toggleInspector:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController toggleInspector: sender];
+}
+
+- (void)trimStartToPlayhead:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController trimStartToPlayhead: sender];
+}
+
+- (void)trimEndToPlayhead:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController trimEndToPlayhead: sender];
+}
+
+- (void)nudgeLeft:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController nudgeLeft: sender];
+}
+
+- (void)nudgeRight:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController nudgeRight: sender];
+}
+
+- (void)focusMediaBrowser:(id)sender
+{
+  (void)sender;
+  MainWindowController *controller =
+    [self currentVideoDocument].mainWindowController;
+  [[controller window] makeFirstResponder:
+    (NSResponder *)[controller mediaBrowser]];
+}
+
 - (void)focusTimeline:(id)sender
 {
   (void)sender;
@@ -875,7 +961,8 @@
  * is looked up there. */
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-  if (item.action == @selector(toggleSnapping:))
+  if (item.action == @selector(toggleSnapping:)
+      || item.action == @selector(toggleInspector:))
     {
       VideoDocument *doc = [self currentVideoDocument];
       if (doc == nil)
