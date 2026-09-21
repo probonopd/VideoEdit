@@ -9,6 +9,7 @@
 @class VideoDocument;
 @class VEMediaBrowserView;
 @class VEImportQueue;
+@class VEMediaAsset;
 
 @interface MediaLibraryController : NSObject
 {
@@ -28,6 +29,9 @@
 - (void)prepareMissingAssetPreviews;
 - (void)refreshBrowserAssets;
 - (void)removeSelectedAssets;
+- (void)removeAssets:(NSArray<VEMediaAsset *> *)assets;
+- (void)addAssetsToTimeline:(NSArray<VEMediaAsset *> *)assets;
+- (void)renameAsset:(VEMediaAsset *)asset to:(NSString *)newName;
 - (void)renameSelectedAsset:(NSString *)newName;
 
 @end

@@ -5,13 +5,14 @@ TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
 	t_Commands_MoveTrimSplit t_Commands_Properties \
 	t_Commands_TransitionsAndPasteboard t_Commands_UndoManager \
 	t_Commands_MultiTrack t_Commands_BoundaryTransitions t_Commands_Markers \
-	t_Commands_Geometry
+	t_Commands_Geometry t_Commands_Assets
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands
 
 t_Commands_Stack_OBJC_FILES = t_Commands_Stack.m
 t_Commands_AddRemove_OBJC_FILES = t_Commands_AddRemove.m
+t_Commands_Assets_OBJC_FILES = t_Commands_Assets.m
 t_Commands_MoveTrimSplit_OBJC_FILES = t_Commands_MoveTrimSplit.m
 t_Commands_Properties_OBJC_FILES = t_Commands_Properties.m
 t_Commands_TransitionsAndPasteboard_OBJC_FILES = \

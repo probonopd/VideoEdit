@@ -15,6 +15,7 @@
 #import "VEClip.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VEAssetCommands.h"
 
 @interface MediaLibraryController () <VEMediaBrowserViewDelegate>
 @end
@@ -135,25 +136,27 @@
 
 - (void)removeSelectedAssets
 {
-  NSArray<VEMediaAsset *> *selected = [_browserView selectedAssets];
-  if ([selected count] == 0)
+  [self removeAssets: [_browserView selectedAssets]];
+}
+
+/* Through the command stack: taking media out of a project takes the
+ * clips that used it with it, which must be undoable. */
+- (void)removeAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  if ([assets count] == 0 || _document == nil)
     return;
 
-  for (VEMediaAsset *asset in selected)
-    {
-      NSError *error = nil;
-      if ([_document.project removeAsset: asset.uniqueID error: &error] == NO)
-        {
-          if (error != nil)
-            {
-              NSAlert *alert = [[NSAlert alloc] init];
-              [alert setMessageText: @"Cannot Remove Media"];
-              [alert setInformativeText: error.localizedDescription];
-              [alert runModal];
-              [alert release];
-            }
-        }
-    }
+  NSMutableArray<NSString *> *assetIDs =
+    [NSMutableArray arrayWithCapacity: [assets count]];
+  for (VEMediaAsset *asset in assets)
+    [assetIDs addObject: asset.uniqueID];
+
+  VERemoveAssetsCommand *cmd =
+    [[VERemoveAssetsCommand alloc] initWithProject: _document.project
+                                          assetIDs: assetIDs];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_document.timelineController refreshAfterModelChange: self];
 
   [self refreshBrowserAssets];
 }
@@ -165,8 +168,19 @@
   NSArray<VEMediaAsset *> *selected = [_browserView selectedAssets];
   if ([selected count] != 1)
     return;
-  VEMediaAsset *asset = selected.firstObject;
-  asset.name = newName;
+  [self renameAsset: [selected firstObject] to: newName];
+}
+
+- (void)renameAsset:(VEMediaAsset *)asset to:(NSString *)newName
+{
+  if (asset == nil || [newName length] == 0 || _document == nil)
+    return;
+  VERenameAssetCommand *cmd =
+    [[VERenameAssetCommand alloc] initWithProject: _document.project
+                                          assetID: asset.uniqueID
+                                          newName: newName];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
   [self refreshBrowserAssets];
 }
 
@@ -180,28 +194,51 @@
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser
 {
   (void)browser;
-  NSArray<VEMediaAsset *> *selected = [_browserView selectedAssets];
-  if ([selected count] == 0)
+  [self addAssetsToTimeline: [_browserView selectedAssets]];
+}
+
+/* Sound plays under the film on the music track at the playhead, every
+ * other kind of media follows on the storyline. */
+- (void)addAssetsToTimeline:(NSArray<VEMediaAsset *> *)assets
+{
+  if ([assets count] == 0 || _document == nil)
     return;
 
-  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
-  for (VEMediaAsset *asset in selected)
+  NSMutableArray<VEClip *> *storyline = [NSMutableArray array];
+  NSMutableArray<VEClip *> *sound = [NSMutableArray array];
+  for (VEMediaAsset *asset in assets)
     {
       VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
       clip.sourceIn = 0.0;
-      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : _document.project.settings.defaultImageDuration;
-      [clips addObject: clip];
+      clip.sourceOut = asset.durationSeconds > 0.0
+        ? asset.durationSeconds
+        : _document.project.settings.defaultImageDuration;
+      [(asset.mediaType == VEMediaTypeAudio ? sound : storyline)
+        addObject: clip];
+      [clip release];
     }
 
-  if ([clips count] > 0)
+  if ([storyline count] > 0)
     {
-      VECommandStack *stack = _document.commandStack;
       VEAddClipsCommand *cmd =
-        [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                             clips: clips];
-      [stack executeCommand: cmd];
+        [[VEAddClipsCommand alloc]
+            initWithTimeline: _document.project.timeline
+                       clips: storyline];
+      [_document.commandStack executeCommand: cmd];
       [cmd release];
     }
+  if ([sound count] > 0)
+    {
+      VEAddClipsCommand *cmd =
+        [[VEAddClipsCommand alloc]
+            initWithTimeline: _document.project.timeline
+                       clips: sound
+                     onTrack: VETrackKindMusic
+                      atTime: [_document.timelineController playheadTime]];
+      [_document.commandStack executeCommand: cmd];
+      [cmd release];
+    }
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs

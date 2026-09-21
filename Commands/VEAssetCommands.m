@@ -9,6 +9,7 @@
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VETimeline.h"
+#import "VETrack.h"
 #import "VEClip.h"
 #import "VEKeyframes.h"
 #import "VEClipStateCommand.h"
@@ -77,6 +78,9 @@
   VEProject *_project;
   NSArray<NSString *> *_assetIDs;
   NSArray *_capturedAssets;
+  /* The clips that used the media, with the track each sat on, so undo
+   * brings back the cut as well as the media. */
+  NSArray<NSDictionary *> *_capturedClips;
 }
 
 - (instancetype)initWithProject:(VEProject *)project
@@ -95,6 +99,7 @@
 {
   [_assetIDs release];
   [_capturedAssets release];
+  [_capturedClips release];
   [super dealloc];
 }
 
@@ -116,6 +121,22 @@
   [_capturedAssets release];
   _capturedAssets = [captured retain];
 
+  NSMutableArray<NSDictionary *> *clips = [NSMutableArray array];
+  for (VEClip *clip in [_project.timeline allClips])
+    {
+      if (clip.assetID == nil
+          || ![_assetIDs containsObject: clip.assetID])
+        continue;
+      VETrack *track =
+        [_project.timeline trackContainingClipID: clip.uniqueID];
+      if (track == nil)
+        continue;
+      [clips addObject: @{ @"track": track.uniqueID,
+                           @"clip": [clip serializedRepresentation] }];
+    }
+  [_capturedClips release];
+  _capturedClips = [clips copy];
+
   for (NSString *assetID in _assetIDs)
     [_project forceRemoveAsset:assetID];
   return YES;
@@ -129,6 +150,17 @@
         [VEMediaAsset assetWithSerializedRepresentation:dict];
       [_project addAsset:asset];
       [asset release];            // factory returns a +1 object
+    }
+  for (NSDictionary *record in _capturedClips)
+    {
+      VETrack *track =
+        [_project.timeline trackWithID: record[@"track"]];
+      if (track == nil)
+        continue;
+      VEClip *clip =
+        [VEClip clipWithSerializedRepresentation: record[@"clip"]];
+      [track addClip: clip];
+      [clip release];             // factory returns a +1 object
     }
 }
 
