@@ -68,4 +68,9 @@
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID;
 - (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID;
 
+/* Pictures already made for the viewer are kept, so scrubbing over the
+ * same stretch again does not decode it again; these say how much. */
+- (NSUInteger)frameCacheByteCount;
+- (NSUInteger)frameCacheByteLimit;
+
 @end

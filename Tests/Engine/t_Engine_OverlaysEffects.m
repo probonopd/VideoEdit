@@ -164,6 +164,21 @@ int main(void)
          "%s (plain %.1f boosted %.1f)",
          "raised brightness level increases luminance",
          plainLuma, boostedLuma);
+
+    /* A clip made half see-through shows the black under it through:
+     * the opacity slider without keys or fades once did nothing at all,
+     * because it asked MLT for a filter MLT does not have. */
+    VEProject *faint = makeRedProject(NO);
+    [[faint.timeline.mainTrack.clips firstObject] setOpacity: 0.5];
+    VEMLTEngine *faintEngine = [VEMLTEngine new];
+    [faintEngine synchronizeWithProject: faint error: NULL];
+    [faintEngine setPreviewSize: NSMakeSize(320, 180)];
+    double faintLuma =
+      VETestMeanLuminance([faintEngine renderFrameAtTime: 1.0]);
+    PASS(faintLuma < plainLuma * 0.7,
+         "a half see-through clip is darker over black (%.1f against %.1f)",
+         faintLuma, plainLuma);
+    [faintEngine release];
   }
 
   VETestCleanupFixtures();

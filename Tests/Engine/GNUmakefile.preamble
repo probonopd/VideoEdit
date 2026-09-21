@@ -37,6 +37,7 @@ t_Engine_Spectrum_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_KeyframeStyles_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_EffectPlugins_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_LargeProject_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_FrameCache_OBJC_FILES += $(ALL_SOURCES)
 
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
@@ -73,4 +74,6 @@ t_Engine_KeyframeStyles_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 f
 t_Engine_EffectPlugins_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_LargeProject_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_FrameCache_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base

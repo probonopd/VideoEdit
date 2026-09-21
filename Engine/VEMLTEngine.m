@@ -154,7 +154,18 @@ static double VEClamp(double v, double lo, double hi)
    * every edit. */
   BOOL _pipStale;
   int _pipTotalFrames;
+
+  /* Pictures made for the viewer by frame number, the one used last at
+   * the end of the order; emptied by everything that changes the film or
+   * the size of its pictures. */
+  NSMutableDictionary<NSNumber *, NSImage *> *_frameCache;
+  NSMutableArray<NSNumber *> *_frameCacheOrder;
+  NSUInteger _frameCacheBytes;
 }
+
+/* About two seconds of full-size preview pictures, many more of the
+ * small ones a narrow viewer asks for. */
+static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 
 - (instancetype)init
 {
@@ -163,6 +174,8 @@ static double VEClamp(double v, double lo, double hi)
     {
       _clipProducers = [[NSMutableArray alloc] init];
       _sources = [[NSMutableDictionary alloc] init];
+      _frameCache = [[NSMutableDictionary alloc] init];
+      _frameCacheOrder = [[NSMutableArray alloc] init];
       _sourcesInUse = [[NSMutableDictionary alloc] init];
       _playlists = [[NSMutableArray alloc] init];
       _filters = [[NSMutableArray alloc] init];
@@ -196,6 +209,8 @@ static double VEClamp(double v, double lo, double hi)
   [self closeSourcesBeyondUse];
   [_sources release];
   [_sourcesInUse release];
+  [_frameCache release];
+  [_frameCacheOrder release];
   for (NSString *path in _tempFiles)
     [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
   [_project release];
@@ -234,6 +249,7 @@ static double VEClamp(double v, double lo, double hi)
    * create a fresh profile anyway. */
   _pipProfile = NULL;
   _pipStale = NO;
+  [self invalidateFrameCache];
   /* Playlists and clip producers are NOT attached to tractor and must be
    * closed separately. Transitions and filters WERE attached to tractor's
    * field and are now invalid after tractor_close - just clear the arrays. */
@@ -899,80 +915,14 @@ static double VEClamp(double v, double lo, double hi)
                toProducer: producer];
     }
 
-  /* --- clip opacity: avfilter.alpha for constant without fades,
-   * brightness with animation string for keyframes or opacity fades --- */
+  /* --- clip opacity: the brightness filter's alpha, a constant or an
+   * animation for keyframes and fades (MLT has no plain alpha filter) --- */
   BOOL needsOpacityFades = (clip.opacityFadeInDuration > 0.0 || clip.opacityFadeOutDuration > 0.0);
   if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty || needsOpacityFades)
     {
-      mlt_filter opacityFilter = NULL;
-      BOOL useBrightness = (!clip.opacityKeyframes.isEmpty || needsOpacityFades);
-
-      if (!useBrightness)
-        {
-          opacityFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
-          if (opacityFilter)
-            {
-              mlt_properties op = mlt_filter_properties(opacityFilter);
-              mlt_properties_set(op, "alpha", [VENum(clip.opacity) UTF8String]);
-            }
-        }
-      else
-        {
-          opacityFilter = mlt_factory_filter(_profile, "brightness", NULL);
-          if (opacityFilter)
-            {
-              mlt_properties bp = mlt_filter_properties(opacityFilter);
-              mlt_properties_set(bp, "level", "1");
-
-              double clipDuration = clip.timelineDuration;
-              int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
-              int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
-              int totalFrames = lengthFrames;
-
-              NSMutableString *animStr = [NSMutableString string];
-
-              if (!clip.opacityKeyframes.isEmpty)
-                {
-                  NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
-                                                          defaultValue: clip.opacity
-                                                           clipSeconds: clipDuration
-                                                          offsetFrames: inFrame];
-
-                  if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-                    {
-                      [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
-                    }
-                  [animStr appendString: kfAnim];
-                  if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-                    {
-                      int fadeOutStart = totalFrames - fadeOutFrames;
-                      [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
-                    }
-                }
-              else
-                {
-                  if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-                    {
-                      [animStr appendFormat: @"0=0;%@=%@",
-                       VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
-                    }
-                  else
-                    {
-                      [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
-                    }
-
-                  if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-                    {
-                      int fadeOutStart = totalFrames - fadeOutFrames;
-                      [animStr appendFormat: @";%@=%@;%@=0",
-                       VENum((double)fadeOutStart), VENum(clip.opacity),
-                       VENum((double)(totalFrames - 1))];
-                    }
-                }
-
-              mlt_properties_set(bp, "alpha", [animStr UTF8String]);
-            }
-        }
+      mlt_filter opacityFilter = [self newOpacityFilterForClip: clip
+                                                       inFrame: inFrame
+                                                  lengthFrames: lengthFrames];
       if (opacityFilter)
         {
           mlt_service_attach((mlt_service) producer, opacityFilter);
@@ -2692,6 +2642,46 @@ static const char *VETransitionColour(VETransitionModel *model)
   return bands;
 }
 
+/* The picture of an MLT frame, scaled by MLT to the given size; the
+ * frame is closed either way. */
+- (NSImage *)imageOfFrame:(mlt_frame)mltFrame width:(int)outW height:(int)outH
+{
+  uint8_t *buffer = NULL;
+  mlt_image_format format = mlt_image_rgba;
+  int result =
+    mlt_frame_get_image(mltFrame, &buffer, &format, &outW, &outH, 0);
+  if (result != 0 || !buffer)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+
+  NSBitmapImageRep *rep =
+    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
+                                            pixelsWide: outW
+                                            pixelsHigh: outH
+                                         bitsPerSample: 8
+                                        samplesPerPixel: 4
+                                               hasAlpha: YES
+                                                isPlanar: NO
+                                          colorSpaceName:
+                                            NSCalibratedRGBColorSpace
+                                             bytesPerRow: 0
+                                            bitsPerPixel: 0];
+  if (!rep)
+    {
+      mlt_frame_close(mltFrame);
+      return nil;
+    }
+  memcpy(rep.bitmapData, buffer, (size_t) outW * (size_t) outH * 4);
+  mlt_frame_close(mltFrame);
+
+  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
+  [image addRepresentation: rep];
+  [rep release];
+  return [image autorelease];
+}
+
 - (NSImage *)renderPiPFrameAtTime:(double)seconds
 {
   if (_pipStale)
@@ -2723,39 +2713,7 @@ static const char *VETransitionColour(VETransitionModel *model)
   int outW = 320;
   int outH = 180;
 
-  uint8_t *buffer = NULL;
-  mlt_image_format format = mlt_image_rgba;
-  int result =
-    mlt_frame_get_image(mltFrame, &buffer, &format, &outW, &outH, 0);
-  if (result != 0 || !buffer)
-    {
-      mlt_frame_close(mltFrame);
-      return nil;
-    }
-
-  NSBitmapImageRep *rep =
-    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                            pixelsWide: outW
-                                            pixelsHigh: outH
-                                         bitsPerSample: 8
-                                        samplesPerPixel: 4
-                                               hasAlpha: YES
-                                                isPlanar: NO
-                                          colorSpaceName:
-                                            NSCalibratedRGBColorSpace
-                                             bytesPerRow: 0
-                                            bitsPerPixel: 0];
-  if (!rep)
-    {
-      mlt_frame_close(mltFrame);
-      return nil;
-    }
-  memcpy(rep.bitmapData, buffer, (size_t) outW * (size_t) outH * 4);
-  mlt_frame_close(mltFrame);
-
-  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
-  [image addRepresentation: rep];
-  return image;
+  return [self imageOfFrame: mltFrame width: outW height: outH];
 }
 
 #pragma mark - Preview
@@ -2774,8 +2732,50 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)setPreviewSize:(NSSize)size
 {
-  if (size.width >= 16 && size.height >= 16)
-    _previewSize = size;
+  if (size.width < 16 || size.height < 16)
+    return;
+  if (!NSEqualSizes(size, _previewSize))
+    [self invalidateFrameCache];
+  _previewSize = size;
+}
+
+- (void)invalidateFrameCache
+{
+  [_frameCache removeAllObjects];
+  [_frameCacheOrder removeAllObjects];
+  _frameCacheBytes = 0;
+}
+
+- (NSUInteger)frameCacheByteCount
+{
+  return _frameCacheBytes;
+}
+
+- (NSUInteger)frameCacheByteLimit
+{
+  return kVEFrameCacheByteLimit;
+}
+
+- (void)cacheFrame:(NSImage *)image atFrame:(int)frame
+{
+  NSSize size = [image size];
+  NSUInteger bytes = (NSUInteger)size.width * (NSUInteger)size.height * 4;
+  if (bytes > kVEFrameCacheByteLimit)
+    return;
+  while (_frameCacheBytes + bytes > kVEFrameCacheByteLimit
+         && [_frameCacheOrder count] > 0)
+    {
+      NSNumber *oldest = [_frameCacheOrder objectAtIndex: 0];
+      NSSize oldSize = [_frameCache[oldest] size];
+      _frameCacheBytes -=
+        (NSUInteger)oldSize.width * (NSUInteger)oldSize.height * 4;
+      [_frameCache removeObjectForKey: oldest];
+      [_frameCacheOrder removeObjectAtIndex: 0];
+    }
+  NSNumber *key = @(frame);
+  _frameCache[key] = image;
+  [_frameCacheOrder addObject: key];
+  _frameCacheBytes += bytes;
 }
 
 - (NSImage *)renderFrameAtTime:(double)seconds
@@ -2789,6 +2789,15 @@ static const char *VETransitionColour(VETransitionModel *model)
   if (dur > 0.0 && seconds >= dur)
     seconds = MAX(0.0, dur - 0.5 / _fps);
   int frame = VEFrameForSeconds(seconds, _fps);
+
+  NSNumber *key = @(frame);
+  NSImage *cached = _frameCache[key];
+  if (cached != nil)
+    {
+      [_frameCacheOrder removeObject: key];
+      [_frameCacheOrder addObject: key];
+      return [[cached retain] autorelease];
+    }
 
   mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor), frame);
   mlt_frame mltFrame = NULL;
@@ -2806,38 +2815,9 @@ static const char *VETransitionColour(VETransitionModel *model)
   int outW = MAX(16, (int) ((double) _width * fit));
   int outH = MAX(16, (int) ((double) _height * fit));
 
-  uint8_t *buffer = NULL;
-  mlt_image_format format = mlt_image_rgba;
-  int result =
-    mlt_frame_get_image(mltFrame, &buffer, &format, &outW, &outH, 0);
-  if (result != 0 || !buffer)
-    {
-      mlt_frame_close(mltFrame);
-      return nil;
-    }
-
-  NSBitmapImageRep *rep =
-    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                            pixelsWide: outW
-                                            pixelsHigh: outH
-                                         bitsPerSample: 8
-                                        samplesPerPixel: 4
-                                               hasAlpha: YES
-                                                isPlanar: NO
-                                          colorSpaceName:
-                                            NSCalibratedRGBColorSpace
-                                             bytesPerRow: 0
-                                            bitsPerPixel: 0];
-  if (!rep)
-    {
-      mlt_frame_close(mltFrame);
-      return nil;
-    }
-  memcpy(rep.bitmapData, buffer, (size_t) outW * (size_t) outH * 4);
-  mlt_frame_close(mltFrame);
-
-  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
-  [image addRepresentation: rep];
+  NSImage *image = [self imageOfFrame: mltFrame width: outW height: outH];
+  if (image != nil)
+    [self cacheFrame: image atFrame: frame];
   return image;
 }
 
@@ -2924,6 +2904,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _volumeFilterByClipID[clipID];
   if (boxed == nil)
     return;
@@ -2937,6 +2918,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _opacityFilterByClipID[clipID];
   if (boxed == nil)
     return;
@@ -2949,25 +2931,78 @@ static const char *VETransitionColour(VETransitionModel *model)
   if (clip == nil)
     return;
 
-  /* If keyframes exist, the filter was created with an animation string
-   * that cannot be overridden by a single value; need to rebuild the filter. */
-  if (!clip.opacityKeyframes.isEmpty)
+  /* Keyframes and fades are an animation that one value cannot replace,
+   * so the filter is made again from the clip. */
+  if (!clip.opacityKeyframes.isEmpty || clip.opacityFadeInDuration > 0.0
+      || clip.opacityFadeOutDuration > 0.0)
     {
-      [self rebuildOpacityFilterForClip:clip];
+      [self rebuildOpacityFilterForClip: clip];
       return;
     }
+  mlt_properties_set(mlt_filter_properties(opacityFilter), "alpha",
+                     [VENum(opacity) UTF8String]);
+}
 
-  /* For constant opacity, update the filter's alpha directly. */
-  mlt_properties op = mlt_filter_properties(opacityFilter);
-  const char *filterType = mlt_properties_get(op, "mlt_service");
-  if (filterType != NULL && strcmp(filterType, "avfilter.alpha") == 0)
+- (mlt_filter)newOpacityFilterForClip:(VEClip *)clip
+                              inFrame:(int)inFrame
+                         lengthFrames:(int)lengthFrames
+{
+  mlt_filter opacityFilter =
+    mlt_factory_filter(_profile, "brightness", NULL);
+  if (opacityFilter)
     {
-      mlt_properties_set(op, "alpha", [VENum(opacity) UTF8String]);
+      mlt_properties bp = mlt_filter_properties(opacityFilter);
+      mlt_properties_set(bp, "level", "1");
+
+      double clipDuration = clip.timelineDuration;
+      int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
+      int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
+      int totalFrames = lengthFrames;
+
+      NSMutableString *animStr = [NSMutableString string];
+
+      if (!clip.opacityKeyframes.isEmpty)
+        {
+          NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
+                                                  defaultValue: clip.opacity
+                                                   clipSeconds: clipDuration
+                                                  offsetFrames: inFrame];
+
+          if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+            {
+              [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
+            }
+          [animStr appendString: kfAnim];
+          if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+            {
+              int fadeOutStart = totalFrames - fadeOutFrames;
+              [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
+            }
+        }
+      else
+        {
+          if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
+            {
+              [animStr appendFormat: @"0=0;%@=%@",
+               VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
+            }
+          else
+            {
+              [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
+            }
+
+          if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
+            {
+              int fadeOutStart = totalFrames - fadeOutFrames;
+              [animStr appendFormat: @";%@=%@;%@=0",
+               VENum((double)fadeOutStart), VENum(clip.opacity),
+               VENum((double)(totalFrames - 1))];
+            }
+        }
+
+      mlt_properties_set(bp, "alpha", [animStr UTF8String]);
     }
-  else
-    {
-      mlt_properties_set(op, "alpha", [VENum(opacity) UTF8String]);
-    }
+  return opacityFilter;
 }
 
 - (void)rebuildOpacityFilterForClip:(VEClip *)clip
@@ -2994,79 +3029,11 @@ static const char *VETransitionColour(VETransitionModel *model)
   mlt_service_detach((mlt_service) producer, oldFilter);
   mlt_filter_close(oldFilter);
 
-  /* Create new filter. */
-  mlt_filter newFilter = NULL;
-  BOOL needsOpacityFades = (clip.opacityFadeInDuration > 0.0 || clip.opacityFadeOutDuration > 0.0);
-  BOOL useBrightness = (!clip.opacityKeyframes.isEmpty || needsOpacityFades);
-
-  if (!useBrightness)
-    {
-      newFilter = mlt_factory_filter(_profile, "avfilter.alpha", NULL);
-      if (newFilter)
-        {
-          mlt_properties op = mlt_filter_properties(newFilter);
-          mlt_properties_set(op, "alpha", [VENum(clip.opacity) UTF8String]);
-        }
-    }
-  else
-    {
-      newFilter = mlt_factory_filter(_profile, "brightness", NULL);
-      if (newFilter)
-        {
-          mlt_properties bp = mlt_filter_properties(newFilter);
-          mlt_properties_set(bp, "level", "1");
-
-          int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
-          int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-          double clipDuration = clip.timelineDuration;
-          int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
-          int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
-
-          NSMutableString *animStr = [NSMutableString string];
-
-          if (!clip.opacityKeyframes.isEmpty)
-            {
-              NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
-                                                      defaultValue: clip.opacity
-                                                       clipSeconds: clipDuration
-                                                      offsetFrames: inFrame];
-
-              if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-                {
-                  [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
-                }
-              [animStr appendString: kfAnim];
-              if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-                {
-                  int fadeOutStart = lengthFrames - fadeOutFrames;
-                  [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
-                }
-            }
-          else
-            {
-              if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-                {
-                  [animStr appendFormat: @"0=0;%@=%@",
-                   VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
-                }
-              else
-                {
-                  [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
-                }
-
-              if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-                {
-                  int fadeOutStart = lengthFrames - fadeOutFrames;
-                  [animStr appendFormat: @";%@=%@;%@=0",
-                   VENum((double)fadeOutStart), VENum(clip.opacity),
-                   VENum((double)(lengthFrames - 1))];
-                }
-            }
-
-          mlt_properties_set(bp, "alpha", [animStr UTF8String]);
-        }
-    }
-
+  int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
+  int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+  mlt_filter newFilter = [self newOpacityFilterForClip: clip
+                                               inFrame: inFrame
+                                          lengthFrames: lengthFrames];
   if (newFilter)
     {
       mlt_service_attach((mlt_service) producer, newFilter);
@@ -3080,6 +3047,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSMutableArray *effectFilters = _effectFiltersByClipID[clipID];
   if (effectFilters == nil || index >= [effectFilters count])
     return;
@@ -3188,6 +3156,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSMutableArray *effectFilters = _audioEffectFiltersByClipID[clipID];
   if (effectFilters == nil || index >= [effectFilters count])
     return;
@@ -3246,6 +3215,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _clipProducersByID[clipID];
   if (boxed == nil)
     return;
@@ -3262,6 +3232,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _fadeInFilterByClipID[clipID];
   if (boxed == nil)
     return;
@@ -3291,6 +3262,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _fadeOutFilterByClipID[clipID];
   if (boxed == nil)
     return;
@@ -3323,6 +3295,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateOpacityFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3333,6 +3306,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateOpacityFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3344,6 +3318,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 - (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset
                    onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3439,6 +3414,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateDuckingOnClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3453,6 +3429,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3477,6 +3454,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3501,6 +3479,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3523,6 +3502,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   VEClip *clip = [_project.timeline clipWithID: clipID];
   if (clip == nil)
     return;
@@ -3532,6 +3512,7 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID
 {
+  [self invalidateFrameCache];
   NSValue *boxed = _gainFilterByClipID[clipID];
   if (boxed == nil)
     return;
