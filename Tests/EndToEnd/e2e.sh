@@ -11,12 +11,12 @@
 # Usage: Tests/EndToEnd/e2e.sh <display number> <test user>
 #   e.g. Tests/EndToEnd/e2e.sh 77 uitest87
 #
-# Also needs ffmpeg and ffprobe; see common.sh for the rest.
+# Also needs ffmpeg, ffprobe and ImageMagick; see common.sh for the rest.
 
 TEST_NAME=e2e
 . "$(dirname "$0")/common.sh"
 
-for tool in ffmpeg ffprobe; do
+for tool in ffmpeg ffprobe import; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -73,7 +73,25 @@ until TC=$(widget_text NSTextField ' / ') && [ "${TC#* / }" = "00:00:03:00" ]; d
 done
 pass "clip imported and added, film is ${TC#* / }"
 
+# The viewer shows the fixture's colour pattern, not a black frame.
+VIEWER=$(drive get_full_tree | awk -F'\t' -v h="$SCREEN_H" '
+  $2 == "VEViewerFrameView" {
+    gsub(/[{}=;a-z]/, " ", $6); split($6, f, " +");
+    printf "%dx%d+%d+%d\n", f[4], f[5], f[2], h - (f[3] + f[5]); exit }')
+[ -n "$VIEWER" ] || fail "viewer not found"
+VIEWER_LUMA=$(DISPLAY=$DISPLAY_NAME import -window root -crop "$VIEWER" +repage \
+  -colorspace gray -format '%[fx:int(mean * 255)]' info:)
+[ "$VIEWER_LUMA" -gt 40 ] || fail "the viewer is black (mean luma $VIEWER_LUMA)"
+pass "the viewer shows the picture (mean luma $VIEWER_LUMA)"
+
+# Hidden windows in which GNUstep caches drawn images; each holds a copy
+# of the picture in the X server.
+cache_windows() {
+  drive get_full_tree | awk -F'\t' '$2 == "GSCacheW"' | wc -l
+}
+
 # Play: the playhead has to move.
+CACHES_BEFORE=$(cache_windows)
 PLAY=$(widget_id NSButton Play Untitled-1)
 drive click "$PLAY" >/dev/null
 sleep 1.5
@@ -81,6 +99,12 @@ TC=$(widget_text NSTextField ' / ')
 [ "$(seconds_of "${TC% / *}")" -ge 1 ] || fail "playhead did not move ($TC)"
 pass "playback reached ${TC% / *}"
 sleep 2
+# Every frame the viewer shows is a new picture; none of them may leave a
+# cache window behind, or the X server holds a copy of every frame played.
+CACHES_AFTER=$(cache_windows)
+[ $((CACHES_AFTER - CACHES_BEFORE)) -le 2 ] ||
+  fail "playing left $((CACHES_AFTER - CACHES_BEFORE)) image cache windows"
+pass "playing left $((CACHES_AFTER - CACHES_BEFORE)) image cache windows"
 
 # Export: File > Export..., output path, Export, wait for the result.
 drive menu_invoke 1 10 >/dev/null

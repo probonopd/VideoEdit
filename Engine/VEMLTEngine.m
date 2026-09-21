@@ -2679,6 +2679,10 @@ static const char *VETransitionColour(VETransitionModel *model)
   NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(outW, outH)];
   [image addRepresentation: rep];
   [rep release];
+  /* A frame is drawn about once. Cached, GNUstep would keep a copy of it
+   * in the X server, in a hidden window, for as long as the frame cache
+   * holds the image: a pixmap per frame played. */
+  [image setCacheMode: NSImageCacheNever];
   return [image autorelease];
 }
 
