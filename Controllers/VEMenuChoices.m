@@ -49,6 +49,12 @@
                                    action: NULL
                             keyEquivalent: @""];
       [item setTag: [preset integerValue]];
+      /* These menus belong to popup buttons, which draw the selected item's
+       * on-state image in their own title, a check mark before "None";
+       * NSPopUpButton clears it on the items it makes itself, so it is
+       * cleared here too. */
+      [item setOnStateImage: nil];
+      [item setMixedStateImage: nil];
       [menu addItem: item];
       [item release];
     }

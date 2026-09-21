@@ -25,7 +25,8 @@
 @property (nonatomic, retain) NSButton *backgroundToggle;
 @property (nonatomic, retain) NSSlider *positionXSlider;
 @property (nonatomic, retain) NSSlider *positionYSlider;
-@property (nonatomic, retain) NSTextField *positionLabel;
+@property (nonatomic, retain) NSTextField *positionXLabel;
+@property (nonatomic, retain) NSTextField *positionYLabel;
 @property (nonatomic, retain) NSSlider *fadeInSlider;
 @property (nonatomic, retain) NSSlider *fadeOutSlider;
 @property (nonatomic, retain) NSTextField *fadeInLabel;
@@ -86,7 +87,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_backgroundToggle release];
   [_positionXSlider release];
   [_positionYSlider release];
-  [_positionLabel release];
+  [_positionXLabel release];
+  [_positionYLabel release];
   [_fadeInSlider release];
   [_fadeOutSlider release];
   [_fadeInLabel release];
@@ -284,12 +286,14 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_positionYSlider setDoubleValue: 0.5];
   [_positionYSlider setTarget: self];
   [_positionYSlider setAction: @selector(positionChanged:)];
-  _positionLabel = [[VEDialogLayout valueLabelWithString: @"50% / 50%"
-                                                   width: valueWidth * 2.0]
-                     retain];
-  [layout addRowWithLabel: _(@"Across:") controls: @[_positionXSlider]];
+  _positionXLabel = [[VEDialogLayout valueLabelWithString: @"50%"
+                                                    width: valueWidth] retain];
+  _positionYLabel = [[VEDialogLayout valueLabelWithString: @"50%"
+                                                    width: valueWidth] retain];
+  [layout addRowWithLabel: _(@"Across:")
+                 controls: @[_positionXSlider, _positionXLabel]];
   [layout addRowWithLabel: _(@"Down:")
-                 controls: @[_positionYSlider, _positionLabel]];
+                 controls: @[_positionYSlider, _positionYLabel]];
 
   [layout beginGroup];
   _fadeInSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
@@ -479,10 +483,10 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)updatePositionLabel
 {
-  [_positionLabel setStringValue:
-    [NSString stringWithFormat: @"%.0f%% / %.0f%%",
-              [_positionXSlider doubleValue] * 100.0,
-              [_positionYSlider doubleValue] * 100.0]];
+  [_positionXLabel setStringValue:
+    [NSString stringWithFormat: @"%.0f%%", [_positionXSlider doubleValue] * 100.0]];
+  [_positionYLabel setStringValue:
+    [NSString stringWithFormat: @"%.0f%%", [_positionYSlider doubleValue] * 100.0]];
 }
 
 - (void)fadeInChanged:(id)sender

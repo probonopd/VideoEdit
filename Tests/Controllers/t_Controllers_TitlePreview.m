@@ -216,6 +216,32 @@ int main(void)
        "the preview shows the typed text (%lu -> %lu bright columns)",
        (unsigned long)wide, (unsigned long)narrow);
 
+  /* The motion popup shows the chosen motion's name, not a check mark in
+   * front of it. */
+  {
+    NSPopUpButton *motion = [panel valueForKey: @"motionPopup"];
+    BOOL anyCheckImage = NO;
+    for (NSMenuItem *item in [motion itemArray])
+      if ([item onStateImage] != nil)
+        anyCheckImage = YES;
+    PASS([motion numberOfItems] > 1 && !anyCheckImage,
+         "the motion popup's items carry no check mark image");
+  }
+
+  /* Across and down each show their own value next to their slider. */
+  {
+    NSSlider *across = [panel valueForKey: @"positionXSlider"];
+    NSSlider *down = [panel valueForKey: @"positionYSlider"];
+    [across setDoubleValue: 0.25];
+    [NSApp sendAction: [across action] to: [across target] from: across];
+    [down setDoubleValue: 0.8];
+    [NSApp sendAction: [down action] to: [down target] from: down];
+    PASS_EQUAL([[panel valueForKey: @"positionXLabel"] stringValue], @"25%",
+               "across shows its own value");
+    PASS_EQUAL([[panel valueForKey: @"positionYLabel"] stringValue], @"80%",
+               "and so does down");
+  }
+
   [engine release];
   [project release];
   [arp release];
