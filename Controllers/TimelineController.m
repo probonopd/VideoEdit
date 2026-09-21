@@ -232,6 +232,18 @@
   [[self timelineView] zoomToFitAll];
 }
 
+- (void)timelineViewDidRequestNextEdit:(id)view
+{
+  (void)view;
+  [self goToNextEdit: nil];
+}
+
+- (void)timelineViewDidRequestPreviousEdit:(id)view
+{
+  (void)view;
+  [self goToPreviousEdit: nil];
+}
+
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view
 {
   (void)view;

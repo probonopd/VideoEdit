@@ -1365,6 +1365,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSUInteger mods = event.modifierFlags;
   BOOL shift = (mods & NSShiftKeyMask) != 0;
   BOOL cmd = (mods & NSCommandKeyMask) != 0;
+  BOOL alt = (mods & NSAlternateKeyMask) != 0;
 
   double frame = 1.0 / 30.0;
   if (_project != nil && _project.settings.fps > 0.0)
@@ -1463,21 +1464,40 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           case 0xF728:
             [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
             return;
-          case 0xF702:
-            [self selectPreviousClip];
+          /* Like in other editors: the arrows walk the playhead, alt
+           * walks the selection from clip to clip instead. */
+          case NSLeftArrowFunctionKey:
+            if (alt)
+              [self selectPreviousClip];
+            else
+              {
+                self.playheadTime =
+                  MAX(0.0, _playheadTime - (shift ? 1.0 : frame));
+                [self notifyPlayheadMovedByUser];
+              }
             return;
-          case 0xF703:
-            [self selectNextClip];
+          case NSRightArrowFunctionKey:
+            if (alt)
+              [self selectNextClip];
+            else
+              {
+                self.playheadTime = _playheadTime + (shift ? 1.0 : frame);
+                [self notifyPlayheadMovedByUser];
+              }
             return;
-          case 0xF701:
-            [self selectClipOnNextTrack];
+          case NSDownArrowFunctionKey:
+            if (alt)
+              [self selectClipOnNextTrack];
+            else
+              [self forwardSelector:
+                      @selector(timelineViewDidRequestNextEdit:)];
             return;
-          case 0xF700:
-            [self selectClipOnPreviousTrack];
-            return;
-          case 0xF704:
-            self.playheadTime = _playheadTime + (shift ? 1.0 : frame);
-            [self notifyPlayheadMovedByUser];
+          case NSUpArrowFunctionKey:
+            if (alt)
+              [self selectClipOnPreviousTrack];
+            else
+              [self forwardSelector:
+                      @selector(timelineViewDidRequestPreviousEdit:)];
             return;
           case 0xF729:
             self.playheadTime = 0.0;

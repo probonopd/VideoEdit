@@ -36,6 +36,8 @@
 - (void)timelineViewDidRequestUndo:(id)view;
 - (void)timelineViewDidRequestRedo:(id)view;
 - (void)timelineViewDidRequestZoomToFit:(id)view;
+- (void)timelineViewDidRequestNextEdit:(id)view;
+- (void)timelineViewDidRequestPreviousEdit:(id)view;
 /* Tracks are named by their uniqueID: several tracks can share a kind. */
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
