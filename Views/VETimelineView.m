@@ -712,6 +712,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [candidates addObject: @(clip.timelineStart)];
       [candidates addObject: @(clip.timelineEnd)];
     }
+  /* Markers are put down to cut against, so edges snap to them too. */
+  for (VETimelineMarker *marker in [[self timeline] markers])
+    [candidates addObject: @(marker.time)];
   return candidates;
 }
 

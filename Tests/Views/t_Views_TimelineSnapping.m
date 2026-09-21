@@ -11,6 +11,11 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VETimelineView.h"
+#import "VETimelineLayout.h"
+#import "VEClip.h"
+#import "VETimelineMarker.h"
+#import "VETimeline.h"
+#import "VEProject.h"
 
 @interface SnapObserver : NSObject
 {
@@ -96,6 +101,32 @@ int main(void)
     view.snappingEnabled = NO;
     PASS(![view isSnappingEnabled], "setter turns snapping off");
     PASS(observer->changes == 3, "setter change is key-value observable");
+  }
+
+  /* --- what the edges snap to --- */
+  {
+    VEProject *project = [[VEProject new] autorelease];
+    VEClip *clip = [VEClip clipWithAssetID: @"asset"];
+    clip.sourceOut = 4.0;
+    [project.timeline appendClipsToMain: @[ clip ]];
+    [clip release];
+    VETimelineMarker *marker =
+      [VETimelineMarker markerWithTime: 7.0 label: @"Chorus" color: nil];
+    [project.timeline addMarker: marker];
+
+    view.project = project;
+    view.snappingEnabled = YES;
+    view.playheadTime = 0.0;
+
+    double tolerance = [view.layout snapToleranceSeconds];
+    PASS(fabs([view snappedTime: 4.0 + tolerance * 0.4 excluding: @[]] - 4.0)
+           < 1e-9,
+         "a clip edge is snapped to");
+    PASS(fabs([view snappedTime: 7.0 - tolerance * 0.4 excluding: @[]] - 7.0)
+           < 1e-9,
+         "and so is a marker, which is what markers are for");
+    PASS(fabs([view snappedTime: 20.0 excluding: @[]] - 20.0) < 1e-9,
+         "a time far from anything stays where it is");
   }
 
   [view removeObserver: observer forKeyPath: @"snappingEnabled"];

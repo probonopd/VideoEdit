@@ -112,6 +112,11 @@
  * Remove Track acts on. Cleared when the track leaves the timeline. */
 @property (nonatomic, retain) VETrack *currentTrack;
 
+/* The nearest thing an edge or the playhead snaps to (clip edges, the
+ * playhead, markers, the start of the film), or the time itself when
+ * nothing is near enough or snapping is off. */
+- (double)snappedTime:(double)time excluding:(NSArray<NSString *> *)excluded;
+
 /* Track headers: the column at the left edge that carries each track's
  * name and its mute and solo buttons. Laid out against the visible area,
  * so they stay put while the film scrolls. */
