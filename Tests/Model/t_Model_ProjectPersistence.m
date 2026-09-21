@@ -240,6 +240,44 @@ int main(void)
 
   [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
 
+  /* --- the file format says which version it is --- */
+  {
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-version-%d.veproject", (int)getpid()]];
+    NSURL *url = [NSURL fileURLWithPath: path];
+
+    /* A project from a newer VideoEdit is refused rather than read
+     * half way and saved back without what it carried. */
+    NSMutableDictionary *future =
+      [NSMutableDictionary dictionaryWithDictionary:
+        [[[[VEProject alloc] init] autorelease] plistRepresentation]];
+    future[@"project-version"] = @(kVEProjectVersion + 1);
+    [future writeToFile: path atomically: YES];
+    NSError *error = nil;
+    PASS([VEProject projectWithURL: url error: &error] == nil
+         && error != nil,
+         "a project from a newer version is refused (%s)",
+         error ? [[error localizedDescription] UTF8String] : "-");
+
+    /* Something that is a property list but not a project is not one. */
+    [@{ @"hello": @"world" } writeToFile: path atomically: YES];
+    error = nil;
+    PASS([VEProject projectWithURL: url error: &error] == nil
+         && error != nil,
+         "and neither is any other property list");
+
+    /* What this version wrote opens. */
+    VEProject *mine = [[[VEProject alloc] init] autorelease];
+    PASS([mine writeToURL: url error: NULL], "a project of this version saves");
+    error = nil;
+    VEProject *back = [VEProject projectWithURL: url error: &error];
+    PASS(back != nil, "and opens again (%s)",
+         error ? [[error localizedDescription] UTF8String] : "-");
+    [back release];
+
+    [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
+  }
+
   [arp release];
   return 0;
 }

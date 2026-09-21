@@ -259,6 +259,32 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
       return nil;
     }
 
+  /* The version decides whether this build understands the file at all:
+   * a project from a newer VideoEdit may carry things that would be
+   * dropped silently when it is saved again. */
+  NSNumber *version = [(NSDictionary *)plist objectForKey: kVEProjectVersionKey];
+  if (![version isKindOfClass: [NSNumber class]])
+    {
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"The file is not a VideoEdit project." }];
+      return nil;
+    }
+  if ([version integerValue] > kVEProjectVersion)
+    {
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         @"This project was made with a newer version of "
+                         @"VideoEdit and cannot be opened here." }];
+      return nil;
+    }
+
   return [self projectWithPlist: plist];
 }
 
