@@ -1077,7 +1077,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       track.soloed = NO;
     }
   [_timelineView setNeedsDisplay: YES];
-  [_timelineController syncEngineWithTimeline];
+  [_timelineController timelineViewDidChangeTrackStates: _timelineView];
 }
 
 - (void)soloAllTracks:(id)sender
@@ -1101,7 +1101,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       track.muted = NO;
     }
   [_timelineView setNeedsDisplay: YES];
-  [_timelineController syncEngineWithTimeline];
+  [_timelineController timelineViewDidChangeTrackStates: _timelineView];
 }
 
 #pragma mark - VETimelineViewDelegate

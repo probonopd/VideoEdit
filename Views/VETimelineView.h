@@ -119,6 +119,8 @@
 - (NSRect)headerRectForTrack:(VETrack *)track;
 - (NSRect)muteButtonRectForTrack:(VETrack *)track;
 - (NSRect)soloButtonRectForTrack:(VETrack *)track;
+- (void)toggleMuteForTrack:(VETrack *)track;
+- (void)toggleSoloForTrack:(VETrack *)track;
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
 - (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
 

@@ -47,6 +47,7 @@
 - (BOOL)canRemoveTrackWithID:(NSString *)trackID;
 - (void)removeTrackWithID:(NSString *)trackID;
 - (void)timelineViewDidChangeSelection:(id)view;
+- (void)timelineViewDidChangeTrackStates:(id)view;
 - (void)timelineViewDidRequestDuplicateSelected:(id)view;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;

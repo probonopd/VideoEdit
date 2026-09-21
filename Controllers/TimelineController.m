@@ -209,10 +209,14 @@
   (void)view;
 }
 
+/* Mute and solo are saved with the project, so changing them is an
+ * unsaved change like any other, not only something the engine has to
+ * hear about. */
 - (void)timelineViewDidChangeTrackStates:(id)view
 {
   (void)view;
   [self syncEngineWithTimeline];
+  [_document setDirty: YES];
 }
 
 - (void)timelineViewDidRequestUndo:(id)view

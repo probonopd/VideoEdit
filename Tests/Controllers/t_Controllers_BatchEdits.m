@@ -81,6 +81,17 @@ int main(void)
   PASS([timeline clipWithID: ids[0]].colorLabelHex == nil,
        "and the label can be taken off again");
 
+  /* --- muting a track is part of the project --- */
+  {
+    [document updateChangeCount: NSChangeCleared];
+    [document setDirty: NO];
+    VETrack *music = [timeline trackForKind: VETrackKindMusic];
+    [view toggleMuteForTrack: music];
+    PASS(music.muted == YES, "a track can be muted from the timeline");
+    PASS([document isDocumentEdited],
+         "and the project knows it has something to save");
+  }
+
   [document close];
   [document release];
   [[NSFileManager defaultManager] removeItemAtPath:
