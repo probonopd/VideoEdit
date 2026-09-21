@@ -23,6 +23,11 @@ NSString *VETestBlueMP4(void);
 NSString *VETestWAV(void);
 NSString *VETestPNG(void);
 
+/* Four seconds whose brightness rises from black to white, so that a
+ * frame says where in the clip it came from - what a test of reverse
+ * playback or a speed change needs. */
+NSString *VETestRampMP4(void);
+
 /* Removes the whole per-process fixture tree (call at test end). */
 void VETestCleanupFixtures(void);
 

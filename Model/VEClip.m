@@ -222,6 +222,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   d[@"source-in"] = @(_sourceIn);
   d[@"source-out"] = @(_sourceOut);
   d[@"speed"] = @(_speed);
+  if (_reversed)
+    d[@"reversed"] = @YES;
   d[@"volume"] = @(_volume);
   d[@"muted"] = @(_muted);
   d[@"opacity"] = @(_opacity);
@@ -322,6 +324,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
    * freeze or mute a clip after an old project file is loaded */
   double speed = [dict[@"speed"] doubleValue];
   c->_speed = speed > 0.0 ? speed : 1.0;
+  c->_reversed = [dict[@"reversed"] boolValue];
   double vol = [dict[@"volume"] doubleValue];
   c->_volume = vol > 0.0 ? vol : 1.0;
   c->_muted = [dict[@"muted"] boolValue];
@@ -420,6 +423,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_sourceIn = _sourceIn;
   copy->_sourceOut = _sourceOut;
   copy->_speed = _speed;
+  copy->_reversed = _reversed;
   copy->_volume = _volume;
   copy->_muted = _muted;
   copy->_opacity = _opacity;
@@ -484,13 +488,22 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (tmp == nil)
     return;
 
-  _uniqueID = tmp->_uniqueID;
-  _assetID = tmp->_assetID;
-  _titlePayload = tmp->_titlePayload;
+  /* Copies, not the throwaway clip's own strings: it is released at the
+   * end of this method and would take them with it. */
+  NSString *newID = [tmp->_uniqueID copy];
+  [_uniqueID release];
+  _uniqueID = newID;
+  NSString *newAssetID = [tmp->_assetID copy];
+  [_assetID release];
+  _assetID = newAssetID;
+  NSDictionary *newPayload = [tmp->_titlePayload copy];
+  [_titlePayload release];
+  _titlePayload = newPayload;
   _timelineStart = tmp->_timelineStart;
   _sourceIn = tmp->_sourceIn;
   _sourceOut = tmp->_sourceOut;
   _speed = tmp->_speed;
+  _reversed = tmp->_reversed;
   _volume = tmp->_volume;
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;

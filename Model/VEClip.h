@@ -58,6 +58,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 /* Playback rate: >1 fast, <1 slow. */
 @property (nonatomic, assign) double speed;
 
+/* Plays the clip backwards (SPEC 18). The speed stays a positive factor;
+ * this only says in which direction the source is read. */
+@property (nonatomic, assign, getter=isReversed) BOOL reversed;
+
 @property (nonatomic, assign) double volume;
 @property (nonatomic, assign) BOOL muted;
 @property (nonatomic, assign) double opacity;

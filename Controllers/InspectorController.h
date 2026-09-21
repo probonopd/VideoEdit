@@ -28,6 +28,8 @@
   NSView *_volumeKeyframeTrack;
   NSSlider *_speedSlider;
   NSTextField *_speedField;
+  NSPopUpButton *_speedPresetPopup;
+  NSButton *_reverseCheckbox;
   NSSlider *_opacitySlider;
   NSTextField *_opacityField;
   NSButton *_opacityKeyframeButton;
@@ -128,6 +130,10 @@
 - (void)matchDurationForSelectedClips;
 - (void)sliderChanged:(id)sender;
 - (void)proxyModeChanged:(id)sender;
+- (void)speedPresetChanged:(id)sender;
+- (void)reverseChanged:(id)sender;
+- (void)stabilizationChanged:(id)sender;
+- (void)colorLabelChanged:(id)sender;
 - (void)flipHorizontalChanged:(id)sender;
 - (void)flipVerticalChanged:(id)sender;
 - (void)rotationChanged:(id)sender;

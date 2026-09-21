@@ -16,6 +16,7 @@
 #import "VEDuckingCommand.h"
 #import "VEMediaAsset.h"
 #import "VECommandStack.h"
+#import "VEClipStateCommand.h"
 #import "VEEditingCommands.h"
 #import "VEMLTEngine.h"
 #import "VEMediaEngine.h"
@@ -258,6 +259,8 @@ static const CGFloat kGroupSpacing = 12.0;
   _volumeKeyframeTrack = nil;
   _speedSlider = nil;
   _speedField = nil;
+  _speedPresetPopup = nil;
+  _reverseCheckbox = nil;
   _opacitySlider = nil;
   _opacityField = nil;
   _opacityKeyframeButton = nil;
@@ -439,6 +442,39 @@ static const CGFloat kGroupSpacing = 12.0;
   [_speedField release];
   [_speedSlider setDoubleValue: _currentClip.speed];
   [self showValue: _currentClip.speed inField: _speedField];
+
+  /* The speeds an editor reaches for, so nobody has to aim a slider at
+   * exactly half speed (SPEC 18). */
+  y -= kRowHeight + 4;
+  [self addRowLabel: @"Preset:" atY: y];
+  _speedPresetPopup =
+    [[NSPopUpButton alloc] initWithFrame:
+      NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)
+                               pullsDown: NO];
+  for (NSString *title in @[ @"0.25x", @"0.5x", @"Normal", @"2x", @"4x" ])
+    [_speedPresetPopup addItemWithTitle: title];
+  [_speedPresetPopup setTarget: self];
+  [_speedPresetPopup setAction: @selector(speedPresetChanged:)];
+  [_speedPresetPopup setFont: [NSFont systemFontOfSize: 11]];
+  [self selectSpeedPresetForSpeed: _currentClip.speed];
+  [_contentView addSubview: _speedPresetPopup];
+  [_speedPresetPopup release];
+
+  if (!_currentClip.isTitleClip)
+    {
+      y -= kRowHeight + 4;
+      _reverseCheckbox = [[NSButton alloc] initWithFrame:
+        NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
+      [_reverseCheckbox setButtonType: NSSwitchButton];
+      [_reverseCheckbox setTitle: @"Play Backwards"];
+      [_reverseCheckbox setFont: [NSFont systemFontOfSize: 11]];
+      [_reverseCheckbox setState:
+        _currentClip.isReversed ? NSOnState : NSOffState];
+      [_reverseCheckbox setTarget: self];
+      [_reverseCheckbox setAction: @selector(reverseChanged:)];
+      [_contentView addSubview: _reverseCheckbox];
+      [_reverseCheckbox release];
+    }
 
   /* Speed keyframe section (SPEC 18) */
   if (!_currentClip.isTitleClip)
@@ -1564,13 +1600,34 @@ static const CGFloat kGroupSpacing = 12.0;
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
+/* Inspector edits are edits like any other: they go through the command
+ * stack, so they can be undone, mark the project as changed and reach
+ * the recovery record. */
+- (void)applyClipChangeNamed:(NSString *)name
+                    mutation:(void (^)(VEClip *clip))mutation
+{
+  if (_currentClip == nil || _document == nil)
+    return;
+  VEClipStateCommand *cmd =
+    [[VEClipStateCommand alloc]
+        initWithTimeline: _document.project.timeline
+                  clipID: _currentClip.uniqueID
+                    name: name
+                mutation: mutation];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+}
+
 - (void)stabilizationChanged:(id)sender
 {
   if (_currentClip == nil)
     return;
 
   BOOL enabled = (_stabilizationCheckbox.state == NSOnState);
-  _currentClip.stabilizationEnabled = enabled;
+  [self applyClipChangeNamed: @"Stabilization"
+                    mutation: ^(VEClip *clip) {
+                      clip.stabilizationEnabled = enabled;
+                    }];
 
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
@@ -1601,7 +1658,10 @@ static const CGFloat kGroupSpacing = 12.0;
   else
     hex = nil;
 
-  _currentClip.colorLabelHex = hex;
+  [self applyClipChangeNamed: @"Label Color"
+                    mutation: ^(VEClip *clip) {
+                      clip.colorLabelHex = hex;
+                    }];
   [[NSNotificationCenter defaultCenter]
       postNotificationName: @"VEClipDidChangeNotification"
                     object: _currentClip];
@@ -1613,7 +1673,8 @@ static const CGFloat kGroupSpacing = 12.0;
     return;
 
   double gain = [_audioGainSlider doubleValue];
-  _currentClip.audioGain = gain;
+  [self applyClipChangeNamed: @"Audio Gain"
+                    mutation: ^(VEClip *clip) { clip.audioGain = gain; }];
 
   double gainDb = 20.0 * log10(MAX(0.001, gain));
   [_audioGainField setStringValue: [NSString stringWithFormat: @"%.1f dB", gainDb]];
@@ -1647,7 +1708,10 @@ static const CGFloat kGroupSpacing = 12.0;
   else if ([title isEqualToString: @"Exclusion"])
     blendMode = VEBlendModeExclusion;
 
-  _currentClip.blendMode = blendMode;
+  [self applyClipChangeNamed: @"Blend Mode"
+                    mutation: ^(VEClip *clip) {
+                      clip.blendMode = blendMode;
+                    }];
   [(VEMLTEngine *)_document.engine
       updateBlendMode: blendMode onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
@@ -2473,13 +2537,81 @@ static const CGFloat kGroupSpacing = 12.0;
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
+/* The preset that matches a speed, so the popup shows what is set. */
+- (void)selectSpeedPresetForSpeed:(double)speed
+{
+  NSString *title = @"Normal";
+  if (fabs(speed - 0.25) < 1e-6)
+    title = @"0.25x";
+  else if (fabs(speed - 0.5) < 1e-6)
+    title = @"0.5x";
+  else if (fabs(speed - 2.0) < 1e-6)
+    title = @"2x";
+  else if (fabs(speed - 4.0) < 1e-6)
+    title = @"4x";
+  else if (fabs(speed - 1.0) > 1e-6)
+    title = nil;
+  if (title != nil)
+    [_speedPresetPopup selectItemWithTitle: title];
+  else
+    [_speedPresetPopup selectItem: nil];
+}
+
+- (void)speedPresetChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  NSString *title = [[sender selectedItem] title];
+  double speed = 1.0;
+  if ([title isEqualToString: @"0.25x"])
+    speed = 0.25;
+  else if ([title isEqualToString: @"0.5x"])
+    speed = 0.5;
+  else if ([title isEqualToString: @"2x"])
+    speed = 2.0;
+  else if ([title isEqualToString: @"4x"])
+    speed = 4.0;
+
+  VESetSpeedCommand *cmd =
+    [[VESetSpeedCommand alloc] initWithTimeline: _document.project.timeline
+                                         clipID: _currentClip.uniqueID
+                                          value: speed];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_speedSlider setDoubleValue: speed];
+  [self showValue: speed inField: _speedField];
+  /* A speed change moves every clip behind it on the storyline. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
+- (void)reverseChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  BOOL reversed = ([sender state] == NSOnState);
+  VEClipStateCommand *cmd =
+    [[VEClipStateCommand alloc]
+        initWithTimeline: _document.project.timeline
+                  clipID: _currentClip.uniqueID
+                    name: reversed ? @"Play Backwards" : @"Play Forwards"
+                mutation: ^(VEClip *clip) { clip.reversed = reversed; }];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  /* The producer itself changes, so the graph is rebuilt rather than a
+   * filter updated. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
 - (void)flipHorizontalChanged:(id)sender
 {
   if (_currentClip == nil)
     return;
   NSButton *btn = sender;
   BOOL flip = (btn.state == NSOnState);
-  _currentClip.flipHorizontal = flip;
+  [self applyClipChangeNamed: @"Flip Horizontally"
+                    mutation: ^(VEClip *clip) {
+                      clip.flipHorizontal = flip;
+                    }];
   [(VEMLTEngine *)_document.engine
       updateFlipHorizontal: flip onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
@@ -2491,7 +2623,10 @@ static const CGFloat kGroupSpacing = 12.0;
     return;
   NSButton *btn = sender;
   BOOL flip = (btn.state == NSOnState);
-  _currentClip.flipVertical = flip;
+  [self applyClipChangeNamed: @"Flip Vertically"
+                    mutation: ^(VEClip *clip) {
+                      clip.flipVertical = flip;
+                    }];
   [(VEMLTEngine *)_document.engine
       updateFlipVertical: flip onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
@@ -2514,7 +2649,10 @@ static const CGFloat kGroupSpacing = 12.0;
   else
     degrees = 0.0;
 
-  _currentClip.rotationDegrees = degrees;
+  [self applyClipChangeNamed: @"Rotation"
+                    mutation: ^(VEClip *clip) {
+                      clip.rotationDegrees = degrees;
+                    }];
   [(VEMLTEngine *)_document.engine
       updateRotationDegrees: degrees onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];

@@ -88,6 +88,42 @@ int main(void)
   [document.commandStack undo];
   PASS(overlay.rotationKeyframes.isEmpty, "and turning can be undone");
 
+  /* --- speed presets and reverse playback --- */
+  [inspector showForClip: clip];
+  NSPopUpButton *speedPreset = [inspector valueForKey: @"speedPresetPopup"];
+  PASS(speedPreset != nil && [speedPreset numberOfItems] >= 5,
+       "the inspector offers the common speeds");
+  [speedPreset selectItemWithTitle: @"2x"];
+  [inspector speedPresetChanged: speedPreset];
+  PASS(clip.speed == 2.0, "choosing one changes the speed (%g)", clip.speed);
+  [document.commandStack undo];
+  PASS(clip.speed == 1.0, "and it can be undone (%g)", clip.speed);
+
+  NSButton *reverse = [inspector valueForKey: @"reverseCheckbox"];
+  PASS(reverse != nil, "and a clip can be played backwards");
+  [reverse setState: NSOnState];
+  [inspector reverseChanged: reverse];
+  PASS(clip.isReversed == YES, "turning it on reverses the clip");
+  [document.commandStack undo];
+  PASS(clip.isReversed == NO, "and that can be undone too");
+
+  /* Edits made in the inspector are undoable like every other edit. */
+  NSButton *stabilize = [inspector valueForKey: @"stabilizationCheckbox"];
+  PASS(stabilize != nil, "a clip can be stabilized");
+  [stabilize setState: NSOnState];
+  [inspector stabilizationChanged: stabilize];
+  PASS(clip.stabilizationEnabled == YES, "turning it on stabilizes the clip");
+  [document.commandStack undo];
+  PASS(clip.stabilizationEnabled == NO, "and that can be undone");
+
+  NSPopUpButton *label = [inspector valueForKey: @"colorLabelPopup"];
+  PASS(label != nil, "and given a colour label");
+  [label selectItemWithTitle: @"Red"];
+  [inspector colorLabelChanged: label];
+  PASS_EQUAL(clip.colorLabelHex, @"FF0000", "which colours it");
+  [document.commandStack undo];
+  PASS(clip.colorLabelHex == nil, "and can be undone as well");
+
   /* --- project settings offer the proxy choice and count as an edit --- */
   VERecoveryStore *store = [[VERecoveryStore alloc] initWithDirectory:
     [NSTemporaryDirectory() stringByAppendingPathComponent:

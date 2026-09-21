@@ -77,6 +77,14 @@ NSString *VETestRedMP4(void)
                   @"-c:a aac -shortest");
 }
 
+NSString *VETestRampMP4(void)
+{
+  return generate(@"ramp.mp4",
+                  @"-f lavfi -i color=c=black:s=160x120:r=25 -t 4 "
+                  @"-vf \"geq=lum='min(250,T*60)':cb=128:cr=128\" "
+                  @"-c:v libx264 -preset ultrafast -pix_fmt yuv420p");
+}
+
 NSString *VETestBlueMP4(void)
 {
   return generate(@"blue.mp4",

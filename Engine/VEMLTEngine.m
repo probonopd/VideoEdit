@@ -418,6 +418,10 @@ static double VEClamp(double v, double lo, double hi)
   NSString *resource = nil;
   BOOL hasSpeedKeyframes = [clip.speedKeyframes count] > 0;
   double speed = hasSpeedKeyframes ? 1.0 : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
+  /* Backwards playback is a negative timewarp speed; the source length
+   * is needed to find where the reversed stream starts. */
+  BOOL reversed = !hasSpeedKeyframes && clip.isReversed && !clip.isTitleClip;
+  double sourceLength = 0.0;
 
   if (clip.isTitleClip)
     {
@@ -457,8 +461,9 @@ static double VEClamp(double v, double lo, double hi)
         {
           resource = asset.fileURL.path;
         }
+      sourceLength = asset.durationSeconds;
       /* Use timewarp only when no speed keyframes and speed is not 1.0 */
-      if (!hasSpeedKeyframes && speed != 1.0)
+      if (!hasSpeedKeyframes && (speed != 1.0 || reversed))
         service = @"timewarp";
     }
 
@@ -471,9 +476,11 @@ static double VEClamp(double v, double lo, double hi)
     }
   else if ([service isEqualToString: @"timewarp"])
     {
-      /* timewarp resource syntax is "[speed:]resource". */
+      /* timewarp resource syntax is "[speed:]resource"; a negative speed
+       * plays the source backwards. */
       NSString *warpResource =
-        [NSString stringWithFormat: @"%@:%@", VENum(speed), resource];
+        [NSString stringWithFormat: @"%@:%@",
+                  VENum(reversed ? -speed : speed), resource];
       producer =
         mlt_factory_producer(_profile, "timewarp",
                              warpResource.fileSystemRepresentation);
@@ -517,9 +524,18 @@ static double VEClamp(double v, double lo, double hi)
     lengthFrames = 1;
   /* timewarp position p shows source time p*speed/fps, so the clip start
    * sits at sourceIn*speed seconds inside the warped stream. */
-  int inFrame = speed == 1.0
-                  ? VEFrameForSeconds(clip.sourceIn, _fps)
-                  : VEFrameForSeconds(clip.sourceIn * speed, _fps);
+  int inFrame;
+  if (reversed)
+    {
+      /* The reversed stream starts at the end of the source, so what was
+       * the out point is now the distance from its beginning. */
+      double fromEnd = MAX(sourceLength - clip.sourceOut, 0.0);
+      inFrame = VEFrameForSeconds(fromEnd * speed, _fps);
+    }
+  else
+    inFrame = speed == 1.0
+                ? VEFrameForSeconds(clip.sourceIn, _fps)
+                : VEFrameForSeconds(clip.sourceIn * speed, _fps);
   [self attachFiltersToProducer: producer
                          forClip: clip
                        inProject: project

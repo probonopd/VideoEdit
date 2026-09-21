@@ -36,6 +36,7 @@ int main(void)
     PASS([c.uniqueID length] == 36, "fresh clip gets UUID uniqueID");
     PASS(c.assetID == nil, "assetID starts nil (title clip by default)");
     PASS(EQ(c.speed, 1.0), "speed defaults to 1.0");
+    PASS(c.isReversed == NO, "and a clip plays forwards");
     PASS(EQ(c.volume, 1.0), "volume defaults to 1.0");
     PASS(EQ(c.opacity, 1.0), "opacity defaults to 1.0");
     PASS(c.muted == NO, "clip not muted by default");
@@ -122,6 +123,7 @@ int main(void)
     orig.sourceIn = 2.0;
     orig.sourceOut = 12.0;
     orig.speed = 1.5;
+    orig.reversed = YES;
     orig.volume = 0.8;
     orig.muted = YES;
     orig.opacity = 0.6;
@@ -192,6 +194,7 @@ int main(void)
     c.transitionOut =
       [VETransitionModel transitionWithID: VETransitionFadeToWhite
                           durationSeconds: 0.9];
+    c.reversed = YES;
     [c.volumeKeyframes setValue: 0.25 atTime: 0.0];
     [c.volumeKeyframes setValue: 1.0 atTime: 1.0];
     [c.scaleKeyframes setValue: 1.5 atTime: 2.0];
@@ -206,6 +209,8 @@ int main(void)
          "title payload survives round trip");
     PASS_NEAR(back.timelineStart, 3.5, "start survives round trip");
     PASS_NEAR(back.speed, 1.25, "speed survives round trip");
+    PASS(back.isReversed == c.isReversed,
+         "playing backwards survives round trip");
     PASS_NEAR(back.volume, 0.7, "volume survives round trip");
     PASS(back.muted == YES, "muted flag survives round trip");
     PASS_NEAR(back.opacity, 0.4, "opacity survives round trip");
@@ -242,6 +247,30 @@ int main(void)
     PASS_NEAR(back.sourceIn, 5.0, "sourceIn survives round trip");
     PASS_NEAR(back.sourceOut, 15.0, "sourceOut survives round trip");
     PASS(back.isTitleClip == NO, "asset clip stays non-title");
+  }
+
+  /* --- restoring a snapshot keeps what the clip owns --- */
+  {
+    VEClip *c = [VEClip new];
+    c.assetID = @"asset-restore";
+    c.sourceOut = 5.0;
+    c.reversed = YES;
+    NSString *identity = [[c.uniqueID copy] autorelease];
+    NSDictionary *snapshot = [c serializedRepresentation];
+
+    c.reversed = NO;
+    c.sourceOut = 2.0;
+    NSAutoreleasePool *pool = [NSAutoreleasePool new];
+    [c restoreFromSerializedRepresentation: snapshot];
+    [pool release];
+
+    PASS(c.isReversed == YES, "a snapshot restores backwards playback");
+    PASS_NEAR(c.sourceOut, 5.0, "and the rest of the clip with it");
+    PASS_EQUAL(c.uniqueID, identity,
+               "the clip still owns its identity afterwards");
+    PASS_EQUAL(c.assetID, @"asset-restore",
+               "and the asset it refers to");
+    [c release];
   }
 
   [arp release];
