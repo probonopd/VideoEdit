@@ -5,6 +5,7 @@
  */
 
 #import "VEThumbnailer.h"
+#import "VEToolLocator.h"
 #import "VEWaveformStore.h"
 #import "VEProbeWorker.h"
 #import "VEThumbnailCache.h"
@@ -66,8 +67,12 @@
               asset.uniqueID, (int) getpid()]];
   [arguments addObjectsFromArray: @[ tmpPath ]];
 
+  NSString *ffmpeg = [VEToolLocator pathOfExecutable: @"ffmpeg"];
+  if (ffmpeg == nil)
+    return NO;
+
   NSTask *task = [NSTask new];
-  task.launchPath = @"/bin/ffmpeg";
+  task.launchPath = ffmpeg;
   task.arguments = arguments;
   task.standardOutput = [NSPipe pipe];
   task.standardError = [NSPipe pipe];

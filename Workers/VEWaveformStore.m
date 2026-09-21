@@ -5,6 +5,7 @@
  */
 
 #import "VEWaveformStore.h"
+#import "VEToolLocator.h"
 #import "VEProbeWorker.h"
 #import "VEMediaAsset.h"
 
@@ -118,8 +119,22 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
 
   /* Downsample hard: peaks only need envelope resolution, and a low
    * stream rate keeps memory flat even for hours-long files. */
+  NSString *ffmpeg = [VEToolLocator pathOfExecutable: @"ffmpeg"];
+  if (ffmpeg == nil)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEImportErrorDomain
+                                     code: VEImportErrorAnalysisFailed
+                                 userInfo: @{
+            NSLocalizedDescriptionKey:
+              @"ffmpeg was not found. VideoEdit needs FFmpeg to read the "
+              @"sound of a clip."
+          }];
+      return NO;
+    }
+
   NSTask *task = [NSTask new];
-  task.launchPath = @"/bin/ffmpeg";
+  task.launchPath = ffmpeg;
   task.arguments = @[
     @"-v", @"quiet",
     @"-i", asset.fileURL.path,

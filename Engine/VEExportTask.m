@@ -5,6 +5,7 @@
  */
 
 #import "VEExportTask.h"
+#import "VEToolLocator.h"
 
 #import <ctype.h>
 #import <errno.h>
@@ -203,21 +204,7 @@ static NSString *VEPercentageInLine(NSString *line)
  * callers fail visibly instead of guessing an install location. */
 + (NSString *)pathOfExecutable:(NSString *)name
 {
-  const char *pathEnv = getenv("PATH");
-  NSString *searchPath = pathEnv && *pathEnv
-    ? @(pathEnv)
-    : @"/usr/local/bin:/usr/bin:/bin";
-  for (NSString *dir in [searchPath componentsSeparatedByString: @":"])
-    {
-      if (!dir.length)
-        continue;
-      NSString *candidate =
-        [dir stringByAppendingPathComponent: name];
-      if ([[NSFileManager defaultManager]
-                 isExecutableFileAtPath: candidate])
-        return candidate;
-    }
-  return nil;
+  return [VEToolLocator pathOfExecutable: name];
 }
 
 + (BOOL)vaapiAvailable

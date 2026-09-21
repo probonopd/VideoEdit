@@ -5,6 +5,7 @@
  */
 
 #import "VEProbeWorker.h"
+#import "VEToolLocator.h"
 
 NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
 
@@ -14,8 +15,22 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
  * Synchronous by design: the import queue calls this on worker threads. */
 - (NSDictionary *)runFFProbe:(NSURL *)url error:(NSError **)error
 {
+  NSString *ffprobe = [VEToolLocator pathOfExecutable: @"ffprobe"];
+  if (ffprobe == nil)
+    {
+      if (error)
+        *error = [NSError errorWithDomain: VEImportErrorDomain
+                                     code: VEImportErrorUnsupportedFile
+                                 userInfo: @{
+            NSLocalizedDescriptionKey:
+              @"ffprobe was not found. VideoEdit needs FFmpeg to read "
+              @"media files."
+          }];
+      return nil;
+    }
+
   NSTask *task = [NSTask new];
-  task.launchPath = @"/bin/ffprobe";
+  task.launchPath = ffprobe;
   task.arguments = @[@"-v", @"quiet",
                      @"-print_format", @"json",
                      @"-show_format", @"-show_streams",

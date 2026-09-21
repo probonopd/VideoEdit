@@ -5,27 +5,11 @@
  */
 
 #import "VEProxyGenerator.h"
+#import "VEToolLocator.h"
 
 #import <sys/select.h>
 #import <sys/wait.h>
 #import <unistd.h>
-
-static NSString *pathOfExecutable(NSString *name)
-{
-  const char *pathEnv = getenv("PATH");
-  NSString *searchPath = pathEnv && *pathEnv
-    ? @(pathEnv)
-    : @"/usr/local/bin:/usr/bin:/bin";
-  for (NSString *dir in [searchPath componentsSeparatedByString: @":"])
-    {
-      if (!dir.length)
-        continue;
-      NSString *candidate = [dir stringByAppendingPathComponent: name];
-      if ([[NSFileManager defaultManager] isExecutableFileAtPath: candidate])
-        return candidate;
-    }
-  return nil;
-}
 
 @interface VEProxyGenerator ()
 @property (nonatomic, strong) VEMediaAsset *asset;
@@ -81,7 +65,7 @@ static NSString *pathOfExecutable(NSString *name)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
-  NSString *ffmpegPath = pathOfExecutable(@"ffmpeg");
+  NSString *ffmpegPath = [VEToolLocator pathOfExecutable: @"ffmpeg"];
   if (ffmpegPath == nil)
     {
       [self deliverCompletionOnMain: NO
