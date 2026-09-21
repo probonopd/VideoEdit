@@ -14,6 +14,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ExportPanel.h"
+#import "VEProject.h"
 
 static NSWindow *WindowTitled(NSString *title)
 {
@@ -42,7 +43,9 @@ int main(void)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
 
+  VEProject *project = [[VEProject alloc] init];
   ExportPanel *panel = [ExportPanel sharedPanel];
+  panel.project = project;
   panel.suggestedName = @"Holiday";
   [panel showExportPanel];
   NSWindow *window = WindowTitled(@"Export Movie");
@@ -80,6 +83,7 @@ int main(void)
              "a path the user chose is kept when the window opens again");
 
   [window orderOut: nil];
+  [project release];
   [arp release];
   return 0;
 }

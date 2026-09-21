@@ -23,6 +23,38 @@ static NSString * const kFormatWebM = @"webm";
 static NSString * const kFormatMOV = @"mov";
 static NSString * const kFormatMKVI = @"mkv";
 
+/* A preset sizes the film by its short side, so a vertical or square
+ * project keeps its shape; the frame rate always stays the project's,
+ * since changing it repeats or drops frames. Popup indexes, -1: leave the
+ * choice as it is. */
+typedef struct
+{
+  NSString *title;
+  int shortSide;          // 0: the project's own size
+  NSInteger formatIndex;
+  NSInteger codecIndex;
+  NSInteger videoKbps;    // 0: leave
+  NSInteger audioIndex;
+} VEExportPresetSpec;
+
+static const VEExportPresetSpec kPresets[] = {
+  { @"Same as Project", 0, -1, -1, 0, -1 },
+  /* H.264 in MP4 plays in every browser; the bitrates suit streaming. */
+  { @"Web", 720, 0, 0, 5000, 0 },
+  { @"HD 720p", 720, 0, 0, 8000, 1 },
+  { @"Full HD 1080p", 1080, 0, 0, 12000, 1 },
+  { @"4K 2160p", 2160, 0, 0, 20000, 1 },
+};
+static const NSInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
+/* After the presets in the popup: the fields as the user set them. */
+static const NSInteger kPresetCustom = kPresetCount;
+
+/* Encoders want even sizes. */
+static int EvenSize(double size)
+{
+  return 2 * (int)lround(size / 2.0);
+}
+
 @interface ExportPanel ()
 
 @property (nonatomic, retain) NSWindow *exportWindow;
@@ -41,7 +73,7 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSButton *cancelButton;
 @property (nonatomic, retain) NSButton *revealButton;
 @property (nonatomic, retain) VEExportTask *exportTask;
-@property (nonatomic, assign) VEExportPreset selectedPreset;
+@property (nonatomic, assign) NSInteger selectedPreset;
 @property (nonatomic, retain) NSURL *outputURL;
 @property (nonatomic, retain) NSTimer *progressTimer;
 @property (nonatomic, retain) NSDate *exportStartDate;
@@ -76,18 +108,9 @@ static NSString * const kFormatMKVI = @"mkv";
   return shared;
 }
 
-- (instancetype)init
-{
-  self = [super init];
-  if (self != nil)
-    {
-      _selectedPreset = VEExportPresetFullHD;
-    }
-  return self;
-}
-
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_suggestedName release];
   [_exportWindow release];
   [_progressWindow release];
@@ -164,6 +187,8 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   if (_exportWindow == nil)
     [self buildExportWindow];
+  /* The panel is shared between documents. */
+  [self applyPreset: _selectedPreset];
 
   /* Every export used to start with Browse...: an empty field is filled
    * with the project's name in the Movies folder. */
@@ -209,76 +234,59 @@ static NSString * const kFormatMKVI = @"mkv";
 
 #pragma mark - Preset Application
 
-- (void)applyPreset:(VEExportPreset)preset
+- (void)applyPreset:(NSInteger)index
 {
-  _selectedPreset = preset;
+  _selectedPreset = index;
+  [_presetPopup selectItemAtIndex: index];
+  if (index == kPresetCustom)
+    return;
+  if (_project == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"Export presets need the project to export"];
 
-  switch (preset)
+  const VEExportPresetSpec *preset = &kPresets[index];
+  VEProjectSettings *settings = _project.settings;
+  int width = settings.width;
+  int height = settings.height;
+  if (preset->shortSide > 0)
     {
-      case VEExportPresetWeb:
-        [_widthField setStringValue: @"1280"];
-        [_heightField setStringValue: @"720"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetHD:
-        [_widthField setStringValue: @"1280"];
-        [_heightField setStringValue: @"720"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetFullHD:
-        [_widthField setStringValue: @"1920"];
-        [_heightField setStringValue: @"1080"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPreset4K:
-        [_widthField setStringValue: @"3840"];
-        [_heightField setStringValue: @"2160"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetiPhone:
-        [_widthField setStringValue: @"750"];
-        [_heightField setStringValue: @"1334"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetiPhoneHD:
-        [_widthField setStringValue: @"1242"];
-        [_heightField setStringValue: @"2208"];
-        [_fpsField setStringValue: @"60"];
-        break;
-      case VEExportPresetiPad:
-        [_widthField setStringValue: @"1536"];
-        [_heightField setStringValue: @"2048"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetiPadPro:
-        [_widthField setStringValue: @"2048"];
-        [_heightField setStringValue: @"2732"];
-        [_fpsField setStringValue: @"60"];
-        break;
-      case VEExportPresetAndroidPhoneHD:
-        [_widthField setStringValue: @"720"];
-        [_heightField setStringValue: @"1280"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetAndroidPhoneFHD:
-        [_widthField setStringValue: @"1080"];
-        [_heightField setStringValue: @"1920"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetAndroidTablet:
-        [_widthField setStringValue: @"1200"];
-        [_heightField setStringValue: @"1920"];
-        [_fpsField setStringValue: @"30"];
-        break;
-      case VEExportPresetCustom:
-        break;
+      double scale = preset->shortSide / (double)MIN(width, height);
+      width = EvenSize(width * scale);
+      height = EvenSize(height * scale);
     }
+  [_widthField setStringValue: [NSString stringWithFormat: @"%d", width]];
+  [_heightField setStringValue: [NSString stringWithFormat: @"%d", height]];
+  [_fpsField setStringValue: [NSString stringWithFormat: @"%g", settings.fps]];
+
+  if (preset->formatIndex >= 0)
+    {
+      [_formatPopup selectItemAtIndex: preset->formatIndex];
+      [self formatChanged: nil];
+    }
+  if (preset->codecIndex >= 0)
+    [_codecPopup selectItemAtIndex: preset->codecIndex];
+  if (preset->videoKbps > 0)
+    {
+      [_videoBitrateSlider setDoubleValue: preset->videoKbps];
+      [self videoBitrateChanged: nil];
+    }
+  if (preset->audioIndex >= 0)
+    [_audioBitratePopup selectItemAtIndex: preset->audioIndex];
+}
+
+/* A size typed in is the user's own; a preset applied when the window
+ * opens again must not overwrite it. */
+- (void)sizeFieldDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  _selectedPreset = kPresetCustom;
+  [_presetPopup selectItemAtIndex: kPresetCustom];
 }
 
 - (void)presetChanged:(id)sender
 {
-  NSInteger index = [_presetPopup indexOfSelectedItem];
-  [self applyPreset:index];
+  (void)sender;
+  [self applyPreset: [_presetPopup indexOfSelectedItem]];
 }
 
 - (void)browseOutputPath:(id)sender
@@ -642,9 +650,12 @@ static NSString * const kFormatMKVI = @"mkv";
   general.labelsFillBackground = NO;
   CGFloat fieldWidth = NSWidth(paneFrame) - paneInset - [general controlX];
 
-  _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"Web"), @"HD", @"Full HD", @"4K", _(@"Custom")]
+  NSMutableArray *presetTitles = [NSMutableArray array];
+  for (NSInteger i = 0; i < kPresetCount; i++)
+    [presetTitles addObject: _(kPresets[i].title)];
+  [presetTitles addObject: _(@"Custom")];
+  _presetPopup = [[VEDialogLayout popUpButtonWithItems: presetTitles
                                                  width: popupWidth] retain];
-  [_presetPopup selectItemAtIndex: _selectedPreset];
   [_presetPopup setTarget: self];
   [_presetPopup setAction: @selector(presetChanged:)];
   [general addRowWithLabel: _(@"Preset:") controls: @[_presetPopup]];
@@ -673,6 +684,12 @@ static NSString * const kFormatMKVI = @"mkv";
 
   _fpsField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_fpsField setStringValue: @"30"];
+  for (NSTextField *field in @[ _widthField, _heightField, _fpsField ])
+    [[NSNotificationCenter defaultCenter]
+      addObserver: self
+         selector: @selector(sizeFieldDidChange:)
+             name: NSControlTextDidChangeNotification
+           object: field];
   [general addRowWithLabel: _(@"Frame Rate:")
                   controls: @[_fpsField, [VEDialogLayout transparentLabelWithString: @"fps"]]];
 
@@ -834,8 +851,6 @@ static NSString * const kFormatMKVI = @"mkv";
 
   [layout finishInWindow: _exportWindow buttons: @[exportButton, cancelButton]];
   [layout release];
-
-  [self applyPreset: _selectedPreset];
 }
 
 - (void)cancelExportAction:(id)sender
