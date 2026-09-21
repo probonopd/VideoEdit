@@ -11,7 +11,9 @@
 "/path/to/export.mp4" = "/pfad/zum/film.mp4";
 "12 sec" = "12 s";
 "128 kbps" = "128 kbps";
+"15-second timeline with title placeholder clip" = "15-Sekunden-Zeitleiste mit Platzhalter für einen Titel";
 "192 kbps" = "192 kbps";
+"1920x1080 with graphics track for overlays" = "1920x1080 mit Grafikspur für Einblendungen";
 "256 kbps" = "256 kbps";
 "320 kbps" = "320 kbps";
 "8000 kbps" = "8000 kbps";
@@ -57,6 +59,7 @@
 "Automatic" = "Automatisch";
 "Background:" = "Hintergrund:";
 "Balance" = "Balance";
+"Blank Project" = "Leeres Projekt";
 "Blend Mode" = "Füllmethode";
 "Blue" = "Blau";
 "Blur" = "Weichzeichnen";
@@ -128,6 +131,7 @@
 "Effects" = "Effekte";
 "Elapsed: %@" = "Vergangen: %@";
 "Elapsed: 00:00" = "Vergangen: 00:00";
+"Empty timeline with default tracks" = "Leere Zeitleiste mit den üblichen Spuren";
 "Enable Ducking" = "Ducking einschalten";
 "Enable Stabilization" = "Stabilisierung einschalten";
 "End the part of the media to add here" = "Hier endet der Teil der Medien, der hinzugefügt wird";
@@ -302,6 +306,7 @@
 "Positioning" = "Platzierung";
 "Preferences" = "Einstellungen";
 "Preferences..." = "Einstellungen …";
+"Presentation (16:9)" = "Präsentation (16:9)";
 "Preset:" = "Vorgabe:";
 "Previous Edit" = "Vorheriger Schnitt";
 "Previous Frame (Left Arrow)" = "Vorheriges Bild (Pfeil links)";
@@ -382,6 +387,7 @@
 "Smooth" = "Weich";
 "Snap" = "Einrasten";
 "Snap to Grid" = "Am Raster einrasten";
+"Social Media (9:16)" = "Soziale Medien (9:16)";
 "Soft Blur" = "Leichte Unschärfe";
 "Soft Light" = "Weiches Licht";
 "Solo" = "Solo";
@@ -497,6 +503,7 @@
 "Use Proxy for Playback?" = "Proxy für die Wiedergabe verwenden?";
 "Using proxy media (lower resolution) makes playback smoother. Use original media for best quality." = "Proxy-Medien (geringere Auflösung) machen die Wiedergabe flüssiger. Die Originalmedien geben die beste Qualität.";
 "VP9" = "VP9";
+"Vertical 1080x1920 timeline for short-form social content" = "Hochkant-Zeitleiste 1080x1920 für kurze Beiträge in sozialen Medien";
 "Video Bitrate:" = "Video-Bitrate:";
 "Video Track" = "Videospur";
 "VideoEdit Recordings" = "VideoEdit-Aufnahmen";
@@ -519,6 +526,7 @@
 "X Position" = "X-Position";
 "Y Position" = "Y-Position";
 "Yellow" = "Gelb";
+"YouTube Intro" = "YouTube-Intro";
 "Zoom" = "Zoom";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";

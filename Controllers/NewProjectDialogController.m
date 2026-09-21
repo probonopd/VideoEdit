@@ -136,8 +136,9 @@
     return @"";
   VEProjectTemplate *tmpl = _templates[(NSUInteger)row];
   return [NSString stringWithFormat: @"%@  -  %dx%d @ %.0f fps  -  %@",
-                   tmpl.name, tmpl.width, tmpl.height, tmpl.fps,
-                   tmpl.templateDescription ?: @""];
+                   _(tmpl.name), tmpl.width, tmpl.height, tmpl.fps,
+                   tmpl.templateDescription != nil
+                     ? _(tmpl.templateDescription) : @""];
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification

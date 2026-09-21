@@ -11,7 +11,9 @@
 "/path/to/export.mp4" = "/path/to/export.mp4";
 "12 sec" = "12 sec";
 "128 kbps" = "128 kbps";
+"15-second timeline with title placeholder clip" = "15-second timeline with title placeholder clip";
 "192 kbps" = "192 kbps";
+"1920x1080 with graphics track for overlays" = "1920x1080 with graphics track for overlays";
 "256 kbps" = "256 kbps";
 "320 kbps" = "320 kbps";
 "8000 kbps" = "8000 kbps";
@@ -57,6 +59,7 @@
 "Automatic" = "Automatic";
 "Background:" = "Background:";
 "Balance" = "Balance";
+"Blank Project" = "Blank Project";
 "Blend Mode" = "Blend Mode";
 "Blue" = "Blue";
 "Blur" = "Blur";
@@ -128,6 +131,7 @@
 "Effects" = "Effects";
 "Elapsed: %@" = "Elapsed: %@";
 "Elapsed: 00:00" = "Elapsed: 00:00";
+"Empty timeline with default tracks" = "Empty timeline with default tracks";
 "Enable Ducking" = "Enable Ducking";
 "Enable Stabilization" = "Enable Stabilization";
 "End the part of the media to add here" = "End the part of the media to add here";
@@ -302,6 +306,7 @@
 "Positioning" = "Positioning";
 "Preferences" = "Preferences";
 "Preferences..." = "Preferences...";
+"Presentation (16:9)" = "Presentation (16:9)";
 "Preset:" = "Preset:";
 "Previous Edit" = "Previous Edit";
 "Previous Frame (Left Arrow)" = "Previous Frame (Left Arrow)";
@@ -382,6 +387,7 @@
 "Smooth" = "Smooth";
 "Snap" = "Snap";
 "Snap to Grid" = "Snap to Grid";
+"Social Media (9:16)" = "Social Media (9:16)";
 "Soft Blur" = "Soft Blur";
 "Soft Light" = "Soft Light";
 "Solo" = "Solo";
@@ -497,6 +503,7 @@
 "Use Proxy for Playback?" = "Use Proxy for Playback?";
 "Using proxy media (lower resolution) makes playback smoother. Use original media for best quality." = "Using proxy media (lower resolution) makes playback smoother. Use original media for best quality.";
 "VP9" = "VP9";
+"Vertical 1080x1920 timeline for short-form social content" = "Vertical 1080x1920 timeline for short-form social content";
 "Video Bitrate:" = "Video Bitrate:";
 "Video Track" = "Video Track";
 "VideoEdit Recordings" = "VideoEdit Recordings";
@@ -519,6 +526,7 @@
 "X Position" = "X Position";
 "Y Position" = "Y Position";
 "Yellow" = "Yellow";
+"YouTube Intro" = "YouTube Intro";
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";

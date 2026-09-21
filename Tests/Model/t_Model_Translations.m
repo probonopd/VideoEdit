@@ -15,6 +15,7 @@
 #import "VEEffectCatalog.h"
 #import "VETransitionModel.h"
 #import "VEAutoMotionPreset.h"
+#import "VEProjectTemplate.h"
 
 static NSDictionary *table(NSString *language)
 {
@@ -161,6 +162,11 @@ static NSSet *modelNames(void)
         [templates stringByAppendingPathComponent: file]];
       if (plist[@"name"] != nil)
         [names addObject: plist[@"name"]];
+    }
+  for (VEProjectTemplate *project in [VEProjectTemplate builtInTemplates])
+    {
+      [names addObject: project.name];
+      [names addObject: project.templateDescription];
     }
   return names;
 }
