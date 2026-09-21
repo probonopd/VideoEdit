@@ -43,6 +43,25 @@ static NSPopUpButton *popupOffering(InspectorController *inspector,
   return nil;
 }
 
+/* Labels, not value fields: neither editable nor framed, yet painting
+ * their own background. */
+static NSUInteger boxedLabels(NSView *view)
+{
+  NSUInteger count = 0;
+  for (NSView *sub in [view subviews])
+    {
+      if ([sub isKindOfClass: [NSTextField class]])
+        {
+          NSTextField *field = (NSTextField *)sub;
+          if (![field isEditable] && ![field isBordered] && ![field isBezeled]
+              && [field drawsBackground])
+            count++;
+        }
+      count += boxedLabels(sub);
+    }
+  return count;
+}
+
 static BOOL showsGroup(InspectorController *inspector, NSString *title)
 {
   NSView *rows = [(NSScrollView *)[inspector panel] documentView];
@@ -119,6 +138,16 @@ int main(void)
     PASS(rightmost <= visibleWidth - 8.0 + 0.01,
          "no row reaches into the right margin (%.3f, visible %.3f)",
          rightmost, visibleWidth);
+
+    /* Plain labels (neither editable nor framed) never paint a box. */
+    PASS(boxedLabels([panel documentView]) == 0,
+         "no label of a clip's rows sits in a white box (%lu do)",
+         (unsigned long)boxedLabels([panel documentView]));
+    [inspector clearSelection];
+    PASS(boxedLabels([panel documentView]) == 0,
+         "nor of the project's (%lu do)",
+         (unsigned long)boxedLabels([panel documentView]));
+    [inspector showForClip: clip];
     [inspector clearSelection];
   }
 
