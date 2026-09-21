@@ -10,6 +10,7 @@
 #import "VEDialogLayout.h"
 
 #import "VEExportTask.h"
+#import "VEErrorPanel.h"
 #import "VEMLTEngine.h"
 #import "VEProject.h"
 #import "VETimeline.h"
@@ -510,20 +511,14 @@ static NSString * const kFormatMKVI = @"mkv";
 
   [_progressWindow close];
 
-  NSString *message = error.localizedDescription ?: @"An unknown error occurred.";
-  NSString *details = error.localizedRecoverySuggestion;
-  if (details.length > 0)
-    message = [NSString stringWithFormat: @"%@\n\n%@", message, details];
-
-  /* The themed alert already follows the dialog metrics and scrolls long
-   * exporter output instead of growing past the screen. */
-  NSAlert *alert = [[NSAlert alloc] init];
-  [alert setAlertStyle: NSWarningAlertStyle];
-  [alert setMessageText: @"Export Failed"];
-  [alert setInformativeText: message];
-  [alert addButtonWithTitle: @"OK"];
-  [alert runModal];
-  [alert release];
+  /* What the renderer said can be long, so it lives behind Details. */
+  [VEErrorPanel presentMessage:
+                  error.localizedDescription
+                    ?: @"The film could not be exported."
+                   explanation:
+                     @"Nothing was written. Check the settings and the "
+                      "place the film should be written to."
+                        detail: error.localizedRecoverySuggestion];
 }
 
 - (void)cancelProgress:(id)sender

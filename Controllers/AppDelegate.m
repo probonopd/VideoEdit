@@ -8,6 +8,7 @@
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
 #import "VEArchiveWriter.h"
+#import "VEErrorPanel.h"
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
@@ -539,19 +540,20 @@
                             projectURL: document.fileURL
                             archiveURL: archiveURL];
   writer.completionHandler = ^(NSURL *url, NSError *error) {
-    NSAlert *alert = [[NSAlert alloc] init];
     if (error != nil)
       {
-        alert.messageText = @"The project could not be archived";
-        alert.informativeText = [error localizedDescription];
+        [VEErrorPanel presentMessage: @"The project could not be archived."
+                         explanation: [error localizedDescription]
+                              detail: [error localizedRecoverySuggestion]];
       }
     else
       {
+        NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = @"The project was archived";
         alert.informativeText = [url path];
+        [alert runModal];
+        [alert release];
       }
-    [alert runModal];
-    [alert release];
     [writer release];
   };
   if (![writer start])
@@ -844,7 +846,7 @@
       [[VERecentProjectsController sharedController]
         removeRecentProjectURL: url];
       if (error != nil)
-        [[NSAlert alertWithError: error] runModal];
+        [VEErrorPanel presentError: error];
     }
 }
 

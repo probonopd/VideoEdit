@@ -9,6 +9,7 @@
 #import "VideoDocument.h"
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
+#import "VEErrorPanel.h"
 #import "TimelineController.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
@@ -119,11 +120,29 @@
 
   [self addImportedAssets: assets];
 
+  if ([errors count] == 0)
+    return;
+
+  /* Files that could not be read are said out loud, not only logged. */
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  NSMutableArray<NSString *> *details = [NSMutableArray array];
   for (NSURL *url in errors)
     {
-      NSLog(@"MediaLibraryController: import failed for %@: %@",
-            url.path, errors[url].localizedDescription);
+      [names addObject: [[url path] lastPathComponent]];
+      [details addObject: [NSString stringWithFormat: @"%@: %@",
+                           [url path],
+                           [errors[url] localizedDescription]]];
     }
+
+  NSString *message = [names count] == 1
+    ? [NSString stringWithFormat: @"%@ could not be imported.",
+                [names firstObject]]
+    : [NSString stringWithFormat: @"%lu files could not be imported.",
+                (unsigned long)[names count]];
+  [VEErrorPanel presentMessage: message
+                   explanation: @"They may be damaged or in a format "
+                                 "VideoEdit cannot read."
+                        detail: [details componentsJoinedByString: @"\n"]];
 }
 
 /* Through the command stack like every other change to the project, so
