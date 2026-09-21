@@ -2301,18 +2301,21 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
 }
 
-/* Draws the cached peak envelope across the clip's visible width. The
- * mapping walks pixel columns, converts each back to source media time
- * and looks up the peak, so zoom never distorts the waveform. */
-- (void)drawWaveformForClip:(VEClip *)clip inRect:(NSRect)inner
-                                   atX:(CGFloat)startX
+/* The peak envelope of a clip as a closed shape: it is mirrored around
+ * the middle of the clip, so the sound reads like a waveform rather than
+ * a single line, and the mapping walks pixel columns and converts each
+ * back to source media time, so zoom never distorts it. Returns nil when
+ * no peaks have been read for the clip yet. */
+- (NSBezierPath *)waveformPathForClip:(VEClip *)clip
+                               inRect:(NSRect)inner
+                                  atX:(CGFloat)startX
 {
   if (clip.assetID == nil)
-    return;
+    return nil;
 
   VEMediaAsset *asset = [_project assetWithID: clip.assetID];
   if (!asset)
-    return;
+    return nil;
 
   double rate = 0.0;
   NSArray<NSNumber *> *peaks = nil;
@@ -2331,42 +2334,65 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           peaks = dict[@"peaks"];
         }
     }
-  else if (_waveformStore)
-    {
-      peaks = [_waveformStore peaksForAssetID: clip.assetID
-                            outPeaksPerSecond: &rate];
-    }
+  if ((peaks == nil || rate <= 0.0) && _waveformStore != nil)
+    peaks = [_waveformStore peaksForAssetID: clip.assetID
+                          outPeaksPerSecond: &rate];
 
   if (peaks == nil || [peaks count] == 0 || rate <= 0.0)
-    return;
+    return nil;
 
   CGFloat x0 = MAX(startX, inner.origin.x + 1);
   CGFloat x1 = NSMaxX(inner) - 1;
   if (x1 <= x0)
-    return;
+    return nil;
 
-  CGFloat centerY = inner.origin.y + inner.size.height * 0.68;
-  CGFloat amplitude = inner.size.height * 0.26;
+  CGFloat centerY = NSMidY(inner);
+  CGFloat amplitude = inner.size.height * 0.42;
 
-  [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.75] setStroke];
-  NSBezierPath *wave = [NSBezierPath bezierPath];
+  NSMutableArray<NSValue *> *upper =
+    [NSMutableArray arrayWithCapacity: (NSUInteger) (x1 - x0 + 1)];
   for (CGFloat x = x0; x <= x1; x += 1.0)
     {
-      double t = [clip sourceTimeAtTimelineTime:
-                           [_layout timeForX: x]];
+      double t = [clip sourceTimeAtTimelineTime: [_layout timeForX: x]];
       NSInteger index = (NSInteger) (t * rate);
       if (index < 0)
         index = 0;
       if (index >= (NSInteger) [peaks count])
         break;
       CGFloat v = (CGFloat) [peaks[index] doubleValue] * amplitude;
-      if (x == x0)
-        [wave moveToPoint: NSMakePoint(x, centerY - v)];
-      else
-        [wave lineToPoint: NSMakePoint(x, centerY - v)];
+      [upper addObject:
+        [NSValue valueWithPoint: NSMakePoint(x, centerY + v)]];
     }
-  [wave setLineWidth: 1.0];
-  [wave stroke];
+  if ([upper count] < 2)
+    return nil;
+
+  NSBezierPath *path = [NSBezierPath bezierPath];
+  [path moveToPoint: [[upper objectAtIndex: 0] pointValue]];
+  for (NSUInteger i = 1; i < [upper count]; i++)
+    [path lineToPoint: [[upper objectAtIndex: i] pointValue]];
+  /* Back along the mirrored half, so the envelope closes into a shape. */
+  for (NSInteger i = (NSInteger) [upper count] - 1; i >= 0; i--)
+    {
+      NSPoint p = [[upper objectAtIndex: (NSUInteger) i] pointValue];
+      [path lineToPoint: NSMakePoint(p.x, centerY - (p.y - centerY))];
+    }
+  [path closePath];
+  return path;
+}
+
+- (void)drawWaveformForClip:(VEClip *)clip inRect:(NSRect)inner
+                                   atX:(CGFloat)startX
+{
+  NSBezierPath *path = [self waveformPathForClip: clip
+                                          inRect: inner
+                                             atX: startX];
+  if (path == nil)
+    return;
+  [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.45] setFill];
+  [path fill];
+  [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.8] setStroke];
+  [path setLineWidth: 1.0];
+  [path stroke];
 }
 
 /* A crossfade band shows both clips blending (an X); a fade band shows one

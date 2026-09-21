@@ -107,6 +107,51 @@ int main(void)
   [document.commandStack undo];
   PASS(clip.isReversed == NO, "and that can be undone too");
 
+  /* --- start and duration can be typed as timecode --- */
+  {
+    VEClip *free = [VEClip clipWithAssetID: @"asset"];
+    free.sourceOut = 4.0;
+    free.timelineStart = 1.0;
+    [[document.project.timeline trackForKind: VETrackKindMusic]
+      addClip: free];
+    [free release];
+    [inspector showForClip: free];
+
+    NSTextField *startField = [inspector valueForKey: @"startField"];
+    NSTextField *durationField = [inspector valueForKey: @"durationField"];
+    PASS([startField isEditable] && [durationField isEditable],
+         "a clip beside the storyline can be placed and trimmed by typing");
+
+    [startField setStringValue: @"00:00:02:00"];
+    [inspector startFieldChanged: startField];
+    PASS(fabs(free.timelineStart - 2.0) < 1e-6,
+         "typing a start moves the clip there (%g)", free.timelineStart);
+    [document.commandStack undo];
+    PASS(fabs(free.timelineStart - 1.0) < 1e-6, "and it can be undone");
+
+    [inspector showForClip: free];
+    durationField = [inspector valueForKey: @"durationField"];
+    [durationField setStringValue: @"00:00:03:00"];
+    [inspector durationFieldChanged: durationField];
+    PASS(fabs([free timelineDuration] - 3.0) < 1e-6,
+         "typing a duration trims the clip (%g)", [free timelineDuration]);
+
+    /* Nonsense leaves the clip alone and shows what it really is. */
+    [inspector showForClip: free];
+    durationField = [inspector valueForKey: @"durationField"];
+    [durationField setStringValue: @"tomorrow"];
+    [inspector durationFieldChanged: durationField];
+    PASS(fabs([free timelineDuration] - 3.0) < 1e-6,
+         "a time that is not a time changes nothing");
+    PASS_EQUAL([durationField stringValue], @"00:00:03:00",
+               "and the field says what the clip is again");
+
+    /* On the storyline the start follows from the clips before it. */
+    [inspector showForClip: clip];
+    PASS(![[inspector valueForKey: @"startField"] isEditable],
+         "a clip in the storyline cannot be placed by hand");
+  }
+
   /* Edits made in the inspector are undoable like every other edit. */
   NSButton *stabilize = [inspector valueForKey: @"stabilizationCheckbox"];
   PASS(stabilize != nil, "a clip can be stabilized");

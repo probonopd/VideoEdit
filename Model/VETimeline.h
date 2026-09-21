@@ -130,6 +130,9 @@
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
                            acrossTracks:(BOOL)acrossTracks;
 - (VEClip *)clipWithID:(NSString *)clipID;
+
+/* The track a clip sits on, or nil when no track has it. */
+- (VETrack *)trackContainingClipID:(NSString *)clipID;
 - (NSArray<VEClip *> *)allClips;
 - (double)totalDuration;
 

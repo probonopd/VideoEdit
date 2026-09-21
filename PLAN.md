@@ -219,21 +219,16 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] VEProjectMetadata: added notes NSString property for project notes
 - [x] InspectorController: Notes text view in project settings for user notes
 
-### Phase 22 - Timeline Markers [partial]
+### Phase 22 - Timeline Markers [done]
 - [x] VETimelineMarker model: time, label, color, uniqueID
-- [x] VETimeline: added markers NSMutableArray property, addMarker:, removeMarkerAtTime:, markerAtTime:, markerWithID:
-- [x] VETimeline: serialize/deserialize markers
-- [ ] VETimelineView: draw marker diamonds on track area, selectedMarkerID property (UI integration incomplete)
-- [ ] VETimelineView: right-click on ruler shows "Add Marker Here" menu item (UI integration incomplete)
-- [ ] VETimelineView: click on marker selects it, double-click opens rename dialog (UI integration incomplete)
-- [ ] VETimelineView: right-click on marker shows "Rename Marker" and "Delete Marker" (UI integration incomplete)
-- [ ] VETimelineView: flashMarkerWithID: briefly highlights a marker (UI integration incomplete)
-- [ ] VERulerView: draw marker diamonds on ruler (UI integration incomplete)
-- [ ] MainWindowController: Timeline menu "Add Marker" item (Cmd+M) adds marker at playhead (UI integration incomplete)
-- [ ] ViewerController: during playback, detects when playhead passes a marker and flashes it (UI integration incomplete)
-- [ ] TimelineController: implements marker delegate methods (UI integration incomplete)
-
-Note: Core model (VETimelineMarker, VETimeline markers) compiles successfully. UI integration requires further work.
+- [x] VETimeline: added markers NSMutableArray property, addMarker:, removeMarkerAtTime:, markerAtTime:, markerWithID:, removeMarkerWithID:, markersInTimeOrder, markerAfterTime:, markerBeforeTime:
+- [x] VETimelineView: draws every marker as a diamond with its name on the ruler, selectedMarkerID property
+- [x] VETimelineView: right click on the ruler adds a marker there, on a marker renames or deletes it
+- [x] VETimelineView: a click selects a marker, a drag moves it, a double click asks for its name
+- [x] Commands: add, remove, rename and move a marker, so every marker edit can be undone
+- [x] AppDelegate: Timeline menu adds a marker at the playhead (Cmd+Shift+M, or M in the timeline) and jumps to the next and previous one
+- [x] TimelineController: marker delegate methods, playhead navigation between markers and edit points
+- [x] ExportPanel: markers can be written into the exported file as chapters
 
 ### Phase 23 - Title Templates [done]
 - [x] VETitleTemplate model: name, fontName, fontSize, textColorHex, backgroundColorHex, backgroundAlpha, alignment, hasBackground, fadeIn, fadeOut, animationDuration

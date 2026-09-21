@@ -351,7 +351,11 @@ static const CGFloat kGroupSpacing = 12.0;
   [self addRowLabel: @"Start:" atY: y];
   NSRect startFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
   _startField = [self makeLabeledField: @"" frame: startFrame];
-
+  /* A clip in the storyline sits where the clips before it end, so only
+   * clips beside the storyline can be placed by hand. */
+  if (![self clipIsOnMainTrack: _currentClip])
+    [self makeFieldEditable: _startField
+                     action: @selector(startFieldChanged:)];
   [_contentView addSubview: _startField];
 
   [_startField release];
@@ -363,6 +367,8 @@ static const CGFloat kGroupSpacing = 12.0;
   [self addRowLabel: @"Duration:" atY: y];
   NSRect durFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
   _durationField = [self makeLabeledField: @"" frame: durFrame];
+  [self makeFieldEditable: _durationField
+                   action: @selector(durationFieldChanged:)];
   [_contentView addSubview: _durationField];
   [_durationField release];
   NSString *durStr = [VETimecode stringFromSeconds: [_currentClip timelineDuration]
@@ -2599,6 +2605,81 @@ static const CGFloat kGroupSpacing = 12.0;
   [cmd release];
   /* The producer itself changes, so the graph is rebuilt rather than a
    * filter updated. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
+/* Turns a read-only value into one the user can type a timecode into. */
+- (void)makeFieldEditable:(NSTextField *)field action:(SEL)action
+{
+  [field setEditable: YES];
+  [field setBordered: YES];
+  [field setBezeled: YES];
+  [field setDrawsBackground: YES];
+  [field setTarget: self];
+  [field setAction: action];
+}
+
+- (BOOL)clipIsOnMainTrack:(VEClip *)clip
+{
+  VETrack *track = [_document.project.timeline trackContainingClipID:
+                      clip.uniqueID];
+  return track != nil && track.kind == VETrackKindMain;
+}
+
+/* The typed time, or a negative number when it is not a time at all. */
+- (double)timeFromField:(NSTextField *)field
+{
+  return [VETimecode secondsFromString: [field stringValue]
+                                   fps: [self projectFPS]];
+}
+
+- (void)startFieldChanged:(id)sender
+{
+  if (_currentClip == nil || [self clipIsOnMainTrack: _currentClip])
+    return;
+  double time = [self timeFromField: sender];
+  VETrack *track = [_document.project.timeline
+                     trackContainingClipID: _currentClip.uniqueID];
+  if (time < 0.0 || track == nil)
+    {
+      /* Nothing is guessed at: the field goes back to what the clip is. */
+      [sender setStringValue:
+        [VETimecode stringFromSeconds: _currentClip.timelineStart
+                                  fps: [self projectFPS]]];
+      return;
+    }
+
+  VEMoveClipCommand *cmd =
+    [[VEMoveClipCommand alloc] initWithTimeline: _document.project.timeline
+                                         clipID: _currentClip.uniqueID
+                                  toTrackWithID: track.uniqueID
+                                         atTime: time];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
+- (void)durationFieldChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  double duration = [self timeFromField: sender];
+  if (duration <= 0.0)
+    {
+      [sender setStringValue:
+        [VETimecode stringFromSeconds: [_currentClip timelineDuration]
+                                  fps: [self projectFPS]]];
+      return;
+    }
+
+  VETrimClipCommand *cmd =
+    [[VETrimClipCommand alloc]
+        initWithTimeline: _document.project.timeline
+                  clipID: _currentClip.uniqueID
+                    edge: VETrimEdgeRight
+          toBoundaryTime: _currentClip.timelineStart + duration];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
   [_document.timelineController refreshAfterModelChange: self];
 }
 

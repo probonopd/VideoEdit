@@ -508,6 +508,17 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   return nil;
 }
 
+- (VETrack *)trackContainingClipID:(NSString *)clipID
+{
+  if (clipID == nil)
+    return nil;
+  for (VETrack *track in _tracks)
+    for (VEClip *clip in track.clips)
+      if ([clip.uniqueID isEqualToString: clipID])
+        return track;
+  return nil;
+}
+
 - (NSArray<VEClip *> *)allClips
 {
   NSMutableArray *out = [NSMutableArray array];

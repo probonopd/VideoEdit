@@ -130,6 +130,8 @@
 - (void)matchDurationForSelectedClips;
 - (void)sliderChanged:(id)sender;
 - (void)proxyModeChanged:(id)sender;
+- (void)startFieldChanged:(id)sender;
+- (void)durationFieldChanged:(id)sender;
 - (void)speedPresetChanged:(id)sender;
 - (void)reverseChanged:(id)sender;
 - (void)stabilizationChanged:(id)sender;

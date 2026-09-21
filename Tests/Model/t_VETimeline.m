@@ -187,6 +187,27 @@ int main(void)
     [tl release];
   }
 
+  /* --- which track a clip sits on --- */
+  {
+    VETimeline *tl = [[VETimeline new] autorelease];
+    VEClip *storyline = [VEClip clipWithAssetID: @"a"];
+    storyline.sourceOut = 2.0;
+    [tl appendClipsToMain: @[ storyline ]];
+    VEClip *music = [VEClip clipWithAssetID: @"b"];
+    music.sourceOut = 2.0;
+    [[tl trackForKind: VETrackKindMusic] addClip: music];
+
+    PASS([tl trackContainingClipID: storyline.uniqueID] == tl.mainTrack,
+         "a storyline clip is found on the main track");
+    PASS([tl trackContainingClipID: music.uniqueID]
+           == [tl trackForKind: VETrackKindMusic],
+         "and a music clip on the music track");
+    PASS([tl trackContainingClipID: @"nobody"] == nil,
+         "a clip that is on no track has no track");
+    [storyline release];
+    [music release];
+  }
+
   [arp release];
   return 0;
 }

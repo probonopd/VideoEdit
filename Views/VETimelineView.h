@@ -97,6 +97,12 @@
 /* Not retained; owned by the timeline controller. */
 @property (nonatomic, assign) VEWaveformStore *waveformStore;
 
+/* The closed peak envelope drawn inside a clip, or nil when the sound of
+ * the clip has not been read yet. */
+- (NSBezierPath *)waveformPathForClip:(VEClip *)clip
+                               inRect:(NSRect)inner
+                                  atX:(CGFloat)startX;
+
 @property (nonatomic, assign) double playheadTime;
 @property (nonatomic, copy) NSArray<NSString *> *selectedClipIDs;
 @property (nonatomic, assign, getter=isSnappingEnabled) BOOL snappingEnabled;
