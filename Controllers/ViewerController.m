@@ -458,22 +458,23 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       [control release];
     }
 
-  [self relayoutBarsForWidth: 480];
-  [_transportBar setPostsFrameChangedNotifications: YES];
-  [[NSNotificationCenter defaultCenter]
-    addObserver: self
-       selector: @selector(transportBarDidResize:)
-           name: NSViewFrameDidChangeNotification
-         object: _transportBar];
+  [self relayoutTransportBarForWidth: NSWidth([_transportBar bounds])];
+  [self relayoutRangeBarForWidth: NSWidth([_inOutBar bounds])];
+  for (NSView *bar in @[ _transportBar, _inOutBar ])
+    {
+      [bar setPostsFrameChangedNotifications: YES];
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(barDidResize:)
+               name: NSViewFrameDidChangeNotification
+             object: bar];
+    }
   _inOutBar.hidden = YES;
   [self relayoutStage];
   [self updateControlStates];
 }
 
-/* Positions controls inside the two bottom bars once; autoresizing masks
- * then keep left clusters glued left and right clusters glued right while
- * the sliders absorb window width changes. */
-- (void)relayoutBarsForWidth:(CGFloat)width
+- (void)relayoutTransportBarForWidth:(CGFloat)width
 {
   CGFloat x = kEdgePadding;
   NSRect frame = _beginButton.frame;
@@ -527,11 +528,14 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   frame = _timeField.frame;
   frame.origin.x = right - frame.size.width;
   _timeField.frame = frame;
+}
 
-  /* Range row: Set In / Set Out on the left, Add on the right, label
-   * stretching in between. */
-  x = kEdgePadding;
-  frame = _setInButton.frame;
+/* Set In / Set Out on the left, Add on the right, label stretching in
+ * between. */
+- (void)relayoutRangeBarForWidth:(CGFloat)width
+{
+  CGFloat x = kEdgePadding;
+  NSRect frame = _setInButton.frame;
   frame.origin.x = x;
   _setInButton.frame = frame;
   x += frame.size.width + kControlGap;
@@ -540,7 +544,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   frame.origin.x = x;
   _setOutButton.frame = frame;
 
-  right = width - kEdgePadding;
+  CGFloat right = width - kEdgePadding;
   frame = _addToTimelineButton.frame;
   frame.origin.x = right - frame.size.width;
   _addToTimelineButton.frame = frame;
@@ -551,17 +555,18 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   if (labelW < 40)
     labelW = 40;
   _rangeField.frame = NSMakeRect(labelX, 3, labelW, 18);
-
-  [_addToTimelineButton setAutoresizingMask: NSViewMinXMargin];
-  [_rangeField setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
 }
 
 /* The bars are laid out again at every width: autoresizing alone slid the
- * right cluster over the play buttons in a narrow viewer. */
-- (void)transportBarDidResize:(NSNotification *)notification
+ * right cluster over the play buttons in a narrow viewer. Each bar from
+ * its own width, since the other one may not have been resized yet. */
+- (void)barDidResize:(NSNotification *)notification
 {
-  (void)notification;
-  [self relayoutBarsForWidth: NSWidth([_transportBar bounds])];
+  NSView *bar = [notification object];
+  if (bar == _transportBar)
+    [self relayoutTransportBarForWidth: NSWidth([bar bounds])];
+  else
+    [self relayoutRangeBarForWidth: NSWidth([bar bounds])];
 }
 
 /* Moves the stage above whichever bars are currently visible; called on

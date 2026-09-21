@@ -32,7 +32,7 @@
 #import "VEViewerFrameView.h"
 #import "VECommandUndoManager.h"
 
-@interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate, NSTextFieldDelegate>
+@interface MainWindowController () <VEMediaBrowserViewDelegate, VETimelineViewDelegate, NSToolbarDelegate, NSTextFieldDelegate, NSSplitViewDelegate>
 
 @property (nonatomic, retain) VEMediaBrowserView *mediaBrowser;
 @property (nonatomic, retain) ViewerController *viewerController;
@@ -286,6 +286,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     NSMakeRect(0, 0, contentBounds.size.width, mainAreaHeight)];
   [_contentSplitView setVertical: YES];
   [_contentSplitView setAutoresizingMask: NSViewHeightSizable | NSViewWidthSizable];
+  [_contentSplitView setDelegate: self];
 
   VEMediaBrowserView *browser = self.mediaBrowser;
   [browser setFrame: NSMakeRect(0, 0, browserWidth, mainAreaHeight)];
@@ -324,6 +325,38 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [timelineScrollView release];
 
   [_mainSplitView addSubview: _contentSplitView];
+}
+
+#pragma mark - NSSplitViewDelegate
+
+/* NSSplitView shares a change of width out among all panes and rounds each
+ * share, so a window made wider and back left the panes a pixel off, and
+ * the viewer's rows moved. Editors keep their side panes as the user sized
+ * them and let the picture take the change. */
+- (void)splitView:(NSSplitView *)splitView
+  resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+  (void)oldSize;
+  NSArray *panes = [splitView subviews];
+  NSView *viewer = [self.viewerController view];
+  NSRect bounds = [splitView bounds];
+  CGFloat available = NSWidth(bounds)
+    - [splitView dividerThickness] * ([panes count] - 1);
+  CGFloat sides = 0;
+  for (NSView *pane in panes)
+    if (pane != viewer)
+      sides += NSWidth([pane frame]);
+  /* Only a window narrower than both side panes squeezes them. */
+  CGFloat sideScale = sides > available ? available / sides : 1;
+  CGFloat x = 0;
+  for (NSView *pane in panes)
+    {
+      CGFloat width = pane == viewer
+        ? MAX(0, available - sides * sideScale)
+        : floor(NSWidth([pane frame]) * sideScale);
+      [pane setFrame: NSMakeRect(x, 0, width, NSHeight(bounds))];
+      x += width + [splitView dividerThickness];
+    }
 }
 
 #pragma mark - VEMediaBrowserViewDelegate

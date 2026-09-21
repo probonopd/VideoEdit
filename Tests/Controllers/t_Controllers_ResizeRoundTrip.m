@@ -1,0 +1,82 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* Making the main window wider and back again left the viewer's transport
+ * row a pixel or two lower each time: sizes rounded on the way out were
+ * not the ones rounded on the way back. A window resized to where it was
+ * must lay out its views where they were. Needs DISPLAY. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "MainWindowController.h"
+
+/* Frames of all views below the given ones, in window coordinates. */
+static NSArray *Frames(NSArray *views)
+{
+  NSMutableArray *frames = [NSMutableArray array];
+  for (NSView *subview in views)
+    {
+      [frames addObject: [NSString stringWithFormat: @"%@ %@",
+        NSStringFromClass([subview class]),
+        NSStringFromRect([subview convertRect: [subview bounds]
+                                       toView: nil])]];
+      [frames addObjectsFromArray: Frames([subview subviews])];
+    }
+  return frames;
+}
+
+/* The first frame that differs, for the message. */
+static NSString *FirstDifference(NSArray *before, NSArray *after)
+{
+  if ([before count] != [after count])
+    return [NSString stringWithFormat: @"%lu views, then %lu",
+      (unsigned long)[before count], (unsigned long)[after count]];
+  for (NSUInteger i = 0; i < [before count]; i++)
+    if (![[before objectAtIndex: i] isEqual: [after objectAtIndex: i]])
+      return [NSString stringWithFormat: @"view %lu: %@ became %@",
+        (unsigned long)i, [before objectAtIndex: i], [after objectAtIndex: i]];
+  return @"none";
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  MainWindowController *controller = [[MainWindowController alloc] init];
+  NSDocument *document = [[NSDocument alloc] init];
+  [document addWindowController: controller];
+  [controller showWindow: nil];
+  NSWindow *window = [controller window];
+  /* The window's own views: the theme adds a resize corner of its own
+   * next to them, which is not the application's layout. */
+  NSMutableArray *laidOut = [NSMutableArray array];
+  for (NSView *view in [[window contentView] subviews])
+    if ([view isKindOfClass: [NSSplitView class]]
+        || [view isKindOfClass: [NSScrollView class]])
+      [laidOut addObject: view];
+  NSRect frame = [window frame];
+
+  NSArray *before = Frames(laidOut);
+  for (int step = 1; step <= 5; step++)
+    {
+      [window setFrame: NSMakeRect(NSMinX(frame), NSMinY(frame),
+                                   NSWidth(frame) + step * 13,
+                                   NSHeight(frame) + step * 7)
+               display: YES];
+      [window setFrame: frame display: YES];
+    }
+  NSArray *after = Frames(laidOut);
+  PASS([before isEqual: after],
+       "a window resized and back lays its views out where they were (%s)",
+       [FirstDifference(before, after) UTF8String]);
+
+  [document close];
+  [document release];
+  [controller release];
+  [arp release];
+  return 0;
+}
