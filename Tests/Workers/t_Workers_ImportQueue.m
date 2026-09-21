@@ -144,6 +144,18 @@ int main(void)
        }];
   PASS(emptyDone, "%s", "empty batch completes synchronously");
 
+  /* The file types the import dialogs offer: one list for all of them,
+   * and it has to cover what the editor can actually use, stills
+   * included (SPEC 21). */
+  {
+    NSArray<NSString *> *types = [VEImportQueue importableFileTypes];
+    PASS([types count] > 0, "there is a list of importable file types");
+    for (NSString *extension in @[ @"mp4", @"mov", @"mkv", @"wav", @"mp3",
+                                   @"png", @"jpg", @"tiff" ])
+      PASS([types containsObject: extension],
+           "%s can be imported", [extension UTF8String]);
+  }
+
   WECleanupFixtures();
   [outer release];
   return 0;

@@ -33,6 +33,16 @@
                            NSDictionary<NSURL *, NSError *> *);
 }
 
++ (NSArray<NSString *> *)importableFileTypes
+{
+  return @[ @"public.movie", @"public.audio", @"public.image",
+            @"mp4", @"mov", @"avi", @"mkv", @"m4v", @"webm", @"ts",
+            @"mts", @"mpg", @"mpeg", @"wmv", @"flv",
+            @"mp3", @"wav", @"m4a", @"flac", @"ogg", @"aac", @"aiff",
+            @"png", @"jpg", @"jpeg", @"tiff", @"tif", @"bmp", @"gif",
+            @"heic", @"webp" ];
+}
+
 - (void)importFiles:(NSArray<NSURL *> *)urls
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
                               NSDictionary<NSURL *, NSError *> *))completion

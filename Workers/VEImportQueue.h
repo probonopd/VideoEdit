@@ -14,6 +14,10 @@
  * the rest of the batch. */
 @interface VEImportQueue : NSObject
 
+/* Extensions and types the import dialogs offer. One list, so File >
+ * Import Media and Replace Media agree on what can be used. */
++ (NSArray<NSString *> *)importableFileTypes;
+
 /* Optional progress callback, called on the main thread after each file
  * finishes with (completedCount, totalCount). */
 @property (nonatomic, copy) void (^progressHandler)(NSInteger completed,

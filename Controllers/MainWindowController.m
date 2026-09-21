@@ -548,9 +548,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: YES];
-  [panel setAllowedFileTypes: @[@"public.movie", @"public.audio",
-    @"mp4", @"mov", @"avi", @"mkv", @"mp3", @"wav", @"m4a", @"m4v",
-    @"flac", @"ogg", @"aac", @"webm", @"ts", @"mts"]];
+  [panel setAllowedFileTypes: [VEImportQueue importableFileTypes]];
 
   NSInteger result = [panel runModal];
   if (result == NSModalResponseOK)
@@ -1000,9 +998,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
-  [panel setAllowedFileTypes: @[@"public.movie", @"public.audio",
-    @"mp4", @"mov", @"avi", @"mkv", @"mp3", @"wav", @"m4a", @"m4v",
-    @"flac", @"ogg", @"aac", @"webm", @"ts", @"mts"]];
+  [panel setAllowedFileTypes: [VEImportQueue importableFileTypes]];
 
   NSInteger result = [panel runModal];
   if (result != NSModalResponseOK)
