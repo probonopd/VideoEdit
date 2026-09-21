@@ -19,6 +19,7 @@
 #import "ViewerController.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VEClipStateCommand.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
 #import "TitlePanel.h"
@@ -230,6 +231,37 @@
 {
   (void)view;
   [[self timelineView] zoomToFitAll];
+}
+
+/* The colour a clip is labelled with is part of the project, so it is
+ * set through the stack like every other change. */
+- (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly
+{
+  VETimeline *timeline = _document.project.timeline;
+  NSArray<NSString *> *selection = [[self timelineView] selectedClipIDs];
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in [timeline allClips])
+    {
+      if (selectedOnly && ![selection containsObject: clip.uniqueID])
+        continue;
+      VEClipStateCommand *part =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: timeline
+                      clipID: clip.uniqueID
+                        name: @"Label Color"
+                    mutation: ^(VEClip *target) {
+                      target.colorLabelHex = hex;
+                    }];
+      [parts addObject: [part autorelease]];
+    }
+  if ([parts count] == 0)
+    return;
+
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Label Color"
+                                                    commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestNextEdit:(id)view
@@ -782,19 +814,34 @@
   if ([selected count] < 2)
     return;
 
+  /* One step on the stack for the whole selection: the user trimmed
+   * once. */
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
   for (VEClip *clip in selected)
     {
       double newIn = clip.sourceIn + seconds;
       double newOut = clip.sourceOut - seconds;
-      if (newIn < newOut && newIn >= 0)
-        {
-          clip.sourceIn = newIn;
-          clip.sourceOut = newOut;
-        }
+      if (newIn >= newOut || newIn < 0.0)
+        continue;
+      VEClipStateCommand *part =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: _document.project.timeline
+                      clipID: clip.uniqueID
+                        name: @"Trim Clips"
+                    mutation: ^(VEClip *target) {
+                      target.sourceIn = newIn;
+                      target.sourceOut = newOut;
+                    }];
+      [parts addObject: [part autorelease]];
     }
+  if ([parts count] == 0)
+    return;
 
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Trim Clips"
+                                                    commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)matchDurationsForSelectedClips
@@ -804,17 +851,32 @@
     return;
 
   double targetDuration = [selected.firstObject timelineDuration];
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
   for (VEClip *clip in selected)
     {
-      double currentDuration = [clip timelineDuration];
-      double delta = targetDuration - currentDuration;
+      double delta = targetDuration - [clip timelineDuration];
       double newOut = clip.sourceOut + delta;
-      if (newOut > clip.sourceIn)
-        clip.sourceOut = newOut;
+      if (newOut <= clip.sourceIn)
+        continue;
+      VEClipStateCommand *part =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: _document.project.timeline
+                      clipID: clip.uniqueID
+                        name: @"Match Durations"
+                    mutation: ^(VEClip *target) {
+                      target.sourceOut = newOut;
+                    }];
+      [parts addObject: [part autorelease]];
     }
+  if ([parts count] == 0)
+    return;
 
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  VEGroupCommand *cmd =
+    [[VEGroupCommand alloc] initWithName: @"Match Durations"
+                                commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
 }
 
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name

@@ -745,7 +745,7 @@
     return;
 
   NSString *hex = [sender representedObject];
-  [[doc.mainWindowController timelineView] setLabelColorHex: hex onSelectedClips: YES];
+  [doc.timelineController setLabelColorHex: hex onSelectedClips: YES];
 }
 
 - (void)setGridInterval:(id)sender

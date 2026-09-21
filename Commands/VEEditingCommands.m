@@ -123,6 +123,58 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   VEAddClipsSecondaryTrack
 };
 
+@implementation VEGroupCommand
+{
+  NSArray<VECommand *> *_commands;
+}
+
+- (instancetype)initWithName:(NSString *)name
+                    commands:(NSArray<VECommand *> *)commands
+{
+  self = [super initWithName: name];
+  if (self != nil)
+    _commands = [commands copy];
+  return self;
+}
+
+- (void)dealloc
+{
+  [_commands release];
+  [super dealloc];
+}
+
+- (BOOL)execute
+{
+  if ([_commands count] == 0)
+    return NO;
+  NSMutableArray<VECommand *> *done = [NSMutableArray array];
+  for (VECommand *command in _commands)
+    {
+      if (![command execute])
+        {
+          for (VECommand *executed in [done reverseObjectEnumerator])
+            [executed undo];
+          return NO;
+        }
+      [done addObject: command];
+    }
+  return YES;
+}
+
+- (void)undo
+{
+  for (VECommand *command in [_commands reverseObjectEnumerator])
+    [command undo];
+}
+
+- (void)redo
+{
+  for (VECommand *command in _commands)
+    [command redo];
+}
+
+@end
+
 @implementation VEAddClipsCommand
 {
   VETimeline *_timeline;

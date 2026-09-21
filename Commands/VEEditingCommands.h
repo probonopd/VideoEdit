@@ -20,6 +20,16 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Which boundary slot of a clip hosts a transition (SPEC 16). VETransitionEdge
  * is defined in VETransitionModel.h, which VETimeline.h already imports. */
 
+/* Several commands as one step on the stack, so one thing the user did
+ * is one thing to undo. Executing stops and rolls back when a part
+ * fails, so the group is all or nothing. */
+@interface VEGroupCommand : VECommand
+
+- (instancetype)initWithName:(NSString *)name
+                    commands:(NSArray<VECommand *> *)commands;
+
+@end
+
 /* Adds clips to the timeline. On the main track the clips join the
  * magnetic storyline (append, or ripple insert at a time); on secondary
  * tracks they are free-placed. Undo removes them again with gap closing

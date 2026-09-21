@@ -10,7 +10,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_RelinkMatching t_Controllers_RelinkList \
 	t_Controllers_NewProject t_Controllers_Titles \
 	t_Controllers_MenuValidation t_Controllers_AddMedia \
-	t_Controllers_MediaLibrary
+	t_Controllers_MediaLibrary t_Controllers_BatchEdits
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -32,6 +32,7 @@ t_Controllers_Titles_OBJC_FILES = t_Controllers_Titles.m
 t_Controllers_MenuValidation_OBJC_FILES = t_Controllers_MenuValidation.m
 t_Controllers_AddMedia_OBJC_FILES = t_Controllers_AddMedia.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
+t_Controllers_BatchEdits_OBJC_FILES = t_Controllers_BatchEdits.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

@@ -58,6 +58,7 @@
 - (void)addMarkerAtPlayhead:(id)sender;
 - (void)goToNextMarker:(id)sender;
 - (void)goToPreviousMarker:(id)sender;
+- (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly;
 - (void)goToNextEdit:(id)sender;
 - (void)goToPreviousEdit:(id)sender;
 - (void)goToStart:(id)sender;
