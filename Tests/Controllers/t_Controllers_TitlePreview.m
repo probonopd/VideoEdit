@@ -15,6 +15,7 @@
 #import "VEClip.h"
 #import "VEProject.h"
 #import "VEMLTEngine.h"
+#import "VEViewerFrameView.h"
 
 /* Internal entry points exercised by this test. */
 @interface TitlePanel (Testing)
@@ -161,19 +162,19 @@ int main(void)
   [panel showTitlePanel];
   NSDictionary *fresh = [panel createOrUpdateClip].titlePayload;
   PASS([fresh[VETitleFontSizeKey] doubleValue] == 120,
-       "a new title on a 1080-line frame is 120 px (got %@)",
-       fresh[VETitleFontSizeKey]);
+       "a new title on a 1080-line frame is 120 px (got %g)",
+       [fresh[VETitleFontSizeKey] doubleValue]);
   PASS_EQUAL([[panel valueForKey: @"stylePopup"] titleOfSelectedItem],
              @"Centered Title", "the style it starts from is shown");
   panel.frameSize = NSMakeSize(1280, 720);
   [panel showTitlePanel];
   fresh = [panel createOrUpdateClip].titlePayload;
   PASS([fresh[VETitleFontSizeKey] doubleValue] == 80,
-       "style sizes follow the frame height (got %@)",
-       fresh[VETitleFontSizeKey]);
+       "style sizes follow the frame height (got %g)",
+       [fresh[VETitleFontSizeKey] doubleValue]);
 
   /* Choosing a size in the font window updates the editor and preview. */
-  NSImage *before = [[panel valueForKey: @"previewView"] frameImage];
+  NSImage *before = [(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage];
   NSRange rowsBefore = TextRows(BitmapOf(before));
   [panel showFontPanel: nil];
   NSFontPanel *fontPanel = [NSFontPanel sharedFontPanel];
@@ -194,9 +195,9 @@ int main(void)
   [NSApp sendAction: [fm action] to: panel from: fm];
   NSDictionary *resized = [panel createOrUpdateClip].titlePayload;
   PASS([resized[VETitleFontSizeKey] doubleValue] == 160,
-       "the size chosen in the font window is used (got %@)",
-       resized[VETitleFontSizeKey]);
-  NSImage *after = [[panel valueForKey: @"previewView"] frameImage];
+       "the size chosen in the font window is used (got %g)",
+       [resized[VETitleFontSizeKey] doubleValue]);
+  NSImage *after = [(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage];
   NSRange rowsAfter = TextRows(BitmapOf(after));
   PASS(rowsAfter.length > rowsBefore.length * 1.5,
        "the preview shows the larger text (%lu -> %lu rows)",
@@ -204,13 +205,13 @@ int main(void)
 
   /* Typing updates the preview too. */
   NSTextField *textField = [panel valueForKey: @"textField"];
-  NSUInteger wide = BrightColumns([[panel valueForKey: @"previewView"] frameImage]);
+  NSUInteger wide = BrightColumns([(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage]);
   [textField setStringValue: @"I"];
   [[NSNotificationCenter defaultCenter]
     postNotificationName: NSControlTextDidChangeNotification
                   object: textField];
   NSUInteger narrow =
-    BrightColumns([[panel valueForKey: @"previewView"] frameImage]);
+    BrightColumns([(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage]);
   PASS(narrow > 0 && narrow * 4 < wide,
        "the preview shows the typed text (%lu -> %lu bright columns)",
        (unsigned long)wide, (unsigned long)narrow);
