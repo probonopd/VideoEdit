@@ -46,6 +46,22 @@ int main(void)
        || [first rangeOfString: @"x"].location != NSNotFound,
        "and says what format it makes");
 
+  /* The description gets a line of its own, wide enough to be read to the
+   * end: on one line with name and format it was cut off. */
+  {
+    NSCell *cell = [column dataCellForRow: 0];
+    [cell setObjectValue: first];
+    NSSize needed = [cell cellSizeForBounds:
+      NSMakeRect(0, 0, [column width], CGFLOAT_MAX)];
+    NSArray *lines = [first componentsSeparatedByString: @"\n"];
+    PASS([lines count] == 2
+         && [[lines lastObject] isEqualToString: firstTemplate.templateDescription],
+         "the description is a line of its own");
+    PASS(needed.height <= [table rowHeight] + 0.5,
+         "and the row is tall enough for both (%.1f in %.1f)",
+         needed.height, [table rowHeight]);
+  }
+
   /* Picking a row is what the project is made from. */
   [table selectRow: rows - 1 byExtendingSelection: NO];
   [dialog tableViewSelectionDidChange: nil];

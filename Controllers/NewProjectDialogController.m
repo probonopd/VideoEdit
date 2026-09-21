@@ -71,10 +71,13 @@
   [_tableView setDataSource: self];
   [_tableView setDelegate: self];
   [_tableView setHeaderView: nil];
-  [_tableView setRowHeight: 22];
+  /* Two lines per template: name and format, then the description, which
+   * on the same line was cut off. */
+  [_tableView setRowHeight: 36];
 
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"template"];
   col.width = listSize.width;
+  [[col dataCell] setWraps: YES];
   [_tableView addTableColumn: col];
   [col release];
 
@@ -141,7 +144,7 @@
   if (row < 0 || (NSUInteger)row >= [_templates count])
     return @"";
   VEProjectTemplate *tmpl = _templates[(NSUInteger)row];
-  return [NSString stringWithFormat: @"%@  -  %dx%d @ %.0f fps  -  %@",
+  return [NSString stringWithFormat: @"%@  -  %dx%d @ %.0f fps\n%@",
                    _(tmpl.name), tmpl.width, tmpl.height, tmpl.fps,
                    tmpl.templateDescription != nil
                      ? _(tmpl.templateDescription) : @""];
