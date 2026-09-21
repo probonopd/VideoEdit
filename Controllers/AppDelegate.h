@@ -7,6 +7,7 @@
 #import <AppKit/AppKit.h>
 
 @class MainWindowController;
+@class VEProjectTemplate;
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
 {
@@ -16,6 +17,7 @@
 @property (retain) MainWindowController *mainWindowController;
 
 - (void)findClip:(id)sender;
+- (void)newDocumentFromTemplate:(VEProjectTemplate *)projectTemplate;
 - (void)openRecentProject:(id)sender;
 - (void)clearRecentProjects:(id)sender;
 

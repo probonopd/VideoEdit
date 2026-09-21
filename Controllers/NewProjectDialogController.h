@@ -21,4 +21,14 @@
 - (void)runModal;
 - (VEProject *)createProject;
 
+/* Built in code, so the window is made here rather than read from a nib. */
+- (void)loadWindow;
+
+/* The list of templates. */
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
+- (id)tableView:(NSTableView *)tableView
+    objectValueForTableColumn:(NSTableColumn *)column
+                          row:(NSInteger)row;
+- (void)tableViewSelectionDidChange:(NSNotification *)notification;
+
 @end

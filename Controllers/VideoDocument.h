@@ -49,6 +49,10 @@
 
 - (void)setDirty:(BOOL)dirty;
 
+/* Takes over a project made elsewhere, such as from a template chosen
+ * when the film was started. */
+- (void)replaceProject:(VEProject *)newProject;
+
 /* Continues the unsaved work of a document that was open when the
  * application ended unexpectedly; call before -makeWindowControllers. */
 - (void)restoreFromRecoveryRecord:(VERecoveryRecord *)record;

@@ -7,6 +7,8 @@
 #import "AppDelegate.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
+#import "NewProjectDialogController.h"
+#import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
 #import "MainWindowController.h"
 #import "ViewerController.h"
@@ -465,10 +467,33 @@
   [doc release];
 }
 
+/* A film's format is chosen before it is started; the project that opens
+ * by itself at launch keeps the default one. */
 - (void)newDocument:(id)sender
 {
   (void)sender;
-  [self createNewDocument];
+  NewProjectDialogController *dialog =
+    [[NewProjectDialogController alloc] init];
+  [dialog runModal];
+  VEProjectTemplate *chosen = dialog.selectedTemplate;
+  if (chosen != nil)
+    [self newDocumentFromTemplate: chosen];
+  [dialog release];
+}
+
+- (void)newDocumentFromTemplate:(VEProjectTemplate *)projectTemplate
+{
+  VideoDocument *doc = [[VideoDocument alloc] init];
+  if (projectTemplate != nil)
+    {
+      VEProject *project = [projectTemplate newProject];
+      [doc replaceProject: project];
+    }
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  [dc addDocument: doc];
+  [doc makeWindowControllers];
+  [doc showWindows];
+  [doc release];
 }
 
 - (void)openDocument:(id)sender
