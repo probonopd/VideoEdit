@@ -41,6 +41,8 @@
 - (void)timelineViewDidRequestTrimEndToPlayhead:(id)view;
 /* Moves the selected clips on their tracks by whole frames. */
 - (void)timelineView:(id)view requestNudgeByFrames:(NSInteger)frames;
+/* Multicam: the number keys cut to the camera on V1, V2, ... */
+- (void)timelineView:(id)view requestCutToAngle:(NSInteger)angle;
 /* Tracks are named by their uniqueID: several tracks can share a kind. */
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID

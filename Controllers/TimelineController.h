@@ -72,6 +72,11 @@
 - (void)trimSelectedClipsBy:(double)seconds;
 - (void)trimSelectedClipEdge:(VETrimEdge)edge;
 - (void)nudgeSelectedClipsByFrames:(NSInteger)frames;
+
+/* Multicam: puts the selected cameras' clips in step by their sound, and
+ * cuts to the camera on track V<angle> at the playhead. */
+- (BOOL)synchronizeSelectedClipsByAudio:(NSError **)error;
+- (void)cutToAngle:(NSInteger)angle;
 - (void)matchDurationsForSelectedClips;
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name;
 

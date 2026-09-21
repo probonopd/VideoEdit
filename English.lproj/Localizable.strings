@@ -2,6 +2,8 @@
 
 "%.0f deg" = "%.0f deg";
 "%@ could not be imported." = "%@ could not be imported.";
+"%@ did not hear the same as the other clips." = "%@ did not hear the same as the other clips.";
+"%@ ended before the film begins." = "%@ ended before the film begins.";
 "%ld sec" = "%ld sec";
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu clips in this project use this media and will be removed with it. This can be undone.";
 "%lu clips selected" = "%lu clips selected";
@@ -94,6 +96,8 @@
 "Crop" = "Crop";
 "Custom" = "Custom";
 "Cut" = "Cut";
+"Cut to Angle" = "Cut to Angle";
+"Cut to Angle %ld" = "Cut to Angle %ld";
 "Date Added" = "Date Added";
 "Delete" = "Delete";
 "Delete Marker" = "Delete Marker";
@@ -261,6 +265,8 @@
 "Nudge Left" = "Nudge Left";
 "Nudge Right" = "Nudge Right";
 "OK" = "OK";
+"Only clips with sound that play at normal speed can be put in step by their sound." = "Only clips with sound that play at normal speed can be put in step by their sound.";
+"Only one of the clips may lie on the storyline; put the other cameras on tracks above it." = "Only one of the clips may lie on the storyline; put the other cameras on tracks above it.";
 "Opacity" = "Opacity";
 "Opacity:" = "Opacity:";
 "Open Recent" = "Open Recent";
@@ -340,6 +346,7 @@
 "Select All" = "Select All";
 "Select Replacement Media" = "Select Replacement Media";
 "Select Watermark Image" = "Select Watermark Image";
+"Select the clips of the cameras to put in step." = "Select the clips of the cameras to put in step.";
 "Set Effect Parameter" = "Set Effect Parameter";
 "Set In" = "Set In";
 "Set In Point" = "Set In Point";
@@ -388,6 +395,8 @@
 "Subtitle Times" = "Subtitle Times";
 "Subtitles" = "Subtitles";
 "Subtle Sharpen" = "Subtle Sharpen";
+"Synchronize Clips" = "Synchronize Clips";
+"Synchronize Clips by Audio" = "Synchronize Clips by Audio";
 "Text Color:" = "Text Color:";
 "Text Size:" = "Text Size:";
 "Text:" = "Text:";
@@ -397,6 +406,7 @@
 "The MLT tractor could not be created." = "The MLT tractor could not be created.";
 "The audio analysis could not be saved." = "The audio analysis could not be saved.";
 "The audio could not be analyzed." = "The audio could not be analyzed.";
+"The clips could not be put in step." = "The clips could not be put in step.";
 "The export settings do not describe a film." = "The export settings do not describe a film.";
 "The export was cancelled." = "The export was cancelled.";
 "The export working directory could not be created." = "The export working directory could not be created.";

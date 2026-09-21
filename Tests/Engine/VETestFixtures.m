@@ -100,6 +100,16 @@ NSString *VETestWAV(void)
                   @"-f lavfi -i sine=frequency=440:duration=2");
 }
 
+NSString *VETestNoiseWAV(int seed, double delaySeconds)
+{
+  NSString *name = [NSString stringWithFormat: @"noise-%d-%.3f.wav",
+                             seed, delaySeconds];
+  NSString *args = [NSString stringWithFormat:
+    @"-f lavfi -i anoisesrc=d=6:c=pink:r=16000:a=0.5:seed=%d "
+    @"-af adelay=%.0f,atrim=0:6 -ac 1", seed, delaySeconds * 1000.0];
+  return generate(name, args);
+}
+
 NSString *VETestPNG(void)
 {
   return generate(@"img.png",

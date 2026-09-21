@@ -111,6 +111,9 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                           clipID:(NSString *)clipID
                           atTime:(double)time;
 
+/* The clip that holds the part after the split, once executed. */
+- (NSString *)rightClipID;
+
 @end
 
 /* Duplicates clips: on main directly after each original (magnetic),

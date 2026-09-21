@@ -28,6 +28,11 @@ NSString *VETestPNG(void);
  * playback or a speed change needs. */
 NSString *VETestRampMP4(void);
 
+/* Six seconds of pink noise that are the same on every run for one seed;
+ * with a delay the same noise starts that many seconds later, after
+ * silence - two cameras that heard the same room. */
+NSString *VETestNoiseWAV(int seed, double delaySeconds);
+
 /* Removes the whole per-process fixture tree (call at test end). */
 void VETestCleanupFixtures(void);
 

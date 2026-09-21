@@ -149,6 +149,14 @@ The export runs in the background. You can continue editing while it renders.
 | Choose media in the browser | Arrows, Home, End; Shift extends |
 | Add chosen media to the film | Return in the browser |
 | Remove chosen media from the project | Delete in the browser |
+| Rename chosen media | F2 in the browser |
+| Cut to the camera on track V1 ... V9 | 1 ... 9 in the timeline |
+
+Multicam: put each camera's clip on its own video track (V1 is the
+storyline, then V2, V3, ...), select them and choose Timeline >
+Synchronize Clips by Audio; then play and press 1, 2, 3 ... in the
+timeline to cut between the cameras. Mute the tracks whose sound you do
+not want.
 
 Larger text and high-contrast clips for the timeline are in
 Preferences (Cmd+,) under Timeline.

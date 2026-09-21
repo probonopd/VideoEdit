@@ -5,6 +5,7 @@
  */
 
 #import "MainWindowController.h"
+#import "VEErrorPanel.h"
 
 #import <objc/message.h>
 #import "VEMediaBrowserView.h"
@@ -385,6 +386,21 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)browser;
   [_mediaLibraryController promptToRenameAsset: asset];
+}
+
+- (void)synchronizeClipsByAudio:(id)sender
+{
+  (void)sender;
+  NSError *error = nil;
+  if (![_timelineController synchronizeSelectedClipsByAudio: &error])
+    [VEErrorPanel presentMessage: _(@"The clips could not be put in step.")
+                     explanation: [error localizedDescription]
+                          detail: nil];
+}
+
+- (void)cutToAngle:(id)sender
+{
+  [_timelineController cutToAngle: [sender tag]];
 }
 
 - (void)renameMedia:(id)sender

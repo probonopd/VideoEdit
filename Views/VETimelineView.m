@@ -1529,6 +1529,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             [self forwardSelector:
                     @selector(timelineViewDidRequestTrimEndToPlayhead:)];
             return;
+          case '1': case '2': case '3': case '4': case '5':
+          case '6': case '7': case '8': case '9':
+            if ([_delegate respondsToSelector:
+                  @selector(timelineView:requestCutToAngle:)])
+              [_delegate timelineView: self
+                    requestCutToAngle: key - '0'];
+            return;
           case ',':
           case '.':
             if ([_delegate respondsToSelector:

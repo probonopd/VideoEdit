@@ -41,6 +41,9 @@
 - (void)nudgeLeft:(id)sender;
 - (void)nudgeRight:(id)sender;
 - (void)renameMedia:(id)sender;
+- (void)synchronizeClipsByAudio:(id)sender;
+/* The angle is the sender's tag. */
+- (void)cutToAngle:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
 - (void)deleteSelected:(id)sender;
 - (void)rippleDeleteSelected:(id)sender;

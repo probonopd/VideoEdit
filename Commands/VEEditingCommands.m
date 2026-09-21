@@ -847,6 +847,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   return YES;
 }
 
+- (NSString *)rightClipID
+{
+  return _rightID;
+}
+
 - (void)undo
 {
   VEClip *right = [_timeline clipWithID:_rightID];

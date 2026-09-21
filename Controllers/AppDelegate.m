@@ -249,6 +249,21 @@
                                      (unichar)NSDownArrowFunctionKey]];
 
   [timelineMenu addItem: [NSMenuItem separatorItem]];
+  /* Multicam: the number keys in the timeline cut between cameras. */
+  [timelineMenu addItemWithTitle: _(@"Synchronize Clips by Audio")
+                          action: @selector(synchronizeClipsByAudio:)
+                   keyEquivalent: @""];
+  for (NSInteger angle = 1; angle <= 4; angle++)
+    {
+      NSMenuItem *item = (NSMenuItem *)
+        [timelineMenu addItemWithTitle:
+                        [NSString stringWithFormat: _(@"Cut to Angle %ld"),
+                                  (long)angle]
+                                action: @selector(cutToAngle:)
+                         keyEquivalent: @""];
+      [item setTag: angle];
+    }
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: _(@"Match Durations")
                           action: @selector(matchDurations:)
                    keyEquivalent: @""];
@@ -911,6 +926,17 @@
 - (void)nudgeRight:(id)sender
 {
   [[self currentVideoDocument].mainWindowController nudgeRight: sender];
+}
+
+- (void)synchronizeClipsByAudio:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController
+    synchronizeClipsByAudio: sender];
+}
+
+- (void)cutToAngle:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController cutToAngle: sender];
 }
 
 - (void)renameMedia:(id)sender

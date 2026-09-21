@@ -2,6 +2,8 @@
 
 "%.0f deg" = "%.0f Grad";
 "%@ could not be imported." = "%@ konnte nicht importiert werden.";
+"%@ did not hear the same as the other clips." = "%@ hat nicht dasselbe gehört wie die anderen Clips.";
+"%@ ended before the film begins." = "%@ endet, bevor der Film beginnt.";
 "%ld sec" = "%ld s";
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu Clips in diesem Projekt verwenden diese Medien und werden mit ihnen entfernt. Das lässt sich rückgängig machen.";
 "%lu clips selected" = "%lu Clips ausgewählt";
@@ -94,6 +96,8 @@
 "Crop" = "Beschneiden";
 "Custom" = "Eigene";
 "Cut" = "Ausschneiden";
+"Cut to Angle" = "Zu Kamera schneiden";
+"Cut to Angle %ld" = "Zu Kamera %ld schneiden";
 "Date Added" = "Hinzugefügt am";
 "Delete" = "Löschen";
 "Delete Marker" = "Marker löschen";
@@ -261,6 +265,8 @@
 "Nudge Left" = "Ein Bild nach links";
 "Nudge Right" = "Ein Bild nach rechts";
 "OK" = "OK";
+"Only clips with sound that play at normal speed can be put in step by their sound." = "Nur Clips mit Ton, die in normalem Tempo laufen, lassen sich über ihren Ton in Gleichlauf bringen.";
+"Only one of the clips may lie on the storyline; put the other cameras on tracks above it." = "Nur einer der Clips darf auf der Hauptspur liegen; die anderen Kameras gehören auf Spuren darüber.";
 "Opacity" = "Deckkraft";
 "Opacity:" = "Deckkraft:";
 "Open Recent" = "Zuletzt benutzt";
@@ -340,6 +346,7 @@
 "Select All" = "Alles auswählen";
 "Select Replacement Media" = "Ersatzmedien wählen";
 "Select Watermark Image" = "Bild für das Wasserzeichen wählen";
+"Select the clips of the cameras to put in step." = "Die Clips der Kameras auswählen, die in Gleichlauf gebracht werden sollen.";
 "Set Effect Parameter" = "Effektwert ändern";
 "Set In" = "Anfang";
 "Set In Point" = "Anfang setzen";
@@ -388,6 +395,8 @@
 "Subtitle Times" = "Untertitelzeiten";
 "Subtitles" = "Untertitel";
 "Subtle Sharpen" = "Leicht scharfzeichnen";
+"Synchronize Clips" = "Clips in Gleichlauf bringen";
+"Synchronize Clips by Audio" = "Clips über den Ton in Gleichlauf bringen";
 "Text Color:" = "Textfarbe:";
 "Text Size:" = "Textgröße:";
 "Text:" = "Text:";
@@ -397,6 +406,7 @@
 "The MLT tractor could not be created." = "Der MLT-Tractor konnte nicht erstellt werden.";
 "The audio analysis could not be saved." = "Die Tonanalyse konnte nicht gesichert werden.";
 "The audio could not be analyzed." = "Der Ton konnte nicht analysiert werden.";
+"The clips could not be put in step." = "Die Clips konnten nicht in Gleichlauf gebracht werden.";
 "The export settings do not describe a film." = "Die Exporteinstellungen beschreiben keinen Film.";
 "The export was cancelled." = "Der Export wurde abgebrochen.";
 "The export working directory could not be created." = "Der Arbeitsordner für den Export konnte nicht angelegt werden.";

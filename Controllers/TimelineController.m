@@ -20,6 +20,8 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
+#import "VEMulticamCommands.h"
+#import "VEAudioSync.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
 #import "TitlePanel.h"
@@ -933,6 +935,181 @@
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];
+}
+
+#pragma mark - Multicam
+
+/* How much of each clip is listened to: ten minutes cover cameras that
+ * were started one after the other, and 2000 samples a second still
+ * place a clip to half a millisecond. */
+static const double kSyncListenSeconds = 600.0;
+static const double kSyncSampleRate = 2000.0;
+/* Below this the two sounds have too little in common to be trusted. */
+static const double kSyncMinimumConfidence = 0.3;
+
+- (NSError *)syncErrorWithMessage:(NSString *)message
+{
+  return [NSError errorWithDomain: VEAudioSyncErrorDomain
+                             code: 10
+                         userInfo: @{ NSLocalizedDescriptionKey: message }];
+}
+
+- (NSData *)syncSamplesOfClip:(VEClip *)clip error:(NSError **)error
+{
+  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+  return [VEAudioSync monoSamplesOfFile: [asset.fileURL path]
+                                   from: clip.sourceIn
+                               duration: MIN(clip.sourceOut - clip.sourceIn,
+                                             kSyncListenSeconds)
+                             sampleRate: kSyncSampleRate
+                                  error: error];
+}
+
+/* The selected clips are put in step with one of them by what they all
+ * heard: the one on the storyline, or else the earliest. The others,
+ * which lie on tracks of their own, move; one that would have to start
+ * before the film loses its beginning instead. */
+- (BOOL)synchronizeSelectedClipsByAudio:(NSError **)error
+{
+  VETimeline *timeline = _document.project.timeline;
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
+  if ([selected count] < 2)
+    {
+      if (error)
+        *error = [self syncErrorWithMessage:
+                   _(@"Select the clips of the cameras to put in step.")];
+      return NO;
+    }
+
+  VEClip *reference = nil;
+  for (VEClip *clip in selected)
+    if ([timeline trackContainingClipID: clip.uniqueID].kind
+          == VETrackKindMain)
+      reference = clip;
+  if (reference == nil)
+    for (VEClip *clip in selected)
+      if (reference == nil || clip.timelineStart < reference.timelineStart)
+        reference = clip;
+
+  for (VEClip *clip in selected)
+    {
+      VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+      if (clip.isTitleClip || !asset.hasAudio || asset.fileURL == nil
+          || fabs(clip.speed - 1.0) > 1e-9 || clip.isReversed)
+        {
+          if (error)
+            *error = [self syncErrorWithMessage:
+              _(@"Only clips with sound that play at normal speed can be "
+                @"put in step by their sound.")];
+          return NO;
+        }
+      if (clip != reference
+          && [timeline trackContainingClipID: clip.uniqueID].kind
+               == VETrackKindMain)
+        {
+          if (error)
+            *error = [self syncErrorWithMessage:
+              _(@"Only one of the clips may lie on the storyline; put the "
+                @"other cameras on tracks above it.")];
+          return NO;
+        }
+    }
+
+  NSData *heard = [self syncSamplesOfClip: reference error: error];
+  if (heard == nil)
+    return NO;
+
+  NSMutableArray<VECommand *> *steps = [NSMutableArray array];
+  for (VEClip *clip in selected)
+    {
+      if (clip == reference)
+        continue;
+      NSData *samples = [self syncSamplesOfClip: clip error: error];
+      if (samples == nil)
+        return NO;
+      double offset = 0.0, confidence = 0.0;
+      if (![VEAudioSync offsetOfSamples: samples
+                      relativeToSamples: heard
+                             sampleRate: kSyncSampleRate
+                                 offset: &offset
+                             confidence: &confidence]
+          || confidence < kSyncMinimumConfidence)
+        {
+          if (error)
+            *error = [self syncErrorWithMessage:
+              [NSString stringWithFormat:
+                _(@"%@ did not hear the same as the other clips."),
+                [[_document.project assetWithID: clip.assetID] name]]];
+          return NO;
+        }
+
+      /* Something the reference hears at its own time t is heard by this
+       * clip at t + offset, so the clip starts offset earlier. */
+      double start = reference.timelineStart - offset;
+      double cut = 0.0;
+      if (start < 0.0)
+        {
+          cut = -start;
+          start = 0.0;
+        }
+      if (cut >= clip.sourceOut - clip.sourceIn)
+        {
+          if (error)
+            *error = [self syncErrorWithMessage:
+              [NSString stringWithFormat:
+                _(@"%@ ended before the film begins."),
+                [[_document.project assetWithID: clip.assetID] name]]];
+          return NO;
+        }
+      if (cut > 0.0)
+        {
+          double sourceIn = clip.sourceIn + cut;
+          VEClipStateCommand *trim =
+            [[VEClipStateCommand alloc]
+                initWithTimeline: timeline
+                          clipID: clip.uniqueID
+                            name: _(@"Synchronize Clips")
+                        mutation: ^(VEClip *target) {
+                          target.sourceIn = sourceIn;
+                        }];
+          [steps addObject: [trim autorelease]];
+        }
+      VEMoveClipCommand *move =
+        [[VEMoveClipCommand alloc]
+            initWithTimeline: timeline
+                      clipID: clip.uniqueID
+               toTrackWithID: [timeline trackContainingClipID:
+                                          clip.uniqueID].uniqueID
+                      atTime: start];
+      [steps addObject: [move autorelease]];
+    }
+
+  VEGroupCommand *cmd =
+    [[VEGroupCommand alloc] initWithName: _(@"Synchronize Clips")
+                                commands: steps];
+  BOOL done = [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+  return done;
+}
+
+- (void)cutToAngle:(NSInteger)angle
+{
+  VECutToAngleCommand *cmd =
+    [[VECutToAngleCommand alloc]
+        initWithTimeline: _document.project.timeline
+                   angle: angle
+                  atTime: [self timelineView].playheadTime];
+  if (![cmd isValid] || ![_document.commandStack executeCommand: cmd])
+    NSBeep();
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view requestCutToAngle:(NSInteger)angle
+{
+  (void)view;
+  [self cutToAngle: angle];
 }
 
 - (void)matchDurationsForSelectedClips
