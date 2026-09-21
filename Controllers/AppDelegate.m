@@ -356,10 +356,10 @@
   [snapMenu release];
 
   NSArray *gridItems = @[
-    @{ @"title": @"Off", @"tag": @0 },
-    @{ @"title": @"1 second", @"tag": @100 },
-    @{ @"title": @"0.5 seconds", @"tag": @50 },
-    @{ @"title": @"0.1 seconds", @"tag": @10 }
+    @{ @"title": _(@"Off"), @"tag": @0 },
+    @{ @"title": _(@"1 second"), @"tag": @100 },
+    @{ @"title": _(@"0.5 seconds"), @"tag": @50 },
+    @{ @"title": _(@"0.1 seconds"), @"tag": @10 }
   ];
   for (NSDictionary *itemInfo in gridItems)
     {
@@ -382,9 +382,9 @@
   [safeAreasMenu release];
 
   NSArray *safeAreaItems = @[
-    @{ @"title": @"Off", @"tag": @0 },
-    @{ @"title": @"Broadcast", @"tag": @1 },
-    @{ @"title": @"Standard", @"tag": @2 }
+    @{ @"title": _(@"Off"), @"tag": @0 },
+    @{ @"title": _(@"Broadcast"), @"tag": @1 },
+    @{ @"title": _(@"Standard"), @"tag": @2 }
   ];
   for (NSDictionary *itemInfo in safeAreaItems)
     {
@@ -407,10 +407,11 @@
   [sortMenu release];
 
   NSArray *sortItems = @[
-    @{ @"title": @"Name", @"tag": @0 },
-    @{ @"title": @"Date", @"tag": @3 },
-    @{ @"title": @"Duration", @"tag": @2 },
-    @{ @"title": @"Type", @"tag": @1 }
+    @{ @"title": _(@"Name"), @"tag": @0 },
+    @{ @"title": _(@"Date Added"), @"tag": @3 },
+    @{ @"title": _(@"Duration"), @"tag": @2 },
+    @{ @"title": _(@"Kind"), @"tag": @1 },
+    @{ @"title": _(@"Size"), @"tag": @4 }
   ];
   for (NSDictionary *itemInfo in sortItems)
     {

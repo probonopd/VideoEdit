@@ -9,6 +9,9 @@
 "%lu clips selected" = "%lu Clips ausgewählt";
 "%lu files could not be imported." = "%lu Dateien konnten nicht importiert werden.";
 "/path/to/export.mp4" = "/pfad/zum/film.mp4";
+"0.1 seconds" = "0,1 Sekunden";
+"0.5 seconds" = "0,5 Sekunden";
+"1 second" = "1 Sekunde";
 "12 sec" = "12 s";
 "128 kbps" = "128 kbps";
 "15-second timeline with title placeholder clip" = "15-Sekunden-Zeitleiste mit Platzhalter für einen Titel";
@@ -66,6 +69,7 @@
 "Bottom Left" = "Unten links";
 "Bottom Right" = "Unten rechts";
 "Brightness" = "Helligkeit";
+"Broadcast" = "Rundfunk";
 "Browse..." = "Auswählen …";
 "Cache" = "Zwischenspeicher";
 "Camera (%@)" = "Kamera (%@)";
@@ -277,6 +281,7 @@
 "Nudge Left" = "Ein Bild nach links";
 "Nudge Right" = "Ein Bild nach rechts";
 "OK" = "OK";
+"Off" = "Aus";
 "Only clips with sound that play at normal speed can be put in step by their sound." = "Nur Clips mit Ton, die in normalem Tempo laufen, lassen sich über ihren Ton in Gleichlauf bringen.";
 "Only one of the clips may lie on the storyline; put the other cameras on tracks above it." = "Nur einer der Clips darf auf der Hauptspur liegen; die anderen Kameras gehören auf Spuren darüber.";
 "Opacity" = "Deckkraft";
@@ -406,6 +411,7 @@
 "Split Clip" = "Clip teilen";
 "Split at Playhead" = "An der Abspielposition teilen";
 "Stabilization" = "Stabilisierung";
+"Standard" = "Standard";
 "Start Recording" = "Aufnahme starten";
 "Start the part of the media to add here" = "Hier beginnt der Teil der Medien, der hinzugefügt wird";
 "Start:" = "Anfang:";
