@@ -104,6 +104,21 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `makeWindowControllers` (see the relink prompt in `VideoDocument`).
 - `ffmpeg -f lavfi -i sine=...` makes a tone at one eighth of full scale;
   add `-af volume=8` when a fixture has to look loud.
+- A modal panel must never be started from inside something else that is
+  still running (a file dialog that is closing, an import finishing on
+  the main thread): it nests inside that session and the process dies.
+  `VEErrorPanel` defers itself with `performSelector:afterDelay:0` in
+  both the default and the modal run loop modes; do the same.
+- The theme pulses the window's default button on a timer and keeps a
+  pointer to it. Rebuilding a window's content while such a button is in
+  it crashes in `DefaultButtonAnimationController pulseTick`; send
+  `setDefaultButtonCell: nil` before replacing the content view. Rebuild
+  from the button's own action deferred, never inline.
+- Pixels of a picture the title renderer drew are behind an
+  `NSCachedImageRep`, which has no `bitmapData`: go through
+  `[NSBitmapImageRep imageRepWithData: [image TIFFRepresentation]]`, and
+  read the bytes rather than calling `colorAtX:y:` per pixel, which is
+  far too slow for a whole frame.
 
 ## Code conventions that are easy to get wrong
 
