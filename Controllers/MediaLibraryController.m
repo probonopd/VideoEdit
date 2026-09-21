@@ -124,11 +124,18 @@
     }
 }
 
+/* Through the command stack like every other change to the project, so
+ * an import can be taken back and the project knows it has something to
+ * save. */
 - (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets
 {
-  for (VEMediaAsset *asset in assets)
-    [_document.project addAsset: asset];
-
+  if ([assets count] == 0 || _document == nil)
+    return;
+  VEAddAssetsCommand *cmd =
+    [[VEAddAssetsCommand alloc] initWithProject: _document.project
+                                         assets: assets];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
   [self refreshBrowserAssets];
 }
 

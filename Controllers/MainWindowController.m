@@ -23,6 +23,8 @@
 #import "VEClip.h"
 #import "VETimeRange.h"
 #import "VEEditingCommands.h"
+#import "VEAssetCommands.h"
+#import "VEClipStateCommand.h"
 #import "VECommandStack.h"
 #import "VideoDocument.h"
 #import "VEImportQueue.h"
@@ -1020,13 +1022,29 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     if ([assets count] == 0)
       return;
 
+    /* Both halves go through the command stack: the new media joins the
+     * library and the clip is pointed at it, so the replacement can be
+     * taken back and the project knows it changed. */
     VEMediaAsset *newAsset = assets.firstObject;
-    [doc.project addAsset: newAsset];
+    VEAddAssetsCommand *addAsset =
+      [[VEAddAssetsCommand alloc] initWithProject: doc.project
+                                           assets: @[ newAsset ]];
+    [doc.commandStack executeCommand: addAsset];
+    [addAsset release];
 
-    [clip replaceSourceWithAssetID: newAsset.uniqueID];
+    NSString *newAssetID = newAsset.uniqueID;
+    VEClipStateCommand *swap =
+      [[VEClipStateCommand alloc]
+          initWithTimeline: doc.project.timeline
+                    clipID: clip.uniqueID
+                      name: @"Replace Media"
+                  mutation: ^(VEClip *target) {
+                    [target replaceSourceWithAssetID: newAssetID];
+                  }];
+    [doc.commandStack executeCommand: swap];
+    [swap release];
 
-    [_timelineView reloadData];
-    [_timelineController syncEngineWithTimeline];
+    [_timelineController refreshAfterModelChange: self];
   }];
 }
 

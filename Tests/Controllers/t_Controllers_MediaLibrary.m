@@ -65,6 +65,26 @@ int main(void)
   PASS(fabs([[musicTrack.clips firstObject] timelineStart] - 1.0) < 1e-6,
        "at the playhead");
 
+  /* --- importing --- */
+  {
+    VEMediaAsset *imported = [[VEMediaAsset new] autorelease];
+    imported.name = @"new.mp4";
+    imported.mediaType = VEMediaTypeVideo;
+    imported.durationSeconds = 2.0;
+    NSUInteger before = [document.project.assets count];
+    [library addImportedAssets: @[ imported ]];
+    PASS([document.project.assets count] == before + 1,
+         "imported media reaches the library");
+    PASS([document isDocumentEdited],
+         "and the project has something to save");
+    [document.commandStack undo];
+    PASS([document.project.assets count] == before,
+         "an import can be undone");
+    [document.commandStack redo];
+    PASS([document.project.assets count] == before + 1,
+         "and done again");
+  }
+
   /* --- renaming --- */
   [library renameAsset: video to: @"beach.mp4"];
   PASS_EQUAL(video.name, @"beach.mp4", "an asset can be renamed");

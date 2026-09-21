@@ -28,6 +28,7 @@
  * not carry, in the background, and shows them as they arrive. */
 - (void)prepareMissingAssetPreviews;
 - (void)refreshBrowserAssets;
+- (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets;
 - (void)removeSelectedAssets;
 - (void)removeAssets:(NSArray<VEMediaAsset *> *)assets;
 - (void)addAssetsToTimeline:(NSArray<VEMediaAsset *> *)assets;

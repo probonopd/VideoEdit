@@ -273,6 +273,22 @@ int main(void)
     [c release];
   }
 
+  /* --- pointing a clip at other media --- */
+  {
+    VEClip *c = [VEClip clipWithAssetID: @"old-asset"];
+    c.sourceOut = 3.0;
+    NSString *identity = [[c.uniqueID copy] autorelease];
+    [c replaceSourceWithAssetID: @"new-asset"];
+    PASS_EQUAL(c.assetID, @"new-asset", "a clip can be pointed at other media");
+    PASS_EQUAL(c.uniqueID, identity, "and stays the same clip");
+    PASS_RUNS(({
+      for (int i = 0; i < 100; i++)
+        [c replaceSourceWithAssetID:
+          [NSString stringWithFormat: @"asset-%d", i]];
+    }), "the media of a clip can be replaced again and again");
+    [c release];
+  }
+
   [arp release];
   return 0;
 }

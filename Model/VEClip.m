@@ -551,7 +551,11 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
 - (void)replaceSourceWithAssetID:(NSString *)newAssetID
 {
-  _assetID = [newAssetID copy];
+  /* The clip owns its asset reference; overwriting it without letting
+   * the old one go leaks it. */
+  NSString *copy = [newAssetID copy];
+  [_assetID release];
+  _assetID = copy;
 }
 
 @end
