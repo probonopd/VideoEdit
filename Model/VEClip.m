@@ -551,6 +551,12 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   [tmp release];                // factory method returns a +1 object
 }
 
+- (NSArray<VEKeyframes *> *)allKeyframeTracks
+{
+  return @[ _volumeKeyframes, _opacityKeyframes, _positionXKeyframes,
+            _positionYKeyframes, _scaleKeyframes, _rotationKeyframes ];
+}
+
 - (void)replaceSourceWithAssetID:(NSString *)newAssetID
 {
   /* The clip owns its asset reference; overwriting it without letting

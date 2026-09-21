@@ -10,6 +10,7 @@
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
+#import <math.h>
 #import "../../Model/VEKeyframes.h"
 
 #define PASS_NEAR(v, want, desc) \
@@ -100,6 +101,43 @@ int main(void)
     PASS_NEAR([copy valueAtTime: 8.0], 9.75, "round trip keeps second key");
     PASS_NEAR([copy valueAtTime: 5.0], 5.625,
               "round trip keeps interpolated midpoint");
+  }
+
+  /* --- how a value travels from one key to the next --- */
+  {
+    VEKeyframes *kf = [[VEKeyframes new] autorelease];
+    [kf setValue: 0.0 atTime: 0.0];
+    [kf setValue: 1.0 atTime: 1.0];
+    PASS([kf styleAtTime: 0.0] == VEKeyframeStyleLinear,
+         "a key moves on in a straight line unless told otherwise");
+    PASS(fabs([kf valueAtTime: 0.25] - 0.25) < 1e-9, "(%.3f at a quarter)",
+         [kf valueAtTime: 0.25]);
+
+    [kf setStyleForAllKeys: VEKeyframeStyleSmooth];
+    double eased = [kf valueAtTime: 0.25];
+    PASS(fabs(eased - (0.5 - 0.5 * cos(M_PI * 0.25))) < 1e-9,
+         "a smooth key eases in and out (%.3f at a quarter)", eased);
+    PASS(fabs([kf valueAtTime: 0.5] - 0.5) < 1e-9,
+         "and passes the middle in the middle");
+
+    [kf setStyleForAllKeys: VEKeyframeStyleHold];
+    PASS([kf valueAtTime: 0.9] == 0.0,
+         "a held key keeps its value until the next one (%.3f)",
+         [kf valueAtTime: 0.9]);
+    PASS([kf valueAtTime: 1.0] == 1.0, "and then jumps");
+
+    VEKeyframes *back = [VEKeyframes keyframesWithSerializedRepresentation:
+                           [kf serializedRepresentation]];
+    PASS([back styleAtTime: 0.0] == VEKeyframeStyleHold,
+         "how a key moves survives saving the project");
+    [back release];
+
+    /* Projects from before styles existed read as straight lines. */
+    VEKeyframes *old = [VEKeyframes keyframesWithSerializedRepresentation:
+      @[ @{ @"time": @0, @"value": @0 }, @{ @"time": @1, @"value": @1 } ]];
+    PASS([old styleAtTime: 0.0] == VEKeyframeStyleLinear,
+         "keys saved before styles existed move in a straight line");
+    [old release];
   }
 
   [arp release];

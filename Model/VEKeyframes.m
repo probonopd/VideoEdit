@@ -6,11 +6,14 @@
 
 #import "VEKeyframes.h"
 
+#import <math.h>
+
 @implementation VEKeyframes
 {
   /* kept sorted by time at all times; small N makes linear ops fine */
   NSMutableArray<NSNumber *> *_times;
   NSMutableArray<NSNumber *> *_values;
+  NSMutableArray<NSNumber *> *_styles;
 }
 
 - (instancetype)init
@@ -20,6 +23,7 @@
     {
       _times = [NSMutableArray new];
       _values = [NSMutableArray new];
+      _styles = [NSMutableArray new];
     }
   return self;
 }
@@ -53,6 +57,7 @@
 {
   [_times release];
   [_values release];
+  [_styles release];
   [super dealloc];
 }
 
@@ -75,6 +80,7 @@
     }
   [_times insertObject: @(time) atIndex: insert];
   [_values insertObject: @(value) atIndex: insert];
+  [_styles insertObject: @(VEKeyframeStyleLinear) atIndex: insert];
 }
 
 - (double)valueAtTime:(double)time
@@ -98,6 +104,19 @@
           double v1 = _values[i - 1].doubleValue;
           double v2 = _values[i].doubleValue;
           double f = (time - t1) / (t2 - t1);
+          switch ((VEKeyframeStyle) _styles[i - 1].integerValue)
+            {
+              case VEKeyframeStyleHold:
+                return time < t2 ? v1 : v2;
+              case VEKeyframeStyleSmooth:
+                /* Sinusoidal in and out, the same curve MLT draws for
+                 * the key type the engine writes, so the inspector and
+                 * the picture agree. */
+                f = 0.5 - 0.5 * cos(M_PI * f);
+                break;
+              case VEKeyframeStyleLinear:
+                break;
+            }
           return v1 + (v2 - v1) * f;
         }
     }
@@ -111,19 +130,62 @@
     {
       [_times removeObjectAtIndex: i];
       [_values removeObjectAtIndex: i];
+      [_styles removeObjectAtIndex: i];
     }
 }
 
 - (NSArray<NSNumber *> *)keyTimes
 {
-  return [_times copy];
+  return [[_times copy] autorelease];
+}
+
+- (VEKeyframeStyle)styleAtTime:(double)time
+{
+  NSUInteger i = [self indexOfKeyAtTime: time];
+  if (i == NSNotFound)
+    return VEKeyframeStyleLinear;
+  return (VEKeyframeStyle) _styles[i].integerValue;
+}
+
+- (void)setStyle:(VEKeyframeStyle)style atTime:(double)time
+{
+  NSUInteger i = [self indexOfKeyAtTime: time];
+  if (i != NSNotFound)
+    _styles[i] = @(style);
+}
+
+- (void)setStyleForAllKeys:(VEKeyframeStyle)style
+{
+  for (NSUInteger i = 0; i < [_styles count]; i++)
+    _styles[i] = @(style);
+}
+
+static NSString *VEKeyframeStyleName(VEKeyframeStyle style)
+{
+  switch (style)
+    {
+      case VEKeyframeStyleSmooth: return @"smooth";
+      case VEKeyframeStyleHold: return @"hold";
+      case VEKeyframeStyleLinear: return nil;
+    }
+  return nil;
 }
 
 - (NSArray *)serializedRepresentation
 {
   NSMutableArray *out = [NSMutableArray arrayWithCapacity: [_times count]];
   for (NSUInteger i = 0; i < [_times count]; i++)
-    [out addObject: @{ @"time": _times[i], @"value": _values[i] }];
+    {
+      /* A straight line writes nothing extra, so projects without
+       * styles look the same as before. */
+      NSString *style =
+        VEKeyframeStyleName((VEKeyframeStyle) _styles[i].integerValue);
+      if (style != nil)
+        [out addObject: @{ @"time": _times[i], @"value": _values[i],
+                           @"style": style }];
+      else
+        [out addObject: @{ @"time": _times[i], @"value": _values[i] }];
+    }
   return out;
 }
 
@@ -136,17 +198,28 @@
     {
       if ([d isKindOfClass: [NSDictionary class]] == NO)
         continue;
-      [kf setValue:[d[@"value"] doubleValue]
-             atTime:[d[@"time"] doubleValue]];
+      double time = [d[@"time"] doubleValue];
+      [kf setValue:[d[@"value"] doubleValue] atTime: time];
+      NSString *style = d[@"style"];
+      if ([style isEqual: @"smooth"])
+        [kf setStyle: VEKeyframeStyleSmooth atTime: time];
+      else if ([style isEqual: @"hold"])
+        [kf setStyle: VEKeyframeStyleHold atTime: time];
     }
   return kf;
 }
 
 - (id)copyWithZone:(NSZone *)zone
 {
+  /* The copy's own empty arrays from -init are let go before they are
+   * replaced, or every copy leaks three of them. */
   VEKeyframes *copy = [[VEKeyframes allocWithZone: zone] init];
+  [copy->_times release];
+  [copy->_values release];
+  [copy->_styles release];
   copy->_times = [_times mutableCopy];
   copy->_values = [_values mutableCopy];
+  copy->_styles = [_styles mutableCopy];
   return copy;
 }
 

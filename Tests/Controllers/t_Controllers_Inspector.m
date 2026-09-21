@@ -131,6 +131,25 @@ int main(void)
     [clip.effects removeObjectAtIndex: lutIndex];
   }
 
+  /* --- how keyed values travel, for the whole clip at once --- */
+  {
+    [clip.opacityKeyframes setValue: 0.0 atTime: 0.0];
+    [clip.opacityKeyframes setValue: 1.0 atTime: 1.0];
+    [inspector showForClip: clip];
+    NSPopUpButton *style = [inspector valueForKey: @"keyframeStylePopup"];
+    PASS(style != nil && [style numberOfItems] == 3,
+         "the clip offers straight, smooth and held keys");
+    [style selectItemWithTitle: @"Smooth"];
+    [inspector keyframeStyleChanged: style];
+    PASS([clip.opacityKeyframes styleAtTime: 0.0] == VEKeyframeStyleSmooth,
+         "choosing one changes how the clip's keys travel");
+    [document.commandStack undo];
+    PASS([clip.opacityKeyframes styleAtTime: 0.0] == VEKeyframeStyleLinear,
+         "and that can be undone");
+    [clip.opacityKeyframes removeValueAtTime: 0.0];
+    [clip.opacityKeyframes removeValueAtTime: 1.0];
+  }
+
   /* --- speed presets and reverse playback --- */
   [inspector showForClip: clip];
   NSPopUpButton *speedPreset = [inspector valueForKey: @"speedPresetPopup"];

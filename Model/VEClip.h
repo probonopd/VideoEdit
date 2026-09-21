@@ -111,6 +111,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 @property (nonatomic, readonly, strong) VEKeyframes *scaleKeyframes;
 @property (nonatomic, readonly, strong) VEKeyframes *rotationKeyframes;
 
+/* Every keyed property of the clip, for changes that apply to all of
+ * them, such as how their values travel between keys. */
+- (NSArray<VEKeyframes *> *)allKeyframeTracks;
+
 /* Speed ramping keyframes (SPEC 18). When empty, clip.speed is constant.
  * When populated, speed varies over time according to the keyframes. */
 @property (nonatomic, readonly, strong) NSMutableArray<VESpeedKeyframe *> *speedKeyframes;

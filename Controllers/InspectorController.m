@@ -260,6 +260,7 @@ static const CGFloat kGroupSpacing = 12.0;
   _speedSlider = nil;
   _speedField = nil;
   _speedPresetPopup = nil;
+  _keyframeStylePopup = nil;
   _reverseCheckbox = nil;
   _opacitySlider = nil;
   _opacityField = nil;
@@ -448,6 +449,22 @@ static const CGFloat kGroupSpacing = 12.0;
   [_speedField release];
   [_speedSlider setDoubleValue: _currentClip.speed];
   [self showValue: _currentClip.speed inField: _speedField];
+
+  /* How the clip's keyed values travel between keys: one choice for all
+   * of them, which is what easing a move or a fade in and out needs. */
+  y -= kRowHeight + 4;
+  [self addRowLabel: @"Keys:" atY: y];
+  _keyframeStylePopup =
+    [[NSPopUpButton alloc] initWithFrame:
+      NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)
+                               pullsDown: NO];
+  [_keyframeStylePopup addItemsWithTitles: @[ @"Straight", @"Smooth", @"Hold" ]];
+  [_keyframeStylePopup setFont: [NSFont systemFontOfSize: 11]];
+  [_keyframeStylePopup setTarget: self];
+  [_keyframeStylePopup setAction: @selector(keyframeStyleChanged:)];
+  [_keyframeStylePopup selectItemAtIndex: [self keyframeStyleOfClip: _currentClip]];
+  [_contentView addSubview: _keyframeStylePopup];
+  [_keyframeStylePopup release];
 
   /* The speeds an editor reaches for, so nobody has to aim a slider at
    * exactly half speed (SPEC 18). */
@@ -2629,6 +2646,33 @@ static const NSInteger kParametersPerEffect = 100;
   [_speedSlider setDoubleValue: speed];
   [self showValue: speed inField: _speedField];
   /* A speed change moves every clip behind it on the storyline. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
+/* The style the clip's keys share, read from the first keyed property
+ * that has keys; a clip without keys shows straight lines. */
+- (NSInteger)keyframeStyleOfClip:(VEClip *)clip
+{
+  for (VEKeyframes *track in [clip allKeyframeTracks])
+    {
+      NSArray<NSNumber *> *times = [track keyTimes];
+      if ([times count] > 0)
+        return [track styleAtTime: [[times firstObject] doubleValue]];
+    }
+  return VEKeyframeStyleLinear;
+}
+
+- (void)keyframeStyleChanged:(id)sender
+{
+  if (_currentClip == nil)
+    return;
+  VEKeyframeStyle style = (VEKeyframeStyle) [sender indexOfSelectedItem];
+  [self applyClipChangeNamed: @"Keyframe Style"
+                    mutation: ^(VEClip *clip) {
+                      for (VEKeyframes *track in [clip allKeyframeTracks])
+                        [track setStyleForAllKeys: style];
+                    }];
+  /* The animation strings are written when the graph is built. */
   [_document.timelineController refreshAfterModelChange: self];
 }
 

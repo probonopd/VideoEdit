@@ -29,6 +29,7 @@
   NSSlider *_speedSlider;
   NSTextField *_speedField;
   NSPopUpButton *_speedPresetPopup;
+  NSPopUpButton *_keyframeStylePopup;
   NSButton *_reverseCheckbox;
   NSSlider *_opacitySlider;
   NSTextField *_opacityField;
@@ -138,6 +139,7 @@
 - (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index;
 - (void)durationFieldChanged:(id)sender;
 - (void)speedPresetChanged:(id)sender;
+- (void)keyframeStyleChanged:(id)sender;
 - (void)reverseChanged:(id)sender;
 - (void)stabilizationChanged:(id)sender;
 - (void)colorLabelChanged:(id)sender;

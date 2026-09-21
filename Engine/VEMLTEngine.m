@@ -679,8 +679,19 @@ static double VEClamp(double v, double lo, double hi)
       double t = times[i].doubleValue;
       if (i > 0)
         [s appendString: @";"];
-      [s appendFormat: @"%@=%@",
+      /* MLT reads the character before "=" as how the value travels to
+       * the next key: nothing is a straight line, "c" eases in and out
+       * (the curve the model computes too) and "|" holds. */
+      NSString *type = @"";
+      switch ([keyframes styleAtTime: t])
+        {
+          case VEKeyframeStyleSmooth: type = @"c"; break;
+          case VEKeyframeStyleHold: type = @"|"; break;
+          case VEKeyframeStyleLinear: break;
+        }
+      [s appendFormat: @"%@%@=%@",
             VENum((double) (offsetFrames + VEFrameForSeconds(t, _fps))),
+            type,
             VENum([keyframes valueAtTime: t])];
     }
   /* Hold the last key until the clip ends so the tail never reverts. */

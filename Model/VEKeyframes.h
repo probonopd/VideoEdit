@@ -9,6 +9,15 @@
 /* Generic time -> double track with linear interpolation. Times are in
  * seconds relative to the owning clip's start; callers translate. Used for
  * volume, opacity, position, scale, rotation (SPEC 24). */
+/* How a value travels from one key to the next: in a straight line,
+ * easing in and out, or staying put until the next key. */
+typedef NS_ENUM(NSInteger, VEKeyframeStyle)
+{
+  VEKeyframeStyleLinear = 0,
+  VEKeyframeStyleSmooth = 1,
+  VEKeyframeStyleHold = 2
+};
+
 @interface VEKeyframes : NSObject <NSCopying>
 
 @property (nonatomic, readonly) NSUInteger count;
@@ -24,6 +33,12 @@
 
 /* Sorted ascending. */
 - (NSArray<NSNumber *> *)keyTimes;
+
+/* The style a key leaves with; the value between two keys follows the
+ * style of the first of them. */
+- (VEKeyframeStyle)styleAtTime:(double)time;
+- (void)setStyle:(VEKeyframeStyle)style atTime:(double)time;
+- (void)setStyleForAllKeys:(VEKeyframeStyle)style;
 
 + (instancetype)keyframesWithSerializedRepresentation:(id)plist;
 - (NSArray *)serializedRepresentation;
