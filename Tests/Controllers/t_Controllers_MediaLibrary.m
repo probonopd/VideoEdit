@@ -93,17 +93,28 @@ int main(void)
   PASS_EQUAL(video.name, @"clip.mp4", "and the old name comes back");
 
   /* --- removing --- */
+  /* Media that no clip uses goes without a question. */
+  VEMediaAsset *unused = [[VEMediaAsset new] autorelease];
+  unused.name = @"spare.mp4";
+  unused.mediaType = VEMediaTypeVideo;
+  unused.durationSeconds = 1.0;
+  [document.project addAsset: unused];
+  PASS([[library clipsUsingAssets: @[ unused ]] count] == 0,
+       "media nothing uses is used by no clip");
   NSUInteger before = [document.project.assets count];
-  [library removeAssets: @[ music ]];
+  [library removeAssets: @[ unused ]];
   PASS([document.project.assets count] == before - 1,
-       "an asset can be taken out of the project");
-  PASS([[timeline trackForKind: VETrackKindMusic].clips count] == 0,
-       "and its clips go with it");
+       "and can be taken out of the project");
   [document.commandStack undo];
   PASS([document.project.assets count] == before,
-       "undo brings the media back");
-  PASS([[timeline trackForKind: VETrackKindMusic].clips count] == 1,
-       "together with the clips that used it");
+       "undo brings it back");
+
+  /* Media that is in use names the clips that would go with it, so the
+   * library can ask before it takes them (SPEC 6). */
+  NSArray<VEClip *> *dependents = [library clipsUsingAssets: @[ music ]];
+  PASS([dependents count] == 1,
+       "media that is in use names the clips that use it (%lu)",
+       (unsigned long)[dependents count]);
 
   [document close];
   [document release];

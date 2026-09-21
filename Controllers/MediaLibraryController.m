@@ -146,12 +146,47 @@
   [self removeAssets: [_browserView selectedAssets]];
 }
 
+/* The clips that would go with this media, so the user can be asked
+ * before it is taken out from under them (SPEC 6). */
+- (NSArray<VEClip *> *)clipsUsingAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  NSMutableArray<NSString *> *assetIDs = [NSMutableArray array];
+  for (VEMediaAsset *asset in assets)
+    if (asset.uniqueID != nil)
+      [assetIDs addObject: asset.uniqueID];
+
+  NSMutableArray<VEClip *> *used = [NSMutableArray array];
+  for (VEClip *clip in [_document.project.timeline allClips])
+    if (clip.assetID != nil && [assetIDs containsObject: clip.assetID])
+      [used addObject: clip];
+  return used;
+}
+
 /* Through the command stack: taking media out of a project takes the
  * clips that used it with it, which must be undoable. */
 - (void)removeAssets:(NSArray<VEMediaAsset *> *)assets
 {
   if ([assets count] == 0 || _document == nil)
     return;
+
+  /* Media that is on the timeline is never taken away silently. */
+  NSUInteger inUse = [[self clipsUsingAssets: assets] count];
+  if (inUse > 0)
+    {
+      NSAlert *alert = [[NSAlert alloc] init];
+      alert.messageText = @"Remove media that is in use?";
+      alert.informativeText = [NSString stringWithFormat:
+        @"%lu clip%@ in this project use%@ this media and will be removed "
+        @"with it. This can be undone.",
+        (unsigned long)inUse, inUse == 1 ? @"" : @"s",
+        inUse == 1 ? @"s" : @""];
+      [alert addButtonWithTitle: @"Remove"];
+      [alert addButtonWithTitle: @"Cancel"];
+      NSInteger answer = [alert runModal];
+      [alert release];
+      if (answer != NSAlertFirstButtonReturn)
+        return;
+    }
 
   NSMutableArray<NSString *> *assetIDs =
     [NSMutableArray arrayWithCapacity: [assets count]];

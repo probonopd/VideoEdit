@@ -31,6 +31,7 @@
 - (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets;
 - (void)removeSelectedAssets;
 - (void)removeAssets:(NSArray<VEMediaAsset *> *)assets;
+- (NSArray *)clipsUsingAssets:(NSArray<VEMediaAsset *> *)assets;
 - (void)addAssetsToTimeline:(NSArray<VEMediaAsset *> *)assets;
 - (void)renameAsset:(VEMediaAsset *)asset to:(NSString *)newName;
 - (void)renameSelectedAsset:(NSString *)newName;
