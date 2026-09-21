@@ -14,6 +14,13 @@
 #import "Testing.h"
 #import "ViewerController.h"
 
+@interface ViewerController (TransportButtonAccess)
+- (NSButton *)transportButtonWithTitle:(NSString *)title
+                                action:(SEL)action
+                               toolTip:(NSString *)toolTip
+                                 width:(CGFloat)width;
+@end
+
 /* Leftmost x of the visible controls of the right cluster. */
 static CGFloat RightClusterStart(ViewerController *viewer)
 {
@@ -51,6 +58,19 @@ int main(void)
 
   [view setFrameSize: NSMakeSize(900, 400)];
   PASS(![volume isHidden], "which comes back when there is room again");
+
+  /* A translated title longer than the width a button was planned for
+   * (German "Hinzufuegen" for Add) widens the button instead of being cut. */
+  {
+    NSButton *add = [viewer transportButtonWithTitle: @"Add the media to the film"
+                                              action: NULL
+                                             toolTip: nil
+                                               width: 48];
+    PASS(NSWidth([add frame]) >= [[add cell] cellSize].width,
+         "a button is as wide as its title needs (%.1f for %.1f)",
+         NSWidth([add frame]), [[add cell] cellSize].width);
+    [add release];
+  }
 
   [viewer shutdown];
   [viewer release];

@@ -311,6 +311,10 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [button setButtonType: NSMomentaryLightButton];
   [button setBezelStyle: NSRoundedBezelStyle];
   [button setFont: [NSFont systemFontOfSize: 11]];
+  /* Widths are planned for English; a longer translation must not be cut. */
+  if ([[button cell] cellSize].width > width)
+    [button setFrameSize: NSMakeSize(ceil([[button cell] cellSize].width),
+                                     kButtonHeight)];
   [button setTarget: self];
   [button setAction: action];
   [button setToolTip: toolTip];
