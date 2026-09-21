@@ -237,7 +237,11 @@ static const CGFloat kGroupSpacing = 12.0;
       NSRect frame = [row frame];
       [row setFrameOrigin: NSMakePoint(NSMinX(frame), NSMinY(frame) + shift)];
     }
-  [_contentView setFrameSize: NSMakeSize(NSWidth(oldFrame), height)];
+  /* As wide as what is visible, never wider: under a fractional scale
+   * factor the clip view is narrower than kInspectorWidth by a fraction,
+   * and a document that sticks out under the scroller leaves a seam there
+   * that every redisplay blends again. */
+  [_contentView setFrameSize: NSMakeSize(NSWidth([clipView bounds]), height)];
 
   CGFloat y = MAX(0.0, MIN(height - visibleHeight,
                            height - visibleHeight - scrolledFromTop));

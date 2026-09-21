@@ -336,8 +336,16 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
    * the view taller and the scroll view scrolls vertically. */
   NSSize newSize = NSMakeSize(MAX(contentSize.width, viewportWidth),
                               contentSize.height + [_layout rulerHeight]);
-  if (fabs(newSize.width - self.frame.size.width) < 0.5
-      && fabs(newSize.height - self.frame.size.height) < 0.5)
+  /* Under a fractional scale factor the clip view is a fraction of a point
+   * shorter than the rows it was sized for; scrolling for that fraction
+   * would only add a scroller and a layout pass. */
+  CGFloat viewportHeight = scrollView.contentView.frame.size.height;
+  if (newSize.height > viewportHeight && newSize.height - viewportHeight < 1.0)
+    newSize.height = viewportHeight;
+  /* Only rounding noise counts as unchanged: a scale factor makes real
+   * differences of a fraction of a point. */
+  if (fabs(newSize.width - self.frame.size.width) < 0.01
+      && fabs(newSize.height - self.frame.size.height) < 0.01)
     return;
 
   [self setFrameSize: newSize];

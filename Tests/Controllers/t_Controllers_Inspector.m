@@ -80,6 +80,19 @@ int main(void)
   PASS(showsGroup(inspector, @"Project"),
        "clearing the selection brings them back");
 
+  /* The pane width under GSScaleFactor 1.1: a document wider than its
+   * clip view leaves a seam under the scroller. */
+  {
+    NSScrollView *panel = (NSScrollView *)[inspector panel];
+    [panel setFrameSize: NSMakeSize(308.182, NSHeight([panel frame]))];
+    [inspector clearSelection];
+    CGFloat documentWidth = NSWidth([[panel documentView] frame]);
+    CGFloat visibleWidth = NSWidth([[panel contentView] bounds]);
+    PASS(documentWidth <= visibleWidth + 0.001,
+         "the inspector's rows are never wider than what is visible"
+         " (%.3f in %.3f)", documentWidth, visibleWidth);
+  }
+
   /* --- an overlay clip can be placed, sized and turned, undoably --- */
   VEClip *overlay = [VEClip clipWithAssetID: @"asset"];
   overlay.sourceOut = 2.0;
