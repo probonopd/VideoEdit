@@ -14,6 +14,10 @@
 #import "VEMediaBrowserView.h"
 #import "VEMediaAsset.h"
 
+@interface VEMediaBrowserView (EmptyMessageAccess)
+- (NSRect)emptyMessageRect;
+@end
+
 @interface BrowserKeyDelegate : NSObject <VEMediaBrowserViewDelegate>
 {
 @public
@@ -125,6 +129,21 @@ int main(void)
   [browser keyDown: keyEvent(browser, 0x7F, 0)];
   PASS([delegate->removed count] == 2,
        "Delete asks to take the chosen media out of the project");
+
+  /* An empty browser too narrow for its hint on one line wraps it inside
+   * the margins instead of letting it run out at both ends (German does
+   * that at the browser's usual width). */
+  {
+    VEMediaBrowserView *empty =
+      [[VEMediaBrowserView alloc] initWithFrame: NSMakeRect(0, 0, 150, 500)];
+    NSRect hint = [empty emptyMessageRect];
+    PASS(NSMinX(hint) >= 8.0 && NSMaxX(hint) <= 142.0,
+         "the empty browser's hint stays inside the margins (%.1f..%.1f)",
+         NSMinX(hint), NSMaxX(hint));
+    PASS(NSHeight(hint) > 20.0,
+         "and wraps onto a second line (%.1f high)", NSHeight(hint));
+    [empty release];
+  }
 
   [browser release];
   [window release];

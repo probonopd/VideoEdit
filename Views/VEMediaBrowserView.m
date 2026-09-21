@@ -337,6 +337,54 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 #pragma mark - Drawing
 
+- (NSString *)emptyMessage
+{
+  return _assets.count == 0
+    ? _(@"No media yet. Import files to get started.")
+    : _(@"Nothing matches the current search.");
+}
+
+- (NSDictionary *)emptyMessageAttributes
+{
+  NSMutableParagraphStyle *style =
+    [[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease];
+  [style setAlignment: NSCenterTextAlignment];
+  [style setLineBreakMode: NSLineBreakByWordWrapping];
+  return @{
+    NSFontAttributeName: [NSFont systemFontOfSize: 12],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.5 alpha: 1.0],
+    NSParagraphStyleAttributeName: style
+  };
+}
+
+/* The message wraps inside the margins and sits in the middle: drawn on
+ * one line from the centre it ran out of the browser at both ends, in
+ * German even at its usual width. */
+- (NSRect)emptyMessageRect
+{
+  CGFloat width = NSWidth(self.bounds) - 2 * kGridMargin;
+  /* Measured by the text system: -boundingRectWithSize:options:attributes:
+   * returns the height of a single line here, however narrow the width. */
+  NSTextStorage *storage = [[NSTextStorage alloc]
+    initWithString: [self emptyMessage]
+        attributes: [self emptyMessageAttributes]];
+  NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+  NSTextContainer *container = [[NSTextContainer alloc]
+    initWithContainerSize: NSMakeSize(width, CGFLOAT_MAX)];
+  [container setLineFragmentPadding: 0.0];
+  [layout addTextContainer: container];
+  [storage addLayoutManager: layout];
+  [layout glyphRangeForTextContainer: container];
+  CGFloat height = ceil(NSHeight([layout usedRectForTextContainer: container]));
+  [container release];
+  [layout release];
+  [storage release];
+  return NSMakeRect(kGridMargin,
+                    floor((NSHeight(self.bounds) - height) / 2),
+                    width, height);
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
   [[NSColor colorWithCalibratedWhite: 0.97 alpha: 1.0] setFill];
@@ -344,19 +392,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
   if ([_displayed count] == 0)
     {
-      NSDictionary *attrs = @{
-        NSFontAttributeName: [NSFont systemFontOfSize: 12],
-        NSForegroundColorAttributeName:
-          [NSColor colorWithCalibratedWhite: 0.5 alpha: 1.0]
-      };
-      NSString *empty = _assets.count == 0
-        ? _(@"No media yet. Import files to get started.")
-        : _(@"Nothing matches the current search.");
-      NSSize size = [empty sizeWithAttributes: attrs];
-      [empty drawAtPoint: NSMakePoint(
-                            (self.bounds.size.width - size.width) / 2,
-                            self.bounds.size.height / 2)
-          withAttributes: attrs];
+      [[self emptyMessage] drawInRect: [self emptyMessageRect]
+                       withAttributes: [self emptyMessageAttributes]];
       return;
     }
 
