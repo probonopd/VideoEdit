@@ -23,6 +23,25 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VERecoveryStore.h"
+#import "VEDuckingEffect.h"
+#import "VEAutoMotionPreset.h"
+
+@interface InspectorController (Testing)
+- (void)autoMotionChanged:(id)sender;
+- (void)duckingChanged:(id)sender;
+@end
+
+/* The popup that offers a choice with this title. */
+static NSPopUpButton *popupOffering(InspectorController *inspector,
+                                    NSString *title)
+{
+  NSView *rows = [(NSScrollView *)[inspector panel] documentView];
+  for (NSView *row in [rows subviews])
+    if ([row isKindOfClass: [NSPopUpButton class]]
+        && [(NSPopUpButton *)row indexOfItemWithTitle: title] >= 0)
+      return (NSPopUpButton *)row;
+  return nil;
+}
 
 static BOOL showsGroup(InspectorController *inspector, NSString *title)
 {
@@ -249,6 +268,36 @@ int main(void)
        "and counts as an unsaved change");
 
   [inspector showForClip: clip];
+  /* --- a still's motion and a clip's ducking are undoable --- */
+  {
+    VEClip *still = [VEClip titleClipWithText: @"Hello" durationSeconds: 3.0];
+    [[document.project.timeline trackForKind: VETrackKindTitles]
+      addClip: still];
+    [still release];
+    [inspector showForClip: still];
+
+    NSString *zoomIn = VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn);
+    NSPopUpButton *motion = popupOffering(inspector, zoomIn);
+    PASS(motion != nil, "a still offers motion");
+    [motion selectItemWithTitle: zoomIn];
+    [inspector autoMotionChanged: motion];
+    PASS(still.autoMotionPreset == VEAutoMotionPresetSlowZoomIn,
+         "choosing a motion gives it to the still");
+    [document.commandStack undo];
+    PASS(still.autoMotionPreset == VEAutoMotionPresetNone,
+         "and undo takes it away again");
+
+    NSButton *duck = [inspector valueForKey: @"duckingCheckbox"];
+    PASS(duck != nil, "a clip can duck the music");
+    [duck setState: NSOnState];
+    [inspector duckingChanged: duck];
+    PASS(still.duckingEffect != nil && still.duckingEffect.enabled,
+         "turning ducking on ducks");
+    [document.commandStack undo];
+    PASS(still.duckingEffect == nil || !still.duckingEffect.enabled,
+         "and undo turns it off again");
+  }
+
   PASS_RUNS([inspector release],
             "an inspector showing a clip is released without a crash");
   PASS_RUNS([document release],

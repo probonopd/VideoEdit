@@ -17,6 +17,7 @@
 #import "VERecoveryStore.h"
 #import "VEProject.h"
 #import "MainWindowController.h"
+#import "VELabelColors.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "TimelineController.h"
@@ -411,30 +412,9 @@
   [labelColorsItem release];
   [labelColorsMenu release];
 
-  NSArray *labelItems = @[
-    @{ @"title": @"None", @"hex": (NSString *)[NSNull null] },
-    @{ @"title": @"Red", @"hex": @"FF0000" },
-    @{ @"title": @"Orange", @"hex": @"FFA500" },
-    @{ @"title": @"Yellow", @"hex": @"FFFF00" },
-    @{ @"title": @"Green", @"hex": @"00FF00" },
-    @{ @"title": @"Blue", @"hex": @"0000FF" },
-    @{ @"title": @"Purple", @"hex": @"800080" },
-    @{ @"title": @"Gray", @"hex": @"808080" }
-  ];
-  for (NSDictionary *itemInfo in labelItems)
-    {
-      NSMenuItem *mi = [[NSMenuItem alloc]
-        initWithTitle: itemInfo[@"title"]
-               action: @selector(setClipColorLabel:)
-        keyEquivalent: @""];
-      if (itemInfo[@"hex"] == (NSString *)[NSNull null])
-        mi.representedObject = nil;
-      else
-        mi.representedObject = itemInfo[@"hex"];
-      [mi setTarget: self];
-      [labelColorsMenu addItem: mi];
-      [mi release];
-    }
+  [VELabelColors addChoicesToMenu: labelColorsMenu
+                            target: self
+                            action: @selector(setClipColorLabel:)];
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
   [windowItem setTitle: @"Window"];

@@ -20,11 +20,16 @@ static const CGFloat kCellGap = 10.0;
 static const CGFloat kGridMargin = 8.0;
 static const CGFloat kDragThreshold = 4.0;
 
-static NSString * const kSortByName = @"Name";
-static NSString * const kSortByKind = @"Kind";
-static NSString * const kSortByDuration = @"Duration";
-static NSString * const kSortByDate = @"Date Added";
-static NSString * const kSortBySize = @"Size";
+/* Sort orders, as the tags of the sort popup's items; View > Sort By
+ * uses the same numbers. */
+typedef NS_ENUM(NSInteger, VEBrowserSort)
+{
+  VEBrowserSortName = 0,
+  VEBrowserSortKind = 1,
+  VEBrowserSortDuration = 2,
+  VEBrowserSortDate = 3,
+  VEBrowserSortSize = 4
+};
 
 /* One grid cell; a plain struct-like helper so the drawing loop stays
  * readable without heavyweight per-clip GUI objects (SPEC 33). */
@@ -110,10 +115,17 @@ static NSString * const kSortBySize = @"Size";
 
   _sortButton = [[NSPopUpButton alloc]
     initWithFrame: NSMakeRect(0, 4, 110, 22) pullsDown: NO];
-  [_sortButton addItemsWithTitles: @[ kSortByName, kSortByKind,
-                                      kSortByDuration, kSortByDate,
-                                      kSortBySize ]];
-  [_sortButton selectItemWithTitle: kSortByName];
+  NSArray *sorts = @[ @[ _(@"Name"), @(VEBrowserSortName) ],
+                      @[ _(@"Kind"), @(VEBrowserSortKind) ],
+                      @[ _(@"Duration"), @(VEBrowserSortDuration) ],
+                      @[ _(@"Date Added"), @(VEBrowserSortDate) ],
+                      @[ _(@"Size"), @(VEBrowserSortSize) ] ];
+  for (NSArray *sort in sorts)
+    {
+      [_sortButton addItemWithTitle: sort[0]];
+      [[_sortButton lastItem] setTag: [sort[1] integerValue]];
+    }
+  [_sortButton selectItemWithTag: VEBrowserSortName];
   [_sortButton setFont: [NSFont systemFontOfSize: 10]];
   [_sortButton setTarget: self];
   [_sortButton setAction: @selector(filterChanged:)];
@@ -199,13 +211,9 @@ static NSString * const kSortBySize = @"Size";
 
 - (void)setSortByTag:(NSInteger)tag
 {
-  static NSArray *sortTitles = nil;
-  if (sortTitles == nil)
-    sortTitles = @[ kSortByName, kSortByKind, kSortByDuration,
-                    kSortByDate, kSortBySize ];
-  if (tag < 0 || tag >= (NSInteger)[sortTitles count])
+  if ([_sortButton indexOfItemWithTag: tag] < 0)
     return;
-  [_sortButton selectItemWithTitle: sortTitles[tag]];
+  [_sortButton selectItemWithTag: tag];
   [self reapplyFilterAndSort];
   [self resizeToContent];
   [self setNeedsDisplay: YES];
@@ -222,19 +230,24 @@ static NSString * const kSortBySize = @"Size";
         [filtered addObject: asset];
     }
 
-  NSString *mode = _sortButton.titleOfSelectedItem;
+  VEBrowserSort mode = (VEBrowserSort)[[_sortButton selectedItem] tag];
   NSArray *sorted =
     [filtered sortedArrayUsingComparator:^NSComparisonResult(
       VEMediaAsset *a, VEMediaAsset *b)
     {
-      if ([mode isEqualToString: kSortByKind])
-        return [@(a.mediaType) compare: @(b.mediaType)];
-      if ([mode isEqualToString: kSortByDuration])
-        return [@(a.durationSeconds) compare: @(b.durationSeconds)];
-      if ([mode isEqualToString: kSortByDate])
-        return [b.creationDate compare: a.creationDate];
-      if ([mode isEqualToString: kSortBySize])
-        return [@(b.fileSizeBytes) compare: @(a.fileSizeBytes)];
+      switch (mode)
+        {
+          case VEBrowserSortKind:
+            return [@(a.mediaType) compare: @(b.mediaType)];
+          case VEBrowserSortDuration:
+            return [@(a.durationSeconds) compare: @(b.durationSeconds)];
+          case VEBrowserSortDate:
+            return [b.creationDate compare: a.creationDate];
+          case VEBrowserSortSize:
+            return [@(b.fileSizeBytes) compare: @(a.fileSizeBytes)];
+          case VEBrowserSortName:
+            break;
+        }
       return [a.name compare: b.name
                       options: NSCaseInsensitiveSearch];
     }];

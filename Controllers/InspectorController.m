@@ -5,6 +5,7 @@
  */
 
 #import "InspectorController.h"
+#import "VELabelColors.h"
 #import "VETimecode.h"
 
 #import "VideoDocument.h"
@@ -685,39 +686,13 @@ static const CGFloat kGroupSpacing = 12.0;
 
   _colorLabelPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
                                              pullsDown: NO];
-  [_colorLabelPopup addItemsWithTitles: @[
-    @"None",
-    @"Red",
-    @"Orange",
-    @"Yellow",
-    @"Green",
-    @"Blue",
-    @"Purple",
-    @"Gray"
-  ]];
-  [_colorLabelPopup setTarget: self];
-  [_colorLabelPopup setAction: @selector(colorLabelChanged:)];
+  [VELabelColors addChoicesToMenu: [_colorLabelPopup menu]
+                            target: self
+                            action: @selector(colorLabelChanged:)];
   [_contentView addSubview: _colorLabelPopup];
-
-  NSString *currentHex = _currentClip.colorLabelHex;
-  if (currentHex == nil || [currentHex length] == 0)
-    [_colorLabelPopup selectItemWithTitle: @"None"];
-  else if ([currentHex.uppercaseString isEqualToString: @"FF0000"])
-    [_colorLabelPopup selectItemWithTitle: @"Red"];
-  else if ([currentHex.uppercaseString isEqualToString: @"FFA500"])
-    [_colorLabelPopup selectItemWithTitle: @"Orange"];
-  else if ([currentHex.uppercaseString isEqualToString: @"FFFF00"])
-    [_colorLabelPopup selectItemWithTitle: @"Yellow"];
-  else if ([currentHex.uppercaseString isEqualToString: @"00FF00"])
-    [_colorLabelPopup selectItemWithTitle: @"Green"];
-  else if ([currentHex.uppercaseString isEqualToString: @"0000FF"])
-    [_colorLabelPopup selectItemWithTitle: @"Blue"];
-  else if ([currentHex.uppercaseString isEqualToString: @"800080"])
-    [_colorLabelPopup selectItemWithTitle: @"Purple"];
-  else if ([currentHex.uppercaseString isEqualToString: @"808080"])
-    [_colorLabelPopup selectItemWithTitle: @"Gray"];
-  else
-    [_colorLabelPopup selectItemWithTitle: @"None"];
+  NSInteger labelIndex = [_colorLabelPopup indexOfItemWithRepresentedObject:
+    [_currentClip.colorLabelHex uppercaseString]];
+  [_colorLabelPopup selectItemAtIndex: MAX(labelIndex, 0)];
   [_colorLabelPopup release];
 
   /* Positioning section for overlay clips (SPEC 11) */
@@ -805,47 +780,25 @@ static const CGFloat kGroupSpacing = 12.0;
 
       NSPopUpButton *blendModePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
                                                                  pullsDown: NO];
-      [blendModePopup addItemsWithTitles: @[
-        @"Normal",
-        @"Multiply",
-        @"Screen",
-        @"Overlay",
-        @"Soft Light",
-        @"Hard Light",
-        @"Difference",
-        @"Exclusion"
-      ]];
+      NSArray *blendModes = @[
+        @[ _(@"Normal"), @(VEBlendModeNormal) ],
+        @[ _(@"Multiply"), @(VEBlendModeMultiply) ],
+        @[ _(@"Screen"), @(VEBlendModeScreen) ],
+        @[ _(@"Overlay"), @(VEBlendModeOverlay) ],
+        @[ _(@"Soft Light"), @(VEBlendModeSoftLight) ],
+        @[ _(@"Hard Light"), @(VEBlendModeHardLight) ],
+        @[ _(@"Difference"), @(VEBlendModeDifference) ],
+        @[ _(@"Exclusion"), @(VEBlendModeExclusion) ]
+      ];
+      for (NSArray *mode in blendModes)
+        {
+          [blendModePopup addItemWithTitle: mode[0]];
+          [[blendModePopup lastItem] setTag: [mode[1] integerValue]];
+        }
       [blendModePopup setTarget: self];
       [blendModePopup setAction: @selector(blendModeChanged:)];
       [_contentView addSubview: blendModePopup];
-
-      switch (_currentClip.blendMode)
-        {
-          case VEBlendModeMultiply:
-            [blendModePopup selectItemWithTitle: @"Multiply"];
-            break;
-          case VEBlendModeScreen:
-            [blendModePopup selectItemWithTitle: @"Screen"];
-            break;
-          case VEBlendModeOverlay:
-            [blendModePopup selectItemWithTitle: @"Overlay"];
-            break;
-          case VEBlendModeSoftLight:
-            [blendModePopup selectItemWithTitle: @"Soft Light"];
-            break;
-          case VEBlendModeHardLight:
-            [blendModePopup selectItemWithTitle: @"Hard Light"];
-            break;
-          case VEBlendModeDifference:
-            [blendModePopup selectItemWithTitle: @"Difference"];
-            break;
-          case VEBlendModeExclusion:
-            [blendModePopup selectItemWithTitle: @"Exclusion"];
-            break;
-          default:
-            [blendModePopup selectItemWithTitle: @"Normal"];
-            break;
-        }
+      [blendModePopup selectItemWithTag: _currentClip.blendMode];
       [blendModePopup release];
     }
 
@@ -1091,40 +1044,22 @@ static const CGFloat kGroupSpacing = 12.0;
       NSPopUpButton *motionPopup =
         [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
                                  pullsDown: NO];
-      [motionPopup addItemsWithTitles: @[
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone),
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn),
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut),
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft),
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight),
-        VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)
-      ]];
+      for (NSNumber *preset in @[ @(VEAutoMotionPresetNone),
+                                  @(VEAutoMotionPresetSlowZoomIn),
+                                  @(VEAutoMotionPresetSlowZoomOut),
+                                  @(VEAutoMotionPresetPanLeft),
+                                  @(VEAutoMotionPresetPanRight),
+                                  @(VEAutoMotionPresetPanAndZoom) ])
+        {
+          [motionPopup addItemWithTitle:
+            VEAutoMotionPresetGetTitle([preset integerValue])];
+          [[motionPopup lastItem] setTag: [preset integerValue]];
+        }
       [motionPopup setTarget: self];
       [motionPopup setAction: @selector(autoMotionChanged:)];
       [_contentView addSubview: motionPopup];
+      [motionPopup selectItemWithTag: _currentClip.autoMotionPreset];
       [motionPopup release];
-
-      switch (_currentClip.autoMotionPreset)
-        {
-          case VEAutoMotionPresetSlowZoomIn:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)];
-            break;
-          case VEAutoMotionPresetSlowZoomOut:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)];
-            break;
-          case VEAutoMotionPresetPanLeft:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)];
-            break;
-          case VEAutoMotionPresetPanRight:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)];
-            break;
-          case VEAutoMotionPresetPanAndZoom:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)];
-            break;
-          default:
-            [motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone)];
-            break;
-        }
     }
 
   [_contentView setNeedsDisplay: YES];
@@ -1538,8 +1473,9 @@ static const NSInteger kParametersPerEffect = 100;
       [[popup lastItem] setRepresentedObject: tid];
     }
   if (transition != nil)
-    [popup selectItemWithTitle:
-      [VETransitionModel displayNameForTransitionID: transition.transitionID]];
+    [popup selectItemAtIndex:
+      MAX([popup indexOfItemWithRepresentedObject: transition.transitionID],
+          0)];
   [popup setTarget: self];
   [popup setAction: @selector(transitionChanged:)];
   [_contentView addSubview: popup];
@@ -1629,22 +1565,11 @@ static const NSInteger kParametersPerEffect = 100;
 {
   if (_currentClip == nil)
     return;
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-  VEAutoMotionPreset preset = VEAutoMotionPresetNone;
-
-  if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)])
-    preset = VEAutoMotionPresetSlowZoomIn;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)])
-    preset = VEAutoMotionPresetSlowZoomOut;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)])
-    preset = VEAutoMotionPresetPanLeft;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)])
-    preset = VEAutoMotionPresetPanRight;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)])
-    preset = VEAutoMotionPresetPanAndZoom;
-
-  _currentClip.autoMotionPreset = preset;
+  VEAutoMotionPreset preset = (VEAutoMotionPreset)[[sender selectedItem] tag];
+  [self applyClipChangeNamed: _(@"Motion")
+                    mutation: ^(VEClip *clip) {
+                      clip.autoMotionPreset = preset;
+                    }];
   [(VEMLTEngine *)_document.engine
       updateAutoMotionPreset: preset onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
@@ -1659,30 +1584,10 @@ static const NSInteger kParametersPerEffect = 100;
   double reduction = [_duckingAmountSlider doubleValue];
   double transitionDuration = [_duckingTransitionSlider doubleValue];
 
-  if (sender == _duckingCheckbox && !enabled)
-    {
-      if (_currentClip.duckingEffect != nil)
-        _currentClip.duckingEffect.enabled = NO;
-    }
-  else if (sender == _duckingCheckbox && enabled)
-    {
-      if (_currentClip.duckingEffect == nil)
-        _currentClip.duckingEffect = [VEDuckingEffect duckingEffect];
-      _currentClip.duckingEffect.enabled = YES;
-      _currentClip.duckingEffect.reduction = reduction;
-      _currentClip.duckingEffect.transitionDuration = transitionDuration;
-    }
-  else if (sender == _duckingAmountSlider || sender == _duckingTransitionSlider)
-    {
-      if (_currentClip.duckingEffect == nil)
-        {
-          _currentClip.duckingEffect = [VEDuckingEffect duckingEffect];
-          _currentClip.duckingEffect.enabled = YES;
-        }
-      _currentClip.duckingEffect.reduction = reduction;
-      _currentClip.duckingEffect.transitionDuration = transitionDuration;
-      enabled = YES;
-    }
+  /* Moving a slider means the user wants ducking; the command makes the
+   * change, so undo finds the clip as it was. */
+  if (sender != _duckingCheckbox)
+    enabled = YES;
 
   double dbReduction = 20.0 * log10(MAX(0.001, 1.0 - reduction));
   [_duckingAmountField setStringValue: [NSString stringWithFormat: @"%.1f dB", dbReduction]];
@@ -1739,26 +1644,7 @@ static const NSInteger kParametersPerEffect = 100;
   if (_currentClip == nil)
     return;
 
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-  NSString *hex = nil;
-
-  if ([title isEqualToString: @"Red"])
-    hex = @"FF0000";
-  else if ([title isEqualToString: @"Orange"])
-    hex = @"FFA500";
-  else if ([title isEqualToString: @"Yellow"])
-    hex = @"FFFF00";
-  else if ([title isEqualToString: @"Green"])
-    hex = @"00FF00";
-  else if ([title isEqualToString: @"Blue"])
-    hex = @"0000FF";
-  else if ([title isEqualToString: @"Purple"])
-    hex = @"800080";
-  else if ([title isEqualToString: @"Gray"])
-    hex = @"808080";
-  else
-    hex = nil;
+  NSString *hex = [[sender selectedItem] representedObject];
 
   [self applyClipChangeNamed: @"Label Color"
                     mutation: ^(VEClip *clip) {
@@ -1791,24 +1677,7 @@ static const NSInteger kParametersPerEffect = 100;
   if (_currentClip == nil)
     return;
 
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-  VEBlendMode blendMode = VEBlendModeNormal;
-
-  if ([title isEqualToString: @"Multiply"])
-    blendMode = VEBlendModeMultiply;
-  else if ([title isEqualToString: @"Screen"])
-    blendMode = VEBlendModeScreen;
-  else if ([title isEqualToString: @"Overlay"])
-    blendMode = VEBlendModeOverlay;
-  else if ([title isEqualToString: @"Soft Light"])
-    blendMode = VEBlendModeSoftLight;
-  else if ([title isEqualToString: @"Hard Light"])
-    blendMode = VEBlendModeHardLight;
-  else if ([title isEqualToString: @"Difference"])
-    blendMode = VEBlendModeDifference;
-  else if ([title isEqualToString: @"Exclusion"])
-    blendMode = VEBlendModeExclusion;
+  VEBlendMode blendMode = (VEBlendMode)[[sender selectedItem] tag];
 
   [self applyClipChangeNamed: @"Blend Mode"
                     mutation: ^(VEClip *clip) {
