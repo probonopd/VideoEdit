@@ -41,6 +41,7 @@ static NSString * const kFormatMKVI = @"mkv";
 @property (nonatomic, retain) NSTextField *elapsedField;
 @property (nonatomic, retain) NSTextField *etaField;
 @property (nonatomic, retain) NSTextField *progressLabel;
+@property (nonatomic, retain) NSTextField *destinationLabel;
 @property (nonatomic, retain) NSButton *cancelButton;
 @property (nonatomic, retain) NSButton *revealButton;
 @property (nonatomic, retain) VEExportTask *exportTask;
@@ -103,6 +104,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_elapsedField release];
   [_etaField release];
   [_progressLabel release];
+  [_destinationLabel release];
   [_cancelButton release];
   [_revealButton release];
   [_exportTask release];
@@ -151,6 +153,8 @@ static NSString * const kFormatMKVI = @"mkv";
   [_elapsedField setStringValue: @"Elapsed: 00:00"];
   [_etaField setStringValue: @"ETA: --:--"];
   [_progressLabel setStringValue: @"Exporting..."];
+  [_destinationLabel setStringValue: _outputURL != nil
+    ? [_outputURL path] : @""];
   [_cancelButton setTitle: @"Cancel"];
   [_revealButton setEnabled: NO];
 
@@ -804,6 +808,13 @@ static NSString * const kFormatMKVI = @"mkv";
   _progressLabel = [[VEDialogLayout valueLabelWithString: @"Exporting..."
                                                    width: innerWidth] retain];
   [layout addCaption: _progressLabel];
+
+  /* Where the film is being written, so a long export can be left alone
+   * and still be found afterwards (SPEC 29). */
+  _destinationLabel = [[VEDialogLayout valueLabelWithString: @""
+                                                      width: innerWidth] retain];
+  [_destinationLabel setFont: [NSFont systemFontOfSize: 10]];
+  [layout addCaption: _destinationLabel];
 
   _progressBar = [[VEDialogLayout progressBarWithWidth: innerWidth] retain];
   [_progressBar setMinValue: 0.0];
