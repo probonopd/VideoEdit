@@ -104,7 +104,7 @@ static const double kDefaultDuration = 2.0;
   [_endField setTarget: self];
   [_endField setAction: @selector(timesEdited:)];
   [layout addRowWithLabel: _(@"From:") controls: @[ _startField,
-    [VEDialogLayout labelWithString: @"to"], _endField ]];
+    [VEDialogLayout labelWithString: _(@"to")], _endField ]];
 
   _textField = [VEDialogLayout textFieldWithWidth: innerWidth - 70];
   [_textField setTarget: self];

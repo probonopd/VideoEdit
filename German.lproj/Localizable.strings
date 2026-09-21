@@ -568,6 +568,7 @@
 "right" = "Rechts";
 "softness" = "Weichheit";
 "stops" = "Blenden";
+"to" = "bis";
 "top" = "Oben";
 "width" = "Breite";
 "zip command failed." = "Der Befehl zip ist fehlgeschlagen.";
