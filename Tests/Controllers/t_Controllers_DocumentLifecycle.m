@@ -139,6 +139,38 @@ int main(void)
          [[clashes componentsJoinedByString: @", "] UTF8String]);
   }
 
+  /* A menu item whose action nothing in the application implements is
+   * grey forever, whatever the user selects. */
+  {
+    NSMutableArray *queue =
+      [NSMutableArray arrayWithArray: [[NSApp mainMenu] itemArray]];
+    NSMutableArray *dead = [NSMutableArray array];
+    NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+    while ([queue count] > 0)
+      {
+        NSMenuItem *item = (NSMenuItem *)[queue objectAtIndex: 0];
+        [queue removeObjectAtIndex: 0];
+        if ([item submenu] != nil)
+          {
+            [queue addObjectsFromArray: [[item submenu] itemArray]];
+            continue;
+          }
+        SEL action = [item action];
+        if (action == NULL)
+          continue;
+        if (![delegate respondsToSelector: action]
+            && ![NSApp respondsToSelector: action]
+            && ![dc respondsToSelector: action]
+            && ![MainWindowController instancesRespondToSelector: action]
+            && ![VideoDocument instancesRespondToSelector: action]
+            && ![NSWindow instancesRespondToSelector: action])
+          [dead addObject: [item title]];
+      }
+    PASS([dead count] == 0,
+         "every menu item has an action the application answers (%s)",
+         [[dead componentsJoinedByString: @", "] UTF8String]);
+  }
+
   /* Menu items whose action nothing implements stay grey forever. */
   PASS([delegate respondsToSelector: @selector(toggleFullScreen:)],
        "View > Enter Full Screen has an action that exists");
