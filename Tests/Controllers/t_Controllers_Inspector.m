@@ -15,6 +15,8 @@
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEClip.h"
+#import "VEEffect.h"
+#import "VEEffectCatalog.h"
 #import "VETrack.h"
 #import "VEKeyframes.h"
 #import "VECommandStack.h"
@@ -87,6 +89,47 @@ int main(void)
        "the slider turns the clip");
   [document.commandStack undo];
   PASS(overlay.rotationKeyframes.isEmpty, "and turning can be undone");
+
+  /* --- effects with several numbers have a slider for each --- */
+  {
+    VEEffect *grade = [VEEffectCatalog freshEffectWithID: @"grade"];
+    [clip.effects addObject: grade];
+    NSUInteger gradeIndex = [clip.effects count] - 1;
+    [inspector showForClip: clip];
+
+    NSSlider *gainBlue = [inspector sliderForEffectAtIndex: gradeIndex
+                                            parameterNamed: @"gain-b"];
+    NSSlider *liftRed = [inspector sliderForEffectAtIndex: gradeIndex
+                                           parameterNamed: @"lift-r"];
+    PASS(gainBlue != nil && liftRed != nil && gainBlue != liftRed,
+         "every number of an effect has a slider of its own");
+    PASS([gainBlue maxValue] == 3.0,
+         "which goes as far as the number may (%g)", [gainBlue maxValue]);
+
+    [gainBlue setDoubleValue: 2.5];
+    [inspector effectSliderChanged: gainBlue];
+    VEEffect *edited = clip.effects[gradeIndex];
+    PASS([edited valueForParameterNamed: @"gain-b"] == 2.5,
+         "moving one changes that number (%g)",
+         [edited valueForParameterNamed: @"gain-b"]);
+    PASS([edited valueForParameterNamed: @"lift-r"] == 0.0,
+         "and no other (%g)", [edited valueForParameterNamed: @"lift-r"]);
+    [document.commandStack undo];
+    [clip.effects removeObjectAtIndex: gradeIndex];
+
+    /* A lookup table works from a file the user picks. */
+    VEEffect *lut = [VEEffectCatalog freshEffectWithID: @"lut"];
+    [clip.effects addObject: lut];
+    NSUInteger lutIndex = [clip.effects count] - 1;
+    [inspector showForClip: clip];
+    [inspector setFile: @"/tmp/look.cube" forEffectAtIndex: lutIndex];
+    PASS_EQUAL(clip.effects[lutIndex].filePath, @"/tmp/look.cube",
+               "a lookup table is given its file");
+    [document.commandStack undo];
+    PASS([clip.effects[lutIndex].filePath length] == 0,
+         "and choosing it can be undone");
+    [clip.effects removeObjectAtIndex: lutIndex];
+  }
 
   /* --- speed presets and reverse playback --- */
   [inspector showForClip: clip];

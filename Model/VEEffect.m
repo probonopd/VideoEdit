@@ -12,6 +12,7 @@
 {
   [_effectID release];
   [_params release];
+  [_filePath release];
   [super dealloc];
 }
 
@@ -34,6 +35,9 @@
       NSDictionary *p = dict[@"params"];
       if (eid != nil)
         e.effectID = eid;
+      NSString *file = dict[@"file"];
+      if ([file isKindOfClass: [NSString class]])
+        e.filePath = file;
       /* rebuild with string keys so a plist round trip cannot smuggle in
        * non-string keys */
       NSMutableDictionary *clean = [NSMutableDictionary dictionary];
@@ -73,6 +77,9 @@
 
 - (NSDictionary *)serializedRepresentation
 {
+  if ([_filePath length] > 0)
+    return @{ @"effect-id": _effectID, @"params": _params,
+              @"file": _filePath };
   return @{ @"effect-id": _effectID, @"params": _params };
 }
 
@@ -81,6 +88,7 @@
   VEEffect *copy = [[VEEffect allocWithZone: zone] init];
   copy->_effectID = [_effectID copy];
   copy->_params = [_params copy];
+  copy->_filePath = [_filePath copy];
   return copy;
 }
 

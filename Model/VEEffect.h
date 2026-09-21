@@ -15,6 +15,10 @@
 @property (nonatomic, copy) NSString *effectID;
 @property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *params;
 
+/* Some effects work from a file rather than from numbers - a lookup
+ * table, for instance. Empty for all the others. */
+@property (nonatomic, copy) NSString *filePath;
+
 + (instancetype)effectWithID:(NSString *)effectID
                       params:(NSDictionary<NSString *, NSNumber *> *)params;
 + (instancetype)effectWithSerializedRepresentation:(NSDictionary *)dict;

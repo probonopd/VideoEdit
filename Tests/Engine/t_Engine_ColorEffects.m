@@ -22,6 +22,7 @@
 #import "../../Model/VEProjectSettings.h"
 #import "../../Model/VEMediaAsset.h"
 #import "../../Model/VETimeline.h"
+#import "../../Model/VETrack.h"
 #import "VETestFixtures.h"
 
 /* A two second red clip, with one effect on it when an ID is given. */
@@ -147,6 +148,39 @@ int main(void)
     PASS(darkRed < plainRed - 0.1,
          "and pulling the red gain down takes red out (%.3f to %.3f)",
          plainRed, darkRed);
+  }
+
+  /* A lookup table is a file of its own: what it says is what the
+   * picture becomes. This one swaps red for blue. */
+  {
+    NSString *cube = [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-lut-%d.cube", (int)getpid()]];
+    NSMutableString *text = [NSMutableString string];
+    [text appendString: @"TITLE \"swap red and blue\"\nLUT_3D_SIZE 2\n"];
+    for (int b = 0; b < 2; b++)
+      for (int g = 0; g < 2; g++)
+        for (int r = 0; r < 2; r++)
+          [text appendFormat: @"%d %d %d\n", b, g, r];
+    [text writeToFile: cube atomically: YES
+             encoding: NSUTF8StringEncoding error: NULL];
+
+    VEProject *project = redProject(nil, nil, 0.0);
+    VEClip *clip = [project.timeline.mainTrack.clips firstObject];
+    VEEffect *lut = [VEEffectCatalog freshEffectWithID: @"lut"];
+    lut.filePath = cube;
+    [clip.effects addObject: lut];
+
+    NSImage *swapped = renderWith(project);
+    PASS(swapped != nil, "a clip with a lookup table renders");
+    double swappedRed = 0.0, swappedBlue = 0.0;
+    double plainRed = 0.0, plainBlue = 0.0;
+    meanColor(plain, &plainRed, &plainBlue);
+    meanColor(swapped, &swappedRed, &swappedBlue);
+    PASS(swappedBlue > plainBlue + 0.2 && swappedRed < plainRed - 0.2,
+         "and the table decides its colours (red %.2f to %.2f, "
+         "blue %.2f to %.2f)", plainRed, swappedRed, plainBlue, swappedBlue);
+
+    [[NSFileManager defaultManager] removeItemAtPath: cube error: NULL];
   }
 
   VETestCleanupFixtures();

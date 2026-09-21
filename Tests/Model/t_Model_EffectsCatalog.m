@@ -192,6 +192,21 @@ int main(void)
          "Looks category has at least 6 presets");
   }
 
+  /* --- a lookup table works from a file, not from numbers --- */
+  {
+    VEEffectDefinition *lut = [VEEffectCatalog definitionForEffectID: @"lut"];
+    PASS(lut != nil && lut.needsFile, "a lookup table works from a file");
+    PASS(![[VEEffectCatalog definitionForEffectID: @"brightness"] needsFile],
+         "and the other effects do not");
+    VEEffect *e = [VEEffectCatalog freshEffectWithID: @"lut"];
+    e.filePath = @"/looks/film.cube";
+    VEEffect *back = [VEEffect effectWithSerializedRepresentation:
+                        [e serializedRepresentation]];
+    PASS_EQUAL(back.filePath, @"/looks/film.cube",
+               "its file survives saving the project");
+    [back release];
+  }
+
   [arp release];
   return 0;
 }

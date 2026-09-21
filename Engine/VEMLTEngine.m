@@ -955,6 +955,34 @@ static double VEClamp(double v, double lo, double hi)
         [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
       paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
     }
+  else if ([eid isEqualToString: @"lut"])
+    {
+      /* A lookup table is a file, and without one there is nothing to
+       * apply; the clip is left as it is rather than guessed at. */
+      if ([effect.filePath length] == 0)
+        {
+          NSLog(@"[VEMediaEngine] WARNING: a lookup table effect without "
+                @"a file is skipped");
+          return;
+        }
+      filter = mlt_factory_filter(_profile, "avfilter.lut3d", NULL);
+      if (filter)
+        {
+          mlt_properties_set(mlt_filter_properties(filter), "av.file",
+                             [effect.filePath UTF8String]);
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
   else if ([eid isEqualToString: @"grade"])
     {
       filter = mlt_factory_filter(_profile, "lift_gamma_gain", NULL);

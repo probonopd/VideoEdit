@@ -40,6 +40,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 @property (nonatomic, readonly) VEEffectCategory category;
 @property (nonatomic, readonly, copy) NSArray<VEEffectParameterSpec *> *parameters;
 
+/* YES when the effect works from a file the user picks (a lookup table),
+ * so the inspector offers a file rather than only sliders. */
+@property (nonatomic, readonly) BOOL needsFile;
+
 - (VEEffectParameterSpec *)parameterNamed:(NSString *)name;
 
 @end

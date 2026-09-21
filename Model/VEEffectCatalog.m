@@ -52,9 +52,11 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
 @implementation VEEffectDefinition
 {
   NSDictionary<NSString *, VEEffectParameterSpec *> *_byName;
+  BOOL _needsFile;
 }
 
 @synthesize effectID = _effectID;
+@synthesize needsFile = _needsFile;
 @synthesize label = _label;
 @synthesize category = _category;
 @synthesize parameters = _parameters;
@@ -75,6 +77,8 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
       for (VEEffectParameterSpec *p in params)
         byName[p.name] = p;
       _byName = [byName retain];
+      /* Only the lookup table works from a file so far. */
+      _needsFile = [effectID isEqualToString: @"lut"];
     }
   return self;
 }
@@ -202,6 +206,10 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
                                          label: @"Saturation"
                                        category: VEEffectCategoryColor
                                     parameters: @[ sLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"lut"
+                                         label: @"Lookup Table"
+                                       category: VEEffectCategoryLook
+                                    parameters: @[]],
         [[VEEffectDefinition alloc] initWithID: @"grade"
                                          label: @"Color Grade"
                                        category: VEEffectCategoryColor

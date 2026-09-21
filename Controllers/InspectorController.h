@@ -131,6 +131,11 @@
 - (void)sliderChanged:(id)sender;
 - (void)proxyModeChanged:(id)sender;
 - (void)startFieldChanged:(id)sender;
+- (void)effectSliderChanged:(id)sender;
+/* The slider that moves one number of one of the clip's effects. */
+- (NSSlider *)sliderForEffectAtIndex:(NSUInteger)effectIndex
+                      parameterNamed:(NSString *)name;
+- (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index;
 - (void)durationFieldChanged:(id)sender;
 - (void)speedPresetChanged:(id)sender;
 - (void)reverseChanged:(id)sender;

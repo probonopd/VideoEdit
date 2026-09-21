@@ -883,27 +883,40 @@ static const CGFloat kGroupSpacing = 12.0;
               [_contentView addSubview: efLabel];
               [efLabel release];
 
-              NSArray *paramNames = nil;
               VEEffectDefinition *def = [VEEffectCatalog definitionForEffectID: effect.effectID];
-              if (def != nil)
-                {
-                  NSMutableArray *names = [NSMutableArray array];
-                  for (VEEffectParameterSpec *spec in def.parameters)
-                    [names addObject: spec.name];
-                  paramNames = names;
-                }
-              for (NSString *pname in paramNames)
+              NSUInteger parameterIndex = 0;
+              for (VEEffectParameterSpec *spec in def.parameters)
                 {
                   y -= kRowHeight + 4;
-                  double val = [effect valueForParameterNamed: pname];
+                  [self addRowLabel: spec.name atY: y];
                   NSSlider *sl = [self makeSliderAtY: y getter: NULL setter: NULL];
-                  sl.tag = i;
+                  sl.tag = [self tagForEffectAtIndex: i
+                                      parameterIndex: parameterIndex];
                   [sl setTarget: self];
                   [sl setAction: @selector(effectSliderChanged:)];
-                  sl.minValue = 0.0;
-                  sl.maxValue = 2.0;
-                  [sl setDoubleValue: val];
+                  sl.minValue = spec.minimumValue;
+                  sl.maxValue = spec.maximumValue;
+                  [sl setDoubleValue: [effect valueForParameterNamed: spec.name]];
                   [_contentView addSubview: sl];
+                  parameterIndex++;
+                }
+              if (def.needsFile)
+                {
+                  y -= kRowHeight + 4;
+                  NSButton *choose = [[NSButton alloc] initWithFrame:
+                    NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin,
+                               kRowHeight)];
+                  NSString *file = [effect.filePath lastPathComponent];
+                  [choose setTitle: [file length] > 0
+                    ? [NSString stringWithFormat: @"File: %@", file]
+                    : @"Choose File..."];
+                  [choose setButtonType: NSMomentaryPushButton];
+                  [choose setFont: [NSFont systemFontOfSize: 11]];
+                  [choose setTag: i];
+                  [choose setTarget: self];
+                  [choose setAction: @selector(chooseEffectFile:)];
+                  [_contentView addSubview: choose];
+                  [choose release];
                 }
             }
         }
@@ -1361,28 +1374,92 @@ static const CGFloat kGroupSpacing = 12.0;
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 
+/* A slider has to say both which effect it belongs to and which of its
+ * numbers it moves; one tag carries both, and no effect has anywhere
+ * near this many numbers. */
+static const NSInteger kParametersPerEffect = 100;
+
+- (NSInteger)tagForEffectAtIndex:(NSUInteger)effectIndex
+                  parameterIndex:(NSUInteger)parameterIndex
+{
+  return (NSInteger) (effectIndex * kParametersPerEffect + parameterIndex);
+}
+
+- (NSSlider *)sliderForEffectAtIndex:(NSUInteger)effectIndex
+                      parameterNamed:(NSString *)name
+{
+  if (effectIndex >= [_currentClip.effects count])
+    return nil;
+  VEEffect *effect = _currentClip.effects[effectIndex];
+  VEEffectDefinition *def =
+    [VEEffectCatalog definitionForEffectID: effect.effectID];
+  NSUInteger parameterIndex = 0;
+  for (VEEffectParameterSpec *spec in def.parameters)
+    {
+      if ([spec.name isEqualToString: name])
+        break;
+      parameterIndex++;
+    }
+  if (parameterIndex >= [def.parameters count])
+    return nil;
+
+  NSInteger tag = [self tagForEffectAtIndex: effectIndex
+                             parameterIndex: parameterIndex];
+  for (NSView *view in [_contentView subviews])
+    if ([view isKindOfClass: [NSSlider class]]
+        && [(NSSlider *) view action] == @selector(effectSliderChanged:)
+        && [view tag] == tag)
+      return (NSSlider *) view;
+  return nil;
+}
+
+/* The file an effect works from, such as a lookup table, picked by the
+ * user and put in through the command stack. */
+- (void)chooseEffectFile:(id)sender
+{
+  NSUInteger index = (NSUInteger) [sender tag];
+  if (_currentClip == nil || index >= [_currentClip.effects count])
+    return;
+
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle: @"Choose Lookup Table"];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: NO];
+  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  if ([panel runModal] != NSOKButton || [panel URL] == nil)
+    return;
+
+  [self setFile: [[panel URL] path] forEffectAtIndex: index];
+}
+
+- (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index
+{
+  NSString *chosen = [[path copy] autorelease];
+  [self applyClipChangeNamed: @"Lookup Table"
+                    mutation: ^(VEClip *clip) {
+                      if (index < [clip.effects count])
+                        clip.effects[index].filePath = chosen;
+                    }];
+  /* The filter is built from the file, so the graph is rebuilt. */
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
 - (void)effectSliderChanged:(id)sender
 {
   if (_currentClip == nil || ![sender isKindOfClass: [NSSlider class]])
     return;
   NSSlider *sl = (NSSlider *) sender;
-  NSUInteger idx = (NSUInteger) sl.tag;
+  NSUInteger idx = (NSUInteger) sl.tag / kParametersPerEffect;
+  NSUInteger parameterIndex = (NSUInteger) sl.tag % kParametersPerEffect;
   if (idx >= [_currentClip.effects count])
     return;
 
   VEEffect *effect = _currentClip.effects[idx];
-  NSArray *paramNames = nil;
   VEEffectDefinition *def = [VEEffectCatalog definitionForEffectID: effect.effectID];
-  if (def != nil)
+  if (parameterIndex < [def.parameters count])
     {
-      NSMutableArray *names = [NSMutableArray array];
-      for (VEEffectParameterSpec *spec in def.parameters)
-        [names addObject: spec.name];
-      paramNames = names;
-    }
-  if (paramNames != nil && sl.tag < (NSInteger)[paramNames count])
-    {
-      NSString *pname = paramNames[sl.tag];
+      NSString *pname = def.parameters[parameterIndex].name;
       VECommandStack *stack = _document.commandStack;
       VESetEffectParameterCommand *cmd =
         [[VESetEffectParameterCommand alloc] initWithTimeline: _document.project.timeline
