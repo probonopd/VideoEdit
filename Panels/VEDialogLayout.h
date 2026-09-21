@@ -25,7 +25,13 @@
   CGFloat _minimumHeight;
   BOOL _hasRows;
   BOOL _lastRowWasToggle;
+  BOOL _labelsFillBackground;
 }
+
+/* YES (the default): row labels paint the window colour behind their text,
+ * see +newLabelWithString:. Turn it off for a view whose background is not
+ * the window colour, such as a tab view's pane. */
+@property (nonatomic, assign) BOOL labelsFillBackground;
 
 /* Side-by-side content (e.g. a preview next to the form) that the window
  * must also fit. */

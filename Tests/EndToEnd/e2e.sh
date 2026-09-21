@@ -110,13 +110,17 @@ pass "playing left $((CACHES_AFTER - CACHES_BEFORE)) image cache windows"
 drive menu_invoke 1 10 >/dev/null
 drive wait_until --class NSButton --text Export --window "Export Movie" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
-OUT="$WORK/export.mp4"
+# The output path is filled in already: the project's name in the test
+# user's Movies folder, which is created on export if it is missing.
 FIELD=$(drive get_full_tree | awk -F'\t' \
   '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Output Path:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
-drive click "$FIELD" >/dev/null
-drive type "$FIELD" "$OUT" >/dev/null
-[ "$(drive get "$FIELD")" = "$OUT" ] || fail "output path not typed"
+OUT=$(drive get "$FIELD")
+case "$OUT" in
+  /*/Untitled-1.mp4) OUTPUT_FILE=$OUT ;;
+  *) fail "the output path is not filled in with the project name ($OUT)" ;;
+esac
+pass "the output path is filled in: $OUT"
 drive click "$(widget_id NSButton Export "Export Movie")" >/dev/null
 drive wait_until --text "Export Complete!" --timeout 120 >/dev/null ||
   fail "export did not complete"

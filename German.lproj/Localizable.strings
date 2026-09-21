@@ -66,6 +66,7 @@
 "Cache" = "Zwischenspeicher";
 "Camera (%@)" = "Kamera (%@)";
 "Cancel" = "Abbrechen";
+"Cannot Create Folder" = "Ordner kann nicht angelegt werden";
 "Center" = "Mitte";
 "Centered Title" = "Zentrierter Titel";
 "Choose File..." = "Datei wählen …";

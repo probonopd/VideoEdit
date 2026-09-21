@@ -826,6 +826,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   ExportPanel *panel = [ExportPanel sharedPanel];
   panel.project = _veDocument.project;
   panel.engine = (id<VEMediaEngine>)_veDocument.engine;
+  panel.suggestedName = [[_veDocument displayName] stringByDeletingPathExtension];
   [panel showExportPanel];
 }
 

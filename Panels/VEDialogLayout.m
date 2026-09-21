@@ -22,6 +22,7 @@ static BOOL VEIsPlainLabel(NSView *view)
 @implementation VEDialogLayout
 
 @synthesize minimumHeight = _minimumHeight;
+@synthesize labelsFillBackground = _labelsFillBackground;
 
 #pragma mark - Control Factories
 
@@ -220,6 +221,7 @@ static BOOL VEIsPlainLabel(NSView *view)
       _placedViews = [NSMutableArray new];
       _left = left;
       _labelWidth = labelWidth;
+      _labelsFillBackground = YES;
     }
   return self;
 }
@@ -264,6 +266,8 @@ static BOOL VEIsPlainLabel(NSView *view)
   if (label != nil)
     {
       labelView = [VEDialogLayout labelWithString: label];
+      if (!_labelsFillBackground)
+        [labelView setDrawsBackground: NO];
       rowHeight = NSHeight([labelView frame]);
     }
   for (NSView *control in controls)

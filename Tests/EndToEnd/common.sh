@@ -57,6 +57,8 @@ cleanup() {
   set +e
   [ -n "$APP_PID" ] && sudo -u "$U" kill -9 "$APP_PID" 2>/dev/null
   [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
+  # A test that makes a file outside $WORK names it here.
+  [ -n "${OUTPUT_FILE:-}" ] && sudo -u "$U" rm -f "$OUTPUT_FILE"
   sudo -u "$U" rm -rf "$WORK"
 }
 trap cleanup EXIT INT TERM

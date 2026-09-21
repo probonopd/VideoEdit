@@ -4,6 +4,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_PlayButton t_Controllers_TransportLayout t_Controllers_Mixer \
+	t_Controllers_ExportPanel \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
@@ -22,6 +23,7 @@ t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
 t_Controllers_TransportLayout_OBJC_FILES = t_Controllers_TransportLayout.m
 t_Controllers_Mixer_OBJC_FILES = t_Controllers_Mixer.m
+t_Controllers_ExportPanel_OBJC_FILES = t_Controllers_ExportPanel.m
 t_Controllers_DocumentWindow_OBJC_FILES = t_Controllers_DocumentWindow.m
 t_Controllers_Inspector_OBJC_FILES = t_Controllers_Inspector.m
 t_Controllers_ProjectDocumentType_OBJC_FILES = \

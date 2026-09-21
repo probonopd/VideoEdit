@@ -88,6 +88,7 @@ static NSString * const kFormatMKVI = @"mkv";
 
 - (void)dealloc
 {
+  [_suggestedName release];
   [_exportWindow release];
   [_progressWindow release];
   [_presetPopup release];
@@ -131,10 +132,52 @@ static NSString * const kFormatMKVI = @"mkv";
 
 #pragma mark - Public API
 
+/* The container format chosen in the popup, which is also the file
+ * extension. */
+- (NSString *)selectedFormat
+{
+  switch ([_formatPopup indexOfSelectedItem])
+    {
+      case 1: return kFormatWebM;
+      case 2: return kFormatMOV;
+      case 3: return kFormatMKVI;
+      default: return kFormatMP4;
+    }
+}
+
+/* A path the user chose keeps its folder and name; only an extension
+ * that names one of the formats is replaced. */
+- (void)formatChanged:(id)sender
+{
+  (void)sender;
+  NSString *path = [_outputPathField stringValue];
+  NSArray *formats = @[ kFormatMP4, kFormatWebM, kFormatMOV, kFormatMKVI ];
+  if ([path length] == 0
+      || ![formats containsObject: [[path pathExtension] lowercaseString]])
+    return;
+  [_outputPathField setStringValue:
+    [[path stringByDeletingPathExtension]
+      stringByAppendingPathExtension: [self selectedFormat]]];
+}
+
 - (void)showExportPanel
 {
   if (_exportWindow == nil)
     [self buildExportWindow];
+
+  /* Every export used to start with Browse...: an empty field is filled
+   * with the project's name in the Movies folder. */
+  if ([[_outputPathField stringValue] length] == 0 && [_suggestedName length] > 0)
+    {
+      NSArray *movies = NSSearchPathForDirectoriesInDomains(
+        NSMoviesDirectory, NSUserDomainMask, YES);
+      if ([movies count] == 0)
+        [NSException raise: NSInternalInconsistencyException
+                    format: @"There is no Movies folder to export to"];
+      [_outputPathField setStringValue:
+        [[[movies firstObject] stringByAppendingPathComponent: _suggestedName]
+          stringByAppendingPathExtension: [self selectedFormat]]];
+    }
 
   [_exportWindow center];
   [_exportWindow makeKeyAndOrderFront: nil];
@@ -244,8 +287,13 @@ static NSString * const kFormatMKVI = @"mkv";
   NSSavePanel *panel = [NSSavePanel savePanel];
   [panel setTitle: _(@"Export")];
   [panel setPrompt: _(@"Export")];
-  [panel setNameFieldStringValue: @"export.mp4"];
-  [panel setAllowedFileTypes: @[@"mp4", @"mov", @"avi", @"mkv"]];
+  NSString *current = [_outputPathField stringValue];
+  if ([current length] > 0)
+    {
+      [panel setDirectory: [current stringByDeletingLastPathComponent]];
+      [panel setNameFieldStringValue: [current lastPathComponent]];
+    }
+  [panel setAllowedFileTypes: @[ kFormatMP4, kFormatWebM, kFormatMOV, kFormatMKVI ]];
 
   NSInteger result = [panel runModal];
   if (result == NSOKButton)
@@ -270,6 +318,25 @@ static NSString * const kFormatMKVI = @"mkv";
       return;
     }
 
+  /* The suggested path lies in the Movies folder, which a fresh account
+   * does not have yet; the encoder would fail on the missing folder. */
+  NSError *folderError = nil;
+  if (![[NSFileManager defaultManager]
+         createDirectoryAtPath: [path stringByDeletingLastPathComponent]
+   withIntermediateDirectories: YES
+                    attributes: nil
+                         error: &folderError])
+    {
+      NSAlert *alert = [NSAlert alertWithMessageText: _(@"Cannot Create Folder")
+                                       defaultButton: @"OK"
+                                     alternateButton: nil
+                                         otherButton: nil
+                           informativeTextWithFormat: @"%@",
+                             [folderError localizedDescription]];
+      [alert beginSheetModalForWindow: _exportWindow completionHandler: nil];
+      return;
+    }
+
   self.outputURL = [NSURL fileURLWithPath: path];
 
   NSInteger width = [_widthField.stringValue integerValue];
@@ -286,15 +353,7 @@ static NSString * const kFormatMKVI = @"mkv";
       return;
     }
 
-  NSString *format = kFormatMP4;
-  NSInteger formatIndex = [_formatPopup indexOfSelectedItem];
-  switch (formatIndex)
-    {
-      case 0: format = kFormatMP4; break;
-      case 1: format = kFormatWebM; break;
-      case 2: format = kFormatMOV; break;
-      case 3: format = kFormatMKVI; break;
-    }
+  NSString *format = [self selectedFormat];
 
   VEExportGpuType gpuType = VEExportGpuTypeNone;
   if (_gpuRadioAuto.state == NSOnState)
@@ -579,6 +638,8 @@ static NSString * const kFormatMKVI = @"mkv";
   VEDialogLayout *general = [[[VEDialogLayout alloc] initWithView: generalPane
                                                               left: paneInset
                                                         labelWidth: labelWidth] autorelease];
+  /* The tab pane is lighter than the window. */
+  general.labelsFillBackground = NO;
   CGFloat fieldWidth = NSWidth(paneFrame) - paneInset - [general controlX];
 
   _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"Web"), @"HD", @"Full HD", @"4K", _(@"Custom")]
@@ -599,6 +660,8 @@ static NSString * const kFormatMKVI = @"mkv";
   _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"MP4"), @"WebM", _(@"QuickTime MOV"), _(@"Matroska MKV")]
                                                  width: popupWidth] retain];
   [_formatPopup selectItemAtIndex: 0];
+  [_formatPopup setTarget: self];
+  [_formatPopup setAction: @selector(formatChanged:)];
   [general addRowWithLabel: _(@"Format:") controls: @[_formatPopup]];
 
   _widthField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
@@ -606,12 +669,12 @@ static NSString * const kFormatMKVI = @"mkv";
   _heightField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_heightField setStringValue: @"1080"];
   [general addRowWithLabel: _(@"Resolution:")
-                  controls: @[_widthField, [VEDialogLayout labelWithString: @"x"], _heightField]];
+                  controls: @[_widthField, [VEDialogLayout transparentLabelWithString: @"x"], _heightField]];
 
   _fpsField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_fpsField setStringValue: @"30"];
   [general addRowWithLabel: _(@"Frame Rate:")
-                  controls: @[_fpsField, [VEDialogLayout labelWithString: @"fps"]]];
+                  controls: @[_fpsField, [VEDialogLayout transparentLabelWithString: @"fps"]]];
 
   [general beginGroup];
   _audioOnlyCheckbox = [[VEDialogLayout checkboxWithTitle: _(@"Audio Only")
@@ -626,6 +689,8 @@ static NSString * const kFormatMKVI = @"mkv";
   VEDialogLayout *watermark = [[[VEDialogLayout alloc] initWithView: watermarkPane
                                                                 left: paneInset
                                                           labelWidth: labelWidth] autorelease];
+  /* The tab pane is lighter than the window. */
+  watermark.labelsFillBackground = NO;
 
   _watermarkCheckbox = [[VEDialogLayout checkboxWithTitle: _(@"Add Watermark")
                                                    target: self
@@ -661,6 +726,8 @@ static NSString * const kFormatMKVI = @"mkv";
   VEDialogLayout *advanced = [[[VEDialogLayout alloc] initWithView: advancedPane
                                                                left: paneInset
                                                          labelWidth: labelWidth] autorelease];
+  /* The tab pane is lighter than the window. */
+  advanced.labelsFillBackground = NO;
 
   _codecPopup = [[VEDialogLayout popUpButtonWithItems: @[@"H.264", _(@"H.265/HEVC"), _(@"VP9"), _(@"AV1")]
                                                 width: popupWidth] retain];
@@ -675,6 +742,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_videoBitrateSlider setAction: @selector(videoBitrateChanged:)];
   _videoBitrateLabel = [[VEDialogLayout valueLabelWithString: _(@"8000 kbps")
                                                        width: valueWidth] retain];
+  [_videoBitrateLabel setDrawsBackground: NO];
   [advanced addRowWithLabel: _(@"Video Bitrate:")
                    controls: @[_videoBitrateSlider, _videoBitrateLabel]];
 
@@ -691,6 +759,7 @@ static NSString * const kFormatMKVI = @"mkv";
   [_gopSlider setAction: @selector(gopSizeChanged:)];
   _gopLabel = [[VEDialogLayout valueLabelWithString: _(@"12 sec")
                                               width: valueWidth] retain];
+  [_gopLabel setDrawsBackground: NO];
   [advanced addRowWithLabel: _(@"GOP Size:") controls: @[_gopSlider, _gopLabel]];
 
   [advanced beginGroup];

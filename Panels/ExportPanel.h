@@ -32,6 +32,9 @@ typedef NS_ENUM(NSInteger, VEExportPreset)
 @property (nonatomic, assign) VEProject *project;
 @property (nonatomic, assign) id<VEMediaEngine> engine;
 @property (nonatomic, assign) VEProjectSettings *projectSettings;
+/* The name the output file starts with in the Movies folder, usually the
+ * document's; the extension follows the chosen format. */
+@property (nonatomic, copy) NSString *suggestedName;
 
 + (instancetype)sharedPanel;
 
