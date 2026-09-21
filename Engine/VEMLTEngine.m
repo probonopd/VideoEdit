@@ -9,6 +9,7 @@
 #import <fftw3.h>
 #import <math.h>
 #import "VESubtitleFile.h"
+#import "VEEffectCatalog.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
 
@@ -1139,6 +1140,32 @@ static double VEClamp(double v, double lo, double hi)
       paramName = "alpha";
       paramValue = VENum([effect valueForParameterNamed: @"opacity"]);
     }
+  else if ([VEEffectCatalog definitionForEffectID: eid].service != nil)
+    {
+      /* An effect from a plugin names its MLT filter and where each of
+       * its numbers goes, so it needs nothing from the engine. */
+      VEEffectDefinition *definition =
+        [VEEffectCatalog definitionForEffectID: eid];
+      filter = mlt_factory_filter(_profile,
+                                  [definition.service UTF8String], NULL);
+      if (filter)
+        {
+          [self applyPluginEffect: effect
+                       definition: definition
+                         toFilter: filter];
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
   else
     {
       /* Unknown effect IDs are skipped loudly instead of guessed at. */
@@ -1210,6 +1237,16 @@ static double VEClamp(double v, double lo, double hi)
           [_filters addObject: [NSValue valueWithPointer: pan]];
         }
     }
+}
+
+- (void)applyPluginEffect:(VEEffect *)effect
+               definition:(VEEffectDefinition *)definition
+                 toFilter:(mlt_filter)filter
+{
+  mlt_properties properties = mlt_filter_properties(filter);
+  for (VEEffectParameterSpec *spec in definition.parameters)
+    mlt_properties_set(properties, [spec.property UTF8String],
+      [VENum([effect valueForParameterNamed: spec.name]) UTF8String]);
 }
 
 /* frei0r's alphaspot numbers its parameters; its shapes are picked by a
@@ -2987,6 +3024,12 @@ static const char *VETransitionColour(VETransitionModel *model)
   else if ([eid isEqualToString: @"mask"])
     {
       [self applyMask: effect toFilter: filter];
+    }
+  else if ([VEEffectCatalog definitionForEffectID: eid].service != nil)
+    {
+      [self applyPluginEffect: effect
+                   definition: [VEEffectCatalog definitionForEffectID: eid]
+                     toFilter: filter];
     }
   else if ([eid isEqualToString: @"temperature"])
     {

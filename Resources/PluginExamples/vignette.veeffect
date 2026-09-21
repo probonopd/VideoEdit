@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- An example effect plugin. Copy it to Library/VideoEdit/Effects in
+     your home (~/GNUstep/Library/VideoEdit/Effects) or in the System
+     domain, and VideoEdit offers "Vignette" under Add Effect. Each
+     number is written to the MLT filter property named in "property". -->
+<plist version="1.0">
+<dict>
+    <key>id</key>
+    <string>example.vignette</string>
+    <key>label</key>
+    <string>Vignette</string>
+    <key>category</key>
+    <string>Color</string>
+    <key>service</key>
+    <string>vignette</string>
+    <key>parameters</key>
+    <array>
+        <dict>
+            <key>name</key>
+            <string>smoothness</string>
+            <key>property</key>
+            <string>smooth</string>
+            <key>default</key>
+            <real>0.8</real>
+            <key>min</key>
+            <real>0.0</real>
+            <key>max</key>
+            <real>5.0</real>
+        </dict>
+        <dict>
+            <key>name</key>
+            <string>radius</string>
+            <key>property</key>
+            <string>radius</string>
+            <key>default</key>
+            <real>0.5</real>
+            <key>min</key>
+            <real>0.0</real>
+            <key>max</key>
+            <real>1.0</real>
+        </dict>
+    </array>
+</dict>
+</plist>

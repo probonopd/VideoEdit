@@ -21,9 +21,34 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
   return @"Other";
 }
 
+/* Filled in only when an effect comes from a plugin. */
+@interface VEEffectParameterSpec (Plugin)
+- (void)assignProperty:(NSString *)property;
+@end
+
+@interface VEEffectDefinition (Plugin)
+- (void)assignService:(NSString *)service;
+@end
+
 @implementation VEEffectParameterSpec
 {
   NSString *_name;
+  NSString *_property;
+}
+
+@synthesize property = _property;
+
+- (void)dealloc
+{
+  [_name release];
+  [_property release];
+  [super dealloc];
+}
+
+- (void)assignProperty:(NSString *)property
+{
+  [_property release];
+  _property = [property copy];
 }
 
 @synthesize name = _name;
@@ -53,6 +78,25 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
 {
   NSDictionary<NSString *, VEEffectParameterSpec *> *_byName;
   BOOL _needsFile;
+  NSString *_service;
+}
+
+@synthesize service = _service;
+
+- (void)dealloc
+{
+  [_effectID release];
+  [_label release];
+  [_parameters release];
+  [_byName release];
+  [_service release];
+  [super dealloc];
+}
+
+- (void)assignService:(NSString *)service
+{
+  [_service release];
+  _service = [service copy];
 }
 
 @synthesize effectID = _effectID;
@@ -117,7 +161,17 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
 
 /* Built once per process; model objects are main-thread-only per SPEC 37,
  * so no locking is needed here. */
+static NSMutableArray<VEEffectDefinition *> *VEEffectCatalogPlugins(void);
+static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void);
+
+/* The built-in effects followed by those from plugins. */
 static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
+{
+  return [VEEffectCatalogBuiltIns()
+           arrayByAddingObjectsFromArray: VEEffectCatalogPlugins()];
+}
+
+static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
 {
   static NSArray *defs = nil;
   if (defs == nil)
@@ -272,6 +326,87 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
   return defs;
 }
 
+static VEEffectCategory VEEffectCategoryFromName(NSString *name)
+{
+  for (VEEffectCategory category = VEEffectCategoryColor;
+       category <= VEEffectCategoryOther; category++)
+    if ([VEEffectCategoryDisplayName(category) isEqualToString: name])
+      return category;
+  return VEEffectCategoryOther;
+}
+
+/* One effect from a .veeffect plist, or nil when the file does not
+ * describe one completely; nothing is filled in by guessing. */
+static VEEffectDefinition *VEEffectDefinitionFromPlugin(NSDictionary *plist)
+{
+  if (![plist isKindOfClass: [NSDictionary class]])
+    return nil;
+  NSString *identity = plist[@"id"];
+  NSString *label = plist[@"label"];
+  NSString *service = plist[@"service"];
+  NSArray *parameters = plist[@"parameters"];
+  if (![identity isKindOfClass: [NSString class]] || [identity length] == 0
+      || ![label isKindOfClass: [NSString class]]
+      || ![service isKindOfClass: [NSString class]] || [service length] == 0
+      || ![parameters isKindOfClass: [NSArray class]])
+    return nil;
+
+  NSMutableArray<VEEffectParameterSpec *> *specs = [NSMutableArray array];
+  for (NSDictionary *p in parameters)
+    {
+      if (![p isKindOfClass: [NSDictionary class]]
+          || ![p[@"name"] isKindOfClass: [NSString class]]
+          || ![p[@"property"] isKindOfClass: [NSString class]])
+        return nil;
+      double minimum = [p[@"min"] doubleValue];
+      double maximum = [p[@"max"] doubleValue];
+      double initial = [p[@"default"] doubleValue];
+      if (maximum < minimum || initial < minimum || initial > maximum)
+        return nil;
+      VEEffectParameterSpec *spec =
+        [[VEEffectParameterSpec alloc] initWithName: p[@"name"]
+                                            default: initial
+                                                min: minimum
+                                                max: maximum];
+      [spec assignProperty: p[@"property"]];
+      [specs addObject: spec];
+      [spec release];
+    }
+
+  VEEffectDefinition *definition =
+    [[VEEffectDefinition alloc]
+        initWithID: identity
+             label: label
+          category: VEEffectCategoryFromName(plist[@"category"])
+        parameters: specs];
+  [definition assignService: service];
+  return [definition autorelease];
+}
+
+/* The folders where plugins are looked for: Library/VideoEdit/Effects in
+ * every domain, so a user, the site and the system can each add some. */
+static NSArray<NSString *> *VEEffectPluginDirectories(void)
+{
+  NSMutableArray<NSString *> *directories = [NSMutableArray array];
+  for (NSString *library in NSSearchPathForDirectoriesInDomains(
+         NSLibraryDirectory, NSAllDomainsMask, YES))
+    [directories addObject:
+      [library stringByAppendingPathComponent: @"VideoEdit/Effects"]];
+  return directories;
+}
+
+static NSMutableArray<VEEffectDefinition *> *VEEffectCatalogPlugins(void)
+{
+  static NSMutableArray *plugins = nil;
+  if (plugins == nil)
+    {
+      plugins = [NSMutableArray new];
+      for (NSString *directory in VEEffectPluginDirectories())
+        [VEEffectCatalog addPluginsFromDirectory: directory];
+    }
+  return plugins;
+}
+
 static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
 {
   static NSArray *presets = nil;
@@ -359,6 +494,41 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
 }
 
 @implementation VEEffectCatalog
+
++ (NSUInteger)addPluginsFromDirectory:(NSString *)directory
+{
+  NSMutableArray<VEEffectDefinition *> *plugins = VEEffectCatalogPlugins();
+  NSUInteger added = 0;
+  NSArray<NSString *> *names =
+    [[NSFileManager defaultManager] contentsOfDirectoryAtPath: directory
+                                                        error: NULL];
+  for (NSString *name in [names sortedArrayUsingSelector: @selector(compare:)])
+    {
+      if (![[name pathExtension] isEqualToString: @"veeffect"])
+        continue;
+      NSString *path = [directory stringByAppendingPathComponent: name];
+      VEEffectDefinition *definition =
+        VEEffectDefinitionFromPlugin(
+          [NSDictionary dictionaryWithContentsOfFile: path]);
+      if (definition == nil)
+        {
+          NSLog(@"VideoEdit: the effect plugin %@ does not describe an "
+                @"effect completely and is skipped", path);
+          continue;
+        }
+      /* An id that is taken stays with what has it, so a plugin can
+       * never change what a saved project's effect means. */
+      if ([self definitionForEffectID: definition.effectID] != nil)
+        {
+          NSLog(@"VideoEdit: the effect plugin %@ uses the id %@, which is "
+                @"already taken, and is skipped", path, definition.effectID);
+          continue;
+        }
+      [plugins addObject: definition];
+      added++;
+    }
+  return added;
+}
 
 + (NSArray<VEEffectDefinition *> *)allEffects
 {

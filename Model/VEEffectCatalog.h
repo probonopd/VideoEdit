@@ -28,6 +28,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 @property (nonatomic, readonly) double minimumValue;
 @property (nonatomic, readonly) double maximumValue;
 
+/* For an effect from a plugin: the MLT filter property this number is
+ * written to. Nil for the built-in effects, which the engine knows. */
+@property (nonatomic, readonly, copy) NSString *property;
+
 @end
 
 /* A curated effect as offered to the user (SPEC 17): stable ID plus human
@@ -43,6 +47,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 /* YES when the effect works from a file the user picks (a lookup table),
  * so the inspector offers a file rather than only sliders. */
 @property (nonatomic, readonly) BOOL needsFile;
+
+/* For an effect from a plugin: the MLT filter it stands for. Nil for the
+ * built-in effects. */
+@property (nonatomic, readonly, copy) NSString *service;
 
 - (VEEffectParameterSpec *)parameterNamed:(NSString *)name;
 
@@ -75,6 +83,14 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 /* New instance pre-filled with default parameter values; nil for unknown
  * IDs so callers can fail visibly on bad data. */
 + (VEEffect *)freshEffectWithID:(NSString *)effectID;
+
+/* Effects described by .veeffect files (SPEC 40): a plist naming an id,
+ * a label, a category, the MLT filter and its numbers with the filter
+ * property each is written to. The catalogue reads the Effects folder of
+ * VideoEdit in every Library domain by itself; this adds another folder.
+ * A file that is broken, or whose id is already taken, is skipped.
+ * Returns how many effects were added. */
++ (NSUInteger)addPluginsFromDirectory:(NSString *)directory;
 
 /* Create a bundle of effects from a preset */
 + (NSArray<VEEffect *> *)effectsFromPresetID:(NSString *)presetID;

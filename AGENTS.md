@@ -157,6 +157,15 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 - Media lands where it belongs: sound on the music track at the playhead,
   titles on the title track at the playhead, pictures on the storyline.
 
+## Extending VideoEdit
+
+- Effects can be added as `.veeffect` plists in `Library/VideoEdit/Effects`
+  of any GNUstep domain: an id, a label, a category, the MLT filter
+  (`service`) and its numbers, each with the filter `property` it is
+  written to. See `Resources/PluginExamples/vignette.veeffect`. A broken
+  file or one whose id is taken is skipped, so a plugin can never change
+  what a saved project's effect means.
+
 ## Timeline and engine facts
 
 - Storyline transitions live on the left clip's `transitionOut`; the
