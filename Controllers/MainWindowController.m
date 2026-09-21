@@ -76,6 +76,13 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     {
       _timelineLayout = [[VETimelineLayout alloc] init];
       _viewerController = [[ViewerController alloc] init];
+      /* The Play item has to follow playback however it starts or stops,
+       * not only when it is clicked itself. */
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(viewerPlaybackStateDidChange:)
+               name: VEViewerPlaybackStateDidChangeNotification
+             object: _viewerController];
       _mediaBrowser = [[VEMediaBrowserView alloc]
         initWithFrame: NSMakeRect(0, 0, 200, 400)];
       _mediaBrowser.delegate = self;
@@ -89,6 +96,10 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter]
+    removeObserver: self
+              name: VEViewerPlaybackStateDidChangeNotification
+            object: _viewerController];
   [_mediaBrowser release];
   [_viewerController release];
   [_timelineView removeObserver: self forKeyPath: @"snappingEnabled"];
@@ -561,12 +572,22 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   if (_timelineController != nil)
     [_timelineController toggleTimelinePlayback: nil];
   [_timelineView setNeedsDisplay: YES];
-  if (self.playToolbarItem != nil)
-    {
-      BOOL playing = [_viewerController isPlaying];
-      self.playToolbarItem.label = playing ? _(@"Pause") : _(@"Play");
-      self.playToolbarItem.image = [self toolbarIconNamed: playing ? @"pause" : @"play"];
-    }
+  [self showPlaybackStateOnToolbar];
+}
+
+- (void)viewerPlaybackStateDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  [self showPlaybackStateOnToolbar];
+}
+
+- (void)showPlaybackStateOnToolbar
+{
+  if (self.playToolbarItem == nil)
+    return;
+  BOOL playing = [_viewerController isPlaying];
+  self.playToolbarItem.label = playing ? _(@"Pause") : _(@"Play");
+  self.playToolbarItem.image = [self toolbarIconNamed: playing ? @"pause" : @"play"];
 }
 
 - (void)importMedia:(id)sender

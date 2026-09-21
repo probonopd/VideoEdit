@@ -12,6 +12,10 @@
 @class VEMediaAsset;
 @class VETimeRange;
 
+/* Posted by a ViewerController whenever playback starts or stops, however
+ * that happened (its own buttons, a menu, a key, the end of the film). */
+extern NSString * const VEViewerPlaybackStateDidChangeNotification;
+
 @protocol ViewerControllerDelegate <NSObject>
 @optional
 /* Sent after the in/out range changed through Set In/Set Out so the

@@ -95,6 +95,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)updateInOutButtons;
 @end
 
+NSString * const VEViewerPlaybackStateDidChangeNotification =
+  @"VEViewerPlaybackStateDidChangeNotification";
+
 @implementation ViewerController
 {
   /* Engine is retained whether injected or lazily created here. */
@@ -452,6 +455,12 @@ static const CGFloat kRangeButtonWidth = 64.0;
     }
 
   [self relayoutBarsForWidth: 480];
+  [_transportBar setPostsFrameChangedNotifications: YES];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self
+       selector: @selector(transportBarDidResize:)
+           name: NSViewFrameDidChangeNotification
+         object: _transportBar];
   _inOutBar.hidden = YES;
   [self relayoutStage];
   [self updateControlStates];
@@ -487,25 +496,33 @@ static const CGFloat kRangeButtonWidth = 64.0;
   frame.origin.x = x;
   _endButton.frame = frame;
 
+  /* The right cluster packs from the right edge; what would reach into
+   * the play buttons is left out, the volume first, then the timecode. */
+  CGFloat leftLimit = NSMaxX(_endButton.frame) + kControlGap;
   CGFloat right = width - kEdgePadding;
   frame = _fullscreenButton.frame;
   frame.origin.x = right - frame.size.width;
   _fullscreenButton.frame = frame;
   right = frame.origin.x - kControlGap;
 
-  frame = _volumeSlider.frame;
-  frame.origin.x = right - frame.size.width;
-  _volumeSlider.frame = frame;
-  right = frame.origin.x - kControlGap;
+  CGFloat volumeWidth = NSWidth(_volumeSlider.frame) + kControlGap;
+  CGFloat timeWidth = NSWidth(_timeField.frame);
+  BOOL showVolume = right - volumeWidth - timeWidth >= leftLimit;
+  BOOL showTime = right - (showVolume ? volumeWidth : 0.0) - timeWidth >= leftLimit;
+  [_volumeSlider setHidden: !showVolume];
+  [_timeField setHidden: !showTime];
+
+  if (showVolume)
+    {
+      frame = _volumeSlider.frame;
+      frame.origin.x = right - frame.size.width;
+      _volumeSlider.frame = frame;
+      right = frame.origin.x - kControlGap;
+    }
 
   frame = _timeField.frame;
   frame.origin.x = right - frame.size.width;
   _timeField.frame = frame;
-
-  /* Masks: fixed buttons stay put relative to their current edge. */
-  [_fullscreenButton setAutoresizingMask: NSViewMinXMargin];
-  [_volumeSlider setAutoresizingMask: NSViewMinXMargin];
-  [_timeField setAutoresizingMask: NSViewMinXMargin];
 
   /* Range row: Set In / Set Out on the left, Add on the right, label
    * stretching in between. */
@@ -533,6 +550,14 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   [_addToTimelineButton setAutoresizingMask: NSViewMinXMargin];
   [_rangeField setAutoresizingMask: NSViewWidthSizable | NSViewMinXMargin];
+}
+
+/* The bars are laid out again at every width: autoresizing alone slid the
+ * right cluster over the play buttons in a narrow viewer. */
+- (void)transportBarDidResize:(NSNotification *)notification
+{
+  (void)notification;
+  [self relayoutBarsForWidth: NSWidth([_transportBar bounds])];
 }
 
 /* Moves the stage above whichever bars are currently visible; called on
@@ -571,6 +596,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 - (void)pausePlayback
 {
+  /* Stepping and seeking pause too; only a real stop is announced. */
+  BOOL wasPlaying = (_playTimer != nil);
   if (_playTimer)
     {
       [_playTimer invalidate];
@@ -580,6 +607,10 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_playbackStartWall release];
   _playbackStartWall = nil;
   _playButton.title = _(@"Play");
+  if (wasPlaying)
+    [[NSNotificationCenter defaultCenter]
+      postNotificationName: VEViewerPlaybackStateDidChangeNotification
+                    object: self];
 }
 
 - (void)startPlayback
@@ -603,6 +634,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
 				       repeats: YES] retain];
   [[NSRunLoop mainRunLoop] addTimer: _playTimer
 			    forMode: NSDefaultRunLoopMode];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEViewerPlaybackStateDidChangeNotification
+                  object: self];
 }
 
 - (void)playTick:(NSTimer *)timer
