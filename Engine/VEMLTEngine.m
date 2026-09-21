@@ -955,6 +955,25 @@ static double VEClamp(double v, double lo, double hi)
         [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
       paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
     }
+  else if ([eid isEqualToString: @"mask"])
+    {
+      filter = mlt_factory_filter(_profile, "frei0r.alphaspot", NULL);
+      if (filter)
+        {
+          [self applyMask: effect toFilter: filter];
+          mlt_service_attach((mlt_service) producer, filter);
+          [_filters addObject: [NSValue valueWithPointer: filter]];
+          NSMutableArray *arr = _effectFiltersByClipID[clipID];
+          if (arr == nil)
+            {
+              arr = [NSMutableArray array];
+              _effectFiltersByClipID[clipID] = arr;
+            }
+          while ([arr count] <= index)
+            [arr addObject: [NSNull null]];
+          arr[index] = [NSValue valueWithPointer: filter];
+        }
+    }
   else if ([eid isEqualToString: @"lut"])
     {
       /* A lookup table is a file, and without one there is nothing to
@@ -1180,6 +1199,27 @@ static double VEClamp(double v, double lo, double hi)
           [_filters addObject: [NSValue valueWithPointer: pan]];
         }
     }
+}
+
+/* frei0r's alphaspot numbers its parameters; its shapes are picked by a
+ * value that it spreads over four kinds (rectangle, ellipse, triangle,
+ * diamond), and its size counts from the middle to the edge, so half the
+ * width and height the user sets. */
+- (void)applyMask:(VEEffect *)effect toFilter:(mlt_filter)filter
+{
+  mlt_properties p = mlt_filter_properties(filter);
+  BOOL ellipse = [effect valueForParameterNamed: @"ellipse"] >= 0.5;
+  mlt_properties_set(p, "0", ellipse ? "0.3" : "0.0");
+  mlt_properties_set(p, "1",
+    [VENum([effect valueForParameterNamed: @"center-x"]) UTF8String]);
+  mlt_properties_set(p, "2",
+    [VENum([effect valueForParameterNamed: @"center-y"]) UTF8String]);
+  mlt_properties_set(p, "3",
+    [VENum([effect valueForParameterNamed: @"width"] / 2.0) UTF8String]);
+  mlt_properties_set(p, "4",
+    [VENum([effect valueForParameterNamed: @"height"] / 2.0) UTF8String]);
+  mlt_properties_set(p, "6",
+    [VENum([effect valueForParameterNamed: @"softness"]) UTF8String]);
 }
 
 /* The nine numbers of a grade, named the same way in the model and in
@@ -2932,6 +2972,10 @@ static const char *VETransitionColour(VETransitionModel *model)
   else if ([eid isEqualToString: @"grade"])
     {
       [self applyGrade: effect toFilter: filter];
+    }
+  else if ([eid isEqualToString: @"mask"])
+    {
+      [self applyMask: effect toFilter: filter];
     }
   else if ([eid isEqualToString: @"temperature"])
     {

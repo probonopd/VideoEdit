@@ -179,6 +179,24 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
               initWithName: [@"gain-" stringByAppendingString: channel]
                    default: 1.0 min: 0.0 max: 3.0]];
 
+      /* A shape the picture is kept inside of: where its middle sits
+       * and how large it is, as fractions of the frame, and how soft its
+       * edge is. 0 is a rectangle, 1 an ellipse. */
+      NSArray<VEEffectParameterSpec *> *maskParameters = @[
+        [[VEEffectParameterSpec alloc] initWithName: @"ellipse"
+                                            default: 1.0 min: 0.0 max: 1.0],
+        [[VEEffectParameterSpec alloc] initWithName: @"center-x"
+                                            default: 0.5 min: 0.0 max: 1.0],
+        [[VEEffectParameterSpec alloc] initWithName: @"center-y"
+                                            default: 0.5 min: 0.0 max: 1.0],
+        [[VEEffectParameterSpec alloc] initWithName: @"width"
+                                            default: 0.6 min: 0.0 max: 1.0],
+        [[VEEffectParameterSpec alloc] initWithName: @"height"
+                                            default: 0.6 min: 0.0 max: 1.0],
+        [[VEEffectParameterSpec alloc] initWithName: @"softness"
+                                            default: 0.05 min: 0.0 max: 0.5]
+      ];
+
       /* Kelvin like a camera's white balance: lower is warmer. */
       VEEffectParameterSpec *temperatureKelvin =
         [[VEEffectParameterSpec alloc] initWithName: @"kelvin"
@@ -206,6 +224,10 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
                                          label: @"Saturation"
                                        category: VEEffectCategoryColor
                                     parameters: @[ sLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"mask"
+                                         label: @"Shape Mask"
+                                       category: VEEffectCategoryTransform
+                                    parameters: maskParameters],
         [[VEEffectDefinition alloc] initWithID: @"lut"
                                          label: @"Lookup Table"
                                        category: VEEffectCategoryLook

@@ -183,6 +183,41 @@ int main(void)
     [[NSFileManager defaultManager] removeItemAtPath: cube error: NULL];
   }
 
+  /* A shape mask keeps the picture inside the shape and lets what is
+   * below show through everywhere else - here the black under the
+   * storyline. */
+  {
+    VEProject *masked = redProject(@"mask", @"ellipse", 1.0);
+    VEEffect *mask = [[[masked.timeline.mainTrack.clips firstObject] effects]
+                       firstObject];
+    [mask setNumber: 0.4 forParameterNamed: @"width"];
+    [mask setNumber: 0.4 forParameterNamed: @"height"];
+    NSImage *framed = renderWith(masked);
+    PASS(framed != nil, "a masked clip renders");
+
+    NSBitmapImageRep *rep =
+      [NSBitmapImageRep imageRepWithData: [framed TIFFRepresentation]];
+    NSColor *centre = [[rep colorAtX: [rep pixelsWide] / 2
+                                   y: [rep pixelsHigh] / 2]
+      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+    /* Inside the red part of the fixture (which is coloured only
+     * between 0.15 and 0.85 across), but outside the ellipse. */
+    NSColor *corner = [[rep colorAtX: [rep pixelsWide] / 4
+                                   y: [rep pixelsHigh] / 8]
+      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+    NSColor *unmaskedCorner = [[VETestBitmapOf(plain) ?: [NSBitmapImageRep
+        imageRepWithData: [plain TIFFRepresentation]]
+        colorAtX: [rep pixelsWide] / 4 y: [rep pixelsHigh] / 8]
+      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+    PASS([unmaskedCorner redComponent] > 0.5,
+         "without the mask that spot is red (%.2f)",
+         [unmaskedCorner redComponent]);
+    PASS([centre redComponent] > 0.5,
+         "the picture is kept inside the shape (%.2f)", [centre redComponent]);
+    PASS([corner redComponent] < 0.2,
+         "and gone outside it (%.2f)", [corner redComponent]);
+  }
+
   VETestCleanupFixtures();
   [arp release];
   return 0;
