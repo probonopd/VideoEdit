@@ -31,6 +31,7 @@
   VERecoveryStore *_recoveryStore;
   NSString *_recoveryIdentifier;
   BOOL _isDirty;
+  BOOL _needsRelinkPrompt;
 }
 
 @property (nonatomic, strong, readonly) VEProject *project;

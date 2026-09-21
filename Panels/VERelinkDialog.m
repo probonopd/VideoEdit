@@ -82,7 +82,7 @@
   NSButton *ignoreAll = [VEDialogLayout pushButtonWithTitle: @"Ignore All"
                                                      target: self
                                                      action: @selector(ignoreAll:)];
-  NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: @"Relink Matching"
+  NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: @"Locate Folder..."
                                                           target: self
                                                           action: @selector(relinkMatching:)];
 
@@ -174,32 +174,74 @@
     }];
 }
 
++ (NSDictionary<NSString *, NSURL *> *)
+    matchesForAssets:(NSArray<VEMediaAsset *> *)assets
+            inFolder:(NSURL *)folder
+{
+  NSMutableDictionary<NSString *, NSURL *> *matches =
+    [NSMutableDictionary dictionary];
+  NSString *root = [folder path];
+  if (root == nil || [assets count] == 0)
+    return matches;
+
+  /* The names that are being looked for, so the folder is walked once. */
+  NSMutableDictionary<NSString *, NSString *> *wanted =
+    [NSMutableDictionary dictionary];
+  for (VEMediaAsset *asset in assets)
+    {
+      NSString *name = [[asset.fileURL path] lastPathComponent];
+      if (name == nil)
+        name = asset.name;
+      if (name != nil)
+        wanted[name] = asset.uniqueID;
+    }
+
+  NSDirectoryEnumerator *walker =
+    [[NSFileManager defaultManager] enumeratorAtPath: root];
+  for (NSString *entry in walker)
+    {
+      NSString *assetID = wanted[[entry lastPathComponent]];
+      if (assetID == nil || matches[assetID] != nil)
+        continue;
+      matches[assetID] = [NSURL fileURLWithPath:
+        [root stringByAppendingPathComponent: entry]];
+    }
+  return matches;
+}
+
+/* One folder for the whole set: everything that is found in it under its
+ * old name is relinked, everything else stays missing. */
 - (void)relinkMatching:(id)sender
 {
   (void)sender;
-  for (VEMediaAsset *asset in _missingAssets)
-    {
-      NSString *filename = [asset.fileURL lastPathComponent];
-      if (filename == nil)
-        continue;
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = NO;
+  panel.canChooseDirectories = YES;
+  panel.allowsMultipleSelection = NO;
+  panel.message = @"Choose the folder the media was moved to";
 
-      NSString *dir = [@"~" stringByExpandingTildeInPath];
-      NSArray *contents = [[NSFileManager defaultManager]
-                             contentsOfDirectoryAtPath: dir error: nil];
-      for (NSString *entry in contents)
+  [panel beginSheetModalForWindow: self completionHandler:
+    ^(NSInteger result) {
+      if (result != NSOKButton || panel.URL == nil)
+        return;
+      NSDictionary<NSString *, NSURL *> *matches =
+        [VERelinkDialog matchesForAssets: _missingAssets
+                                inFolder: panel.URL];
+      for (VEMediaAsset *asset in _missingAssets)
         {
-          if ([entry isEqualToString: filename])
-            {
-              NSURL *found = [NSURL fileURLWithPath: [dir stringByAppendingPathComponent: entry]];
-              [_results setObject: @(VERelinkResultRelinkMatching) forKey: asset.uniqueID];
-              if ([self.relinkDelegate respondsToSelector:
-                     @selector(relinkDialog:didRelinkAsset:toURL:)])
-                [self.relinkDelegate relinkDialog: self didRelinkAsset: asset toURL: found];
-              break;
-            }
+          NSURL *found = matches[asset.uniqueID];
+          if (found == nil)
+            continue;
+          [_results setObject: @(VERelinkResultRelinkMatching)
+                       forKey: asset.uniqueID];
+          if ([self.relinkDelegate respondsToSelector:
+                 @selector(relinkDialog:didRelinkAsset:toURL:)])
+            [self.relinkDelegate relinkDialog: self
+                               didRelinkAsset: asset
+                                        toURL: found];
         }
-    }
-  [self.tableView reloadData];
+      [self.tableView reloadData];
+    }];
 }
 
 - (void)ignoreAll:(id)sender

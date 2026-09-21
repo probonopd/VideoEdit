@@ -122,6 +122,15 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
   [_viewerController showTimelineAtTime: 0.0];
   /* A project carries its media but not the pictures made from it. */
   [_mediaLibraryController prepareMissingAssetPreviews];
+
+  if (_needsRelinkPrompt)
+    {
+      _needsRelinkPrompt = NO;
+      /* Deferred so the window is really on screen behind the panel. */
+      [self performSelector: @selector(showRelinkDialogForProject:)
+                 withObject: _project
+                 afterDelay: 0.0];
+    }
 }
 
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error
@@ -131,8 +140,9 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
     return NO;
   [self replaceProject: loaded];
   [loaded release];
-  if ([_project hasMissingAssets])
-    [self showRelinkDialogForProject: _project];
+  /* Asking here would stop a project that is not even on screen yet;
+   * the question waits until its window is up. */
+  _needsRelinkPrompt = [_project hasMissingAssets];
   return YES;
 }
 
@@ -252,7 +262,13 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
 - (void)relinkDialog:(VERelinkDialog *)dialog didRelinkAsset:(VEMediaAsset *)asset toURL:(NSURL *)url
 {
   (void)dialog;
-  [_project relinkAsset: asset withURL: url];
+  if (![_project relinkAsset: asset withURL: url])
+    return;
+  /* The graph still points at the file that is gone, and the project
+   * file still names it, so both have to learn about the new place. */
+  [_timelineController syncEngineWithTimeline];
+  [_mediaLibraryController refreshBrowserAssets];
+  [self setDirty: YES];
 }
 
 - (void)relinkDialogDidIgnoreAsset:(VERelinkDialog *)dialog asset:(VEMediaAsset *)asset

@@ -6,7 +6,8 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
-	t_Controllers_RecentProjects
+	t_Controllers_RecentProjects t_Controllers_Relink \
+	t_Controllers_RelinkMatching
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -20,6 +21,8 @@ t_Controllers_TitlePreview_OBJC_FILES = t_Controllers_TitlePreview.m
 t_Controllers_DocumentLifecycle_OBJC_FILES = t_Controllers_DocumentLifecycle.m
 t_Controllers_Markers_OBJC_FILES = t_Controllers_Markers.m
 t_Controllers_RecentProjects_OBJC_FILES = t_Controllers_RecentProjects.m
+t_Controllers_Relink_OBJC_FILES = t_Controllers_Relink.m
+t_Controllers_RelinkMatching_OBJC_FILES = t_Controllers_RelinkMatching.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make
