@@ -31,37 +31,62 @@
   return self;
 }
 
-+ (NSArray<VETitleTemplate *> *)allTemplates
+/* Kept for the life of the process: the built-in styles first, then
+ * those from the Library folders and from any folder added later. */
+static NSMutableArray<VETitleTemplate *> *VETitleTemplatesLoaded(void)
 {
-  static NSArray<VETitleTemplate *> *_cachedTemplates = nil;
-  if (_cachedTemplates != nil)
-    return _cachedTemplates;
+  static NSMutableArray<VETitleTemplate *> *templates = nil;
+  if (templates != nil)
+    return templates;
+  templates = [NSMutableArray new];
 
-  NSMutableArray<VETitleTemplate *> *templates = [NSMutableArray array];
   /* pathForResource: also finds the resources of an uninstalled tool, which
    * -resourcePath does not point at. */
-  NSString *templatesPath = [[NSBundle mainBundle] pathForResource: @"TitleTemplates"
-                                                            ofType: nil];
+  NSString *builtIn = [[NSBundle mainBundle] pathForResource: @"TitleTemplates"
+                                                      ofType: nil];
+  if (builtIn != nil)
+    [VETitleTemplate addTemplatesFromDirectory: builtIn];
+  for (NSString *library in NSSearchPathForDirectoriesInDomains(
+         NSLibraryDirectory, NSAllDomainsMask, YES))
+    [VETitleTemplate addTemplatesFromDirectory:
+      [library stringByAppendingPathComponent: @"VideoEdit/TitleTemplates"]];
+  return templates;
+}
 
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSArray *files = [fm contentsOfDirectoryAtPath: templatesPath error: nil];
-  for (NSString *file in files)
++ (NSArray<VETitleTemplate *> *)allTemplates
+{
+  return [[VETitleTemplatesLoaded() copy] autorelease];
+}
+
++ (NSUInteger)addTemplatesFromDirectory:(NSString *)directory
+{
+  NSMutableArray<VETitleTemplate *> *templates = VETitleTemplatesLoaded();
+  NSUInteger added = 0;
+  NSArray *files = [[NSFileManager defaultManager]
+                     contentsOfDirectoryAtPath: directory error: NULL];
+  for (NSString *file in [files sortedArrayUsingSelector: @selector(compare:)])
     {
       if (![file hasSuffix: @".plist"])
         continue;
-
-      NSString *fullPath = [templatesPath stringByAppendingPathComponent: file];
-      NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile: fullPath];
-      if (dict == nil)
+      NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:
+        [directory stringByAppendingPathComponent: file]];
+      NSString *identity = dict[@"templateID"];
+      if (![identity isKindOfClass: [NSString class]] || [identity length] == 0)
+        continue;
+      /* An id that is taken stays with what has it. */
+      BOOL taken = NO;
+      for (VETitleTemplate *existing in templates)
+        if ([existing.templateID isEqualToString: identity])
+          taken = YES;
+      if (taken)
         continue;
 
       VETitleTemplate *tmpl = [[VETitleTemplate alloc] initWithDictionary: dict];
       [templates addObject: tmpl];
       [tmpl release];
+      added++;
     }
-
-  _cachedTemplates = [templates copy];
-  return _cachedTemplates;
+  return added;
 }
 
 + (VETitleTemplate *)templateWithID:(NSString *)templateID

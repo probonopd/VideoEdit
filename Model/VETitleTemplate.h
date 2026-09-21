@@ -27,4 +27,10 @@
 + (NSArray<VETitleTemplate *> *)allTemplates;
 + (VETitleTemplate *)templateWithID:(NSString *)templateID;
 
+/* Title styles from plists in another folder (SPEC 40); the built-in
+ * styles and Library/VideoEdit/TitleTemplates of every domain are read by
+ * themselves. A style without an id, or with one that is taken, is
+ * skipped. Returns how many were added. */
++ (NSUInteger)addTemplatesFromDirectory:(NSString *)directory;
+
 @end

@@ -165,6 +165,9 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   written to. See `Resources/PluginExamples/vignette.veeffect`. A broken
   file or one whose id is taken is skipped, so a plugin can never change
   what a saved project's effect means.
+- Title styles work the same way: a plist like those in
+  `Resources/TitleTemplates` put into `Library/VideoEdit/TitleTemplates`
+  joins the built-in styles in the Title Editor.
 
 ## Timeline and engine facts
 
