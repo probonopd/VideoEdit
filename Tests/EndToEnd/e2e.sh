@@ -11,82 +11,14 @@
 # Usage: Tests/EndToEnd/e2e.sh <display number> <test user>
 #   e.g. Tests/EndToEnd/e2e.sh 77 uitest87
 #
-# The application runs as the given test user on its own Xvfb display, so
-# that nothing touches the desktop or the recovery records, preferences and
-# media library of the person running the test. Pick a display and a user
-# no other test is using. Needs sudo, Xvfb, xdotool, ffmpeg, ffprobe and
-# DriveUI.
+# Also needs ffmpeg and ffprobe; see common.sh for the rest.
 
-set -eu
+TEST_NAME=e2e
+. "$(dirname "$0")/common.sh"
 
-[ $# -eq 2 ] || { echo "usage: $0 <display number> <test user>" >&2; exit 2; }
-N=$1
-U=$2
-DISPLAY_NAME=":$N"
-SCREEN_W=1600
-SCREEN_H=1000
-DRIVE_UI=${DRIVE_UI:-/System/Library/Tools/drive_ui}
-HERE=$(cd "$(dirname "$0")" && pwd)
-APP="$HERE/../../VideoEdit.app/VideoEdit"
-MAKEFILES=$(gnustep-config --variable=GNUSTEP_MAKEFILES)
-
-FAILSHOT=/tmp/videoedit-e2e-$N-failure.png
-fail() {
-  echo "FAIL: $*" >&2
-  # The work directory goes away on exit; keep what explains the failure.
-  if [ -n "${APP_PID:-}" ]; then
-    drive capture "$FAILSHOT" >/dev/null 2>&1 &&
-      echo "screen at the failure: $FAILSHOT" >&2
-    as_user cat "$WORK/app.log" > "/tmp/videoedit-e2e-$N-app.log" 2>/dev/null &&
-      echo "application log: /tmp/videoedit-e2e-$N-app.log" >&2
-  fi
-  exit 1
-}
-pass() { echo "PASS: $*"; }
-
-for tool in Xvfb xdotool ffmpeg ffprobe sudo; do
+for tool in ffmpeg ffprobe; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
-[ -x "$DRIVE_UI" ] || fail "$DRIVE_UI is not installed"
-[ -x "$APP" ] || fail "build the application first ($APP is missing)"
-[ ! -e "/tmp/.X11-unix/X$N" ] || fail "display $DISPLAY_NAME is already in use"
-if pgrep -u "$U" -x VideoEdit >/dev/null; then
-  fail "VideoEdit already runs as $U; that slot is taken"
-fi
-
-# The test user must be able to write here and read the fixture.
-WORK=$(sudo -u "$U" mktemp -d /tmp/videoedit-e2e.XXXXXX)
-XVFB_PID=
-APP_PID=
-cleanup() {
-  set +e
-  [ -n "$APP_PID" ] && sudo -u "$U" kill -9 "$APP_PID" 2>/dev/null
-  [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
-  sudo -u "$U" rm -rf "$WORK"
-}
-trap cleanup EXIT INT TERM
-
-as_user() { sudo -H -u "$U" env DISPLAY="$DISPLAY_NAME" "$@"; }
-drive() { as_user "$DRIVE_UI" --pid "$APP_PID" "$@"; }
-
-# Reads a widget's text by class and a pattern its text matches.
-widget_text() {
-  drive get_full_tree | awk -F'\t' -v c="$1" -v p="$2" \
-    '$2 == c && $3 ~ p { print $3; exit }'
-}
-
-widget_id() {
-  drive get_full_tree | awk -F'\t' -v c="$1" -v t="$2" -v w="$3" \
-    '$2 == c && $3 == t && $10 == w { print $9; exit }'
-}
-
-# X11 coordinates of the centre of a widget's screen_frame; GNUstep's y
-# grows upwards, X11's downwards.
-center_of() {
-  drive get_full_tree | awk -F'\t' -v id="$1" -v h="$SCREEN_H" '$9 == id {
-      gsub(/[{}=;a-z]/, " ", $6); split($6, f, " +");
-      printf "%d %d\n", f[2] + f[4] / 2, h - (f[3] + f[5] / 2); exit }'
-}
 
 # Seconds of a timecode HH:MM:SS:FF, frames dropped.
 seconds_of() {
@@ -98,35 +30,11 @@ as_user ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=25:duration
   -f lavfi -i sine=frequency=440:duration=3 -c:v libx264 -pix_fmt yuv420p \
   -c:a aac -shortest "$WORK/media/clip.mp4"
 
-Xvfb "$DISPLAY_NAME" -screen 0 "${SCREEN_W}x${SCREEN_H}x24" -nolisten tcp \
-  >/dev/null 2>&1 &
-XVFB_PID=$!
-i=0
-until [ -e "/tmp/.X11-unix/X$N" ]; do
-  i=$((i + 1)); [ $i -lt 50 ] || fail "Xvfb did not start"; sleep 0.1
-done
-
-# A record left by an earlier run that was killed would open the recovery
-# alert in front of everything.
-as_user sh -c '. "$0/GNUstep.sh"; rm -rf "$(gnustep-config \
-  --variable=GNUSTEP_USER_LIBRARY)/ApplicationSupport/VideoEdit/Recovery"' \
-  "$MAKEFILES"
-
+start_display
 # The open panel starts in NSDefaultOpenDirectory, which it otherwise
 # remembers from the last run; there the fixture is the only file.
-(as_user sh -c 'cd "$1" && . "$0/GNUstep.sh" && exec "$2" \
-  -NSUseRunningCopy NO -GSTheme Eau -NSLanguages "(English)" \
-  -NSDefaultOpenDirectory "$1/media" \
-  -GSAppKitUserBundles "(\"/System/Library/Bundles/DriveUI.bundle\")" \
-  > app.log 2>&1' "$MAKEFILES" "$WORK" "$APP"; :) 2>/dev/null &
-i=0
-until APP_PID=$(pgrep -n -u "$U" -x VideoEdit) &&
-      [ -S "/tmp/driveui.$APP_PID.sock" ]; do
-  i=$((i + 1)); [ $i -lt 60 ] || fail "VideoEdit did not start"; sleep 0.5
-done
-drive wait_until --class NSButton --text Play --timeout 30 >/dev/null ||
-  fail "main window did not appear"
-pass "application started"
+launch_app -NSDefaultOpenDirectory "$WORK/media"
+
 
 # Import: File > Import Media..., choose the fixture, OK.
 drive menu_invoke 1 3 >/dev/null

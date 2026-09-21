@@ -51,6 +51,15 @@ It leaves a screenshot and the application log in `/tmp` when it fails.
 It passes `-NSDefaultOpenDirectory`: the open panel otherwise starts in
 the directory of the last run and the click on the fixture misses.
 
+`Tests/EndToEnd/overdraw.sh 77 uitest87 [scale]` checks at GSScaleFactor
+1.1 that redisplaying the window changes no pixel. Text and icons that come
+out bold at a fractional scale are views drawn a second time without their
+background; that is libs-gui's `view-redraw-scale-factor.patch`, so this
+test fails with a libs-gui built without it. `E2E_PRELOAD=<libgnustep-gui
+build>` runs either test against an uninstalled library (readable by the
+test user; `LD_LIBRARY_PATH` loses against the application's RUNPATH).
+Both tests share `Tests/EndToEnd/common.sh`.
+
 - Write the test first (red), then the code (green).
 - `make` writing `*.m.d` files next to the sources under `Tests/<layer>/`:
   a parallel build can truncate one, and every later build then dies with
