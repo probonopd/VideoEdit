@@ -1,0 +1,164 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* VideoEdit speaks English and German. Every text the sources mark for
+ * translation, and every name the model hands to the interface, must be
+ * in both tables, with the same placeholders, or a German user sees
+ * English in the middle of German or a message that crashes on its
+ * format. The tables are UTF-8; umlauts have to survive reading them. */
+
+#import <Foundation/Foundation.h>
+#import "Testing.h"
+#import "VEEffectCatalog.h"
+#import "VETransitionModel.h"
+#import "VEAutoMotionPreset.h"
+
+static NSDictionary *table(NSString *language)
+{
+  NSString *path = [NSString stringWithFormat:
+                     @"../../%@.lproj/Localizable.strings", language];
+  NSString *text = [NSString stringWithContentsOfFile: path
+                                             encoding: NSUTF8StringEncoding
+                                                error: NULL];
+  return [text propertyListFromStringsFileFormat];
+}
+
+/* The keys marked with _() in the application's sources. */
+static NSSet *sourceKeys(void)
+{
+  NSMutableSet *keys = [NSMutableSet set];
+  NSRegularExpression *call = [NSRegularExpression
+    regularExpressionWithPattern:
+      @"\\b_\\(\\s*(@\"(?:[^\"\\\\]|\\\\.)*\"(?:\\s*@?\"(?:[^\"\\\\]|\\\\.)*\")*)\\s*\\)"
+                         options: 0
+                           error: NULL];
+  NSRegularExpression *piece = [NSRegularExpression
+    regularExpressionWithPattern: @"\"((?:[^\"\\\\]|\\\\.)*)\""
+                         options: 0
+                           error: NULL];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  for (NSString *dir in @[ @"Model", @"Commands", @"Engine", @"Workers",
+                           @"Views", @"Controllers", @"Panels" ])
+    {
+      NSString *base = [@"../.." stringByAppendingPathComponent: dir];
+      for (NSString *file in [fm contentsOfDirectoryAtPath: base error: NULL])
+        {
+          if (![[file pathExtension] isEqualToString: @"m"])
+            continue;
+          NSString *source = [NSString stringWithContentsOfFile:
+                               [base stringByAppendingPathComponent: file]
+                                                       encoding: NSUTF8StringEncoding
+                                                          error: NULL];
+          for (NSTextCheckingResult *m in
+                 [call matchesInString: source options: 0
+                                 range: NSMakeRange(0, [source length])])
+            {
+              NSString *literal = [source substringWithRange: [m rangeAtIndex: 1]];
+              NSMutableString *key = [NSMutableString string];
+              for (NSTextCheckingResult *p in
+                     [piece matchesInString: literal options: 0
+                                      range: NSMakeRange(0, [literal length])])
+                [key appendString: [literal substringWithRange: [p rangeAtIndex: 1]]];
+              [key replaceOccurrencesOfString: @"\\\"" withString: @"\""
+                                      options: 0
+                                        range: NSMakeRange(0, [key length])];
+              [keys addObject: key];
+            }
+        }
+    }
+  return keys;
+}
+
+/* Names the model gives the interface, translated where they are shown. */
+static NSSet *modelNames(void)
+{
+  NSMutableSet *names = [NSMutableSet set];
+  for (VEEffectDefinition *definition in [VEEffectCatalog allEffects])
+    {
+      [names addObject: definition.label];
+      for (VEEffectParameterSpec *spec in definition.parameters)
+        [names addObject: spec.name];
+    }
+  for (VEEffectPreset *preset in [VEEffectCatalog allPresets])
+    [names addObject: preset.label];
+  for (NSString *transition in [VETransitionModel offeredTransitionIDs])
+    [names addObject: [VETransitionModel displayNameForTransitionID: transition]];
+  for (VEAutoMotionPreset p = VEAutoMotionPresetNone;
+       p <= VEAutoMotionPresetPanAndZoom; p++)
+    [names addObject: VEAutoMotionPresetGetTitle(p)];
+  NSString *templates = @"../../Resources/TitleTemplates";
+  for (NSString *file in [[NSFileManager defaultManager]
+                           contentsOfDirectoryAtPath: templates error: NULL])
+    {
+      NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:
+        [templates stringByAppendingPathComponent: file]];
+      if (plist[@"name"] != nil)
+        [names addObject: plist[@"name"]];
+    }
+  return names;
+}
+
+static NSArray *placeholders(NSString *text)
+{
+  NSRegularExpression *spec = [NSRegularExpression
+    regularExpressionWithPattern:
+      @"%(?:\\d+\\$)?[-+ #0]*\\d*(?:\\.\\d+)?(?:l|ll|h)?[@dDuUxXoOfeEgGcCsSp%]"
+                         options: 0
+                           error: NULL];
+  NSMutableArray *found = [NSMutableArray array];
+  for (NSTextCheckingResult *m in
+         [spec matchesInString: text options: 0
+                         range: NSMakeRange(0, [text length])])
+    [found addObject: [text substringWithRange: [m range]]];
+  return found;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+
+  NSDictionary *english = table(@"English");
+  NSDictionary *german = table(@"German");
+  PASS([english count] > 400 && [german count] == [english count],
+       "both tables are read (%lu and %lu entries)",
+       (unsigned long)[english count], (unsigned long)[german count]);
+
+  NSMutableSet *needed = [NSMutableSet setWithSet: sourceKeys()];
+  PASS([needed count] > 400, "the sources mark their texts (%lu)",
+       (unsigned long)[needed count]);
+  [needed unionSet: modelNames()];
+
+  NSMutableArray *missing = [NSMutableArray array];
+  NSMutableArray *badFormat = [NSMutableArray array];
+  for (NSString *key in needed)
+    {
+      for (NSDictionary *language in @[ english, german ])
+        {
+          NSString *value = language[key];
+          if (value == nil)
+            [missing addObject: key];
+          else if (![placeholders(key) isEqual: placeholders(value)])
+            [badFormat addObject: key];
+        }
+    }
+  PASS([missing count] == 0, "every text is in both tables (missing: %s)",
+       [[missing componentsJoinedByString: @" | "] UTF8String]);
+  PASS([badFormat count] == 0,
+       "and every translation keeps the placeholders (%s)",
+       [[badFormat componentsJoinedByString: @" | "] UTF8String]);
+
+  PASS_EQUAL(german[@"File"], @"Ablage", "the menus are German");
+  PASS_EQUAL(german[@"Brightness"], @"Helligkeit",
+             "so are the names of effects");
+  PASS([german[@"Zoom Out"] isEqualToString: @"Verkleinern"]
+       && [german[@"Green"] isEqualToString: @"Grün"],
+       "and umlauts arrive intact");
+  PASS_EQUAL(english[@"gain-b"], @"Gain Blue",
+             "English gives parameter names words");
+
+  [arp release];
+  return 0;
+}

@@ -5,7 +5,7 @@
  */
 
 #import "InspectorController.h"
-#import "VELabelColors.h"
+#import "VEMenuChoices.h"
 #import "VETimecode.h"
 
 #import "VideoDocument.h"
@@ -313,7 +313,6 @@ static const CGFloat kGroupSpacing = 12.0;
   _positionYField = nil;
   _flipHorizontalButton = nil;
   _flipVerticalButton = nil;
-  _rotationPopup = nil;
   _imageDurationSlider = nil;
   _imageDurationField = nil;
   _authorField = nil;
@@ -347,10 +346,10 @@ static const CGFloat kGroupSpacing = 12.0;
 {
   CGFloat y = [_contentView bounds].size.height - kMargin;
 
-  y = [self addGroupHeader: @"Clip" atY: y];
+  y = [self addGroupHeader: _(@"Clip") atY: y];
   y -= kRowHeight + 4;
 
-  [self addRowLabel: @"Start:" atY: y];
+  [self addRowLabel: _(@"Start:") atY: y];
   NSRect startFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
   _startField = [self makeLabeledField: @"" frame: startFrame];
   /* A clip in the storyline sits where the clips before it end, so only
@@ -366,7 +365,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_startField setStringValue: startStr];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Duration:" atY: y];
+  [self addRowLabel: _(@"Duration:") atY: y];
   NSRect durFrame = NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight);
   _durationField = [self makeLabeledField: @"" frame: durFrame];
   [self makeFieldEditable: _durationField
@@ -382,7 +381,7 @@ static const CGFloat kGroupSpacing = 12.0;
       y -= kRowHeight + 4;
       NSRect buttonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
       _replaceMediaButton = [[NSButton alloc] initWithFrame: buttonRect];
-      [_replaceMediaButton setTitle: @"Replace Media..."];
+      [_replaceMediaButton setTitle: _(@"Replace Media...")];
       [_replaceMediaButton setButtonType: NSMomentaryPushButton];
       [_replaceMediaButton setBezelStyle: NSRoundedBezelStyle];
       [_replaceMediaButton setTarget: self];
@@ -392,7 +391,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Volume:" atY: y];
+  [self addRowLabel: _(@"Volume:") atY: y];
   _volumeSlider = [self makeSliderAtY: y getter: @selector(volume) setter: @selector(setVolume:)];
   _volumeField = [self makeValueFieldRightOf: _volumeSlider atY: y width: kFieldWidth];
   [_contentView addSubview: _volumeSlider];
@@ -404,7 +403,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   _volumeKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_volumeSlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_volumeKeyframeButton setTitle: @"K"];
-  [_volumeKeyframeButton setToolTip: @"Key the volume at the playhead"];
+  [_volumeKeyframeButton setToolTip: _(@"Key the volume at the playhead")];
   [_volumeKeyframeButton setButtonType: NSOnOffButton];
   [_volumeKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
   [_volumeKeyframeButton setFont: [NSFont systemFontOfSize: 10]];
@@ -418,7 +417,7 @@ static const CGFloat kGroupSpacing = 12.0;
     {
       y -= kRowHeight + 4;
       NSRect gainLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-      NSTextField *gainLabel = [self makeLabeledField: @"Gain:" frame: gainLabelRect];
+      NSTextField *gainLabel = [self makeLabeledField: _(@"Gain:") frame: gainLabelRect];
       [_contentView addSubview: gainLabel];
 
       _audioGainSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
@@ -440,7 +439,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Speed:" atY: y];
+  [self addRowLabel: _(@"Speed:") atY: y];
   _speedSlider = [self makeSliderAtY: y getter: @selector(speed) setter: @selector(setSpeed:)];
   _speedSlider.minValue = 0.1;
   _speedSlider.maxValue = 4.0;
@@ -455,12 +454,12 @@ static const CGFloat kGroupSpacing = 12.0;
   /* How the clip's keyed values travel between keys: one choice for all
    * of them, which is what easing a move or a fade in and out needs. */
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Keys:" atY: y];
+  [self addRowLabel: _(@"Keys:") atY: y];
   _keyframeStylePopup =
     [[NSPopUpButton alloc] initWithFrame:
       NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)
                                pullsDown: NO];
-  [_keyframeStylePopup addItemsWithTitles: @[ @"Straight", @"Smooth", @"Hold" ]];
+  [_keyframeStylePopup addItemsWithTitles: @[ _(@"Straight"), _(@"Smooth"), _(@"Hold") ]];
   [_keyframeStylePopup setFont: [NSFont systemFontOfSize: 11]];
   [_keyframeStylePopup setTarget: self];
   [_keyframeStylePopup setAction: @selector(keyframeStyleChanged:)];
@@ -471,13 +470,20 @@ static const CGFloat kGroupSpacing = 12.0;
   /* The speeds an editor reaches for, so nobody has to aim a slider at
    * exactly half speed (SPEC 18). */
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Preset:" atY: y];
+  [self addRowLabel: _(@"Preset:") atY: y];
   _speedPresetPopup =
     [[NSPopUpButton alloc] initWithFrame:
       NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)
                                pullsDown: NO];
-  for (NSString *title in @[ @"0.25x", @"0.5x", @"Normal", @"2x", @"4x" ])
-    [_speedPresetPopup addItemWithTitle: title];
+  /* Tags are the speed in hundredths. */
+  NSArray *speeds = @[ @[ @"0.25x", @25 ], @[ @"0.5x", @50 ],
+                       @[ _(@"Normal"), @100 ], @[ @"2x", @200 ],
+                       @[ @"4x", @400 ] ];
+  for (NSArray *speed in speeds)
+    {
+      [_speedPresetPopup addItemWithTitle: speed[0]];
+      [[_speedPresetPopup lastItem] setTag: [speed[1] integerValue]];
+    }
   [_speedPresetPopup setTarget: self];
   [_speedPresetPopup setAction: @selector(speedPresetChanged:)];
   [_speedPresetPopup setFont: [NSFont systemFontOfSize: 11]];
@@ -491,7 +497,7 @@ static const CGFloat kGroupSpacing = 12.0;
       _reverseCheckbox = [[NSButton alloc] initWithFrame:
         NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
       [_reverseCheckbox setButtonType: NSSwitchButton];
-      [_reverseCheckbox setTitle: @"Play Backwards"];
+      [_reverseCheckbox setTitle: _(@"Play Backwards")];
       [_reverseCheckbox setFont: [NSFont systemFontOfSize: 11]];
       [_reverseCheckbox setState:
         _currentClip.isReversed ? NSOnState : NSOffState];
@@ -512,14 +518,17 @@ static const CGFloat kGroupSpacing = 12.0;
       [_speedStatusField setFont: [NSFont systemFontOfSize: 11]];
       [_speedStatusField setTextColor: [NSColor secondaryLabelColor]];
       [_speedStatusField setStringValue: hasSpeedKeyframes
-          ? [NSString stringWithFormat: @"Speed: %lu keyframe(s)", (unsigned long)[_currentClip.speedKeyframes count]]
-          : @"Speed: Constant"];
+          ? ([_currentClip.speedKeyframes count] == 1
+             ? _(@"Speed: 1 keyframe")
+             : [NSString stringWithFormat: _(@"Speed: %lu keyframes"),
+                         (unsigned long)[_currentClip.speedKeyframes count]])
+          : _(@"Speed: Constant")];
       [_contentView addSubview: _speedStatusField];
       [_speedStatusField release];
 
       y -= kRowHeight + 4;
       _addSpeedKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
-      [_addSpeedKeyframeButton setTitle: @"Add Speed Keyframe"];
+      [_addSpeedKeyframeButton setTitle: _(@"Add Speed Keyframe")];
       [_addSpeedKeyframeButton setButtonType: NSMomentaryPushButton];
       [_addSpeedKeyframeButton setTarget: self];
       [_addSpeedKeyframeButton setAction: @selector(addSpeedKeyframe:)];
@@ -530,7 +539,7 @@ static const CGFloat kGroupSpacing = 12.0;
       if (hasSpeedKeyframes)
         {
           y -= kGroupSpacing;
-          y = [self addGroupHeader: @"Speed Keyframes" atY: y];
+          y = [self addGroupHeader: _(@"Speed Keyframes") atY: y];
           for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
             {
               y -= kRowHeight + 2;
@@ -575,7 +584,7 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Opacity:" atY: y];
+  [self addRowLabel: _(@"Opacity:") atY: y];
   _opacitySlider = [self makeSliderAtY: y getter: @selector(opacity) setter: @selector(setOpacity:)];
   _opacitySlider.minValue = 0.0;
   _opacitySlider.maxValue = 1.0;
@@ -589,7 +598,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   _opacityKeyframeButton = [[NSButton alloc] initWithFrame: NSMakeRect(NSMaxX(_opacitySlider.frame) + kControlGap, y, kKeyframeButtonWidth, kRowHeight)];
   [_opacityKeyframeButton setTitle: @"K"];
-  [_opacityKeyframeButton setToolTip: @"Key the opacity at the playhead"];
+  [_opacityKeyframeButton setToolTip: _(@"Key the opacity at the playhead")];
   [_opacityKeyframeButton setButtonType: NSOnOffButton];
   [_opacityKeyframeButton setBezelStyle: NSRegularSquareBezelStyle];
   [_opacityKeyframeButton setFont: [NSFont systemFontOfSize: 10]];
@@ -599,7 +608,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_opacityKeyframeButton release];
 
   y -= kRowHeight + 4;
-  NSTextField *opacityFadeInLabel = [self makeLabeledField: @"Fade In:" frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
+  NSTextField *opacityFadeInLabel = [self makeLabeledField: _(@"Fade In:") frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
   [_contentView addSubview: opacityFadeInLabel];
   _opacityFadeInSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
   _opacityFadeInSlider.minValue = 0.0;
@@ -616,7 +625,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_opacityFadeInSlider release];
 
   y -= kRowHeight + 4;
-  NSTextField *opacityFadeOutLabel = [self makeLabeledField: @"Fade Out:" frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
+  NSTextField *opacityFadeOutLabel = [self makeLabeledField: _(@"Fade Out:") frame: NSMakeRect(kMargin, y, kLabelWidth, kRowHeight)];
   [_contentView addSubview: opacityFadeOutLabel];
   _opacityFadeOutSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
   _opacityFadeOutSlider.minValue = 0.0;
@@ -633,7 +642,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [_opacityFadeOutSlider release];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"From Black:" atY: y];
+  [self addRowLabel: _(@"From Black:") atY: y];
   _fadeInSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
   _fadeInSlider.minValue = 0.0;
   _fadeInSlider.maxValue = 5.0;
@@ -646,7 +655,7 @@ static const CGFloat kGroupSpacing = 12.0;
   [self showValue: _currentClip.fadeInSeconds inField: _fadeInField];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"To Black:" atY: y];
+  [self addRowLabel: _(@"To Black:") atY: y];
   _fadeOutSlider = [self makeSliderAtY: y getter: NULL setter: NULL];
   _fadeOutSlider.minValue = 0.0;
   _fadeOutSlider.maxValue = 5.0;
@@ -662,11 +671,11 @@ static const CGFloat kGroupSpacing = 12.0;
   if (!_currentClip.isTitleClip)
     {
       y -= kGroupSpacing;
-      y = [self addGroupHeader: @"Stabilization" atY: y];
+      y = [self addGroupHeader: _(@"Stabilization") atY: y];
 
       y -= kRowHeight + 4;
       _stabilizationCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
-      [_stabilizationCheckbox setTitle: @"Enable Stabilization"];
+      [_stabilizationCheckbox setTitle: _(@"Enable Stabilization")];
       [_stabilizationCheckbox setButtonType: NSSwitchButton];
       [_stabilizationCheckbox setTarget: self];
       [_stabilizationCheckbox setAction: @selector(stabilizationChanged:)];
@@ -677,16 +686,16 @@ static const CGFloat kGroupSpacing = 12.0;
 
   /* Color Label section */
   y -= kGroupSpacing;
-  y = [self addGroupHeader: @"Label" atY: y];
+  y = [self addGroupHeader: _(@"Label") atY: y];
 
   y -= kRowHeight + 4;
   NSRect labelLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-  NSTextField *labelLabel = [self makeLabeledField: @"Color:" frame: labelLabelRect];
+  NSTextField *labelLabel = [self makeLabeledField: _(@"Color:") frame: labelLabelRect];
   [_contentView addSubview: labelLabel];
 
   _colorLabelPopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
                                              pullsDown: NO];
-  [VELabelColors addChoicesToMenu: [_colorLabelPopup menu]
+  [VEMenuChoices addLabelColorsToMenu: [_colorLabelPopup menu]
                             target: self
                             action: @selector(colorLabelChanged:)];
   [_contentView addSubview: _colorLabelPopup];
@@ -699,11 +708,11 @@ static const CGFloat kGroupSpacing = 12.0;
   if ([self clipIsOnOverlayTrack: _currentClip])
     {
       y -= kRowHeight + 4;
-      y = [self addGroupHeader: @"Positioning" atY: y];
+      y = [self addGroupHeader: _(@"Positioning") atY: y];
 
       y -= kRowHeight + 4;
       NSRect xLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-      NSTextField *xLabel = [self makeLabeledField: @"X Position" frame: xLabelRect];
+      NSTextField *xLabel = [self makeLabeledField: _(@"X Position") frame: xLabelRect];
       [_contentView addSubview: xLabel];
 
       _positionXSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
@@ -724,7 +733,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
       y -= kRowHeight + 4;
       NSRect yLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-      NSTextField *yLabel = [self makeLabeledField: @"Y Position" frame: yLabelRect];
+      NSTextField *yLabel = [self makeLabeledField: _(@"Y Position") frame: yLabelRect];
       [_contentView addSubview: yLabel];
 
       _positionYSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
@@ -744,7 +753,7 @@ static const CGFloat kGroupSpacing = 12.0;
       [_positionYField setStringValue: [NSString stringWithFormat: @"%.1f", posY]];
 
       y -= kRowHeight + 4;
-      [self addRowLabel: @"Scale" atY: y];
+      [self addRowLabel: _(@"Scale") atY: y];
       _scaleSlider = [self geometrySliderAtY: y
                                     minValue: 0.1
                                     maxValue: 4.0];
@@ -759,7 +768,7 @@ static const CGFloat kGroupSpacing = 12.0;
         [NSString stringWithFormat: @"%.2f", scaleValue]];
 
       y -= kRowHeight + 4;
-      [self addRowLabel: @"Rotation" atY: y];
+      [self addRowLabel: _(@"Rotation") atY: y];
       _rotationSlider = [self geometrySliderAtY: y
                                        minValue: -180.0
                                        maxValue: 180.0];
@@ -771,11 +780,11 @@ static const CGFloat kGroupSpacing = 12.0;
         ? 0.0 : [_currentClip.rotationKeyframes valueAtTime: 0];
       [_rotationSlider setDoubleValue: rotationValue];
       [_rotationField setStringValue:
-        [NSString stringWithFormat: @"%.0f deg", rotationValue]];
+        [NSString stringWithFormat: _(@"%.0f deg"), rotationValue]];
 
       y -= kRowHeight + 4;
       NSRect blendLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-      NSTextField *blendLabel = [self makeLabeledField: @"Blend Mode" frame: blendLabelRect];
+      NSTextField *blendLabel = [self makeLabeledField: _(@"Blend Mode") frame: blendLabelRect];
       [_contentView addSubview: blendLabel];
 
       NSPopUpButton *blendModePopup = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
@@ -805,10 +814,10 @@ static const CGFloat kGroupSpacing = 12.0;
   if (_currentClip.isTitleClip)
     {
       y -= kGroupSpacing;
-      y = [self addGroupHeader: @"Title" atY: y];
+      y = [self addGroupHeader: _(@"Title") atY: y];
       y -= kRowHeight + 4;
 
-      [self addRowLabel: @"Text:" atY: y];
+      [self addRowLabel: _(@"Text:") atY: y];
       NSRect tf = NSMakeRect(kMargin + kLabelWidth, y,
                              kInspectorWidth - 2 * kMargin - kLabelWidth, kRowHeight);
       _titleTextField = [[NSTextField alloc] initWithFrame: tf];
@@ -824,14 +833,14 @@ static const CGFloat kGroupSpacing = 12.0;
       BOOL hasVideoEffects = [_currentClip.effects count] > 0;
 
       y -= kGroupSpacing;
-      y = [self addGroupHeader: @"Effects" atY: y];
+      y = [self addGroupHeader: _(@"Effects") atY: y];
 
       if (!hasVideoEffects)
         {
           y -= kRowHeight + 4;
           NSRect labelRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
           NSTextField *lbl = [[NSTextField alloc] initWithFrame: labelRect];
-          [lbl setStringValue: @"No effects applied"];
+          [lbl setStringValue: _(@"No effects applied")];
           [lbl setEditable: NO];
           [lbl setBordered: NO];
           [lbl setFont: [NSFont systemFontOfSize: 11]];
@@ -848,7 +857,7 @@ static const CGFloat kGroupSpacing = 12.0;
               NSRect efLabelRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
               NSTextField *efLabel = [[NSTextField alloc] initWithFrame: efLabelRect];
               NSString *effectName = [VEEffectCatalog humanLabelForEffectID: effect.effectID];
-              [efLabel setStringValue: effectName ?: effect.effectID];
+              [efLabel setStringValue: _(effectName ?: effect.effectID)];
               [efLabel setEditable: NO];
               [efLabel setBordered: NO];
               [efLabel setFont: [NSFont boldSystemFontOfSize: 11]];
@@ -860,7 +869,8 @@ static const CGFloat kGroupSpacing = 12.0;
               for (VEEffectParameterSpec *spec in def.parameters)
                 {
                   y -= kRowHeight + 4;
-                  [self addRowLabel: spec.name atY: y];
+                  /* Parameter names are keys; the strings file gives them words. */
+                  [self addRowLabel: _(spec.name) atY: y];
                   NSSlider *sl = [self makeSliderAtY: y getter: NULL setter: NULL];
                   sl.tag = [self tagForEffectAtIndex: i
                                       parameterIndex: parameterIndex];
@@ -880,8 +890,8 @@ static const CGFloat kGroupSpacing = 12.0;
                                kRowHeight)];
                   NSString *file = [effect.filePath lastPathComponent];
                   [choose setTitle: [file length] > 0
-                    ? [NSString stringWithFormat: @"File: %@", file]
-                    : @"Choose File..."];
+                    ? [NSString stringWithFormat: _(@"File: %@"), file]
+                    : _(@"Choose File...")];
                   [choose setButtonType: NSMomentaryPushButton];
                   [choose setFont: [NSFont systemFontOfSize: 11]];
                   [choose setTag: i];
@@ -895,7 +905,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
       y -= kRowHeight + 4;
       NSButton *addVideoEffectButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
-      [addVideoEffectButton setTitle: @"Add Effect"];
+      [addVideoEffectButton setTitle: _(@"Add Effect")];
       [addVideoEffectButton setButtonType: NSMomentaryPushButton];
       [addVideoEffectButton setTarget: self];
       [addVideoEffectButton setAction: @selector(addVideoEffect:)];
@@ -908,7 +918,7 @@ static const CGFloat kGroupSpacing = 12.0;
   if (!_currentClip.isTitleClip)
     {
       y -= kGroupSpacing;
-      y = [self addGroupHeader: @"Audio Effects" atY: y];
+      y = [self addGroupHeader: _(@"Audio Effects") atY: y];
 
       BOOL hasAudioEffects = [_currentClip.audioEffects count] > 0;
 
@@ -917,7 +927,7 @@ static const CGFloat kGroupSpacing = 12.0;
           y -= kRowHeight + 4;
           NSRect labelRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
           NSTextField *lbl = [[NSTextField alloc] initWithFrame: labelRect];
-          [lbl setStringValue: @"No audio effects applied"];
+          [lbl setStringValue: _(@"No audio effects applied")];
           [lbl setEditable: NO];
           [lbl setBordered: NO];
           [lbl setFont: [NSFont systemFontOfSize: 11]];
@@ -946,7 +956,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
       y -= kRowHeight + 4;
       _addAudioEffectButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
-      [_addAudioEffectButton setTitle: @"Add Effect"];
+      [_addAudioEffectButton setTitle: _(@"Add Effect")];
       [_addAudioEffectButton setButtonType: NSMomentaryPushButton];
       [_addAudioEffectButton setTarget: self];
       [_addAudioEffectButton setAction: @selector(addAudioEffect:)];
@@ -956,17 +966,17 @@ static const CGFloat kGroupSpacing = 12.0;
     }
 
   y -= kGroupSpacing;
-  y = [self addGroupHeader: @"Transitions" atY: y];
+  y = [self addGroupHeader: _(@"Transitions") atY: y];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"In:" atY: y];
+  [self addRowLabel: _(@"In:") atY: y];
   VETransitionModel *into = [self transitionInto: VETransitionEdgeIn];
   _transitionInPopup = [self transitionPopupAtY: y showing: into];
   _transitionInDurationField = [self transitionDurationFieldAtY: y
                                                         showing: into];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Out:" atY: y];
+  [self addRowLabel: _(@"Out:") atY: y];
   VETransitionModel *outOf = [self transitionInto: VETransitionEdgeOut];
   _transitionOutPopup = [self transitionPopupAtY: y showing: outOf];
   _transitionOutDurationField = [self transitionDurationFieldAtY: y
@@ -974,11 +984,11 @@ static const CGFloat kGroupSpacing = 12.0;
 
   /* Audio Ducking section (SPEC 20) */
   y -= kGroupSpacing;
-  y = [self addGroupHeader: @"Audio Ducking" atY: y];
+  y = [self addGroupHeader: _(@"Audio Ducking") atY: y];
 
   y -= kRowHeight + 4;
   _duckingCheckbox = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight)];
-  [_duckingCheckbox setTitle: @"Enable Ducking"];
+  [_duckingCheckbox setTitle: _(@"Enable Ducking")];
   [_duckingCheckbox setButtonType: NSSwitchButton];
   [_duckingCheckbox setTarget: self];
   [_duckingCheckbox setAction: @selector(duckingChanged:)];
@@ -991,7 +1001,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   y -= kRowHeight + 4;
   NSRect amountLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-  NSTextField *amountLabel = [self makeLabeledField: @"Reduction:" frame: amountLabelRect];
+  NSTextField *amountLabel = [self makeLabeledField: _(@"Reduction:") frame: amountLabelRect];
   [_contentView addSubview: amountLabel];
 
   _duckingAmountSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
@@ -1012,7 +1022,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
   y -= kRowHeight + 4;
   NSRect transLabelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-  NSTextField *transLabel = [self makeLabeledField: @"Transition:" frame: transLabelRect];
+  NSTextField *transLabel = [self makeLabeledField: _(@"Transition:") frame: transLabelRect];
   [_contentView addSubview: transLabel];
 
   _duckingTransitionSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, kSliderWidth, kRowHeight)];
@@ -1034,27 +1044,17 @@ static const CGFloat kGroupSpacing = 12.0;
   if ([self clipIsImageClip: _currentClip])
     {
       y -= kGroupSpacing;
-      y = [self addGroupHeader: @"Image Motion" atY: y];
+      y = [self addGroupHeader: _(@"Image Motion") atY: y];
 
       y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Motion:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Motion:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSPopUpButton *motionPopup =
         [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth, y, 140, 20)
                                  pullsDown: NO];
-      for (NSNumber *preset in @[ @(VEAutoMotionPresetNone),
-                                  @(VEAutoMotionPresetSlowZoomIn),
-                                  @(VEAutoMotionPresetSlowZoomOut),
-                                  @(VEAutoMotionPresetPanLeft),
-                                  @(VEAutoMotionPresetPanRight),
-                                  @(VEAutoMotionPresetPanAndZoom) ])
-        {
-          [motionPopup addItemWithTitle:
-            VEAutoMotionPresetGetTitle([preset integerValue])];
-          [[motionPopup lastItem] setTag: [preset integerValue]];
-        }
+      [VEMenuChoices addMotionPresetsToMenu: [motionPopup menu]];
       [motionPopup setTarget: self];
       [motionPopup setAction: @selector(autoMotionChanged:)];
       [_contentView addSubview: motionPopup];
@@ -1216,7 +1216,7 @@ static const CGFloat kGroupSpacing = 12.0;
   if (sl == _rotationSlider)
     {
       [_rotationField setStringValue:
-        [NSString stringWithFormat: @"%.0f deg", value]];
+        [NSString stringWithFormat: _(@"%.0f deg"), value]];
       [self setGeometry: VEClipGeometryRotation to: value];
       return;
     }
@@ -1376,7 +1376,7 @@ static const NSInteger kParametersPerEffect = 100;
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Choose Lookup Table"];
+  [panel setTitle: _(@"Choose Lookup Table")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
@@ -1390,7 +1390,7 @@ static const NSInteger kParametersPerEffect = 100;
 - (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index
 {
   NSString *chosen = [[path copy] autorelease];
-  [self applyClipChangeNamed: @"Lookup Table"
+  [self applyClipChangeNamed: _(@"Lookup Table")
                     mutation: ^(VEClip *clip) {
                       if (index < [clip.effects count])
                         clip.effects[index].filePath = chosen;
@@ -1462,14 +1462,14 @@ static const NSInteger kParametersPerEffect = 100;
         pullsDown: NO];
   [popup setFont: [NSFont systemFontOfSize: 11]];
   /* A cut is the absence of a transition, so it is offered as None. */
-  [popup addItemWithTitle: @"None"];
+  [popup addItemWithTitle: _(@"None")];
   [[popup lastItem] setRepresentedObject: VETransitionCut];
   for (NSString *tid in [VETransitionModel offeredTransitionIDs])
     {
       if ([tid isEqualToString: VETransitionCut])
         continue;
       [popup addItemWithTitle:
-               [VETransitionModel displayNameForTransitionID: tid]];
+               _([VETransitionModel displayNameForTransitionID: tid])];
       [[popup lastItem] setRepresentedObject: tid];
     }
   if (transition != nil)
@@ -1631,7 +1631,7 @@ static const NSInteger kParametersPerEffect = 100;
     return;
 
   BOOL enabled = (_stabilizationCheckbox.state == NSOnState);
-  [self applyClipChangeNamed: @"Stabilization"
+  [self applyClipChangeNamed: _(@"Stabilization")
                     mutation: ^(VEClip *clip) {
                       clip.stabilizationEnabled = enabled;
                     }];
@@ -1646,7 +1646,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   NSString *hex = [[sender selectedItem] representedObject];
 
-  [self applyClipChangeNamed: @"Label Color"
+  [self applyClipChangeNamed: _(@"Label Color")
                     mutation: ^(VEClip *clip) {
                       clip.colorLabelHex = hex;
                     }];
@@ -1661,7 +1661,7 @@ static const NSInteger kParametersPerEffect = 100;
     return;
 
   double gain = [_audioGainSlider doubleValue];
-  [self applyClipChangeNamed: @"Audio Gain"
+  [self applyClipChangeNamed: _(@"Audio Gain")
                     mutation: ^(VEClip *clip) { clip.audioGain = gain; }];
 
   double gainDb = 20.0 * log10(MAX(0.001, gain));
@@ -1679,7 +1679,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   VEBlendMode blendMode = (VEBlendMode)[[sender selectedItem] tag];
 
-  [self applyClipChangeNamed: @"Blend Mode"
+  [self applyClipChangeNamed: _(@"Blend Mode")
                     mutation: ^(VEClip *clip) {
                       clip.blendMode = blendMode;
                     }];
@@ -1707,11 +1707,11 @@ static const NSInteger kParametersPerEffect = 100;
 
   CGFloat y = [_contentView bounds].size.height - kMargin;
 
-  y = [self addGroupHeader: @"Project" atY: y];
+  y = [self addGroupHeader: _(@"Project") atY: y];
   y -= kRowHeight + 4;
 
   NSRect labelRect = NSMakeRect(kMargin, y, kLabelWidth, kRowHeight);
-  NSTextField *label = [self makeLabeledField: @"Img Duration" frame: labelRect];
+  NSTextField *label = [self makeLabeledField: _(@"Img Duration") frame: labelRect];
   [_contentView addSubview: label];
 
   NSRect sliderRect = NSMakeRect(kMargin + kLabelWidth + 4, y, kSliderWidth, kRowHeight);
@@ -1736,11 +1736,11 @@ static const NSInteger kParametersPerEffect = 100;
   [_imageDurationField release];
 
   y -= kRowHeight + 4;
-  [self addRowLabel: @"Proxies" atY: y];
+  [self addRowLabel: _(@"Proxies") atY: y];
   _proxyModePopup = [[NSPopUpButton alloc]
     initWithFrame: NSMakeRect(kMargin + kLabelWidth + 4, y, 140, 20)
         pullsDown: NO];
-  [_proxyModePopup addItemsWithTitles: @[ @"Automatic", @"Never", @"Ask" ]];
+  [_proxyModePopup addItemsWithTitles: @[ _(@"Automatic"), _(@"Never"), _(@"Ask") ]];
   [_proxyModePopup selectItemAtIndex: _document.project.settings.proxyMode];
   [_proxyModePopup setTarget: self];
   [_proxyModePopup setAction: @selector(proxyModeChanged:)];
@@ -1748,7 +1748,7 @@ static const NSInteger kParametersPerEffect = 100;
   [_proxyModePopup release];
 
   y -= kGroupSpacing;
-  y = [self addGroupHeader: @"Notes" atY: y];
+  y = [self addGroupHeader: _(@"Notes") atY: y];
   y -= 60;
 
   NSScrollView *notesScrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, 60)];
@@ -1773,13 +1773,13 @@ static const NSInteger kParametersPerEffect = 100;
   [notesScrollView release];
 
   y -= kGroupSpacing;
-  y = [self addGroupHeader: @"Cache" atY: y];
+  y = [self addGroupHeader: _(@"Cache") atY: y];
   y -= kRowHeight + 4;
 
   NSString *cacheSizeStr = [NSByteCountFormatter stringFromByteCount: [VEThumbnailCache sharedCache].cacheSize countStyle: NSByteCountFormatterCountStyleFile];
   NSRect cacheSizeRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSTextField *cacheSizeLabel = [[NSTextField alloc] initWithFrame: cacheSizeRect];
-  [cacheSizeLabel setStringValue: [NSString stringWithFormat: @"Thumbnail cache: %@", cacheSizeStr]];
+  [cacheSizeLabel setStringValue: [NSString stringWithFormat: _(@"Thumbnail cache: %@"), cacheSizeStr]];
   [cacheSizeLabel setEditable: NO];
   [cacheSizeLabel setBordered: NO];
   [cacheSizeLabel setFont: [NSFont systemFontOfSize: 11]];
@@ -1791,7 +1791,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   NSRect clearButtonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSButton *clearCacheButton = [[NSButton alloc] initWithFrame: clearButtonRect];
-  [clearCacheButton setTitle: @"Clear Thumbnail Cache"];
+  [clearCacheButton setTitle: _(@"Clear Thumbnail Cache")];
   [clearCacheButton setButtonType: NSMomentaryPushButton];
   [clearCacheButton setTarget: self];
   [clearCacheButton setAction: @selector(clearThumbnailCache:)];
@@ -1804,7 +1804,7 @@ static const NSInteger kParametersPerEffect = 100;
   NSString *waveformCacheSizeStr = [NSByteCountFormatter stringFromByteCount: [VEWaveformCache sharedCache].cacheSize countStyle: NSByteCountFormatterCountStyleFile];
   NSRect waveformCacheSizeRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSTextField *waveformCacheSizeLabel = [[NSTextField alloc] initWithFrame: waveformCacheSizeRect];
-  [waveformCacheSizeLabel setStringValue: [NSString stringWithFormat: @"Waveform cache: %@", waveformCacheSizeStr]];
+  [waveformCacheSizeLabel setStringValue: [NSString stringWithFormat: _(@"Waveform cache: %@"), waveformCacheSizeStr]];
   [waveformCacheSizeLabel setEditable: NO];
   [waveformCacheSizeLabel setBordered: NO];
   [waveformCacheSizeLabel setFont: [NSFont systemFontOfSize: 11]];
@@ -1816,7 +1816,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   NSRect clearWaveformButtonRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSButton *clearWaveformCacheButton = [[NSButton alloc] initWithFrame: clearWaveformButtonRect];
-  [clearWaveformCacheButton setTitle: @"Clear Waveform Cache"];
+  [clearWaveformCacheButton setTitle: _(@"Clear Waveform Cache")];
   [clearWaveformCacheButton setButtonType: NSMomentaryPushButton];
   [clearWaveformCacheButton setTarget: self];
   [clearWaveformCacheButton setAction: @selector(clearWaveformCache:)];
@@ -1829,12 +1829,12 @@ static const NSInteger kParametersPerEffect = 100;
 {
   CGFloat y = [_contentView bounds].size.height - kMargin;
 
-  y = [self addGroupHeader: @"Multi-Select" atY: y];
+  y = [self addGroupHeader: _(@"Multi-Select") atY: y];
   y -= kRowHeight + 4;
 
   NSRect infoRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSTextField *infoLabel = [[NSTextField alloc] initWithFrame: infoRect];
-  [infoLabel setStringValue: [NSString stringWithFormat: @"%lu clips selected", (unsigned long)[_selectedClips count]]];
+  [infoLabel setStringValue: [NSString stringWithFormat: _(@"%lu clips selected"), (unsigned long)[_selectedClips count]]];
   [infoLabel setEditable: NO];
   [infoLabel setBordered: NO];
   [infoLabel setFont: [NSFont systemFontOfSize: 11]];
@@ -1845,7 +1845,7 @@ static const NSInteger kParametersPerEffect = 100;
   y -= kRowHeight + 4;
   NSRect setInRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSButton *setInButton = [[NSButton alloc] initWithFrame: setInRect];
-  [setInButton setTitle: @"Set In Point"];
+  [setInButton setTitle: _(@"Set In Point")];
   [setInButton setButtonType: NSMomentaryPushButton];
   [setInButton setBezelStyle: NSRoundedBezelStyle];
   [setInButton setTarget: self];
@@ -1856,7 +1856,7 @@ static const NSInteger kParametersPerEffect = 100;
   y -= kRowHeight + 4;
   NSRect setOutRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSButton *setOutButton = [[NSButton alloc] initWithFrame: setOutRect];
-  [setOutButton setTitle: @"Set Out Point"];
+  [setOutButton setTitle: _(@"Set Out Point")];
   [setOutButton setButtonType: NSMomentaryPushButton];
   [setOutButton setBezelStyle: NSRoundedBezelStyle];
   [setOutButton setTarget: self];
@@ -1867,7 +1867,7 @@ static const NSInteger kParametersPerEffect = 100;
   y -= kRowHeight + 4;
   NSRect matchDurRect = NSMakeRect(kMargin, y, kInspectorWidth - 2 * kMargin, kRowHeight);
   NSButton *matchDurButton = [[NSButton alloc] initWithFrame: matchDurRect];
-  [matchDurButton setTitle: @"Match Duration"];
+  [matchDurButton setTitle: _(@"Match Duration")];
   [matchDurButton setButtonType: NSMomentaryPushButton];
   [matchDurButton setBezelStyle: NSRoundedBezelStyle];
   [matchDurButton setTarget: self];
@@ -1930,25 +1930,21 @@ static const NSInteger kParametersPerEffect = 100;
     return;
 
   NSMenu *menu = [[NSMenu alloc] init];
-  [menu addItemWithTitle: @"EQ" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
-  [menu addItemWithTitle: @"Compressor" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
-  [menu addItemWithTitle: @"Reverb" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
-  [menu addItemWithTitle: @"Noise Reduction" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
-  [menu addItemWithTitle: @"Normalize" action: @selector(addAudioEffectOfType:) keyEquivalent: @""];
-
-  for (NSMenuItem *item in menu.itemArray)
+  NSArray *audioEffects = @[
+    @[ _(@"EQ"), @(VEAudioEffectTypeEQ) ],
+    @[ _(@"Compressor"), @(VEAudioEffectTypeCompressor) ],
+    @[ _(@"Reverb"), @(VEAudioEffectTypeReverb) ],
+    @[ _(@"Noise Reduction"), @(VEAudioEffectTypeNoiseReduction) ],
+    @[ _(@"Normalize"), @(VEAudioEffectTypeNormalize) ]
+  ];
+  for (NSArray *effect in audioEffects)
     {
-      if ([item.title isEqualToString: @"EQ"])
-        item.tag = VEAudioEffectTypeEQ;
-      else if ([item.title isEqualToString: @"Compressor"])
-        item.tag = VEAudioEffectTypeCompressor;
-      else if ([item.title isEqualToString: @"Reverb"])
-        item.tag = VEAudioEffectTypeReverb;
-      else if ([item.title isEqualToString: @"Noise Reduction"])
-        item.tag = VEAudioEffectTypeNoiseReduction;
-      else if ([item.title isEqualToString: @"Normalize"])
-        item.tag = VEAudioEffectTypeNormalize;
-      item.target = self;
+      NSMenuItem *item = (NSMenuItem *)
+        [menu addItemWithTitle: effect[0]
+                        action: @selector(addAudioEffectOfType:)
+                 keyEquivalent: @""];
+      [item setTag: [effect[1] integerValue]];
+      [item setTarget: self];
     }
 
   NSView *buttonView = _addAudioEffectButton;
@@ -2017,7 +2013,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       *y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Gain:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Gain:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2039,7 +2035,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       *y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Thresh:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Thresh:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2055,7 +2051,7 @@ static const NSInteger kParametersPerEffect = 100;
 
       *y -= kRowHeight + 4;
       labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      label = [self makeLabeledField: @"Ratio:" frame: labelRect];
+      label = [self makeLabeledField: _(@"Ratio:") frame: labelRect];
       [_contentView addSubview: label];
 
       sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2073,7 +2069,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       *y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Room:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Room:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2089,7 +2085,7 @@ static const NSInteger kParametersPerEffect = 100;
 
       *y -= kRowHeight + 4;
       labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      label = [self makeLabeledField: @"Wet/Dry:" frame: labelRect];
+      label = [self makeLabeledField: _(@"Wet/Dry:") frame: labelRect];
       [_contentView addSubview: label];
 
       sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2111,7 +2107,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       *y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Strength:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Strength:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSSlider *sl = [[NSSlider alloc] initWithFrame: NSMakeRect(kMargin + kLabelWidth + 10, *y, kSliderWidth, kRowHeight)];
@@ -2133,7 +2129,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       *y -= kRowHeight + 4;
       NSRect labelRect = NSMakeRect(kMargin + 10, *y, kLabelWidth, kRowHeight);
-      NSTextField *label = [self makeLabeledField: @"Loudness:" frame: labelRect];
+      NSTextField *label = [self makeLabeledField: _(@"Loudness:") frame: labelRect];
       [_contentView addSubview: label];
 
       NSSlider *sl = [[NSSlider alloc] initWithFrame:
@@ -2219,15 +2215,15 @@ static const NSInteger kParametersPerEffect = 100;
 
   NSMenu *menu = [[NSMenu alloc] init];
 
-  NSMenu *colorMenu = [[NSMenu alloc] initWithTitle: @"Color"];
-  NSMenu *blurMenu = [[NSMenu alloc] initWithTitle: @"Blur"];
-  NSMenu *sharpenMenu = [[NSMenu alloc] initWithTitle: @"Sharpen"];
-  NSMenu *transformMenu = [[NSMenu alloc] initWithTitle: @"Transform"];
-  NSMenu *looksMenu = [[NSMenu alloc] initWithTitle: @"Looks"];
+  NSMenu *colorMenu = [[NSMenu alloc] initWithTitle: _(@"Color")];
+  NSMenu *blurMenu = [[NSMenu alloc] initWithTitle: _(@"Blur")];
+  NSMenu *sharpenMenu = [[NSMenu alloc] initWithTitle: _(@"Sharpen")];
+  NSMenu *transformMenu = [[NSMenu alloc] initWithTitle: _(@"Transform")];
+  NSMenu *looksMenu = [[NSMenu alloc] initWithTitle: _(@"Looks")];
 
   for (VEEffectDefinition *def in [VEEffectCatalog allEffects])
     {
-      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: def.label
+      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: _(def.label)
                                                     action: @selector(addVideoEffectOfType:)
                                              keyEquivalent: @""];
       item.target = self;
@@ -2256,7 +2252,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   for (VEEffectPreset *preset in [VEEffectCatalog allPresets])
     {
-      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: preset.label
+      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: _(preset.label)
                                                     action: @selector(addVideoEffectOfType:)
                                              keyEquivalent: @""];
       item.target = self;
@@ -2265,7 +2261,7 @@ static const NSInteger kParametersPerEffect = 100;
       [item release];
     }
 
-  NSMenuItem *colorHeader = [[NSMenuItem alloc] initWithTitle: @"Color"
+  NSMenuItem *colorHeader = [[NSMenuItem alloc] initWithTitle: _(@"Color")
                                                         action: NULL
                                                  keyEquivalent: @""];
   [colorMenu addItem: [NSMenuItem separatorItem]];
@@ -2276,7 +2272,7 @@ static const NSInteger kParametersPerEffect = 100;
   if ([blurMenu numberOfItems] > 0)
     {
       [blurMenu addItem: [NSMenuItem separatorItem]];
-      NSMenuItem *blurHeader = [[NSMenuItem alloc] initWithTitle: @"Blur"
+      NSMenuItem *blurHeader = [[NSMenuItem alloc] initWithTitle: _(@"Blur")
                                                          action: NULL
                                                   keyEquivalent: @""];
       [menu addItem: blurHeader];
@@ -2287,7 +2283,7 @@ static const NSInteger kParametersPerEffect = 100;
   if ([sharpenMenu numberOfItems] > 0)
     {
       [sharpenMenu addItem: [NSMenuItem separatorItem]];
-      NSMenuItem *sharpenHeader = [[NSMenuItem alloc] initWithTitle: @"Sharpen"
+      NSMenuItem *sharpenHeader = [[NSMenuItem alloc] initWithTitle: _(@"Sharpen")
                                                             action: NULL
                                                      keyEquivalent: @""];
       [menu addItem: sharpenHeader];
@@ -2298,7 +2294,7 @@ static const NSInteger kParametersPerEffect = 100;
   if ([transformMenu numberOfItems] > 0)
     {
       [transformMenu addItem: [NSMenuItem separatorItem]];
-      NSMenuItem *transformHeader = [[NSMenuItem alloc] initWithTitle: @"Transform"
+      NSMenuItem *transformHeader = [[NSMenuItem alloc] initWithTitle: _(@"Transform")
                                                              action: NULL
                                                       keyEquivalent: @""];
       [menu addItem: transformHeader];
@@ -2307,7 +2303,7 @@ static const NSInteger kParametersPerEffect = 100;
     }
 
   [looksMenu addItem: [NSMenuItem separatorItem]];
-  NSMenuItem *looksHeader = [[NSMenuItem alloc] initWithTitle: @"Looks"
+  NSMenuItem *looksHeader = [[NSMenuItem alloc] initWithTitle: _(@"Looks")
                                                       action: NULL
                                                keyEquivalent: @""];
   [menu addItem: looksHeader];
@@ -2476,19 +2472,10 @@ static const NSInteger kParametersPerEffect = 100;
 /* The preset that matches a speed, so the popup shows what is set. */
 - (void)selectSpeedPresetForSpeed:(double)speed
 {
-  NSString *title = @"Normal";
-  if (fabs(speed - 0.25) < 1e-6)
-    title = @"0.25x";
-  else if (fabs(speed - 0.5) < 1e-6)
-    title = @"0.5x";
-  else if (fabs(speed - 2.0) < 1e-6)
-    title = @"2x";
-  else if (fabs(speed - 4.0) < 1e-6)
-    title = @"4x";
-  else if (fabs(speed - 1.0) > 1e-6)
-    title = nil;
-  if (title != nil)
-    [_speedPresetPopup selectItemWithTitle: title];
+  NSInteger hundredths = (NSInteger)llround(speed * 100.0);
+  if (fabs(speed * 100.0 - hundredths) < 1e-6
+      && [_speedPresetPopup indexOfItemWithTag: hundredths] >= 0)
+    [_speedPresetPopup selectItemWithTag: hundredths];
   else
     [_speedPresetPopup selectItem: nil];
 }
@@ -2497,16 +2484,7 @@ static const NSInteger kParametersPerEffect = 100;
 {
   if (_currentClip == nil)
     return;
-  NSString *title = [[sender selectedItem] title];
-  double speed = 1.0;
-  if ([title isEqualToString: @"0.25x"])
-    speed = 0.25;
-  else if ([title isEqualToString: @"0.5x"])
-    speed = 0.5;
-  else if ([title isEqualToString: @"2x"])
-    speed = 2.0;
-  else if ([title isEqualToString: @"4x"])
-    speed = 4.0;
+  double speed = [[sender selectedItem] tag] / 100.0;
 
   VESetSpeedCommand *cmd =
     [[VESetSpeedCommand alloc] initWithTimeline: _document.project.timeline
@@ -2538,7 +2516,7 @@ static const NSInteger kParametersPerEffect = 100;
   if (_currentClip == nil)
     return;
   VEKeyframeStyle style = (VEKeyframeStyle) [sender indexOfSelectedItem];
-  [self applyClipChangeNamed: @"Keyframe Style"
+  [self applyClipChangeNamed: _(@"Keyframe Style")
                     mutation: ^(VEClip *clip) {
                       for (VEKeyframes *track in [clip allKeyframeTracks])
                         [track setStyleForAllKeys: style];
@@ -2556,7 +2534,7 @@ static const NSInteger kParametersPerEffect = 100;
     [[VEClipStateCommand alloc]
         initWithTimeline: _document.project.timeline
                   clipID: _currentClip.uniqueID
-                    name: reversed ? @"Play Backwards" : @"Play Forwards"
+                    name: reversed ? _(@"Play Backwards") : _(@"Play Forwards")
                 mutation: ^(VEClip *clip) { clip.reversed = reversed; }];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
@@ -2646,7 +2624,7 @@ static const NSInteger kParametersPerEffect = 100;
     return;
   NSButton *btn = sender;
   BOOL flip = (btn.state == NSOnState);
-  [self applyClipChangeNamed: @"Flip Horizontally"
+  [self applyClipChangeNamed: _(@"Flip Horizontally")
                     mutation: ^(VEClip *clip) {
                       clip.flipHorizontal = flip;
                     }];
@@ -2661,38 +2639,12 @@ static const NSInteger kParametersPerEffect = 100;
     return;
   NSButton *btn = sender;
   BOOL flip = (btn.state == NSOnState);
-  [self applyClipChangeNamed: @"Flip Vertically"
+  [self applyClipChangeNamed: _(@"Flip Vertically")
                     mutation: ^(VEClip *clip) {
                       clip.flipVertical = flip;
                     }];
   [(VEMLTEngine *)_document.engine
       updateFlipVertical: flip onClipWithID: _currentClip.uniqueID];
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
-}
-
-- (void)rotationChanged:(id)sender
-{
-  if (_currentClip == nil)
-    return;
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-  double degrees = 0.0;
-
-  if ([title isEqualToString: @"90 degrees"])
-    degrees = 90.0;
-  else if ([title isEqualToString: @"180 degrees"])
-    degrees = 180.0;
-  else if ([title isEqualToString: @"270 degrees"])
-    degrees = 270.0;
-  else
-    degrees = 0.0;
-
-  [self applyClipChangeNamed: @"Rotation"
-                    mutation: ^(VEClip *clip) {
-                      clip.rotationDegrees = degrees;
-                    }];
-  [(VEMLTEngine *)_document.engine
-      updateRotationDegrees: degrees onClipWithID: _currentClip.uniqueID];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
 }
 

@@ -25,7 +25,7 @@
                         reduction:(double)reduction
               transitionDuration:(double)transitionDuration
 {
-  self = [super initWithName:@"Audio Ducking"];
+  self = [super initWithName:_(@"Audio Ducking")];
   if (self != nil)
     {
       _timeline = timeline;

@@ -6,7 +6,8 @@ TEST_TOOL_NAME = t_Model_Asset t_Model_Clip t_Model_Keyframes \
 	t_Model_Relink t_VEKeyframeAnimation t_VEAutoMotionPreset t_VEDuckingEffect \
 	t_Model_MultiTrack t_VETimeline t_Model_Transitions t_Model_Recovery \
 	t_Model_Markers t_Model_AudioEffects t_Model_Ownership \
-	t_Model_Timecode t_Model_ToolLocator t_Model_Subtitles t_Model_Preferences
+	t_Model_Timecode t_Model_ToolLocator t_Model_Subtitles t_Model_Preferences \
+	t_Model_Translations
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework -I../../Model
 
@@ -30,6 +31,7 @@ t_Model_Timecode_OBJC_FILES = t_Model_Timecode.m $(MODEL_SOURCES)
 t_Model_ToolLocator_OBJC_FILES = t_Model_ToolLocator.m $(MODEL_SOURCES)
 t_Model_Subtitles_OBJC_FILES = t_Model_Subtitles.m $(MODEL_SOURCES)
 t_Model_Preferences_OBJC_FILES = t_Model_Preferences.m $(MODEL_SOURCES)
+t_Model_Translations_OBJC_FILES = t_Model_Translations.m $(MODEL_SOURCES)
 t_VETimeline_OBJC_FILES = t_VETimeline.m $(MODEL_SOURCES) \
 	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m
 

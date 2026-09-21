@@ -25,7 +25,7 @@
     {
       _missingAssets = [missingAssets copy];
       _results = [NSMutableDictionary new];
-      [self setTitle: @"Locate Missing Media"];
+      [self setTitle: _(@"Locate Missing Media")];
       /* +presentWithAssets:delegate: owns the dialog and releases it after
        * the modal session; closing must not free it a second time. */
       [self setReleasedWhenClosed: NO];
@@ -44,7 +44,7 @@
                                                             left: METRICS_CONTENT_SIDE_MARGIN
                                                       labelWidth: 0];
   [layout addCaption: [VEDialogLayout labelWithString:
-    @"The following media files could not be found:"]];
+    _(@"The following media files could not be found:")]];
 
   NSScrollView *scroll = [[NSScrollView alloc]
     initWithFrame: NSMakeRect(0, 0, innerWidth, listHeight)];
@@ -64,7 +64,7 @@
   tv.gridStyleMask = NSTableViewSolidHorizontalGridLineMask;
 
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"asset"];
-  col.title = @"Missing Asset";
+  col.title = _(@"Missing Asset");
   col.width = listSize.width;
   [tv addTableColumn: col];
   [col release];
@@ -75,17 +75,17 @@
   [layout addFullWidthView: scroll];
   [scroll release];
 
-  NSButton *doneButton = [VEDialogLayout pushButtonWithTitle: @"Done"
+  NSButton *doneButton = [VEDialogLayout pushButtonWithTitle: _(@"Done")
                                                       target: self
                                                       action: @selector(done:)];
   [doneButton setKeyEquivalent: @"\r"];
-  NSButton *ignoreAll = [VEDialogLayout pushButtonWithTitle: @"Ignore All"
+  NSButton *ignoreAll = [VEDialogLayout pushButtonWithTitle: _(@"Ignore All")
                                                      target: self
                                                      action: @selector(ignoreAll:)];
-  NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: @"Locate Folder..."
+  NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: _(@"Locate Folder...")
                                                           target: self
                                                           action: @selector(relinkMatching:)];
-  NSButton *locateFile = [VEDialogLayout pushButtonWithTitle: @"Locate File..."
+  NSButton *locateFile = [VEDialogLayout pushButtonWithTitle: _(@"Locate File...")
                                                       target: self
                                                       action: @selector(locateFile:)];
 
@@ -132,7 +132,7 @@
   panel.canChooseFiles = YES;
   panel.canChooseDirectories = NO;
   panel.allowsMultipleSelection = NO;
-  panel.message = [NSString stringWithFormat: @"Locate %@",
+  panel.message = [NSString stringWithFormat: _(@"Locate %@"),
                             asset.name ?: @"the missing media file"];
 
   [panel beginSheetModalForWindow: self completionHandler:
@@ -195,7 +195,7 @@
   panel.canChooseFiles = NO;
   panel.canChooseDirectories = YES;
   panel.allowsMultipleSelection = NO;
-  panel.message = @"Choose the folder the media was moved to";
+  panel.message = _(@"Choose the folder the media was moved to");
 
   [panel beginSheetModalForWindow: self completionHandler:
     ^(NSInteger result) {

@@ -312,8 +312,8 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                               code: VEMediaEngineErrorBadSettings
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
-                                 @"Project fps and resolution must be "
-                                 @"positive." }];
+                                 _(@"Project fps and resolution must be "
+                                   @"positive.") }];
       return NO;
     }
 
@@ -346,7 +346,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                        VEMediaEngineErrorServiceUnavailable
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The media engine could not start." }];
+                         _(@"The media engine could not start.") }];
       return NO;
     }
   memset(_profile, 0, sizeof(*_profile));
@@ -388,7 +388,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                      code: VEMediaEngineErrorRenderFailed
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"Titles can only be rendered on the main thread."
+                         _(@"Titles can only be rendered on the main thread.")
                       }];
       return NO;
     }
@@ -415,7 +415,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                      code: VEMediaEngineErrorRenderFailed
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The title graphic could not be rendered." }];
+                         _(@"The title graphic could not be rendered.") }];
       return nil;
     }
 
@@ -427,7 +427,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                      code: VEMediaEngineErrorRenderFailed
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The title graphic could not be rendered." }];
+                         _(@"The title graphic could not be rendered.") }];
       return nil;
     }
   NSString *dir =
@@ -449,7 +449,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                      code: VEMediaEngineErrorRenderFailed
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The title graphic could not be written." }];
+                         _(@"The title graphic could not be written.") }];
       return nil;
     }
   [_tempFiles addObject: path];
@@ -563,8 +563,8 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                                      userInfo:
                                 @{ NSLocalizedDescriptionKey:
                                      [NSString stringWithFormat:
-                                                   @"Clip %@ references "
-                                                   @"unknown asset %@",
+                                                   _(@"Clip %@ references "
+                                                     @"unknown asset %@"),
                                                    clip.uniqueID,
                                                    clip.assetID] }];
           return NULL;
@@ -621,8 +621,8 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
                                  [NSString stringWithFormat:
-                                               @"Media service %@ could "
-                                               @"not open %@",
+                                               _(@"Media service %@ could "
+                                                 @"not open %@"),
                                                service ?: @"loader",
                                                resource] }];
       return NULL;
@@ -1537,8 +1537,8 @@ static NSError *VETransitionServiceError(NSString *service)
                          userInfo:
                            @{ NSLocalizedDescriptionKey:
                                 [NSString stringWithFormat:
-                                  @"The MLT service '%@' needed for "
-                                  @"transitions is unavailable.", service] }];
+                                  _(@"The MLT service '%@' needed for "
+                                    @"transitions is unavailable."), service] }];
 }
 
 /* Dips and the fades at either end of the storyline go through white only
@@ -1786,8 +1786,8 @@ static const char *VETransitionColour(VETransitionModel *model)
                               code: VEMediaEngineErrorServiceUnavailable
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
-                                 @"The MLT playlist service is "
-                                 @"unavailable." }];
+                                 _(@"The MLT playlist service is "
+                                   @"unavailable.") }];
       return NULL;
     }
   [_playlists addObject: [NSValue valueWithPointer: playlist]];
@@ -2171,7 +2171,7 @@ static const char *VETransitionColour(VETransitionModel *model)
                               code: VEMediaEngineErrorBadSettings
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
-                                 @"The project has no settings." }];
+                                 _(@"The project has no settings.") }];
       return NO;
     }
   if (![self ensureProfileWithSettings: project.settings error: error])
@@ -2199,7 +2199,7 @@ static const char *VETransitionColour(VETransitionModel *model)
                               code: VEMediaEngineErrorServiceUnavailable
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
-                                 @"The MLT tractor could not be created."
+                                 _(@"The MLT tractor could not be created.")
                               }];
       return NO;
     }
@@ -2218,7 +2218,7 @@ static const char *VETransitionColour(VETransitionModel *model)
                               code: VEMediaEngineErrorServiceUnavailable
                           userInfo:
                             @{ NSLocalizedDescriptionKey:
-                                 @"The MLT colour producer is unavailable."
+                                 _(@"The MLT colour producer is unavailable.")
                               }];
       return NO;
     }
@@ -2285,8 +2285,8 @@ static const char *VETransitionColour(VETransitionModel *model)
                                   code: VEMediaEngineErrorServiceUnavailable
                               userInfo:
                                 @{ NSLocalizedDescriptionKey:
-                                     @"The qtblend compositor is required "
-                                     @"but unavailable." }];
+                                     _(@"The qtblend compositor is required "
+                                       @"but unavailable.") }];
           return NO;
         }
       NSString *rotationAnim = nil;
@@ -2871,7 +2871,7 @@ static const char *VETransitionColour(VETransitionModel *model)
                               code: VEMediaEngineErrorRenderFailed
                           userInfo:
                 @{ NSLocalizedDescriptionKey:
-                     @"The export settings do not describe a film." }];
+                     _(@"The export settings do not describe a film.") }];
       return nil;
     }
 
@@ -2896,7 +2896,7 @@ static const char *VETransitionColour(VETransitionModel *model)
                                  code: VEMediaEngineErrorRenderFailed
                              userInfo:
                 @{ NSLocalizedDescriptionKey:
-                     @"The render graph could not be serialized." }];
+                     _(@"The render graph could not be serialized.") }];
   return xml;
 }
 

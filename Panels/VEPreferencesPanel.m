@@ -47,7 +47,7 @@ static const NSUInteger kTextSizeCount = 4;
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
                   defer: YES];
-  [_window setTitle: @"Preferences"];
+  [_window setTitle: _(@"Preferences")];
   [_window setReleasedWhenClosed: NO];
 
   NSView *content = [_window contentView];
@@ -56,14 +56,14 @@ static const NSUInteger kTextSizeCount = 4;
                                     left: METRICS_CONTENT_SIDE_MARGIN
                               labelWidth: 150];
 
-  [layout addGroupTitle: @"New Projects"];
+  [layout addGroupTitle: _(@"New Projects")];
   _widthField = [VEDialogLayout textFieldWithWidth: 70];
   _heightField = [VEDialogLayout textFieldWithWidth: 70];
   [_widthField setTarget: self];
   [_widthField setAction: @selector(apply:)];
   [_heightField setTarget: self];
   [_heightField setAction: @selector(apply:)];
-  [layout addRowWithLabel: @"Frame Size:"
+  [layout addRowWithLabel: _(@"Frame Size:")
                  controls: @[ _widthField,
                               [VEDialogLayout labelWithString: @"x"],
                               _heightField ]];
@@ -71,42 +71,42 @@ static const NSUInteger kTextSizeCount = 4;
   _fpsField = [VEDialogLayout textFieldWithWidth: 70];
   [_fpsField setTarget: self];
   [_fpsField setAction: @selector(apply:)];
-  [layout addRowWithLabel: @"Frame Rate:"
+  [layout addRowWithLabel: _(@"Frame Rate:")
                  controls: @[ _fpsField,
                               [VEDialogLayout labelWithString: @"fps"] ]];
 
   _proxyPopup = [VEDialogLayout popUpButtonWithItems:
-    @[ @"Automatic", @"Never", @"Ask" ] width: 140];
+    @[ _(@"Automatic"), _(@"Never"), _(@"Ask") ] width: 140];
   [_proxyPopup setTarget: self];
   [_proxyPopup setAction: @selector(apply:)];
-  [layout addRowWithLabel: @"Proxies:" controls: @[ _proxyPopup ]];
+  [layout addRowWithLabel: _(@"Proxies:") controls: @[ _proxyPopup ]];
 
   [layout beginGroup];
-  [layout addGroupTitle: @"Unsaved Work"];
+  [layout addGroupTitle: _(@"Unsaved Work")];
   _recoverySlider = [VEDialogLayout sliderWithWidth: 160
                                            minValue: 1.0
                                            maxValue: 30.0];
   [_recoverySlider setTarget: self];
   [_recoverySlider setAction: @selector(apply:)];
   _recoveryLabel = [VEDialogLayout valueLabelWithString: @"2s" width: 60];
-  [layout addRowWithLabel: @"Write After:"
+  [layout addRowWithLabel: _(@"Write After:")
                  controls: @[ _recoverySlider, _recoveryLabel ]];
 
   [layout beginGroup];
-  [layout addGroupTitle: @"Timeline"];
+  [layout addGroupTitle: _(@"Timeline")];
   _textSizePopup = [VEDialogLayout popUpButtonWithItems:
-    @[ @"Small", @"Medium", @"Large", @"Largest" ] width: 140];
+    @[ _(@"Small"), _(@"Medium"), _(@"Large"), _(@"Largest") ] width: 140];
   [_textSizePopup setTarget: self];
   [_textSizePopup setAction: @selector(apply:)];
-  [layout addRowWithLabel: @"Text Size:" controls: @[ _textSizePopup ]];
+  [layout addRowWithLabel: _(@"Text Size:") controls: @[ _textSizePopup ]];
   _contrastCheckbox =
-    [VEDialogLayout checkboxWithTitle: @"High Contrast Timeline"
+    [VEDialogLayout checkboxWithTitle: _(@"High Contrast Timeline")
                                target: self
                                action: @selector(apply:)];
   [layout addRowWithLabel: @"" controls: @[ _contrastCheckbox ]];
 
   NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: @"Close"
+    [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
                                  action: @selector(close:)];
   [closeButton setKeyEquivalent: @"\r"];

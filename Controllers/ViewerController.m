@@ -367,27 +367,27 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   _beginButton = [self transportButtonWithTitle: @"|<"
                                          action: @selector(gotoBeginning:)
-                                        toolTip: @"Go to Start (Home)"
+                                        toolTip: _(@"Go to Start (Home)")
                                           width: 32];
   _backButton = [self transportButtonWithTitle: @"<"
                                         action: @selector(stepBackward:)
-                                       toolTip: @"Previous Frame (Left Arrow)"
+                                       toolTip: _(@"Previous Frame (Left Arrow)")
                                          width: 30];
-  _playButton = [self transportButtonWithTitle: @"Play"
+  _playButton = [self transportButtonWithTitle: _(@"Play")
                                         action: @selector(togglePlayPause:)
-                                       toolTip: @"Play or Pause (Space)"
+                                       toolTip: _(@"Play or Pause (Space)")
                                          width: 60];
   _forwardButton = [self transportButtonWithTitle: @">"
                                            action: @selector(stepForward:)
-                                          toolTip: @"Next Frame (Right Arrow)"
+                                          toolTip: _(@"Next Frame (Right Arrow)")
                                             width: 30];
   _endButton = [self transportButtonWithTitle: @">|"
                                        action: @selector(gotoEnd:)
-                                      toolTip: @"Go to End (End)"
+                                      toolTip: _(@"Go to End (End)")
                                         width: 32];
-  _fullscreenButton = [self transportButtonWithTitle: @"Full Screen"
+  _fullscreenButton = [self transportButtonWithTitle: _(@"Full Screen")
                                               action: @selector(toggleFullscreen:)
-                                             toolTip: @"Full Screen (Shift Command F)"
+                                             toolTip: _(@"Full Screen (Shift Command F)")
                                                width: kFullscreenButtonWidth];
 
   _timeField = [self nonEditableLabelWithFrame:
@@ -403,7 +403,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_volumeSlider setAction: @selector(volumeChanged:)];
   /* The engine facade exposes no audio control yet; keep the user's value
    * so it can be applied the moment the facade grows one. */
-  _volumeSlider.toolTip = @"Volume";
+  _volumeSlider.toolTip = _(@"Volume");
 
   NSArray *barControls = @[ _beginButton, _backButton, _playButton,
                             _forwardButton, _endButton, _fullscreenButton,
@@ -424,20 +424,20 @@ static const CGFloat kRangeButtonWidth = 64.0;
 /* Set In / Set Out are push-on/push-off buttons so "point is set" shows
    * as a highlighted (blue) pressed state; owner code drives state via
    * setState:. */
-  _setInButton = [self transportButtonWithTitle: @"Set In"
+  _setInButton = [self transportButtonWithTitle: _(@"Set In")
                                          action: @selector(setInPointAction:)
-                                        toolTip: @"Start the part of the media to add here"
+                                        toolTip: _(@"Start the part of the media to add here")
                                           width: kRangeButtonWidth];
   [_setInButton setButtonType: NSPushOnPushOffButton];
-  _setOutButton = [self transportButtonWithTitle: @"Set Out"
+  _setOutButton = [self transportButtonWithTitle: _(@"Set Out")
                                           action: @selector(setOutPointAction:)
-                                         toolTip: @"End the part of the media to add here"
+                                         toolTip: _(@"End the part of the media to add here")
                                            width: kRangeButtonWidth + 6];
   [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
-    [self transportButtonWithTitle: @"Add"
+    [self transportButtonWithTitle: _(@"Add")
                             action: @selector(addAssetToTimelineAction:)
-                           toolTip: @"Add the media to the film (Return in the browser)"
+                           toolTip: _(@"Add the media to the film (Return in the browser)")
                              width: 48];
   _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
@@ -579,7 +579,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
     }
   [_playbackStartWall release];
   _playbackStartWall = nil;
-  _playButton.title = @"Play";
+  _playButton.title = _(@"Play");
 }
 
 - (void)startPlayback
@@ -593,7 +593,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_playbackStartWall release];
   _playbackStartWall = [[NSDate alloc] init];
 
-  _playButton.title = @"Pause";
+  _playButton.title = _(@"Pause");
   /* Ten pulls per second keeps the UI responsive; finer smoothness comes
    * with a push playback pipeline later (SPEC 26). */
   _playTimer = [[NSTimer timerWithTimeInterval: 0.1
@@ -796,7 +796,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)updateRangeDisplay
 {
   _rangeField.stringValue =
-    [NSString stringWithFormat: @"In %@ / Out %@",
+    [NSString stringWithFormat: _(@"In %@ / Out %@"),
               VEFormatClock(_inPoint, _fps), VEFormatClock(_outPoint, _fps)];
 }
 
@@ -837,7 +837,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
   _fullscreenWindow = window;   // our ivar keeps the window itself
 
-  _fullscreenButton.title = @"Exit Full Screen";
+  _fullscreenButton.title = _(@"Exit Full Screen");
 }
 
 - (void)exitFullscreen
@@ -855,7 +855,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
   [_fullscreenWindow release];
   _fullscreenWindow = nil;
 
-  _fullscreenButton.title = @"Full Screen";
+  _fullscreenButton.title = _(@"Full Screen");
   [self renderAtPosition: _position];
 }
 
@@ -965,7 +965,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
                                 forMode: NSDefaultRunLoopMode];
     }
 
-  _pipButton.title = @"Exit PiP";
+  _pipButton.title = _(@"Exit PiP");
 }
 
 - (void)exitPiP

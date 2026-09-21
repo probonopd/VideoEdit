@@ -173,6 +173,20 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `Resources/TitleTemplates` put into `Library/VideoEdit/TitleTemplates`
   joins the built-in styles in the Title Editor.
 
+## Translations
+
+- VideoEdit is translated into German. Mark every text the user reads
+  with `_(@"...")`; names the model hands to the interface (effect,
+  transition, motion and title style names, effect parameter names) are
+  translated where they are shown, `_(definition.label)`.
+- Add every new text to `English.lproj/Localizable.strings` and
+  `German.lproj/Localizable.strings` (UTF-8); `t_Model_Translations`
+  fails on a missing text or a translation that changes the placeholders.
+  English gives the effect parameter keys (`gain-b`) their words.
+- Never decide what a menu or popup item means by its title: give it a
+  tag or represented object, the title changes with the language.
+- Try it: `./VideoEdit.app/VideoEdit -NSLanguages '(German)'`.
+
 ## Timeline and engine facts
 
 - Storyline transitions live on the left clip's `transitionOut`; the

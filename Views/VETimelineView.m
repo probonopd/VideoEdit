@@ -1791,16 +1791,16 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSMenu *menu = [[NSMenu alloc] init];
   if (markerID != nil)
     {
-      [menu addItemWithTitle: @"Rename Marker..."
+      [menu addItemWithTitle: _(@"Rename Marker...")
                       action: @selector(renameMarkerAction:)
                keyEquivalent: @""];
-      [menu addItemWithTitle: @"Delete Marker"
+      [menu addItemWithTitle: _(@"Delete Marker")
                       action: @selector(deleteMarkerAction:)
                keyEquivalent: @""];
     }
   else
     {
-      [menu addItemWithTitle: @"Add Marker Here"
+      [menu addItemWithTitle: _(@"Add Marker Here")
                       action: @selector(addMarkerHereAction:)
                keyEquivalent: @""];
     }
@@ -1858,40 +1858,40 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSMenu *menu = [[NSMenu alloc] init];
   if (clip != nil && [clip isTitleClip])
     {
-      [menu addItemWithTitle: @"Edit Title..."
+      [menu addItemWithTitle: _(@"Edit Title...")
                        action: @selector(editTitleAction:)
                 keyEquivalent: @""];
       [menu addItem: [NSMenuItem separatorItem]];
     }
-  [menu addItemWithTitle: @"Split at Playhead"
+  [menu addItemWithTitle: _(@"Split at Playhead")
                    action: @selector(splitAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Transition In..."
+  [menu addItemWithTitle: _(@"Transition In...")
                    action: @selector(transitionInAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Transition Out..."
+  [menu addItemWithTitle: _(@"Transition Out...")
                    action: @selector(transitionOutAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Duplicate"
+  [menu addItemWithTitle: _(@"Duplicate")
                    action: @selector(duplicateAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Copy"
+  [menu addItemWithTitle: _(@"Copy")
                    action: @selector(copyAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Paste at Playhead"
+  [menu addItemWithTitle: _(@"Paste at Playhead")
                    action: @selector(pasteAction:)
             keyEquivalent: @""];
   [menu addItem: [NSMenuItem separatorItem]];
-  [menu addItemWithTitle: @"Delete"
+  [menu addItemWithTitle: _(@"Delete")
                    action: @selector(deleteAction:)
             keyEquivalent: @""];
-  [menu addItemWithTitle: @"Ripple Delete"
+  [menu addItemWithTitle: _(@"Ripple Delete")
                    action: @selector(rippleDeleteAction:)
             keyEquivalent: @""];
   if (rowTrack != nil)
     {
       [menu addItem: [NSMenuItem separatorItem]];
-      NSString *title = [NSString stringWithFormat: @"Remove Track %@",
+      NSString *title = [NSString stringWithFormat: _(@"Remove Track %@"),
                                   [[self timeline] nameForTrack: rowTrack]];
       [menu addItemWithTitle: title
                       action: @selector(removeTrackAction:)

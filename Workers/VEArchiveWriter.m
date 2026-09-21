@@ -98,7 +98,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 1
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"Could not create temp directory." }]
+                                                _(@"Could not create temp directory.") }]
             tempDir: nil];
       [pool release];
       return;
@@ -118,7 +118,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 2
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"Could not copy project file." }]
+                                                _(@"Could not copy project file.") }]
             tempDir: _tempDir];
       [pool release];
       return;
@@ -138,7 +138,7 @@
                   [NSError errorWithDomain: @"VEArchiveWriter"
                                        code: 3
                                    userInfo: @{ NSLocalizedDescriptionKey:
-                                                    @"Archive cancelled." }]
+                                                    _(@"Archive cancelled.") }]
                 tempDir: _tempDir];
           [pool release];
           return;
@@ -181,7 +181,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 4
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"zip command not found." }]
+                                                _(@"zip command not found.") }]
             tempDir: _tempDir];
       [pool release];
       return;
@@ -213,7 +213,7 @@
                                    code: 5
                                userInfo: @{ NSLocalizedDescriptionKey:
                                                 [NSString stringWithFormat:
-                                                      @"Could not start zip: %@",
+                                                      _(@"Could not start zip: %@"),
                                                       exc.reason ?: exc.name] }]
             tempDir: _tempDir];
       [pool release];
@@ -237,7 +237,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 3
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"Archive cancelled." }]
+                                                _(@"Archive cancelled.") }]
             tempDir: _tempDir];
       [pool release];
       return;
@@ -249,7 +249,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 6
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"zip command failed." }]
+                                                _(@"zip command failed.") }]
             tempDir: _tempDir];
       [pool release];
       return;
@@ -264,7 +264,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 7
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"Archive was not created." }]
+                                                _(@"Archive was not created.") }]
             tempDir: _tempDir];
       [pool release];
       return;
@@ -279,7 +279,7 @@
               [NSError errorWithDomain: @"VEArchiveWriter"
                                    code: 8
                                userInfo: @{ NSLocalizedDescriptionKey:
-                                                @"Could not move archive to final location." }]
+                                                _(@"Could not move archive to final location.") }]
             tempDir: _tempDir];
       [pool release];
       return;

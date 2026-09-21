@@ -37,12 +37,12 @@
   [field setStringValue: text ?: @""];
   [layout addRowWithLabel: label controls: @[ field ]];
 
-  NSButton *ok = [VEDialogLayout pushButtonWithTitle: @"OK"
+  NSButton *ok = [VEDialogLayout pushButtonWithTitle: _(@"OK")
                                               target: NSApp
                                               action: @selector(stopModal)];
   [ok setKeyEquivalent: @"\r"];
   NSButton *cancel =
-    [VEDialogLayout pushButtonWithTitle: @"Cancel"
+    [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                  target: NSApp
                                  action: @selector(abortModal)];
   [cancel setKeyEquivalent: @"\e"];

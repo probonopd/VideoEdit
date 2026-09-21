@@ -105,7 +105,7 @@ NSString * const VEProxyManagerErrorDomain = @"VEProxyManagerErrorDomain";
             [NSError errorWithDomain: VEProxyManagerErrorDomain
                                 code: VEProxyManagerErrorGenerationFailed
                             userInfo: @{ NSLocalizedDescriptionKey:
-                                           @"Asset is nil or has no ID." }];
+                                           _(@"Asset is nil or has no ID.") }];
           completion(NO, error);
         }
       return;

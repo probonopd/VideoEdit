@@ -266,17 +266,17 @@
                                      code: VEProjectErrorBadFormat
                                  userInfo:
           @{ NSLocalizedDescriptionKey:
-               @"No subtitles could be read from this file.",
+               _(@"No subtitles could be read from this file."),
              NSLocalizedRecoverySuggestionErrorKey:
-               @"VideoEdit reads SRT files, where each entry has a "
-               @"number, a line with its times and its text." }];
+               _(@"VideoEdit reads SRT files, where each entry has a "
+                 @"number, a line with its times and its text.") }];
       return NO;
     }
 
   VESetSubtitlesCommand *cmd =
     [[VESetSubtitlesCommand alloc] initWithProject: _project
                                          subtitles: subtitles
-                                              name: @"Import Subtitles"];
+                                              name: _(@"Import Subtitles")];
   [_commandStack executeCommand: cmd];
   [cmd release];
   [_timelineController syncEngineWithTimeline];
@@ -349,10 +349,10 @@
   if (mode == VEProxyModeAsk)
     {
       NSAlert *alert = [[NSAlert alloc] init];
-      [alert setMessageText: @"Use Proxy for Playback?"];
-      [alert setInformativeText: @"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality."];
-      [alert addButtonWithTitle: @"Use Proxy"];
-      [alert addButtonWithTitle: @"Use Original"];
+      [alert setMessageText: _(@"Use Proxy for Playback?")];
+      [alert setInformativeText: _(@"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality.")];
+      [alert addButtonWithTitle: _(@"Use Proxy")];
+      [alert addButtonWithTitle: _(@"Use Original")];
       [alert setAlertStyle: NSInformationalAlertStyle];
       NSInteger result = [alert runModal];
       [alert release];

@@ -39,7 +39,7 @@ static const CGFloat kPanelWidth = 460.0;
                   styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                     backing: NSBackingStoreBuffered
                       defer: YES];
-      [_window setTitle: @"Mixer"];
+      [_window setTitle: _(@"Mixer")];
       [_window setReleasedWhenClosed: NO];
     }
   return self;
@@ -77,7 +77,7 @@ static const CGFloat kPanelWidth = 460.0;
   NSArray<VETrack *> *tracks = [self tracks];
   if ([tracks count] == 0)
     [layout addCaption:
-      [VEDialogLayout labelWithString: @"No project is open."]];
+      [VEDialogLayout labelWithString: _(@"No project is open.")]];
 
   NSInteger index = 0;
   for (VETrack *track in tracks)
@@ -103,14 +103,14 @@ static const CGFloat kPanelWidth = 460.0;
                                                   action: @selector(muteChanged:)];
       [mute setState: track.muted ? NSOnState : NSOffState];
       [mute setTag: index];
-      [mute setToolTip: @"Mute"];
+      [mute setToolTip: _(@"Mute")];
 
       NSButton *solo = [VEDialogLayout checkboxWithTitle: @"S"
                                                   target: self
                                                   action: @selector(soloChanged:)];
       [solo setState: track.soloed ? NSOnState : NSOffState];
       [solo setTag: index];
-      [solo setToolTip: @"Solo"];
+      [solo setToolTip: _(@"Solo")];
 
       [layout addRowWithLabel:
                 [_document.project.timeline nameForTrack: track]
@@ -120,7 +120,7 @@ static const CGFloat kPanelWidth = 460.0;
     }
 
   NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: @"Close"
+    [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
                                  action: @selector(close:)];
   [closeButton setKeyEquivalent: @"\r"];
@@ -160,7 +160,7 @@ static const CGFloat kPanelWidth = 460.0;
 {
   double value = [sender doubleValue];
   [self applyToTrack: [self trackForSender: sender]
-                name: @"Track Gain"
+                name: _(@"Track Gain")
             mutation: ^(VETrack *track) { track.gain = value; }];
 }
 
@@ -168,7 +168,7 @@ static const CGFloat kPanelWidth = 460.0;
 {
   double value = [sender doubleValue];
   [self applyToTrack: [self trackForSender: sender]
-                name: @"Track Pan"
+                name: _(@"Track Pan")
             mutation: ^(VETrack *track) { track.pan = value; }];
 }
 
@@ -176,7 +176,7 @@ static const CGFloat kPanelWidth = 460.0;
 {
   BOOL muted = ([sender state] == NSOnState);
   [self applyToTrack: [self trackForSender: sender]
-                name: muted ? @"Mute Track" : @"Unmute Track"
+                name: muted ? _(@"Mute Track") : _(@"Unmute Track")
             mutation: ^(VETrack *track) { track.muted = muted; }];
 }
 
@@ -184,7 +184,7 @@ static const CGFloat kPanelWidth = 460.0;
 {
   BOOL soloed = ([sender state] == NSOnState);
   [self applyToTrack: [self trackForSender: sender]
-                name: soloed ? @"Solo Track" : @"Unsolo Track"
+                name: soloed ? _(@"Solo Track") : _(@"Unsolo Track")
             mutation: ^(VETrack *track) { track.soloed = soloed; }];
 }
 

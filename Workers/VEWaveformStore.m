@@ -112,7 +112,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"Audio analysis could not start for this media."
+              _(@"Audio analysis could not start for this media.")
           }];
       return NO;
     }
@@ -127,8 +127,8 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"ffmpeg was not found. VideoEdit needs FFmpeg to read the "
-              @"sound of a clip."
+              _(@"ffmpeg was not found. VideoEdit needs FFmpeg to read the "
+                @"sound of a clip.")
           }];
       return NO;
     }
@@ -203,7 +203,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"The audio could not be analyzed."
+              _(@"The audio could not be analyzed.")
           }];
       return NO;
     }
@@ -230,7 +230,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"The audio analysis could not be saved."
+              _(@"The audio analysis could not be saved.")
           }];
       return NO;
     }

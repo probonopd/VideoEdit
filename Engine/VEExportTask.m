@@ -603,8 +603,8 @@ static NSString *VEPercentageInLine(NSString *line)
                               code: VEMediaEngineErrorServiceUnavailable
                           userInfo:
                 @{ NSLocalizedDescriptionKey:
-                     @"The melt command-line renderer could not be "
-                     @"found." }];
+                     _(@"The melt command-line renderer could not be "
+                       @"found.") }];
       return NO;
     }
 
@@ -625,8 +625,8 @@ static NSString *VEPercentageInLine(NSString *line)
                               code: VEMediaEngineErrorRenderFailed
                           userInfo:
                 @{ NSLocalizedDescriptionKey:
-                     @"The export working directory could not be "
-                     @"created." }];
+                     _(@"The export working directory could not be "
+                       @"created.") }];
       return NO;
     }
   NSString *xmlPath = [dir stringByAppendingPathComponent: @"graph.xml"];
@@ -642,7 +642,7 @@ static NSString *VEPercentageInLine(NSString *line)
                               code: VEMediaEngineErrorRenderFailed
                           userInfo:
                 @{ NSLocalizedDescriptionKey:
-                     @"The render graph could not be written." }];
+                     _(@"The render graph could not be written.") }];
       return NO;
     }
   [_stateLock lock];
@@ -700,8 +700,8 @@ static NSString *VEPercentageInLine(NSString *line)
                           userInfo:
                 @{ NSLocalizedDescriptionKey:
                      [NSString stringWithFormat:
-                                   @"The melt renderer could not be "
-                                   @"launched: %@",
+                                   _(@"The melt renderer could not be "
+                                     @"launched: %@"),
                                    exception.reason ?: exception.name]
                  }];
       return NO;
@@ -930,7 +930,7 @@ static NSString *VEPercentageInLine(NSString *line)
                       userInfo:
             @{ NSLocalizedDescriptionKey:
                  [NSString stringWithFormat:
-                               @"The exporter exited with status %d.",
+                               _(@"The exporter exited with status %d."),
                                exitCode],
                NSLocalizedRecoverySuggestionErrorKey:
                  stderrTail }];
@@ -941,8 +941,8 @@ static NSString *VEPercentageInLine(NSString *line)
                           code: VEMediaEngineErrorRenderFailed
                       userInfo:
             @{ NSLocalizedDescriptionKey:
-                 @"The exporter reported success but produced no "
-                 @"output file." }];
+                 _(@"The exporter reported success but produced no "
+                   @"output file.") }];
   return nil;
 }
 
@@ -967,7 +967,7 @@ static NSString *VEPercentageInLine(NSString *line)
       [NSError errorWithDomain: VEMediaEngineErrorDomain
                           code: VEMediaEngineErrorCancelled
                       userInfo:
-            @{ NSLocalizedDescriptionKey: @"The export was cancelled." }];
+            @{ NSLocalizedDescriptionKey: _(@"The export was cancelled.") }];
 
   NSMutableDictionary *info = [NSMutableDictionary dictionary];
   if (tempPath)

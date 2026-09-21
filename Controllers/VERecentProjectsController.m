@@ -108,7 +108,7 @@ static NSString *kRecentProjectsKey = @"VERecentProjectURLs";
 
   if ([urls count] == 0)
     {
-      NSMenuItem *emptyItem = (NSMenuItem *)[menu addItemWithTitle: @"No Recent Projects"
+      NSMenuItem *emptyItem = (NSMenuItem *)[menu addItemWithTitle: _(@"No Recent Projects")
                                               action: NULL
                                        keyEquivalent: @""];
       [emptyItem setEnabled: NO];
@@ -130,7 +130,7 @@ static NSString *kRecentProjectsKey = @"VERecentProjectURLs";
     }
 
   [menu addItem: [NSMenuItem separatorItem]];
-  NSMenuItem *clearItem = (NSMenuItem *)[menu addItemWithTitle: @"Clear Recent Items"
+  NSMenuItem *clearItem = (NSMenuItem *)[menu addItemWithTitle: _(@"Clear Recent Items")
                                            action: @selector(clearRecentProjects:)
                                     keyEquivalent: @""];
   [clearItem setTarget: target];

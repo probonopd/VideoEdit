@@ -252,7 +252,7 @@
         [[VEClipStateCommand alloc]
             initWithTimeline: timeline
                       clipID: clip.uniqueID
-                        name: @"Label Color"
+                        name: _(@"Label Color")
                     mutation: ^(VEClip *target) {
                       target.colorLabelHex = hex;
                     }];
@@ -261,7 +261,7 @@
   if ([parts count] == 0)
     return;
 
-  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Label Color"
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Label Color")
                                                     commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
@@ -548,7 +548,7 @@
     [[VEClipStateCommand alloc]
         initWithTimeline: _document.project.timeline
                   clipID: clip.uniqueID
-                    name: @"Edit Title"
+                    name: _(@"Edit Title")
                 mutation: ^(VEClip *target) {
                   target.titlePayload = payload;
                   target.autoMotionPreset = motion;
@@ -611,8 +611,8 @@
   if (marker == nil)
     return;
 
-  NSString *label = [VETextPrompt runWithTitle: @"Marker"
-                                         label: @"Name:"
+  NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
+                                         label: _(@"Name:")
                                           text: marker.label];
   if (label == nil)
     return;
@@ -892,7 +892,7 @@
       NSBeep();
       return;
     }
-  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Nudge"
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Nudge")
                                                     commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
@@ -918,7 +918,7 @@
         [[VEClipStateCommand alloc]
             initWithTimeline: _document.project.timeline
                       clipID: clip.uniqueID
-                        name: @"Trim Clips"
+                        name: _(@"Trim Clips")
                     mutation: ^(VEClip *target) {
                       target.sourceIn = newIn;
                       target.sourceOut = newOut;
@@ -928,7 +928,7 @@
   if ([parts count] == 0)
     return;
 
-  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: @"Trim Clips"
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Trim Clips")
                                                     commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
@@ -953,7 +953,7 @@
         [[VEClipStateCommand alloc]
             initWithTimeline: _document.project.timeline
                       clipID: clip.uniqueID
-                        name: @"Match Durations"
+                        name: _(@"Match Durations")
                     mutation: ^(VEClip *target) {
                       target.sourceOut = newOut;
                     }];
@@ -963,7 +963,7 @@
     return;
 
   VEGroupCommand *cmd =
-    [[VEGroupCommand alloc] initWithName: @"Match Durations"
+    [[VEGroupCommand alloc] initWithName: _(@"Match Durations")
                                 commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];

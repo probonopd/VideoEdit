@@ -17,7 +17,7 @@
 #import "VERecoveryStore.h"
 #import "VEProject.h"
 #import "MainWindowController.h"
-#import "VELabelColors.h"
+#import "VEMenuChoices.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "TimelineController.h"
@@ -39,40 +39,40 @@
   [appItem setSubmenu: appMenu];
   [appMenu release];
 
-  [appMenu addItemWithTitle: @"About VideoEdit"
+  [appMenu addItemWithTitle: _(@"About VideoEdit")
                      action: @selector(orderFrontStandardAboutPanel:)
               keyEquivalent: @""];
   [appMenu addItem: [NSMenuItem separatorItem]];
-  [appMenu addItemWithTitle: @"Preferences..."
+  [appMenu addItemWithTitle: _(@"Preferences...")
                      action: @selector(showPreferences:)
               keyEquivalent: @","];
   [appMenu addItem: [NSMenuItem separatorItem]];
-  [appMenu addItemWithTitle: @"Quit VideoEdit"
+  [appMenu addItemWithTitle: _(@"Quit VideoEdit")
                      action: @selector(terminate:)
               keyEquivalent: @"q"];
 
   NSMenuItem *fileItem = [[NSMenuItem alloc] init];
-  [fileItem setTitle: @"File"];
+  [fileItem setTitle: _(@"File")];
   [mainMenu addItem: fileItem];
   [fileItem release];
 
-  NSMenu *fileMenu = [[NSMenu alloc] initWithTitle: @"File"];
+  NSMenu *fileMenu = [[NSMenu alloc] initWithTitle: _(@"File")];
   [fileItem setSubmenu: fileMenu];
   [fileMenu release];
 
-  [fileMenu addItemWithTitle: @"New Project"
+  [fileMenu addItemWithTitle: _(@"New Project")
                       action: @selector(newDocument:)
                keyEquivalent: @"n"];
-  [fileMenu addItemWithTitle: @"Open..."
+  [fileMenu addItemWithTitle: _(@"Open...")
                       action: @selector(openDocument:)
                keyEquivalent: @"o"];
   /* Projects that were opened or saved before, so a film can be
    * continued without hunting for its file. */
   NSMenuItem *recentItem =
-    (NSMenuItem *)[fileMenu addItemWithTitle: @"Open Recent"
+    (NSMenuItem *)[fileMenu addItemWithTitle: _(@"Open Recent")
                                       action: NULL
                                keyEquivalent: @""];
-  NSMenu *recentMenu = [[NSMenu alloc] initWithTitle: @"Open Recent"];
+  NSMenu *recentMenu = [[NSMenu alloc] initWithTitle: _(@"Open Recent")];
   [recentItem setSubmenu: recentMenu];
   [recentMenu release];
   [_openRecentMenu release];
@@ -84,108 +84,108 @@
            name: VERecentProjectsDidChangeNotification
          object: nil];
 
-  [fileMenu addItemWithTitle: @"Import Media..."
+  [fileMenu addItemWithTitle: _(@"Import Media...")
                       action: @selector(importMedia:)
                keyEquivalent: @"i"];
   [fileMenu addItem: [NSMenuItem separatorItem]];
   /* Closing the window closes its project, asking to save it first. */
-  [fileMenu addItemWithTitle: @"Close"
+  [fileMenu addItemWithTitle: _(@"Close")
                       action: @selector(performClose:)
                keyEquivalent: @"w"];
-  [fileMenu addItemWithTitle: @"Save"
+  [fileMenu addItemWithTitle: _(@"Save")
                       action: @selector(saveDocument:)
                keyEquivalent: @"s"];
-  [fileMenu addItemWithTitle: @"Save As..."
+  [fileMenu addItemWithTitle: _(@"Save As...")
                       action: @selector(saveDocumentAs:)
                keyEquivalent: @"S"];
   [[fileMenu itemAtIndex: [fileMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [fileMenu addItem: [NSMenuItem separatorItem]];
-  [fileMenu addItemWithTitle: @"Export..."
+  [fileMenu addItemWithTitle: _(@"Export...")
                       action: @selector(showExportPanel:)
                keyEquivalent: @"e"];
   /* Project and media in one file, for moving a film to another
    * machine without its clips going missing. */
-  [fileMenu addItemWithTitle: @"Archive Project..."
+  [fileMenu addItemWithTitle: _(@"Archive Project...")
                       action: @selector(archiveProject:)
                keyEquivalent: @""];
   [fileMenu addItem: [NSMenuItem separatorItem]];
-  [fileMenu addItemWithTitle: @"Import Subtitles..."
+  [fileMenu addItemWithTitle: _(@"Import Subtitles...")
                       action: @selector(importSubtitles:)
                keyEquivalent: @""];
-  [fileMenu addItemWithTitle: @"Export Subtitles..."
+  [fileMenu addItemWithTitle: _(@"Export Subtitles...")
                       action: @selector(exportSubtitles:)
                keyEquivalent: @""];
 
   NSMenuItem *editItem = [[NSMenuItem alloc] init];
-  [editItem setTitle: @"Edit"];
+  [editItem setTitle: _(@"Edit")];
   [mainMenu addItem: editItem];
   [editItem release];
 
-  NSMenu *editMenu = [[NSMenu alloc] initWithTitle: @"Edit"];
+  NSMenu *editMenu = [[NSMenu alloc] initWithTitle: _(@"Edit")];
   [editItem setSubmenu: editMenu];
   [editMenu release];
 
-  [editMenu addItemWithTitle: @"Undo"
+  [editMenu addItemWithTitle: _(@"Undo")
                       action: @selector(undo:)
                keyEquivalent: @"z"];
-  [editMenu addItemWithTitle: @"Redo"
+  [editMenu addItemWithTitle: _(@"Redo")
                       action: @selector(redo:)
                keyEquivalent: @"Z"];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: @"Cut"
+  [editMenu addItemWithTitle: _(@"Cut")
                       action: @selector(cut:)
                keyEquivalent: @"x"];
-  [editMenu addItemWithTitle: @"Copy"
+  [editMenu addItemWithTitle: _(@"Copy")
                       action: @selector(copy:)
                keyEquivalent: @"c"];
-  [editMenu addItemWithTitle: @"Paste"
+  [editMenu addItemWithTitle: _(@"Paste")
                       action: @selector(paste:)
                keyEquivalent: @"v"];
-  [editMenu addItemWithTitle: @"Delete"
+  [editMenu addItemWithTitle: _(@"Delete")
                       action: @selector(delete:)
                keyEquivalent: @""];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: @"Duplicate"
+  [editMenu addItemWithTitle: _(@"Duplicate")
                       action: @selector(duplicateSelected:)
                keyEquivalent: @"d"];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: @"Select All"
+  [editMenu addItemWithTitle: _(@"Select All")
                       action: @selector(selectAll:)
                keyEquivalent: @"a"];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: @"Deselect All"
+  [editMenu addItemWithTitle: _(@"Deselect All")
                       action: @selector(deselectAll:)
                keyEquivalent: @"A"];
   [[editMenu itemAtIndex: [editMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: @"Replace Media"
+  [editMenu addItemWithTitle: _(@"Replace Media")
                       action: @selector(replaceMedia:)
                keyEquivalent: @"r"];
 
   NSMenuItem *timelineItem = [[NSMenuItem alloc] init];
-  [timelineItem setTitle: @"Timeline"];
+  [timelineItem setTitle: _(@"Timeline")];
   [mainMenu addItem: timelineItem];
   [timelineItem release];
 
-  NSMenu *timelineMenu = [[NSMenu alloc] initWithTitle: @"Timeline"];
+  NSMenu *timelineMenu = [[NSMenu alloc] initWithTitle: _(@"Timeline")];
   [timelineItem setSubmenu: timelineMenu];
   [timelineMenu release];
 
-  [timelineMenu addItemWithTitle: @"Play/Pause"
+  [timelineMenu addItemWithTitle: _(@"Play/Pause")
                           action: @selector(toggleTimelinePlayback:)
                    keyEquivalent: @"l"];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  [timelineMenu addItemWithTitle: @"Split at Playhead"
+  [timelineMenu addItemWithTitle: _(@"Split at Playhead")
                           action: @selector(splitAtPlayhead:)
                    keyEquivalent: @"b"];
-  [timelineMenu addItemWithTitle: @"Delete Selected"
+  [timelineMenu addItemWithTitle: _(@"Delete Selected")
                           action: @selector(deleteSelected:)
                    keyEquivalent: @"\b"];
-  [timelineMenu addItemWithTitle: @"Ripple Delete"
+  [timelineMenu addItemWithTitle: _(@"Ripple Delete")
                           action: @selector(rippleDeleteSelected:)
                    keyEquivalent: @"\b"];
   [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
@@ -193,77 +193,77 @@
   /* The timeline view takes bare [ ] , and . for these; a bare key
    * cannot be a menu equivalent, or it would fire while typing in a
    * text field, so the menu only lists them. */
-  [timelineMenu addItemWithTitle: @"Trim Start to Playhead"
+  [timelineMenu addItemWithTitle: _(@"Trim Start to Playhead")
                           action: @selector(trimStartToPlayhead:)
                    keyEquivalent: @""];
-  [timelineMenu addItemWithTitle: @"Trim End to Playhead"
+  [timelineMenu addItemWithTitle: _(@"Trim End to Playhead")
                           action: @selector(trimEndToPlayhead:)
                    keyEquivalent: @""];
-  [timelineMenu addItemWithTitle: @"Nudge Left"
+  [timelineMenu addItemWithTitle: _(@"Nudge Left")
                           action: @selector(nudgeLeft:)
                    keyEquivalent: @""];
-  [timelineMenu addItemWithTitle: @"Nudge Right"
+  [timelineMenu addItemWithTitle: _(@"Nudge Right")
                           action: @selector(nudgeRight:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  [timelineMenu addItemWithTitle: @"Add Title"
+  [timelineMenu addItemWithTitle: _(@"Add Title")
                           action: @selector(addTitle:)
                    keyEquivalent: @"y"];
-  [timelineMenu addItemWithTitle: @"Add Transition"
+  [timelineMenu addItemWithTitle: _(@"Add Transition")
                           action: @selector(addTransition:)
                    keyEquivalent: @"t"];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* Markers sit on the ruler; the timeline view also takes a bare M. */
-  [timelineMenu addItemWithTitle: @"Add Marker"
+  [timelineMenu addItemWithTitle: _(@"Add Marker")
                           action: @selector(addMarkerAtPlayhead:)
                    keyEquivalent: @"M"];
   [[timelineMenu itemAtIndex: [timelineMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
-  [timelineMenu addItemWithTitle: @"Next Marker"
+  [timelineMenu addItemWithTitle: _(@"Next Marker")
                           action: @selector(goToNextMarker:)
                    keyEquivalent: @"'"];
-  [timelineMenu addItemWithTitle: @"Previous Marker"
+  [timelineMenu addItemWithTitle: _(@"Previous Marker")
                           action: @selector(goToPreviousMarker:)
                    keyEquivalent: @";"];
 
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  [timelineMenu addItemWithTitle: @"Go to Start"
+  [timelineMenu addItemWithTitle: _(@"Go to Start")
                           action: @selector(goToStart:)
                    keyEquivalent: [NSString stringWithFormat: @"%C",
                                      (unichar)NSHomeFunctionKey]];
-  [timelineMenu addItemWithTitle: @"Go to End"
+  [timelineMenu addItemWithTitle: _(@"Go to End")
                           action: @selector(goToEnd:)
                    keyEquivalent: [NSString stringWithFormat: @"%C",
                                      (unichar)NSEndFunctionKey]];
-  [timelineMenu addItemWithTitle: @"Previous Edit"
+  [timelineMenu addItemWithTitle: _(@"Previous Edit")
                           action: @selector(goToPreviousEdit:)
                    keyEquivalent: [NSString stringWithFormat: @"%C",
                                      (unichar)NSUpArrowFunctionKey]];
-  [timelineMenu addItemWithTitle: @"Next Edit"
+  [timelineMenu addItemWithTitle: _(@"Next Edit")
                           action: @selector(goToNextEdit:)
                    keyEquivalent: [NSString stringWithFormat: @"%C",
                                      (unichar)NSDownArrowFunctionKey]];
 
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  [timelineMenu addItemWithTitle: @"Match Durations"
+  [timelineMenu addItemWithTitle: _(@"Match Durations")
                           action: @selector(matchDurations:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  NSMenuItem *addTrackItem = [[NSMenuItem alloc] initWithTitle: @"Add Track"
+  NSMenuItem *addTrackItem = [[NSMenuItem alloc] initWithTitle: _(@"Add Track")
                                                         action: NULL
                                                  keyEquivalent: @""];
   [timelineMenu addItem: addTrackItem];
   [addTrackItem release];
-  NSMenu *addTrackMenu = [[NSMenu alloc] initWithTitle: @"Add Track"];
+  NSMenu *addTrackMenu = [[NSMenu alloc] initWithTitle: _(@"Add Track")];
   [addTrackItem setSubmenu: addTrackMenu];
   [addTrackMenu release];
   /* The tag is the track kind; a video track is an overlay layer, as the
    * storyline stays the one main track. */
   NSArray *trackChoices = @[
-    @[ @"Video Track", @(VETrackKindOverlay) ],
-    @[ @"Audio Track", @(VETrackKindMusic) ],
-    @[ @"Title Track", @(VETrackKindTitles) ]
+    @[ _(@"Video Track"), @(VETrackKindOverlay) ],
+    @[ _(@"Audio Track"), @(VETrackKindMusic) ],
+    @[ _(@"Title Track"), @(VETrackKindTitles) ]
   ];
   for (NSArray *choice in trackChoices)
     {
@@ -274,57 +274,57 @@
       [addTrackMenu addItem: mi];
       [mi release];
     }
-  [timelineMenu addItemWithTitle: @"Remove Track"
+  [timelineMenu addItemWithTitle: _(@"Remove Track")
                           action: @selector(removeCurrentTrack:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* The bare N other editors use cannot be a menu equivalent: GNUstep
      consults the main menu before the first responder, so it would fire
      while typing in text fields. VETimelineView handles bare N itself. */
-  [timelineMenu addItemWithTitle: @"Toggle Snapping"
+  [timelineMenu addItemWithTitle: _(@"Toggle Snapping")
                           action: @selector(toggleSnapping:)
                    keyEquivalent: @"p"];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  [timelineMenu addItemWithTitle: @"Zoom In"
+  [timelineMenu addItemWithTitle: _(@"Zoom In")
                           action: @selector(zoomIn:)
                    keyEquivalent: @"+"];
-  [timelineMenu addItemWithTitle: @"Zoom Out"
+  [timelineMenu addItemWithTitle: _(@"Zoom Out")
                           action: @selector(zoomOut:)
                    keyEquivalent: @"-"];
 
   NSMenuItem *viewItem = [[NSMenuItem alloc] init];
-  [viewItem setTitle: @"View"];
+  [viewItem setTitle: _(@"View")];
   [mainMenu addItem: viewItem];
   [viewItem release];
 
-  NSMenu *viewMenu = [[NSMenu alloc] initWithTitle: @"View"];
+  NSMenu *viewMenu = [[NSMenu alloc] initWithTitle: _(@"View")];
   [viewItem setSubmenu: viewMenu];
   [viewMenu release];
 
-  [viewMenu addItemWithTitle: @"Enter Full Screen"
+  [viewMenu addItemWithTitle: _(@"Enter Full Screen")
                       action: @selector(toggleFullScreen:)
                keyEquivalent: @"F"];
   [[viewMenu itemAtIndex: [viewMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
-  [viewMenu addItemWithTitle: @"Show Inspector"
+  [viewMenu addItemWithTitle: _(@"Show Inspector")
                       action: @selector(toggleInspector:)
                keyEquivalent: @"I"];
   [[viewMenu itemAtIndex: [viewMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
   [viewMenu addItem: [NSMenuItem separatorItem]];
-  [viewMenu addItemWithTitle: @"Zoom to Fit All"
+  [viewMenu addItemWithTitle: _(@"Zoom to Fit All")
                       action: @selector(zoomToFitAll:)
                keyEquivalent: @"0"];
-  [viewMenu addItemWithTitle: @"Zoom to Selection"
+  [viewMenu addItemWithTitle: _(@"Zoom to Selection")
                       action: @selector(zoomToSelection:)
                keyEquivalent: @""];
   [viewMenu addItem: [NSMenuItem separatorItem]];
 
   NSMenuItem *snapToGridItem = [[NSMenuItem alloc] init];
-  [snapToGridItem setTitle: @"Snap to Grid"];
-  NSMenu *snapMenu = [[NSMenu alloc] initWithTitle: @"Snap to Grid"];
+  [snapToGridItem setTitle: _(@"Snap to Grid")];
+  NSMenu *snapMenu = [[NSMenu alloc] initWithTitle: _(@"Snap to Grid")];
   [snapToGridItem setSubmenu: snapMenu];
   [viewMenu addItem: snapToGridItem];
   [snapToGridItem release];
@@ -349,8 +349,8 @@
     }
 
   NSMenuItem *safeAreasItem = [[NSMenuItem alloc] init];
-  [safeAreasItem setTitle: @"Safe Areas"];
-  NSMenu *safeAreasMenu = [[NSMenu alloc] initWithTitle: @"Safe Areas"];
+  [safeAreasItem setTitle: _(@"Safe Areas")];
+  NSMenu *safeAreasMenu = [[NSMenu alloc] initWithTitle: _(@"Safe Areas")];
   [safeAreasItem setSubmenu: safeAreasMenu];
   [viewMenu addItem: safeAreasItem];
   [safeAreasItem release];
@@ -374,8 +374,8 @@
     }
 
   NSMenuItem *sortByItem = [[NSMenuItem alloc] init];
-  [sortByItem setTitle: @"Sort By"];
-  NSMenu *sortMenu = [[NSMenu alloc] initWithTitle: @"Sort By"];
+  [sortByItem setTitle: _(@"Sort By")];
+  NSMenu *sortMenu = [[NSMenu alloc] initWithTitle: _(@"Sort By")];
   [sortByItem setSubmenu: sortMenu];
   [viewMenu addItem: sortByItem];
   [sortByItem release];
@@ -400,52 +400,52 @@
     }
 
   [viewMenu addItem: [NSMenuItem separatorItem]];
-  [viewMenu addItemWithTitle: @"Find Clip"
+  [viewMenu addItemWithTitle: _(@"Find Clip")
                      action: @selector(findClip:)
               keyEquivalent: @"f"];
 
   NSMenuItem *labelColorsItem = [[NSMenuItem alloc] init];
-  [labelColorsItem setTitle: @"Label Colors"];
-  NSMenu *labelColorsMenu = [[NSMenu alloc] initWithTitle: @"Label Colors"];
+  [labelColorsItem setTitle: _(@"Label Colors")];
+  NSMenu *labelColorsMenu = [[NSMenu alloc] initWithTitle: _(@"Label Colors")];
   [labelColorsItem setSubmenu: labelColorsMenu];
   [viewMenu addItem: labelColorsItem];
   [labelColorsItem release];
   [labelColorsMenu release];
 
-  [VELabelColors addChoicesToMenu: labelColorsMenu
-                            target: self
+  [VEMenuChoices addLabelColorsToMenu: labelColorsMenu
+                               target: self
                             action: @selector(setClipColorLabel:)];
 
   NSMenuItem *windowItem = [[NSMenuItem alloc] init];
-  [windowItem setTitle: @"Window"];
+  [windowItem setTitle: _(@"Window")];
   [mainMenu addItem: windowItem];
   [windowItem release];
 
-  NSMenu *windowMenu = [[NSMenu alloc] initWithTitle: @"Window"];
+  NSMenu *windowMenu = [[NSMenu alloc] initWithTitle: _(@"Window")];
   [windowItem setSubmenu: windowMenu];
   /* AppKit appends every open window to this menu. */
   [NSApp setWindowsMenu: windowMenu];
   [windowMenu release];
 
-  [windowMenu addItemWithTitle: @"Minimize"
+  [windowMenu addItemWithTitle: _(@"Minimize")
                         action: @selector(performMiniaturize:)
                  keyEquivalent: @"m"];
-  [windowMenu addItemWithTitle: @"Zoom"
+  [windowMenu addItemWithTitle: _(@"Zoom")
                         action: @selector(performZoom:)
                  keyEquivalent: @""];
   [windowMenu addItem: [NSMenuItem separatorItem]];
-  [windowMenu addItemWithTitle: @"Subtitles"
+  [windowMenu addItemWithTitle: _(@"Subtitles")
                         action: @selector(showSubtitles:)
                  keyEquivalent: @""];
-  [windowMenu addItemWithTitle: @"Mixer"
+  [windowMenu addItemWithTitle: _(@"Mixer")
                         action: @selector(showMixer:)
                  keyEquivalent: @""];
-  [windowMenu addItemWithTitle: @"Focus Media Browser"
+  [windowMenu addItemWithTitle: _(@"Focus Media Browser")
                         action: @selector(focusMediaBrowser:)
                  keyEquivalent: @"B"];
   [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
-  [windowMenu addItemWithTitle: @"Focus Timeline"
+  [windowMenu addItemWithTitle: _(@"Focus Timeline")
                         action: @selector(focusTimeline:)
                  keyEquivalent: @"T"];
   [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
@@ -474,12 +474,12 @@
                         : @"an untitled project"];
 
   NSAlert *alert = [[NSAlert alloc] init];
-  alert.messageText = @"Recover unsaved changes?";
+  alert.messageText = _(@"Recover unsaved changes?");
   alert.informativeText = [NSString stringWithFormat:
-    @"VideoEdit ended unexpectedly while these projects had unsaved "
-    @"changes: %@.", [names componentsJoinedByString: @", "]];
-  [alert addButtonWithTitle: @"Recover"];
-  [alert addButtonWithTitle: @"Discard"];
+    _(@"VideoEdit ended unexpectedly while these projects had unsaved "
+      @"changes: %@."), [names componentsJoinedByString: @", "]];
+  [alert addButtonWithTitle: _(@"Recover")];
+  [alert addButtonWithTitle: _(@"Discard")];
   NSInteger result = [alert runModal];
   [alert release];
 
@@ -553,17 +553,17 @@
   if (document.fileURL == nil)
     {
       NSAlert *alert = [[NSAlert alloc] init];
-      alert.messageText = @"Save the project first";
+      alert.messageText = _(@"Save the project first");
       alert.informativeText =
-        @"An archive holds the project file and its media, so the "
-        @"project has to be saved before it can be archived.";
+        _(@"An archive holds the project file and its media, so the "
+          @"project has to be saved before it can be archived.");
       [alert runModal];
       [alert release];
       return;
     }
 
   NSSavePanel *panel = [NSSavePanel savePanel];
-  [panel setTitle: @"Archive Project"];
+  [panel setTitle: _(@"Archive Project")];
   [panel setRequiredFileType: @"zip"];
   NSString *suggested = [[[document.fileURL path] lastPathComponent]
                           stringByDeletingPathExtension];
@@ -580,14 +580,14 @@
   writer.completionHandler = ^(NSURL *url, NSError *error) {
     if (error != nil)
       {
-        [VEErrorPanel presentMessage: @"The project could not be archived."
+        [VEErrorPanel presentMessage: _(@"The project could not be archived.")
                          explanation: [error localizedDescription]
                               detail: [error localizedRecoverySuggestion]];
       }
     else
       {
         NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = @"The project was archived";
+        alert.messageText = _(@"The project was archived");
         alert.informativeText = [url path];
         [alert runModal];
         [alert release];
@@ -608,8 +608,8 @@
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Import Subtitles"];
-  [panel setPrompt: @"Import"];
+  [panel setTitle: _(@"Import Subtitles")];
+  [panel setPrompt: _(@"Import")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
@@ -630,16 +630,16 @@
     return;
   if ([document.project.subtitles count] == 0)
     {
-      [VEErrorPanel presentMessage: @"This project has no subtitles."
-                       explanation: @"Import an SRT file first; the "
-                                     "subtitles are then written back out "
-                                     "from here."
+      [VEErrorPanel presentMessage: _(@"This project has no subtitles.")
+                       explanation: _(@"Import an SRT file first; the "
+                                      "subtitles are then written back out "
+                                      "from here.")
                             detail: nil];
       return;
     }
 
   NSSavePanel *panel = [NSSavePanel savePanel];
-  [panel setTitle: @"Export Subtitles"];
+  [panel setTitle: _(@"Export Subtitles")];
   [panel setRequiredFileType: @"srt"];
   if ([panel runModalForDirectory: nil file: @"subtitles.srt"] != NSOKButton)
     return;

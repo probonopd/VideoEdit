@@ -135,13 +135,13 @@
     }
 
   NSString *message = [names count] == 1
-    ? [NSString stringWithFormat: @"%@ could not be imported.",
+    ? [NSString stringWithFormat: _(@"%@ could not be imported."),
                 [names firstObject]]
-    : [NSString stringWithFormat: @"%lu files could not be imported.",
+    : [NSString stringWithFormat: _(@"%lu files could not be imported."),
                 (unsigned long)[names count]];
   [VEErrorPanel presentMessage: message
-                   explanation: @"They may be damaged or in a format "
-                                 "VideoEdit cannot read."
+                   explanation: _(@"They may be damaged or in a format "
+                                  "VideoEdit cannot read.")
                         detail: [details componentsJoinedByString: @"\n"]];
 }
 
@@ -195,14 +195,16 @@
   if (inUse > 0)
     {
       NSAlert *alert = [[NSAlert alloc] init];
-      alert.messageText = @"Remove media that is in use?";
-      alert.informativeText = [NSString stringWithFormat:
-        @"%lu clip%@ in this project use%@ this media and will be removed "
-        @"with it. This can be undone.",
-        (unsigned long)inUse, inUse == 1 ? @"" : @"s",
-        inUse == 1 ? @"s" : @""];
-      [alert addButtonWithTitle: @"Remove"];
-      [alert addButtonWithTitle: @"Cancel"];
+      alert.messageText = _(@"Remove media that is in use?");
+      alert.informativeText = inUse == 1
+        ? _(@"A clip in this project uses this media and will be removed "
+            @"with it. This can be undone.")
+        : [NSString stringWithFormat:
+            _(@"%lu clips in this project use this media and will be "
+              @"removed with it. This can be undone."),
+            (unsigned long)inUse];
+      [alert addButtonWithTitle: _(@"Remove")];
+      [alert addButtonWithTitle: _(@"Cancel")];
       NSInteger answer = [alert runModal];
       [alert release];
       if (answer != NSAlertFirstButtonReturn)

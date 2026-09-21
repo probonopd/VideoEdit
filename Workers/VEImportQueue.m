@@ -313,7 +313,7 @@
       NSError *err = [NSError errorWithDomain: @"VEImportQueue"
                                          code: 1
                                      userInfo: @{ NSLocalizedDescriptionKey:
-                                                  @"Failed to write temp file" }];
+                                                  _(@"Failed to write temp file") }];
       completion(@[], @{ (id)[NSNull null]: err });
       return;
     }

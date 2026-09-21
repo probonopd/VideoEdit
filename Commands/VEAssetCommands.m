@@ -25,7 +25,7 @@
 - (instancetype)initWithProject:(VEProject *)project
                          assets:(NSArray<VEMediaAsset *> *)assets
 {
-  self = [super initWithName:@"Import Media"];
+  self = [super initWithName:_(@"Import Media")];
   if (self != nil)
     {
       _project = project;
@@ -86,7 +86,7 @@
 - (instancetype)initWithProject:(VEProject *)project
                        assetIDs:(NSArray<NSString *> *)assetIDs
 {
-  self = [super initWithName:@"Remove Media"];
+  self = [super initWithName:_(@"Remove Media")];
   if (self != nil)
     {
       _project = project;
@@ -235,7 +235,7 @@
                         assetID:(NSString *)assetID
                         newName:(NSString *)newName
 {
-  self = [super initWithName:@"Rename Media"];
+  self = [super initWithName:_(@"Rename Media")];
   if (self != nil)
     {
       _project = project;

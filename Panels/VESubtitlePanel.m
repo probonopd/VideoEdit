@@ -64,7 +64,7 @@ static const double kDefaultDuration = 2.0;
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
                   defer: YES];
-  [_window setTitle: @"Subtitles"];
+  [_window setTitle: _(@"Subtitles")];
   [_window setReleasedWhenClosed: NO];
 
   NSView *content = [_window contentView];
@@ -103,24 +103,24 @@ static const double kDefaultDuration = 2.0;
   _endField = [VEDialogLayout textFieldWithWidth: 110];
   [_endField setTarget: self];
   [_endField setAction: @selector(timesEdited:)];
-  [layout addRowWithLabel: @"From:" controls: @[ _startField,
+  [layout addRowWithLabel: _(@"From:") controls: @[ _startField,
     [VEDialogLayout labelWithString: @"to"], _endField ]];
 
   _textField = [VEDialogLayout textFieldWithWidth: innerWidth - 70];
   [_textField setTarget: self];
   [_textField setAction: @selector(textEdited:)];
-  [layout addRowWithLabel: @"Text:" controls: @[ _textField ]];
+  [layout addRowWithLabel: _(@"Text:") controls: @[ _textField ]];
 
   NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: @"Close"
+    [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
                                  action: @selector(close:)];
   NSButton *addButton =
-    [VEDialogLayout pushButtonWithTitle: @"Add at Playhead"
+    [VEDialogLayout pushButtonWithTitle: _(@"Add at Playhead")
                                  target: self
                                  action: @selector(addAtPlayhead:)];
   NSButton *removeButton =
-    [VEDialogLayout pushButtonWithTitle: @"Remove"
+    [VEDialogLayout pushButtonWithTitle: _(@"Remove")
                                  target: self
                                  action: @selector(removeSelected:)];
   [layout finishInWindow: _window
@@ -219,7 +219,7 @@ static const double kDefaultDuration = 2.0;
   [subtitles addObject: [[VESubtitle subtitleWithStart: time
                                                    end: time + kDefaultDuration
                                                   text: @""] autorelease]];
-  [self applyList: subtitles name: @"Add Subtitle"];
+  [self applyList: subtitles name: _(@"Add Subtitle")];
 }
 
 - (void)removeSubtitleAtIndex:(NSInteger)index
@@ -228,7 +228,7 @@ static const double kDefaultDuration = 2.0;
   if (index < 0 || index >= (NSInteger) [subtitles count])
     return;
   [subtitles removeObjectAtIndex: index];
-  [self applyList: subtitles name: @"Remove Subtitle"];
+  [self applyList: subtitles name: _(@"Remove Subtitle")];
 }
 
 - (void)setText:(NSString *)text forSubtitleAtIndex:(NSInteger)index
@@ -237,7 +237,7 @@ static const double kDefaultDuration = 2.0;
   if (index < 0 || index >= (NSInteger) [subtitles count])
     return;
   subtitles[index].text = text ?: @"";
-  [self applyList: subtitles name: @"Subtitle Text"];
+  [self applyList: subtitles name: _(@"Subtitle Text")];
 }
 
 - (void)setStart:(double)start end:(double)end
@@ -249,7 +249,7 @@ static const double kDefaultDuration = 2.0;
     return;
   subtitles[index].startTime = start;
   subtitles[index].endTime = end;
-  [self applyList: subtitles name: @"Subtitle Times"];
+  [self applyList: subtitles name: _(@"Subtitle Times")];
 }
 
 #pragma mark - What the buttons do

@@ -523,8 +523,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 - (void)showSnappingState:(BOOL)enabled onToolbarItem:(NSToolbarItem *)item
 {
   item.image = [self toolbarIconNamed: enabled ? @"snap" : @"snap-off"];
-  item.toolTip = enabled ? @"Clip snapping is on - click to turn it off"
-                         : @"Clip snapping is off - click to turn it on";
+  item.toolTip = enabled ? _(@"Clip snapping is on - click to turn it off")
+                         : _(@"Clip snapping is off - click to turn it on");
 }
 
 - (void)toggleTimelinePlayback:(id)sender
@@ -536,7 +536,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   if (self.playToolbarItem != nil)
     {
       BOOL playing = [_viewerController isPlaying];
-      self.playToolbarItem.label = playing ? @"Pause" : @"Play";
+      self.playToolbarItem.label = playing ? _(@"Pause") : _(@"Play");
       self.playToolbarItem.image = [self toolbarIconNamed: playing ? @"pause" : @"play"];
     }
 }
@@ -545,8 +545,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)sender;
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Import Media"];
-  [panel setPrompt: @"Import"];
+  [panel setTitle: _(@"Import Media")];
+  [panel setPrompt: _(@"Import")];
   [panel setCanChooseFiles: YES];
   /* A whole folder of takes can be handed over at once. */
   [panel setCanChooseDirectories: YES];
@@ -687,7 +687,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
       NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 280, 36)];
 
       _searchField = [[NSSearchField alloc] initWithFrame: NSMakeRect(4, 4, 272, 28)];
-      _searchField.placeholderString = @"Find clip by name...";
+      _searchField.placeholderString = _(@"Find clip by name...");
       _searchField.delegate = self;
       [_searchField setTarget: self];
       [_searchField setAction: @selector(performFind:)];
@@ -832,57 +832,69 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)toolbar;
 
+  /* The identifier names the item for the toolbar's configuration; what
+   * the user reads under the icon is its own, translated label. */
+  NSDictionary *labels = @{
+    @"Import": _(@"Import"), @"Play": _(@"Play"), @"Title": _(@"Title"),
+    @"Transition": _(@"Transition"), @"ZoomIn": _(@"Zoom In"),
+    @"ZoomOut": _(@"Zoom Out"), @"ZoomSlider": _(@"Zoom"),
+    @"Snap": _(@"Snap"), @"Inspector": _(@"Inspector"),
+    @"MuteAll": _(@"Mute All"), @"SoloAll": _(@"Solo All")
+  };
+  if (labels[itemIdentifier] == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"No toolbar item %@", itemIdentifier];
   NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier: itemIdentifier];
-  item.label = itemIdentifier;
+  item.label = labels[itemIdentifier];
   item.target = self;
 
   if ([itemIdentifier isEqualToString: @"Import"])
     {
       item.action = @selector(importMedia:);
-      item.paletteLabel = @"Import Media";
-      item.toolTip = @"Import media files into the library";
+      item.paletteLabel = _(@"Import Media");
+      item.toolTip = _(@"Import media files into the library");
       item.image = [self toolbarIconNamed: @"import"];
     }
   else if ([itemIdentifier isEqualToString: @"Play"])
     {
       item.action = @selector(toggleTimelinePlayback:);
-      item.paletteLabel = @"Play / Pause";
-      item.toolTip = @"Play or pause the timeline";
+      item.paletteLabel = _(@"Play / Pause");
+      item.toolTip = _(@"Play or pause the timeline");
       item.image = [self toolbarIconNamed: @"play"];
       self.playToolbarItem = item;
     }
   else if ([itemIdentifier isEqualToString: @"Title"])
     {
       item.action = @selector(addTitle:);
-      item.paletteLabel = @"Add Title";
-      item.toolTip = @"Add a title clip to the timeline";
+      item.paletteLabel = _(@"Add Title");
+      item.toolTip = _(@"Add a title clip to the timeline");
       item.image = [self toolbarIconNamed: @"title"];
     }
   else if ([itemIdentifier isEqualToString: @"Transition"])
     {
       item.action = @selector(addTransition:);
-      item.paletteLabel = @"Add Transition";
-      item.toolTip = @"Add a transition between clips";
+      item.paletteLabel = _(@"Add Transition");
+      item.toolTip = _(@"Add a transition between clips");
       item.image = [self toolbarIconNamed: @"transition"];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomIn"])
     {
       item.action = @selector(zoomIn:);
-      item.paletteLabel = @"Zoom In";
-      item.toolTip = @"Zoom into the timeline";
+      item.paletteLabel = _(@"Zoom In");
+      item.toolTip = _(@"Zoom into the timeline");
       item.image = [self toolbarIconNamed: @"zoomin"];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomOut"])
     {
       item.action = @selector(zoomOut:);
-      item.paletteLabel = @"Zoom Out";
-      item.toolTip = @"Zoom out of the timeline";
+      item.paletteLabel = _(@"Zoom Out");
+      item.toolTip = _(@"Zoom out of the timeline");
       item.image = [self toolbarIconNamed: @"zoomout"];
     }
   else if ([itemIdentifier isEqualToString: @"ZoomSlider"])
     {
-      item.paletteLabel = @"Zoom";
-      item.toolTip = @"Drag to zoom the timeline";
+      item.paletteLabel = _(@"Zoom");
+      item.toolTip = _(@"Drag to zoom the timeline");
 
       NSSlider *slider = [[NSSlider alloc] initWithFrame: NSMakeRect(0, 0, 120, 22)];
       slider.minValue = 2.0;
@@ -901,7 +913,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   else if ([itemIdentifier isEqualToString: @"Snap"])
     {
       item.action = @selector(toggleSnapping:);
-      item.paletteLabel = @"Toggle Snapping";
+      item.paletteLabel = _(@"Toggle Snapping");
       [self showSnappingState: [self.timelineView isSnappingEnabled]
                 onToolbarItem: item];
       /* Customization palette copies are never shown in the toolbar, so
@@ -912,22 +924,22 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   else if ([itemIdentifier isEqualToString: @"Inspector"])
     {
       item.action = @selector(toggleInspector:);
-      item.paletteLabel = @"Toggle Inspector";
-      item.toolTip = @"Show or hide the inspector panel";
+      item.paletteLabel = _(@"Toggle Inspector");
+      item.toolTip = _(@"Show or hide the inspector panel");
       item.image = [self toolbarIconNamed: @"inspector"];
     }
   else if ([itemIdentifier isEqualToString: @"MuteAll"])
     {
       item.action = @selector(muteAllTracks:);
-      item.paletteLabel = @"Mute All";
-      item.toolTip = @"Mute all tracks";
+      item.paletteLabel = _(@"Mute All");
+      item.toolTip = _(@"Mute all tracks");
       item.image = [self toolbarIconNamed: @"mute"];
     }
   else if ([itemIdentifier isEqualToString: @"SoloAll"])
     {
       item.action = @selector(soloAllTracks:);
-      item.paletteLabel = @"Solo All";
-      item.toolTip = @"Solo all tracks (mute all except selected)";
+      item.paletteLabel = _(@"Solo All");
+      item.toolTip = _(@"Solo all tracks (mute all except selected)");
       item.image = [self toolbarIconNamed: @"solo"];
     }
 
@@ -1020,8 +1032,8 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Select Replacement Media"];
-  [panel setPrompt: @"Select"];
+  [panel setTitle: _(@"Select Replacement Media")];
+  [panel setPrompt: _(@"Select")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
@@ -1060,7 +1072,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       [[VEClipStateCommand alloc]
           initWithTimeline: doc.project.timeline
                     clipID: clip.uniqueID
-                      name: @"Replace Media"
+                      name: _(@"Replace Media")
                   mutation: ^(VEClip *target) {
                     [target replaceSourceWithAssetID: newAssetID];
                   }];

@@ -54,13 +54,13 @@
                                                  defer: NO];
   [self setWindow: win];
   [win release];
-  [win setTitle: @"New Project"];
+  [win setTitle: _(@"New Project")];
 
   NSView *contentView = [win contentView];
   VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: contentView
                                                             left: METRICS_CONTENT_SIDE_MARGIN
                                                       labelWidth: 0];
-  [layout addGroupTitle: @"Choose a Template"];
+  [layout addGroupTitle: _(@"Choose a Template")];
 
   NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, innerWidth, listHeight)];
   [scrollView setHasVerticalScroller: YES];
@@ -83,11 +83,11 @@
   [layout addFullWidthView: scrollView];
   [scrollView release];
 
-  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: @"Cancel"
+  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                         target: self
                                                         action: @selector(cancelAction:)];
   [cancelButton setKeyEquivalent: @"\e"];
-  NSButton *createButton = [VEDialogLayout pushButtonWithTitle: @"Create"
+  NSButton *createButton = [VEDialogLayout pushButtonWithTitle: _(@"Create")
                                                         target: self
                                                         action: @selector(createAction:)];
   [createButton setKeyEquivalent: @"\r"];

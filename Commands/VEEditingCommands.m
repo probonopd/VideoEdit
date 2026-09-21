@@ -344,7 +344,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                          clipIDs:(NSArray<NSString *> *)clipIDs
 {
-  self = [super initWithName:@"Remove Clips"];
+  self = [super initWithName:_(@"Remove Clips")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -506,7 +506,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                    toTrackWithID:(NSString *)trackID
                           atTime:(double)newStart
 {
-  self = [super initWithName:@"Move Clip"];
+  self = [super initWithName:_(@"Move Clip")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -625,7 +625,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                             edge:(VETrimEdge)edge
                  toBoundaryTime:(double)time
 {
-  self = [super initWithName:@"Trim Clip"];
+  self = [super initWithName:_(@"Trim Clip")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -802,7 +802,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                           clipID:(NSString *)clipID
                           atTime:(double)time
 {
-  self = [super initWithName:@"Split Clip"];
+  self = [super initWithName:_(@"Split Clip")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -877,7 +877,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                          clipIDs:(NSArray<NSString *> *)clipIDs
 {
-  self = [super initWithName:@"Duplicate Clips"];
+  self = [super initWithName:_(@"Duplicate Clips")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1096,7 +1096,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                            value:(double)value
 {
   return [super initWithTimeline:timeline clipID:clipID value:value
-                            name:@"Set Volume"];
+                            name:_(@"Set Volume")];
 }
 - (BOOL)acceptsValue:(double)value
 {
@@ -1118,7 +1118,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                            value:(double)value
 {
   return [super initWithTimeline:timeline clipID:clipID value:value
-                            name:@"Set Opacity"];
+                            name:_(@"Set Opacity")];
 }
 - (BOOL)acceptsValue:(double)value
 {
@@ -1140,7 +1140,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                            value:(double)value
 {
   return [super initWithTimeline:timeline clipID:clipID value:value
-                            name:@"Set Speed"];
+                            name:_(@"Set Speed")];
 }
 - (BOOL)acceptsValue:(double)value
 {
@@ -1182,7 +1182,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                   parameterNamed:(NSString *)paramName
                            value:(double)value
 {
-  self = [super initWithName:@"Set Effect Parameter"];
+  self = [super initWithName:_(@"Set Effect Parameter")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1281,7 +1281,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                   transitionType:(NSString *)transitionType
                  durationSeconds:(double)durationSeconds
 {
-  self = [super initWithName:@"Add Transition"];
+  self = [super initWithName:_(@"Add Transition")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1371,7 +1371,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                           clipID:(NSString *)clipID
                             edge:(VETransitionEdge)edge
 {
-  self = [super initWithName:@"Remove Transition"];
+  self = [super initWithName:_(@"Remove Transition")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1453,7 +1453,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                           clipID:(NSString *)clipID
                titlePayloadMerge:(NSDictionary<NSString *, id> *)merge
 {
-  self = [super initWithName:@"Set Title Text"];
+  self = [super initWithName:_(@"Set Title Text")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1518,7 +1518,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                              kind:(VETrackKind)kind
                         mediaType:(VETrackMediaType)mediaType
 {
-  self = [super initWithName:@"Add Track"];
+  self = [super initWithName:_(@"Add Track")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1570,7 +1570,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                          trackID:(NSString *)trackID
 {
-  self = [super initWithName:@"Remove Track"];
+  self = [super initWithName:_(@"Remove Track")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1626,7 +1626,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
 {
-  self = [super initWithName:@"Ripple Delete"];
+  self = [super initWithName:_(@"Ripple Delete")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1726,7 +1726,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                             time:(double)time
                            label:(NSString *)label
 {
-  self = [super initWithName:@"Add Marker"];
+  self = [super initWithName:_(@"Add Marker")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1789,7 +1789,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                         markerID:(NSString *)markerID
 {
-  self = [super initWithName:@"Remove Marker"];
+  self = [super initWithName:_(@"Remove Marker")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1847,7 +1847,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                         markerID:(NSString *)markerID
                            label:(NSString *)label
 {
-  self = [super initWithName:@"Rename Marker"];
+  self = [super initWithName:_(@"Rename Marker")];
   if (self != nil)
     {
       _timeline = timeline;
@@ -1905,7 +1905,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                         markerID:(NSString *)markerID
                           toTime:(double)time
 {
-  self = [super initWithName:@"Move Marker"];
+  self = [super initWithName:_(@"Move Marker")];
   if (self != nil)
     {
       _timeline = timeline;

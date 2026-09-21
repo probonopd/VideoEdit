@@ -23,8 +23,8 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                      code: VEImportErrorUnsupportedFile
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"ffprobe was not found. VideoEdit needs FFmpeg to read "
-              @"media files."
+              _(@"ffprobe was not found. VideoEdit needs FFmpeg to read "
+                @"media files.")
           }];
       return nil;
     }
@@ -51,8 +51,8 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                      code: VEImportErrorUnsupportedFile
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"The media could not be opened. The file may be damaged "
-              @"or in an unsupported format."
+              _(@"The media could not be opened. The file may be damaged "
+                @"or in an unsupported format.")
           }];
       return nil;
     }
@@ -66,7 +66,7 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                      code: VEImportErrorProbeFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"The media information could not be read."
+              _(@"The media information could not be read.")
           }];
       return nil;
     }
@@ -82,7 +82,7 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                      code: VEImportErrorProbeFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"The media could not be opened because no file was given."
+              _(@"The media could not be opened because no file was given.")
           }];
       return NO;
     }
@@ -98,8 +98,8 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                  userInfo: @{
             NSLocalizedDescriptionKey:
               [NSString stringWithFormat:
-                  @"The media could not be opened. The file at %@ may "
-                  @"have been moved or deleted.", path.lastPathComponent]
+                  _(@"The media could not be opened. The file at %@ may "
+                    @"have been moved or deleted."), path.lastPathComponent]
           }];
       return NO;
     }
@@ -136,8 +136,8 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
                                      code: VEImportErrorUnsupportedFile
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"This file type could not be imported. No usable video or "
-              @"audio track was found."
+              _(@"This file type could not be imported. No usable video or "
+                @"audio track was found.")
           }];
       return NO;
     }

@@ -47,7 +47,7 @@
             [NSError errorWithDomain: @"VEProxyGenerator"
                                 code: 1
                             userInfo: @{ NSLocalizedDescriptionKey:
-                                           @"Asset has no file URL." }];
+                                           _(@"Asset has no file URL.") }];
           completion(NO, error);
         }
       return;
@@ -72,7 +72,7 @@
                               error: [NSError errorWithDomain: @"VEProxyGenerator"
                                                           code: 1
                                                       userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       @"ffmpeg not found on PATH." }]
+                                                                       _(@"ffmpeg not found on PATH.") }]
                          completion: completion];
       [pool release];
       return;
@@ -133,7 +133,7 @@
                                                           code: 2
                                                       userInfo: @{ NSLocalizedDescriptionKey:
                                                                        [NSString stringWithFormat:
-                                                                             @"Failed to launch ffmpeg: %@",
+                                                                             _(@"Failed to launch ffmpeg: %@"),
                                                                              exception.reason ?: exception.name] }]
                          completion: completion];
       [pool release];
@@ -156,7 +156,7 @@
                               error: [NSError errorWithDomain: @"VEProxyGenerator"
                                                           code: 3
                                                       userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       @"Proxy generation was cancelled." }]
+                                                                       _(@"Proxy generation was cancelled.") }]
                          completion: completion];
       [pool release];
       return;
@@ -175,7 +175,7 @@
                                                           code: 4
                                                       userInfo: @{ NSLocalizedDescriptionKey:
                                                                        [NSString stringWithFormat:
-                                                                             @"ffmpeg exited with status %d",
+                                                                             _(@"ffmpeg exited with status %d"),
                                                                              status] }]
                          completion: completion];
     }

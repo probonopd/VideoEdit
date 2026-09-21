@@ -17,11 +17,6 @@
 #import "VEMediaEngine.h"
 #import "VEProjectSettings.h"
 
-static NSString * const kExportPresetWeb = @"Web";
-static NSString * const kExportPresetHD = @"HD";
-static NSString * const kExportPresetFullHD = @"Full HD";
-static NSString * const kExportPreset4K = @"4K";
-static NSString * const kExportPresetCustom = @"Custom";
 
 static NSString * const kFormatMP4 = @"mp4";
 static NSString * const kFormatWebM = @"webm";
@@ -151,12 +146,12 @@ static NSString * const kFormatMKVI = @"mkv";
     [self buildProgressWindow];
 
   [_progressBar setDoubleValue: 0.0];
-  [_elapsedField setStringValue: @"Elapsed: 00:00"];
-  [_etaField setStringValue: @"ETA: --:--"];
-  [_progressLabel setStringValue: @"Exporting..."];
+  [_elapsedField setStringValue: _(@"Elapsed: 00:00")];
+  [_etaField setStringValue: _(@"ETA: --:--")];
+  [_progressLabel setStringValue: _(@"Exporting...")];
   [_destinationLabel setStringValue: _outputURL != nil
     ? [_outputURL path] : @""];
-  [_cancelButton setTitle: @"Cancel"];
+  [_cancelButton setTitle: _(@"Cancel")];
   [_revealButton setEnabled: NO];
 
   [_progressWindow center];
@@ -247,8 +242,8 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   (void)sender;
   NSSavePanel *panel = [NSSavePanel savePanel];
-  [panel setTitle: @"Export"];
-  [panel setPrompt: @"Export"];
+  [panel setTitle: _(@"Export")];
+  [panel setPrompt: _(@"Export")];
   [panel setNameFieldStringValue: @"export.mp4"];
   [panel setAllowedFileTypes: @[@"mp4", @"mov", @"avi", @"mkv"]];
 
@@ -266,11 +261,11 @@ static NSString * const kFormatMKVI = @"mkv";
   NSString *path = _outputPathField.stringValue;
   if (path.length == 0)
     {
-      NSAlert *alert = [NSAlert alertWithMessageText: @"No Output Path"
+      NSAlert *alert = [NSAlert alertWithMessageText: _(@"No Output Path")
                                        defaultButton: @"OK"
                                      alternateButton: nil
                                          otherButton: nil
-                           informativeTextWithFormat: @"Please select an output path."];
+                           informativeTextWithFormat: _(@"Please select an output path.")];
       [alert beginSheetModalForWindow: _exportWindow completionHandler: nil];
       return;
     }
@@ -282,7 +277,7 @@ static NSString * const kFormatMKVI = @"mkv";
   double fps = [_fpsField.stringValue doubleValue];
   if (width <= 0 || height <= 0 || fps <= 0)
     {
-      NSAlert *alert = [NSAlert alertWithMessageText: @"Invalid Settings"
+      NSAlert *alert = [NSAlert alertWithMessageText: _(@"Invalid Settings")
                                        defaultButton: @"OK"
                                      alternateButton: nil
                                          otherButton: nil
@@ -393,7 +388,7 @@ static NSString * const kFormatMKVI = @"mkv";
                             code: VEMediaEngineErrorRenderFailed
                         userInfo:
               @{ NSLocalizedDescriptionKey:
-                   @"No project to export." }];
+                   _(@"No project to export.") }];
       [self exportDidFailWithError: noProjectError];
       return;
     }
@@ -457,7 +452,7 @@ static NSString * const kFormatMKVI = @"mkv";
   double progress = [_exportTask progress];
 
   NSString *elapsedStr = [self formatTime: elapsed];
-  [_elapsedField setStringValue: [NSString stringWithFormat: @"Elapsed: %@", elapsedStr]];
+  [_elapsedField setStringValue: [NSString stringWithFormat: _(@"Elapsed: %@"), elapsedStr]];
 
   if (progress > 0.01)
     {
@@ -466,11 +461,11 @@ static NSString * const kFormatMKVI = @"mkv";
       if (eta < 0)
         eta = 0;
       NSString *etaStr = [self formatTime: eta];
-      [_etaField setStringValue: [NSString stringWithFormat: @"ETA: %@", etaStr]];
+      [_etaField setStringValue: [NSString stringWithFormat: _(@"ETA: %@"), etaStr]];
     }
 
   [_progressBar setDoubleValue: progress * 100.0];
-  [_progressLabel setStringValue: [NSString stringWithFormat: @"Exporting... %.0f%%", progress * 100.0]];
+  [_progressLabel setStringValue: [NSString stringWithFormat: _(@"Exporting... %.0f%%"), progress * 100.0]];
 }
 
 - (NSString *)formatTime:(NSTimeInterval)seconds
@@ -498,9 +493,9 @@ static NSString * const kFormatMKVI = @"mkv";
       return;
     }
 
-  [_progressLabel setStringValue: @"Export Complete!"];
+  [_progressLabel setStringValue: _(@"Export Complete!")];
   [_progressBar setDoubleValue: 100.0];
-  [_cancelButton setTitle: @"Close"];
+  [_cancelButton setTitle: _(@"Close")];
   [_revealButton setEnabled: YES];
 }
 
@@ -514,10 +509,10 @@ static NSString * const kFormatMKVI = @"mkv";
   /* What the renderer said can be long, so it lives behind Details. */
   [VEErrorPanel presentMessage:
                   error.localizedDescription
-                    ?: @"The film could not be exported."
+                    ?: _(@"The film could not be exported.")
                    explanation:
-                     @"Nothing was written. Check the settings and the "
-                      "place the film should be written to."
+                     _(@"Nothing was written. Check the settings and the "
+                       "place the film should be written to.")
                         detail: error.localizedRecoverySuggestion];
 }
 
@@ -564,7 +559,7 @@ static NSString * const kFormatMKVI = @"mkv";
                                                         | NSMiniaturizableWindowMask)
                                                backing: NSBackingStoreBuffered
                                                  defer: NO];
-  [_exportWindow setTitle: @"Export Movie"];
+  [_exportWindow setTitle: _(@"Export Movie")];
   [_exportWindow setDelegate: self];
   [_exportWindow setReleasedWhenClosed: NO];
 
@@ -576,9 +571,9 @@ static NSString * const kFormatMKVI = @"mkv";
   /* One label column for all panes so that switching tabs does not shift
    * the controls sideways. */
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
-    @"Preset:", @"Output Path:", @"Format:", @"Resolution:", @"Frame Rate:",
-    @"Text:", @"Position:", @"Opacity:", @"Codec:", @"Video Bitrate:",
-    @"Audio Bitrate:", @"GOP Size:", @"GPU Acceleration:"]];
+    _(@"Preset:"), _(@"Output Path:"), _(@"Format:"), _(@"Resolution:"), _(@"Frame Rate:"),
+    _(@"Text:"), _(@"Position:"), _(@"Opacity:"), _(@"Codec:"), _(@"Video Bitrate:"),
+    _(@"Audio Bitrate:"), _(@"GOP Size:"), _(@"GPU Acceleration:")]];
 
   NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
   VEDialogLayout *general = [[[VEDialogLayout alloc] initWithView: generalPane
@@ -586,43 +581,43 @@ static NSString * const kFormatMKVI = @"mkv";
                                                         labelWidth: labelWidth] autorelease];
   CGFloat fieldWidth = NSWidth(paneFrame) - paneInset - [general controlX];
 
-  _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[kExportPresetWeb, kExportPresetHD, kExportPresetFullHD, kExportPreset4K, kExportPresetCustom]
+  _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"Web"), @"HD", @"Full HD", @"4K", _(@"Custom")]
                                                  width: popupWidth] retain];
   [_presetPopup selectItemAtIndex: _selectedPreset];
   [_presetPopup setTarget: self];
   [_presetPopup setAction: @selector(presetChanged:)];
-  [general addRowWithLabel: @"Preset:" controls: @[_presetPopup]];
+  [general addRowWithLabel: _(@"Preset:") controls: @[_presetPopup]];
 
-  NSButton *browseButton = [VEDialogLayout pushButtonWithTitle: @"Browse..."
+  NSButton *browseButton = [VEDialogLayout pushButtonWithTitle: _(@"Browse...")
                                                         target: self
                                                         action: @selector(browseOutputPath:)];
   _outputPathField = [[VEDialogLayout textFieldWithWidth:
     fieldWidth - METRICS_SPACE_12 - NSWidth([browseButton frame])] retain];
-  [_outputPathField setPlaceholderString: @"/path/to/export.mp4"];
-  [general addRowWithLabel: @"Output Path:" controls: @[_outputPathField, browseButton]];
+  [_outputPathField setPlaceholderString: _(@"/path/to/export.mp4")];
+  [general addRowWithLabel: _(@"Output Path:") controls: @[_outputPathField, browseButton]];
 
-  _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[@"MP4", @"WebM", @"QuickTime MOV", @"Matroska MKV"]
+  _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"MP4"), @"WebM", _(@"QuickTime MOV"), _(@"Matroska MKV")]
                                                  width: popupWidth] retain];
   [_formatPopup selectItemAtIndex: 0];
-  [general addRowWithLabel: @"Format:" controls: @[_formatPopup]];
+  [general addRowWithLabel: _(@"Format:") controls: @[_formatPopup]];
 
   _widthField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_widthField setStringValue: @"1920"];
   _heightField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_heightField setStringValue: @"1080"];
-  [general addRowWithLabel: @"Resolution:"
+  [general addRowWithLabel: _(@"Resolution:")
                   controls: @[_widthField, [VEDialogLayout labelWithString: @"x"], _heightField]];
 
   _fpsField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_fpsField setStringValue: @"30"];
-  [general addRowWithLabel: @"Frame Rate:"
+  [general addRowWithLabel: _(@"Frame Rate:")
                   controls: @[_fpsField, [VEDialogLayout labelWithString: @"fps"]]];
 
   [general beginGroup];
-  _audioOnlyCheckbox = [[VEDialogLayout checkboxWithTitle: @"Audio Only"
+  _audioOnlyCheckbox = [[VEDialogLayout checkboxWithTitle: _(@"Audio Only")
                                                    target: self
                                                    action: @selector(audioOnlyToggled:)] retain];
-  _chaptersCheckbox = [[VEDialogLayout checkboxWithTitle: @"Include Chapter Markers"
+  _chaptersCheckbox = [[VEDialogLayout checkboxWithTitle: _(@"Include Chapter Markers")
                                                   target: self
                                                   action: @selector(chaptersToggled:)] retain];
   [general addToggleRowWithLabel: nil controls: @[_audioOnlyCheckbox, _chaptersCheckbox]];
@@ -632,45 +627,45 @@ static NSString * const kFormatMKVI = @"mkv";
                                                                 left: paneInset
                                                           labelWidth: labelWidth] autorelease];
 
-  _watermarkCheckbox = [[VEDialogLayout checkboxWithTitle: @"Add Watermark"
+  _watermarkCheckbox = [[VEDialogLayout checkboxWithTitle: _(@"Add Watermark")
                                                    target: self
                                                    action: @selector(watermarkToggled:)] retain];
   [watermark addToggleRowWithLabel: nil controls: @[_watermarkCheckbox]];
 
   [watermark beginGroup];
-  _watermarkBrowseButton = [[VEDialogLayout pushButtonWithTitle: @"Browse..."
+  _watermarkBrowseButton = [[VEDialogLayout pushButtonWithTitle: _(@"Browse...")
                                                          target: self
                                                          action: @selector(watermarkBrowseImage:)] retain];
   [_watermarkBrowseButton setEnabled: NO];
   _watermarkTextField = [[VEDialogLayout textFieldWithWidth:
     fieldWidth - METRICS_SPACE_12 - NSWidth([_watermarkBrowseButton frame])] retain];
-  [_watermarkTextField setPlaceholderString: @"Enter watermark text"];
+  [_watermarkTextField setPlaceholderString: _(@"Enter watermark text")];
   [_watermarkTextField setEnabled: NO];
-  [watermark addRowWithLabel: @"Text:"
+  [watermark addRowWithLabel: _(@"Text:")
                     controls: @[_watermarkTextField, _watermarkBrowseButton]];
 
-  _watermarkPositionPopup = [[VEDialogLayout popUpButtonWithItems: @[@"Top Left", @"Top Right", @"Bottom Left", @"Bottom Right", @"Center"]
+  _watermarkPositionPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"Top Left"), _(@"Top Right"), _(@"Bottom Left"), _(@"Bottom Right"), _(@"Center")]
                                                             width: popupWidth] retain];
   [_watermarkPositionPopup selectItemAtIndex: 3];
   [_watermarkPositionPopup setEnabled: NO];
-  [watermark addRowWithLabel: @"Position:" controls: @[_watermarkPositionPopup]];
+  [watermark addRowWithLabel: _(@"Position:") controls: @[_watermarkPositionPopup]];
 
   _watermarkOpacitySlider = [[VEDialogLayout sliderWithWidth: sliderWidth
                                                     minValue: 0.1
                                                     maxValue: 1.0] retain];
   [_watermarkOpacitySlider setDoubleValue: 0.7];
   [_watermarkOpacitySlider setEnabled: NO];
-  [watermark addRowWithLabel: @"Opacity:" controls: @[_watermarkOpacitySlider]];
+  [watermark addRowWithLabel: _(@"Opacity:") controls: @[_watermarkOpacitySlider]];
 
   NSView *advancedPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
   VEDialogLayout *advanced = [[[VEDialogLayout alloc] initWithView: advancedPane
                                                                left: paneInset
                                                          labelWidth: labelWidth] autorelease];
 
-  _codecPopup = [[VEDialogLayout popUpButtonWithItems: @[@"H.264", @"H.265/HEVC", @"VP9", @"AV1"]
+  _codecPopup = [[VEDialogLayout popUpButtonWithItems: @[@"H.264", _(@"H.265/HEVC"), _(@"VP9"), _(@"AV1")]
                                                 width: popupWidth] retain];
   [_codecPopup selectItemAtIndex: 0];
-  [advanced addRowWithLabel: @"Codec:" controls: @[_codecPopup]];
+  [advanced addRowWithLabel: _(@"Codec:") controls: @[_codecPopup]];
 
   _videoBitrateSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
                                                 minValue: 1000
@@ -678,15 +673,15 @@ static NSString * const kFormatMKVI = @"mkv";
   [_videoBitrateSlider setDoubleValue: 8000];
   [_videoBitrateSlider setTarget: self];
   [_videoBitrateSlider setAction: @selector(videoBitrateChanged:)];
-  _videoBitrateLabel = [[VEDialogLayout valueLabelWithString: @"8000 kbps"
+  _videoBitrateLabel = [[VEDialogLayout valueLabelWithString: _(@"8000 kbps")
                                                        width: valueWidth] retain];
-  [advanced addRowWithLabel: @"Video Bitrate:"
+  [advanced addRowWithLabel: _(@"Video Bitrate:")
                    controls: @[_videoBitrateSlider, _videoBitrateLabel]];
 
-  _audioBitratePopup = [[VEDialogLayout popUpButtonWithItems: @[@"128 kbps", @"192 kbps", @"256 kbps", @"320 kbps"]
+  _audioBitratePopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"128 kbps"), _(@"192 kbps"), _(@"256 kbps"), _(@"320 kbps")]
                                                        width: popupWidth] retain];
   [_audioBitratePopup selectItemAtIndex: 1];
-  [advanced addRowWithLabel: @"Audio Bitrate:" controls: @[_audioBitratePopup]];
+  [advanced addRowWithLabel: _(@"Audio Bitrate:") controls: @[_audioBitratePopup]];
 
   _gopSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
                                        minValue: 1
@@ -694,31 +689,31 @@ static NSString * const kFormatMKVI = @"mkv";
   [_gopSlider setDoubleValue: 12];
   [_gopSlider setTarget: self];
   [_gopSlider setAction: @selector(gopSizeChanged:)];
-  _gopLabel = [[VEDialogLayout valueLabelWithString: @"12 sec"
+  _gopLabel = [[VEDialogLayout valueLabelWithString: _(@"12 sec")
                                               width: valueWidth] retain];
-  [advanced addRowWithLabel: @"GOP Size:" controls: @[_gopSlider, _gopLabel]];
+  [advanced addRowWithLabel: _(@"GOP Size:") controls: @[_gopSlider, _gopLabel]];
 
   [advanced beginGroup];
   /* Known before sizing the radio, since its title decides its width. */
   NSString *autoTitle = ([VEExportTask vaapiAvailable] || [VEExportTask nvencAvailable])
-                        ? @"Auto" : @"Auto (none)";
-  _gpuRadioNone = [[VEDialogLayout radioButtonWithTitle: @"None"
+                        ? _(@"Auto") : _(@"Auto (none)");
+  _gpuRadioNone = [[VEDialogLayout radioButtonWithTitle: _(@"None")
                                                  target: self
                                                  action: @selector(gpuRadioChanged:)] retain];
   _gpuRadioAuto = [[VEDialogLayout radioButtonWithTitle: autoTitle
                                                  target: self
                                                  action: @selector(gpuRadioChanged:)] retain];
   [_gpuRadioAuto setState: NSOnState];
-  [_gpuRadioAuto setToolTip: [self detectGpuForTooltip] ?: @"No GPU detected"];
+  [_gpuRadioAuto setToolTip: [self detectGpuForTooltip] ?: _(@"No GPU detected")];
   _gpuRadioVAAPI = [[VEDialogLayout radioButtonWithTitle: @"VAAPI"
                                                   target: self
                                                   action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioVAAPI setToolTip: @"Intel VAAPI (via iHD driver)"];
+  [_gpuRadioVAAPI setToolTip: _(@"Intel VAAPI (via iHD driver)")];
   _gpuRadioNVENC = [[VEDialogLayout radioButtonWithTitle: @"NVENC"
                                                   target: self
                                                   action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioNVENC setToolTip: @"NVIDIA NVENC"];
-  [advanced addToggleRowWithLabel: @"GPU Acceleration:"
+  [_gpuRadioNVENC setToolTip: _(@"NVIDIA NVENC")];
+  [advanced addToggleRowWithLabel: _(@"GPU Acceleration:")
                          controls: @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC]];
   [self updateGpuRadioStates];
 
@@ -759,11 +754,11 @@ static NSString * const kFormatMKVI = @"mkv";
   [layout addFullWidthView: tabView];
   [tabView release];
 
-  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: @"Cancel"
+  NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                         target: self
                                                         action: @selector(cancelExportAction:)];
   [cancelButton setKeyEquivalent: @"\e"];
-  NSButton *exportButton = [VEDialogLayout pushButtonWithTitle: @"Export"
+  NSButton *exportButton = [VEDialogLayout pushButtonWithTitle: _(@"Export")
                                                         target: self
                                                         action: @selector(startExport:)];
   [exportButton setKeyEquivalent: @"\r"];
@@ -791,7 +786,7 @@ static NSString * const kFormatMKVI = @"mkv";
                                                          | NSClosableWindowMask)
                                                 backing: NSBackingStoreBuffered
                                                   defer: NO];
-  [_progressWindow setTitle: @"Exporting..."];
+  [_progressWindow setTitle: _(@"Exporting...")];
   [_progressWindow setDelegate: self];
   [_progressWindow setReleasedWhenClosed: NO];
 
@@ -800,7 +795,7 @@ static NSString * const kFormatMKVI = @"mkv";
                                                             left: METRICS_CONTENT_SIDE_MARGIN
                                                       labelWidth: 0];
 
-  _progressLabel = [[VEDialogLayout valueLabelWithString: @"Exporting..."
+  _progressLabel = [[VEDialogLayout valueLabelWithString: _(@"Exporting...")
                                                    width: innerWidth] retain];
   [layout addCaption: _progressLabel];
 
@@ -818,18 +813,18 @@ static NSString * const kFormatMKVI = @"mkv";
   [_progressBar setDoubleValue: 0.0];
   [layout addFullWidthView: _progressBar];
 
-  _elapsedField = [[VEDialogLayout valueLabelWithString: @"Elapsed: 00:00"
+  _elapsedField = [[VEDialogLayout valueLabelWithString: _(@"Elapsed: 00:00")
                                                   width: halfWidth] retain];
-  _etaField = [[VEDialogLayout valueLabelWithString: @"ETA: --:--"
+  _etaField = [[VEDialogLayout valueLabelWithString: _(@"ETA: --:--")
                                               width: halfWidth] retain];
   [_etaField setAlignment: NSRightTextAlignment];
   [layout addRowWithLabel: nil controls: @[_elapsedField, _etaField]];
 
-  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                 target: self
                                                 action: @selector(cancelProgress:)] retain];
   [_cancelButton setKeyEquivalent: @"\e"];
-  _revealButton = [[VEDialogLayout pushButtonWithTitle: @"Show in Workspace"
+  _revealButton = [[VEDialogLayout pushButtonWithTitle: _(@"Show in Workspace")
                                                 target: self
                                                 action: @selector(revealOutput:)] retain];
   [_revealButton setEnabled: NO];
@@ -859,14 +854,14 @@ static NSString * const kFormatMKVI = @"mkv";
 - (NSString *)detectGpuForTooltip
 {
   if ([VEExportTask pathOfExecutable: @"nvidia-smi"] != nil)
-    return @"NVIDIA GPU detected - NVENC available";
+    return _(@"NVIDIA GPU detected - NVENC available");
 
   NSFileManager *fm = [NSFileManager defaultManager];
   NSArray *renderDevs = [fm contentsOfDirectoryAtPath: @"/dev/dri" error: nil];
   for (NSString *entry in renderDevs)
     {
       if ([entry hasPrefix: @"renderD"])
-        return @"Intel GPU detected - VAAPI available";
+        return _(@"Intel GPU detected - VAAPI available");
     }
   return nil;
 }
@@ -913,7 +908,7 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   (void)sender;
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: @"Select Watermark Image"];
+  [panel setTitle: _(@"Select Watermark Image")];
 #if defined(__APPLE__) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 110000
   [panel setAllowedContentTypes: @[[UTType image]]];
 #else
@@ -939,7 +934,7 @@ static NSString * const kFormatMKVI = @"mkv";
 {
   (void)sender;
   NSInteger value = (NSInteger)_gopSlider.doubleValue;
-  [_gopLabel setStringValue: [NSString stringWithFormat: @"%ld sec", (long)value]];
+  [_gopLabel setStringValue: [NSString stringWithFormat: _(@"%ld sec"), (long)value]];
 }
 
 @end

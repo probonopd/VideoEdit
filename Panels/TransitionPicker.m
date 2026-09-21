@@ -234,7 +234,7 @@
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
   NSMutableArray *tiles = [NSMutableArray array];
   for (NSString *offered in [VETransitionModel offeredTransitionIDs])
-    [tiles addObject: @[ [VETransitionModel displayNameForTransitionID: offered],
+    [tiles addObject: @[ _([VETransitionModel displayNameForTransitionID: offered]),
                          offered ]];
 
   _panel = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, previewHeight)
@@ -243,18 +243,18 @@
                                                   | NSMiniaturizableWindowMask)
                                          backing: NSBackingStoreBuffered
                                            defer: NO];
-  [_panel setTitle: @"Transition"];
+  [_panel setTitle: _(@"Transition")];
   [_panel setDelegate: self];
   /* The picker is shown again later; closing must not free its window. */
   [_panel setReleasedWhenClosed: NO];
 
   NSView *content = _panel.contentView;
-  NSString *durationTitle = @"Duration:";
+  NSString *durationTitle = _(@"Duration:");
   VEDialogLayout *layout = [[VEDialogLayout alloc]
     initWithView: content
             left: METRICS_CONTENT_SIDE_MARGIN
       labelWidth: [VEDialogLayout widthOfLabels: @[durationTitle]]];
-  [layout addGroupTitle: @"Transition Type"];
+  [layout addGroupTitle: _(@"Transition Type")];
 
   /* Bevel buttons in a palette sit 8px apart. */
   const CGFloat gap = METRICS_SPACE_8;
@@ -299,11 +299,11 @@
   [_previewArea setTransitionID: VETransitionDissolve];
   [layout addFullWidthView: _previewArea];
 
-  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                 target: self
                                                 action: @selector(cancelAction:)] retain];
   [_cancelButton setKeyEquivalent: @"\e"];
-  _okButton = [[VEDialogLayout pushButtonWithTitle: @"OK"
+  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"OK")
                                             target: self
                                             action: @selector(okAction:)] retain];
   [_okButton setKeyEquivalent: @"\r"];

@@ -124,7 +124,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
                                      code: VEProjectErrorUnknownAsset
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The media is not part of this project." }];
+                         _(@"The media is not part of this project.") }];
       return NO;
     }
   if ([self timelineReferencesAsset: assetID])
@@ -135,7 +135,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
                                      code: VEProjectErrorAssetInUse
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"This media is still used on the timeline." }];
+                         _(@"This media is still used on the timeline.") }];
       return NO;
     }
   [_assets removeObject: asset];
@@ -328,7 +328,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
                                      code: VEProjectErrorBadFormat
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The file is not a VideoEdit project." }];
+                         _(@"The file is not a VideoEdit project.") }];
       return nil;
     }
 
@@ -343,7 +343,7 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
                                      code: VEProjectErrorBadFormat
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The file is not a VideoEdit project." }];
+                         _(@"The file is not a VideoEdit project.") }];
       return nil;
     }
   if ([version integerValue] > kVEProjectVersion)
@@ -353,8 +353,8 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
                                      code: VEProjectErrorBadFormat
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"This project was made with a newer version of "
-                         @"VideoEdit and cannot be opened here." }];
+                         _(@"This project was made with a newer version of "
+                           @"VideoEdit and cannot be opened here.") }];
       return nil;
     }
 

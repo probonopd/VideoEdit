@@ -25,6 +25,13 @@ VideoEdit_OBJC_FILES =		main.m \
 VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*))
 
 #
+# Translations: <Language>.lproj/Localizable.strings; English also gives
+# words to the effect parameter names the code uses as keys.
+#
+VideoEdit_LANGUAGES =		English German
+VideoEdit_LOCALIZED_RESOURCE_FILES =	Localizable.strings
+
+#
 # Debug: uncomment next line to auto-import test video on launch
 #
 # ADDITIONAL_FLAGS += -DDEBUG_IMPORT

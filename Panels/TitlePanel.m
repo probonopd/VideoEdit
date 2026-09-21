@@ -5,6 +5,7 @@
  */
 
 #import "TitlePanel.h"
+#import "VEMenuChoices.h"
 
 #import "VEClip.h"
 #import "VEViewerFrameView.h"
@@ -173,37 +174,17 @@ static NSString * const kDefaultStyleID = @"centered-title";
     }
   else
     {
-      [_textField setStringValue: @"Title Text"];
+      [_textField setStringValue: _(@"Title Text")];
       VETitleTemplate *style = [VETitleTemplate templateWithID: kDefaultStyleID];
       if (style == nil)
         [NSException raise: NSInternalInconsistencyException
                     format: @"Title style %@ is missing", kDefaultStyleID];
-      [_stylePopup selectItemWithTitle: style.name];
+      [_stylePopup selectItemWithTitle: _(style.name)];
       [self applyStyle: style];
       _selectedMotionPreset = VEAutoMotionPresetNone;
     }
 
-  switch (_selectedMotionPreset)
-    {
-      case VEAutoMotionPresetSlowZoomIn:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)];
-        break;
-      case VEAutoMotionPresetSlowZoomOut:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)];
-        break;
-      case VEAutoMotionPresetPanLeft:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)];
-        break;
-      case VEAutoMotionPresetPanRight:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)];
-        break;
-      case VEAutoMotionPresetPanAndZoom:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)];
-        break;
-      default:
-        [_motionPopup selectItemWithTitle: VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone)];
-        break;
-    }
+  [_motionPopup selectItemWithTag: _selectedMotionPreset];
 
   [self updatePreview];
 }
@@ -222,8 +203,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   const CGFloat colorWellWidth = 44;
 
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
-    @"Style:", @"Text:", @"Font:", @"Text Color:", @"Background:",
-    @"Fade In:", @"Fade Out:", @"Motion:"]];
+    _(@"Style:"), _(@"Text:"), _(@"Font:"), _(@"Text Color:"), _(@"Background:"),
+    _(@"Fade In:"), _(@"Fade Out:"), _(@"Motion:")]];
   CGFloat formWidth = labelWidth + METRICS_SPACE_8 + fieldWidth;
   CGFloat contentWidth = METRICS_CONTENT_SIDE_MARGIN + formWidth + METRICS_SPACE_20
                          + previewWidth + METRICS_CONTENT_SIDE_MARGIN;
@@ -234,7 +215,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
                                                   | NSMiniaturizableWindowMask)
                                          backing: NSBackingStoreBuffered
                                            defer: NO];
-  [_panel setTitle: @"Title Editor"];
+  [_panel setTitle: _(@"Title Editor")];
   [_panel setDelegate: self];
   [_panel setReleasedWhenClosed: NO];
 
@@ -245,28 +226,28 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   NSMutableArray *templateNames = [NSMutableArray array];
   for (VETitleTemplate *tmpl in _templates)
-    [templateNames addObject: tmpl.name];
+    [templateNames addObject: _(tmpl.name)];
 
   _stylePopup = [[VEDialogLayout popUpButtonWithItems: templateNames
                                                 width: fieldWidth] retain];
   [_stylePopup setTarget: self];
   [_stylePopup setAction: @selector(styleChanged:)];
-  [layout addRowWithLabel: @"Style:" controls: @[_stylePopup]];
+  [layout addRowWithLabel: _(@"Style:") controls: @[_stylePopup]];
 
   _textField = [[VEDialogLayout textFieldWithWidth: fieldWidth] retain];
-  [_textField setPlaceholderString: @"Enter title text"];
+  [_textField setPlaceholderString: _(@"Enter title text")];
   [_textField setTarget: self];
   [_textField setAction: @selector(textDidChange:)];
   [_textField setDelegate: self];
-  [layout addRowWithLabel: @"Text:" controls: @[_textField]];
+  [layout addRowWithLabel: _(@"Text:") controls: @[_textField]];
 
-  _fontButton = [[VEDialogLayout pushButtonWithTitle: @"Helvetica 48"
+  _fontButton = [[VEDialogLayout pushButtonWithTitle: _(@"Helvetica 48")
                                               target: self
                                               action: @selector(showFontPanel:)] retain];
   /* The title names the chosen font and changes; a fixed width keeps the
    * row stable. */
   [_fontButton setFrameSize: NSMakeSize(fieldWidth, NSHeight([_fontButton frame]))];
-  [layout addRowWithLabel: @"Font:" controls: @[_fontButton]];
+  [layout addRowWithLabel: _(@"Font:") controls: @[_fontButton]];
 
   [layout beginGroup];
   _textColorWell = [[NSColorWell alloc] initWithFrame:
@@ -274,18 +255,18 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_textColorWell setColor: [NSColor whiteColor]];
   [_textColorWell setTarget: self];
   [_textColorWell setAction: @selector(textColorDidChange:)];
-  [layout addRowWithLabel: @"Text Color:" controls: @[_textColorWell]];
+  [layout addRowWithLabel: _(@"Text Color:") controls: @[_textColorWell]];
 
   _bgColorWell = [[NSColorWell alloc] initWithFrame:
     NSMakeRect(0, 0, colorWellWidth, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_bgColorWell setColor: [NSColor blackColor]];
   [_bgColorWell setTarget: self];
   [_bgColorWell setAction: @selector(bgColorDidChange:)];
-  _backgroundToggle = [[VEDialogLayout checkboxWithTitle: @"Show Background"
+  _backgroundToggle = [[VEDialogLayout checkboxWithTitle: _(@"Show Background")
                                                   target: self
                                                   action: @selector(backgroundToggleChanged:)] retain];
   [_backgroundToggle setState: NSOnState];
-  [layout addRowWithLabel: @"Background:"
+  [layout addRowWithLabel: _(@"Background:")
                  controls: @[_bgColorWell, _backgroundToggle]];
 
   /* Where in the frame the title sits, as fractions from the left and
@@ -306,8 +287,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   _positionLabel = [[VEDialogLayout valueLabelWithString: @"50% / 50%"
                                                    width: valueWidth * 2.0]
                      retain];
-  [layout addRowWithLabel: @"Across:" controls: @[_positionXSlider]];
-  [layout addRowWithLabel: @"Down:"
+  [layout addRowWithLabel: _(@"Across:") controls: @[_positionXSlider]];
+  [layout addRowWithLabel: _(@"Down:")
                  controls: @[_positionYSlider, _positionLabel]];
 
   [layout beginGroup];
@@ -319,7 +300,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeInSlider setAction: @selector(fadeInChanged:)];
   _fadeInLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
                                                  width: valueWidth] retain];
-  [layout addRowWithLabel: @"Fade In:" controls: @[_fadeInSlider, _fadeInLabel]];
+  [layout addRowWithLabel: _(@"Fade In:") controls: @[_fadeInSlider, _fadeInLabel]];
 
   _fadeOutSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
                                            minValue: 0.0
@@ -329,19 +310,14 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeOutSlider setAction: @selector(fadeOutChanged:)];
   _fadeOutLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
                                                   width: valueWidth] retain];
-  [layout addRowWithLabel: @"Fade Out:" controls: @[_fadeOutSlider, _fadeOutLabel]];
+  [layout addRowWithLabel: _(@"Fade Out:") controls: @[_fadeOutSlider, _fadeOutLabel]];
 
-  _motionPopup = [[VEDialogLayout popUpButtonWithItems: @[
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetNone),
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn),
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut),
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft),
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight),
-    VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)
-  ] width: fieldWidth] retain];
+  _motionPopup = [[VEDialogLayout popUpButtonWithItems: @[] width: fieldWidth]
+                   retain];
+  [VEMenuChoices addMotionPresetsToMenu: [_motionPopup menu]];
   [_motionPopup setTarget: self];
   [_motionPopup setAction: @selector(motionChanged:)];
-  [layout addRowWithLabel: @"Motion:" controls: @[_motionPopup]];
+  [layout addRowWithLabel: _(@"Motion:") controls: @[_motionPopup]];
 
   _previewContainer = [[NSView alloc] initWithFrame:
     NSMakeRect(0, 0, previewWidth, previewHeight)];
@@ -351,11 +327,11 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_previewView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   [_previewContainer addSubview: _previewView];
 
-  _cancelButton = [[VEDialogLayout pushButtonWithTitle: @"Cancel"
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                 target: self
                                                 action: @selector(cancelAction:)] retain];
   [_cancelButton setKeyEquivalent: @"\e"];
-  _doneButton = [[VEDialogLayout pushButtonWithTitle: @"Done"
+  _doneButton = [[VEDialogLayout pushButtonWithTitle: _(@"Done")
                                               target: self
                                               action: @selector(doneAction:)] retain];
   [_doneButton setKeyEquivalent: @"\r"];
@@ -525,22 +501,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)motionChanged:(id)sender
 {
-  NSPopUpButton *popup = sender;
-  NSString *title = popup.titleOfSelectedItem;
-
-  if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomIn)])
-    _selectedMotionPreset = VEAutoMotionPresetSlowZoomIn;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetSlowZoomOut)])
-    _selectedMotionPreset = VEAutoMotionPresetSlowZoomOut;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanLeft)])
-    _selectedMotionPreset = VEAutoMotionPresetPanLeft;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanRight)])
-    _selectedMotionPreset = VEAutoMotionPresetPanRight;
-  else if ([title isEqualToString: VEAutoMotionPresetGetTitle(VEAutoMotionPresetPanAndZoom)])
-    _selectedMotionPreset = VEAutoMotionPresetPanAndZoom;
-  else
-    _selectedMotionPreset = VEAutoMotionPresetNone;
-
+  _selectedMotionPreset = (VEAutoMotionPreset)[[sender selectedItem] tag];
   [self updatePreview];
 }
 

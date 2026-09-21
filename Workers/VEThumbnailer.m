@@ -22,7 +22,7 @@
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"A thumbnail could not be created for this media."
+              _(@"A thumbnail could not be created for this media.")
           }];
       return NO;
     }
@@ -35,7 +35,7 @@
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
            NSLocalizedDescriptionKey:
-             @"A thumbnail cache directory could not be located."
+             _(@"A thumbnail cache directory could not be located.")
            }];
       return NO;
     }
@@ -101,7 +101,7 @@
                                      code: VEImportErrorAnalysisFailed
                                  userInfo: @{
             NSLocalizedDescriptionKey:
-              @"A preview picture could not be created for this media."
+              _(@"A preview picture could not be created for this media.")
           }];
       return NO;
     }

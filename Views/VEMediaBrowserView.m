@@ -107,8 +107,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_searchField setTarget: self];
   [_searchField setAction: @selector(filterChanged:)];
   [_searchField setContinuous: YES];
-  [_searchField setPlaceholderString: @"Search media"];
-  [_searchField setToolTip: @"Filter the library by name"];
+  [_searchField setPlaceholderString: _(@"Search media")];
+  [_searchField setToolTip: _(@"Filter the library by name")];
   [_searchField setAutoresizingMask: NSViewMaxXMargin];
   [self addSubview: _searchField];
   [_searchField release];
@@ -129,7 +129,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_sortButton setFont: [NSFont systemFontOfSize: 10]];
   [_sortButton setTarget: self];
   [_sortButton setAction: @selector(filterChanged:)];
-  [_sortButton setToolTip: @"Sort order"];
+  [_sortButton setToolTip: _(@"Sort order")];
   [_sortButton setAutoresizingMask: NSViewMinXMargin];
   [self addSubview: _sortButton];
   [_sortButton release];
@@ -350,8 +350,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
           [NSColor colorWithCalibratedWhite: 0.5 alpha: 1.0]
       };
       NSString *empty = _assets.count == 0
-        ? @"No media yet. Import files to get started."
-        : @"Nothing matches the current search.";
+        ? _(@"No media yet. Import files to get started.")
+        : _(@"Nothing matches the current search.");
       NSSize size = [empty sizeWithAttributes: attrs];
       [empty drawAtPoint: NSMakePoint(
                             (self.bounds.size.width - size.width) / 2,

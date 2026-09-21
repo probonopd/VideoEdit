@@ -91,7 +91,6 @@
 
   NSButton *_flipHorizontalButton;
   NSButton *_flipVerticalButton;
-  NSPopUpButton *_rotationPopup;
 
   NSSlider *_imageDurationSlider;
   NSTextField *_imageDurationField;
@@ -145,6 +144,5 @@
 - (void)colorLabelChanged:(id)sender;
 - (void)flipHorizontalChanged:(id)sender;
 - (void)flipVerticalChanged:(id)sender;
-- (void)rotationChanged:(id)sender;
 
 @end

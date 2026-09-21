@@ -42,7 +42,7 @@ static const NSUInteger kLineLength = 62;
   self = [super init];
   if (self != nil)
     {
-      _messageText = [(message ?: @"Something went wrong.") copy];
+      _messageText = [(message ?: _(@"Something went wrong.")) copy];
       _explanationText = [(explanation ?: @"") copy];
       _detailText = [detail copy];
       _detailsVisible = NO;
@@ -165,7 +165,7 @@ static const NSUInteger kLineLength = 62;
       [scroll release];
     }
 
-  NSButton *okButton = [VEDialogLayout pushButtonWithTitle: @"OK"
+  NSButton *okButton = [VEDialogLayout pushButtonWithTitle: _(@"OK")
                                                     target: self
                                                     action: @selector(dismiss:)];
   [okButton setKeyEquivalent: @"\r"];
@@ -173,7 +173,7 @@ static const NSUInteger kLineLength = 62;
   if ([_detailText length] > 0)
     [buttons addObject:
       [VEDialogLayout pushButtonWithTitle: _detailsVisible
-                                             ? @"Hide Details" : @"Details"
+                                             ? _(@"Hide Details") : _(@"Details")
                                    target: self
                                    action: @selector(toggleDetails:)]];
 

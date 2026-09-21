@@ -93,7 +93,7 @@ static NSDictionary *VEProbePlistSafeMetadata(mlt_properties props)
                                        code: VEMediaEngineErrorProbeFailed
                                    userInfo:
                       @{ NSLocalizedDescriptionKey:
-                           @"The file could not be found.",
+                           _(@"The file could not be found."),
                          NSLocalizedFailureReasonErrorKey: path ?: @"" }];
         }
       return NO;
@@ -111,7 +111,7 @@ static NSDictionary *VEProbePlistSafeMetadata(mlt_properties props)
                                      code: VEMediaEngineErrorServiceUnavailable
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The media engine could not start." }];
+                         _(@"The media engine could not start.") }];
       return NO;
     }
 
@@ -127,8 +127,8 @@ static NSDictionary *VEProbePlistSafeMetadata(mlt_properties props)
                                      code: VEMediaEngineErrorProbeFailed
                                  userInfo:
                     @{ NSLocalizedDescriptionKey:
-                         @"The video could not be opened. The file may be "
-                         @"damaged or in an unsupported format.",
+                         _(@"The video could not be opened. The file may be "
+                           @"damaged or in an unsupported format."),
                        NSLocalizedFailureReasonErrorKey: path }];
     }
   else
