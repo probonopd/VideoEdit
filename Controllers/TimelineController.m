@@ -539,10 +539,24 @@
 }
 
 - (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
+                         withPayload:(NSDictionary *)payload
+                              motion:(VEAutoMotionPreset)motion
 {
-  (void)clip;
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  if (clip == nil || payload == nil)
+    return;
+  VEClipStateCommand *cmd =
+    [[VEClipStateCommand alloc]
+        initWithTimeline: _document.project.timeline
+                  clipID: clip.uniqueID
+                    name: @"Edit Title"
+                mutation: ^(VEClip *target) {
+                  target.titlePayload = payload;
+                  target.autoMotionPreset = motion;
+                }];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [self refreshAfterModelChange: self];
   [_document.viewerController showTimelineAtTime: [self playheadTime]];
 }
 

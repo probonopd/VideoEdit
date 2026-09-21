@@ -65,6 +65,22 @@ int main(void)
   [document.commandStack undo];
   PASS([[timeline trackForKind: VETrackKindTitles].clips count] == 0,
        "and adding a title can be undone");
+  [document.commandStack redo];
+
+  /* --- editing a title that is already there --- */
+  VEClip *onTrack = [[timeline trackForKind: VETrackKindTitles].clips
+                      firstObject];
+  NSDictionary *before = [[onTrack.titlePayload copy] autorelease];
+  NSDictionary *after = @{ VETitleTextKey: @"Chapter Two" };
+  [controller titlePanelDidUpdateTitleClip: onTrack
+                               withPayload: after
+                                    motion: VEAutoMotionPresetNone];
+  PASS_EQUAL(onTrack.titlePayload[VETitleTextKey], @"Chapter Two",
+             "a title can be given other words");
+  [document.commandStack undo];
+  PASS_EQUAL(onTrack.titlePayload[VETitleTextKey],
+             before[VETitleTextKey],
+             "and the old ones come back");
 
   [document close];
   [document release];

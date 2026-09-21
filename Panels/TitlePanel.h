@@ -5,13 +5,19 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEAutoMotionPreset.h"
 
 @class VEClip;
 @class VEViewerFrameView;
 
 @protocol TitlePanelDelegate <NSObject>
 - (void)titlePanelDidCreateTitleClip:(VEClip *)clip;
-- (void)titlePanelDidUpdateTitleClip:(VEClip *)clip;
+/* The new look of a title the user was editing. The panel does not write
+ * it into the clip: the delegate does, through the command stack, so that
+ * editing a title can be undone like every other change. */
+- (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
+                         withPayload:(NSDictionary *)payload
+                              motion:(VEAutoMotionPreset)motion;
 @end
 
 @interface TitlePanel : NSObject <NSWindowDelegate>

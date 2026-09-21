@@ -502,19 +502,21 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (void)doneAction:(id)sender
 {
   (void)sender;
-  VEClip *clip = [self createOrUpdateClip];
-  if (clip != nil)
+  if (_editingClip != nil)
     {
-      if (_editingClip != nil)
-        {
-          if ([_delegate respondsToSelector: @selector(titlePanelDidUpdateTitleClip:)])
-            [_delegate titlePanelDidUpdateTitleClip: clip];
-        }
-      else
-        {
-          if ([_delegate respondsToSelector: @selector(titlePanelDidCreateTitleClip:)])
-            [_delegate titlePanelDidCreateTitleClip: clip];
-        }
+      if ([_delegate respondsToSelector:
+             @selector(titlePanelDidUpdateTitleClip:withPayload:motion:)])
+        [_delegate titlePanelDidUpdateTitleClip: _editingClip
+                                    withPayload: [self currentPayload]
+                                         motion: _selectedMotionPreset];
+    }
+  else
+    {
+      VEClip *clip = [self createOrUpdateClip];
+      if (clip != nil
+          && [_delegate respondsToSelector:
+                @selector(titlePanelDidCreateTitleClip:)])
+        [_delegate titlePanelDidCreateTitleClip: clip];
     }
   [_panel close];
 }
@@ -567,16 +569,13 @@ static NSString * const kDefaultStyleID = @"centered-title";
   return payload;
 }
 
+/* A fresh title clip from what the panel shows. An existing clip is left
+ * alone here: its new look travels to the delegate, which puts it on the
+ * command stack. */
 - (VEClip *)createOrUpdateClip
 {
   NSDictionary *payload = [self currentPayload];
 
-  if (_editingClip != nil)
-    {
-      _editingClip.titlePayload = payload;
-      _editingClip.autoMotionPreset = _selectedMotionPreset;
-      return _editingClip;
-    }
 
   VEClip *clip = [VEClip titleClipWithText: payload[VETitleTextKey]
                            durationSeconds: 5.0];
