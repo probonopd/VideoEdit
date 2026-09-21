@@ -305,6 +305,61 @@
   [self syncEngineWithTimeline];
 }
 
+/* The length other editors give a freeze frame too. */
+static const double kFreezeFrameSeconds = 2.0;
+
+/* The film shows the main storyline where nothing lies above it; a
+ * title is still already. */
+- (VEClip *)freezableClipAtPlayhead
+{
+  double time = [self timelineView].playheadTime;
+  for (VEClip *clip in _document.project.timeline.mainTrack.clips)
+    if (time >= clip.timelineStart && time < clip.timelineEnd)
+      return clip.isTitleClip ? nil : clip;
+  return nil;
+}
+
+- (BOOL)canAddFreezeFrameAtPlayhead
+{
+  return [self freezableClipAtPlayhead] != nil;
+}
+
+- (void)addFreezeFrameAtPlayhead
+{
+  VEClip *clip = [self freezableClipAtPlayhead];
+  if (clip == nil)
+    return;
+  double time = [self timelineView].playheadTime;
+  VETimeline *timeline = _document.project.timeline;
+  VEClip *still = [clip freezeFrameClipAtTimelineTime: time
+                                             duration: kFreezeFrameSeconds];
+
+  NSMutableArray<VECommand *> *steps = [NSMutableArray array];
+  if (time > clip.timelineStart)
+    {
+      VESplitClipCommand *split =
+        [[VESplitClipCommand alloc] initWithTimeline: timeline
+                                              clipID: clip.uniqueID
+                                              atTime: time];
+      [steps addObject: split];
+      [split release];
+    }
+  VEAddClipsCommand *insert =
+    [[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                          clips: @[ still ]
+                                   insertAtTime: time];
+  [steps addObject: insert];
+  [insert release];
+
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Add Freeze Frame")
+                                                    commands: steps];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+
+  [[self timelineView] reloadData];
+  [self syncEngineWithTimeline];
+}
+
 - (void)timelineViewDidRequestDeleteSelected:(id)view
 {
   (void)view;

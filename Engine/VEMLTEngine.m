@@ -463,8 +463,21 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 - (mlt_producer)newCutOfService:(NSString *)service
                        resource:(NSString *)resource
 {
-  NSString *key = [NSString stringWithFormat: @"%@|%@",
-                            service ?: @"", resource];
+  return [self newCutOfService: service resource: resource properties: nil];
+}
+
+/* Properties that change what the media produces (the frame a hold
+ * repeats) are set on the opened media, so media opened with other ones
+ * is other media. */
+- (mlt_producer)newCutOfService:(NSString *)service
+                       resource:(NSString *)resource
+                     properties:(NSDictionary<NSString *, NSNumber *> *)properties
+{
+  NSMutableString *key = [NSMutableString stringWithFormat: @"%@|%@",
+                                          service ?: @"", resource];
+  for (NSString *name in [[properties allKeys]
+                           sortedArrayUsingSelector: @selector(compare:)])
+    [key appendFormat: @"|%@=%@", name, properties[name]];
   NSMutableArray<NSValue *> *opened = _sources[key];
   if (opened == nil)
     {
@@ -480,6 +493,10 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                              resource.fileSystemRepresentation);
       if (source == NULL)
         return NULL;
+      for (NSString *name in properties)
+        mlt_properties_set_int(MLT_PRODUCER_PROPERTIES(source),
+                               name.UTF8String,
+                               [properties[name] intValue]);
       [opened addObject: [NSValue valueWithPointer: source]];
     }
   _sourcesInUse[key] = @(used + 1);
@@ -536,11 +553,16 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 {
   NSString *service = nil;
   NSString *resource = nil;
-  BOOL hasSpeedKeyframes = [clip.speedKeyframes count] > 0;
-  double speed = hasSpeedKeyframes ? 1.0 : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
+  /* A freeze frame repeats one picture; speed and direction mean nothing
+   * to it. */
+  BOOL frozen = clip.isFrozen && !clip.isTitleClip;
+  BOOL hasSpeedKeyframes = !frozen && [clip.speedKeyframes count] > 0;
+  double speed = (hasSpeedKeyframes || frozen) ? 1.0
+    : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
   /* Backwards playback is a negative timewarp speed; the source length
    * is needed to find where the reversed stream starts. */
-  BOOL reversed = !hasSpeedKeyframes && clip.isReversed && !clip.isTitleClip;
+  BOOL reversed = !hasSpeedKeyframes && !frozen && clip.isReversed
+                  && !clip.isTitleClip;
   double sourceLength = 0.0;
 
   if (clip.isTitleClip)
@@ -583,9 +605,15 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
         }
       sourceLength = asset.durationSeconds;
       /* Use timewarp only when no speed keyframes and speed is not 1.0 */
-      if (!hasSpeedKeyframes && (speed != 1.0 || reversed))
+      if (frozen)
+        service = @"hold";
+      else if (!hasSpeedKeyframes && (speed != 1.0 || reversed))
         service = @"timewarp";
     }
+
+  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
+  if (lengthFrames < 1)
+    lengthFrames = 1;
 
   mlt_producer producer = NULL;
   if (clip.isTitleClip)
@@ -608,6 +636,13 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                   VENum(reversed ? -speed : speed), resource];
       producer = [self newCutOfService: service resource: warpResource];
     }
+  else if (frozen)
+    producer = [self newCutOfService: service
+                            resource: resource
+                          properties: @{
+                            @"frame": @(VEFrameForSeconds(clip.sourceIn, _fps)),
+                            @"length": @(lengthFrames),
+                            @"out": @(lengthFrames - 1) }];
   else
     producer = [self newCutOfService: service resource: resource];
 
@@ -631,13 +666,12 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   /* Filters attach before the range is narrowed so their own ranges stay
    * "follow the producer"; every animated value is expressed in producer
    * frames and therefore needs the clip's in-point as offset. */
-  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
-  if (lengthFrames < 1)
-    lengthFrames = 1;
   /* timewarp position p shows source time p*speed/fps, so the clip start
    * sits at sourceIn*speed seconds inside the warped stream. */
   int inFrame;
-  if (reversed)
+  if (frozen)
+    inFrame = 0;
+  else if (reversed)
     {
       /* The reversed stream starts at the end of the source, so what was
        * the out point is now the distance from its beginning. */
@@ -813,7 +847,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                      lengthFrames:(int)lengthFrames
 {
   /* --- speed ramping (SPEC 18): avfilter.video.speed with animation --- */
-  if ([clip.speedKeyframes count] > 0)
+  if ([clip.speedKeyframes count] > 0 && !clip.isFrozen)
     {
       mlt_filter speedFilter = mlt_factory_filter(_profile, "avfilter.video.speed", NULL);
       if (speedFilter)

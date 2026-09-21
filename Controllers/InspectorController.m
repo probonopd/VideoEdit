@@ -545,6 +545,14 @@ static const CGFloat kGroupSpacing = 12.0;
       [_contentView addSubview: _addSpeedKeyframeButton];
       [_addSpeedKeyframeButton release];
 
+      /* A freeze frame holds one picture; speed and direction would do
+       * nothing to it. */
+      if (_currentClip.isFrozen)
+        for (NSControl *control in @[ _speedSlider, _speedField,
+                                      _speedPresetPopup, _reverseCheckbox,
+                                      _addSpeedKeyframeButton ])
+          [control setEnabled: NO];
+
       if (hasSpeedKeyframes)
         {
           y -= kGroupSpacing;

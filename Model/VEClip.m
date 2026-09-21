@@ -174,6 +174,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
 - (double)timelineDuration
 {
+  if (_frozen)
+    return [self sourceDuration];
   if (_speed <= 0.0)
     {
       /* corrupt data must not divide by zero and take the engine down */
@@ -207,6 +209,22 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return _sourceIn + (t - _timelineStart) * _speed;
 }
 
+- (VEClip *)freezeFrameClipAtTimelineTime:(double)t duration:(double)seconds
+{
+  double played = (t - _timelineStart) * _speed;
+  double frame = _frozen ? _sourceIn
+    : (_reversed ? _sourceOut - played : _sourceIn + played);
+  /* A title is still already. */
+  NSParameterAssert(_assetID != nil);
+  /* clipWithAssetID: hands back an owned clip. */
+  VEClip *still = [[VEClip clipWithAssetID: _assetID] autorelease];
+  still.frozen = YES;
+  still.sourceIn = frame;
+  still.sourceOut = frame + seconds;
+  still.muted = YES;
+  return still;
+}
+
 - (void)setTimelineEndTime:(double)t
 {
   _sourceOut = [self sourceTimeAtTimelineTime: t];
@@ -226,6 +244,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   d[@"speed"] = @(_speed);
   if (_reversed)
     d[@"reversed"] = @YES;
+  if (_frozen)
+    d[@"frozen"] = @YES;
   d[@"volume"] = @(_volume);
   d[@"muted"] = @(_muted);
   d[@"opacity"] = @(_opacity);
@@ -327,6 +347,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   double speed = [dict[@"speed"] doubleValue];
   c->_speed = speed > 0.0 ? speed : 1.0;
   c->_reversed = [dict[@"reversed"] boolValue];
+  c->_frozen = [dict[@"frozen"] boolValue];
   double vol = [dict[@"volume"] doubleValue];
   c->_volume = vol > 0.0 ? vol : 1.0;
   c->_muted = [dict[@"muted"] boolValue];
@@ -426,6 +447,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_sourceOut = _sourceOut;
   copy->_speed = _speed;
   copy->_reversed = _reversed;
+  copy->_frozen = _frozen;
   copy->_volume = _volume;
   copy->_muted = _muted;
   copy->_opacity = _opacity;
@@ -506,6 +528,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _sourceOut = tmp->_sourceOut;
   _speed = tmp->_speed;
   _reversed = tmp->_reversed;
+  _frozen = tmp->_frozen;
   _volume = tmp->_volume;
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;

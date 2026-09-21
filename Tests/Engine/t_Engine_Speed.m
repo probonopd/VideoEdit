@@ -7,7 +7,8 @@
 /* Speed and reverse playback (SPEC 18) on the rendered picture: the
  * fixture brightens from black to white as it runs, so a frame tells
  * where in the source it came from. Half speed reaches the same picture
- * half as fast, and a reversed clip starts where the source ends. */
+ * half as fast, a reversed clip starts where the source ends, and a
+ * freeze frame shows one picture all along. */
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
@@ -48,6 +49,17 @@ static VEProject *rampProject(double speed, BOOL reversed)
   [project.timeline appendClipsToMain: @[ clip ]];
   [clip release];
   return [project autorelease];
+}
+
+/* The picture at source second three, held for four seconds. */
+static VEProject *frozenProject(void)
+{
+  VEProject *project = rampProject(1.0, NO);
+  VEClip *clip = project.timeline.mainTrack.clips.firstObject;
+  clip.frozen = YES;
+  clip.sourceIn = 3.0;
+  clip.sourceOut = 7.0;
+  return project;
 }
 
 static double luminanceAt(VEProject *project, double time)
@@ -96,6 +108,17 @@ int main(void)
   PASS(fabs(slowLate - luminanceAt(forward, 1.95)) < 25.0,
        "half speed reaches the same picture half as fast (%.1f against %.1f)",
        slowLate, luminanceAt(forward, 1.95));
+
+  VEProject *frozen = frozenProject();
+  double frozenEarly = luminanceAt(frozen, 0.5);
+  double frozenLate = luminanceAt(frozen, 3.5);
+  double sourceThree = luminanceAt(forward, 3.0);
+  PASS(fabs(frozenEarly - sourceThree) < 10.0,
+       "a freeze frame shows the picture it holds (%.1f against %.1f)",
+       frozenEarly, sourceThree);
+  PASS(fabs(frozenLate - frozenEarly) < 3.0,
+       "all along, beyond the end of the source (%.1f, %.1f)",
+       frozenEarly, frozenLate);
 
   VETestCleanupFixtures();
   [arp release];

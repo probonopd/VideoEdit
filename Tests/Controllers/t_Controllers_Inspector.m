@@ -289,6 +289,19 @@ int main(void)
   [document.commandStack undo];
   PASS(clip.isReversed == NO, "and that can be undone too");
 
+  /* --- a freeze frame has no speed or direction --- */
+  clip.frozen = YES;
+  [inspector showForClip: clip];
+  PASS(![[inspector valueForKey: @"speedSlider"] isEnabled]
+       && ![[inspector valueForKey: @"speedPresetPopup"] isEnabled]
+       && ![[inspector valueForKey: @"reverseCheckbox"] isEnabled]
+       && ![[inspector valueForKey: @"addSpeedKeyframeButton"] isEnabled],
+       "a freeze frame offers no speed or direction to change");
+  clip.frozen = NO;
+  [inspector showForClip: clip];
+  PASS([[inspector valueForKey: @"speedSlider"] isEnabled],
+       "an ordinary clip does");
+
   /* --- start and duration can be typed as timecode --- */
   {
     VEClip *free = [VEClip clipWithAssetID: @"asset"];

@@ -192,6 +192,9 @@
   [timelineMenu addItemWithTitle: _(@"Split at Playhead")
                           action: @selector(splitAtPlayhead:)
                    keyEquivalent: @"b"];
+  [timelineMenu addItemWithTitle: _(@"Add Freeze Frame")
+                          action: @selector(addFreezeFrame:)
+                   keyEquivalent: @""];
   [timelineMenu addItemWithTitle: _(@"Delete Selected")
                           action: @selector(deleteSelected:)
                    keyEquivalent: @"\b"];
@@ -847,6 +850,11 @@
 {
   (void)sender;
   [[self currentVideoDocument].mainWindowController splitAtPlayhead: sender];
+}
+
+- (void)addFreezeFrame:(id)sender
+{
+  [[self currentVideoDocument].mainWindowController addFreezeFrame: sender];
 }
 
 - (void)deleteSelected:(id)sender

@@ -519,6 +519,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
       return track != nil
              && [_timelineController canRemoveTrackWithID: track.uniqueID];
     }
+  if (action == @selector(addFreezeFrame:))
+    return [_timelineController canAddFreezeFrameAtPlayhead];
   if (action == @selector(zoomToSelection:))
     {
       return _timelineView != nil
@@ -1047,6 +1049,12 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)sender;
   [_timelineController timelineViewDidRequestSplitAtPlayhead: nil];
+}
+
+- (void)addFreezeFrame:(id)sender
+{
+  (void)sender;
+  [_timelineController addFreezeFrameAtPlayhead];
 }
 
 - (void)cut:(id)sender

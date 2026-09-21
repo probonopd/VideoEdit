@@ -45,6 +45,7 @@
 /* The angle is the sender's tag. */
 - (void)cutToAngle:(id)sender;
 - (void)splitAtPlayhead:(id)sender;
+- (void)addFreezeFrame:(id)sender;
 - (void)deleteSelected:(id)sender;
 - (void)rippleDeleteSelected:(id)sender;
 - (void)toggleSnapping:(id)sender;

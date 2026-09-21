@@ -56,6 +56,11 @@
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
+
+/* Holds the picture at the playhead of the main storyline for a while,
+ * moving what follows later. */
+- (BOOL)canAddFreezeFrameAtPlayhead;
+- (void)addFreezeFrameAtPlayhead;
 /* Markers and playhead navigation (SPEC 9, SPEC 42). */
 - (void)addMarkerAtPlayhead:(id)sender;
 - (void)goToNextMarker:(id)sender;

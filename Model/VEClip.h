@@ -68,6 +68,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
  * this only says in which direction the source is read. */
 @property (nonatomic, assign, getter=isReversed) BOOL reversed;
 
+/* Holds the picture at sourceIn for the clip's whole length (a freeze
+ * frame); speed and direction do not apply. */
+@property (nonatomic, assign, getter=isFrozen) BOOL frozen;
+
 @property (nonatomic, assign) double volume;
 @property (nonatomic, assign) BOOL muted;
 @property (nonatomic, assign) double opacity;
@@ -164,6 +168,10 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 - (double)sourceTimeAtTimelineTime:(double)t;
 /* Trims the right edge so that the clip ends at timeline position t. */
 - (void)setTimelineEndTime:(double)t;
+
+/* A new, silent clip that holds the frame this media clip shows at timeline
+ * time t for the given number of seconds. */
+- (VEClip *)freezeFrameClipAtTimelineTime:(double)t duration:(double)seconds;
 
 - (NSDictionary *)serializedRepresentation;
 

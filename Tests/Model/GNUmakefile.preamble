@@ -13,6 +13,7 @@ ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 
 t_Model_Asset_OBJC_FILES += $(MODEL_SOURCES)
 t_Model_Clip_OBJC_FILES += $(MODEL_SOURCES)
+t_Model_FreezeFrame_OBJC_FILES += $(MODEL_SOURCES)
 t_Model_Keyframes_OBJC_FILES += $(MODEL_SOURCES)
 t_Model_EffectsCatalog_OBJC_FILES += $(MODEL_SOURCES)
 t_Model_TimelineStoryline_OBJC_FILES += $(MODEL_SOURCES)

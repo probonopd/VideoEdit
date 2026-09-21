@@ -574,3 +574,4 @@
 "zip command failed." = "Der Befehl zip ist fehlgeschlagen.";
 "zip command not found." = "Der Befehl zip wurde nicht gefunden.";
 "Same as Project" = "Wie das Projekt";
+"Add Freeze Frame" = "Standbild einfügen";
