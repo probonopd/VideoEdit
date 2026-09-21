@@ -36,6 +36,7 @@
 "Add a transition between clips" = "Add a transition between clips";
 "Add at Playhead" = "Add at Playhead";
 "Add the media to the film (Return in the browser)" = "Add the media to the film (Return in the browser)";
+"Advanced" = "Advanced";
 "An archive holds the project file and its media, so the project has to be saved before it can be archived." = "An archive holds the project file and its media, so the project has to be saved before it can be archived.";
 "Archive Project" = "Archive Project";
 "Archive Project..." = "Archive Project...";
@@ -171,6 +172,7 @@
 "GOP Size:" = "GOP Size:";
 "GPU Acceleration:" = "GPU Acceleration:";
 "Gain:" = "Gain:";
+"General" = "General";
 "Go to End" = "Go to End";
 "Go to End (End)" = "Go to End (End)";
 "Go to Start" = "Go to Start";
@@ -506,6 +508,7 @@
 "Volume" = "Volume";
 "Volume:" = "Volume:";
 "Warm Tone" = "Warm Tone";
+"Watermark" = "Watermark";
 "Waveform cache: %@" = "Waveform cache: %@";
 "Web" = "Web";
 "Wet/Dry:" = "Wet/Dry:";

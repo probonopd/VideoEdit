@@ -787,14 +787,14 @@ static NSString * const kFormatMKVI = @"mkv";
   [self updateGpuRadioStates];
 
   NSArray *panes = @[
-    @[@"General", generalPane, general],
-    @[@"Watermark", watermarkPane, watermark],
-    @[@"Advanced", advancedPane, advanced]
+    @[@"General", _(@"General"), generalPane, general],
+    @[@"Watermark", _(@"Watermark"), watermarkPane, watermark],
+    @[@"Advanced", _(@"Advanced"), advancedPane, advanced]
   ];
   CGFloat paneHeight = 0;
   for (NSArray *pane in panes)
     {
-      VEDialogLayout *form = pane[2];
+      VEDialogLayout *form = pane[3];
       paneHeight = MAX(paneHeight, [form height] + paneInset * 2);
     }
 
@@ -805,13 +805,13 @@ static NSString * const kFormatMKVI = @"mkv";
   paneFrame = [tabView contentRect];
   for (NSArray *pane in panes)
     {
-      NSView *view = pane[1];
-      VEDialogLayout *form = pane[2];
+      NSView *view = pane[2];
+      VEDialogLayout *form = pane[3];
       [view setFrame: paneFrame];
       [form moveToTop: NSHeight(paneFrame) - paneInset];
 
       NSTabViewItem *item = [[NSTabViewItem alloc] initWithIdentifier: pane[0]];
-      [item setLabel: pane[0]];
+      [item setLabel: pane[1]];
       [item setView: view];
       [tabView addTabViewItem: item];
       [item release];
