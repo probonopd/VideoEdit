@@ -79,6 +79,19 @@ static const CGFloat kPanelWidth = 460.0;
     [layout addCaption:
       [VEDialogLayout labelWithString: _(@"No project is open.")]];
 
+  /* Column headings, so the two sliders of a row say what they set. The
+   * layout spaces labels differently from sliders; they are moved over
+   * their columns once the first row is placed. */
+  NSTextField *volumeHeading = nil;
+  NSTextField *balanceHeading = nil;
+  if ([tracks count] > 0)
+    {
+      volumeHeading = [VEDialogLayout labelWithString: _(@"Volume")];
+      balanceHeading = [VEDialogLayout labelWithString: _(@"Balance")];
+      [layout addRowWithLabel: nil
+                     controls: @[ volumeHeading, balanceHeading ]];
+    }
+
   NSInteger index = 0;
   for (VETrack *track in tracks)
     {
@@ -97,6 +110,8 @@ static const CGFloat kPanelWidth = 460.0;
       [pan setTag: index];
       [pan setTarget: self];
       [pan setAction: @selector(panChanged:)];
+      [gain setToolTip: _(@"Volume")];
+      [pan setToolTip: _(@"Balance")];
 
       NSButton *mute = [VEDialogLayout checkboxWithTitle: @"M"
                                                   target: self
@@ -117,6 +132,17 @@ static const CGFloat kPanelWidth = 460.0;
                      controls: @[ gain, pan, mute, solo ]];
       [_rows addObject: @{ @"gain": gain, @"pan": pan }];
       index++;
+    }
+  if ([_rows count] > 0)
+    {
+      NSView *gain = _rows[0][@"gain"];
+      NSView *pan = _rows[0][@"pan"];
+      [volumeHeading setFrameOrigin: NSMakePoint(
+        NSMidX([gain frame]) - NSWidth([volumeHeading frame]) / 2,
+        NSMinY([volumeHeading frame]))];
+      [balanceHeading setFrameOrigin: NSMakePoint(
+        NSMidX([pan frame]) - NSWidth([balanceHeading frame]) / 2,
+        NSMinY([balanceHeading frame]))];
     }
 
   NSButton *closeButton =
