@@ -56,6 +56,7 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)addRowLabel:(NSString *)label atY:(CGFloat)y;
 - (CGFloat)rowWidth;
 - (CGFloat)sliderWidth;
+- (void)widenLabelColumn;
 - (void)showValue:(double)value inField:(NSTextField *)field;
 - (void)titleTextChanged:(id)sender;
 - (void)transitionChanged:(id)sender;
@@ -348,6 +349,7 @@ static const CGFloat kGroupSpacing = 12.0;
   else
     [self showClipProperties];
 
+  [self widenLabelColumn];
   [self fitContentToRows];
 }
 
@@ -1118,6 +1120,50 @@ static const CGFloat kGroupSpacing = 12.0;
 - (CGFloat)rowWidth
 {
   return NSWidth([_contentView bounds]) - 2 * kMargin;
+}
+
+/* A label in the label column: plain text from the left margin to the
+ * column's edge. */
+- (BOOL)isColumnLabel:(NSView *)view
+{
+  if (![view isKindOfClass: [NSTextField class]])
+    return NO;
+  NSTextField *field = (NSTextField *)view;
+  return ![field isEditable] && ![field isBordered]
+    && fabs(NSMinX([field frame]) - kMargin) < 0.5
+    && fabs(NSMaxX([field frame]) - (kMargin + kLabelWidth)) < 0.5;
+}
+
+/* Translations can be longer than kLabelWidth: German "Verstaerkung:" ran
+ * into its slider. The column widens to the widest label; what starts at
+ * the column's edge moves right and gives up the same width, so the value
+ * fields and buttons further right keep their places. */
+- (void)widenLabelColumn
+{
+  CGFloat needed = 0.0;
+  for (NSView *view in [_contentView subviews])
+    if ([self isColumnLabel: view])
+      needed = MAX(needed, [[(NSTextField *)view cell] cellSize].width);
+  CGFloat delta = ceil(needed + kControlGap - kLabelWidth);
+  if (delta <= 0.0)
+    return;
+
+  CGFloat columnEnd = kMargin + kLabelWidth;
+  for (NSView *view in [[[_contentView subviews] copy] autorelease])
+    {
+      NSRect frame = [view frame];
+      if ([self isColumnLabel: view])
+        frame.size.width += delta;
+      /* Effect parameter sliders are indented by 10 points. */
+      else if (NSMinX(frame) > columnEnd - 0.5 && NSMinX(frame) < columnEnd + 10.5)
+        {
+          frame.origin.x += delta;
+          frame.size.width -= delta;
+        }
+      else
+        continue;
+      [view setFrame: frame];
+    }
 }
 
 /* The rows were designed for kInspectorWidth; sliders give up what the

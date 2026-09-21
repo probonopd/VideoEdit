@@ -29,6 +29,7 @@
 @interface InspectorController (Testing)
 - (void)autoMotionChanged:(id)sender;
 - (void)duckingChanged:(id)sender;
+- (void)widenLabelColumn;
 @end
 
 /* The popup that offers a choice with this title. */
@@ -60,6 +61,14 @@ static NSUInteger boxedLabels(NSView *view)
       count += boxedLabels(sub);
     }
   return count;
+}
+
+static CGFloat rightmostEdge(NSView *view)
+{
+  CGFloat edge = 0.0;
+  for (NSView *row in [view subviews])
+    edge = MAX(edge, NSMaxX([row frame]));
+  return edge;
 }
 
 static BOOL showsGroup(InspectorController *inspector, NSString *title)
@@ -148,6 +157,27 @@ int main(void)
          "nor of the project's (%lu do)",
          (unsigned long)boxedLabels([panel documentView]));
     [inspector showForClip: clip];
+
+    /* A label longer than the label column, as some translations are
+     * (German "Verstaerkung:"), widens the column: the control beside it starts
+     * after the text, and the value fields stay where they were. */
+    {
+      NSTextField *volume = nil;
+      NSSlider *volumeSlider = [inspector valueForKey: @"volumeSlider"];
+      for (NSView *row in [[panel documentView] subviews])
+        if ([row isKindOfClass: [NSTextField class]]
+            && [[(NSTextField *)row stringValue] isEqualToString: @"Volume:"])
+          volume = (NSTextField *)row;
+      CGFloat rightBefore = rightmostEdge([panel documentView]);
+      [volume setStringValue: @"Volume of the whole clip:"];
+      [inspector widenLabelColumn];
+      CGFloat textEnd = NSMinX([volume frame]) + [[volume cell] cellSize].width;
+      PASS(volume != nil && NSMinX([volumeSlider frame]) >= textEnd,
+           "a long label pushes its slider to the right (%.1f >= %.1f)",
+           NSMinX([volumeSlider frame]), textEnd);
+      PASS(fabs(rightmostEdge([panel documentView]) - rightBefore) < 0.01,
+           "while the value column stays in place");
+    }
     [inspector clearSelection];
   }
 
