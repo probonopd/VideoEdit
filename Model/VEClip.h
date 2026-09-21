@@ -23,6 +23,12 @@ extern NSString * const VETitleColorHexKey;
 extern NSString * const VETitleBackgroundColorHexKey;
 extern NSString * const VETitleBackgroundAlphaKey;
 extern NSString * const VETitleAlignmentKey;
+/* Where the title sits in the frame, as fractions of its width and
+ * height, measured from the left and from the top; the middle of the
+ * text goes there. Absent means the middle of the frame, which is where
+ * titles were always drawn (SPEC 15). */
+extern NSString * const VETitlePositionXKey;
+extern NSString * const VETitlePositionYKey;
 extern NSString * const VETitleFadeInSecondsKey;
 extern NSString * const VETitleFadeOutSecondsKey;
 extern NSString * const VETitleAnimationDurationKey;

@@ -22,6 +22,9 @@
 @property (nonatomic, retain) NSColorWell *textColorWell;
 @property (nonatomic, retain) NSColorWell *bgColorWell;
 @property (nonatomic, retain) NSButton *backgroundToggle;
+@property (nonatomic, retain) NSSlider *positionXSlider;
+@property (nonatomic, retain) NSSlider *positionYSlider;
+@property (nonatomic, retain) NSTextField *positionLabel;
 @property (nonatomic, retain) NSSlider *fadeInSlider;
 @property (nonatomic, retain) NSSlider *fadeOutSlider;
 @property (nonatomic, retain) NSTextField *fadeInLabel;
@@ -80,6 +83,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_textColorWell release];
   [_bgColorWell release];
   [_backgroundToggle release];
+  [_positionXSlider release];
+  [_positionYSlider release];
+  [_positionLabel release];
   [_fadeInSlider release];
   [_fadeOutSlider release];
   [_fadeInLabel release];
@@ -151,6 +157,14 @@ static NSString * const kDefaultStyleID = @"centered-title";
       self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
 
       [_backgroundToggle setState: payload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
+
+      NSNumber *placeX = payload[VETitlePositionXKey];
+      NSNumber *placeY = payload[VETitlePositionYKey];
+      [_positionXSlider setDoubleValue:
+        placeX != nil ? [placeX doubleValue] : 0.5];
+      [_positionYSlider setDoubleValue:
+        placeY != nil ? [placeY doubleValue] : 0.5];
+      [self updatePositionLabel];
 
       [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
       [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
@@ -273,6 +287,28 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_backgroundToggle setState: NSOnState];
   [layout addRowWithLabel: @"Background:"
                  controls: @[_bgColorWell, _backgroundToggle]];
+
+  /* Where in the frame the title sits, as fractions from the left and
+   * from the top; the style decides where it starts (SPEC 15). */
+  [layout beginGroup];
+  _positionXSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                             minValue: 0.0
+                                             maxValue: 1.0] retain];
+  [_positionXSlider setDoubleValue: 0.5];
+  [_positionXSlider setTarget: self];
+  [_positionXSlider setAction: @selector(positionChanged:)];
+  _positionYSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                             minValue: 0.0
+                                             maxValue: 1.0] retain];
+  [_positionYSlider setDoubleValue: 0.5];
+  [_positionYSlider setTarget: self];
+  [_positionYSlider setAction: @selector(positionChanged:)];
+  _positionLabel = [[VEDialogLayout valueLabelWithString: @"50% / 50%"
+                                                   width: valueWidth * 2.0]
+                     retain];
+  [layout addRowWithLabel: @"Across:" controls: @[_positionXSlider]];
+  [layout addRowWithLabel: @"Down:"
+                 controls: @[_positionYSlider, _positionLabel]];
 
   [layout beginGroup];
   _fadeInSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
@@ -458,6 +494,21 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [self updatePreview];
 }
 
+- (void)positionChanged:(id)sender
+{
+  (void)sender;
+  [self updatePositionLabel];
+  [self updatePreview];
+}
+
+- (void)updatePositionLabel
+{
+  [_positionLabel setStringValue:
+    [NSString stringWithFormat: @"%.0f%% / %.0f%%",
+              [_positionXSlider doubleValue] * 100.0,
+              [_positionYSlider doubleValue] * 100.0]];
+}
+
 - (void)fadeInChanged:(id)sender
 {
   double value = [(NSSlider *)sender doubleValue];
@@ -563,6 +614,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
       payload[VETitleBackgroundAlphaKey] = @(_selectedBgAlpha);
     }
   payload[VETitleAlignmentKey] = _selectedAlignment ?: @"center";
+  payload[VETitlePositionXKey] = @([_positionXSlider doubleValue]);
+  payload[VETitlePositionYKey] = @([_positionYSlider doubleValue]);
   payload[VETitleFadeInSecondsKey] = @(_fadeInSlider.doubleValue);
   payload[VETitleFadeOutSecondsKey] = @(_fadeOutSlider.doubleValue);
   payload[VETitleAnimationDurationKey] = @(_selectedAnimationDuration);

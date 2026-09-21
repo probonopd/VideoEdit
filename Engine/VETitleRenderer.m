@@ -91,6 +91,20 @@ static NSColor *VEColorFromHex(NSString *hex)
   else
     origin.x = (w - tsz.width) / 2.0;
   origin.y = (h - tsz.height) / 2.0;
+
+  /* A title that was given a place of its own is centred on it; the
+   * fractions are measured from the left and from the top, while the
+   * canvas counts from the bottom. */
+  NSNumber *placeX = payload[VETitlePositionXKey];
+  NSNumber *placeY = payload[VETitlePositionYKey];
+  if ([placeX isKindOfClass: [NSNumber class]])
+    origin.x = w * [placeX doubleValue] - tsz.width / 2.0;
+  if ([placeY isKindOfClass: [NSNumber class]])
+    origin.y = h * (1.0 - [placeY doubleValue]) - tsz.height / 2.0;
+  /* Never off the canvas, whatever was asked for. */
+  origin.x = MAX(0.0, MIN(origin.x, w - tsz.width));
+  origin.y = MAX(0.0, MIN(origin.y, h - tsz.height));
+
   [attributed drawAtPoint: origin];
   [attributed release];
 

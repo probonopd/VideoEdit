@@ -5,7 +5,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_OverlaysEffects t_Engine_XML t_Engine_ExportTask \
 	t_Engine_MultiTrack t_Engine_Transitions \
 	t_Engine_AudioEffects t_Engine_ExportProfile \
-	t_Engine_ColorEffects t_Engine_Speed
+	t_Engine_ColorEffects t_Engine_Speed t_Engine_TitlePosition
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands -I../../Engine
@@ -21,6 +21,7 @@ t_Engine_AudioEffects_OBJC_FILES = t_Engine_AudioEffects.m VETestFixtures.m
 t_Engine_ExportProfile_OBJC_FILES = t_Engine_ExportProfile.m VETestFixtures.m
 t_Engine_ColorEffects_OBJC_FILES = t_Engine_ColorEffects.m VETestFixtures.m
 t_Engine_Speed_OBJC_FILES = t_Engine_Speed.m VETestFixtures.m
+t_Engine_TitlePosition_OBJC_FILES = t_Engine_TitlePosition.m VETestFixtures.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make
