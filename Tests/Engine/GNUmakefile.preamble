@@ -31,6 +31,7 @@ t_Engine_ExportProfile_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ColorEffects_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Speed_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_TitlePosition_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_Subtitles_OBJC_FILES += $(ALL_SOURCES)
 
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
@@ -55,4 +56,6 @@ t_Engine_ColorEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 t_Engine_Speed_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_TitlePosition_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_Subtitles_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7) \
 	-lgnustep-gui -lgnustep-base

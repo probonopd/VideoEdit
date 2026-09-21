@@ -53,6 +53,12 @@
  * when the film was started. */
 - (void)replaceProject:(VEProject *)newProject;
 
+/* Subtitles of the finished film, read from and written back to the SRT
+ * files everything else uses. Taking a set in goes on the command stack
+ * like every other change. */
+- (BOOL)importSubtitlesFromURL:(NSURL *)url error:(NSError **)error;
+- (BOOL)exportSubtitlesToURL:(NSURL *)url error:(NSError **)error;
+
 /* Continues the unsaved work of a document that was open when the
  * application ended unexpectedly; call before -makeWindowControllers. */
 - (void)restoreFromRecoveryRecord:(VERecoveryRecord *)record;

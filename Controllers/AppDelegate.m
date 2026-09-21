@@ -12,6 +12,7 @@
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
+#import "VEProject.h"
 #import "MainWindowController.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
@@ -100,6 +101,13 @@
    * machine without its clips going missing. */
   [fileMenu addItemWithTitle: @"Archive Project..."
                       action: @selector(archiveProject:)
+               keyEquivalent: @""];
+  [fileMenu addItem: [NSMenuItem separatorItem]];
+  [fileMenu addItemWithTitle: @"Import Subtitles..."
+                      action: @selector(importSubtitles:)
+               keyEquivalent: @""];
+  [fileMenu addItemWithTitle: @"Export Subtitles..."
+                      action: @selector(exportSubtitles:)
                keyEquivalent: @""];
 
   NSMenuItem *editItem = [[NSMenuItem alloc] init];
@@ -558,6 +566,58 @@
   };
   if (![writer start])
     [writer release];
+}
+
+/* Subtitles are written against the finished film, so they belong to
+ * the project in front. */
+- (void)importSubtitles:(id)sender
+{
+  (void)sender;
+  VideoDocument *document = [self currentVideoDocument];
+  if (document == nil)
+    return;
+
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle: @"Import Subtitles"];
+  [panel setPrompt: @"Import"];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: NO];
+  [panel setAllowedFileTypes: @[ @"srt" ]];
+  if ([panel runModal] != NSOKButton || [panel URL] == nil)
+    return;
+
+  NSError *error = nil;
+  if (![document importSubtitlesFromURL: [panel URL] error: &error])
+    [VEErrorPanel presentError: error];
+}
+
+- (void)exportSubtitles:(id)sender
+{
+  (void)sender;
+  VideoDocument *document = [self currentVideoDocument];
+  if (document == nil)
+    return;
+  if ([document.project.subtitles count] == 0)
+    {
+      [VEErrorPanel presentMessage: @"This project has no subtitles."
+                       explanation: @"Import an SRT file first; the "
+                                     "subtitles are then written back out "
+                                     "from here."
+                            detail: nil];
+      return;
+    }
+
+  NSSavePanel *panel = [NSSavePanel savePanel];
+  [panel setTitle: @"Export Subtitles"];
+  [panel setRequiredFileType: @"srt"];
+  if ([panel runModalForDirectory: nil file: @"subtitles.srt"] != NSOKButton)
+    return;
+
+  NSError *error = nil;
+  if (![document exportSubtitlesToURL:
+          [NSURL fileURLWithPath: [panel filename]] error: &error])
+    [VEErrorPanel presentError: error];
 }
 
 - (void)openDocument:(id)sender

@@ -5,13 +5,19 @@
  */
 
 #import "VEProject.h"
+#import "VESubtitle.h"
 
-NSInteger const kVEProjectVersion = 1;
+/* 2 adds the subtitles of the film; a project of version 1 has none and
+ * opens unchanged. */
+NSInteger const kVEProjectVersion = 2;
 NSString * const kVEProjectVersionKey = @"project-version";
 NSString * const VEProjectFileType = @"com.videoedit.veproject";
 NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
 
 @implementation VEProject
+{
+  NSMutableArray<VESubtitle *> *_subtitles;
+}
 
 - (instancetype)init
 {
@@ -26,9 +32,51 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   return self;
 }
 
+- (void)addSubtitle:(VESubtitle *)subtitle
+{
+  if (subtitle == nil)
+    return;
+  if (_subtitles == nil)
+    _subtitles = [NSMutableArray new];
+  [_subtitles addObject: subtitle];
+  /* Kept in the order they are shown, so writing an SRT is a walk. */
+  [_subtitles sortUsingComparator: ^NSComparisonResult (id a, id b) {
+    double first = [(VESubtitle *)a startTime];
+    double second = [(VESubtitle *)b startTime];
+    if (first < second)
+      return NSOrderedAscending;
+    if (first > second)
+      return NSOrderedDescending;
+    return NSOrderedSame;
+  }];
+}
+
+- (void)removeSubtitleWithID:(NSString *)subtitleID
+{
+  if (subtitleID == nil)
+    return;
+  for (VESubtitle *subtitle in [[_subtitles copy] autorelease])
+    if ([subtitle.uniqueID isEqualToString: subtitleID])
+      [_subtitles removeObject: subtitle];
+}
+
+- (void)setSubtitles:(NSArray<VESubtitle *> *)subtitles
+{
+  [_subtitles release];
+  _subtitles = [[NSMutableArray alloc] init];
+  for (VESubtitle *subtitle in subtitles)
+    [self addSubtitle: subtitle];
+}
+
+- (NSArray<VESubtitle *> *)subtitles
+{
+  return _subtitles ?: @[];
+}
+
 - (void)dealloc
 {
   [_settings release];
+  [_subtitles release];
   [_metadata release];
   [_assets release];
   [_timeline release];
@@ -176,10 +224,16 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   for (VEMediaAsset *a in _assets)
     [assetList addObject: [a serializedRepresentation]];
 
+  NSMutableArray *subtitleList =
+    [NSMutableArray arrayWithCapacity: [_subtitles count]];
+  for (VESubtitle *subtitle in _subtitles)
+    [subtitleList addObject: [subtitle serializedRepresentation]];
+
   return @{ kVEProjectVersionKey: @(kVEProjectVersion),
             @"settings": [_settings serializedRepresentation],
             @"metadata": [_metadata serializedRepresentation],
             @"assets": assetList,
+            @"subtitles": subtitleList,
             @"timeline": [_timeline serializedRepresentation] };
 }
 
@@ -208,6 +262,22 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
     {
       for (NSDictionary *ad in assetDicts)
         [p addAsset: [VEMediaAsset assetWithSerializedRepresentation: ad]];
+    }
+
+  /* Projects written before subtitles existed simply have none. */
+  id subtitleDicts = plist[@"subtitles"];
+  if ([subtitleDicts isKindOfClass: [NSArray class]])
+    {
+      for (NSDictionary *sd in subtitleDicts)
+        {
+          VESubtitle *subtitle =
+            [VESubtitle subtitleWithSerializedRepresentation: sd];
+          if (subtitle != nil)
+            {
+              [p addSubtitle: subtitle];
+              [subtitle release];   /* factory returns a +1 object */
+            }
+        }
     }
 
   return p;

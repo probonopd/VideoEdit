@@ -5,6 +5,8 @@
  */
 
 #import "VEMLTEngine.h"
+#import "VESubtitleFile.h"
+#import "VESubtitle.h"
 #import "VETitleRenderer.h"
 
 #import "VEDuckingEffect.h"
@@ -72,6 +74,9 @@ static double VEClamp(double v, double lo, double hi)
    * build step fails midway. */
   mlt_profile _profile;
   mlt_tractor _tractor;
+  /* The SRT the subtitle filter reads; written per graph, removed with
+   * it. */
+  NSString *_subtitleFilePath;
   NSMutableArray<NSValue *> *_clipProducers;
   NSMutableArray<NSValue *> *_playlists;
   NSMutableArray<NSValue *> *_filters;
@@ -166,6 +171,7 @@ static double VEClamp(double v, double lo, double hi)
 
 - (void)dealloc
 {
+  [self removeSubtitleFile];
   [self destroyGraph];
   for (NSString *path in _tempFiles)
     [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
@@ -2069,11 +2075,65 @@ static const char *VETransitionColour(VETransitionModel *model)
       slot++;
     }
 
+  [self attachSubtitlesForProject: project];
+
   /* Build lightweight PiP tractor that mirrors the main timeline. */
   [self buildPiPTractorForProject: project totalFrames: totalFrames];
 
   _durationSeconds = (double) totalFrames / _fps;
   return YES;
+}
+
+/* Subtitles are burned into the finished picture, so the filter sits on
+ * the tractor rather than on a clip. FFmpeg's subtitle filter reads a
+ * file, so the project's lines are written next to the graph; the file
+ * lives as long as this graph does, because the export reads it again
+ * when melt runs. */
+- (void)attachSubtitlesForProject:(VEProject *)project
+{
+  [self removeSubtitleFile];
+  if ([project.subtitles count] == 0 || _tractor == NULL)
+    return;
+
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"VideoEdit-subtitles-%@.srt",
+              [[NSUUID UUID] UUIDString]]];
+  NSError *error = nil;
+  if (![VESubtitleFile writeSubtitles: project.subtitles
+                                toURL: [NSURL fileURLWithPath: path]
+                                error: &error])
+    {
+      NSLog(@"[VEMediaEngine] WARNING: the subtitles could not be written "
+            @"(%@); the film is rendered without them",
+            [error localizedDescription]);
+      return;
+    }
+
+  mlt_filter filter =
+    mlt_factory_filter(_profile, "avfilter.subtitles", NULL);
+  if (!filter)
+    {
+      NSLog(@"[VEMediaEngine] WARNING: the subtitle filter is unavailable; "
+            @"the film is rendered without subtitles");
+      [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
+      return;
+    }
+
+  mlt_properties properties = mlt_filter_properties(filter);
+  mlt_properties_set(properties, "av.filename", [path UTF8String]);
+  mlt_service_attach((mlt_service) _tractor, filter);
+  [_filters addObject: [NSValue valueWithPointer: filter]];
+  _subtitleFilePath = [path copy];
+}
+
+- (void)removeSubtitleFile
+{
+  if (_subtitleFilePath == nil)
+    return;
+  [[NSFileManager defaultManager] removeItemAtPath: _subtitleFilePath
+                                             error: NULL];
+  [_subtitleFilePath release];
+  _subtitleFilePath = nil;
 }
 
 #pragma mark - Picture-in-Picture

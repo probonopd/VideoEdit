@@ -174,6 +174,55 @@
 
 #pragma mark - VERenameAssetCommand
 
+@implementation VESetSubtitlesCommand
+{
+  VEProject *_project;
+  NSArray *_subtitles;
+  NSArray *_previous;
+}
+
+- (instancetype)initWithProject:(VEProject *)project
+                      subtitles:(NSArray *)subtitles
+                           name:(NSString *)name
+{
+  self = [super initWithName: name ?: @"Subtitles"];
+  if (self != nil)
+    {
+      _project = project;
+      _subtitles = [subtitles copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_subtitles release];
+  [_previous release];
+  [super dealloc];
+}
+
+- (BOOL)execute
+{
+  if (_project == nil)
+    return NO;
+  if (_previous == nil)
+    _previous = [[_project subtitles] copy];
+  [_project setSubtitles: _subtitles];
+  return YES;
+}
+
+- (void)undo
+{
+  [_project setSubtitles: _previous];
+}
+
+- (void)redo
+{
+  [_project setSubtitles: _subtitles];
+}
+
+@end
+
 @implementation VERenameAssetCommand
 {
   VEProject *_project;

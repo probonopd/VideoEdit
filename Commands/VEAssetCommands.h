@@ -42,6 +42,16 @@
 
 @end
 
+/* The subtitles of the whole film, replaced in one step: taking a set in
+ * or clearing them is one thing the user did. */
+@interface VESetSubtitlesCommand : VECommand
+
+- (instancetype)initWithProject:(VEProject *)project
+                      subtitles:(NSArray *)subtitles
+                           name:(NSString *)name;
+
+@end
+
 /* Automatic photo motion (SPEC 22): writes scale/position keyframes across
  * the clip's timeline duration. None clears the motion keyframes again. */
 typedef NS_ENUM(NSInteger, VEMotionPreset)

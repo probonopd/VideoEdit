@@ -8,6 +8,8 @@
 
 #import <AppKit/AppKit.h>
 #import "VEProject.h"
+#import "VESubtitleFile.h"
+#import "VEAssetCommands.h"
 #import "VECommandStack.h"
 #import "VEMediaEngine.h"
 #import "VEMLTEngine.h"
@@ -247,6 +249,45 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
   VETimelineView *tlView = [_timelineController timelineView];
   if (tlView != nil)
     tlView.project = _project;
+}
+
+- (BOOL)importSubtitlesFromURL:(NSURL *)url error:(NSError **)error
+{
+  NSArray *subtitles = [VESubtitleFile subtitlesFromURL: url error: error];
+  if (subtitles == nil)
+    return NO;
+  if ([subtitles count] == 0)
+    {
+      /* An empty result means the file is not an SRT, not that the film
+       * has no subtitles; the ones in the project stay. */
+      if (error != NULL)
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+          @{ NSLocalizedDescriptionKey:
+               @"No subtitles could be read from this file.",
+             NSLocalizedRecoverySuggestionErrorKey:
+               @"VideoEdit reads SRT files, where each entry has a "
+               @"number, a line with its times and its text." }];
+      return NO;
+    }
+
+  VESetSubtitlesCommand *cmd =
+    [[VESetSubtitlesCommand alloc] initWithProject: _project
+                                         subtitles: subtitles
+                                              name: @"Import Subtitles"];
+  [_commandStack executeCommand: cmd];
+  [cmd release];
+  [_timelineController syncEngineWithTimeline];
+  [_viewerController showTimelineAtTime: [_viewerController position]];
+  return YES;
+}
+
+- (BOOL)exportSubtitlesToURL:(NSURL *)url error:(NSError **)error
+{
+  return [VESubtitleFile writeSubtitles: _project.subtitles
+                                  toURL: url
+                                  error: error];
 }
 
 - (void)showRelinkDialogForProject:(VEProject *)project

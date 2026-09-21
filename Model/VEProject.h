@@ -28,9 +28,15 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 /* The document model: settings, media library, timeline (SPEC 5). Knows
  * how to persist itself as a versioned XML plist so the file format lives
  * with the data structures that define it (SPEC 30). */
+@class VESubtitle;
+
 @interface VEProject : NSObject <NSCopying>
 
 @property (nonatomic, strong) VEProjectSettings *settings;
+
+/* Subtitles of the finished film, in the order they are shown; they are
+ * burned in on export and shown in the preview. */
+@property (nonatomic, readonly, copy) NSArray<VESubtitle *> *subtitles;
 @property (nonatomic, strong) VEProjectMetadata *metadata;
 @property (nonatomic, readonly, strong) NSMutableArray<VEMediaAsset *> *assets;
 @property (nonatomic, strong) VETimeline *timeline;
@@ -61,6 +67,10 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 - (NSArray<NSURL *> *)mediaFileURLs;
 
 /* Versioned plist round trip. */
+- (void)addSubtitle:(VESubtitle *)subtitle;
+- (void)removeSubtitleWithID:(NSString *)subtitleID;
+- (void)setSubtitles:(NSArray<VESubtitle *> *)subtitles;
+
 + (instancetype)projectWithPlist:(NSDictionary *)plist;
 - (NSDictionary *)plistRepresentation;
 
