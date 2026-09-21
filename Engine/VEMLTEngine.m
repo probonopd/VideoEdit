@@ -930,6 +930,18 @@ static double VEClamp(double v, double lo, double hi)
         [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
       paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
     }
+  else if ([eid isEqualToString: @"temperature"])
+    {
+      filterService = "avfilter.colortemperature";
+      paramName = "av.temperature";
+      paramValue = VENum([effect valueForParameterNamed: @"kelvin"]);
+    }
+  else if ([eid isEqualToString: @"exposure"])
+    {
+      filterService = "avfilter.exposure";
+      paramName = "av.exposure";
+      paramValue = VENum([effect valueForParameterNamed: @"stops"]);
+    }
   else if ([eid isEqualToString: @"blur"])
     {
       filter = mlt_factory_filter(_profile, "box_blur", NULL);
@@ -2628,6 +2640,18 @@ static const char *VETransitionColour(VETransitionModel *model)
       mlt_properties fp = mlt_filter_properties(filter);
       mlt_properties_set(fp, "av.saturation",
           [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"temperature"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "av.temperature",
+          [VENum([effect valueForParameterNamed: @"kelvin"]) UTF8String]);
+    }
+  else if ([eid isEqualToString: @"exposure"])
+    {
+      mlt_properties fp = mlt_filter_properties(filter);
+      mlt_properties_set(fp, "av.exposure",
+          [VENum([effect valueForParameterNamed: @"stops"]) UTF8String]);
     }
   else if ([eid isEqualToString: @"blur"])
     {

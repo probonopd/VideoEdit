@@ -15,8 +15,10 @@
 
 static NSArray<NSString *> *requiredEffectIDs(void)
 {
-  return @[ @"brightness", @"contrast", @"saturation",
-            @"blur", @"crop", @"resize", @"opacity", @"sharpen" ];
+  /* The effects SPEC 17 asks for. */
+  return @[ @"brightness", @"contrast", @"saturation", @"temperature",
+            @"exposure", @"blur", @"crop", @"resize", @"opacity",
+            @"sharpen" ];
 }
 
 int main(void)

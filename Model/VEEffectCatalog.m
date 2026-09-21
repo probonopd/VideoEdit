@@ -154,6 +154,16 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
       VEEffectParameterSpec *opacityLevel =
         [[VEEffectParameterSpec alloc] initWithName: @"opacity"
                                             default: 1.0 min: 0.0 max: 1.0];
+      /* Kelvin like a camera's white balance: lower is warmer. */
+      VEEffectParameterSpec *temperatureKelvin =
+        [[VEEffectParameterSpec alloc] initWithName: @"kelvin"
+                                            default: 6500.0
+                                                min: 2000.0
+                                                max: 12000.0];
+      /* Stops, as on a camera; zero leaves the picture alone. */
+      VEEffectParameterSpec *exposureStops =
+        [[VEEffectParameterSpec alloc] initWithName: @"stops"
+                                            default: 0.0 min: -3.0 max: 3.0];
       VEEffectParameterSpec *sharpenAmount =
         [[VEEffectParameterSpec alloc] initWithName: @"amount"
                                             default: 0.0 min: 0.0 max: 5.0];
@@ -171,6 +181,14 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
                                          label: @"Saturation"
                                        category: VEEffectCategoryColor
                                     parameters: @[ sLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"temperature"
+                                         label: @"Color Temperature"
+                                       category: VEEffectCategoryColor
+                                    parameters: @[ temperatureKelvin ]],
+        [[VEEffectDefinition alloc] initWithID: @"exposure"
+                                         label: @"Exposure"
+                                       category: VEEffectCategoryColor
+                                    parameters: @[ exposureStops ]],
         [[VEEffectDefinition alloc] initWithID: @"blur"
                                          label: @"Blur"
                                        category: VEEffectCategoryBlur
