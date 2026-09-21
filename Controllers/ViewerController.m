@@ -5,6 +5,7 @@
  */
 
 #import "ViewerController.h"
+#import "VETimecode.h"
 
 #import "VEMediaEngine.h"
 #import "VEMLTEngine.h"
@@ -52,18 +53,11 @@
 
 @end
 
-static NSString * const VEViewerClockFormat = @"%02ld:%02ld";
-
-/* Clock as mm:ss; minutes past 59 simply keep counting - the viewer never
- * shows hours because source clips rarely are that long and the compact
- * readout matches the transport bar. */
-static NSString *VEFormatClock(double seconds)
+/* The transport shows timecode, so that what the viewer says and what
+ * the inspector says are the same kind of time. */
+static NSString *VEFormatClock(double seconds, double fps)
 {
-  if (seconds < 0.0)
-    seconds = 0.0;
-  NSInteger total = (NSInteger) (seconds + 0.5);
-  return [[NSString alloc] initWithFormat: VEViewerClockFormat,
-                   (long) total / 60, (long) total % 60];
+  return [VETimecode stringFromSeconds: seconds fps: fps];
 }
 
 /* Still images have no duration in the model (SPEC 21); give them a fixed
@@ -75,7 +69,8 @@ static const CGFloat kBarHeight = 28.0;
 static const CGFloat kButtonHeight = 20.0;
 static const CGFloat kControlGap = 12.0;
 static const CGFloat kEdgePadding = 8.0;
-static const CGFloat kTimeFieldWidth = 110.0;
+/* Wide enough for two timecodes with a slash between them. */
+static const CGFloat kTimeFieldWidth = 190.0;
 static const CGFloat kVolumeSliderWidth = 90.0;
 static const CGFloat kFullscreenButtonWidth = 96.0;
 static const CGFloat kRangeButtonWidth = 64.0;
@@ -789,12 +784,9 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 - (void)updateRangeDisplay
 {
-  NSString *inText = VEFormatClock(_inPoint);
-  NSString *outText = VEFormatClock(_outPoint);
   _rangeField.stringValue =
-    [NSString stringWithFormat: @"In %@ / Out %@", inText, outText];
-  [inText release];
-  [outText release];
+    [NSString stringWithFormat: @"In %@ / Out %@",
+              VEFormatClock(_inPoint, _fps), VEFormatClock(_outPoint, _fps)];
 }
 
 #pragma mark - Fullscreen
@@ -860,12 +852,10 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 - (void)updateTransportRange
 {
-  NSString *positionText = VEFormatClock(_position);
-  NSString *durationText = VEFormatClock(_duration);
-  _timeField.stringValue = [NSString stringWithFormat: @"%@ / %@",
-                                     positionText, durationText];
-  [positionText release];
-  [durationText release];
+  _timeField.stringValue =
+    [NSString stringWithFormat: @"%@ / %@",
+              VEFormatClock(_position, _fps),
+              VEFormatClock(_duration, _fps)];
 
   [_seekBar setMaxValue: _duration];
   /* While playing the timer owns the playhead; a user drag fires

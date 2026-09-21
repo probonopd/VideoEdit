@@ -5,6 +5,7 @@
  */
 
 #import "InspectorController.h"
+#import "VETimecode.h"
 
 #import "VideoDocument.h"
 #import "VEProject.h"
@@ -64,6 +65,14 @@ static const CGFloat kGroupSpacing = 12.0;
 @end
 
 @implementation InspectorController
+
+/* Timecode needs the project's frame rate; without a project the plain
+ * seconds still have to show up somewhere sensible. */
+- (double)projectFPS
+{
+  double fps = _document.project.settings.fps;
+  return fps > 0.0 ? fps : 25.0;
+}
 
 @synthesize document = _document;
 
@@ -343,7 +352,8 @@ static const CGFloat kGroupSpacing = 12.0;
   [_contentView addSubview: _startField];
 
   [_startField release];
-  NSString *startStr = [NSString stringWithFormat: @"%.2f", _currentClip.timelineStart];
+  NSString *startStr = [VETimecode stringFromSeconds: _currentClip.timelineStart
+                                                 fps: [self projectFPS]];
   [_startField setStringValue: startStr];
 
   y -= kRowHeight + 4;
@@ -352,7 +362,8 @@ static const CGFloat kGroupSpacing = 12.0;
   _durationField = [self makeLabeledField: @"" frame: durFrame];
   [_contentView addSubview: _durationField];
   [_durationField release];
-  NSString *durStr = [NSString stringWithFormat: @"%.2f", [_currentClip timelineDuration]];
+  NSString *durStr = [VETimecode stringFromSeconds: [_currentClip timelineDuration]
+                                               fps: [self projectFPS]];
   [_durationField setStringValue: durStr];
 
   if (!_currentClip.isTitleClip)
