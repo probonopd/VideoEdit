@@ -1279,15 +1279,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [_delegate timelineViewDidChangePlayhead: self];
 }
 
-#pragma mark - VERulerViewDelegate
-
-- (void)rulerView:(id)ruler requestPlayheadAtTime:(double)t
-{
-  (void)ruler;
-  self.playheadTime = t;
-  [self notifyPlayheadMovedByUser];
-}
-
 #pragma mark - Drag & drop from the browser
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
