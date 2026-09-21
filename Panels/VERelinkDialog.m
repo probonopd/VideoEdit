@@ -60,7 +60,7 @@
   tv.delegate = (id<NSTableViewDelegate>)self;
   tv.dataSource = (id<NSTableViewDataSource>)self;
   tv.headerView = nil;
-  tv.rowHeight = 60;
+  tv.rowHeight = 22;
   tv.gridStyleMask = NSTableViewSolidHorizontalGridLineMask;
 
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"asset"];
@@ -85,8 +85,11 @@
   NSButton *relinkMatching = [VEDialogLayout pushButtonWithTitle: @"Locate Folder..."
                                                           target: self
                                                           action: @selector(relinkMatching:)];
+  NSButton *locateFile = [VEDialogLayout pushButtonWithTitle: @"Locate File..."
+                                                      target: self
+                                                      action: @selector(locateFile:)];
 
-  [layout finishInWindow: self buttons: @[doneButton, ignoreAll]];
+  [layout finishInWindow: self buttons: @[doneButton, ignoreAll, locateFile]];
   [VEDialogLayout placeAlternateButton: relinkMatching inView: content];
   [layout release];
 }
@@ -97,60 +100,30 @@
   return [_missingAssets count];
 }
 
-- (NSView *)tableView:(NSTableView *)tv viewForTableColumn:(NSTableColumn *)c
-                                  row:(NSInteger)row
-{
-  VEMediaAsset *asset = _missingAssets[row];
-  CGFloat rowWidth = [c width];
-  CGFloat rowHeight = [tv rowHeight];
-  NSView *cell = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, rowWidth, rowHeight)];
-
-  NSButton *locate = [VEDialogLayout pushButtonWithTitle: @"Locate File..."
-                                                  target: self
-                                                  action: @selector(locateFile:)];
-  locate.tag = row;
-  /* Each view is added before it is resized or moved, see
-   * -[VEDialogLayout placeRowWithLabel:controls:x:isToggle:]. */
-  [cell addSubview: locate];
-  [locate setFrameOrigin: NSMakePoint(rowWidth - METRICS_SPACE_8 - NSWidth([locate frame]),
-                                      floor((rowHeight - NSHeight([locate frame])) / 2))];
-
-  CGFloat textWidth = NSMinX([locate frame]) - METRICS_SPACE_12 - METRICS_SPACE_8;
-
-  NSTextField *name = [VEDialogLayout transparentLabelWithString: asset.name ?: @"Unknown"];
-  [cell addSubview: name];
-  name.font = METRICS_FONT_SYSTEM_BOLD_13;
-  [name sizeToFit];
-
-  NSURL *url = asset.fileURL;
-  NSTextField *path = [VEDialogLayout transparentLabelWithString: url ? url.path : @"(no path)"];
-  [cell addSubview: path];
-  path.font = METRICS_FONT_SYSTEM_REGULAR_11;
-  path.textColor = [NSColor secondaryLabelColor];
-  [path sizeToFit];
-  /* Both the volume and the file name matter when locating media. */
-  [[path cell] setLineBreakMode: NSLineBreakByTruncatingMiddle];
-
-  CGFloat nameHeight = NSHeight([name frame]);
-  CGFloat pathHeight = NSHeight([path frame]);
-  CGFloat pathY = floor((rowHeight - nameHeight - METRICS_SPACE_8 - pathHeight) / 2);
-  [path setFrame: NSMakeRect(METRICS_SPACE_8, pathY, textWidth, pathHeight)];
-  [name setFrame: NSMakeRect(METRICS_SPACE_8, pathY + pathHeight + METRICS_SPACE_8,
-                             textWidth, nameHeight)];
-
-  return [cell autorelease];
-}
-
-- (CGFloat)tableView:(NSTableView *)tv heightOfRow:(NSInteger)row
+/* Cell based on purpose: this list has to show up on every GNUstep
+ * version, and one line per file is all it has to say. */
+- (id)tableView:(NSTableView *)tv
+    objectValueForTableColumn:(NSTableColumn *)column
+                          row:(NSInteger)row
 {
   (void)tv;
-  (void)row;
-  return 60;
+  (void)column;
+  if (row < 0 || row >= (NSInteger)[_missingAssets count])
+    return @"";
+  VEMediaAsset *asset = _missingAssets[row];
+  NSString *name = asset.name ?: [[asset.fileURL path] lastPathComponent];
+  NSString *state = [_results objectForKey: asset.uniqueID] != nil
+    ? @"found" : @"missing";
+  return [NSString stringWithFormat: @"%@  -  %@  (%@)",
+                   name ?: @"Unknown",
+                   [asset.fileURL path] ?: @"(no path)", state];
 }
 
+/* Acts on the row the user picked in the list. */
 - (void)locateFile:(id)sender
 {
-  NSInteger row = [sender tag];
+  (void)sender;
+  NSInteger row = [self.tableView selectedRow];
   if (row < 0 || row >= (NSInteger)[_missingAssets count])
     return;
   VEMediaAsset *asset = _missingAssets[row];
@@ -159,17 +132,21 @@
   panel.canChooseFiles = YES;
   panel.canChooseDirectories = NO;
   panel.allowsMultipleSelection = NO;
-  panel.message = @"Locate the missing media file";
+  panel.message = [NSString stringWithFormat: @"Locate %@",
+                            asset.name ?: @"the missing media file"];
 
   [panel beginSheetModalForWindow: self completionHandler:
     ^(NSInteger result) {
       if (result == NSOKButton && panel.URL != nil)
         {
-          [_results setObject: @(VERelinkResultLocateFile) forKey: asset.uniqueID];
+          [_results setObject: @(VERelinkResultLocateFile)
+                       forKey: asset.uniqueID];
           [self.tableView reloadData];
           if ([self.relinkDelegate respondsToSelector:
                  @selector(relinkDialog:didRelinkAsset:toURL:)])
-            [self.relinkDelegate relinkDialog: self didRelinkAsset: asset toURL: panel.URL];
+            [self.relinkDelegate relinkDialog: self
+                               didRelinkAsset: asset
+                                        toURL: panel.URL];
         }
     }];
 }

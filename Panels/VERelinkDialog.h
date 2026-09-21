@@ -50,4 +50,11 @@ typedef NS_ENUM(NSInteger, VERelinkResult)
 - (instancetype)initWithAssets:(NSArray<VEMediaAsset *> *)missingAssets;
 - (void)runModal;
 
+/* The list of missing files, one line per asset. */
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
+- (id)tableView:(NSTableView *)tableView
+    objectValueForTableColumn:(NSTableColumn *)column
+                          row:(NSInteger)row;
+- (void)locateFile:(id)sender;
+
 @end

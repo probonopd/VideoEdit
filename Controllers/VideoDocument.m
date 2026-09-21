@@ -268,6 +268,8 @@ static const NSTimeInterval kRecoveryWriteDelay = 2.0;
    * file still names it, so both have to learn about the new place. */
   [_timelineController syncEngineWithTimeline];
   [_mediaLibraryController refreshBrowserAssets];
+  /* The viewer still holds the frame it could not render. */
+  [_viewerController showTimelineAtTime: [_viewerController position]];
   [self setDirty: YES];
 }
 
