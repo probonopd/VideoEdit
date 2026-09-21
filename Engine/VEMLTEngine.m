@@ -88,6 +88,15 @@ static double VEClamp(double v, double lo, double hi)
   mlt_producer _backgroundProducer;
   BOOL _destroyingGraph;
 
+  /* Opened media, kept from one graph to the next: every edit rebuilds the
+   * graph, and opening each file again made an edit in a long film take
+   * seconds. Keyed by service and resource; each clip of a graph takes
+   * its own entry, because clips that play at the same moment (a
+   * dissolve, the same file on two tracks) would otherwise seek one
+   * decoder back and forth. */
+  NSMutableDictionary<NSString *, NSMutableArray<NSValue *> *> *_sources;
+  NSMutableDictionary<NSString *, NSNumber *> *_sourcesInUse;
+
   /* Track-indexed rotation animations ("frame=value;...") collected while
    * building rect animations, consumed when planting qtblend. */
   NSMutableDictionary<NSString *, NSString *> *_rotationAnimations;
@@ -140,6 +149,11 @@ static double VEClamp(double v, double lo, double hi)
   /* Separate tractor and profile for picture-in-picture preview. */
   mlt_tractor _pipTractor;
   mlt_profile _pipProfile;
+  /* The mirror opens every clip of the storyline again, so it is built
+   * when the small viewer first asks for a picture of a graph, not on
+   * every edit. */
+  BOOL _pipStale;
+  int _pipTotalFrames;
 }
 
 - (instancetype)init
@@ -148,6 +162,8 @@ static double VEClamp(double v, double lo, double hi)
   if (self)
     {
       _clipProducers = [[NSMutableArray alloc] init];
+      _sources = [[NSMutableDictionary alloc] init];
+      _sourcesInUse = [[NSMutableDictionary alloc] init];
       _playlists = [[NSMutableArray alloc] init];
       _filters = [[NSMutableArray alloc] init];
       _transitions = [[NSMutableArray alloc] init];
@@ -177,6 +193,9 @@ static double VEClamp(double v, double lo, double hi)
 {
   [self removeSubtitleFile];
   [self destroyGraph];
+  [self closeSourcesBeyondUse];
+  [_sources release];
+  [_sourcesInUse release];
   for (NSString *path in _tempFiles)
     [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
   [_project release];
@@ -214,9 +233,11 @@ static double VEClamp(double v, double lo, double hi)
    * doesn't own the profile, and the next buildPiPTractorForProject will
    * create a fresh profile anyway. */
   _pipProfile = NULL;
+  _pipStale = NO;
   /* Playlists and clip producers are NOT attached to tractor and must be
    * closed separately. Transitions and filters WERE attached to tractor's
    * field and are now invalid after tractor_close - just clear the arrays. */
+  [self disconnectSourcesFromGraph];
   for (NSValue *boxed in _playlists)
     {
       mlt_playlist p;
@@ -233,6 +254,7 @@ static double VEClamp(double v, double lo, double hi)
         mlt_producer_close(p);
     }
   [_clipProducers removeAllObjects];
+  [_sourcesInUse removeAllObjects];
   /* Transitions and filters were attached to tractor's field and are now
    * invalid - just clear the arrays without closing (avoids double-close) */
   [_transitions removeAllObjects];
@@ -291,6 +313,9 @@ static double VEClamp(double v, double lo, double hi)
   if (matches)
     return YES; /* _fps/_width/_height were set when _profile was built */
 
+  /* Opened media belongs to the profile it was opened for. */
+  [self destroyGraph];
+  [self closeSourcesBeyondUse];
   if (_profile)
     {
       mlt_profile_close(_profile);
@@ -415,6 +440,75 @@ static double VEClamp(double v, double lo, double hi)
   return path;
 }
 
+#pragma mark - Opened media
+
+/* A cut of opened media for one clip: its own range and filters over a
+ * decoder that no other clip of this graph uses. */
+- (mlt_producer)newCutOfService:(NSString *)service
+                       resource:(NSString *)resource
+{
+  NSString *key = [NSString stringWithFormat: @"%@|%@",
+                            service ?: @"", resource];
+  NSMutableArray<NSValue *> *opened = _sources[key];
+  if (opened == nil)
+    {
+      opened = [NSMutableArray array];
+      _sources[key] = opened;
+    }
+  NSUInteger used = [_sourcesInUse[key] unsignedIntegerValue];
+  if (used == [opened count])
+    {
+      mlt_producer source =
+        mlt_factory_producer(_profile,
+                             service ? service.UTF8String : NULL,
+                             resource.fileSystemRepresentation);
+      if (source == NULL)
+        return NULL;
+      [opened addObject: [NSValue valueWithPointer: source]];
+    }
+  _sourcesInUse[key] = @(used + 1);
+
+  mlt_producer source;
+  [opened[used] getValue: &source];
+  return mlt_producer_cut(source, 0, mlt_producer_get_length(source) - 1);
+}
+
+/* A playlist listens to the media its clips are cut from and does not
+ * stop when it is closed; the next graph's filters on the same media
+ * would then call into the closed one. */
+- (void)disconnectSourcesFromGraph
+{
+  for (NSMutableArray<NSValue *> *opened in [_sources allValues])
+    for (NSValue *boxedSource in opened)
+      {
+        mlt_producer source;
+        [boxedSource getValue: &source];
+        mlt_properties sp = MLT_PRODUCER_PROPERTIES(source);
+        for (NSValue *boxed in _playlists)
+          mlt_events_disconnect(sp, [boxed pointerValue]);
+      }
+}
+
+/* Media the last graph did not need any more is closed, so a file taken
+ * out of the film is not held open for as long as the project is. */
+- (void)closeSourcesBeyondUse
+{
+  for (NSString *key in [_sources allKeys])
+    {
+      NSMutableArray<NSValue *> *opened = _sources[key];
+      NSUInteger used = [_sourcesInUse[key] unsignedIntegerValue];
+      while ([opened count] > used)
+        {
+          mlt_producer source;
+          [[opened lastObject] getValue: &source];
+          mlt_producer_close(source);
+          [opened removeLastObject];
+        }
+      if (used == 0)
+        [_sources removeObjectForKey: key];
+    }
+}
+
 #pragma mark - Clip producers
 
 /* Builds one producer per clip instance (producers are never shared across
@@ -478,11 +572,16 @@ static double VEClamp(double v, double lo, double hi)
     }
 
   mlt_producer producer = NULL;
-  if (!service)
+  if (clip.isTitleClip)
     {
-      producer =
-        mlt_factory_producer(_profile, NULL,
-                             resource.fileSystemRepresentation);
+      /* A title's picture is drawn anew for every graph, so there is
+       * nothing to keep. */
+      producer = mlt_factory_producer(_profile,
+                                      service.fileSystemRepresentation,
+                                      resource.fileSystemRepresentation);
+      if (!producer)
+        producer = mlt_factory_producer(_profile, "pixbuf",
+                                        resource.fileSystemRepresentation);
     }
   else if ([service isEqualToString: @"timewarp"])
     {
@@ -491,23 +590,10 @@ static double VEClamp(double v, double lo, double hi)
       NSString *warpResource =
         [NSString stringWithFormat: @"%@:%@",
                   VENum(reversed ? -speed : speed), resource];
-      producer =
-        mlt_factory_producer(_profile, "timewarp",
-                             warpResource.fileSystemRepresentation);
+      producer = [self newCutOfService: service resource: warpResource];
     }
   else
-    {
-      producer = mlt_factory_producer(_profile,
-                                      service.fileSystemRepresentation,
-                                      resource.fileSystemRepresentation);
-      if (!producer && [service isEqualToString: @"qimage"])
-        {
-          /* Both image producers are acceptable per PLAN; try the GDK
-           * fallback before failing hard. */
-          producer = mlt_factory_producer(_profile, "pixbuf",
-                                          resource.fileSystemRepresentation);
-        }
-    }
+    producer = [self newCutOfService: service resource: resource];
 
   if (!producer)
     {
@@ -2272,9 +2358,10 @@ static const char *VETransitionColour(VETransitionModel *model)
 
   [self attachSubtitlesForProject: project];
 
-  /* Build lightweight PiP tractor that mirrors the main timeline. */
-  [self buildPiPTractorForProject: project totalFrames: totalFrames];
+  _pipTotalFrames = totalFrames;
+  _pipStale = YES;
 
+  [self closeSourcesBeyondUse];
   _durationSeconds = (double) totalFrames / _fps;
   return YES;
 }
@@ -2378,6 +2465,8 @@ static const char *VETransitionColour(VETransitionModel *model)
   mlt_properties_set_int(pipBgProps, "length", totalFrames);
   mlt_producer_set_in_and_out(pipBg, 0, totalFrames - 1);
   mlt_multitrack_connect(pipMultitrack, pipBg, 0);
+  /* The multitrack holds its own reference from here on. */
+  mlt_producer_close(pipBg);
 
   /* Mirror the main storyline for PiP. */
   VETrack *mainTrack = project.timeline.mainTrack;
@@ -2389,6 +2478,7 @@ static const char *VETransitionColour(VETransitionModel *model)
         {
           mlt_multitrack_connect(pipMultitrack,
                                  mlt_playlist_producer(pipPlaylist), 1);
+          mlt_playlist_close(pipPlaylist);
         }
     }
 
@@ -2408,7 +2498,9 @@ static const char *VETransitionColour(VETransitionModel *model)
                                                  profile: profile];
       if (clipProducer)
         {
+          /* The playlist keeps its own reference to what it plays. */
           mlt_playlist_append(playlist, clipProducer);
+          mlt_producer_close(clipProducer);
         }
     }
   /* Without the same mixes the mirrored storyline would run longer than
@@ -2602,6 +2694,12 @@ static const char *VETransitionColour(VETransitionModel *model)
 
 - (NSImage *)renderPiPFrameAtTime:(double)seconds
 {
+  if (_pipStale)
+    {
+      [self buildPiPTractorForProject: _project
+                          totalFrames: _pipTotalFrames];
+      _pipStale = NO;
+    }
   if (!_pipTractor)
     return nil;
   setlocale(LC_NUMERIC, "C");

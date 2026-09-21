@@ -84,6 +84,10 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 - A running instance can be inspected with gdb in C syntax, for example
   `print (void*)objc_msgSend($dc, (void*)sel_registerName("currentDocument"))`.
 - Crash recovery can be tried for real: edit, wait 3 s, `kill -9`, relaunch.
+- Do not judge start-up time as the test user: its fontconfig does not
+  find the theme font Inter, so every menu title is measured through font
+  substitution and the start takes seconds instead of well under one.
+  Time it as yourself on the test display.
 
 ## Traps that have cost time here
 
