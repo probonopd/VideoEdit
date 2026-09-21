@@ -216,10 +216,26 @@ static const double kDefaultDuration = 2.0;
 - (void)addSubtitleAtTime:(double)time
 {
   NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
-  [subtitles addObject: [[VESubtitle subtitleWithStart: time
-                                                   end: time + kDefaultDuration
-                                                  text: @""] autorelease]];
+  VESubtitle *added = [[VESubtitle subtitleWithStart: time
+                                                 end: time + kDefaultDuration
+                                                text: @""] autorelease];
+  NSString *addedID = [[added.uniqueID copy] autorelease];
+  [subtitles addObject: added];
   [self applyList: subtitles name: _(@"Add Subtitle")];
+
+  /* A line is put down to be written: select it and wait for its words.
+   * The list is sorted by time, so it is found by its ID. */
+  NSArray<VESubtitle *> *shown = [self subtitles];
+  for (NSUInteger row = 0; row < [shown count]; row++)
+    if ([shown[row].uniqueID isEqualToString: addedID])
+      {
+        [_tableView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
+                byExtendingSelection: NO];
+        [_tableView scrollRowToVisible: row];
+        [self showSelection];
+        [[_textField window] makeFirstResponder: _textField];
+        break;
+      }
 }
 
 - (void)removeSubtitleAtIndex:(NSInteger)index

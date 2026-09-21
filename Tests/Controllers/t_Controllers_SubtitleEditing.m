@@ -78,6 +78,19 @@ int main(void)
   [document.commandStack undo];
   PASS([document.project.subtitles count] == 1, "which can be undone too");
 
+  /* A line that was just put down is the one being edited: selected, its
+   * times in the fields, even when it sorts before the others. */
+  [panel showForDocument: document];
+  [panel addSubtitleAtTime: 1.0];
+  NSTableView *list = [panel valueForKey: @"tableView"];
+  NSTextField *start = [panel valueForKey: @"startField"];
+  PASS([list selectedRow] == 0,
+       "a new line is selected (row %ld)", (long)[list selectedRow]);
+  PASS([[start stringValue] hasPrefix: @"00:00:01"],
+       "and its times are ready to be edited (%s)",
+       [[start stringValue] UTF8String]);
+  [[panel valueForKey: @"window"] orderOut: nil];
+
   [panel setDocument: nil];
   [document close];
   [document release];
