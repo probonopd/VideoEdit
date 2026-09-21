@@ -30,6 +30,9 @@ int main(void)
   PASS(rows == (NSInteger)[[VEProjectTemplate builtInTemplates] count]
        && rows > 0,
        "with one row per template (%ld)", (long)rows);
+  PASS([table selectedRow] == 0,
+       "the template Create uses is the one shown selected (row %ld)",
+       (long)[table selectedRow]);
 
   NSTableColumn *column = [[table tableColumns] firstObject];
   NSString *first = [[dialog tableView: table

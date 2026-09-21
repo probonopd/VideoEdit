@@ -79,6 +79,12 @@
   [col release];
 
   [scrollView setDocumentView: _tableView];
+  /* Create uses the chosen template, the first one until another is
+   * clicked; the list shows which. */
+  NSUInteger chosen = [_templates indexOfObjectIdenticalTo: _selectedTemplate];
+  if (chosen != NSNotFound)
+    [_tableView selectRowIndexes: [NSIndexSet indexSetWithIndex: chosen]
+            byExtendingSelection: NO];
   [_tableView release];
   [layout addFullWidthView: scrollView];
   [scrollView release];
