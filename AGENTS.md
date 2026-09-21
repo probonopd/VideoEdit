@@ -85,6 +85,26 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `print (void*)objc_msgSend($dc, (void*)sel_registerName("currentDocument"))`.
 - Crash recovery can be tried for real: edit, wait 3 s, `kill -9`, relaunch.
 
+## Traps that have cost time here
+
+- `NSTableView` rows built with `tableView:viewForTableColumn:row:` do not
+  show up: the tables here are cell based, so implement
+  `tableView:objectValueForTableColumn:row:` and put the buttons that act
+  on a row outside the table, working on `selectedRow`. The relink list
+  and the template list both appeared empty for this reason.
+- Helper programs (`ffmpeg`, `ffprobe`, `melt`, `zip`) are looked up with
+  `+[VEToolLocator pathOfExecutable:]`. Never hard-code `/bin/ffmpeg`:
+  the BSDs keep them elsewhere and `NSTask` raises on a launch path that
+  does not exist.
+- `drive_ui menu` prints the enabled flag from the last time a menu was
+  validated, which for a menu that was never opened is "disabled". Open
+  the menu (click its title) before believing a `0`.
+- A modal panel must not be run while a document is still being read:
+  the window it belongs to is not on screen yet. Defer it to
+  `makeWindowControllers` (see the relink prompt in `VideoDocument`).
+- `ffmpeg -f lavfi -i sine=...` makes a tone at one eighth of full scale;
+  add `-af volume=8` when a fixture has to look loud.
+
 ## Code conventions that are easy to get wrong
 
 - Manual retain/release. Several factories return **owned (+1)** objects
@@ -114,6 +134,13 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   (`xdotool key alt+w`) rather than `drive_ui menu_invoke` for window
   actions such as File > Close.
 - No GCD. No fallbacks: fail hard (raise) instead of guessing.
+- Everything the user changes goes on the command stack, including what
+  looks like a setting: track mute and solo, the colour label, the media
+  library (import, rename, remove), the title of a title clip. A change
+  that bypasses the stack is neither undoable nor saved-state tracked nor
+  recovered after a crash.
+- Media lands where it belongs: sound on the music track at the playhead,
+  titles on the title track at the playhead, pictures on the storyline.
 
 ## Timeline and engine facts
 
