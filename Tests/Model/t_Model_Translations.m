@@ -72,6 +72,70 @@ static NSSet *sourceKeys(void)
   return keys;
 }
 
+/* Labels in a text: the keys of every _(@"...") in it. */
+static NSSet *labelsIn(NSString *text)
+{
+  NSMutableSet *labels = [NSMutableSet set];
+  NSRegularExpression *call = [NSRegularExpression
+    regularExpressionWithPattern: @"_\\(@\"([^\"]*)\"\\)"
+                         options: 0
+                           error: NULL];
+  for (NSTextCheckingResult *m in
+         [call matchesInString: text options: 0
+                         range: NSMakeRange(0, [text length])])
+    [labels addObject: [text substringWithRange: [m rangeAtIndex: 1]]];
+  return labels;
+}
+
+/* A dialog sizes its label column with +[VEDialogLayout widthOfLabels:];
+ * a row label left out of that list is cut off where its translation is
+ * longer ("Waagerecht:" lost its colon). Returns "file: label" for each. */
+static NSArray *unmeasuredRowLabels(void)
+{
+  NSMutableArray *result = [NSMutableArray array];
+  NSRegularExpression *widths = [NSRegularExpression
+    regularExpressionWithPattern: @"widthOfLabels:\\s*@\\[(.*?)\\]\\]"
+                         options: NSRegularExpressionDotMatchesLineSeparators
+                           error: NULL];
+  NSRegularExpression *rows = [NSRegularExpression
+    regularExpressionWithPattern:
+      @"add(?:Toggle)?RowWithLabel:\\s*_\\(@\"([^\"]*)\"\\)"
+                         options: 0
+                           error: NULL];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  for (NSString *dir in @[ @"Controllers", @"Panels" ])
+    {
+      NSString *base = [@"../.." stringByAppendingPathComponent: dir];
+      for (NSString *file in [fm contentsOfDirectoryAtPath: base error: NULL])
+        {
+          if (![[file pathExtension] isEqualToString: @"m"])
+            continue;
+          NSString *source = [NSString stringWithContentsOfFile:
+                               [base stringByAppendingPathComponent: file]
+                                                       encoding: NSUTF8StringEncoding
+                                                          error: NULL];
+          NSMutableSet *measured = [NSMutableSet set];
+          for (NSTextCheckingResult *m in
+                 [widths matchesInString: source options: 0
+                                   range: NSMakeRange(0, [source length])])
+            [measured unionSet:
+              labelsIn([source substringWithRange: [m rangeAtIndex: 1]])];
+          if ([measured count] == 0)
+            continue;
+          for (NSTextCheckingResult *m in
+                 [rows matchesInString: source options: 0
+                                 range: NSMakeRange(0, [source length])])
+            {
+              NSString *label = [source substringWithRange: [m rangeAtIndex: 1]];
+              if (![measured containsObject: label])
+                [result addObject:
+                  [NSString stringWithFormat: @"%@: %@", file, label]];
+            }
+        }
+    }
+  return result;
+}
+
 /* Names the model gives the interface, translated where they are shown. */
 static NSSet *modelNames(void)
 {
@@ -141,6 +205,11 @@ int main(void)
            [language UTF8String], (unsigned long)entries,
            (unsigned long)[table(language) count]);
     }
+
+  NSArray *unmeasured = unmeasuredRowLabels();
+  PASS([unmeasured count] == 0,
+       "every dialog row label is measured for the label column (not: %s)",
+       [[unmeasured componentsJoinedByString: @", "] UTF8String]);
 
   NSMutableSet *needed = [NSMutableSet setWithSet: sourceKeys()];
   PASS([needed count] > 400, "the sources mark their texts (%lu)",

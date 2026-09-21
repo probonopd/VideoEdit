@@ -206,7 +206,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
     _(@"Style:"), _(@"Text:"), _(@"Font:"), _(@"Text Color:"), _(@"Background:"),
-    _(@"Fade In:"), _(@"Fade Out:"), _(@"Motion:")]];
+    _(@"Across:"), _(@"Down:"), _(@"Fade In:"), _(@"Fade Out:"), _(@"Motion:")]];
   CGFloat formWidth = labelWidth + METRICS_SPACE_8 + fieldWidth;
   CGFloat contentWidth = METRICS_CONTENT_SIDE_MARGIN + formWidth + METRICS_SPACE_20
                          + previewWidth + METRICS_CONTENT_SIDE_MARGIN;
