@@ -10,6 +10,7 @@
 #import "VEArchiveWriter.h"
 #import "VEErrorPanel.h"
 #import "VEPreferencesPanel.h"
+#import "VEMixerPanel.h"
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
@@ -420,6 +421,9 @@
                         action: @selector(performZoom:)
                  keyEquivalent: @""];
   [windowMenu addItem: [NSMenuItem separatorItem]];
+  [windowMenu addItemWithTitle: @"Mixer"
+                        action: @selector(showMixer:)
+                 keyEquivalent: @""];
   [windowMenu addItemWithTitle: @"Focus Timeline"
                         action: @selector(focusTimeline:)
                  keyEquivalent: @"T"];
@@ -623,6 +627,12 @@
   if (![document exportSubtitlesToURL:
           [NSURL fileURLWithPath: [panel filename]] error: &error])
     [VEErrorPanel presentError: error];
+}
+
+- (void)showMixer:(id)sender
+{
+  (void)sender;
+  [[VEMixerPanel sharedPanel] showForDocument: [self currentVideoDocument]];
 }
 
 - (void)showPreferences:(id)sender
