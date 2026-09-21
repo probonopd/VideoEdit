@@ -854,15 +854,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 
 - (void)undo
 {
-  VEClip *right = [_timeline clipWithID:_rightID];
-  if (right != nil)
-    {
-      VETrack *track = TrackOfClip(_timeline, right);
-      if (track.kind == VETrackKindMain)
-        [_timeline removeClipsClosingGap:@[ _rightID ]];
-      else
-        [_timeline dropClipWithID:_rightID];
-    }
+  /* The left half made whole again takes the right half's place, so on
+   * the main storyline too its gap must stay open for it; closing it
+   * moved what follows under the restored clip. */
+  if ([_timeline clipWithID:_rightID] != nil)
+    [_timeline dropClipWithID:_rightID];
   VEClip *left = [_timeline clipWithID:_clipID];
   if (left != nil && _beforeSnapshot != nil)
     RestoreClipFields(left, _beforeSnapshot);

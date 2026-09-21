@@ -457,6 +457,29 @@ int main(void)
     PASS_NEAR([tl totalDuration], 10.0, "length stable across redo");
   }
 
+  /* --- split a main clip that another one follows --- */
+  {
+    VETimeline *tl = [[VETimeline new] autorelease];
+    VEClip *first = AssetClip(@"first", 4.0);
+    VEClip *second = AssetClip(@"second", 4.0);
+    [tl appendClipsToMain:@[ first, second ]];
+    NSDictionary *before = [tl serializedRepresentation];
+
+    VESplitClipCommand *cmd =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:first.uniqueID
+                                            atTime:1.0];
+    [cmd execute];
+    [cmd undo];
+    /* Undo closed the right half's gap and then made the left half
+     * whole again, over the clip that followed. */
+    PASS_EQUAL(Starts(tl.mainTrack.clips), (@[ @0.0, @4.0 ]),
+               "undo leaves the following clip where it was");
+    PASS_EQUAL([tl serializedRepresentation], before,
+               "and the storyline as it was");
+    [cmd release];
+  }
+
   /* --- split a secondary clip --- */
   {
     VETimeline *tl = [VETimeline new];
