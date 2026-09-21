@@ -874,15 +874,23 @@
   clip.sourceIn = sourceIn;
   clip.sourceOut = sourceOut;
 
-  VEAddClipsCommand *cmd =
-    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                         clips: @[ clip ]];
+  /* Sound plays under the film, so it goes to the music track at the
+   * playhead; pictures follow one another on the storyline. */
+  VEAddClipsCommand *cmd;
+  if (asset.mediaType == VEMediaTypeAudio)
+    cmd = [[VEAddClipsCommand alloc]
+             initWithTimeline: _document.project.timeline
+                        clips: @[ clip ]
+                      onTrack: VETrackKindMusic
+                       atTime: [self playheadTime]];
+  else
+    cmd = [[VEAddClipsCommand alloc]
+             initWithTimeline: _document.project.timeline
+                        clips: @[ clip ]];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
-  if ([self timelineView] != nil)
-    [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 @end
