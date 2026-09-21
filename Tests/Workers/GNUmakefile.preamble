@@ -7,3 +7,4 @@ ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 t_Workers_Thumbnailer_TOOL_LIBS += -lgnustep-gui
 t_Workers_ImportQueue_TOOL_LIBS += -lgnustep-gui
 t_Workers_PrepareAssets_TOOL_LIBS += -lgnustep-gui
+t_Workers_Archive_TOOL_LIBS += -lgnustep-gui

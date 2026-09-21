@@ -98,6 +98,10 @@ int main(void)
            "Edit > %s has its shortcut", [title UTF8String]);
     }
 
+  PASS([fileMenu itemWithTitle: @"Archive Project..."] != nil
+       && [delegate respondsToSelector: @selector(archiveProject:)],
+       "File > Archive Project puts a film and its media in one file");
+
   /* No two menu items may claim the same shortcut, or one of them never
    * reaches the user. */
   {

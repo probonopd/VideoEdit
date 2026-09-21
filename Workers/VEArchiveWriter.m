@@ -5,25 +5,9 @@
  */
 
 #import "VEArchiveWriter.h"
+#import "VEToolLocator.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
-
-static NSString *VEPathOfExecutable(NSString *name)
-{
-  const char *pathEnv = getenv("PATH");
-  NSString *searchPath = pathEnv && *pathEnv
-    ? @(pathEnv)
-    : @"/usr/local/bin:/usr/bin:/bin";
-  for (NSString *dir in [searchPath componentsSeparatedByString: @":"])
-    {
-      if (!dir.length)
-        continue;
-      NSString *candidate = [dir stringByAppendingPathComponent: name];
-      if ([[NSFileManager defaultManager] isExecutableFileAtPath: candidate])
-        return candidate;
-    }
-  return nil;
-}
 
 @implementation VEArchiveWriter
 {
@@ -190,7 +174,7 @@ static NSString *VEPathOfExecutable(NSString *name)
 
   [self deliverProgress: 1.0 statusMessage: @"Creating archive..."];
 
-  NSString *zipPath = VEPathOfExecutable(@"zip");
+  NSString *zipPath = [VEToolLocator pathOfExecutable: @"zip"];
   if (!zipPath)
     {
       [self finishWithError:

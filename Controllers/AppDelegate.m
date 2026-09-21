@@ -7,6 +7,7 @@
 #import "AppDelegate.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
+#import "VEArchiveWriter.h"
 #import "NewProjectDialogController.h"
 #import "VEProjectTemplate.h"
 #import "VERecoveryStore.h"
@@ -93,6 +94,11 @@
   [fileMenu addItemWithTitle: @"Export..."
                       action: @selector(showExportPanel:)
                keyEquivalent: @"e"];
+  /* Project and media in one file, for moving a film to another
+   * machine without its clips going missing. */
+  [fileMenu addItemWithTitle: @"Archive Project..."
+                      action: @selector(archiveProject:)
+               keyEquivalent: @""];
 
   NSMenuItem *editItem = [[NSMenuItem alloc] init];
   [editItem setTitle: @"Edit"];
@@ -494,6 +500,61 @@
   [doc makeWindowControllers];
   [doc showWindows];
   [doc release];
+}
+
+/* The project and every file it uses, zipped next to each other. It has
+ * to have been saved first: an unsaved project has no file to archive. */
+- (void)archiveProject:(id)sender
+{
+  (void)sender;
+  VideoDocument *document = [self currentVideoDocument];
+  if (document == nil)
+    return;
+  if (document.fileURL == nil)
+    {
+      NSAlert *alert = [[NSAlert alloc] init];
+      alert.messageText = @"Save the project first";
+      alert.informativeText =
+        @"An archive holds the project file and its media, so the "
+        @"project has to be saved before it can be archived.";
+      [alert runModal];
+      [alert release];
+      return;
+    }
+
+  NSSavePanel *panel = [NSSavePanel savePanel];
+  [panel setTitle: @"Archive Project"];
+  [panel setRequiredFileType: @"zip"];
+  NSString *suggested = [[[document.fileURL path] lastPathComponent]
+                          stringByDeletingPathExtension];
+  if ([panel runModalForDirectory: nil
+                             file: [suggested stringByAppendingPathExtension: @"zip"]]
+        != NSOKButton)
+    return;
+
+  NSURL *archiveURL = [NSURL fileURLWithPath: [panel filename]];
+  VEArchiveWriter *writer =
+    [VEArchiveWriter writerWithProject: document.project
+                            projectURL: document.fileURL
+                            archiveURL: archiveURL];
+  writer.completionHandler = ^(NSURL *url, NSError *error) {
+    NSAlert *alert = [[NSAlert alloc] init];
+    if (error != nil)
+      {
+        alert.messageText = @"The project could not be archived";
+        alert.informativeText = [error localizedDescription];
+      }
+    else
+      {
+        alert.messageText = @"The project was archived";
+        alert.informativeText = [url path];
+      }
+    [alert runModal];
+    [alert release];
+    [writer release];
+  };
+  if (![writer start])
+    [writer release];
 }
 
 - (void)openDocument:(id)sender
