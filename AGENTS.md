@@ -39,6 +39,18 @@ cd Tests/Controllers && (make -j8 || make)   # -j8 has a mkdir race; retry seria
 DISPLAY=:77 timeout -s KILL 120 ./obj/t_Controllers_ProjectDocumentType
 ```
 
+End-to-end test of the built application (import, add to the film, play,
+export, ffprobe the result), as a test user on its own Xvfb display;
+pick a display and a `uitestN` user no other test is using:
+
+```sh
+make && Tests/EndToEnd/e2e.sh 77 uitest87
+```
+
+It leaves a screenshot and the application log in `/tmp` when it fails.
+It passes `-NSDefaultOpenDirectory`: the open panel otherwise starts in
+the directory of the last run and the click on the fixture misses.
+
 - Write the test first (red), then the code (green).
 - `make` writing `*.m.d` files next to the sources under `Tests/<layer>/`:
   a parallel build can truncate one, and every later build then dies with

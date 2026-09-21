@@ -495,7 +495,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Blend modes for overlay clips
 - [x] Picture-in-picture
 - [x] Audio spectrum analyzer
-- [ ] End-to-end test: import video, add to timeline, play, export to file (requires running app)
+- [x] End-to-end test: import video, add to timeline, play, export to file (`Tests/EndToEnd/e2e.sh`)
 
 ## Agent wave schedule
 
