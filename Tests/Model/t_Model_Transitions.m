@@ -189,6 +189,40 @@ int main(void)
                @"Fly In", "the picture that turns in as it arrives is Fly In");
   }
 
+  /* --- the border a move draws around the arriving picture --- */
+  {
+    VETransitionModel *fly = transition(VETransitionFlyIn, 1);
+    PASS(fly.borderWidth > 0.0 && [fly.borderColorHex length] > 0,
+         "a fly in comes with a border (%.3f of the height, %@)",
+         fly.borderWidth, fly.borderColorHex);
+    PASS(transition(VETransitionSqueeze, 1).borderWidth == 0.0
+         && transition(VETransitionDissolve, 1).borderWidth == 0.0,
+         "a squeeze and a dissolve have none");
+
+    fly.borderWidth = 0.05;
+    fly.borderColorHex = @"#FF0000";
+    VETransitionModel *loaded = [VETransitionModel
+      transitionWithSerializedRepresentation: [fly serializedRepresentation]];
+    PASS(loaded.borderWidth == 0.05
+         && [loaded.borderColorHex isEqualToString: @"#FF0000"],
+         "a border of one's own is saved and loaded (%.3f %@)",
+         loaded.borderWidth, loaded.borderColorHex);
+    VETransitionModel *copied = [[fly copy] autorelease];
+    PASS(copied.borderWidth == 0.05, "and copied");
+
+    VETransitionModel *changed = transition(VETransitionFlyIn, 1);
+    changed.borderWidth = 0.09;
+    changed.transitionID = VETransitionSqueeze;
+    PASS(changed.borderWidth == 0.0,
+         "choosing another transition brings the border that belongs to it");
+
+    fly.borderWidth = 2.0;
+    PASS(fly.borderWidth <= 0.25,
+         "a border can never swallow the picture (%.3f)", fly.borderWidth);
+    fly.borderWidth = -1.0;
+    PASS(fly.borderWidth == 0.0, "and never less than none");
+  }
+
   /* --- projects saved before boundaries had one owner --- */
   {
     VEClip *a = clipOfLength(2.0);

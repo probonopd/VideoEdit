@@ -81,12 +81,32 @@ NSString * const VETransitionFlyIn = @"flyIn";
   return name;
 }
 
+/* Widest border still worth calling a border. */
+static const double kMaxBorderWidth = 0.25;
+
+/* What a move looks like when it is chosen: a fly in arrives framed, the
+ * way an effects machine bordered a picture it flew over another. */
+static void VEApplyBorderDefaults(VETransitionModel *transition)
+{
+  if ([transition.transitionID isEqualToString: VETransitionFlyIn])
+    {
+      transition.borderWidth = 0.02;
+      transition.borderColorHex = @"#FFFFFF";
+    }
+  else
+    {
+      transition.borderWidth = 0.0;
+      transition.borderColorHex = nil;
+    }
+}
+
 + (instancetype)transitionWithID:(NSString *)transitionID
                  durationSeconds:(double)durationSeconds
 {
   VETransitionModel *t = [[self alloc] init];
   t.transitionID = transitionID;
   t.durationSeconds = durationSeconds;
+  VEApplyBorderDefaults(t);
   return t;
 }
 
@@ -97,8 +117,31 @@ NSString * const VETransitionFlyIn = @"flyIn";
     {
       _transitionID = VETransitionCut;
       _durationSeconds = 0.0;
+      _borderWidth = 0.0;
     }
   return self;
+}
+
+- (void)dealloc
+{
+  [_borderColorHex release];
+  [super dealloc];
+}
+
+/* Choosing another transition brings the border that belongs to it. */
+- (void)setTransitionID:(NSString *)transitionID
+{
+  if (_transitionID == transitionID)
+    return;
+  NSString *old = _transitionID;
+  _transitionID = [transitionID copy];
+  [old release];
+  VEApplyBorderDefaults(self);
+}
+
+- (void)setBorderWidth:(double)width
+{
+  _borderWidth = MIN(MAX(width, 0.0), kMaxBorderWidth);
 }
 
 + (instancetype)transitionWithSerializedRepresentation:(NSDictionary *)dict
@@ -110,14 +153,29 @@ NSString * const VETransitionFlyIn = @"flyIn";
       if (tid != nil)
         t.transitionID = tid;
       t.durationSeconds = [dict[@"duration-seconds"] doubleValue];
+      VEApplyBorderDefaults(t);
+      if (dict[@"border-width"] != nil)
+        t.borderWidth = [dict[@"border-width"] doubleValue];
+      if (dict[@"border-color-hex"] != nil)
+        t.borderColorHex = dict[@"border-color-hex"];
     }
   return t;
 }
 
 - (NSDictionary *)serializedRepresentation
 {
-  return @{ @"transition-id": _transitionID,
-            @"duration-seconds": @(_durationSeconds) };
+  NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:
+    @{ @"transition-id": _transitionID,
+       @"duration-seconds": @(_durationSeconds) }];
+  /* Only a border that is really drawn is written, so projects without
+   * one read the same as before. */
+  if (_borderWidth > 0.0)
+    {
+      d[@"border-width"] = @(_borderWidth);
+      if (_borderColorHex != nil)
+        d[@"border-color-hex"] = _borderColorHex;
+    }
+  return d;
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -126,6 +184,8 @@ NSString * const VETransitionFlyIn = @"flyIn";
     [[VETransitionModel allocWithZone: zone] init];
   copy->_transitionID = [_transitionID copy];
   copy->_durationSeconds = _durationSeconds;
+  copy->_borderWidth = _borderWidth;
+  copy->_borderColorHex = [_borderColorHex copy];
   return copy;
 }
 

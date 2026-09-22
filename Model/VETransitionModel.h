@@ -40,6 +40,13 @@ typedef NS_ENUM(NSInteger, VETransitionEdge)
 @property (nonatomic, copy) NSString *transitionID;
 @property (nonatomic, assign) double durationSeconds;
 
+/* The border a move draws around the arriving picture, as a part of the
+ * picture's height; 0 for none, never more than a quarter, since a border
+ * that wide would be all there is to see. Setting the transition's ID
+ * gives it the border that belongs to it. */
+@property (nonatomic, assign) double borderWidth;
+@property (nonatomic, copy) NSString *borderColorHex;
+
 + (instancetype)transitionWithID:(NSString *)transitionID
                  durationSeconds:(double)durationSeconds;
 + (instancetype)transitionWithSerializedRepresentation:(NSDictionary *)dict;
