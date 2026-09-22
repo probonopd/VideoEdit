@@ -106,6 +106,40 @@ static double whiteShare(VEMLTEngine *engine, double t)
   return total > 0 ? (double)white / (double)total : 0.0;
 }
 
+/* How wide the arriving picture is at that moment, as a part of the
+ * frame: from the middle outwards until the outgoing red shows again. */
+static double arrivingWidth(VEMLTEngine *engine, double t)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf([engine renderFrameAtTime: t]);
+  NSInteger y = rep.pixelsHigh / 2;
+  NSInteger middle = rep.pixelsWide / 2;
+  NSInteger left = middle, right = middle;
+  while (left > 0
+         && [rep colorAtX: left - 1 y: y].redComponent < 0.55)
+    left--;
+  while (right < rep.pixelsWide - 1
+         && [rep colorAtX: right + 1 y: y].redComponent < 0.55)
+    right++;
+  return (double)(right - left) / (double)rep.pixelsWide;
+}
+
+/* How much of the frame is close to green, for a border of one's own. */
+static double greenShare(VEMLTEngine *engine, double t)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf([engine renderFrameAtTime: t]);
+  NSInteger green = 0, total = 0;
+  for (NSInteger y = 0; y < rep.pixelsHigh; y += 2)
+    for (NSInteger x = 0; x < rep.pixelsWide; x += 2)
+      {
+        NSColor *c = [rep colorAtX: x y: y];
+        total++;
+        if (c.greenComponent > 0.6 && c.redComponent < 0.4
+            && c.blueComponent < 0.4)
+          green++;
+      }
+  return total > 0 ? (double)green / (double)total : 0.0;
+}
+
 static BOOL isRed(RGB c)   { return c.r > 0.55 && c.g < 0.3 && c.b < 0.3; }
 static BOOL isBlue(RGB c)  { return c.b > 0.35 && c.r < 0.3 && c.g < 0.3; }
 static BOOL isWhite(RGB c) { return c.r > 0.8 && c.g > 0.8 && c.b > 0.8; }
@@ -236,6 +270,49 @@ int main(void)
          " (%.1f%% of the frame)", border * 100.0);
     PASS(whiteShare(engine, 2.5) < 0.002,
          "which is gone once it has arrived");
+  }
+
+  /* --- a move eases in and out instead of travelling at one speed --- */
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    a.transitionOut = transition(VETransitionGrowIn);
+    VEMLTEngine *engine = engineFor(project);
+    /* A quarter into the move an even speed would have it a quarter of
+     * the way; eased it is only an eighth, and three quarters in it is
+     * seven eighths of the way. The picture kept its shape, so a 4:3
+     * fixture covers three quarters of the width it travels in. */
+    double early = arrivingWidth(engine, 1.25);
+    double late = arrivingWidth(engine, 1.75);
+    PASS(early < 0.15, "a quarter into a move the picture is still small"
+         " (%.2f of the frame, an even speed would be 0.19)", early);
+    PASS(late > 0.62, "and three quarters in it has nearly arrived"
+         " (%.2f of the frame, an even speed would be 0.56)", late);
+  }
+
+  /* --- the border of a move is the one the transition carries --- */
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    VETransitionModel *fly = transition(VETransitionFlyIn);
+    fly.borderWidth = 0.08;
+    fly.borderColorHex = @"#00FF00";
+    a.transitionOut = fly;
+    VEMLTEngine *engine = engineFor(project);
+    PASS(greenShare(engine, 1.5) > 0.01,
+         "a green border is drawn in green (%.1f%% of the frame)",
+         greenShare(engine, 1.5) * 100.0);
+    PASS(whiteShare(engine, 1.5) < 0.002, "and not in white any more");
+  }
+
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    VETransitionModel *squeeze = transition(VETransitionSqueeze);
+    squeeze.borderWidth = 0.1;
+    squeeze.borderColorHex = @"#FFFFFF";
+    a.transitionOut = squeeze;
+    VEMLTEngine *engine = engineFor(project);
+    PASS(whiteShare(engine, 1.6) > 0.01,
+         "a move without a border of its own takes the one it is given"
+         " (%.1f%% of the frame)", whiteShare(engine, 1.6) * 100.0);
   }
 
   /* --- the outgoing picture is held while a move runs --- */

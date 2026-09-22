@@ -1654,17 +1654,28 @@ typedef struct
 {
   double x, y, width, height;   // parts of the frame, 0..1
   double rotationDegrees;
-  double borderPart;            // border width as a part of the height, 0: none
 } VEMoveStart;
+
+/* Moves ease in and out rather than travelling at one speed: the effects
+ * machines called this smooth motion, and it is what makes a move look
+ * driven rather than slid. */
+static double VEEasedProgress(double p)
+{
+  if (p <= 0.0)
+    return 0.0;
+  if (p >= 1.0)
+    return 1.0;
+  return p < 0.5 ? 2.0 * p * p : 1.0 - 2.0 * (1.0 - p) * (1.0 - p);
+}
 
 static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
 {
   if ([transitionID isEqualToString: VETransitionSqueeze])
-    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0 };
   else if ([transitionID isEqualToString: VETransitionGrowIn])
-    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0, 0.0 };
+    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0 };
   else if ([transitionID isEqualToString: VETransitionFlyIn])
-    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0, 0.02 };
+    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0 };
   else
     return NO;
   return YES;
@@ -1679,18 +1690,34 @@ static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
   int w = _profile->width;
   int h = _profile->height;
   int last = MAX(frames - 1, 1);
+  /* Enough steps for the eased path to read as one movement. */
+  const int steps = 8;
+  NSMutableArray *rect = [NSMutableArray array];
+  NSMutableArray *rotation = [NSMutableArray array];
+
+  for (int i = 0; i <= steps; i++)
+    {
+      int frame = (int)lround((double)last * i / (double)steps);
+      double travelled = VEEasedProgress((double)i / (double)steps);
+      double x = start.x * (1.0 - travelled) * w;
+      double y = start.y * (1.0 - travelled) * h;
+      double width = (start.width + (1.0 - start.width) * travelled) * w;
+      double height = (start.height + (1.0 - start.height) * travelled) * h;
+      /* x y WIDTHxHEIGHT OPACITY, as the track compositor writes it; an
+       * opacity left out is read as fully transparent. */
+      [rect addObject: [NSString stringWithFormat: @"%d=%d %d %dx%d 100",
+        frame, (int)lround(x), (int)lround(y), (int)lround(width),
+        (int)lround(height)]];
+      [rotation addObject: [NSString stringWithFormat: @"%d=%g", frame,
+        start.rotationDegrees * (1.0 - travelled)]];
+    }
+
   mlt_properties p = mlt_transition_properties(transition);
-  /* x y WIDTHxHEIGHT OPACITY, as the track compositor writes it; an
-   * opacity left out is read as fully transparent. */
   mlt_properties_set(p, "rect",
-    [[NSString stringWithFormat: @"0=%d %d %dx%d 100;%d=0 0 %dx%d 100",
-        (int)lround(start.x * w), (int)lround(start.y * h),
-        (int)lround(start.width * w), (int)lround(start.height * h),
-        last, w, h] UTF8String]);
+                     [[rect componentsJoinedByString: @";"] UTF8String]);
   if (fabs(start.rotationDegrees) > 0.001)
     mlt_properties_set(p, "rotation",
-      [[NSString stringWithFormat: @"0=%g;%d=0", start.rotationDegrees, last]
-        UTF8String]);
+                       [[rotation componentsJoinedByString: @";"] UTF8String]);
   mlt_properties_set_int(p, "compositing", 0);   // over
 }
 
@@ -1715,7 +1742,8 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
  * into the arriving picture itself, so it travels and scales with it. */
 - (void)holdOutgoingOfMixAt:(int)mixIndex
                  inPlaylist:(mlt_playlist)playlist
-                     border:(double)borderPart
+                borderWidth:(double)borderWidth
+                 borderHex:(NSString *)borderHex
 {
   mlt_producer outgoing = VEMixTrack(playlist, mixIndex, 0);
   if (outgoing != NULL)
@@ -1730,7 +1758,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
         }
     }
 
-  if (borderPart <= 0.0)
+  if (borderWidth <= 0.0)
     return;
   mlt_producer arriving = VEMixTrack(playlist, mixIndex, 1);
   if (arriving == NULL)
@@ -1743,9 +1771,13 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   mlt_properties_set(bp, "av.y", "0");
   mlt_properties_set(bp, "av.w", "iw");
   mlt_properties_set(bp, "av.h", "ih");
-  mlt_properties_set(bp, "av.color", "white");
+  /* drawbox wants 0xRRGGBB or a name, the model keeps #RRGGBB. */
+  NSString *colour = [borderHex hasPrefix: @"#"]
+    ? [@"0x" stringByAppendingString: [borderHex substringFromIndex: 1]]
+    : (borderHex ?: @"white");
+  mlt_properties_set(bp, "av.color", colour.UTF8String);
   mlt_properties_set_int(bp, "av.thickness",
-                         MAX(2, (int)lround(borderPart * _profile->height)));
+                         MAX(2, (int)lround(borderWidth * _profile->height)));
   mlt_service_attach(MLT_PRODUCER_SERVICE(arriving), border);
   [_filters addObject: [NSValue valueWithPointer: border]];
 }
@@ -1797,7 +1829,8 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
     [self holdOutgoingOfMixAt: mlt_playlist_clip_is_mix(playlist, index)
                                  ? index : index + 1
                    inPlaylist: playlist
-                       border: move.borderPart];
+                  borderWidth: model.borderWidth
+                    borderHex: model.borderColorHex];
   if (colourFirst)
     {
       /* luma takes the alpha of its first input, and a colour clip there
