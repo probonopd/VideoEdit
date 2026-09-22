@@ -58,7 +58,15 @@ int main(void)
     if ([view isKindOfClass: [NSSplitView class]]
         || [view isKindOfClass: [NSScrollView class]])
       [laidOut addObject: view];
+  /* A window just put on screen is not yet the size it will keep: the
+   * window manager gives its content a pixel more than it asked for.
+   * Settle it first, so what follows compares one and the same size. */
   NSRect frame = [window frame];
+  [window setFrame: NSMakeRect(NSMinX(frame), NSMinY(frame),
+                               NSWidth(frame), NSHeight(frame) + 20)
+           display: YES];
+  [window setFrame: frame display: YES];
+  NSSize settled = [[window contentView] frame].size;
 
   NSArray *before = Frames(laidOut);
   for (int step = 1; step <= 5; step++)
@@ -70,8 +78,13 @@ int main(void)
       [window setFrame: frame display: YES];
     }
   NSArray *after = Frames(laidOut);
+  PASS(NSEqualSizes(settled, [[window contentView] frame].size),
+       "the window is the size it was (%.0fx%.0f)", settled.width,
+       settled.height);
   PASS([before isEqual: after],
-       "a window resized and back lays its views out where they were (%s)",
+       "a window resized and back lays its views out where they were"
+       " (content %.0fx%.0f: %s)", NSWidth([[window contentView] frame]),
+       NSHeight([[window contentView] frame]),
        [FirstDifference(before, after) UTF8String]);
 
   [document close];

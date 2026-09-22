@@ -204,6 +204,36 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     }
   [_mainWindow center];
   [_mainWindow makeKeyAndOrderFront: sender];
+  [self layoutContentStrips];
+}
+
+/* The content view does not always get the size asked for - the theme and
+ * the window manager have their say, and it is only final once the window
+ * is up - so the first layout is made from the size the content really
+ * has, the same way every later one is. */
+- (void)layoutContentStrips
+{
+  NSView *content = [_mainWindow contentView];
+  NSScrollView *timelineScrollView = nil;
+  for (NSView *subview in [content subviews])
+    if ([subview isKindOfClass: [NSScrollView class]])
+      timelineScrollView = (NSScrollView *)subview;
+  if (timelineScrollView == nil || _mainSplitView == nil)
+    return;
+
+  NSRect bounds = [content bounds];
+  CGFloat stripHeight = NSHeight([timelineScrollView frame]);
+  [timelineScrollView setFrame:
+    NSMakeRect(0, 0, NSWidth(bounds), stripHeight)];
+  [_mainSplitView setFrame:
+    NSMakeRect(0, stripHeight, NSWidth(bounds),
+               NSHeight(bounds) - stripHeight)];
+}
+
+- (void)windowDidResize:(NSNotification *)notification
+{
+  (void)notification;
+  [self layoutContentStrips];
 }
 
 - (void)setupToolbar
