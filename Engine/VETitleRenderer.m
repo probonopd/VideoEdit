@@ -5,35 +5,9 @@
  */
 
 #import "VETitleRenderer.h"
+#import "VEHexColor.h"
 #import "VEClip.h"
 
-/* "#RRGGBB"/"#RRGGBBAA" hex colors from title payloads (the model stays
- * AppKit-free per PLAN decision 2; only drawing turns them into NSColor). */
-static NSColor *VEColorFromHex(NSString *hex)
-{
-  if (![hex isKindOfClass: [NSString class]] || hex.length == 0)
-    return nil;
-  NSString *s = [hex stringByReplacingOccurrencesOfString: @"#"
-                                               withString: @""];
-  if (s.length != 6 && s.length != 8)
-    return nil;
-  unsigned long value = strtoul(s.UTF8String, NULL, 16);
-  double r, g, b, a = 1.0;
-  if (s.length == 6)
-    {
-      r = ((value >> 16) & 0xFF) / 255.0;
-      g = ((value >> 8) & 0xFF) / 255.0;
-      b = (value & 0xFF) / 255.0;
-    }
-  else
-    {
-      r = ((value >> 24) & 0xFF) / 255.0;
-      g = ((value >> 16) & 0xFF) / 255.0;
-      b = ((value >> 8) & 0xFF) / 255.0;
-      a = (value & 0xFF) / 255.0;
-    }
-  return [NSColor colorWithCalibratedRed: r green: g blue: b alpha: a];
-}
 
 @implementation VETitleRenderer
 
@@ -49,7 +23,7 @@ static NSColor *VEColorFromHex(NSString *hex)
   NSImage *canvas = [[NSImage alloc] initWithSize: frameSize];
   [canvas lockFocus];
 
-  NSColor *bg = VEColorFromHex(payload[VETitleBackgroundColorHexKey]);
+  NSColor *bg = VEColorFromHexString(payload[VETitleBackgroundColorHexKey]);
   if (bg)
     {
       NSNumber *alpha = payload[VETitleBackgroundAlphaKey];
@@ -71,7 +45,7 @@ static NSColor *VEColorFromHex(NSString *hex)
     font = [NSFont fontWithName: fontName size: fontSize];
   if (!font)
     font = [NSFont boldSystemFontOfSize: fontSize];
-  NSColor *fg = VEColorFromHex(payload[VETitleColorHexKey]);
+  NSColor *fg = VEColorFromHexString(payload[VETitleColorHexKey]);
   if (!fg)
     fg = [NSColor whiteColor];
 

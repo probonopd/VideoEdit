@@ -14,6 +14,7 @@
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
 #import "VETitleRenderer.h"
+#import "VEHexColor.h"
 
 @interface TitlePanel () <NSWindowDelegate, NSTextFieldDelegate>
 
@@ -616,31 +617,12 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (NSColor *)colorFromHexString:(NSString *)hex
 {
-  if (hex == nil || hex.length < 7)
-    return [NSColor blackColor];
-
-  NSString *clean = [hex stringByReplacingOccurrencesOfString: @"#" withString: @""];
-  if (clean.length != 6)
-    return [NSColor blackColor];
-
-  unsigned int rgb = 0;
-  NSScanner *scanner = [NSScanner scannerWithString: clean];
-  [scanner scanHexInt: &rgb];
-
-  CGFloat r = ((rgb >> 16) & 0xFF) / 255.0;
-  CGFloat g = ((rgb >> 8) & 0xFF) / 255.0;
-  CGFloat b = (rgb & 0xFF) / 255.0;
-  return [NSColor colorWithRed: r green: g blue: b alpha: 1.0];
+  return VEColorFromHexString(hex) ?: [NSColor blackColor];
 }
 
 - (NSString *)hexStringFromColor:(NSColor *)color
 {
-  CGFloat r, g, b, a;
-  NSColor *rgb = [color colorUsingColorSpaceName: NSDeviceRGBColorSpace];
-  [rgb getRed: &r green: &g blue: &b alpha: &a];
-
-  return [NSString stringWithFormat: @"#%02X%02X%02X",
-          (int)(r * 255), (int)(g * 255), (int)(b * 255)];
+  return VEHexStringFromColor(color);
 }
 
 @end

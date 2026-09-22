@@ -5,6 +5,7 @@
  */
 
 #import "TransitionPicker.h"
+#import "VEHexColor.h"
 
 #import "VETransitionModel.h"
 #import "AppearanceMetrics.h"
@@ -152,6 +153,9 @@
 @property (nonatomic, retain) NSWindow *panel;
 @property (nonatomic, retain) NSSlider *durationSlider;
 @property (nonatomic, retain) NSTextField *durationValueLabel;
+@property (nonatomic, retain) NSSlider *borderSlider;
+@property (nonatomic, retain) NSTextField *borderValueLabel;
+@property (nonatomic, retain) NSColorWell *borderColorWell;
 @property (nonatomic, retain) TransitionPreviewView *previewArea;
 @property (nonatomic, retain) NSButton *okButton;
 @property (nonatomic, retain) NSButton *cancelButton;
@@ -188,6 +192,9 @@
   [_panel release];
   [_durationSlider release];
   [_durationValueLabel release];
+  [_borderSlider release];
+  [_borderValueLabel release];
+  [_borderColorWell release];
   [_previewArea release];
   [_okButton release];
   [_cancelButton release];
@@ -250,10 +257,13 @@
 
   NSView *content = _panel.contentView;
   NSString *durationTitle = _(@"Duration:");
+  NSString *borderTitle = _(@"Border:");
+  NSString *borderColorTitle = _(@"Border Color:");
   VEDialogLayout *layout = [[VEDialogLayout alloc]
     initWithView: content
             left: METRICS_CONTENT_SIDE_MARGIN
-      labelWidth: [VEDialogLayout widthOfLabels: @[durationTitle]]];
+      labelWidth: [VEDialogLayout widthOfLabels: @[durationTitle, borderTitle,
+                                                   borderColorTitle]]];
   [layout addGroupTitle: _(@"Transition Type")];
 
   /* Bevel buttons in a palette sit 8px apart. */
@@ -293,6 +303,23 @@
   [layout addRowWithLabel: durationTitle
                  controls: @[_durationSlider, _durationValueLabel]];
 
+  /* Only the moves draw a border, so the row is there for every
+   * transition but answers only for those. */
+  _borderSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
+                                          minValue: 0.0
+                                          maxValue: 0.25] retain];
+  [_borderSlider setTarget: self];
+  [_borderSlider setAction: @selector(borderWidthChanged:)];
+  _borderValueLabel = [[VEDialogLayout valueLabelWithString: @"0%"
+                                                      width: valueWidth] retain];
+  [layout addRowWithLabel: borderTitle
+                 controls: @[_borderSlider, _borderValueLabel]];
+  _borderColorWell = [[NSColorWell alloc]
+    initWithFrame: NSMakeRect(0, 0, 60, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
+  [_borderColorWell setTarget: self];
+  [_borderColorWell setAction: @selector(borderColorChanged:)];
+  [layout addRowWithLabel: borderColorTitle controls: @[_borderColorWell]];
+
   [layout beginGroup];
   _previewArea = [[TransitionPreviewView alloc]
     initWithFrame: NSMakeRect(0, 0, innerWidth, previewHeight)];
@@ -312,6 +339,7 @@
   [layout release];
 
   [self selectButton: initialTile];
+  [self showBorderOfSelection];
 }
 
 - (NSButton *)transitionButtonWithTitle:(NSString *)title
@@ -336,6 +364,7 @@
   TransitionTypeButton *button = (TransitionTypeButton *)sender;
   [self selectButton: button];
   [self updateTransitionFromSelection];
+  [self showBorderOfSelection];
   [_previewArea setTransitionID: _selectedTransition.transitionID];
   [_previewArea setNeedsDisplay: YES];
 }
@@ -354,6 +383,35 @@
   double value = [(NSSlider *)sender doubleValue];
   [_durationValueLabel setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
   _selectedTransition.durationSeconds = value;
+}
+
+- (void)borderWidthChanged:(id)sender
+{
+  _selectedTransition.borderWidth = [(NSSlider *)sender doubleValue];
+  [self showBorderOfSelection];
+}
+
+- (void)borderColorChanged:(id)sender
+{
+  _selectedTransition.borderColorHex =
+    VEHexStringFromColor([(NSColorWell *)sender color]);
+}
+
+/* The border row follows the transition: it is the one the chosen
+ * transition carries, and it answers only where a border is drawn. */
+- (void)showBorderOfSelection
+{
+  BOOL isMove = [VETransitionModel
+                  isMoveTransitionID: _selectedTransition.transitionID];
+  [_borderSlider setEnabled: isMove];
+  [_borderColorWell setEnabled: isMove];
+  [_borderSlider setDoubleValue: _selectedTransition.borderWidth];
+  [_borderValueLabel setStringValue:
+    [NSString stringWithFormat: @"%.0f%%",
+              _selectedTransition.borderWidth * 100.0]];
+  NSColor *colour =
+    VEColorFromHexString(_selectedTransition.borderColorHex);
+  [_borderColorWell setColor: colour ?: [NSColor whiteColor]];
 }
 
 - (void)updateTransitionFromSelection

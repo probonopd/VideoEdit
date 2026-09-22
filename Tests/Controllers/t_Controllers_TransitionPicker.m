@@ -7,12 +7,15 @@
 /* The transition picker shows one tile per transition, four to a row. It
  * was laid out when there were seven of them; every tile, whatever their
  * number, has to sit inside the window and none may overlap the controls
- * below. Needs DISPLAY: the picker is a real window. */
+ * below. A move also brings a border, whose width and colour are set
+ * here and belong to the transition that is being made. Needs DISPLAY:
+ * the picker is a real window. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "TransitionPicker.h"
 #import "VETransitionModel.h"
+#import "VEHexColor.h"
 
 static NSWindow *WindowTitled(NSString *title)
 {
@@ -62,6 +65,48 @@ int main(void)
     }
   PASS(outside == 0, "and all of them fit in the window (%lu do not)",
        (unsigned long)outside);
+
+  /* --- the border of a move --- */
+  TransitionPicker *picker = [TransitionPicker sharedPicker];
+  NSSlider *borderSlider = [picker valueForKey: @"borderSlider"];
+  NSColorWell *borderWell = [picker valueForKey: @"borderColorWell"];
+  PASS(borderSlider != nil && borderWell != nil,
+       "the picker offers a border width and a colour");
+
+  NSButton *flyTile = nil, *dissolveTile = nil;
+  for (NSButton *tile in tiles)
+    {
+      if ([[tile title] isEqualToString: @"Fly In"])
+        flyTile = tile;
+      if ([[tile title] isEqualToString: @"Dissolve"])
+        dissolveTile = tile;
+    }
+  PASS(flyTile != nil && dissolveTile != nil, "Fly In and Dissolve are there");
+
+  [NSApp sendAction: [flyTile action] to: [flyTile target] from: flyTile];
+  PASS([borderSlider isEnabled] && [borderWell isEnabled],
+       "choosing a move offers its border");
+  PASS([picker selectedTransition].borderWidth > 0.0,
+       "which starts as the one that belongs to the move (%.3f)",
+       [picker selectedTransition].borderWidth);
+
+  [borderSlider setDoubleValue: 0.1];
+  [NSApp sendAction: [borderSlider action] to: [borderSlider target]
+               from: borderSlider];
+  PASS(fabs([picker selectedTransition].borderWidth - 0.1) < 1e-9,
+       "a width set here belongs to the transition (%.3f)",
+       [picker selectedTransition].borderWidth);
+
+  [borderWell setColor: [NSColor redColor]];
+  [NSApp sendAction: [borderWell action] to: [borderWell target]
+               from: borderWell];
+  PASS_EQUAL([picker selectedTransition].borderColorHex, @"#FF0000",
+             "and so does a colour");
+
+  [NSApp sendAction: [dissolveTile action] to: [dissolveTile target]
+               from: dissolveTile];
+  PASS(![borderSlider isEnabled] && ![borderWell isEnabled],
+       "a dissolve has no border to set");
 
   [window orderOut: nil];
   [arp release];
