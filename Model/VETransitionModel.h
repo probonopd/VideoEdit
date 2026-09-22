@@ -19,6 +19,12 @@ extern NSString * const VETransitionAdditiveDissolve;
 extern NSString * const VETransitionNonAddDissolve;
 extern NSString * const VETransitionRandomDissolve;
 
+/* Moves: the arriving picture travels over the one it replaces, the way
+ * the effects machines of broadcast television did it. */
+extern NSString * const VETransitionSqueeze;
+extern NSString * const VETransitionGrowIn;
+extern NSString * const VETransitionFlyIn;
+
 /* Which boundary slot of a clip hosts a transition (SPEC 16). */
 typedef NS_ENUM(NSInteger, VETransitionEdge)
 {
@@ -47,6 +53,10 @@ typedef NS_ENUM(NSInteger, VETransitionEdge)
  * readable from older projects: the From fades act like their To
  * counterparts, the dissolve variants like a plain dissolve. */
 + (NSArray<NSString *> *)offeredTransitionIDs;
+
+/* Whether the arriving picture is moved over the outgoing one instead of
+ * being blended with it. The outgoing picture is held while it happens. */
++ (BOOL)isMoveTransitionID:(NSString *)transitionID;
 
 /* User-visible name, also for the IDs that are no longer offered. */
 + (NSString *)displayNameForTransitionID:(NSString *)transitionID;

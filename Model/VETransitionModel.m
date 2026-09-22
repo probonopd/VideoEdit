@@ -24,6 +24,9 @@ NSString * const VETransitionSmoothDissolve = @"smoothDissolve";
 NSString * const VETransitionAdditiveDissolve = @"additiveDissolve";
 NSString * const VETransitionNonAddDissolve = @"nonAddDissolve";
 NSString * const VETransitionRandomDissolve = @"randomDissolve";
+NSString * const VETransitionSqueeze = @"squeeze";
+NSString * const VETransitionGrowIn = @"growIn";
+NSString * const VETransitionFlyIn = @"flyIn";
 
 @implementation VETransitionModel
 
@@ -32,16 +35,24 @@ NSString * const VETransitionRandomDissolve = @"randomDissolve";
   NSArray *overlapping = @[
     VETransitionDissolve, VETransitionSmoothDissolve,
     VETransitionAdditiveDissolve, VETransitionNonAddDissolve,
-    VETransitionRandomDissolve, VETransitionWipeLeft, VETransitionWipeRight
+    VETransitionRandomDissolve, VETransitionWipeLeft, VETransitionWipeRight,
+    VETransitionSqueeze, VETransitionGrowIn, VETransitionFlyIn
   ];
   return [overlapping containsObject: _transitionID];
+}
+
++ (BOOL)isMoveTransitionID:(NSString *)transitionID
+{
+  return [@[ VETransitionSqueeze, VETransitionGrowIn, VETransitionFlyIn ]
+           containsObject: transitionID];
 }
 
 + (NSArray<NSString *> *)offeredTransitionIDs
 {
   return @[ VETransitionCut, VETransitionDissolve, VETransitionRandomDissolve,
             VETransitionWipeLeft, VETransitionWipeRight,
-            VETransitionFadeToBlack, VETransitionFadeToWhite ];
+            VETransitionFadeToBlack, VETransitionFadeToWhite,
+            VETransitionSqueeze, VETransitionGrowIn, VETransitionFlyIn ];
 }
 
 + (NSString *)displayNameForTransitionID:(NSString *)transitionID
@@ -58,7 +69,10 @@ NSString * const VETransitionRandomDissolve = @"randomDissolve";
     VETransitionFadeToBlack: @"Through Black",
     VETransitionFadeFromBlack: @"Through Black",
     VETransitionFadeToWhite: @"Through White",
-    VETransitionFadeFromWhite: @"Through White"
+    VETransitionFadeFromWhite: @"Through White",
+    VETransitionSqueeze: @"Squeeze",
+    VETransitionGrowIn: @"Grow In",
+    VETransitionFlyIn: @"Fly In"
   };
   NSString *name = names[transitionID];
   if (name == nil)

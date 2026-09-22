@@ -8,7 +8,9 @@
  * blue two-second clip are joined by the transition under test. Dissolves
  * and wipes overlap the clips, so the storyline gets shorter; dips go
  * through black or white without overlapping; the first and last clip
- * fade the storyline in and out. */
+ * fade the storyline in and out. The moves (Squeeze, Zoom In, Fly In)
+ * travel the arriving picture over the outgoing one, which is held still
+ * while they do, as the effects machines of broadcast television did. */
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
@@ -73,6 +75,35 @@ static RGB colourAt(VEMLTEngine *engine, double t, double x)
                            y: rep.pixelsHigh / 2];
   RGB rgb = { c.redComponent, c.greenComponent, c.blueComponent };
   return rgb;
+}
+
+/* Colour anywhere in the frame, both coordinates 0..1 from the top left.
+ * The fixtures are 4:3 in a 16:9 frame, so only the middle 3/4 of the
+ * width carries picture; sample inside it. */
+static RGB colourAtPoint(VEMLTEngine *engine, double t, double x, double y)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf([engine renderFrameAtTime: t]);
+  NSColor *c = [rep colorAtX: (NSInteger) ((rep.pixelsWide - 1) * x)
+                           y: (NSInteger) ((rep.pixelsHigh - 1) * y)];
+  RGB rgb = { c.redComponent, c.greenComponent, c.blueComponent };
+  return rgb;
+}
+
+/* How much of the frame is close to white, for the border of a move. */
+static double whiteShare(VEMLTEngine *engine, double t)
+{
+  NSBitmapImageRep *rep = VETestBitmapOf([engine renderFrameAtTime: t]);
+  NSInteger white = 0, total = 0;
+  for (NSInteger y = 0; y < rep.pixelsHigh; y += 2)
+    for (NSInteger x = 0; x < rep.pixelsWide; x += 2)
+      {
+        NSColor *c = [rep colorAtX: x y: y];
+        total++;
+        if (c.redComponent > 0.75 && c.greenComponent > 0.75
+            && c.blueComponent > 0.75)
+          white++;
+      }
+  return total > 0 ? (double)white / (double)total : 0.0;
 }
 
 static BOOL isRed(RGB c)   { return c.r > 0.55 && c.g < 0.3 && c.b < 0.3; }
@@ -164,6 +195,83 @@ int main(void)
     c = colourAt(engine, 3.96, 0.5);
     PASS(isWhite(c), "%s (r=%.2f g=%.2f b=%.2f)",
          "it fades out to white", c.r, c.g, c.b);
+  }
+
+  /* --- moves: the arriving picture travels over the held outgoing one --- */
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    a.transitionOut = transition(VETransitionSqueeze);
+    VEMLTEngine *engine = engineFor(project);
+    PASS(fabs(engine.duration - 3.0) < 0.1,
+         "a squeeze overlaps the clips like a dissolve (%.2f s)",
+         engine.duration);
+    PASS(isRed(colourAtPoint(engine, 1.5, 0.2, 0.5))
+         && isBlue(colourAtPoint(engine, 1.5, 0.8, 0.5)),
+         "halfway through a squeeze the new picture has taken the right"
+         " side and the old one still holds the left");
+    PASS(isBlue(colourAtPoint(engine, 2.5, 0.2, 0.5)),
+         "and afterwards it fills the frame");
+  }
+
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    a.transitionOut = transition(VETransitionGrowIn);
+    VEMLTEngine *engine = engineFor(project);
+    PASS(isBlue(colourAtPoint(engine, 1.5, 0.5, 0.5)),
+         "halfway through a grow in the new picture is in the middle");
+    PASS(isRed(colourAtPoint(engine, 1.5, 0.2, 0.08))
+         && isRed(colourAtPoint(engine, 1.5, 0.8, 0.92)),
+         "with the old one still in the corners");
+  }
+
+  {
+    VEProject *project = redThenBlue(&a, &b);
+    a.transitionOut = transition(VETransitionFlyIn);
+    VEMLTEngine *engine = engineFor(project);
+    PASS(isRed(colourAtPoint(engine, 1.5, 0.2, 0.9)),
+         "halfway through a fly in the old picture is still there");
+    double border = whiteShare(engine, 1.5);
+    PASS(border > 0.005 && border < 0.2,
+         "and the arriving picture has a bright border around it"
+         " (%.1f%% of the frame)", border * 100.0);
+    PASS(whiteShare(engine, 2.5) < 0.002,
+         "which is gone once it has arrived");
+  }
+
+  /* --- the outgoing picture is held while a move runs --- */
+  {
+    VEProjectSettings *settings = [VEProjectSettings defaultSettings];
+    settings.fps = 25.0;
+    settings.width = 320;
+    settings.height = 180;
+    VEProject *project = [[VEProject new] autorelease];
+    project.settings = settings;
+    VEMediaAsset *ramp = [[VEMediaAsset new] autorelease];
+    ramp.fileURL = [NSURL fileURLWithPath: VETestRampMP4()];
+    ramp.durationSeconds = 4.0;
+    VEMediaAsset *blue = [[VEMediaAsset new] autorelease];
+    blue.fileURL = [NSURL fileURLWithPath: VETestBlueMP4()];
+    [project addAsset: ramp];
+    [project addAsset: blue];
+    VEClip *first = [[VEClip clipWithAssetID: ramp.uniqueID] autorelease];
+    /* The middle of the ramp, where it is neither black nor white yet. */
+    first.sourceOut = 2.0;
+    VEClip *second = [[VEClip clipWithAssetID: blue.uniqueID] autorelease];
+    second.sourceOut = 2.0;
+    [project.timeline appendClipsToMain: @[ first, second ]];
+    first.transitionOut = transition(VETransitionGrowIn);
+    VEMLTEngine *engine = engineFor(project);
+    /* The ramp brightens as it runs, so a picture that keeps playing
+     * under the arriving one would be brighter at the end of the move. */
+    /* Outside the arriving picture, which has grown to the middle half
+     * of the frame by then. */
+    double atStart = colourAtPoint(engine, 1.05, 0.2, 0.5).r;
+    double atMiddle = colourAtPoint(engine, 1.5, 0.2, 0.5).r;
+    PASS(atStart > 0.1 && atStart < 0.9,
+         "the ramp is still rising where the move starts (%.2f)", atStart);
+    PASS(fabs(atMiddle - atStart) < 0.05,
+         "and the outgoing picture is held still while the move runs"
+         " (%.2f then %.2f)", atStart, atMiddle);
   }
 
   VETestCleanupFixtures();

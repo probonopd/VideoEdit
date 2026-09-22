@@ -156,8 +156,8 @@ int main(void)
   /* --- what the user is offered --- */
   {
     NSArray *offered = [VETransitionModel offeredTransitionIDs];
-    PASS([offered count] == 7 && [offered[0] isEqual: VETransitionCut],
-         "seven transitions are offered, starting with the cut");
+    PASS([offered count] == 10 && [offered[0] isEqual: VETransitionCut],
+         "ten transitions are offered, starting with the cut");
     PASS(![offered containsObject: VETransitionFadeFromBlack]
          && ![offered containsObject: VETransitionSmoothDissolve],
          "variants that render the same are not offered twice");
@@ -165,6 +165,28 @@ int main(void)
                @"Through White", "older fades get the name of what they do");
     PASS_EXCEPTION([VETransitionModel displayNameForTransitionID: @"nonsense"],
                    NSInvalidArgumentException, "unknown transitions are an error");
+  }
+
+  /* --- moves: the new picture travels over the old one --- */
+  {
+    NSArray *moves = @[ VETransitionSqueeze, VETransitionGrowIn,
+                        VETransitionFlyIn ];
+    NSArray *offered = [VETransitionModel offeredTransitionIDs];
+    for (NSString *move in moves)
+      {
+        PASS([offered containsObject: move],
+             "%s is offered", [[VETransitionModel displayNameForTransitionID: move] UTF8String]);
+        PASS([transition(move, 1) overlapsClips],
+             "and needs both pictures at once, so it overlaps the clips");
+        PASS([VETransitionModel isMoveTransitionID: move],
+             "and is a move");
+      }
+    PASS(![VETransitionModel isMoveTransitionID: VETransitionDissolve]
+         && ![VETransitionModel isMoveTransitionID: VETransitionCut]
+         && ![VETransitionModel isMoveTransitionID: VETransitionWipeLeft],
+         "a dissolve, a cut and a wipe are not moves");
+    PASS_EQUAL([VETransitionModel displayNameForTransitionID: VETransitionFlyIn],
+               @"Fly In", "the picture that turns in as it arrives is Fly In");
   }
 
   /* --- projects saved before boundaries had one owner --- */

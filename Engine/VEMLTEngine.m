@@ -1645,9 +1645,115 @@ static const char *VETransitionColour(VETransitionModel *model)
   return path;
 }
 
-/* Overlaps playlist entry index with the next one by frames, blending the
+/* Where the arriving picture starts, as a part of the frame, and how far
+ * it is turned; it always ends filling the frame straight. The numbers
+ * follow what the effects machines of broadcast television did: a squeeze
+ * comes in from the side, a zoom grows out of the middle, and a fly in
+ * arrives turned from the upper right with a border around it. */
+typedef struct
+{
+  double x, y, width, height;   // parts of the frame, 0..1
+  double rotationDegrees;
+  double borderPart;            // border width as a part of the height, 0: none
+} VEMoveStart;
+
+static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
+{
+  if ([transitionID isEqualToString: VETransitionSqueeze])
+    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+  else if ([transitionID isEqualToString: VETransitionGrowIn])
+    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0, 0.0 };
+  else if ([transitionID isEqualToString: VETransitionFlyIn])
+    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0, 0.02 };
+  else
+    return NO;
+  return YES;
+}
+
+/* The arriving picture travels from where the move starts to the whole
+ * frame; qtblend scales it smoothly, so its edges stay clean. */
+- (void)setUpMove:(VEMoveStart)start
+     onTransition:(mlt_transition)transition
+        forFrames:(int)frames
+{
+  int w = _profile->width;
+  int h = _profile->height;
+  int last = MAX(frames - 1, 1);
+  mlt_properties p = mlt_transition_properties(transition);
+  /* x y WIDTHxHEIGHT OPACITY, as the track compositor writes it; an
+   * opacity left out is read as fully transparent. */
+  mlt_properties_set(p, "rect",
+    [[NSString stringWithFormat: @"0=%d %d %dx%d 100;%d=0 0 %dx%d 100",
+        (int)lround(start.x * w), (int)lround(start.y * h),
+        (int)lround(start.width * w), (int)lround(start.height * h),
+        last, w, h] UTF8String]);
+  if (fabs(start.rotationDegrees) > 0.001)
+    mlt_properties_set(p, "rotation",
+      [[NSString stringWithFormat: @"0=%g;%d=0", start.rotationDegrees, last]
+        UTF8String]);
+  mlt_properties_set_int(p, "compositing", 0);   // over
+}
+
+/* The two pictures of a mix live on the tracks of a tractor of their own;
+ * filters that belong to only one of them go there. */
+static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
+{
+  mlt_producer entry = mlt_playlist_get_clip(playlist, index);
+  if (entry == NULL)
+    return NULL;
+  mlt_producer parent = mlt_producer_cut_parent(entry);
+  mlt_tractor tractor = (mlt_tractor)parent;
+  mlt_multitrack tracks = mlt_tractor_multitrack(tractor);
+  if (tracks == NULL || track >= mlt_multitrack_count(tracks))
+    return NULL;
+  return mlt_multitrack_track(tracks, track);
+}
+
+/* While the arriving picture travels, the one it replaces stands still,
+ * the way an effects machine froze it in its frame store before flying
+ * the new picture in. The border, when the move asks for one, is drawn
+ * into the arriving picture itself, so it travels and scales with it. */
+- (void)holdOutgoingOfMixAt:(int)mixIndex
+                 inPlaylist:(mlt_playlist)playlist
+                     border:(double)borderPart
+{
+  mlt_producer outgoing = VEMixTrack(playlist, mixIndex, 0);
+  if (outgoing != NULL)
+    {
+      mlt_filter hold = mlt_factory_filter(_profile, "freeze", NULL);
+      if (hold != NULL)
+        {
+          mlt_properties_set_position(mlt_filter_properties(hold), "frame",
+                                      mlt_producer_get_in(outgoing));
+          mlt_service_attach(MLT_PRODUCER_SERVICE(outgoing), hold);
+          [_filters addObject: [NSValue valueWithPointer: hold]];
+        }
+    }
+
+  if (borderPart <= 0.0)
+    return;
+  mlt_producer arriving = VEMixTrack(playlist, mixIndex, 1);
+  if (arriving == NULL)
+    return;
+  mlt_filter border = mlt_factory_filter(_profile, "avfilter.drawbox", NULL);
+  if (border == NULL)
+    return;
+  mlt_properties bp = mlt_filter_properties(border);
+  mlt_properties_set(bp, "av.x", "0");
+  mlt_properties_set(bp, "av.y", "0");
+  mlt_properties_set(bp, "av.w", "iw");
+  mlt_properties_set(bp, "av.h", "ih");
+  mlt_properties_set(bp, "av.color", "white");
+  mlt_properties_set_int(bp, "av.thickness",
+                         MAX(2, (int)lround(borderPart * _profile->height)));
+  mlt_service_attach(MLT_PRODUCER_SERVICE(arriving), border);
+  [_filters addObject: [NSValue valueWithPointer: border]];
+}
+
+/* Overlaps playlist entry index with the next one by blending the
  * pictures with luma (and its map for wipes) and the sound with mix, so
- * both crossfade. */
+ * both crossfade. A move puts the arriving picture over the outgoing one
+ * instead, and holds the outgoing one still while it travels. */
 - (BOOL)mixEntry:(int)index
       withNextFor:(int)frames
        transition:(VETransitionModel *)model
@@ -1656,14 +1762,22 @@ static const char *VETransitionColour(VETransitionModel *model)
           profile:(mlt_profile)profile
             error:(NSError **)error
 {
-  mlt_transition picture = mlt_factory_transition(profile, "luma", NULL);
+  VEMoveStart move;
+  BOOL isMove = model != nil
+                && VEMoveStartForTransition(model.transitionID, &move);
+  NSString *service = isMove ? @"qtblend" : @"luma";
+  mlt_transition picture =
+    mlt_factory_transition(profile, service.UTF8String, NULL);
   if (!picture)
     {
       if (error)
-        *error = VETransitionServiceError(@"luma");
+        *error = VETransitionServiceError(service);
       return NO;
     }
-  NSString *map = model != nil ? [self lumaMapForTransition: model] : nil;
+  if (isMove)
+    [self setUpMove: move onTransition: picture forFrames: frames];
+  NSString *map = !isMove && model != nil
+    ? [self lumaMapForTransition: model] : nil;
   if (map != nil)
     {
       mlt_properties lp = mlt_transition_properties(picture);
@@ -1679,6 +1793,11 @@ static const char *VETransitionColour(VETransitionModel *model)
       return NO;
     }
   [_transitions addObject: [NSValue valueWithPointer: picture]];
+  if (isMove)
+    [self holdOutgoingOfMixAt: mlt_playlist_clip_is_mix(playlist, index)
+                                 ? index : index + 1
+                   inPlaylist: playlist
+                       border: move.borderPart];
   if (colourFirst)
     {
       /* luma takes the alpha of its first input, and a colour clip there
