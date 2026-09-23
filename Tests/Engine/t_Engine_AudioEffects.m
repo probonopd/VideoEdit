@@ -6,7 +6,15 @@
 
 /* The audio effects a clip carries have to reach the MLT graph, or they
  * are heard neither in the preview nor in the export (SPEC 19). Checked
- * on the serialized graph, where each effect shows up as its filter. */
+ * on the serialized graph, where each effect shows up as its filter.
+ *
+ * Compressor, Reverb and Noise Reduction used to name MLT services this
+ * build does not have (swf_amplify, avfilter.audio.reverb, noisered):
+ * the engine's own "if (filter)" guard then skips the effect silently,
+ * logging a warning but building the project as if it had never been
+ * added - a project can synchronize cleanly while every one of its
+ * effects does nothing. Each is checked here by name, so a service
+ * missing again fails the build instead of failing quietly at runtime. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
@@ -21,51 +29,86 @@
 #import "../../Model/VETimeline.h"
 #import "VETestFixtures.h"
 
-int main(void)
+/* A one-clip project with one audio effect on it, built and synchronized;
+ * the caller checks its graph. */
+static NSString *xmlForEffect(VEAudioEffectType type, NSDictionary *params)
 {
-  NSAutoreleasePool *arp = [NSAutoreleasePool new];
-
   VEProjectSettings *settings = [VEProjectSettings defaultSettings];
   settings.fps = 25.0;
   settings.width = 640;
   settings.height = 360;
 
-  VEProject *project = [VEProject new];
+  VEProject *project = [[VEProject new] autorelease];
   project.settings = settings;
 
-  VEMediaAsset *asset = [VEMediaAsset new];
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
   asset.fileURL = [NSURL fileURLWithPath: VETestRedMP4()];
   [project addAsset: asset];
 
-  VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
+  VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
   clip.sourceIn = 0.0;
   clip.sourceOut = 2.0;
-  VEAudioEffect *normalize =
-    [VEAudioEffect audioEffectWithType: VEAudioEffectTypeNormalize
-                                params: @{ @"target": @(-18.0) }];
-  [clip.audioEffects addObject: normalize];
-  [normalize release];
+  VEAudioEffect *effect =
+    [VEAudioEffect audioEffectWithType: type params: params];
+  [clip.audioEffects addObject: effect];
+  [effect release];
   [project.timeline appendClipsToMain: @[ clip ]];
-  [clip release];
 
-  VEMLTEngine *engine = [VEMLTEngine new];
+  VEMLTEngine *engine = [[VEMLTEngine new] autorelease];
   NSError *error = nil;
   PASS([engine synchronizeWithProject: project error: &error] == YES,
-       "a project with a normalized clip builds (%s)",
+       "a project with that effect builds (%s)",
        error ? error.localizedDescription.UTF8String : "-");
-
-  NSString *xml = engine.mltXMLString;
-  PASS([xml rangeOfString: @"dynamic_loudness"].location != NSNotFound,
-       "the loudness filter is in the graph");
-  PASS([xml rangeOfString: @"-18"].location != NSNotFound,
-       "with the target loudness that was asked for");
-
   PASS([engine renderFrameAtTime: 0.5] != nil,
        "and the preview still renders");
+  return [[engine.mltXMLString copy] autorelease];
+}
 
-  [engine release];
-  [project release];
-  [asset release];
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+
+  /* --- Normalize: dynamic_loudness, present on every MLT build seen --- */
+  {
+    NSString *xml = xmlForEffect(VEAudioEffectTypeNormalize,
+                                 @{ @"target": @(-18.0) });
+    PASS([xml rangeOfString: @"dynamic_loudness"].location != NSNotFound,
+         "the loudness filter is in the graph");
+    PASS([xml rangeOfString: @"-18"].location != NSNotFound,
+         "with the target loudness that was asked for");
+  }
+
+  /* --- Compressor: sox's compand, a curve built from threshold/ratio --- */
+  {
+    NSString *xml = xmlForEffect(VEAudioEffectTypeCompressor,
+      @{ @"threshold": @(-24.0), @"ratio": @(4.0),
+         @"attack": @(10.0), @"release": @(100.0) });
+    PASS([xml rangeOfString: @"mlt_service\">sox.compand<"].location != NSNotFound,
+         "the compressor is sox's compand filter");
+    PASS([xml rangeOfString: @"-24,-24"].location != NSNotFound,
+         "with the threshold that was asked for");
+  }
+
+  /* --- Reverb: sox's reverb --- */
+  {
+    NSString *xml = xmlForEffect(VEAudioEffectTypeReverb,
+      @{ @"roomSize": @(0.8), @"damping": @(0.2), @"wetDry": @(0.6) });
+    PASS([xml rangeOfString: @"mlt_service\">sox.reverb<"].location != NSNotFound,
+         "reverb is sox's own reverb filter");
+    PASS([xml rangeOfString: @"80 20 80"].location != NSNotFound,
+         "with the room size and damping that were asked for");
+  }
+
+  /* --- Noise Reduction: FFmpeg's afftdn, which needs no noise sample --- */
+  {
+    NSString *xml = xmlForEffect(VEAudioEffectTypeNoiseReduction,
+      @{ @"strength": @(0.9) });
+    PASS([xml rangeOfString: @"avfilter.afftdn"].location != NSNotFound,
+         "noise reduction is FFmpeg's own denoiser");
+    PASS([xml rangeOfString: @"27"].location != NSNotFound,
+         "at a reduction the strength asked for");
+  }
+
   VETestCleanupFixtures();
   [arp release];
   return 0;

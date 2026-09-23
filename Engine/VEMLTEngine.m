@@ -1387,7 +1387,11 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
     }
   else if (type == VEAudioEffectTypeCompressor)
     {
-      filter = mlt_factory_filter(_profile, "swf_amplify", NULL);
+      /* MLT has no dedicated compressor; sox's compand takes a transfer
+       * curve instead of threshold/ratio, so one is built: unity gain
+       * below the threshold, then the ratio's slope above it, continued
+       * past 0 dB since compand extrapolates a curve's last segment. */
+      filter = mlt_factory_filter(_profile, "sox.compand", NULL);
       if (filter)
         {
           mlt_properties fp = mlt_filter_properties(filter);
@@ -1395,10 +1399,12 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
           double ratio = [audioEffect valueForParameterNamed: @"ratio"];
           double attack = [audioEffect valueForParameterNamed: @"attack"];
           double release = [audioEffect valueForParameterNamed: @"release"];
-          mlt_properties_set(fp, "thresh", [VENum(threshold) UTF8String]);
-          mlt_properties_set(fp, "ratio", [VENum(ratio) UTF8String]);
-          mlt_properties_set(fp, "attack", [VENum(attack) UTF8String]);
-          mlt_properties_set(fp, "decay", [VENum(release) UTF8String]);
+          double outAtZero = threshold + (0.0 - threshold) / MAX(ratio, 0.01);
+          NSString *curve = [NSString stringWithFormat:
+            @"%@,%@ -70,-70,%@,%@,0,%@",
+            VENum(attack / 1000.0), VENum(release / 1000.0),
+            VENum(threshold), VENum(threshold), VENum(outAtZero)];
+          mlt_properties_set(fp, "effect", curve.UTF8String);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
           NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
@@ -1414,17 +1420,22 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
     }
   else if (type == VEAudioEffectTypeReverb)
     {
-      filter = mlt_factory_filter(_profile, "avfilter.audio.reverb", NULL);
+      /* sox's reverb takes its own six numbers, in percent/ms/dB rather
+       * than the model's 0..1 knobs; wetDry has no direct sox equivalent
+       * (the filter always keeps the dry signal unless run wet-only), so
+       * it becomes how loud the reverb tail is added on top of it. */
+      filter = mlt_factory_filter(_profile, "sox.reverb", NULL);
       if (filter)
         {
           mlt_properties fp = mlt_filter_properties(filter);
           double roomSize = [audioEffect valueForParameterNamed: @"roomSize"];
           double damping = [audioEffect valueForParameterNamed: @"damping"];
           double wetDry = [audioEffect valueForParameterNamed: @"wetDry"];
-          mlt_properties_set(fp, "room_size", [VENum(roomSize) UTF8String]);
-          mlt_properties_set(fp, "damping", [VENum(damping) UTF8String]);
-          mlt_properties_set(fp, "wet_level", [VENum(wetDry) UTF8String]);
-          mlt_properties_set(fp, "dry_level", [VENum(1.0 - wetDry) UTF8String]);
+          double wetGainDb = -20.0 + wetDry * 20.0;
+          NSString *args = [NSString stringWithFormat: @"%@ %@ %@ 100 0 %@",
+            VENum(roomSize * 100.0), VENum(damping * 100.0),
+            VENum(roomSize * 100.0), VENum(wetGainDb)];
+          mlt_properties_set(fp, "effect", args.UTF8String);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
           NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
@@ -1463,12 +1474,19 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
     }
   else if (type == VEAudioEffectTypeNoiseReduction)
     {
-      filter = mlt_factory_filter(_profile, "noisered", NULL);
+      /* sox's own noisered needs a profile of the noise sampled from a
+       * quiet stretch of the SAME clip, a step this effect does not ask
+       * the user for; FFmpeg's afftdn needs no such profile, only a
+       * reduction amount, so strength maps onto that directly - up to
+       * 30 dB, well short of the filter's own 97 dB ceiling, since more
+       * starts to eat the wanted sound along with the noise. */
+      filter = mlt_factory_filter(_profile, "avfilter.afftdn", NULL);
       if (filter)
         {
           mlt_properties fp = mlt_filter_properties(filter);
           double strength = [audioEffect valueForParameterNamed: @"strength"];
-          mlt_properties_set(fp, "d", [VENum(strength) UTF8String]);
+          mlt_properties_set(fp, "av.noise_reduction",
+                             [VENum(strength * 30.0) UTF8String]);
           mlt_service_attach((mlt_service) producer, filter);
           [_filters addObject: [NSValue valueWithPointer: filter]];
           NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
