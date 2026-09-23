@@ -3,7 +3,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_OverlaysEffects t_Engine_XML t_Engine_ExportTask \
-	t_Engine_MultiTrack t_Engine_Transitions \
+	t_Engine_MultiTrack t_Engine_Transitions t_Engine_TransitionStability \
 	t_Engine_AudioEffects t_Engine_ExportProfile \
 	t_Engine_ColorEffects t_Engine_Speed t_Engine_TitlePosition t_Engine_Subtitles \
 	t_Engine_TrackMix t_Engine_Spectrum t_Engine_KeyframeStyles \
@@ -20,6 +20,7 @@ t_Engine_XML_OBJC_FILES = t_Engine_XML.m VETestFixtures.m
 t_Engine_ExportTask_OBJC_FILES = t_Engine_ExportTask.m VETestFixtures.m
 t_Engine_MultiTrack_OBJC_FILES = t_Engine_MultiTrack.m VETestFixtures.m
 t_Engine_Transitions_OBJC_FILES = t_Engine_Transitions.m VETestFixtures.m
+t_Engine_TransitionStability_OBJC_FILES = t_Engine_TransitionStability.m VETestFixtures.m
 t_Engine_AudioEffects_OBJC_FILES = t_Engine_AudioEffects.m VETestFixtures.m
 t_Engine_ExportProfile_OBJC_FILES = t_Engine_ExportProfile.m VETestFixtures.m
 t_Engine_ColorEffects_OBJC_FILES = t_Engine_ColorEffects.m VETestFixtures.m

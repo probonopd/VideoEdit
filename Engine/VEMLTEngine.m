@@ -1683,33 +1683,57 @@ static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
 
 /* The arriving picture travels from where the move starts to the whole
  * frame; qtblend scales it smoothly, so its edges stay clean. */
+/* One step of the eased path: the picture's frame and rotation at that
+ * moment, in profile pixels. Shared by the move's own transform and by
+ * the border, so both trace the same path. */
+typedef struct
+{
+  int frame;
+  double x, y, width, height;
+  double rotationDegrees;
+} VEMoveStep;
+
+/* Enough steps for the eased path to read as one movement. */
+static const int kMoveSteps = 8;
+
+static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
+                                               int h, int frames)
+{
+  int last = MAX(frames - 1, 1);
+  NSMutableArray<NSValue *> *steps = [NSMutableArray array];
+  for (int i = 0; i <= kMoveSteps; i++)
+    {
+      double travelled = VEEasedProgress((double)i / (double)kMoveSteps);
+      VEMoveStep step;
+      step.frame = (int)lround((double)last * i / (double)kMoveSteps);
+      step.x = start.x * (1.0 - travelled) * w;
+      step.y = start.y * (1.0 - travelled) * h;
+      step.width = (start.width + (1.0 - start.width) * travelled) * w;
+      step.height = (start.height + (1.0 - start.height) * travelled) * h;
+      step.rotationDegrees = start.rotationDegrees * (1.0 - travelled);
+      [steps addObject: [NSValue value: &step withObjCType: @encode(VEMoveStep)]];
+    }
+  return steps;
+}
+
 - (void)setUpMove:(VEMoveStart)start
      onTransition:(mlt_transition)transition
         forFrames:(int)frames
 {
-  int w = _profile->width;
-  int h = _profile->height;
-  int last = MAX(frames - 1, 1);
-  /* Enough steps for the eased path to read as one movement. */
-  const int steps = 8;
   NSMutableArray *rect = [NSMutableArray array];
   NSMutableArray *rotation = [NSMutableArray array];
-
-  for (int i = 0; i <= steps; i++)
+  for (NSValue *boxed in
+       VEMoveStepsForStart(start, _profile->width, _profile->height, frames))
     {
-      int frame = (int)lround((double)last * i / (double)steps);
-      double travelled = VEEasedProgress((double)i / (double)steps);
-      double x = start.x * (1.0 - travelled) * w;
-      double y = start.y * (1.0 - travelled) * h;
-      double width = (start.width + (1.0 - start.width) * travelled) * w;
-      double height = (start.height + (1.0 - start.height) * travelled) * h;
+      VEMoveStep step;
+      [boxed getValue: &step];
       /* x y WIDTHxHEIGHT OPACITY, as the track compositor writes it; an
        * opacity left out is read as fully transparent. */
       [rect addObject: [NSString stringWithFormat: @"%d=%d %d %dx%d 100",
-        frame, (int)lround(x), (int)lround(y), (int)lround(width),
-        (int)lround(height)]];
-      [rotation addObject: [NSString stringWithFormat: @"%d=%g", frame,
-        start.rotationDegrees * (1.0 - travelled)]];
+        step.frame, (int)lround(step.x), (int)lround(step.y),
+        (int)lround(step.width), (int)lround(step.height)]];
+      [rotation addObject: [NSString stringWithFormat: @"%d=%g",
+        step.frame, step.rotationDegrees]];
     }
 
   mlt_properties p = mlt_transition_properties(transition);
@@ -1736,50 +1760,93 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return mlt_multitrack_track(tracks, track);
 }
 
-/* While the arriving picture travels, the one it replaces stands still,
- * the way an effects machine froze it in its frame store before flying
- * the new picture in. The border, when the move asks for one, is drawn
- * into the arriving picture itself, so it travels and scales with it. */
-- (void)holdOutgoingOfMixAt:(int)mixIndex
-                 inPlaylist:(mlt_playlist)playlist
-                borderWidth:(double)borderWidth
-                 borderHex:(NSString *)borderHex
+/* The border traces the same eased path as the picture, but attaching a
+ * pixel filter to the picture itself does not work: inside the move,
+ * qtblend asks for that picture pre-scaled to its own animated size, so
+ * a filter sitting there is handed a different frame size on every call.
+ * MLT's own ffmpeg bridge warns about exactly this ("Changing video
+ * frame properties on the fly is not supported by all filters") and
+ * hammering it many times a second crashed. Attached to the mix's own
+ * output instead, the filter always sees one constant, profile-sized
+ * frame; only the box it draws moves. A rotated picture's border is not
+ * drawn tilted - drawbox cannot do that - so it is inflated to the
+ * rotated picture's bounding box instead of hugging its edges. */
+- (void)attachBorderWidth:(double)borderWidth
+                    hex:(NSString *)borderHex
+                  toMix:(int)mixIndex
+                  start:(VEMoveStart)start
+                 frames:(int)frames
+             inPlaylist:(mlt_playlist)playlist
 {
-  mlt_producer outgoing = VEMixTrack(playlist, mixIndex, 0);
-  if (outgoing != NULL)
-    {
-      mlt_filter hold = mlt_factory_filter(_profile, "freeze", NULL);
-      if (hold != NULL)
-        {
-          mlt_properties_set_position(mlt_filter_properties(hold), "frame",
-                                      mlt_producer_get_in(outgoing));
-          mlt_service_attach(MLT_PRODUCER_SERVICE(outgoing), hold);
-          [_filters addObject: [NSValue valueWithPointer: hold]];
-        }
-    }
-
   if (borderWidth <= 0.0)
     return;
-  mlt_producer arriving = VEMixTrack(playlist, mixIndex, 1);
-  if (arriving == NULL)
+  mlt_producer mix = mlt_playlist_get_clip(playlist, mixIndex);
+  if (mix == NULL)
     return;
   mlt_filter border = mlt_factory_filter(_profile, "avfilter.drawbox", NULL);
   if (border == NULL)
     return;
+
+  double borderPixels = borderWidth * _profile->height;
+  double radians = start.rotationDegrees * M_PI / 180.0;
+  double cosA = fabs(cos(radians));
+  double sinA = fabs(sin(radians));
+  NSMutableArray *xs = [NSMutableArray array];
+  NSMutableArray *ys = [NSMutableArray array];
+  NSMutableArray *ws = [NSMutableArray array];
+  NSMutableArray *hs = [NSMutableArray array];
+  for (NSValue *boxed in VEMoveStepsForStart(start, _profile->width,
+                                             _profile->height, frames))
+    {
+      VEMoveStep step;
+      [boxed getValue: &step];
+      double cx = step.x + step.width / 2.0;
+      double cy = step.y + step.height / 2.0;
+      /* The rotated picture's own bounding box, then the border margin. */
+      double boundW = step.width * cosA + step.height * sinA + 2.0 * borderPixels;
+      double boundH = step.width * sinA + step.height * cosA + 2.0 * borderPixels;
+      double bx = cx - boundW / 2.0;
+      double by = cy - boundH / 2.0;
+      [xs addObject: [NSString stringWithFormat: @"%d=%d", step.frame,
+        (int)lround(bx)]];
+      [ys addObject: [NSString stringWithFormat: @"%d=%d", step.frame,
+        (int)lround(by)]];
+      [ws addObject: [NSString stringWithFormat: @"%d=%d", step.frame,
+        (int)lround(boundW)]];
+      [hs addObject: [NSString stringWithFormat: @"%d=%d", step.frame,
+        (int)lround(boundH)]];
+    }
+
   mlt_properties bp = mlt_filter_properties(border);
-  mlt_properties_set(bp, "av.x", "0");
-  mlt_properties_set(bp, "av.y", "0");
-  mlt_properties_set(bp, "av.w", "iw");
-  mlt_properties_set(bp, "av.h", "ih");
+  mlt_properties_set(bp, "av.x", [[xs componentsJoinedByString: @";"] UTF8String]);
+  mlt_properties_set(bp, "av.y", [[ys componentsJoinedByString: @";"] UTF8String]);
+  mlt_properties_set(bp, "av.w", [[ws componentsJoinedByString: @";"] UTF8String]);
+  mlt_properties_set(bp, "av.h", [[hs componentsJoinedByString: @";"] UTF8String]);
   /* drawbox wants 0xRRGGBB or a name, the model keeps #RRGGBB. */
   NSString *colour = [borderHex hasPrefix: @"#"]
     ? [@"0x" stringByAppendingString: [borderHex substringFromIndex: 1]]
     : (borderHex ?: @"white");
   mlt_properties_set(bp, "av.color", colour.UTF8String);
-  mlt_properties_set_int(bp, "av.thickness",
-                         MAX(2, (int)lround(borderWidth * _profile->height)));
-  mlt_service_attach(MLT_PRODUCER_SERVICE(arriving), border);
+  mlt_properties_set_int(bp, "av.thickness", MAX(2, (int)lround(borderPixels)));
+  mlt_service_attach(MLT_PRODUCER_SERVICE(mix), border);
   [_filters addObject: [NSValue valueWithPointer: border]];
+}
+
+/* The outgoing picture stands still while the move runs, the way an
+ * effects machine froze it in its frame store before flying the new
+ * picture in. */
+- (void)holdOutgoingOfMixAt:(int)mixIndex inPlaylist:(mlt_playlist)playlist
+{
+  mlt_producer outgoing = VEMixTrack(playlist, mixIndex, 0);
+  if (outgoing == NULL)
+    return;
+  mlt_filter hold = mlt_factory_filter(_profile, "freeze", NULL);
+  if (hold == NULL)
+    return;
+  mlt_properties_set_position(mlt_filter_properties(hold), "frame",
+                              mlt_producer_get_in(outgoing));
+  mlt_service_attach(MLT_PRODUCER_SERVICE(outgoing), hold);
+  [_filters addObject: [NSValue valueWithPointer: hold]];
 }
 
 /* Overlaps playlist entry index with the next one by blending the
@@ -1826,11 +1893,16 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
     }
   [_transitions addObject: [NSValue valueWithPointer: picture]];
   if (isMove)
-    [self holdOutgoingOfMixAt: mlt_playlist_clip_is_mix(playlist, index)
-                                 ? index : index + 1
-                   inPlaylist: playlist
-                  borderWidth: model.borderWidth
-                    borderHex: model.borderColorHex];
+    {
+      int mixIndex = mlt_playlist_clip_is_mix(playlist, index) ? index : index + 1;
+      [self holdOutgoingOfMixAt: mixIndex inPlaylist: playlist];
+      [self attachBorderWidth: model.borderWidth
+                          hex: model.borderColorHex
+                        toMix: mixIndex
+                        start: move
+                       frames: frames
+                   inPlaylist: playlist];
+    }
   if (colourFirst)
     {
       /* luma takes the alpha of its first input, and a colour clip there
