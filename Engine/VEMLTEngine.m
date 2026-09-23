@@ -146,6 +146,17 @@ static double VEClamp(double v, double lo, double hi)
   /* Mapping from clipID to gain filter for audio boost (SPEC 40). */
   NSMutableDictionary<NSString *, NSValue *> *_gainFilterByClipID;
 
+  /* Real audio-out playback runs its own consumer against its own,
+   * independent copy of the timeline: MLT's real-time consumer thread
+   * pulls frames forward on its own schedule, and letting it seek the
+   * SAME tractor the picture polls from would have the two racing to
+   * reposition one shared producer from two threads. A whole second
+   * VEMLTEngine, synchronized against the same project, keeps them out
+   * of each other's way at the cost of one extra graph build per press
+   * of Play. */
+  VEMLTEngine *_audioEngine;
+  mlt_consumer _audioConsumer;
+
   /* Separate tractor and profile for picture-in-picture preview. */
   mlt_tractor _pipTractor;
   mlt_profile _pipProfile;
@@ -204,6 +215,8 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 
 - (void)dealloc
 {
+  [self stopAudioPlayback];
+  [_audioEngine release];
   [self removeSubtitleFile];
   [self destroyGraph];
   [self closeSourcesBeyondUse];
@@ -3802,6 +3815,95 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
     return;
   mlt_properties gp = mlt_filter_properties(gainFilter);
   mlt_properties_set(gp, "gain", [VENum(gain) UTF8String]);
+}
+
+#pragma mark - Audio playback
+
+/* SDL2 resolves to the platform's own native audio system (ALSA or
+ * PulseAudio on Linux, sndio or OSS on the BSDs) without us naming any of
+ * them, so it goes first; the plain SDL1.2 and RtAudio consumers are
+ * fallbacks for a build that lacks it. Tried in order, first one that
+ * opens wins.
+ *
+ * VE_AUDIO_OUTPUT_DEVICE=none turns this off: an automated test that
+ * presses Play would otherwise open the machine's real sound card every
+ * time it runs, unattended, which is not this process's device to take.
+ * The end-to-end scripts set it; a real launch of the application never
+ * does, so playback there is unaffected. */
+- (NSArray<NSString *> *)audioConsumerCandidateNames
+{
+  const char *forced = getenv("VE_AUDIO_OUTPUT_DEVICE");
+  if (forced != NULL && strcmp(forced, "none") == 0)
+    return @[];
+  return @[ @"sdl2_audio", @"sdl_audio", @"rtaudio" ];
+}
+
+- (BOOL)startAudioPlaybackAtTime:(double)seconds
+{
+  if (_project == nil)
+    return NO;
+
+  if (_audioEngine == nil)
+    _audioEngine = [[VEMLTEngine alloc] init];
+  NSError *error = nil;
+  if (![_audioEngine synchronizeWithProject: _project error: &error])
+    {
+      NSLog(@"[VEMediaEngine] WARNING: audio playback graph did not build "
+            @"(%@); staying silent", error.localizedDescription);
+      return NO;
+    }
+  if (_audioEngine->_tractor == NULL)
+    return NO;
+
+  /* A fresh press of Play restarts cleanly rather than layering a second
+   * stream over a first one still winding down. */
+  [self stopAudioPlayback];
+
+  mlt_consumer consumer = NULL;
+  for (NSString *name in [self audioConsumerCandidateNames])
+    {
+      consumer = mlt_factory_consumer(_audioEngine->_profile,
+                                      name.UTF8String, NULL);
+      if (consumer != NULL)
+        break;
+    }
+  if (consumer == NULL)
+    {
+      NSLog(@"[VEMediaEngine] WARNING: no audio output service is "
+            @"available; playback stays silent");
+      return NO;
+    }
+
+  mlt_properties cp = mlt_consumer_properties(consumer);
+  /* The picture is drawn by renderFrameAtTime: on its own timer; this
+   * consumer exists only to move sound. */
+  mlt_properties_set_int(cp, "video_off", 1);
+  mlt_properties_set_int(cp, "real_time", 1);
+
+  int frame = VEFrameForSeconds(seconds, _audioEngine->_fps);
+  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_audioEngine->_tractor), frame);
+
+  if (mlt_consumer_connect(consumer,
+                           MLT_TRACTOR_SERVICE(_audioEngine->_tractor)) != 0
+      || mlt_consumer_start(consumer) != 0)
+    {
+      NSLog(@"[VEMediaEngine] WARNING: the audio device would not open; "
+            @"playback stays silent");
+      mlt_consumer_close(consumer);
+      return NO;
+    }
+
+  _audioConsumer = consumer;
+  return YES;
+}
+
+- (void)stopAudioPlayback
+{
+  if (_audioConsumer == NULL)
+    return;
+  mlt_consumer_stop(_audioConsumer);
+  mlt_consumer_close(_audioConsumer);
+  _audioConsumer = NULL;
 }
 
 @end

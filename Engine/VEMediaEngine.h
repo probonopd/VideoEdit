@@ -69,4 +69,17 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
  * separate producer. Returns nil if PiP is not available. */
 - (NSImage *)renderPiPFrameAtTime:(double)seconds;
 
+/* Plays the timeline's own sound through a real device, starting at this
+ * position; the picture is still driven separately by
+ * renderFrameAtTime:, so the two are only as close as starting them at
+ * the same moment makes them. Calling it again while already playing
+ * repositions instead of starting a second stream. Returns NO, without
+ * raising, when no audio device could be opened (e.g. a headless
+ * environment) - the picture keeps playing either way. */
+- (BOOL)startAudioPlaybackAtTime:(double)seconds;
+
+/* Silences whatever -startAudioPlaybackAtTime: started; a harmless no-op
+ * when nothing is playing. */
+- (void)stopAudioPlayback;
+
 @end

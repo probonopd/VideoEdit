@@ -28,6 +28,7 @@ t_Engine_MultiTrack_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Transitions_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_TransitionStability_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_AudioEffects_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_AudioPlayback_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ExportProfile_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ColorEffects_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Speed_OBJC_FILES += $(ALL_SOURCES)
@@ -58,6 +59,7 @@ t_Engine_MultiTrack_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3
 	-lgnustep-gui -lgnustep-base
 t_Engine_AudioEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
+t_Engine_AudioPlayback_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) -lgnustep-gui -lgnustep-base
 t_Engine_ExportProfile_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_ColorEffects_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \

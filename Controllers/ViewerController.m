@@ -613,6 +613,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       [_playTimer release];
       _playTimer = nil;
     }
+  [_engine stopAudioPlayback];
   [_playbackStartWall release];
   _playbackStartWall = nil;
   _playButton.title = _(@"Play");
@@ -628,10 +629,15 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     return;
   if (_position >= _outPoint)
     _position = _inPoint;
+  [self ensureEngine];
 
   _playbackStartPosition = _position;
   [_playbackStartWall release];
   _playbackStartWall = [[NSDate alloc] init];
+  /* Started at the same moment the picture's own clock is; a failure
+   * here (no audio device, e.g. in a headless test) leaves the picture
+   * playing silently rather than stopping playback altogether. */
+  [_engine startAudioPlaybackAtTime: _position];
 
   _playButton.title = _(@"Pause");
   /* Ten pulls per second keeps the UI responsive; finer smoothness comes

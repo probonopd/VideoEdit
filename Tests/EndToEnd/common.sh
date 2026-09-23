@@ -106,8 +106,11 @@ launch_app() {
   # The subshell hides the "Killed" notice of the kill -9 in cleanup.
   # E2E_PRELOAD runs the application against a library build that is not
   # installed (LD_LIBRARY_PATH loses against the application's RUNPATH);
-  # the test user must be able to read it.
-  (as_user env ${E2E_PRELOAD:+LD_PRELOAD=$E2E_PRELOAD} sh -c \
+  # the test user must be able to read it. VE_AUDIO_OUTPUT_DEVICE=none
+  # keeps an unattended run of this script from opening the machine's
+  # real sound card every time playback is exercised.
+  (as_user env ${E2E_PRELOAD:+LD_PRELOAD=$E2E_PRELOAD} \
+    VE_AUDIO_OUTPUT_DEVICE=none sh -c \
     'cd "$1" && . "$0/GNUstep.sh" && app=$2 && shift 2 &&
     exec "$app" -NSUseRunningCopy NO -GSTheme Eau -NSLanguages "(English)" \
       -GSAppKitUserBundles "(\"/System/Library/Bundles/DriveUI.bundle\")" \
