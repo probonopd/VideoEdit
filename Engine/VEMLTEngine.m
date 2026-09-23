@@ -3879,6 +3879,13 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
    * consumer exists only to move sound. */
   mlt_properties_set_int(cp, "video_off", 1);
   mlt_properties_set_int(cp, "real_time", 1);
+  /* sdl2_audio's own ring buffer is 2048 samples (about 43ms at 48kHz)
+   * by default, which an ALSA underrun ("snd_pcm_recover") was seen
+   * against on real hardware whose audio runs through a DSP (SOF) with
+   * more scheduling jitter than a plain sound card. A film playing back
+   * has no reason to need low latency the way live monitoring would, so
+   * the buffer is doubled instead of chased frame by frame. */
+  mlt_properties_set_int(cp, "audio_buffer", 4096);
 
   int frame = VEFrameForSeconds(seconds, _audioEngine->_fps);
   mlt_producer_seek(MLT_TRACTOR_PRODUCER(_audioEngine->_tractor), frame);
