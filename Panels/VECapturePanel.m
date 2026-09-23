@@ -144,13 +144,18 @@
   return [_session isRecording];
 }
 
-- (NSString *)newRecordingPath
+/* Audio Only gets its own name and a plain audio container: "Recording"
+ * for something with a picture in it reads oddly once it has none. */
+- (NSString *)newRecordingPathForSource:(VECaptureSource *)source
 {
   NSDateFormatter *format = [[NSDateFormatter new] autorelease];
   [format setDateFormat: @"yyyy-MM-dd HH-mm-ss"];
-  NSString *name = [NSString stringWithFormat: @"%@ %@.mkv",
-                             _(@"Recording"),
-                             [format stringFromDate: [NSDate date]]];
+  NSString *base = source.kind == VECaptureKindAudio
+    ? _(@"Audio Recording") : _(@"Recording");
+  NSString *extension = source.kind == VECaptureKindAudio ? @"m4a" : @"mkv";
+  NSString *name = [NSString stringWithFormat: @"%@ %@.%@",
+                             base, [format stringFromDate: [NSDate date]],
+                             extension];
   return [_folder stringByAppendingPathComponent: name];
 }
 
@@ -166,7 +171,11 @@
 - (void)startRecording
 {
   VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
-  if (source == nil)
+  NSString *audioInput = [[_soundPopup selectedItem] representedObject];
+  /* Audio Only has nothing else to capture; a picture-less source with
+   * no sound chosen is not "record silence", it is nothing at all. */
+  if (source == nil
+      || (source.kind == VECaptureKindAudio && audioInput == nil))
     {
       NSBeep();
       return;
@@ -183,8 +192,8 @@
   [_session release];
   _session = [[VECaptureSession alloc]
                 initWithSource: source
-                    audioInput: [[_soundPopup selectedItem] representedObject]
-                        output: [self newRecordingPath]];
+                    audioInput: audioInput
+                        output: [self newRecordingPathForSource: source]];
   if (![_session start: &error])
     {
       [_session release];

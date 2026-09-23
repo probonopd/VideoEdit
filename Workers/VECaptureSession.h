@@ -11,11 +11,14 @@ extern NSString * const VECaptureErrorDomain;
 typedef NS_ENUM(NSInteger, VECaptureKind)
 {
   VECaptureKindScreen = 0,
-  VECaptureKindCamera = 1
+  VECaptureKindCamera = 1,
+  /* Sound alone, no picture: the device is unused, only the audio input
+   * chosen alongside it captures anything. */
+  VECaptureKindAudio = 2
 };
 
-/* Something that can be recorded: the X11 screen named by a display, or
- * a video4linux camera named by its device file. */
+/* Something that can be recorded: the X11 screen named by a display, a
+ * video4linux camera named by its device file, or sound alone. */
 @interface VECaptureSource : NSObject
 
 + (instancetype)sourceWithKind:(VECaptureKind)kind

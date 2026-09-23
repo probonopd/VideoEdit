@@ -5,10 +5,11 @@
  */
 
 /* Live capture: VideoEdit records the screen or a camera, with or without
- * sound, into a file that then goes into the library. The recording is
- * made by ffmpeg; this checks what it is asked to do and, on the test
- * display only (never a camera of the machine), that stopping leaves a
- * film of the length that was recorded. Needs DISPLAY. */
+ * sound, or sound alone with no picture, into a file that then goes into
+ * the library. The recording is made by ffmpeg; this checks what it is
+ * asked to do and, on the test display only (never a camera or a sound
+ * input of the machine - AGENTS.md), that stopping leaves a film of the
+ * length that was recorded. Needs DISPLAY. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
@@ -56,11 +57,50 @@ int main(void)
        && ![silent containsObject: @"pulse"],
        "the screen is grabbed from X11, without sound when none is wanted");
 
+  /* --- sound alone, no picture --- */
+  NSArray *audioOnly =
+    [VECaptureSession argumentsForSource:
+                        [VECaptureSource sourceWithKind: VECaptureKindAudio
+                                                 device: @""
+                                                   name: @"Audio Only"]
+                              audioInput: @"pulse"
+                                  output: @"/tmp/out.m4a"];
+  PASS(containsSequence(audioOnly, @[ @"-f", @"pulse", @"-i", @"default" ]),
+       "an audio-only recording still names the sound system");
+  PASS(![audioOnly containsObject: @"x11grab"]
+       && ![audioOnly containsObject: @"v4l2"]
+       && ![audioOnly containsObject: @"libx264"],
+       "and asks for no picture at all, from any source");
+  PASS([[audioOnly lastObject] isEqualToString: @"/tmp/out.m4a"],
+       "into the file given");
+
+  /* An audio-only recording has nothing else to capture; starting one
+   * without a sound system chosen is refused rather than left to fail
+   * inside ffmpeg once it is already running. */
+  VECaptureSession *noSound =
+    [[VECaptureSession alloc]
+      initWithSource: [VECaptureSource sourceWithKind: VECaptureKindAudio
+                                               device: @""
+                                                 name: @"Audio Only"]
+          audioInput: nil
+              output: @"/tmp/out.m4a"];
+  NSError *soundError = nil;
+  PASS(![noSound start: &soundError] && soundError != nil,
+       "audio-only without a sound system is refused before ffmpeg runs");
+  [noSound release];
+
   NSArray *sources = [VECaptureSession availableSources];
   PASS([sources count] >= 1
        && [(VECaptureSource *)sources[0] kind] == VECaptureKindScreen,
        "the screen is offered first (%lu sources)",
        (unsigned long)[sources count]);
+  if ([[VECaptureSession availableAudioInputs] count] > 0)
+    {
+      VECaptureSource *last = [sources lastObject];
+      PASS(last.kind == VECaptureKindAudio,
+           "an audio-only source is offered too, since this system has a"
+           " sound input ffmpeg can read");
+    }
 
   /* --- recording the test display --- */
   NSString *output = [NSTemporaryDirectory() stringByAppendingPathComponent:

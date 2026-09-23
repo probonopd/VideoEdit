@@ -580,3 +580,5 @@
 "Fly In" = "Einfliegen";
 "Border:" = "Rahmen:";
 "Border Color:" = "Rahmenfarbe:";
+"Audio Recording" = "Tonaufnahme";
+"Audio Only needs a sound system chosen to record from." = "Nur Ton benötigt ein ausgewähltes Tonsystem, von dem aufgenommen wird.";

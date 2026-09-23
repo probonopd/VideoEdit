@@ -132,6 +132,13 @@ static NSError *CaptureError(NSString *message)
                                           name: name]];
         }
     }
+  /* No device of its own: whichever sound system the Sound row chooses
+   * is what it records. Offered only when there is one, or "Audio Only"
+   * would be a choice with nothing behind it. */
+  if ([[self availableAudioInputs] count] > 0)
+    [sources addObject: [VECaptureSource sourceWithKind: VECaptureKindAudio
+                                                 device: @""
+                                                   name: _(@"Audio Only")]];
   return sources;
 }
 
@@ -158,6 +165,15 @@ static NSError *CaptureError(NSString *message)
   NSMutableArray *arguments =
     [NSMutableArray arrayWithObjects: @"-hide_banner",
                     @"-loglevel", @"error", @"-y", nil];
+  if (source.kind == VECaptureKindAudio)
+    {
+      /* The only input there is, so nothing to -map: a single audio
+       * stream needs no picking apart from a second, video one. */
+      [arguments addObjectsFromArray: @[ @"-f", audioInput,
+                                         @"-i", [self audioDeviceForInput: audioInput],
+                                         @"-c:a", @"aac", output ]];
+      return arguments;
+    }
   if (source.kind == VECaptureKindScreen)
     [arguments addObjectsFromArray: @[ @"-f", @"x11grab",
                                        @"-framerate", @"30",
@@ -242,6 +258,13 @@ static NSError *CaptureError(NSString *message)
       if (error)
         *error = CaptureError([NSString stringWithFormat:
                    _(@"The camera %@ is not there."), _source.device]);
+      return NO;
+    }
+  if (_source.kind == VECaptureKindAudio && _audioInput == nil)
+    {
+      if (error)
+        *error = CaptureError(_(@"Audio Only needs a sound system chosen "
+                                @"to record from."));
       return NO;
     }
 

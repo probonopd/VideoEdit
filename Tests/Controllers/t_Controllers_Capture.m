@@ -4,17 +4,22 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* File > Record... records the screen or a camera and puts what was
- * recorded into the project's library, like an imported file. Only the
- * isolated test display is recorded here, never a camera. Needs
- * DISPLAY. */
+/* File > Record... records the screen, a camera, or sound alone with no
+ * picture, and puts what was recorded into the project's library, like
+ * an imported file. Only the isolated test display is recorded here,
+ * never a camera or a real sound input (AGENTS.md). Needs DISPLAY. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VideoDocument.h"
 #import "VEProject.h"
 #import "VECapturePanel.h"
+#import "VECaptureSession.h"
 #import "VERecoveryStore.h"
+
+@interface VECapturePanel (CaptureTestAccess)
+- (NSString *)newRecordingPathForSource:(VECaptureSource *)source;
+@end
 
 static id findControl(NSView *view, Class kind)
 {
@@ -57,6 +62,32 @@ int main(void)
   PASS([[[panel soundPopup] itemAtIndex: 0] representedObject] == nil,
        "with no sound as the first choice");
   PASS(findControl(content, [NSButton class]) != nil, "and a button to start");
+
+  /* --- Audio Only: refused without a sound system, named for what it is --- */
+  NSInteger audioIndex = -1;
+  for (NSInteger i = 0; i < [sources numberOfItems]; i++)
+    if ([sources itemAtIndex: i].tag == VECaptureKindAudio)
+      audioIndex = i;
+  if (audioIndex >= 0)
+    {
+      [sources selectItemAtIndex: audioIndex];
+      [[panel soundPopup] selectItemAtIndex: 0];  // "No Sound"
+      [panel toggleRecording: nil];
+      PASS(![panel isRecording],
+           "Audio Only with no sound system chosen is refused, not"
+           " started silently");
+
+      VECaptureSource *audioOnly =
+        [[sources itemAtIndex: audioIndex] representedObject];
+      NSString *path = [panel newRecordingPathForSource: audioOnly];
+      PASS([[path pathExtension] isEqualToString: @"m4a"],
+           "an audio-only recording is kept as plain audio, not a film"
+           " with nothing in it (%s)", [path UTF8String]);
+      PASS([[path lastPathComponent] rangeOfString: _(@"Audio Recording")]
+             .location != NSNotFound,
+           "and named for what it actually is (%s)",
+           [[path lastPathComponent] UTF8String]);
+    }
 
   [sources selectItemAtIndex: 0];
   [[panel soundPopup] selectItemAtIndex: 0];
