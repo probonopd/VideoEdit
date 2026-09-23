@@ -183,6 +183,20 @@ Background processing should be used for expensive analysis.
 
 ---
 
+# 7a. Recording
+
+File > Record captures straight into the media library, like an import:
+
+* the screen (the whole display), with or without sound
+* a camera
+* sound alone, with no picture, when no camera is wanted
+
+A source with no sound system chosen is captured without sound; Audio
+Only with no sound system chosen is refused rather than started silently,
+since a soundless audio recording is not a recording at all.
+
+---
+
 # 8. Media Preview
 
 Selecting an asset should display it in the viewer.
@@ -1052,8 +1066,6 @@ Do not initially attempt:
 * complex plugin ecosystems
 * collaborative editing
 * cloud projects
-* live capture
-* screen recording
 * sophisticated caption/subtitle authoring
 
 These can be added later without compromising the basic editor.
