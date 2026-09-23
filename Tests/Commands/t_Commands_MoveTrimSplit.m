@@ -336,6 +336,37 @@ int main(void)
                "redo cycle reproduces the trimmed layout");
   }
 
+  /* --- a right trim on main carries other tracks along too --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    VEClip *before9 = AssetClip(@"Music1", 1.0);
+    before9.timelineStart = 3.0;
+    [[tl trackForKind:VETrackKindMusic] addClip:before9];
+    VEClip *atCut = AssetClip(@"Title1", 1.0);
+    atCut.timelineStart = 9.0;
+    [[tl trackForKind:VETrackKindTitles] addClip:atCut];
+
+    VETrimClipCommand *shorten =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeRight
+                                  toBoundaryTime:7.0];
+    PASS([shorten execute] == YES, "the right trim executes");
+    PASS_NEAR(atCut.timelineStart, 7.0,
+              "a title that started right where c used to shifts back"
+              " with it");
+    PASS_NEAR(before9.timelineStart, 3.0,
+              "music that was already before the cut is untouched");
+
+    [shorten undo];
+    PASS_NEAR(atCut.timelineStart, 9.0, "undo puts the title back");
+    PASS_NEAR(before9.timelineStart, 3.0, "and leaves the earlier music alone");
+  }
+
   /* --- extending a right trim pushes successors right --- */
   {
     VETimeline *tl = [VETimeline new];
@@ -389,6 +420,37 @@ int main(void)
     [cmd undo];
     PASS_EQUAL([tl serializedRepresentation], before,
                "undo restores the untouched storyline");
+  }
+
+  /* --- a left trim on main carries other tracks along too --- */
+  {
+    VETimeline *tl = [VETimeline new];
+    VEClip *a = AssetClip(@"A", 5.0);
+    VEClip *b = AssetClip(@"B", 4.0);
+    VEClip *c = AssetClip(@"C", 3.0);
+    [tl appendClipsToMain:@[ a, b, c ]];
+    VEClip *before = AssetClip(@"Music1", 1.0);
+    before.timelineStart = 2.0;
+    [[tl trackForKind:VETrackKindMusic] addClip:before];
+    VEClip *after = AssetClip(@"Title1", 1.0);
+    after.timelineStart = 9.0;
+    [[tl trackForKind:VETrackKindTitles] addClip:after];
+
+    VETrimClipCommand *cmd =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                            clipID:b.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:6.0];
+    PASS([cmd execute] == YES, "the left trim executes");
+    PASS_NEAR(after.timelineStart, 8.0,
+              "a title after the boundary is pulled left with the"
+              " storyline it follows");
+    PASS_NEAR(before.timelineStart, 2.0,
+              "music before the boundary is untouched");
+
+    [cmd undo];
+    PASS_NEAR(after.timelineStart, 9.0, "undo puts the title back");
+    PASS_NEAR(before.timelineStart, 2.0, "and leaves the earlier music alone");
   }
 
   /* --- invalid trims are refused without side effects --- */

@@ -154,6 +154,48 @@ int main(void)
     PASS(c.timelineStart == 3.0, "undo puts the middle clip back in between");
   }
 
+  /* --- ripple delete carries music and titles along with the picture --- */
+  {
+    VEClip *a = clipOfLength(2.0);
+    VEClip *b = clipOfLength(2.0);
+    VEClip *c = clipOfLength(2.0);
+    VETimeline *tl = storyline(@[ a, b, c ]);
+    VECommandStack *stack = [[VECommandStack new] autorelease];
+
+    /* A title over b, music running under and past it: both were placed
+     * to match the picture, so both must move when the picture does. */
+    VEClip *title = clipOfLength(1.0);
+    title.timelineStart = 2.5;
+    [[tl trackForKind: VETrackKindTitles] addClip: title];
+    VEClip *early = clipOfLength(1.0);
+    early.timelineStart = 0.5;
+    [[tl trackForKind: VETrackKindMusic] addClip: early];
+    VEClip *music = clipOfLength(3.0);
+    music.timelineStart = 2.0;
+    [[tl trackForKind: VETrackKindMusic] addClip: music];
+
+    VERippleDeleteCommand *ripple =
+      [[[VERippleDeleteCommand alloc] initWithTimeline: tl
+                                                clipID: b.uniqueID] autorelease];
+    PASS([stack executeCommand: ripple],
+         "ripple deleting the middle clip with other tracks present");
+    PASS(title.timelineStart == 0.5,
+         "the title, which started inside the deleted clip, moves to"
+         " where that picture now is (%g)", title.timelineStart);
+    PASS(music.timelineStart == 0.0,
+         "music starting after the cut shifts left by the same amount"
+         " the picture did (%g)", music.timelineStart);
+    PASS(early.timelineStart == 0.5,
+         "music that was already before the cut is untouched (%g)",
+         early.timelineStart);
+
+    [stack undo];
+    PASS(title.timelineStart == 2.5 && music.timelineStart == 2.0
+         && early.timelineStart == 0.5,
+         "undo puts every track back exactly where it was (%g, %g, %g)",
+         title.timelineStart, music.timelineStart, early.timelineStart);
+  }
+
   /* --- a duplicate goes right after its original, even inside an overlap --- */
   {
     VEClip *a = clipOfLength(2.0);

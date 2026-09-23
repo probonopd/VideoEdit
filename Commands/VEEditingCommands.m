@@ -26,6 +26,27 @@ static VETrack *TrackOfClip(VETimeline *timeline, VEClip *clip)
   return nil;
 }
 
+/* Every clip on every track but main whose position is at or after the
+ * point a magnetic edit on main closed or opened a gap, moved by the
+ * same amount: without this, a title or a piece of music placed to
+ * match the picture is left behind at its old absolute time, and once
+ * the picture has rippled it plays over the wrong footage. The cutoff
+ * and delta are always the same ones the caller already worked out for
+ * main's own clips, so a secondary clip shifts exactly as far as its
+ * main-track neighbours do for the same edit. */
+static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
+                              double delta)
+{
+  for (VETrack *track in timeline.tracks)
+    {
+      if (track.kind == VETrackKindMain)
+        continue;
+      for (VEClip *c in track.clips)
+        if (c.timelineStart >= atOrAfter - VEEps)
+          c.timelineStart += delta;
+    }
+}
+
 static NSArray<VEClip *> *DeepCopyClips(NSArray<VEClip *> *clips)
 {
   NSMutableArray *out = [NSMutableArray arrayWithCapacity:[clips count]];
@@ -718,8 +739,12 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   _wasOnMain = track.kind == VETrackKindMain;
   if (_wasOnMain)
     {
+      /* Every clip's position, not only main's: undo below restores
+       * whatever this dictionary holds regardless of which track a clip
+       * is on, so the ripple this trim sends through other tracks comes
+       * back out the same way. */
       NSMutableDictionary *starts = [NSMutableDictionary dictionary];
-      for (VEClip *c in _timeline.mainTrack.clips)
+      for (VEClip *c in _timeline.allClips)
         starts[c.uniqueID] = @(c.timelineStart);
       [_mainStartsBefore release];
       _mainStartsBefore = [starts copy];
@@ -740,6 +765,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
               if (c.timelineStart >= _time - VEEps)
                 c.timelineStart -= delta;
             }
+          RippleOtherTracks(_timeline, _time, -delta);
         }
     }
   else
@@ -753,6 +779,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
               if (c.timelineStart >= oldEnd - VEEps)
                 c.timelineStart += delta;
             }
+          RippleOtherTracks(_timeline, oldEnd, delta);
         }
     }
   /* a shorter clip can hold less of a dissolve overlap */
@@ -1669,8 +1696,10 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   [_deletedClip release];
   _deletedClip = [clip copy];
 
+  /* Every clip's position, not only main's: undo below restores whatever
+   * this dictionary holds regardless of which track a clip is on. */
   NSMutableDictionary *starts = [NSMutableDictionary dictionary];
-  for (VEClip *c in _timeline.mainTrack.clips)
+  for (VEClip *c in _timeline.allClips)
     starts[c.uniqueID] = @(c.timelineStart);
   [_startsBefore release];
   _startsBefore = [starts copy];
@@ -1684,6 +1713,13 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 
   for (VEClip *c in toMove)
     c.timelineStart -= _deletedDuration;
+
+  /* A title or a piece of music can start anywhere inside the deleted
+   * clip's own span, not only after its end (the check above, which
+   * matches main-track-only content that is always contiguous with it);
+   * anything at or after where the deleted clip itself started is
+   * carried along by the same amount. */
+  RippleOtherTracks(_timeline, _deletedStart, -_deletedDuration);
 
   [_timeline removeClipsClosingGap:@[ _clipID ]];
 
