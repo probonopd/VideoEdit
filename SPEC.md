@@ -1084,15 +1084,19 @@ Do not initially attempt:
 * scope-based or node-based color grading (waveform, vectorscope,
   histogram, node graphs); curated three-way correction and LUTs are
   wanted, see Video Effects
-* professional audio mixing
+* professional audio mixing (busses, sends, full automation, a
+  dedicated mixing console)
 * elaborate motion graphics
 * node-based compositing
 * advanced masking
 * 3D effects
-* complex plugin ecosystems
+* complex plugin ecosystems (the curated, plist-based effect and title
+  plugin mechanism is wanted; a marketplace or code-level plugin API is
+  not)
 * collaborative editing
 * cloud projects
-* sophisticated caption/subtitle authoring
+* sophisticated caption/subtitle authoring (import/export of existing
+  subtitle files is wanted, see Titles)
 
 These can be added later without compromising the basic editor.
 
