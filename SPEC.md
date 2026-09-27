@@ -352,6 +352,20 @@ Replace the media associated with a clip while preserving its editing parameters
 
 ---
 
+# 12a. Multicamera Editing
+
+Multiple cameras of the same moment, each on its own overlay video
+track, should be synchronized automatically by matching their audio
+waveforms, without the user lining up timecodes by hand.
+
+Once synchronized, the user should be able to play the synced clips and
+cut live between cameras with a single key per camera (1 for the
+storyline's camera, 2 for the next track, and so on), the way a vision
+mixer cuts a live broadcast, rather than trimming and splicing each
+angle by hand afterward.
+
+---
+
 # 13. Magnetic / Automatic Timeline Behavior
 
 The timeline should make common editing operations require minimal manual alignment.
@@ -1056,7 +1070,6 @@ The first usable release should contain:
 
 Do not initially attempt:
 
-* multicamera editing
 * advanced color grading
 * professional audio mixing
 * elaborate motion graphics
