@@ -98,13 +98,33 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
 - (void)dealloc
 {
+  /* The window and the views in it can outlive this controller: the window is
+   * not released before the last autorelease pool that saw it drains, and X
+   * keeps delivering resize events to it until then. Every back pointer this
+   * controller handed out therefore has to go before the controller does, or
+   * a resize still asks a freed object how to lay the panes out. */
+  [_mainWindow setDelegate: nil];
+  [_contentSplitView setDelegate: nil];
+  [_toolbar setDelegate: nil];
+  _mediaBrowser.delegate = nil;
+  _timelineView.delegate = nil;
+  _searchField.delegate = nil;
+  [_searchField setTarget: nil];
   [[NSNotificationCenter defaultCenter]
     removeObserver: self
               name: VEViewerPlaybackStateDidChangeNotification
             object: _viewerController];
+  [_timelineView removeObserver: self forKeyPath: @"snappingEnabled"];
+  /* A toolbar left on the window is released by the window itself, so its
+   * teardown would run from inside -[NSWindow dealloc]; the toolbar then asks
+   * the shared validation center to forget it, and that collects the windows
+   * it still knows into an autoreleased array, retaining the half-deallocated
+   * window and releasing it again when the pool drains. Taking the toolbar off
+   * while the window is still alive keeps that out of the window's dealloc. */
+  [_mainWindow setToolbar: nil];
+
   [_mediaBrowser release];
   [_viewerController release];
-  [_timelineView removeObserver: self forKeyPath: @"snappingEnabled"];
   [_timelineView release];
   [_snapToolbarItem release];
   [_timelineLayout release];
