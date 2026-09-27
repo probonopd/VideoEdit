@@ -6,6 +6,7 @@
 
 #import "MainWindowController.h"
 #import "VEErrorPanel.h"
+#import "AppearanceMetrics.h"
 
 #import <objc/message.h>
 #import "VEMediaBrowserView.h"
@@ -43,6 +44,7 @@
 @property (nonatomic, retain) NSSplitView *mainSplitView;
 @property (nonatomic, retain) NSSplitView *contentSplitView;
 @property (nonatomic, retain) NSView *inspectorPanel;
+@property (nonatomic, retain) NSView *zoomStrip;
 @property (nonatomic, assign) InspectorController *inspectorController;
 @property (nonatomic, assign) MediaLibraryController *mediaLibraryController;
 @property (nonatomic, assign) TimelineController *timelineController;
@@ -111,6 +113,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [_mainSplitView release];
   [_contentSplitView release];
   [_inspectorPanel release];
+  [_zoomStrip release];
   [_searchPopover release];
   [_searchField release];
   [_commandUndoManager release];
@@ -223,11 +226,15 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
   NSRect bounds = [content bounds];
   CGFloat stripHeight = NSHeight([timelineScrollView frame]);
+  CGFloat zoomHeight = NSHeight([_zoomStrip frame]);
   [timelineScrollView setFrame:
     NSMakeRect(0, 0, NSWidth(bounds), stripHeight)];
+  if (_zoomStrip != nil)
+    [_zoomStrip setFrame:
+      NSMakeRect(0, stripHeight, NSWidth(bounds), zoomHeight)];
   [_mainSplitView setFrame:
-    NSMakeRect(0, stripHeight, NSWidth(bounds),
-               NSHeight(bounds) - stripHeight)];
+    NSMakeRect(0, stripHeight + zoomHeight, NSWidth(bounds),
+               NSHeight(bounds) - stripHeight - zoomHeight)];
 }
 
 - (void)windowDidResize:(NSNotification *)notification
@@ -298,7 +305,11 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
                        hasVerticalScroller: YES
                                 borderType: NSNoBorder];
   CGFloat timelineStripHeight = timelineFrameSize.height;
-  CGFloat mainAreaHeight = contentBounds.size.height - timelineStripHeight;
+  /* Zoom belongs next to what it zooms, not in the top toolbar a whole
+   * window-height away from the timeline it controls. */
+  CGFloat zoomStripHeight = METRICS_BUTTON_HEIGHT + METRICS_SPACE_8 * 2;
+  CGFloat mainAreaHeight =
+    contentBounds.size.height - timelineStripHeight - zoomStripHeight;
 
   CGFloat browserWidth = 250;
   NSView *inspector = [_inspectorController panel];
@@ -307,7 +318,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   CGFloat viewerWidth = contentBounds.size.width - browserWidth - inspectorWidth;
 
   _mainSplitView = [[NSSplitView alloc] initWithFrame:
-    NSMakeRect(0, timelineStripHeight, contentBounds.size.width, mainAreaHeight)];
+    NSMakeRect(0, timelineStripHeight + zoomStripHeight,
+               contentBounds.size.width, mainAreaHeight)];
   [_mainSplitView setVertical: NO];
   /* The timeline strip keeps its height, so all vertical growth goes here. */
   [_mainSplitView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
@@ -354,7 +366,77 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [content addSubview: timelineScrollView];
   [timelineScrollView release];
 
+  [self buildZoomStripAtY: timelineStripHeight
+                     width: contentBounds.size.width
+                    height: zoomStripHeight
+                        in: content];
+
   [_mainSplitView addSubview: _contentSplitView];
+}
+
+/* Right-aligned, the way a timeline's own zoom sits in other editors:
+ * out, the level, in, reading left to right from smaller to larger. */
+- (void)buildZoomStripAtY:(CGFloat)y
+                     width:(CGFloat)width
+                    height:(CGFloat)height
+                        in:(NSView *)content
+{
+  NSView *strip = [[NSView alloc] initWithFrame: NSMakeRect(0, y, width, height)];
+  [strip setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
+
+  CGFloat buttonWidth = 28;
+  CGFloat sliderWidth = 120;
+  CGFloat gap = METRICS_SPACE_8;
+  CGFloat controlY = (height - METRICS_BUTTON_HEIGHT) / 2;
+
+  CGFloat zoomInX = width - METRICS_SPACE_8 - buttonWidth;
+  CGFloat sliderX = zoomInX - gap - sliderWidth;
+  CGFloat zoomOutX = sliderX - gap - buttonWidth;
+
+  NSButton *zoomOutButton = [[NSButton alloc] initWithFrame:
+    NSMakeRect(zoomOutX, controlY, buttonWidth, METRICS_BUTTON_HEIGHT)];
+  [zoomOutButton setButtonType: NSMomentaryLightButton];
+  [zoomOutButton setBezelStyle: NSRegularSquareBezelStyle];
+  [zoomOutButton setTitle: @""];
+  [zoomOutButton setImage: [self toolbarIconNamed: @"zoomout"]];
+  [zoomOutButton setImagePosition: NSImageOnly];
+  [zoomOutButton setToolTip: _(@"Zoom out of the timeline")];
+  [zoomOutButton setTarget: self];
+  [zoomOutButton setAction: @selector(zoomOut:)];
+  [zoomOutButton setAutoresizingMask: NSViewMinXMargin];
+  [strip addSubview: zoomOutButton];
+  [zoomOutButton release];
+
+  NSSlider *slider = [[NSSlider alloc] initWithFrame:
+    NSMakeRect(sliderX, controlY, sliderWidth, METRICS_BUTTON_HEIGHT)];
+  slider.minValue = 2.0;
+  slider.maxValue = 1000.0;
+  slider.doubleValue = _timelineLayout.pixelsPerSecond;
+  slider.target = self;
+  slider.action = @selector(zoomSliderChanged:);
+  slider.continuous = YES;
+  [slider setToolTip: _(@"Drag to zoom the timeline")];
+  [slider setAutoresizingMask: NSViewMinXMargin];
+  _zoomSlider = slider;
+  [strip addSubview: slider];
+  [slider release];
+
+  NSButton *zoomInButton = [[NSButton alloc] initWithFrame:
+    NSMakeRect(zoomInX, controlY, buttonWidth, METRICS_BUTTON_HEIGHT)];
+  [zoomInButton setButtonType: NSMomentaryLightButton];
+  [zoomInButton setBezelStyle: NSRegularSquareBezelStyle];
+  [zoomInButton setTitle: @""];
+  [zoomInButton setImage: [self toolbarIconNamed: @"zoomin"]];
+  [zoomInButton setImagePosition: NSImageOnly];
+  [zoomInButton setToolTip: _(@"Zoom into the timeline")];
+  [zoomInButton setTarget: self];
+  [zoomInButton setAction: @selector(zoomIn:)];
+  [zoomInButton setAutoresizingMask: NSViewMinXMargin];
+  [strip addSubview: zoomInButton];
+  [zoomInButton release];
+
+  [content addSubview: strip];
+  _zoomStrip = strip;
 }
 
 #pragma mark - NSSplitViewDelegate
@@ -923,7 +1005,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
     NSToolbarSeparatorItemIdentifier,
     @"MuteAll", @"SoloAll",
     NSToolbarSeparatorItemIdentifier,
-    @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap",
+    @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
     @"Inspector"
   ];
@@ -935,7 +1017,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   return @[
     @"Import", @"Play", @"Title", @"Transition",
     @"MuteAll", @"SoloAll",
-    @"ZoomIn", @"ZoomOut", @"ZoomSlider", @"Snap", @"Inspector",
+    @"Snap", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
   ];
@@ -951,8 +1033,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
    * the user reads under the icon is its own, translated label. */
   NSDictionary *labels = @{
     @"Import": _(@"Import"), @"Play": _(@"Play"), @"Title": _(@"Title"),
-    @"Transition": _(@"Transition"), @"ZoomIn": _(@"Zoom In"),
-    @"ZoomOut": _(@"Zoom Out"), @"ZoomSlider": _(@"Zoom"),
+    @"Transition": _(@"Transition"),
     @"Snap": _(@"Snap"), @"Inspector": _(@"Inspector"),
     @"MuteAll": _(@"Mute All"), @"SoloAll": _(@"Solo All")
   };
@@ -991,39 +1072,6 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.paletteLabel = _(@"Add Transition");
       item.toolTip = _(@"Add a transition between clips");
       item.image = [self toolbarIconNamed: @"transition"];
-    }
-  else if ([itemIdentifier isEqualToString: @"ZoomIn"])
-    {
-      item.action = @selector(zoomIn:);
-      item.paletteLabel = _(@"Zoom In");
-      item.toolTip = _(@"Zoom into the timeline");
-      item.image = [self toolbarIconNamed: @"zoomin"];
-    }
-  else if ([itemIdentifier isEqualToString: @"ZoomOut"])
-    {
-      item.action = @selector(zoomOut:);
-      item.paletteLabel = _(@"Zoom Out");
-      item.toolTip = _(@"Zoom out of the timeline");
-      item.image = [self toolbarIconNamed: @"zoomout"];
-    }
-  else if ([itemIdentifier isEqualToString: @"ZoomSlider"])
-    {
-      item.paletteLabel = _(@"Zoom");
-      item.toolTip = _(@"Drag to zoom the timeline");
-
-      NSSlider *slider = [[NSSlider alloc] initWithFrame: NSMakeRect(0, 0, 120, 22)];
-      slider.minValue = 2.0;
-      slider.maxValue = 1000.0;
-      slider.doubleValue = _timelineLayout.pixelsPerSecond;
-      slider.target = self;
-      slider.action = @selector(zoomSliderChanged:);
-      slider.continuous = YES;
-      /* Not retained: the toolbar owns the slider, and palette copies are
-       * never shown, so only the inserted one is kept track of. */
-      if (willInsert)
-        _zoomSlider = slider;
-      item.view = slider;
-      [slider release];
     }
   else if ([itemIdentifier isEqualToString: @"Snap"])
     {
