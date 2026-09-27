@@ -486,6 +486,17 @@ Saturation     ───●──────
 
 Effects must be non-destructive.
 
+Color grading beyond the basic adjustments above should also be
+available as curated, human-readable controls, not a raw filter graph:
+
+* three-way color correction (shadows, midtones, highlights)
+* LUTs
+* a small set of built-in look presets (for example vintage, vivid,
+  cool-tone, warm-tone, dramatic)
+
+Scopes (waveform, vectorscope, histogram) and node-based grading remain
+out of scope for now; see Explicit Non-Goals.
+
 ---
 
 # 18. Speed Changes
@@ -1070,7 +1081,9 @@ The first usable release should contain:
 
 Do not initially attempt:
 
-* advanced color grading
+* scope-based or node-based color grading (waveform, vectorscope,
+  histogram, node graphs); curated three-way correction and LUTs are
+  wanted, see Video Effects
 * professional audio mixing
 * elaborate motion graphics
 * node-based compositing

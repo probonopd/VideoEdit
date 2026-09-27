@@ -924,6 +924,16 @@ static const CGFloat kGroupSpacing = 12.0;
         }
 
       y -= kRowHeight + 4;
+      NSButton *colorGradeButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, [self rowWidth], kRowHeight)];
+      [colorGradeButton setTitle: _(@"Color Grade...")];
+      [colorGradeButton setButtonType: NSMomentaryPushButton];
+      [colorGradeButton setTarget: self];
+      [colorGradeButton setAction: @selector(addColorGradeEffect:)];
+      [colorGradeButton setFont: [NSFont systemFontOfSize: 11]];
+      [_contentView addSubview: colorGradeButton];
+      [colorGradeButton release];
+
+      y -= kRowHeight + 4;
       NSButton *addVideoEffectButton = [[NSButton alloc] initWithFrame: NSMakeRect(kMargin, y, [self rowWidth], kRowHeight)];
       [addVideoEffectButton setTitle: _(@"Add Effect")];
       [addVideoEffectButton setButtonType: NSMomentaryPushButton];
@@ -2305,8 +2315,26 @@ static const NSInteger kParametersPerEffect = 100;
   NSMenu *transformMenu = [[NSMenu alloc] initWithTitle: _(@"Transform")];
   NSMenu *looksMenu = [[NSMenu alloc] initWithTitle: _(@"Looks")];
 
+  /* Color Grade leads the Color menu, set off by its own separator, so
+   * the one tool capable of real three-way correction is not lost among
+   * the single-slider basic adjustments listed after it. */
+  VEEffectDefinition *gradeDef = [VEEffectCatalog definitionForEffectID: @"grade"];
+  if (gradeDef != nil)
+    {
+      NSMenuItem *gradeItem = [[NSMenuItem alloc] initWithTitle: _(gradeDef.label)
+                                                          action: @selector(addVideoEffectOfType:)
+                                                   keyEquivalent: @""];
+      gradeItem.target = self;
+      gradeItem.representedObject = gradeDef.effectID;
+      [colorMenu addItem: gradeItem];
+      [colorMenu addItem: [NSMenuItem separatorItem]];
+      [gradeItem release];
+    }
+
   for (VEEffectDefinition *def in [VEEffectCatalog allEffects])
     {
+      if ([def.effectID isEqualToString: @"grade"])
+        continue;
       NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: _(def.label)
                                                     action: @selector(addVideoEffectOfType:)
                                              keyEquivalent: @""];
@@ -2327,12 +2355,20 @@ static const NSInteger kParametersPerEffect = 100;
           case VEEffectCategoryTransform:
             [transformMenu addItem: item];
             break;
+          case VEEffectCategoryLook:
+            [looksMenu addItem: item];
+            break;
           default:
             [colorMenu addItem: item];
             break;
         }
       [item release];
     }
+
+  /* A LUT is loaded once, a look preset applied in one click; a
+   * separator keeps the two kinds of "make it look like X" apart. */
+  if ([looksMenu numberOfItems] > 0)
+    [looksMenu addItem: [NSMenuItem separatorItem]];
 
   for (VEEffectPreset *preset in [VEEffectCatalog allPresets])
     {
@@ -2438,18 +2474,34 @@ static const NSInteger kParametersPerEffect = 100;
           [_currentClip.effects addObject: copy];
           [copy release];
         }
+      [self rebuildContent];
+      [_document.viewerController renderAtPosition: [_document.viewerController position]];
+      return;
     }
-  else
-    {
-      VEEffect *e = [VEEffectCatalog freshEffectWithID: effectID];
-      if (e != nil)
-        {
-          [_currentClip.effects addObject: e];
-        }
-    }
+
+  [self addEffectWithID: effectID];
+}
+
+- (void)addEffectWithID:(NSString *)effectID
+{
+  if (_currentClip == nil || effectID == nil)
+    return;
+  VEEffect *e = [VEEffectCatalog freshEffectWithID: effectID];
+  if (e != nil)
+    [_currentClip.effects addObject: e];
 
   [self rebuildContent];
   [_document.viewerController renderAtPosition: [_document.viewerController position]];
+}
+
+/* Color Grade gets its own button, not just a spot in the Add Effect
+ * menu: it is the one video tool that answers "how do I grade this
+ * footage", and a user asking that question should not have to already
+ * know it is filed under Color in a generic effects picker to find it. */
+- (void)addColorGradeEffect:(id)sender
+{
+  (void)sender;
+  [self addEffectWithID: @"grade"];
 }
 
 #pragma mark - Multi-Select Actions
