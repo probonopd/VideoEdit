@@ -95,6 +95,15 @@ int main(void)
   PASS(Kbps(panel) < best && Kbps(panel) > 4000,
        "at a bitrate suited to streaming (%ld)", (long)Kbps(panel));
 
+  /* What it means is said in the terms of the industry. */
+  [[panel valueForKey: @"videoBitrateField"] setStringValue: @"8000"];
+  [panel performSelector: @selector(updateEstimate)];
+  PASS_EQUAL([[panel valueForKey: @"summaryLabel"] stringValue],
+             @"H.264, 1080 x 1920, 25 fps, 8 Mbit/s, AAC 192 kbit/s, 48 kHz",
+             "the panel says what the purpose means");
+  PASS_EQUAL([[panel valueForKey: @"gopLabel"] stringValue],
+             @"50 frames (2 s)", "the GOP size is in frames");
+
   Choose(panel, @"Custom");
   PASS_EQUAL(Size(panel), @"1080x1920@25", "Custom changes nothing");
 
@@ -107,8 +116,8 @@ int main(void)
       SetLength(project, [seconds doubleValue]);
       Choose(panel, @"Small Enough to Mail");
       double megabytes = (Kbps(panel) + 128) * [seconds doubleValue] / 8000.0;
-      PASS(megabytes <= 18.5, "%@ s for mail are %.1f MB at %@", seconds,
-           megabytes, Size(panel));
+      PASS(megabytes <= 18.5, "%d s for mail are %.1f MB at %s", [seconds intValue],
+           megabytes, [Size(panel) UTF8String]);
     }
   SetLength(project, 3 * 3600.0);
   Choose(panel, @"Small Enough to Mail");
@@ -117,15 +126,15 @@ int main(void)
        "and three hours are too long for it, which it says");
   SetLength(project, 60.0);
 
-  Choose(panel, @"Sound Only");
+  Choose(panel, @"Audio Only");
   PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.m4a",
              "sound only is an M4A file");
-  Choose(panel, @"One Picture");
+  Choose(panel, @"Still Image");
   PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.png",
              "one picture is a PNG file");
   PASS(![[panel valueForKey: @"settingsButton"] isEnabled],
        "for which there is nothing to set");
-  Choose(panel, @"Phone Held Upright");
+  Choose(panel, @"Vertical Video 9:16");
   PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.mp4",
              "a film is a film file again");
 
