@@ -597,3 +597,7 @@
 "The file of the lookup table effect cannot be read: %@" = "The file of the lookup table effect cannot be read: %@";
 "no file was chosen" = "no file was chosen";
 "The project uses the effect \"%@\", which this installation does not have." = "The project uses the effect \"%@\", which this installation does not have.";
+"The hardware encoder %@ cannot encode with these settings on this system." = "The hardware encoder %@ cannot encode with these settings on this system.";
+"The selected GPU acceleration has no encoder for this codec." = "The selected GPU acceleration has no encoder for this codec.";
+"No %@ encoder on this system can write these settings." = "No %@ encoder on this system can write these settings.";
+"The export settings do not match the film that was built for them." = "The export settings do not match the film that was built for them.";

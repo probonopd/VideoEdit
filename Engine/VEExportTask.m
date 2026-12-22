@@ -63,16 +63,42 @@ static NSString *VEHardwareEncoderName(VEExportCodec codec,
   return [NSString stringWithFormat: @"%@_%@", family, api];
 }
 
-static NSString *VESoftwareEncoderName(VEExportCodec codec)
+/* The encoders that can write a codec without a GPU, the best one first,
+ * each with the settings it needs to be usable. For AV1 that is speed:
+ * the reference encoder takes eight times as long as the film even for a
+ * small picture. */
+static NSArray<NSArray<NSString *> *> *VESoftwareEncoders(VEExportCodec codec)
 {
   switch (codec)
     {
-      case VEExportCodecH265: return @"libx265";
-      case VEExportCodecVP9: return @"libvpx-vp9";
-      case VEExportCodecAV1: return @"libaom-av1";
-      case VEExportCodecH264: break;
+      case VEExportCodecH264: return @[ @[ @"libx264" ] ];
+      case VEExportCodecH265: return @[ @[ @"libx265" ] ];
+      case VEExportCodecVP9: return @[ @[ @"libvpx-vp9" ] ];
+      case VEExportCodecAV1:
+        return @[ @[ @"libsvtav1", @"preset=8" ],
+                  @[ @"librav1e", @"speed=8" ],
+                  @[ @"libaom-av1", @"cpu-used=6", @"row-mt=1" ] ];
     }
-  return @"libx264";
+  return @[];
+}
+
+static NSString *VECodecName(VEExportCodec codec)
+{
+  switch (codec)
+    {
+      case VEExportCodecH264: return @"H.264";
+      case VEExportCodecH265: return @"H.265";
+      case VEExportCodecVP9: return @"VP9";
+      case VEExportCodecAV1: return @"AV1";
+    }
+  return @"";
+}
+
+static NSError *VEExportError(VEMediaEngineError code, NSString *message)
+{
+  return [NSError errorWithDomain: VEMediaEngineErrorDomain
+                             code: code
+                         userInfo: @{ NSLocalizedDescriptionKey: message }];
 }
 
 /* melt prints progress as carriage-return-separated status lines on its
@@ -124,7 +150,7 @@ static NSString *VEPercentageInLine(NSString *line)
   NSMutableString *_partialLines[2];
   NSMutableString *_stderrTail;
 
-  NSString *_tempXMLPath;
+  NSString *_workingDirectory;
 }
 
 - (instancetype)initWithXMLString:(NSString *)xmlString
@@ -154,7 +180,6 @@ static NSString *VEPercentageInLine(NSString *line)
 {
   [_stateLock lock];
   NSTask *task = _task;
-  NSString *tempPath = [_tempXMLPath copy];
   [_stateLock unlock];
 
   /* A task deallocated mid-run would orphan a running process; tearing it
@@ -162,17 +187,12 @@ static NSString *VEPercentageInLine(NSString *line)
   if (task && task.isRunning)
     [task terminate];
   [task release];
-  if (tempPath)
-    {
-      [[NSFileManager defaultManager] removeItemAtPath: tempPath
-                                                 error: nil];
-      [tempPath release];
-    }
+  [self removeFiles];
   [_partialLines[0] release];
   [_partialLines[1] release];
   [_stderrTail release];
   [_startedAt release];
-  [_tempXMLPath release];
+  [_workingDirectory release];
   [_stateLock release];
   [_xmlString release];
   [_outputURL release];
@@ -180,6 +200,60 @@ static NSString *VEPercentageInLine(NSString *line)
   [_progressHandler release];
   [_completionHandler release];
   [super dealloc];
+}
+
+/* What the graph says about itself in its XML. */
+- (NSString *)graphText:(NSString *)pattern
+{
+  NSRegularExpression *expression =
+    [NSRegularExpression regularExpressionWithPattern: pattern options: 0
+                                                error: NULL];
+  NSTextCheckingResult *match =
+    [expression firstMatchInString: _xmlString options: 0
+                             range: NSMakeRange(0, [_xmlString length])];
+  return match == nil ? nil
+    : [_xmlString substringWithRange: [match rangeAtIndex: 1]];
+}
+
+/* An attribute of the graph's profile, such as "width". */
+- (NSString *)graphProfile:(NSString *)name
+{
+  return [self graphText: [NSString stringWithFormat:
+                            @"<profile[^>]* %@=\"([^\"]+)\"", name]];
+}
+
+/* The graph is built for one size and rate. Settings that ask for another
+ * one would be ignored. */
+- (BOOL)settingsMatchGraph
+{
+  double rate = [[self graphProfile: @"frame_rate_num"] doubleValue]
+    / MAX(1.0, [[self graphProfile: @"frame_rate_den"] doubleValue]);
+  NSNumber *width = _settings[VEExportWidthKey];
+  NSNumber *height = _settings[VEExportHeightKey];
+  NSNumber *fps = _settings[VEExportFPSKey];
+  return (width == nil || [width intValue]
+                            == [[self graphProfile: @"width"] intValue])
+    && (height == nil || [height intValue]
+                           == [[self graphProfile: @"height"] intValue])
+    && (fps == nil || fabs([fps doubleValue] - rate) < 0.001);
+}
+
+/* The files of the graph and the working directory. */
+- (void)removeFiles
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  [_stateLock lock];
+  NSString *working = [[_workingDirectory retain] autorelease];
+  [_stateLock unlock];
+  if (working != nil)
+    [fm removeItemAtPath: working error: NULL];
+
+  NSString *files = [self graphText: [NSString stringWithFormat:
+    @"<property name=\"%@\">([^<]+)</property>",
+    [NSRegularExpression escapedPatternForString: VEGraphFilesProperty]]];
+  /* Only what is surely the engine's. */
+  if ([[files lastPathComponent] hasPrefix: VEGraphFilesPrefix])
+    [fm removeItemAtPath: files error: NULL];
 }
 
 #pragma mark - State
@@ -266,6 +340,11 @@ static NSString *VEPercentageInLine(NSString *line)
     [NSMutableArray arrayWithObjects: @"-silent", @"color:black", @"out=4",
           @"-consumer",
           [@"avformat:" stringByAppendingString: probePath], nil];
+  /* The probe has no graph that would say how large the picture is. */
+  for (NSString *name in @[ @"width", @"height" ])
+    if ([self graphProfile: name] != nil)
+      [arguments addObject: [NSString stringWithFormat: @"%@=%@", name,
+                                      [self graphProfile: name]]];
   [arguments addObjectsFromArray: consumerArguments];
   [arguments addObject: @"an=1"];
 
@@ -328,20 +407,35 @@ static NSString *VEPercentageInLine(NSString *line)
     {
       NSString *reason = rejected
         ? [NSString stringWithFormat:
-                        @"The hardware encoder %@ cannot encode with these "
-                        @"settings on this system.", rejected]
-        : @"The selected GPU acceleration has no encoder for this codec.";
+                        _(@"The hardware encoder %@ cannot encode with these "
+                          @"settings on this system."), rejected]
+        : _(@"The selected GPU acceleration has no encoder for this codec.");
       if (error)
-        *error =
-          [NSError errorWithDomain: VEMediaEngineErrorDomain
-                              code: VEMediaEngineErrorServiceUnavailable
-                          userInfo: @{ NSLocalizedDescriptionKey: reason }];
+        *error = VEExportError(VEMediaEngineErrorServiceUnavailable, reason);
       return nil;
     }
-  return [self consumerArgumentsWithVideoEncoder: VESoftwareEncoderName(codec)
-                                         gpuType: VEExportGpuTypeNone];
+
+  for (NSArray<NSString *> *encoder in VESoftwareEncoders(codec))
+    {
+      NSArray<NSString *> *arguments =
+        [[self consumerArgumentsWithVideoEncoder: encoder[0]
+                                         gpuType: VEExportGpuTypeNone]
+          arrayByAddingObjectsFromArray:
+            [encoder subarrayWithRange: NSMakeRange(1, [encoder count] - 1)]];
+      if ([self probeMelt: meltPath arguments: arguments directory: dir])
+        return arguments;
+    }
+  if (error)
+    *error = VEExportError(VEMediaEngineErrorServiceUnavailable,
+      [NSString stringWithFormat:
+        _(@"No %@ encoder on this system can write these settings."),
+        VECodecName(codec)]);
+  return nil;
 }
 
+/* The graph with the watermark over the finished picture. A text is a
+ * twentieth of the frame high and an image a fifth of it large, each a
+ * little away from the edges; one that is too long is made smaller. */
 - (NSString *)xmlStringWithWatermark
 {
   NSNumber *enabledNum = _settings[VEExportWatermarkEnabledKey];
@@ -356,135 +450,66 @@ static NSString *VEPercentageInLine(NSString *line)
 
   VEExportWatermarkPosition position = positionNum ? [positionNum integerValue] : VEExportWatermarkPositionBottomRight;
 
-  NSString *filterXML = nil;
+  BOOL left = position == VEExportWatermarkPositionTopLeft
+    || position == VEExportWatermarkPositionBottomLeft;
+  BOOL top = position == VEExportWatermarkPositionTopLeft
+    || position == VEExportWatermarkPositionTopRight;
+  BOOL middle = position == VEExportWatermarkPositionCenter;
+  NSString *halign = middle ? @"center" : left ? @"left" : @"right";
+  NSString *valign = middle ? @"middle" : top ? @"top" : @"bottom";
 
+  NSString *service = nil;
+  NSDictionary<NSString *, NSString *> *settings = nil;
   if (watermarkText.length > 0)
     {
-      NSString *geometry = [self geometryStringForPosition:position size:0.15];
-      filterXML = [NSString stringWithFormat:
-        @"  <filter mlt_service=\"text\">\n"
-        @"    <property name=\"string\">%@</property>\n"
-        @"    <property name=\"weight\">200</property>\n"
-        @"    <property name=\"colour\">white</property>\n"
-        @"    <property name=\"outlinecolour\">black</property>\n"
-        @"    <property name=\"outline\">1</property>\n"
-        @"    <property name=\"rect\">%@:%g</property>\n"
-        @"  </filter>\n",
-        [self escapeXMLString:watermarkText],
-        geometry,
-        opacity];
+      int height = [[self graphProfile: @"height"] intValue];
+      service = @"text";
+      settings = @{
+        @"argument": watermarkText,
+        @"geometry": [NSString stringWithFormat:
+          @"3%%/3%%:94%%x94%%:%d%%", (int)lround(opacity * 100.0)],
+        @"halign": halign,
+        @"valign": valign,
+        @"size": [NSString stringWithFormat: @"%d", MAX(8, height / 20)],
+        @"weight": @"700",
+        @"fgcolour": @"0xffffffff",
+        @"bgcolour": @"0x00000000",
+        @"olcolour": @"0x000000ff",
+        @"outline": [NSString stringWithFormat: @"%d", MAX(1, height / 360)]
+      };
     }
   else if (watermarkImagePath.length > 0)
     {
-      NSString *geometry = [self geometryStringForPosition:position size:0.2];
-      filterXML = [NSString stringWithFormat:
-        @"  <filter mlt_service=\"watermark\">\n"
-        @"    <property name=\"input\">%@</property>\n"
-        @"    <property name=\"rect\">%@:%g</property>\n"
-        @"  </filter>\n",
-        [self escapeXMLString:watermarkImagePath],
-        geometry,
-        opacity];
+      service = @"watermark";
+      settings = @{
+        @"resource": watermarkImagePath,
+        @"composite.rect": [NSString stringWithFormat:
+          @"%d%%/%d%%:20%%x20%%:%d%%", middle ? 40 : left ? 3 : 77,
+          middle ? 40 : top ? 3 : 77, (int)lround(opacity * 100.0)],
+        @"composite.halign": halign,
+        @"composite.valign": valign,
+        @"composite.fill": @"1"
+      };
     }
   else
-    {
-      return _xmlString;
-    }
-
-  NSRange tractorRange = [_xmlString rangeOfString:@"<tractor"];
-  if (tractorRange.location == NSNotFound)
     return _xmlString;
 
-  NSUInteger insertPos = NSMaxRange(tractorRange);
-  NSRange endTagRange = [_xmlString rangeOfString:@">" options:0 range:NSMakeRange(insertPos, [_xmlString length] - insertPos)];
-  if (endTagRange.location == NSNotFound)
-    return _xmlString;
+  NSMutableString *filter =
+    [NSMutableString stringWithFormat: @"<filter mlt_service=\"%@\">", service];
+  for (NSString *name in settings)
+    [filter appendFormat: @"<property name=\"%@\">%@</property>", name,
+            [self escapeXMLString: settings[name]]];
+  [filter appendString: @"</filter>"];
 
-  insertPos = NSMaxRange(endTagRange);
-
-  return [_xmlString stringByReplacingCharactersInRange:NSMakeRange(insertPos, 0)
-                                            withString:filterXML];
-}
-
-- (NSString *)xmlStringWithChapters:(NSString *)baseXML
-{
-  NSNumber *includeChapters = _settings[VEExportIncludeChaptersKey];
-  if (!includeChapters || ![includeChapters boolValue])
-    return baseXML;
-
-  NSArray *markers = _settings[@"markers"];
-  if (!markers || markers.count == 0)
-    return baseXML;
-
-  NSMutableString *chapterProps = [NSMutableString string];
-  for (NSDictionary *marker in markers)
-    {
-      NSNumber *timeNum = marker[@"time"];
-      NSString *label = marker[@"label"] ?: @"Chapter";
-      if (!timeNum)
-        continue;
-      double time = [timeNum doubleValue];
-      NSInteger hours = (NSInteger)(time / 3600);
-      NSInteger minutes = ((NSInteger)time % 3600) / 60;
-      double seconds = fmod(time, 60);
-      NSString *chapterStr = [NSString stringWithFormat:@"chapter:%02ld:%02ld:%06.3f=%@",
-                             (long)hours, (long)minutes, seconds, label];
-      [chapterProps appendFormat:@"<property name=\"%@\">%@</property>\n",
-       [self escapeXMLString:chapterStr],
-       [self escapeXMLString:label]];
-    }
-
-  if (chapterProps.length == 0)
-    return baseXML;
-
-  NSRange tractorRange = [baseXML rangeOfString:@"<tractor"];
-  if (tractorRange.location == NSNotFound)
-    return baseXML;
-
-  NSUInteger insertPos = NSMaxRange(tractorRange);
-  NSRange endTagRange = [baseXML rangeOfString:@">" options:0 range:NSMakeRange(insertPos, [baseXML length] - insertPos)];
-  if (endTagRange.location == NSNotFound)
-    return baseXML;
-
-  insertPos = NSMaxRange(endTagRange);
-
-  return [baseXML stringByReplacingCharactersInRange:NSMakeRange(insertPos, 0)
-                                            withString:chapterProps];
-}
-
-- (NSString *)geometryStringForPosition:(VEExportWatermarkPosition)position size:(double)size
-{
-  double width = size;
-  double height = size;
-  double x = 0.0;
-  double y = 0.0;
-
-  switch (position)
-    {
-      case VEExportWatermarkPositionTopLeft:
-        x = 0.0;
-        y = 0.0;
-        break;
-      case VEExportWatermarkPositionTopRight:
-        x = 1.0 - width;
-        y = 0.0;
-        break;
-      case VEExportWatermarkPositionBottomLeft:
-        x = 0.0;
-        y = 1.0 - height;
-        break;
-      case VEExportWatermarkPositionBottomRight:
-        x = 1.0 - width;
-        y = 1.0 - height;
-        break;
-      case VEExportWatermarkPositionCenter:
-        x = (1.0 - width) / 2.0;
-        y = (1.0 - height) / 2.0;
-        break;
-    }
-
-  return [NSString stringWithFormat:@"%g%%,%g%%:%g%%,%g%%",
-          x * 100, y * 100, width * 100, height * 100];
+  /* The film is the last tractor; transitions are tractors before it. */
+  NSRange end = [_xmlString rangeOfString: @"</tractor>"
+                                  options: NSBackwardsSearch];
+  if (end.location == NSNotFound)
+    [NSException raise: NSInvalidArgumentException
+                format: @"The render graph has no film in it"];
+  return [_xmlString stringByReplacingCharactersInRange:
+                       NSMakeRange(end.location, 0)
+                                             withString: filter];
 }
 
 - (NSString *)escapeXMLString:(NSString *)input
@@ -502,7 +527,9 @@ static NSString *VEPercentageInLine(NSString *line)
 
 /* Consumer options after "avformat:<path>" for the given video encoder.
  * Unknown or empty settings are simply not emitted rather than guessed
- * at. */
+ * at. Size and rate are not among them: they are in the graph, and melt
+ * that is given one of them leaves everything else about the picture at
+ * its default, which is interlaced PAL with pixels that are not square. */
 - (NSArray<NSString *> *)consumerArgumentsWithVideoEncoder:(NSString *)encoder
                                                    gpuType:(VEExportGpuType)gpuType
 {
@@ -523,12 +550,6 @@ static NSString *VEPercentageInLine(NSString *line)
             [NSString stringWithFormat: @"%@=%@", key, text]];
     };
 
-  emit(@"width", _settings[VEExportWidthKey]);
-  emit(@"height", _settings[VEExportHeightKey]);
-  /* "r" and not "fps": the consumer's fps property is read-only, it
-   * reports the profile's rate. The graph is already built for this rate,
-   * so this only pins what the encoder writes. */
-  emit(@"r", _settings[VEExportFPSKey]);
   emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
 
   if ([_settings[VEExportAudioOnlyKey] boolValue])
@@ -608,10 +629,19 @@ static NSString *VEPercentageInLine(NSString *line)
       return NO;
     }
 
+  if (![self settingsMatchGraph])
+    {
+      if (error)
+        *error = VEExportError(VEMediaEngineErrorBadSettings,
+          _(@"The export settings do not match the film that was built for "
+            @"them."));
+      return NO;
+    }
+
   NSString *dir =
     [NSTemporaryDirectory()
          stringByAppendingPathComponent:
-             [NSString stringWithFormat: @"VideoEdit-export-%@",
+             [NSString stringWithFormat: @"VideoEdit-export-%d-%@", getpid(),
                    [NSUUID UUID].UUIDString]];
   if (![[NSFileManager defaultManager]
                createDirectoryAtPath: dir
@@ -629,8 +659,11 @@ static NSString *VEPercentageInLine(NSString *line)
                        @"created.") }];
       return NO;
     }
+  [_stateLock lock];
+  _workingDirectory = [dir copy];
+  [_stateLock unlock];
   NSString *xmlPath = [dir stringByAppendingPathComponent: @"graph.xml"];
-  NSString *finalXML = [self xmlStringWithChapters:[self xmlStringWithWatermark]];
+  NSString *finalXML = [self xmlStringWithWatermark];
   if (![finalXML writeToFile: xmlPath
                     atomically: YES
                       encoding: NSUTF8StringEncoding
@@ -645,9 +678,6 @@ static NSString *VEPercentageInLine(NSString *line)
                      _(@"The render graph could not be written.") }];
       return NO;
     }
-  [_stateLock lock];
-  _tempXMLPath = [xmlPath copy];
-  [_stateLock unlock];
 
   NSArray<NSString *> *consumerArguments =
     [self consumerArgumentsProbingWithMelt: meltPath
@@ -883,10 +913,7 @@ static NSString *VEPercentageInLine(NSString *line)
   if (alreadyDone)
     return;
 
-  NSString *tempPath = info[@"tempXML"];
-  if (tempPath)
-    [[NSFileManager defaultManager] removeItemAtPath: tempPath
-                                               error: nil];
+  [self removeFiles];
 
   NSError *error = info[@"error"];   /* nil on success */
 
@@ -959,7 +986,6 @@ static NSString *VEPercentageInLine(NSString *line)
 
   [_stateLock lock];
   BOOL wasCancelled = _cancelled;
-  NSString *tempPath = [[_tempXMLPath copy] autorelease];
   [_stateLock unlock];
 
   if (wasCancelled)
@@ -970,8 +996,6 @@ static NSString *VEPercentageInLine(NSString *line)
             @{ NSLocalizedDescriptionKey: _(@"The export was cancelled.") }];
 
   NSMutableDictionary *info = [NSMutableDictionary dictionary];
-  if (tempPath)
-    info[@"tempXML"] = tempPath;
   if (error)
     info[@"error"] = error;
 

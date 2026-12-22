@@ -253,7 +253,7 @@ static NSError *VEMissingServiceError(NSString *service)
   NSFileManager *fm = [NSFileManager defaultManager];
   if (_filesDirectory == nil)
     _filesDirectory = [[NSTemporaryDirectory() stringByAppendingPathComponent:
-      [NSString stringWithFormat: @"VideoEdit-graph-%@",
+      [NSString stringWithFormat: @"%@%d-%@", VEGraphFilesPrefix, getpid(),
                 [[NSUUID UUID] UUIDString]]] copy];
   [fm createDirectoryAtPath: _filesDirectory
       withIntermediateDirectories: YES attributes: nil error: NULL];
@@ -382,8 +382,10 @@ static NSError *VEMissingServiceError(NSString *service)
   if (![self canRenderTitles: error])
     return nil;
 
-  NSImage *canvas = [VETitleRenderer imageForTitlePayload: payload
-                                                frameSize: NSMakeSize(_width, _height)];
+  NSImage *canvas =
+    [VETitleRenderer imageForTitlePayload: payload
+                                frameSize: NSMakeSize(_width, _height)
+                               pixelScale: _pixelScale];
   NSBitmapImageRep *rep =
     [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
   if (!rep)
@@ -1783,6 +1785,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     mlt_factory_consumer(_profile, "xml", path.fileSystemRepresentation);
   if (!consumer)
     return nil;
+  /* Names of properties that are ours start with this. */
+  mlt_properties_set(MLT_CONSUMER_PROPERTIES(consumer), "store", "videoedit");
   mlt_consumer_connect(consumer, MLT_TRACTOR_SERVICE(_tractor));
   mlt_consumer_start(consumer);
   /* The xml consumer serializes synchronously during start; the bounded
@@ -1832,7 +1836,19 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                             (double)height / project.settings.height);
   NSString *xml = nil;
   if ([engine synchronizeWithProject: copy error: error])
-    xml = [[[engine mltXMLString] retain] autorelease];
+    {
+      if (engine->_filesDirectory != nil)
+        mlt_properties_set(MLT_TRACTOR_PROPERTIES(engine->_tractor),
+                           [VEGraphFilesProperty UTF8String],
+                           [engine->_filesDirectory UTF8String]);
+      xml = [engine mltXMLString];
+      /* The files now belong to the export, which runs after this. */
+      if (xml != nil)
+        {
+          [engine->_filesDirectory release];
+          engine->_filesDirectory = nil;
+        }
+    }
   [engine release];
   [copy release];
 

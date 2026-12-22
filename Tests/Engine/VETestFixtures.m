@@ -107,7 +107,8 @@ NSString *VETestToneMP4(void)
                   @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
                   @"-t 4 -af volume=2 -ac 2 "
                   @"-c:v libx264 -preset ultrafast -crf 16 -g 5 "
-                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+                  @"-vf scale=out_color_matrix=bt709 -pix_fmt yuv420p "
+                  @"-colorspace bt709 -c:a pcm_s16le -f mov");
 }
 
 NSString *VETestCornersMP4(void)
@@ -120,7 +121,8 @@ NSString *VETestCornersMP4(void)
                   @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
                   @"-t 4 -af volume=2 -ac 2 "
                   @"-c:v libx264 -preset ultrafast -crf 10 -g 5 "
-                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+                  @"-vf scale=out_color_matrix=bt709 -pix_fmt yuv420p "
+                  @"-colorspace bt709 -c:a pcm_s16le -f mov");
 }
 
 NSString *VETestNoiseWAV(int seed, double delaySeconds)

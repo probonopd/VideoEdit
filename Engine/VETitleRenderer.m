@@ -11,12 +11,20 @@
 
 @implementation VETitleRenderer
 
++ (NSImage *)imageForTitlePayload:(NSDictionary *)payload
+                        frameSize:(NSSize)frameSize
+{
+  return [self imageForTitlePayload: payload frameSize: frameSize
+                         pixelScale: 1.0];
+}
+
 /* Drawing goes through an NSImage lockFocus canvas because the cairo
  * backend never syncs bitmap-rep-backed contexts outside a window
  * (flushGraphics even crashes against X11); lockFocus is the one
  * offscreen path that reliably produces pixels headless. */
 + (NSImage *)imageForTitlePayload:(NSDictionary *)payload
                         frameSize:(NSSize)frameSize
+                       pixelScale:(double)pixelScale
 {
   CGFloat w = frameSize.width;
   CGFloat h = frameSize.height;
@@ -36,7 +44,7 @@
   NSString *text = payload[VETitleTextKey];
   if (![text isKindOfClass: [NSString class]])
     text = @"";
-  CGFloat fontSize = [payload[VETitleFontSizeKey] doubleValue];
+  CGFloat fontSize = [payload[VETitleFontSizeKey] doubleValue] * pixelScale;
   if (fontSize <= 0.0)
     fontSize = h / 8.0;
   NSString *fontName = payload[VETitleFontNameKey];
