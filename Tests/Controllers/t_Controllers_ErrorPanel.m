@@ -90,6 +90,31 @@ int main(void)
                                 explanation: nil
                                      detail: nil];
     PASS(empty != nil, "and one without explanation or detail");
+
+    /* A long file name and a list stay inside the panel, line by line. */
+    NSString *name = [@"" stringByPaddingToLength: 140
+                                       withString: @"Holiday_with_mum_"
+                                  startingAtIndex: 0];
+    VEErrorPanel *list = [[[VEErrorPanel alloc]
+      initWithMessage: [name stringByAppendingString: @" could not be read."]
+          explanation: [name stringByAppendingString:
+                         @": empty\nshort.mp4: empty\nAll others are there."]
+               detail: nil] autorelease];
+    NSView *content = [[list window] contentView];
+    BOOL inside = YES, listed = NO;
+    for (NSView *view in [content subviews])
+      {
+        if (NSMaxX([view frame]) > NSWidth([content bounds])
+            || NSMinY([view frame]) < 0.0
+            || NSMaxY([view frame]) > NSHeight([content bounds]))
+          inside = NO;
+        if ([view isKindOfClass: [NSTextField class]]
+            && [[(NSTextField *)view stringValue]
+                 hasSuffix: @"\nshort.mp4: empty\nAll others are there."])
+          listed = YES;
+      }
+    PASS(inside, "long names are broken rather than cut off");
+    PASS(listed, "and every file of a list has a line of its own");
     [empty release];
   }
 

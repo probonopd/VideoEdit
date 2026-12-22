@@ -9,12 +9,19 @@
 #import <Foundation/Foundation.h>
 #import "VEMediaAsset.h"
 #import "VEThumbnailCache.h"
+#import "VEWaveformCache.h"
 
 NSString * const VEMediaBrowserAssetsPasteboardType =
   @"org.gnustep.videomedia.browser-assets";
 
 static const CGFloat kTopBarHeight = 30.0;
-static const CGFloat kCellWidth = 122.0;
+static const CGFloat kActivityHeight = 44.0;
+/* How many bars the picture of a sound is made of. */
+static const NSUInteger kSoundBars = 38;
+/* Between these the cells fill the width, two beside each other at the
+ * browser's usual width. */
+static const CGFloat kMinCellWidth = 104.0;
+static const CGFloat kMaxCellWidth = 150.0;
 static const CGFloat kThumbHeight = 88.0;
 static const CGFloat kCellGap = 10.0;
 static const CGFloat kGridMargin = 8.0;
@@ -52,7 +59,18 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   NSSearchField *_searchField;
   NSPopUpButton *_sortButton;
 
+  /* Shown while files are imported, otherwise hidden. */
+  NSTextField *_activityLabel;
+  NSProgressIndicator *_activityBar;
+  NSButton *_stopButton;
+  /* Shown while there is no media at all. */
+  NSButton *_importButton;
+
+  NSSet<NSString *> *_usedIDs;
+  NSMutableSet<NSString *> *_missingIDs;    // files that are not there
+
   NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
+  NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *_soundBars;
   BOOL _dragArmed;
   NSPoint _mouseDownPoint;
 
@@ -72,7 +90,10 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       _assets = [[NSArray alloc] init];
       _displayed = [[NSArray alloc] init];
       _selectedIDs = [[NSMutableArray alloc] init];
+      _usedIDs = [[NSSet alloc] init];
+      _missingIDs = [[NSMutableSet alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
+      _soundBars = [[NSMutableDictionary alloc] init];
       [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType, @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
       [self buildInterface];
     }
@@ -84,7 +105,10 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_assets release];
   [_displayed release];
   [_selectedIDs release];
+  [_usedIDs release];
+  [_missingIDs release];
   [_thumbnailCache release];
+  [_soundBars release];
   [super dealloc];
 }
 
@@ -133,7 +157,59 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_sortButton setAutoresizingMask: NSViewMinXMargin];
   [self addSubview: _sortButton];
   [_sortButton release];
+
+  _activityLabel = [[NSTextField alloc]
+    initWithFrame: NSMakeRect(kGridMargin, kTopBarHeight + 4, 100, 14)];
+  [_activityLabel setEditable: NO];
+  [_activityLabel setSelectable: NO];
+  [_activityLabel setBordered: NO];
+  [_activityLabel setDrawsBackground: NO];
+  [_activityLabel setFont: [NSFont systemFontOfSize: 10]];
+  [[_activityLabel cell] setLineBreakMode: NSLineBreakByTruncatingMiddle];
+  [_activityLabel setHidden: YES];
+  [self addSubview: _activityLabel];
+  [_activityLabel release];
+
+  _activityBar = [[NSProgressIndicator alloc]
+    initWithFrame: NSMakeRect(kGridMargin, kTopBarHeight + 24, 100, 12)];
+  [_activityBar setIndeterminate: NO];
+  [_activityBar setMinValue: 0.0];
+  [_activityBar setMaxValue: 1.0];
+  [_activityBar setHidden: YES];
+  [self addSubview: _activityBar];
+  [_activityBar release];
+
+  _stopButton = [[self smallButtonWithTitle: _(@"Stop")] retain];
+  [_stopButton setToolTip:
+    _(@"Leave out the files that have not been imported yet")];
+  [_stopButton setHidden: YES];
+  [self addSubview: _stopButton];
+  [_stopButton release];
+
+  /* Up the responder chain, to whoever File > Import Media goes to. */
+  _importButton = [[self smallButtonWithTitle: _(@"Import Media...")] retain];
+  [_importButton setTarget: nil];
+  [_importButton setAction: @selector(importMedia:)];
+  [_importButton setToolTip:
+    _(@"Choose films, photos and sound, or a folder full of them")];
+  [_importButton setHidden: YES];
+  [self addSubview: _importButton];
+  [_importButton release];
+
   [self layoutHorizontalControls];
+}
+
+- (NSButton *)smallButtonWithTitle:(NSString *)title
+{
+  NSButton *button = [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, 60, 20)];
+  [button setTitle: title];
+  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setFont: [NSFont systemFontOfSize: 11]];
+  NSRect frame = [button frame];
+  frame.size.width = ceil([title sizeWithAttributes:
+    @{ NSFontAttributeName: [button font] }].width) + 30.0;
+  [button setFrame: frame];
+  return [button autorelease];
 }
 
 - (void)layoutHorizontalControls
@@ -149,6 +225,70 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   if (searchFrame.size.width < 80)
     searchFrame.size.width = 80;
   _searchField.frame = searchFrame;
+
+  NSRect stop = [_stopButton frame];
+  stop.origin = NSMakePoint(width - kGridMargin - NSWidth(stop),
+                            kTopBarHeight + 20);
+  [_stopButton setFrame: stop];
+  [_activityLabel setFrame: NSMakeRect(kGridMargin, kTopBarHeight + 3,
+                                       width - 2 * kGridMargin, 15)];
+  [_activityBar setFrame:
+    NSMakeRect(kGridMargin, kTopBarHeight + 24,
+               NSMinX(stop) - 2 * kGridMargin, 12)];
+  [self layoutImportButton];
+}
+
+- (void)layoutImportButton
+{
+  [_importButton setHidden: [_assets count] > 0 || [self isActive]];
+  NSRect frame = [_importButton frame];
+  frame.origin = NSMakePoint(
+    floor((NSWidth(self.bounds) - NSWidth(frame)) / 2),
+    NSMaxY([self emptyMessageRect]) + 12);
+  [_importButton setFrame: frame];
+}
+
+#pragma mark - Activity
+
+- (BOOL)isActive
+{
+  return _activityLabel != nil && ![_activityLabel isHidden];
+}
+
+- (NSString *)activityText
+{
+  return [self isActive] ? [_activityLabel stringValue] : nil;
+}
+
+- (void)setActivityStopTarget:(id)target action:(SEL)action
+{
+  [_stopButton setTarget: target];
+  [_stopButton setAction: action];
+}
+
+- (void)showActivity:(NSString *)text fraction:(double)fraction
+{
+  BOOL wasActive = [self isActive];
+  BOOL active = text != nil;
+  if (active)
+    {
+      [_activityLabel setStringValue: text];
+      [_activityLabel setToolTip: text];
+      [_activityBar setDoubleValue: fraction];
+    }
+  if (active == wasActive)
+    return;
+  [_activityLabel setHidden: !active];
+  [_activityBar setHidden: !active];
+  [_stopButton setHidden: !active];
+  [self reloadData];
+}
+
+/* Where the grid begins. */
+- (CGFloat)gridTop
+{
+  return kTopBarHeight + ([self isActive] ? kActivityHeight : 0.0)
+         + kGridMargin;
 }
 
 /* GNUstep's -setFrame: (used by NSSplitView) changes the size without
@@ -158,6 +298,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 {
   [super resizeSubviewsWithOldSize: oldSize];
   [self layoutHorizontalControls];
+  [self renewToolTips];
 }
 
 #pragma mark - Public API
@@ -178,10 +319,41 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   return selected;
 }
 
+- (void)setUsedAssetIDs:(NSSet<NSString *> *)assetIDs
+{
+  if ([_usedIDs isEqualToSet: assetIDs])
+    return;
+  [_usedIDs release];
+  _usedIDs = [assetIDs copy];
+  [self setNeedsDisplay: YES];
+}
+
+- (void)selectAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  [_selectedIDs removeAllObjects];
+  for (VEMediaAsset *asset in assets)
+    if ([_displayed containsObject: asset])
+      [_selectedIDs addObject: asset.uniqueID];
+  VEMediaAsset *first = [[self selectedAssets] firstObject];
+  if (first != nil)
+    [self scrollRectToVisible:
+      [[self cellFrameForIndex: [_displayed indexOfObject: first]] wholeRect]];
+  [self notifySelectionChanged];
+  [self setNeedsDisplay: YES];
+}
+
 - (void)reloadData
 {
+  [_missingIDs removeAllObjects];
+  for (VEMediaAsset *asset in _assets)
+    if (asset.fileURL != nil && ![asset fileExists])
+      [_missingIDs addObject: asset.uniqueID];
+  /* A sound may have been read since. */
+  [_soundBars removeAllObjects];
+
   [self reapplyFilterAndSort];
   [self resizeToContent];
+  [self layoutImportButton];
   [self setNeedsDisplay: YES];
 }
 
@@ -190,13 +362,14 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 - (void)resizeToContent
 {
   NSInteger rows = [self rowCount];
-  CGFloat height = kTopBarHeight + kGridMargin + rows * (kThumbHeight + 34
+  CGFloat height = [self gridTop] + rows * (kThumbHeight + 34
                                                          + kCellGap);
   NSRect frame = self.frame;
   frame.size.height = MAX(height, NSHeight(self.superview.bounds) > 0
                                    ? self.superview.bounds.size.height
                                    : height);
   [super setFrameSize: frame.size];
+  [self renewToolTips];
 }
 
 #pragma mark - Filter and sort
@@ -270,8 +443,17 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 {
   CGFloat usable = width - 2 * kGridMargin;
   NSInteger columns = (NSInteger) ((usable + kCellGap)
-                                   / (kCellWidth + kCellGap));
+                                   / (kMinCellWidth + kCellGap));
   return MAX(columns, 1);
+}
+
+- (CGFloat)cellWidth
+{
+  CGFloat width = NSWidth(self.bounds);
+  NSInteger columns = [self columnsForWidth: width];
+  CGFloat each = floor((width - 2 * kGridMargin + kCellGap) / columns)
+                 - kCellGap;
+  return MAX(kMinCellWidth, MIN(each, kMaxCellWidth));
 }
 
 - (NSInteger)rowCount
@@ -286,14 +468,13 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   NSInteger row = index / columns;
   NSInteger column = index % columns;
   NSRect whole = NSMakeRect(kGridMargin
-                              + column * (kCellWidth + kCellGap),
-                            kTopBarHeight + kGridMargin
-                              + row * (kThumbHeight + 34 + kCellGap),
-                            kCellWidth, kThumbHeight + 34);
+                              + column * ([self cellWidth] + kCellGap),
+                            [self gridTop] + row * (kThumbHeight + 34 + kCellGap),
+                            [self cellWidth], kThumbHeight + 34);
   VEBrowserCellFrame *cell = [[VEBrowserCellFrame alloc] init];
   cell.wholeRect = whole;
   cell.thumbRect = NSMakeRect(whole.origin.x, whole.origin.y,
-                              kCellWidth, kThumbHeight);
+                              [self cellWidth], kThumbHeight);
   cell.assetIndex = index;
   [cell autorelease];
   return cell;
@@ -303,16 +484,16 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 {
   NSInteger columns = [self columnsForWidth: self.bounds.size.width];
   CGFloat relX = p.x - kGridMargin;
-  CGFloat relY = p.y - kTopBarHeight - kGridMargin;
+  CGFloat relY = p.y - [self gridTop];
   if (relX < 0 || relY < 0)
     return -1;
-  NSInteger column = (NSInteger) (relX / (kCellWidth + kCellGap));
+  NSInteger column = (NSInteger) (relX / ([self cellWidth] + kCellGap));
   NSInteger row = (NSInteger) (relY / (kThumbHeight + 34 + kCellGap));
   if (column >= columns)
     return -1;
-  CGFloat inCellX = relX - column * (kCellWidth + kCellGap);
+  CGFloat inCellX = relX - column * ([self cellWidth] + kCellGap);
   CGFloat inCellY = relY - row * (kThumbHeight + 34 + kCellGap);
-  if (inCellX > kCellWidth || inCellY > kThumbHeight + 34)
+  if (inCellX > [self cellWidth] || inCellY > kThumbHeight + 34)
     return -1;
   NSInteger index = row * columns + column;
   return index < (NSInteger) [_displayed count] ? index : -1;
@@ -339,8 +520,10 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (NSString *)emptyMessage
 {
+  if ([self isActive] && _assets.count == 0)
+    return @"";
   return _assets.count == 0
-    ? _(@"No media yet. Import files to get started.")
+    ? _(@"No media yet. Drag films, photos and music here, or import them.")
     : _(@"Nothing matches the current search.");
 }
 
@@ -399,7 +582,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
   NSInteger columns = [self columnsForWidth: self.bounds.size.width];
   NSInteger firstRow = MAX(0, (NSInteger) ((dirtyRect.origin.y
-                                            - kTopBarHeight)
+                                            - [self gridTop])
                                            / (kThumbHeight + 34
                                               + kCellGap)) - 1);
   NSInteger lastRow = MIN([self rowCount] - 1,
@@ -465,21 +648,13 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
      }
   else
     {
-      NSString *glyph = asset.mediaType == VEMediaTypeAudio
-        ? @"\u266B" : (asset.mediaType == VEMediaTypeImage ? @"@" : @"V");
-      NSDictionary *attrs = @{
-        NSFontAttributeName: [NSFont systemFontOfSize: 34],
-        NSForegroundColorAttributeName:
-          [NSColor colorWithCalibratedWhite: 0.55 alpha: 1.0]
-      };
-      NSSize glyphSize = [glyph sizeWithAttributes: attrs];
-      [glyph drawAtPoint: NSMakePoint(
-                           thumb.origin.x
-                             + (thumb.size.width - glyphSize.width) / 2,
-                           thumb.origin.y
-                             + (thumb.size.height - glyphSize.height) / 2)
-          withAttributes: attrs];
+      if (asset.mediaType != VEMediaTypeAudio
+          || ![self drawSoundOfAsset: asset inRect: thumb])
+        [self drawSignForType: asset.mediaType inRect: thumb];
     }
+
+  if ([_usedIDs containsObject: asset.uniqueID])
+    [self drawUsedSignInRect: thumb];
 
   if (selected)
     {
@@ -496,7 +671,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
     NSFontAttributeName: [NSFont systemFontOfSize: 10],
     NSForegroundColorAttributeName: [NSColor blackColor]
   };
-  CGFloat nameWidth = kCellWidth - 4;
+  CGFloat nameWidth = [self cellWidth] - 4;
   NSString *name = [self truncated: asset.name toWidth: nameWidth
                         attributes: nameAttrs];
   [name drawAtPoint: NSMakePoint(thumb.origin.x + 2,
@@ -506,9 +681,13 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   NSDictionary *metaAttrs = @{
     NSFontAttributeName: [NSFont systemFontOfSize: 9],
     NSForegroundColorAttributeName:
-      [NSColor colorWithCalibratedWhite: 0.4 alpha: 1.0]
+      [_missingIDs containsObject: asset.uniqueID]
+        ? [NSColor colorWithCalibratedRed: 0.75 green: 0.1 blue: 0.1 alpha: 1.0]
+        : [NSColor colorWithCalibratedWhite: 0.4 alpha: 1.0]
   };
-  NSString *meta = [self metaLineForAsset: asset];
+  NSString *meta = [self truncated: [self metaLineForAsset: asset]
+                           toWidth: nameWidth
+                        attributes: metaAttrs];
   [meta drawAtPoint: NSMakePoint(thumb.origin.x + 2,
                                  NSMaxY(thumb) + 15)
       withAttributes: metaAttrs];
@@ -531,33 +710,202 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   return @"";
 }
 
-- (NSString *)metaLineForAsset:(VEMediaAsset *)asset
+- (NSString *)kindOfAsset:(VEMediaAsset *)asset
 {
-  NSString *kind = @"Video";
   switch (asset.mediaType)
     {
       case VEMediaTypeAudio:
-        kind = @"Audio";
-        break;
+        return _(@"Sound");
       case VEMediaTypeImage:
-        kind = @"Photo";
-        break;
+        return _(@"Photo");
       case VEMediaTypeVideo:
-      default:
         break;
     }
+  return _(@"Video");
+}
 
-  if (asset.mediaType == VEMediaTypeImage)
-    return [NSString stringWithFormat: @"%@ %dx%d", kind, asset.width,
-                     asset.height];
-  if (asset.mediaType == VEMediaTypeAudio)
-    return [NSString stringWithFormat: @"%@ %ld:%02ld", kind,
-                     (long) asset.durationSeconds / 60,
-                     (long) asset.durationSeconds % 60];
-  return [NSString stringWithFormat: @"%@ %ld:%02ld %dx%d", kind,
-                   (long) asset.durationSeconds / 60,
-                   (long) asset.durationSeconds % 60,
-                   asset.width, asset.height];
+- (NSString *)durationOfAsset:(VEMediaAsset *)asset
+{
+  long seconds = lround(asset.durationSeconds);
+  if (seconds >= 3600)
+    return [NSString stringWithFormat: @"%ld:%02ld:%02ld", seconds / 3600,
+                     seconds / 60 % 60, seconds % 60];
+  return [NSString stringWithFormat: @"%ld:%02ld", seconds / 60, seconds % 60];
+}
+
+- (NSString *)metaLineForAsset:(VEMediaAsset *)asset
+{
+  if ([_missingIDs containsObject: asset.uniqueID])
+    return _(@"File not found");
+  NSString *line = [self kindOfAsset: asset];
+  if (asset.mediaType != VEMediaTypeImage)
+    line = [line stringByAppendingFormat: @" %@",
+                 [self durationOfAsset: asset]];
+  if (asset.mediaType != VEMediaTypeAudio)
+    line = [line stringByAppendingFormat: @" %dx%d", asset.width,
+                 asset.height];
+  return line;
+}
+
+/* The louder of every stretch, for the picture of a sound. Read once: the
+ * file with the peaks of a long song is large. */
+- (NSArray<NSNumber *> *)soundBarsForAsset:(VEMediaAsset *)asset
+{
+  if (asset.uniqueID == nil)
+    return nil;
+  NSArray<NSNumber *> *bars = _soundBars[asset.uniqueID];
+  if (bars != nil)
+    return bars;
+
+  NSMutableArray<NSNumber *> *loudest = [NSMutableArray array];
+  NSData *data = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
+  NSArray<NSNumber *> *peaks = data == nil ? nil
+    : [NSPropertyListSerialization propertyListWithData: data
+                                                options: NSPropertyListImmutable
+                                                 format: NULL
+                                                  error: NULL][@"peaks"];
+  NSUInteger count = [peaks count];
+  for (NSUInteger bar = 0; count >= kSoundBars && bar < kSoundBars; bar++)
+    {
+      double loud = 0.0;
+      for (NSUInteger i = bar * count / kSoundBars;
+           i < (bar + 1) * count / kSoundBars; i++)
+        loud = MAX(loud, [peaks[i] doubleValue]);
+      [loudest addObject: @(loud)];
+    }
+  _soundBars[asset.uniqueID] = loudest;
+  return loudest;
+}
+
+/* NO while the sound has not been read yet. */
+- (BOOL)drawSoundOfAsset:(VEMediaAsset *)asset inRect:(NSRect)thumb
+{
+  NSArray<NSNumber *> *bars = [self soundBarsForAsset: asset];
+  if ([bars count] == 0)
+    return NO;
+  double loudest = [[bars valueForKeyPath: @"@max.doubleValue"] doubleValue];
+  [[NSColor colorWithCalibratedRed: 0.25 green: 0.55 blue: 0.32
+                             alpha: 1.0] setFill];
+  CGFloat step = (NSWidth(thumb) - 8.0) / [bars count];
+  for (NSUInteger i = 0; i < [bars count]; i++)
+    {
+      /* Relative to the loudest: a quiet recording is still a sound. */
+      double part = loudest > 0.0 ? [bars[i] doubleValue] / loudest : 0.0;
+      CGFloat height = MAX(2.0, part * (NSHeight(thumb) - 24.0));
+      NSRectFill(NSMakeRect(NSMinX(thumb) + 4.0 + i * step,
+                            NSMidY(thumb) - height / 2.0,
+                            step - 1.0, height));
+    }
+  return YES;
+}
+
+/* Drawn rather than written: the fonts here have no signs for this. */
+- (void)drawSignForType:(VEMediaType)type inRect:(NSRect)thumb
+{
+  CGFloat x = NSMidX(thumb), y = NSMidY(thumb);
+  NSColor *grey = [NSColor colorWithCalibratedWhite: 0.55 alpha: 1.0];
+  [grey set];
+  NSBezierPath *path = [NSBezierPath bezierPath];
+  if (type == VEMediaTypeAudio)
+    {
+      /* Two notes under a beam. */
+      [path appendBezierPathWithOvalInRect: NSMakeRect(x - 16, y + 8, 11, 9)];
+      [path appendBezierPathWithOvalInRect: NSMakeRect(x + 5, y + 4, 11, 9)];
+      [path appendBezierPathWithRect: NSMakeRect(x - 7, y - 14, 2, 27)];
+      [path appendBezierPathWithRect: NSMakeRect(x + 14, y - 18, 2, 27)];
+      [path moveToPoint: NSMakePoint(x - 7, y - 14)];
+      [path lineToPoint: NSMakePoint(x + 16, y - 18)];
+      [path lineToPoint: NSMakePoint(x + 16, y - 12)];
+      [path lineToPoint: NSMakePoint(x - 7, y - 8)];
+      [path closePath];
+      [path fill];
+      return;
+    }
+  NSRect frame = NSMakeRect(x - 22, y - 16, 44, 32);
+  NSBezierPath *outline =
+    [NSBezierPath bezierPathWithRoundedRect: frame xRadius: 3 yRadius: 3];
+  [outline setLineWidth: 2.0];
+  [outline stroke];
+  if (type == VEMediaTypeImage)
+    {
+      /* A hill under the sun. */
+      [path moveToPoint: NSMakePoint(NSMinX(frame) + 4, NSMaxY(frame) - 4)];
+      [path lineToPoint: NSMakePoint(x - 4, y - 4)];
+      [path lineToPoint: NSMakePoint(NSMaxX(frame) - 4, NSMaxY(frame) - 4)];
+      [path closePath];
+      [path appendBezierPathWithOvalInRect: NSMakeRect(x + 8, y - 11, 8, 8)];
+    }
+  else
+    {
+      /* The sign for playing. */
+      [path moveToPoint: NSMakePoint(x - 6, y - 9)];
+      [path lineToPoint: NSMakePoint(x + 9, y)];
+      [path lineToPoint: NSMakePoint(x - 6, y + 9)];
+      [path closePath];
+    }
+  [path fill];
+}
+
+/* A tick in the corner says that the film uses this. */
+- (void)drawUsedSignInRect:(NSRect)thumb
+{
+  NSRect disc = NSMakeRect(NSMaxX(thumb) - 20, NSMinY(thumb) + 4, 16, 16);
+  [[NSColor whiteColor] set];
+  [[NSBezierPath bezierPathWithOvalInRect: NSInsetRect(disc, -1, -1)] fill];
+  [[NSColor colorWithCalibratedRed: 0.16 green: 0.55 blue: 0.24
+                             alpha: 1.0] set];
+  [[NSBezierPath bezierPathWithOvalInRect: disc] fill];
+  [[NSColor whiteColor] set];
+  NSBezierPath *tick = [NSBezierPath bezierPath];
+  [tick setLineWidth: 2.0];
+  [tick moveToPoint: NSMakePoint(NSMinX(disc) + 4, NSMinY(disc) + 8.5)];
+  [tick lineToPoint: NSMakePoint(NSMinX(disc) + 7, NSMinY(disc) + 11.5)];
+  [tick lineToPoint: NSMakePoint(NSMinX(disc) + 12, NSMinY(disc) + 5)];
+  [tick stroke];
+}
+
+#pragma mark - Tool tips
+
+- (NSString *)toolTipForAsset:(VEMediaAsset *)asset
+{
+  NSString *use = [_missingIDs containsObject: asset.uniqueID]
+    ? _(@"The file was moved, renamed or deleted.")
+    : ([_usedIDs containsObject: asset.uniqueID]
+         ? _(@"Used in the film.")
+         : _(@"Not used in the film yet. Double-click to add it."));
+  NSString *kind = asset.mediaType == VEMediaTypeImage
+    ? [NSString stringWithFormat: @"%@, %dx%d", [self kindOfAsset: asset],
+                asset.width, asset.height]
+    : (asset.mediaType == VEMediaTypeAudio
+         ? [NSString stringWithFormat: @"%@, %@", [self kindOfAsset: asset],
+                     [self durationOfAsset: asset]]
+         : [NSString stringWithFormat: @"%@, %@, %dx%d",
+                     [self kindOfAsset: asset], [self durationOfAsset: asset],
+                     asset.width, asset.height]);
+  return [@[ asset.name ?: @"", kind, use, asset.fileURL.path ?: @"" ]
+           componentsJoinedByString: @"\n"];
+}
+
+/* One area for every file; the owner is asked when the pointer rests. */
+- (void)renewToolTips
+{
+  [self removeAllToolTips];
+  for (NSUInteger i = 0; i < [_displayed count]; i++)
+    [self addToolTipRect: [[self cellFrameForIndex: i] wholeRect]
+                   owner: self
+                userData: NULL];
+}
+
+- (NSString *)view:(NSView *)view
+  stringForToolTip:(NSToolTipTag)tag
+             point:(NSPoint)point
+          userData:(void *)data
+{
+  (void)view;
+  (void)tag;
+  (void)data;
+  NSInteger index = [self displayIndexAtPoint: point];
+  return index < 0 ? nil : [self toolTipForAsset: _displayed[index]];
 }
 
 - (void)drawInsertionIndicator
@@ -576,15 +924,15 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
     }
   else if (column == 0)
     {
-      x = kGridMargin + kCellWidth + kCellGap / 2;
+      x = kGridMargin + [self cellWidth] + kCellGap / 2;
     }
   else
     {
-      x = kGridMargin + (column - 1) * (kCellWidth + kCellGap)
-          + kCellWidth + kCellGap / 2;
+      x = kGridMargin + (column - 1) * ([self cellWidth] + kCellGap)
+          + [self cellWidth] + kCellGap / 2;
     }
 
-  CGFloat y = kTopBarHeight + kGridMargin
+  CGFloat y = [self gridTop]
               + row * (kThumbHeight + 34 + kCellGap);
 
   [[NSColor colorWithCalibratedRed: 0.15 green: 0.4 blue: 0.85
@@ -911,9 +1259,53 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       [self setNeedsDisplay: YES];
     }
 
-  /* Displaying a context menu requires a transient NSWindow which crashes
-   * the X11 backend here (XGServer window:::: segfaults). Skip it. */
-  return nil;
+  NSMenu *menu = [[[NSMenu alloc] initWithTitle: @""] autorelease];
+  [menu setAutoenablesItems: NO];
+  if (index < 0)
+    {
+      [self addItemTo: menu title: _(@"Import Media...")
+               action: @selector(importMedia:) target: nil enabled: YES];
+      return menu;
+    }
+  NSArray<VEMediaAsset *> *selected = [self selectedAssets];
+  BOOL one = [selected count] == 1;
+  [self addItemTo: menu title: _(@"Add to Film")
+           action: @selector(addAction:) target: self enabled: YES];
+  [menu addItem: [NSMenuItem separatorItem]];
+  [self addItemTo: menu title: _(@"Rename...")
+           action: @selector(renameAction:) target: self enabled: one];
+  [self addItemTo: menu title: _(@"Show in Folder")
+           action: @selector(showInFolderAction:) target: self
+          enabled: one && ![_missingIDs containsObject:
+                              [[selected firstObject] uniqueID]]];
+  [menu addItem: [NSMenuItem separatorItem]];
+  [self addItemTo: menu title: _(@"Remove from Project")
+           action: @selector(removeAction:) target: self enabled: YES];
+  return menu;
+}
+
+- (void)addItemTo:(NSMenu *)menu
+            title:(NSString *)title
+           action:(SEL)action
+           target:(id)target
+          enabled:(BOOL)enabled
+{
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: title
+                                                action: action
+                                         keyEquivalent: @""];
+  [item setTarget: target];
+  [item setEnabled: enabled];
+  [menu addItem: item];
+  [item release];
+}
+
+- (void)showInFolderAction:(id)sender
+{
+  (void)sender;
+  NSString *path = [[[[self selectedAssets] firstObject] fileURL] path];
+  if (path != nil)
+    [[NSWorkspace sharedWorkspace] selectFile: path
+                     inFileViewerRootedAtPath: @""];
 }
 
 - (void)addAction:(id)sender
