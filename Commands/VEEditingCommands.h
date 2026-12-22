@@ -20,6 +20,25 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Which boundary slot of a clip hosts a transition (SPEC 16). VETransitionEdge
  * is defined in VETransitionModel.h, which VETimeline.h already imports. */
 
+/* What a clip that became longer or shorter does to the others, shared by
+ * the commands that change a clip's speed or source range. On the
+ * storyline the clips behind it move along, and with them whatever lies on
+ * the other tracks from there on, as after a trim: a title stays over its
+ * picture. On another track the clips behind it only make room when it
+ * would run into them. The places from before are kept for undo. */
+@interface VELengthChange : NSObject
+
+/* Create it before the clip changes. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline clip:(VEClip *)clip;
+
+/* Call after the clip changed; does nothing when it kept its length. */
+- (void)moveFollowingClips;
+
+/* Puts every clip back where it was; call after the clip was restored. */
+- (void)restore;
+
+@end
+
 /* Several commands as one step on the stack, so one thing the user did
  * is one thing to undo. Executing stops and rolls back when a part
  * fails, so the group is all or nothing. */

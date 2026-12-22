@@ -79,6 +79,7 @@
   [NSObject cancelPreviousPerformRequestsWithTarget: _inspectorController];
   _timelineController.document = nil;
   [_timelineController setTimelineView: nil];
+  [_mainWindowController setTimelineController: nil];
   _mediaLibraryController.document = nil;
   [_inspectorController setDocument: nil];
   [_recoveryStore release];

@@ -1,0 +1,228 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "MainWindowController+Validation.h"
+#import "MainWindowController+Clips.h"
+
+#import "VideoDocument.h"
+#import "TimelineController+ClipSettings.h"
+#import "VECommandStack.h"
+#import "VEMediaBrowserView.h"
+#import "VEMulticamCommands.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VETimelinePasteboard.h"
+#import "VETimelineView.h"
+#import "ViewerController.h"
+
+/* A selector made from a string can be another pointer than the same one
+ * written as @selector(), so none of them are compared with ==. */
+static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
+{
+  for (NSUInteger i = 0; i < count; i++)
+    if (sel_isEqual(action, actions[i]))
+      return YES;
+  return NO;
+}
+
+#define IS_ONE_OF(action, ...) \
+  IsOneOf(action, (const SEL[]){ __VA_ARGS__ }, \
+          sizeof((const SEL[]){ __VA_ARGS__ }) / sizeof(SEL))
+
+@implementation MainWindowController (Validation)
+
+/* What the clip has to be like, for settings only some clips have. */
+- (NSString *)reasonAgainstClipSetting:(SEL)action
+{
+  TimelineController *timeline = self.veDocument.timelineController;
+  if (IS_ONE_OF(action, @selector(setClipSpeed:), @selector(showSpeedDialog:),
+                @selector(showSpeedMenu:), @selector(toggleClipReversed:),
+                @selector(toggleClipKeepsPitch:)))
+    return [[timeline selectedClipsWithSpeed] count] > 0 ? nil
+      : _(@"Select a video or sound clip; titles, photos and freeze frames "
+          @"have no speed.");
+
+  NSArray<VEClip *> *withSound = [timeline selectedClipsWithSound];
+  if (IS_ONE_OF(action, @selector(toggleClipMuted:), @selector(setClipVolume:),
+                @selector(toggleClipFadeIn:), @selector(toggleClipFadeOut:),
+                @selector(toggleClipNormalized:), @selector(resetClipVolume:))
+      && [withSound count] == 0)
+    return _(@"Select a clip that has sound.");
+  if (sel_isEqual(action, @selector(resetClipVolume:)))
+    {
+      for (VEClip *clip in withSound)
+        if ([timeline hasChangedVolume: clip])
+          return nil;
+      return _(@"The volume is not changed.");
+    }
+
+  NSArray<VEClip *> *withPicture = [timeline selectedClipsWithPicture];
+  if (IS_ONE_OF(action, @selector(rotateClip:), @selector(flipClip:),
+                @selector(resetClipRotation:), @selector(toggleClipEffect:),
+                @selector(applyClipLook:), @selector(removeClipEffects:),
+                @selector(toggleClipPictureFadeIn:),
+                @selector(toggleClipPictureFadeOut:),
+                @selector(chooseClipTransition:))
+      && [withPicture count] == 0)
+    return _(@"Select a clip that has a picture.");
+  if (sel_isEqual(action, @selector(resetClipRotation:)))
+    {
+      for (VEClip *clip in withPicture)
+        if (clip.rotationDegrees != 0.0 || clip.flipHorizontal
+            || clip.flipVertical)
+          return nil;
+      return _(@"The picture is neither rotated nor flipped.");
+    }
+  if (sel_isEqual(action, @selector(removeClipEffects:)))
+    {
+      for (VEClip *clip in withPicture)
+        if ([clip.effects count] > 0)
+          return nil;
+      return _(@"There are no effects on this clip.");
+    }
+  if (sel_isEqual(action, @selector(removeClipTransitions:)))
+    return [timeline selectedClipsHaveTransitions] ? nil
+      : _(@"There is no transition at this clip.");
+  return nil;
+}
+
+- (NSString *)reasonAgainstPlayheadMove:(SEL)action
+{
+  VETimeline *timeline = self.veDocument.project.timeline;
+  TimelineController *controller = self.veDocument.timelineController;
+  double now = [controller playheadTime];
+  if (IS_ONE_OF(action, @selector(goToStart:), @selector(goToPreviousFrame:)))
+    return now > 0.0 ? nil : _(@"The playhead is at the start.");
+  if (sel_isEqual(action, @selector(goToNextMarker:)))
+    return [timeline markerAfterTime: now] != nil ? nil
+      : _(@"There is no marker after the playhead.");
+  if (sel_isEqual(action, @selector(goToPreviousMarker:)))
+    return [timeline markerBeforeTime: now] != nil ? nil
+      : _(@"There is no marker before the playhead.");
+  if (sel_isEqual(action, @selector(goToNextEdit:)))
+    return [controller editPointAfterPlayhead] != nil ? nil
+      : _(@"There is no cut after the playhead.");
+  if (sel_isEqual(action, @selector(goToPreviousEdit:)))
+    return [controller editPointBeforePlayhead] != nil ? nil
+      : _(@"There is no cut before the playhead.");
+  return nil;
+}
+
+- (NSString *)reasonAgainstAction:(SEL)action tag:(NSInteger)tag
+{
+  VideoDocument *document = self.veDocument;
+  TimelineController *controller = document.timelineController;
+  VETimeline *timeline = document.project.timeline;
+  VETimelineView *view = self.timelineView;
+  NSArray<VEClip *> *selected = [view selectedClips];
+  VEClip *first = [selected firstObject];
+  VETrack *firstTrack = first == nil ? nil
+    : [timeline trackContainingClipID: first.uniqueID];
+
+  if (sel_isEqual(action, @selector(undo:)))
+    return [document.commandStack canUndo] ? nil
+      : _(@"There is nothing to undo.");
+  if (sel_isEqual(action, @selector(redo:)))
+    return [document.commandStack canRedo] ? nil
+      : _(@"There is nothing to redo.");
+
+  if (IS_ONE_OF(action, @selector(selectAll:), @selector(findClip:),
+                @selector(showExportPanel:), @selector(zoomToFitAll:),
+                @selector(goToEnd:), @selector(goToNextFrame:))
+      && [[timeline allClips] count] == 0)
+    return _(@"There are no clips in the timeline yet.");
+  if (sel_isEqual(action, @selector(toggleTimelinePlayback:))
+      && [[timeline allClips] count] == 0
+      && [[self.mediaBrowser selectedAssets] count] == 0)
+    return _(@"There is nothing to play yet.");
+  if (IS_ONE_OF(action, @selector(cut:), @selector(copy:), @selector(delete:),
+                @selector(deleteSelected:), @selector(duplicateSelected:),
+                @selector(deselectAll:), @selector(zoomToSelection:),
+                @selector(setClipColorLabel:), @selector(showClipInInspector:))
+      && first == nil)
+    return _(@"Select a clip in the timeline first.");
+  if (sel_isEqual(action, @selector(paste:)))
+    return [[VETimelinePasteboard clipsFromPasteboard] count] > 0 ? nil
+      : _(@"Copy a clip first.");
+
+  if (sel_isEqual(action, @selector(splitAtPlayhead:)))
+    return [[controller clipsToSplit] count] > 0 ? nil
+      : _(@"Put the playhead inside a clip.");
+  if (IS_ONE_OF(action, @selector(trimStartToPlayhead:),
+                @selector(trimEndToPlayhead:)))
+    {
+      double now = [controller playheadTime];
+      return [selected count] == 1 && now > first.timelineStart
+             && now < first.timelineEnd ? nil
+        : _(@"Select one clip and put the playhead inside it.");
+    }
+  if (IS_ONE_OF(action, @selector(nudgeLeft:), @selector(nudgeRight:)))
+    {
+      BOOL beside = NO;
+      for (VEClip *clip in selected)
+        if ([timeline trackContainingClipID: clip.uniqueID].kind
+              != VETrackKindMain)
+          {
+            if (sel_isEqual(action, @selector(nudgeRight:))
+                || clip.timelineStart > 0.0)
+              return nil;
+            beside = YES;
+          }
+      if (beside)
+        return _(@"The clip is at the start of the film.");
+      return _(@"Select a clip above or below the storyline; clips on the "
+               @"storyline follow each other.");
+    }
+  if (sel_isEqual(action, @selector(addFreezeFrame:)))
+    return [controller canAddFreezeFrameAtPlayhead] ? nil
+      : _(@"Put the playhead over a clip on the storyline.");
+  if (sel_isEqual(action, @selector(editClipTitle:)))
+    return [selected count] == 1 && first.isTitleClip ? nil
+      : _(@"Select one title.");
+  if (sel_isEqual(action, @selector(replaceMedia:)))
+    return [selected count] == 1 && !first.isTitleClip ? nil
+      : _(@"Select one clip that is not a title.");
+  if (sel_isEqual(action, @selector(rippleDeleteSelected:)))
+    return [selected count] == 1 && firstTrack.kind == VETrackKindMain ? nil
+      : _(@"Select one clip on the storyline.");
+  if (sel_isEqual(action, @selector(matchDurations:)))
+    return [selected count] > 1 ? nil : _(@"Select two or more clips.");
+  if (sel_isEqual(action, @selector(addTransition:)))
+    return [controller canAddTransition] ? nil
+      : _(@"Select a clip with a picture, or put the playhead over the "
+          @"storyline.");
+
+  if (sel_isEqual(action, @selector(removeCurrentTrack:)))
+    return view.currentTrack != nil
+           && [controller canRemoveTrackWithID: view.currentTrack.uniqueID]
+      ? nil : _(@"Click the name of an added track first.");
+  if (sel_isEqual(action, @selector(synchronizeClipsByAudio:)))
+    return [selected count] > 1 ? nil
+      : _(@"Select the clips of the cameras to put in step.");
+  if (sel_isEqual(action, @selector(cutToAngle:)))
+    return [controller canCutToAngle: tag] ? nil
+      : _(@"There is no camera on a track of that number.");
+  if (sel_isEqual(action, @selector(renameMedia:)))
+    return [[self.mediaBrowser selectedAssets] count] == 1 ? nil
+      : _(@"Select one item in the library first.");
+  if (sel_isEqual(action, @selector(exportSubtitles:)))
+    return [document.project.subtitles count] > 0 ? nil
+      : _(@"This project has no subtitles.");
+
+  NSString *reason = [self reasonAgainstClipSetting: action];
+  return reason != nil ? reason : [self reasonAgainstPlayheadMove: action];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  NSString *reason = [self reasonAgainstAction: [item action]
+                                           tag: [item tag]];
+  [item setState: [self stateOfItem: item]];
+  [item setToolTip: reason];
+  return reason == nil;
+}
+
+@end

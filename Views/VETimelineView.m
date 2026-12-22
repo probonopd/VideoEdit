@@ -127,7 +127,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   double _dropTime;
   VETrack *_dropTrack;
 
-  NSString *_contextClipID;
   NSString *_selectedMarkerID;
   NSString *_dragMarkerID;
   double _dragMarkerTime;
@@ -192,7 +191,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_moveOrigins release];
   [_moveAnchorClipID release];
   [_trimClipID release];
-  [_contextClipID release];
   [_selectedMarkerID release];
   [_dragMarkerID release];
   [_currentTrack release];
@@ -821,24 +819,20 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)toggleMuteForTrack:(VETrack *)track
 {
-  track.muted = !track.muted;
-  [self setNeedsDisplay: YES];
-  [self notifyTrackStateChanged];
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestMute:ofTrackWithID:)])
+    [_delegate timelineView: self
+                requestMute: !track.muted
+              ofTrackWithID: track.uniqueID];
 }
 
 - (void)toggleSoloForTrack:(VETrack *)track
 {
-  track.soloed = !track.soloed;
-  [self setNeedsDisplay: YES];
-  [self notifyTrackStateChanged];
-}
-
-- (void)notifyTrackStateChanged
-{
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineViewDidChangeTrackStates:)])
-    [_delegate timelineViewDidChangeTrackStates: self];
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestSolo:ofTrackWithID:)])
+    [_delegate timelineView: self
+                requestSolo: !track.soloed
+              ofTrackWithID: track.uniqueID];
 }
 
 #pragma mark - Mouse handling
@@ -896,6 +890,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     self.currentTrack = track;
   BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
                 != 0;
+
+  if (clip != nil && !extend
+      && NSPointInRect(p, [self speedBadgeRectForClip: clip inTrack: track])
+      && [_delegate respondsToSelector: @selector(speedMenuForTimelineView:)])
+    {
+      [self selectClipForMenu: clip];
+      [NSMenu popUpContextMenu: [_delegate speedMenuForTimelineView: self]
+                     withEvent: event
+                       forView: self];
+      return;
+    }
 
   if (clip != nil && event.clickCount == 2 && [clip isTitleClip])
     {
@@ -1390,7 +1395,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             return;
           case 'x':
           case 'X':
-            [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+            [self forwardSelector: @selector(timelineViewDidRequestCutSelected:)];
             return;
           case 'c':
           case 'C':
@@ -1852,6 +1857,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
      requestRemoveMarkerWithID: _selectedMarkerID];
 }
 
+/* A clip's menu is the short form of the Clip menu and comes from the
+ * delegate. Beside the clips it is about the place and its track. */
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
@@ -1861,166 +1868,35 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
   if (rowTrack != nil)
     self.currentTrack = rowTrack;
-  if (clip != nil && ![_selectedClipIDs containsObject: clip.uniqueID])
+  if (clip != nil && ![self isPointInHeaderColumn: p])
     {
-      self.selectedClipIDs = @[ clip.uniqueID ];
-      [self notifySelectionChanged];
+      [self selectClipForMenu: clip];
+      return [_delegate respondsToSelector:
+                @selector(menuForClipsInTimelineView:)]
+        ? [_delegate menuForClipsInTimelineView: self] : nil;
     }
-
-  [_contextClipID release];
-  _contextClipID = [clip.uniqueID retain];
+  if (rowTrack == nil)
+    return nil;
 
   NSMenu *menu = [[NSMenu alloc] init];
-  if (clip != nil && [clip isTitleClip])
-    {
-      [menu addItemWithTitle: _(@"Edit Title...")
-                       action: @selector(editTitleAction:)
-                keyEquivalent: @""];
-      [menu addItem: [NSMenuItem separatorItem]];
-    }
-  [menu addItemWithTitle: _(@"Split at Playhead")
-                   action: @selector(splitAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Transition In...")
-                   action: @selector(transitionInAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Transition Out...")
-                   action: @selector(transitionOutAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Duplicate")
-                   action: @selector(duplicateAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Copy")
-                   action: @selector(copyAction:)
-            keyEquivalent: @""];
   [menu addItemWithTitle: _(@"Paste at Playhead")
-                   action: @selector(pasteAction:)
-            keyEquivalent: @""];
+                  action: @selector(paste:)
+           keyEquivalent: @""];
   [menu addItem: [NSMenuItem separatorItem]];
-  [menu addItemWithTitle: _(@"Delete")
-                   action: @selector(deleteAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Ripple Delete")
-                   action: @selector(rippleDeleteAction:)
-            keyEquivalent: @""];
-  if (rowTrack != nil)
-    {
-      [menu addItem: [NSMenuItem separatorItem]];
-      NSString *title = [NSString stringWithFormat: _(@"Remove Track %@"),
-                                  [[self timeline] nameForTrack: rowTrack]];
-      [menu addItemWithTitle: title
-                      action: @selector(removeTrackAction:)
-               keyEquivalent: @""];
-    }
-  /* Enabled explicitly: only the track entry depends on state, and it
-   * must stay disabled for the tracks editing relies on. */
-  [menu setAutoenablesItems: NO];
-  for (NSMenuItem *item in menu.itemArray)
-    {
-      [item setTarget: self];
-      if (item.action == @selector(removeTrackAction:))
-        [item setEnabled: [[self timeline] canRemoveTrack: rowTrack]];
-    }
-
-  [menu autorelease];
-  return menu;
+  [menu addItemWithTitle: [NSString stringWithFormat: _(@"Remove Track %@"),
+                            [[self timeline] nameForTrack: rowTrack]]
+                  action: @selector(removeCurrentTrack:)
+           keyEquivalent: @""];
+  return [menu autorelease];
 }
 
-/* The menu opened on a specific clip; keep it around so actions that need
- * a target clip can pass it through to the delegate. */
-- (NSString *)contextOrFirstSelectedClipID
+/* A menu opened on one of several selected clips is about all of them. */
+- (void)selectClipForMenu:(VEClip *)clip
 {
-  if (_contextClipID != nil
-      && [[self timeline] clipWithID: _contextClipID] != nil)
-    return _contextClipID;
-  return _selectedClipIDs.firstObject;
-}
-
-- (void)editTitleAction:(id)sender
-{
-  (void) sender;
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:didRequestEditTitleClipWithID:)])
-    {
-      NSString *clipID = [self contextOrFirstSelectedClipID];
-      if (clipID != nil)
-        [_delegate timelineView: self
-            didRequestEditTitleClipWithID: clipID];
-    }
-}
-
-- (void)splitAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
-}
-
-- (void)requestTransitionPickerForEdge:(VETransitionEdge)edge
-{
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:requestTransitionPickerForClipWithID:edge:)])
-    {
-      NSString *clipID = [self contextOrFirstSelectedClipID];
-      if (clipID != nil)
-        [_delegate timelineView: self
-            requestTransitionPickerForClipWithID: clipID
-                                            edge: edge];
-    }
-}
-
-- (void)transitionInAction:(id)sender
-{
-  (void) sender;
-  [self requestTransitionPickerForEdge: VETransitionEdgeIn];
-}
-
-- (void)transitionOutAction:(id)sender
-{
-  (void) sender;
-  [self requestTransitionPickerForEdge: VETransitionEdgeOut];
-}
-
-- (void)duplicateAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector:
-          @selector(timelineViewDidRequestDuplicateSelected:)];
-}
-
-- (void)copyAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestCopySelected:)];
-}
-
-- (void)pasteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestPaste:)];
-}
-
-- (void)deleteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
-}
-
-- (void)rippleDeleteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestRippleDeleteSelected:)];
-}
-
-- (void)removeTrackAction:(id)sender
-{
-  (void) sender;
-  if (_currentTrack != nil && _delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:requestRemoveTrackWithID:)])
-    [_delegate timelineView: self
-        requestRemoveTrackWithID: _currentTrack.uniqueID];
+  if ([_selectedClipIDs containsObject: clip.uniqueID])
+    return;
+  self.selectedClipIDs = @[ clip.uniqueID ];
+  [self notifySelectionChanged];
 }
 
 #pragma mark - Drawing
@@ -2237,6 +2113,63 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return image;
 }
 
+/* "2x", with an arrow in front when the clip plays backwards; nil for a clip
+ * that plays as it was filmed. */
+- (NSString *)speedBadgeForClip:(VEClip *)clip
+{
+  BOOL fast = fabs(clip.speed - 1.0) > 1e-6;
+  if (clip.isTitleClip || clip.isFrozen || (!fast && !clip.isReversed))
+    return nil;
+  NSString *speed = [NSString stringWithFormat: @"%.3gx", clip.speed];
+  return clip.isReversed
+    ? [NSString stringWithFormat: @"%C %@", (unichar)0x25C0, speed] : speed;
+}
+
+- (NSDictionary *)speedBadgeAttributes
+{
+  return @{ NSFontAttributeName: [self clipLabelFont],
+            NSForegroundColorAttributeName: [NSColor blackColor] };
+}
+
+- (NSRect)speedBadgeRectForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  NSString *badge = [self speedBadgeForClip: clip];
+  if (badge == nil)
+    return NSZeroRect;
+  NSSize size = [badge sizeWithAttributes: [self speedBadgeAttributes]];
+  CGFloat width = ceil(size.width) + 10;
+  /* Beside the trim handle, so that the end can still be dragged. */
+  CGFloat right = NSMaxX(rect) - _layout.trimHandleWidth - 1;
+  if (right - width < NSMinX(rect) + _layout.trimHandleWidth)
+    return NSZeroRect;
+  return NSMakeRect(floor(right - width), floor(NSMinY(rect)) + 3,
+                    width, ceil(size.height) + 2);
+}
+
+- (NSRect)speedBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track
+{
+  return [self speedBadgeRectForClip: clip
+                          inClipRect: [_layout clipRectForClip: clip
+                                                       inTrack: track]];
+}
+
+- (void)drawSpeedBadgeForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
+  if (NSIsEmptyRect(badgeRect))
+    return;
+  CGFloat radius = NSHeight(badgeRect) / 2;
+  NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect: badgeRect
+                                                       xRadius: radius
+                                                       yRadius: radius];
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.3 alpha: 1.0]
+    setFill];
+  [pill fill];
+  [[self speedBadgeForClip: clip]
+       drawAtPoint: NSMakePoint(NSMinX(badgeRect) + 5, NSMinY(badgeRect) + 1)
+    withAttributes: [self speedBadgeAttributes]];
+}
+
 - (void)drawClip:(VEClip *)clip rect:(NSRect)rect kind:(VETrackKind)kind
 {
   BOOL selected = [_selectedClipIDs containsObject: clip.uniqueID];
@@ -2296,6 +2229,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
               clip.titlePayload[VETitleTextKey] ?: @""]
     : (asset.name ?: @"?");
   CGFloat labelWidth = inner.size.width - (textLeft - inner.origin.x) - 8;
+  NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
+  if (!NSIsEmptyRect(badgeRect))
+    labelWidth = NSMinX(badgeRect) - textLeft - 4;
   NSString *visible = VETruncatedText(label, labelWidth, labelAttributes);
   if (contrast)
     {
@@ -2308,15 +2244,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [visible drawAtPoint: NSMakePoint(textLeft, inner.origin.y + 3)
         withAttributes: labelAttributes];
 
-  /* Speed badge; anything that alters duration deserves a hint. */
-  if (fabs(clip.speed - 1.0) > 1e-6)
-    {
-      NSString *badge = [NSString stringWithFormat: @"x%.4g", clip.speed];
-      NSSize badgeSize = [badge sizeWithAttributes: labelAttributes];
-      [badge drawAtPoint: NSMakePoint(NSMaxX(inner) - badgeSize.width - 4,
-                                      inner.origin.y + 3)
-          withAttributes: labelAttributes];
-    }
+  [self drawSpeedBadgeForClip: clip inClipRect: rect];
   if (clip.muted)
     {
       [@"M" drawAtPoint: NSMakePoint(NSMaxX(inner) - 12,

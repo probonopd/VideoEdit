@@ -26,6 +26,17 @@ int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
 
+  /* --- the catalog outlives the event that asked for it first --- */
+  {
+    NSAutoreleasePool *event = [NSAutoreleasePool new];
+    [VEEffectCatalog allEffects];
+    [VEEffectCatalog allPresets];
+    [event release];
+    PASS([[VEEffectCatalog allEffects] count] > 0
+         && [[VEEffectCatalog allPresets] count] > 0,
+         "the catalog is still there for the next event");
+  }
+
   /* --- catalog contains every required effect --- */
   {
     for (NSString *effectID in requiredEffectIDs())

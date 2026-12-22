@@ -47,5 +47,6 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 /* Set sort mode programmatically. Tag maps to sort order:
  * 0=Name, 1=Kind, 2=Duration, 3=Date, 4=Size */
 - (void)setSortByTag:(NSInteger)tag;
+- (NSInteger)sortTag;
 
 @end
