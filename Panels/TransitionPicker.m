@@ -151,6 +151,8 @@
 @interface TransitionPicker () <NSWindowDelegate>
 
 @property (nonatomic, retain) NSWindow *panel;
+@property (nonatomic, retain) NSTextField *placeLabel;
+@property (nonatomic, retain) NSButton *allCutsBox;
 @property (nonatomic, retain) NSSlider *durationSlider;
 @property (nonatomic, retain) NSTextField *durationValueLabel;
 @property (nonatomic, retain) NSSlider *borderSlider;
@@ -190,6 +192,9 @@
 - (void)dealloc
 {
   [_panel release];
+  [_placeLabel release];
+  [_allCutsBox release];
+  [_placeDescription release];
   [_durationSlider release];
   [_durationValueLabel release];
   [_borderSlider release];
@@ -213,6 +218,10 @@
 {
   if (_panel == nil)
     [self buildPanel];
+  [_placeLabel setStringValue: _placeDescription ?: @""];
+  [_placeLabel setToolTip: _placeDescription];
+  [_allCutsBox setState: NSOffState];
+  [_allCutsBox setEnabled: _numberOfCuts > 0];
 
   if (point.x != 0 || point.y != 0)
     {
@@ -224,6 +233,16 @@
     }
 
   [_panel makeKeyAndOrderFront: nil];
+}
+
+- (void)close
+{
+  [_panel close];
+}
+
+- (BOOL)atAllCuts
+{
+  return [_allCutsBox state] == NSOnState;
 }
 
 #pragma mark - Panel Building
@@ -264,6 +283,17 @@
             left: METRICS_CONTENT_SIDE_MARGIN
       labelWidth: [VEDialogLayout widthOfLabels: @[durationTitle, borderTitle,
                                                    borderColorTitle]]];
+  _placeLabel = [[VEDialogLayout valueLabelWithString: @""
+                                                width: innerWidth] retain];
+  [[_placeLabel cell] setLineBreakMode: NSLineBreakByTruncatingMiddle];
+  [layout addFullWidthView: _placeLabel];
+  _allCutsBox = [[VEDialogLayout checkboxWithTitle: _(@"At all cuts of the film")
+                                            target: nil
+                                            action: NULL] retain];
+  [_allCutsBox setToolTip:
+    _(@"The same transition between all clips of the storyline")];
+  [layout addFullWidthView: _allCutsBox];
+
   [layout addGroupTitle: _(@"Transition Type")];
 
   /* Bevel buttons in a palette sit 8px apart. */

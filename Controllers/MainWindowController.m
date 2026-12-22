@@ -20,7 +20,7 @@
 #import "VEProject.h"
 #import "InspectorController.h"
 #import "MediaLibraryController.h"
-#import "TimelineController.h"
+#import "TimelineController+Adding.h"
 #import "ExportPanel.h"
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
@@ -478,46 +478,21 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser
 {
-  VideoDocument *doc = (VideoDocument *)self.document;
-  if (doc == nil)
-    return;
+  [_mediaLibraryController addAssetsToTimeline: [browser selectedAssets]];
+}
 
-  NSArray<VEMediaAsset *> *selected = [browser selectedAssets];
-  if ([selected count] == 0)
-    return;
+- (void)insertMediaAtPlayhead:(id)sender
+{
+  (void)sender;
+  [_timelineController addAssets: [_mediaBrowser selectedAssets]
+                       placement: VEAddAtPlayhead];
+}
 
-  VETimeRange *range = [self.viewerController currentInOutRange];
-  double sourceIn = range.startTime;
-  double sourceOut = range.endTime;
-
-  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
-  for (VEMediaAsset *asset in selected)
-    {
-      VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
-      double dur = asset.durationSeconds;
-      if (dur <= 0.0)
-        dur = 5.0;
-      if (sourceOut <= sourceIn)
-        {
-          sourceIn = 0.0;
-          sourceOut = dur;
-        }
-      clip.sourceIn = sourceIn;
-      clip.sourceOut = sourceOut;
-      [clips addObject: clip];
-    }
-
-  if ([clips count] > 0)
-    {
-      VEAddClipsCommand *cmd =
-        [[VEAddClipsCommand alloc] initWithTimeline: doc.project.timeline
-                                             clips: clips];
-      [doc.commandStack executeCommand: cmd];
-      [cmd release];
-    }
-
-  [_timelineView reloadData];
-  [_timelineController syncEngineWithTimeline];
+- (void)appendMediaToFilm:(id)sender
+{
+  (void)sender;
+  [_timelineController addAssets: [_mediaBrowser selectedAssets]
+                       placement: VEAddAtEnd];
 }
 
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs
@@ -917,9 +892,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 - (void)showTransitionPicker:(id)sender
 {
   (void)sender;
-  TransitionPicker *picker = [TransitionPicker sharedPicker];
-  picker.delegate = _timelineController;
-  [picker showTransitionPicker];
+  [_timelineController chooseTransition];
 }
 
 #pragma mark - NSToolbarDelegate
@@ -1190,40 +1163,22 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   if (url == nil)
     return;
 
-  VideoDocument *doc = (VideoDocument *)_timelineController.document;
+  NSString *clipID = clip.uniqueID;
   VEImportQueue *queue = [[VEImportQueue alloc] init];
   [queue importFiles: @[ url ]
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,
                            NSDictionary<NSURL *, NSError *> *errors) {
-    (void)errors;
     [queue release];
-
-    if ([assets count] == 0)
+    /* The project may have been closed in the meantime. */
+    if (_timelineController.document == nil)
       return;
-
-    /* Both halves go through the command stack: the new media joins the
-     * library and the clip is pointed at it, so the replacement can be
-     * taken back and the project knows it changed. */
-    VEMediaAsset *newAsset = assets.firstObject;
-    VEAddAssetsCommand *addAsset =
-      [[VEAddAssetsCommand alloc] initWithProject: doc.project
-                                           assets: @[ newAsset ]];
-    [doc.commandStack executeCommand: addAsset];
-    [addAsset release];
-
-    NSString *newAssetID = newAsset.uniqueID;
-    VEClipStateCommand *swap =
-      [[VEClipStateCommand alloc]
-          initWithTimeline: doc.project.timeline
-                    clipID: clip.uniqueID
-                      name: _(@"Replace Media")
-                  mutation: ^(VEClip *target) {
-                    [target replaceSourceWithAssetID: newAssetID];
-                  }];
-    [doc.commandStack executeCommand: swap];
-    [swap release];
-
-    [_timelineController refreshAfterModelChange: self];
+    if ([errors count] > 0)
+      [_mediaLibraryController tellAboutFailures: errors
+                                        imported: [assets count]];
+    if ([assets count] > 0)
+      [_timelineController replaceMediaOfClipWithID: clipID
+                                          withAsset: [assets firstObject]];
+    [_mediaLibraryController refreshBrowserAssets];
   }];
 }
 

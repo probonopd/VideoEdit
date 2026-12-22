@@ -19,10 +19,19 @@
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
 #import "VESpeedDialog.h"
+#import "VEDurationDialog.h"
 
 const double VEMinimumSpeed = 0.1;
 const double VEMaximumSpeed = 20.0;
 const double VEMenuFadeSeconds = 1.0;
+
+/* Shortest and longest for a photo, a title or a freeze frame. */
+static const double kMinimumDuration = 0.1;
+static const double kMaximumDuration = 3600.0;
+/* How long the music takes to go away at the end of the film. */
+static const double kEndFadeSeconds = 2.0;
+/* Lengths nearer than this are the same. */
+static const double kSameLength = 1e-6;
 
 /* The loudness clips are evened out to, the one broadcasts are mixed to. */
 static const double kNormalLoudness = -23.0;
@@ -206,6 +215,103 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
     [self setSpeedForSelectedClips: dialog.speed
                         keepsPitch: dialog.keepsPitch];
   [dialog release];
+}
+
+#pragma mark - Length
+
+- (NSArray<VEClip *> *)selectedClipsWithoutSpeed
+{
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return clip.isTitleClip || clip.isFrozen
+           || asset.mediaType == VEMediaTypeImage;
+  }];
+}
+
+- (double)endOfClip:(VEClip *)clip withDuration:(double)seconds
+{
+  double media = [self.document.project
+                   assetWithID: clip.assetID].durationSeconds;
+  return MIN(clip.timelineStart + seconds,
+             [clip latestEndWithMediaLength: media]);
+}
+
+- (NSArray<VEClip *> *)clips:(NSArray<VEClip *> *)clips
+             withoutDuration:(double)seconds
+{
+  NSMutableArray<VEClip *> *different = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    if (fabs([self endOfClip: clip withDuration: seconds]
+             - clip.timelineEnd) > kSameLength)
+      [different addObject: clip];
+  return different;
+}
+
+- (void)setDuration:(double)seconds
+           forClips:(NSArray<VEClip *> *)clips
+              named:(NSString *)name
+{
+  [self changeClips: [self clips: clips withoutDuration: seconds]
+              named: name
+           mutation: ^(VEClip *clip) {
+             [clip setTimelineEndTime: [self endOfClip: clip
+                                          withDuration: seconds]];
+           }];
+}
+
+- (void)showDurationDialog
+{
+  [self performSelector: @selector(runDurationDialog)
+             withObject: nil
+             afterDelay: 0.0];
+}
+
+- (void)runDurationDialog
+{
+  NSArray<VEClip *> *clips = [self selectedClipsWithoutSpeed];
+  if ([clips count] == 0)
+    return;
+  VEDurationDialog *dialog =
+    [[VEDurationDialog alloc] initWithSeconds: [clips[0] timelineDuration]
+                                    clipCount: [clips count]
+                                      minimum: kMinimumDuration
+                                      maximum: kMaximumDuration
+                                          fps: self.document.project.settings.fps];
+  if ([dialog runModal])
+    [self setDuration: dialog.seconds
+             forClips: clips
+                named: _(@"Change Duration")];
+  [dialog release];
+}
+
+- (double)endOfStoryline
+{
+  return [[self.document.project.timeline.mainTrack.clips
+            valueForKeyPath: @"@max.timelineEnd"] doubleValue];
+}
+
+- (NSArray<VEClip *> *)selectedClipsOutlastingFilm
+{
+  VETimeline *timeline = self.document.project.timeline;
+  double end = [self endOfStoryline];
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return asset.mediaType == VEMediaTypeAudio
+           && [timeline trackContainingClipID: clip.uniqueID].kind
+                != VETrackKindMain
+           && clip.timelineStart < end - kMinimumDuration
+           && clip.timelineEnd > end + kSameLength;
+  }];
+}
+
+- (void)endSelectedClipsWithFilm
+{
+  double end = [self endOfStoryline];
+  [self changeClips: [self selectedClipsOutlastingFilm]
+              named: _(@"End with Film")
+           mutation: ^(VEClip *clip) {
+             [clip setTimelineEndTime: end];
+             clip.fadeOutSeconds = MIN(kEndFadeSeconds,
+                                       [clip timelineDuration] / 2.0);
+           }];
 }
 
 #pragma mark - Volume

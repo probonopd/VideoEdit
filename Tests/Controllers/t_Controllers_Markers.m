@@ -9,6 +9,7 @@
  * and to the edit points of the storyline (SPEC 9, SPEC 42). */
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
 #import "TimelineController.h"
@@ -20,11 +21,28 @@
 #import "VEClip.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#import "VETextPrompt.h"
 
 #define PASS_NEAR(v, want, desc) \
   do { double v_ = (v), w_ = (want); \
        PASS((v_ > w_ - 1e-6) && (v_ < w_ + 1e-6), \
             "%s (got %.3f want %.3f)", desc, v_, w_); } while (0)
+
+/* What the user answers to the question for a name; nil is Cancel. */
+static NSString *answer = nil;
+
+static NSString *answered(id self, SEL cmd, NSString *title, NSString *label,
+                          NSString *text)
+{
+  return answer;
+}
+
+/* The question waits until the menu or key that asks it is done. */
+static void waitForQuestion(void)
+{
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+}
 
 int main(void)
 {
@@ -83,6 +101,25 @@ int main(void)
   PASS([timeline.markers count] == 0, "a marker can be removed");
   [document.commandStack undo];
   PASS([timeline.markers count] == 1, "and comes back on undo");
+
+  /* --- a marker with a name is one step --- */
+  method_setImplementation(
+    class_getClassMethod([VETextPrompt class],
+                         @selector(runWithTitle:label:text:)), (IMP)answered);
+  answer = @"Chorus";
+  [timelineDelegate timelineView: [controller timelineView]
+          requestAddMarkerAtTime: 9.0];
+  waitForQuestion();
+  PASS([timeline.markers count] == 2
+       && [[[timeline markerAtTime: 9.0] label] isEqual: @"Chorus"],
+       "a marker is made with its name");
+  [document.commandStack undo];
+  PASS([timeline.markers count] == 1, "and one undo takes it back");
+  answer = nil;
+  [timelineDelegate timelineView: [controller timelineView]
+          requestAddMarkerAtTime: 9.0];
+  waitForQuestion();
+  PASS([timeline.markers count] == 1, "none is made after Cancel");
 
   /* --- jumping from marker to marker --- */
   [controller setPlayheadTime: 12.0];

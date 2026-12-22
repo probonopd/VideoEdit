@@ -1,0 +1,294 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* There is one way from the library into the film, whether through the Add
+ * button, a double click, Return or a menu: sound goes under the film,
+ * pictures to the cut nearest to the playhead, each with the part that was
+ * marked for it and for no other. The viewer shows the film afterwards, and
+ * says when there is something wrong with it. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "VideoDocument.h"
+#import "MainWindowController.h"
+#import "MediaLibraryController.h"
+#import "TimelineController+Adding.h"
+#import "ViewerController.h"
+#import "VECommandStack.h"
+#import "VEEffectCatalog.h"
+#import "VEMLTEngine.h"
+#import "VEMediaAsset.h"
+#import "VEMediaBrowserView.h"
+#import "VEProject.h"
+#import "VEProjectSettings.h"
+#import "VERecoveryStore.h"
+#import "VETimeline.h"
+#import "VETimelineView.h"
+#import "VETransportBar.h"
+#import "VETestFixtures.h"
+
+/* What the views and buttons call. */
+@interface MainWindowController (UnderTest)
+- (void)mediaBrowserDidRequestAddToTimeline:(id)browser;
+@end
+@interface ViewerController (UnderTest)
+- (void)setPosition:(double)position;
+@end
+
+static VEMediaAsset *addAsset(VideoDocument *document, NSString *path,
+                              VEMediaType type, double seconds)
+{
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+  asset.fileURL = [NSURL fileURLWithPath: path];
+  asset.name = [path lastPathComponent];
+  asset.mediaType = type;
+  asset.hasAudio = type == VEMediaTypeAudio;
+  asset.durationSeconds = seconds;
+  [document.project addAsset: asset];
+  return asset;
+}
+
+/* The storyline as "name length name length". */
+static NSString *storyline(VideoDocument *document)
+{
+  NSArray *clips = [document.project.timeline.mainTrack.clips
+    sortedArrayUsingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+      return [@(a.timelineStart) compare: @(b.timelineStart)];
+    }];
+  NSMutableArray *words = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    [words addObject: [NSString stringWithFormat: @"%@ %g",
+      [[document.project assetWithID: clip.assetID].name
+         stringByDeletingPathExtension],
+      round([clip timelineDuration] * 100.0) / 100.0]];
+  return [words componentsJoinedByString: @", "];
+}
+
+static id find(NSView *view, Class kind, NSString *title)
+{
+  if ([view isKindOfClass: kind]
+      && (title == nil || [[(id)view title] isEqualToString: title]))
+    return view;
+  for (NSView *sub in [view subviews])
+    {
+      id found = find(sub, kind, title);
+      if (found != nil)
+        return found;
+    }
+  return nil;
+}
+
+static BOOL shows(NSView *view, NSString *text)
+{
+  if ([view isKindOfClass: [NSTextField class]] && ![view isHidden]
+      && [[(NSTextField *)view stringValue] rangeOfString: text].length > 0)
+    return YES;
+  for (NSView *sub in [view subviews])
+    if (shows(sub, text))
+      return YES;
+  return NO;
+}
+
+static void press(ViewerController *viewer, NSString *title)
+{
+  NSButton *button = find([viewer view], [NSButton class], title);
+  [NSApp sendAction: [button action] to: [button target] from: button];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+
+  VideoDocument *document = [VideoDocument new];
+  NSString *storePath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-placement-%d", (int)getpid()]];
+  VERecoveryStore *store =
+    [[VERecoveryStore alloc] initWithDirectory: storePath];
+  document.recoveryStore = store;
+  [store release];
+  [document makeWindowControllers];
+  MainWindowController *window = document.mainWindowController;
+  TimelineController *controller = document.timelineController;
+  ViewerController *viewer = document.viewerController;
+  VEMediaBrowserView *browser = [document.mediaLibraryController browserView];
+  VECommandStack *stack = document.commandStack;
+  VETimeline *timeline = document.project.timeline;
+  document.project.settings.defaultImageDuration = 3.0;
+
+  NSString *red = VETestRampMP4(), *blue = VETestGreyMP4();
+  VEMediaAsset *a = addAsset(document, red, VEMediaTypeVideo, 4.0);
+  VEMediaAsset *b = addAsset(document, blue, VEMediaTypeVideo, 4.0);
+  VEMediaAsset *p = addAsset(document, VETestPNG(), VEMediaTypeImage, 0.0);
+  VEMediaAsset *s = addAsset(document, VETestLoudQuietWAV(),
+                             VEMediaTypeAudio, 2.0);
+  a.name = @"a";
+  b.name = @"b";
+  p.name = @"p";
+  s.name = @"s";
+  [document.mediaLibraryController refreshBrowserAssets];
+
+  /* --- a double click or Return in the library --- */
+  [browser selectAssets: @[ a, p, s ]];
+  [viewer showAsset: a];
+  [viewer setPosition: 1.0];
+  press(viewer, @"Set In");
+  [viewer setPosition: 2.0];
+  press(viewer, @"Set Out");
+  [window mediaBrowserDidRequestAddToTimeline: browser];
+  PASS_EQUAL(storyline(document), @"a 1, p 3",
+             "marks count for their own media, a photo is as long as the "
+             "project says");
+  VEClip *sound = [[timeline trackForKind: VETrackKindMusic].clips lastObject];
+  PASS(sound != nil && [sound timelineDuration] == 2.0
+       && sound.timelineStart == 0.0, "and music goes under the film, whole");
+  PASS(![viewer showsAsset], "the viewer shows the film");
+  PASS(fabs([controller playheadTime] - 4.0) < 1e-9,
+       "with the playhead behind what was added (%g)",
+       [controller playheadTime]);
+  [stack undo];
+  PASS([[timeline allClips] count] == 0 && ![stack canUndo],
+       "one undo takes all of it back");
+  [viewer showAsset: b];
+  PASS([viewer markedRangeForAsset: b] == nil && [viewer outPoint] >= 3.9,
+       "nothing is marked in the next one");
+  [viewer showAsset: a];
+  PASS(fabs([viewer inPoint] - 1.0) < 1e-9 && fabs([viewer outPoint] - 2.0)
+         < 1e-9, "and the marks are still there when it is shown again");
+  press(viewer, @"Set In");
+  press(viewer, @"Set Out");
+  PASS([viewer markedRangeForAsset: a] == nil, "until they are taken away");
+
+  /* --- one after the other --- */
+  [browser selectAssets: @[ a ]];
+  [viewer showAsset: a];
+  press(viewer, @"Add");
+  [browser selectAssets: @[ b ]];
+  [viewer showAsset: b];
+  press(viewer, @"Add");
+  PASS_EQUAL(storyline(document), @"a 4, b 4", "adding follows what was added");
+
+  /* --- at a cut, at the end, in the middle of a clip --- */
+  [browser selectAssets: @[ p ]];
+  [controller setPlayheadTime: 5.0];
+  [window mediaBrowserDidRequestAddToTimeline: browser];
+  PASS_EQUAL(storyline(document), @"a 4, p 3, b 4",
+             "with the playhead in the film, the nearest cut takes it");
+  PASS(fabs([controller playheadTime] - 7.0) < 1e-9, "and what is next follows");
+  [stack undo];
+  [controller setPlayheadTime: 0.0];
+  [window mediaBrowserDidRequestAddToTimeline: browser];
+  PASS_EQUAL(storyline(document), @"a 4, b 4, p 3",
+             "a playhead that was never moved into the film means the end");
+  [stack undo];
+  [controller setPlayheadTime: 1.0];
+  [window appendMediaToFilm: nil];
+  PASS_EQUAL(storyline(document), @"a 4, b 4, p 3",
+             "Append to Film adds at the end wherever the playhead is");
+  [stack undo];
+  [controller setPlayheadTime: 1.0];
+  [window insertMediaAtPlayhead: nil];
+  PASS_EQUAL(storyline(document), @"a 1, p 3, a 3, b 4",
+             "Insert at Playhead opens the clip under it");
+  [stack undo];
+  PASS_EQUAL(storyline(document), @"a 4, b 4", "in one step");
+  [controller setPlayheadTime: 3.95];
+  [window insertMediaAtPlayhead: nil];
+  PASS_EQUAL(storyline(document), @"a 4, p 3, b 4",
+             "but does not leave a splinter of it");
+  [stack undo];
+  [controller setPlayheadTime: 0.0];
+  [window insertMediaAtPlayhead: nil];
+  PASS_EQUAL(storyline(document), @"p 3, a 4, b 4", "or goes to the start");
+  [stack undo];
+  [(id <VETimelineViewDelegate>)controller
+                  timelineView: [controller timelineView]
+    requestInsertOfAssetsWithIDs: @[ p.uniqueID, s.uniqueID ]
+                        atTime: 4.0
+                 onTrackWithID: timeline.mainTrack.uniqueID];
+  PASS([storyline(document) isEqual: @"a 4, p 3, b 4"]
+       && [[timeline trackForKind: VETrackKindMusic].clips count] == 1,
+       "and so does what is dropped on the storyline");
+  [stack undo];
+  [browser selectAssets: @[ s ]];
+  [controller setPlayheadTime: 3.0];
+  [window appendMediaToFilm: nil];
+  [window appendMediaToFilm: nil];
+  sound = [[timeline trackForKind: VETrackKindMusic].clips lastObject];
+  PASS(fabs(sound.timelineStart - 2.0) < 1e-9,
+       "appended music follows the music (%g)", sound.timelineStart);
+  [stack undo];
+  [stack undo];
+
+  /* --- the viewer goes with the engine --- */
+  VETransportBar *seek = find([viewer view], [VETransportBar class], nil);
+  [viewer showAsset: a];
+  PASS([viewer showsAsset] && [seek maxValue] < 4.5, "the library's clip is shown");
+  [controller handleUndo: nil];
+  PASS(![viewer showsAsset] && [seek maxValue] < 4.5 , "until the film changes");
+  [controller handleRedo: nil];
+  [[seek window] displayIfNeeded];
+  [seek setNeedsDisplay: NO];
+  [viewer showTimelineAtTime: 6.0];
+  PASS([seek doubleValue] == 6.0 && [seek needsDisplay],
+       "the knob of the seek bar follows the playhead");
+
+  /* --- other media in the place of a clip --- */
+  VEMediaAsset *shorter = [[VEMediaAsset new] autorelease];
+  shorter.fileURL = [NSURL fileURLWithPath: VETestRedMP4()];
+  shorter.name = @"short";
+  shorter.mediaType = VEMediaTypeVideo;
+  shorter.durationSeconds = 1.5;
+  NSUInteger known = [document.project.assets count];
+  VEClip *first = timeline.mainTrack.clips[0];
+  NSString *firstID = first.uniqueID;
+  [controller replaceMediaOfClipWithID: firstID withAsset: shorter];
+  PASS_EQUAL(storyline(document), @"short 1.5, b 4",
+             "a clip is not longer than its new media");
+  [stack undo];
+  PASS([storyline(document) isEqual: @"a 4, b 4"]
+       && [document.project.assets count] == known,
+       "one undo brings the old media back");
+  VEMediaAsset *other = [[VEMediaAsset new] autorelease];
+  other.fileURL = [NSURL fileURLWithPath: VETestRedMP4()];
+  other.name = @"other";
+  other.mediaType = VEMediaTypeVideo;
+  other.durationSeconds = 5.0;
+  [timeline clipWithID: firstID].sourceIn = 2.0;
+  [timeline packMainTrack];
+  other.durationSeconds = 3.0;
+  [controller replaceMediaOfClipWithID: firstID withAsset: other];
+  VEClip *replaced = [timeline clipWithID: firstID];
+  PASS(replaced.sourceIn == 1.0 && replaced.sourceOut == 3.0,
+       "an earlier part is used before a shorter one (%g to %g)",
+       replaced.sourceIn, replaced.sourceOut);
+
+  /* --- what is wrong --- */
+  NSView *stage = [[viewer valueForKey: @"frameView"] superview];
+  CGFloat height = NSHeight([stage frame]);
+  VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"lut"];
+  effect.filePath = @"/no/such/table.cube";
+  [[timeline clipWithID: firstID].effects addObject: effect];
+  [controller refreshAfterModelChange: nil];
+  VEMLTEngine *engine = (VEMLTEngine *)document.engine;
+  NSError *problem = engine.graphError;
+  PASS(problem != nil && shows([viewer view], [problem localizedDescription]),
+       "what is wrong with the film is said over the picture (%s)",
+       [[problem localizedDescription] UTF8String]);
+  PASS(NSHeight([stage frame]) < height, "where it covers nothing");
+  [[timeline clipWithID: firstID].effects removeAllObjects];
+  [controller refreshAfterModelChange: nil];
+  PASS(engine.graphError == nil
+       && NSHeight([stage frame]) == height,
+       "and is gone as soon as the film is well again");
+
+  [document close];
+  [document release];
+  VETestCleanupFixtures();
+  [[NSFileManager defaultManager] removeItemAtPath: storePath error: NULL];
+  [arp release];
+  return 0;
+}

@@ -218,6 +218,14 @@ static NSString *KeyFromCharacter(unichar character)
     [self addMenuWithTitle: _(@"Clip") to: mainMenu]];
 
   NSMenu *timelineMenu = [self addMenuWithTitle: _(@"Timeline") to: mainMenu];
+  /* What is selected in the library. */
+  [timelineMenu addItemWithTitle: _(@"Insert at Playhead")
+                          action: @selector(insertMediaAtPlayhead:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Append to Film")
+                          action: @selector(appendMediaToFilm:)
+                   keyEquivalent: @""];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
   [timelineMenu addItemWithTitle: _(@"Add Title")
                           action: @selector(addTitle:)
                    keyEquivalent: @"y"];
@@ -717,13 +725,17 @@ TO_WINDOW(toggleClipPictureFadeOut:)
 TO_WINDOW(removeClipTransitions:)
 TO_WINDOW(editClipTitle:)
 TO_WINDOW(replaceMedia:)
+TO_WINDOW(showDurationDialog:)
 TO_WINDOW(matchDurations:)
+TO_WINDOW(endClipsWithFilm:)
 TO_WINDOW(setClipColorLabel:)
 TO_WINDOW(deleteSelected:)
 TO_WINDOW(rippleDeleteSelected:)
 TO_WINDOW(showClipInInspector:)
 
 /* Timeline and View */
+TO_WINDOW(insertMediaAtPlayhead:)
+TO_WINDOW(appendMediaToFilm:)
 TO_WINDOW(addTitle:)
 TO_WINDOW(addTrack:)
 TO_WINDOW(removeCurrentTrack:)

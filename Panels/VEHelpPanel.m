@@ -76,9 +76,17 @@ static const CGFloat kWindowHeight = 520.0;
   NSArray *table = @[
     @[ _(@"Put pictures and sound into my film"),
        _(@"Choose %@ and pick the files. Click one of them in the library, "
-         @"then click Add under the viewer. Pictures go into the storyline, "
-         @"music goes onto its own track."),
-       @[ @[ file, _(@"Import Media...") ] ] ],
+         @"then click Add under the viewer. Pictures go to the cut nearest to "
+         @"the playhead, or to the end; music goes onto its own track. %@ "
+         @"cuts the clip at the playhead in two and puts the pictures "
+         @"there. %@ always adds at the end."),
+       @[ @[ file, _(@"Import Media...") ],
+          @[ timeline, _(@"Insert at Playhead") ],
+          @[ timeline, _(@"Append to Film") ] ] ],
+    @[ _(@"Change how long photos and titles are seen"),
+       _(@"Click the photo or title; hold Shift to select several. Choose %@ "
+         @"and type the seconds."),
+       @[ @[ clip, _(@"Duration...") ] ] ],
     @[ _(@"Cut something out of the middle of a clip"),
        _(@"Put the playhead where the part begins and choose %@. Do the same "
          @"where it ends. Click the part in between and choose %@; the rest "
@@ -114,14 +122,21 @@ static const CGFloat kWindowHeight = 520.0;
        _(@"Click the clip or the music and choose %@ or %@."),
        @[ @[ clip, volume, _(@"Fade In Sound") ],
           @[ clip, volume, _(@"Fade Out Sound") ] ] ],
+    @[ _(@"Let the music stop when the film does"),
+       _(@"Click the music and choose %@. It is cut off after the last "
+         @"picture and fades out."),
+       @[ @[ clip, _(@"End with Film") ] ] ],
     @[ _(@"Begin or end the film in black"),
        _(@"Click the first clip and choose %@. Click the last clip and choose "
          @"%@."),
        @[ @[ clip, transition, _(@"Fade In from Black") ],
           @[ clip, transition, _(@"Fade Out to Black") ] ] ],
     @[ _(@"Blend one clip into the next"),
-       _(@"Click the first of the two clips, put the playhead near its end "
-         @"and choose %@. %@ makes it a plain cut again."),
+       _(@"Put the playhead near the cut and choose %@. The window says "
+         @"between which clips the transition goes, and can add it at all "
+         @"cuts of the film. With several clips selected it goes to every "
+         @"cut between them. %@ makes the cuts at a selected clip plain "
+         @"again."),
        @[ @[ clip, transition, _(@"Add Transition...") ],
           @[ clip, transition, _(@"Remove Transitions") ] ] ],
     @[ _(@"Write a title over the picture"),

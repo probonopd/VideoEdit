@@ -38,6 +38,7 @@ static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
 static const CGFloat kMuteSoloButtonSize = 18.0;
 static const CGFloat kTrackGap = 3.0;
+static const CGFloat kFitMargin = 8.0;
 
 /* Track and clip palette; muted rows, saturated clips, white selection
  * outlines so selected state survives every fill color. */
@@ -418,9 +419,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (scrollView == nil)
     return;
 
-  CGFloat viewportWidth = scrollView.contentView.frame.size.width;
-  NSArray<VEClip *> *clips = [[self timeline] allClips];
-  double newPPS = [_layout zoomToFitAllWithClips:clips viewportWidth:viewportWidth];
+  /* The track names take their part of the width, and the end of the film
+   * should not stick to the edge. */
+  CGFloat viewportWidth = scrollView.contentView.frame.size.width
+    - _layout.headerWidth - kFitMargin;
+  double newPPS = [_layout zoomToRange: [[self timeline] totalDuration]
+                         viewportWidth: viewportWidth];
   if (fabs(_layout.pixelsPerSecond - newPPS) > 1e-9)
     {
       _layout.pixelsPerSecond = newPPS;

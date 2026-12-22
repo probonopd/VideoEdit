@@ -5,7 +5,7 @@ TEST_TOOL_NAME = t_Views_TimelineSnapping t_Views_TimelineLayout \
 	t_Views_TimelineSelection t_Views_Markers \
 	t_Views_TrackHeaders t_Views_Keyboard t_Views_Waveform \
 	t_Views_MediaBrowserKeys t_Views_Contrast t_Views_FractionalViewport \
-	t_Views_LargeTimeline t_Views_TimelineDragging
+	t_Views_LargeTimeline t_Views_TimelineDragging t_Views_ZoomToFit
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -20,6 +20,7 @@ t_Views_MediaBrowserKeys_OBJC_FILES = t_Views_MediaBrowserKeys.m
 t_Views_Contrast_OBJC_FILES = t_Views_Contrast.m
 t_Views_FractionalViewport_OBJC_FILES = t_Views_FractionalViewport.m
 t_Views_LargeTimeline_OBJC_FILES = t_Views_LargeTimeline.m
+t_Views_ZoomToFit_OBJC_FILES = t_Views_ZoomToFit.m
 t_Views_TimelineDragging_OBJC_FILES = t_Views_TimelineDragging.m
 
 -include GNUmakefile.preamble

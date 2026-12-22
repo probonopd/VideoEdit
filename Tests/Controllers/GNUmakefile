@@ -17,7 +17,8 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing \
 	t_Controllers_Multicam t_Controllers_Capture \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
-	t_Controllers_MenuAudit t_Controllers_ClipSettings
+	t_Controllers_MenuAudit t_Controllers_ClipSettings \
+	t_Controllers_AddPlacement t_Controllers_TransitionPlaces
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -48,6 +49,8 @@ t_Controllers_NewProject_OBJC_FILES = t_Controllers_NewProject.m
 t_Controllers_Titles_OBJC_FILES = t_Controllers_Titles.m
 t_Controllers_MenuValidation_OBJC_FILES = t_Controllers_MenuValidation.m
 t_Controllers_AddMedia_OBJC_FILES = t_Controllers_AddMedia.m
+t_Controllers_AddPlacement_OBJC_FILES = t_Controllers_AddPlacement.m ../Engine/VETestFixtures.m
+t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
 t_Controllers_BatchEdits_OBJC_FILES = t_Controllers_BatchEdits.m
 t_Controllers_ErrorPanel_OBJC_FILES = t_Controllers_ErrorPanel.m
