@@ -609,6 +609,26 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
   return [VEFilterSpec filterWithService: @"qtblend" settings: settings];
 }
 
+static BOOL VEEffectLacksItsFile(VEEffect *effect)
+{
+  return [[VEEffectCatalog definitionForEffectID: effect.effectID] needsFile]
+    && ![[NSFileManager defaultManager]
+          isReadableFileAtPath: effect.filePath ?: @""];
+}
+
++ (NSArray<NSString *> *)unreadableEffectFilesOfClip:(VEClip *)clip
+{
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (VEEffect *effect in clip.effects)
+    if (VEEffectLacksItsFile(effect))
+      [names addObject: [effect.filePath length] > 0
+        ? [effect.filePath lastPathComponent]
+        : [NSString stringWithFormat: _(@"%@ (no file was chosen)"),
+             _([[VEEffectCatalog definitionForEffectID: effect.effectID]
+                 label])]];
+  return names;
+}
+
 static double VETitleRiseSeconds(VEClip *clip)
 {
   return clip.isTitleClip
@@ -666,6 +686,8 @@ static double VETitleRiseSeconds(VEClip *clip)
 
   for (VEEffect *effect in _clip.effects)
     {
+      if (VEEffectLacksItsFile(effect))
+        continue;
       VEFilterSpec *filter = [VEClipFilters filterForEffect: effect
                                                      format: _format
                                                       error: error];

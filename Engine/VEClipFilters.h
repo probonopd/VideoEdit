@@ -48,6 +48,10 @@ typedef struct
                             error:(NSError **)error;
 + (VEFilterSpec *)filterForAudioEffect:(VEAudioEffect *)effect;
 
+/* The names of the files the clip's effects need that cannot be read. The
+ * picture filters leave these effects out. */
++ (NSArray<NSString *> *)unreadableEffectFilesOfClip:(VEClip *)clip;
+
 /* heldFrames is how long the picture stands still at the clip's end,
  * under another one that moves in; 0 for not at all. */
 - (instancetype)initWithClip:(VEClip *)clip

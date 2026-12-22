@@ -62,6 +62,14 @@
  * project was edited. Nil when the film can be shown. */
 @property (nonatomic, readonly, retain) NSError *graphError;
 
+/* The clips, by their unique IDs, whose file is gone or cannot be read, in
+ * the order of the tracks. The film plays without them: a picture with
+ * the name of the file is shown in their place, or the clip without the
+ * effect whose file is missing. An export refuses with
+ * VEMediaEngineErrorMissingMedia instead. Files are looked for whenever
+ * the graph is built: send projectDidChange to look again. */
+@property (nonatomic, readonly) NSArray<NSString *> *clipIDsWithoutMedia;
+
 /* Why startAudioPlaybackAtTime: started nothing, or nil when it did or
  * when sound was turned off from outside. */
 @property (nonatomic, readonly, retain) NSError *soundError;
