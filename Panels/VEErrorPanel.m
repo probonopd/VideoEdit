@@ -248,7 +248,8 @@ static NSString *WrappedText(NSString *text, NSFont *font)
 {
   [self performSelector: @selector(runModalAndRelease)
              withObject: nil
-             afterDelay: 0.0];
+             afterDelay: 0.0
+                inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
 }
 
 - (void)runModalAndRelease

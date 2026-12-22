@@ -18,6 +18,14 @@
  * Import Media and Replace Media agree on what can be used. */
 + (NSArray<NSString *> *)importableFileTypes;
 
+/* NO for hidden folders, the Library folders and our own caches: they hold
+ * icons, previews and copies, never the films of the user. */
++ (BOOL)isUserFolder:(NSString *)path;
+
+/* Every file below a folder, relative to it, without what lies in folders
+ * that are not the user's and without hidden files. */
++ (NSArray<NSString *> *)filesInFolder:(NSString *)folder;
+
 /* The media behind what the user handed over: files stay as they are,
  * folders are walked and the media inside them is taken (SPEC 7). */
 + (NSArray<NSURL *> *)mediaFilesInURLs:(NSArray<NSURL *> *)urls;

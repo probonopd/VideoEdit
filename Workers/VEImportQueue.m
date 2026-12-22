@@ -103,6 +103,56 @@
   return types;
 }
 
++ (BOOL)isUserFolder:(NSString *)path
+{
+  NSString *folder = [path stringByStandardizingPath];
+  if ([[folder lastPathComponent] hasPrefix: @"."])
+    return NO;
+  NSMutableArray<NSString *> *others = [NSMutableArray arrayWithArray:
+    NSSearchPathForDirectoriesInDomains(NSLibraryDirectory,
+                                        NSAllDomainsMask, YES)];
+  [others addObject: [NSHomeDirectory()
+                       stringByAppendingPathComponent: @"Library"]];
+  [others addObject: [VEWaveformStore cacheBaseDirectory]];
+  for (NSString *other in others)
+    if ([folder isEqualToString: [other stringByStandardizingPath]])
+      return NO;
+  return YES;
+}
+
++ (NSArray<NSString *> *)filesInFolder:(NSString *)folder
+{
+  NSMutableArray<NSString *> *files = [NSMutableArray array];
+  NSDirectoryEnumerator *enumerator =
+    [[NSFileManager defaultManager] enumeratorAtPath: folder];
+  NSString *entry;
+  for (;;)
+    {
+      /* A home folder has a great many entries. */
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      entry = [enumerator nextObject];
+      if (entry != nil)
+        {
+          BOOL isFolder = [[[enumerator fileAttributes] fileType]
+                            isEqualToString: NSFileTypeDirectory];
+          if (isFolder)
+            {
+              if (![self isUserFolder:
+                      [folder stringByAppendingPathComponent: entry]])
+                [enumerator skipDescendents];
+            }
+          /* Hidden files are the "._" companions some cards carry. */
+          else if (![[entry lastPathComponent] hasPrefix: @"."])
+            [files addObject: entry];
+        }
+      BOOL atEnd = entry == nil;
+      [pool release];
+      if (atEnd)
+        break;
+    }
+  return files;
+}
+
 + (NSArray<NSURL *> *)mediaFilesInURLs:(NSArray<NSURL *> *)urls
 {
   NSFileManager *fileManager = [NSFileManager defaultManager];
@@ -125,25 +175,10 @@
       /* Sorted, so a folder of takes arrives in the order it is read in
        * the file manager rather than in whatever order the disk gives. */
       NSMutableArray<NSString *> *inside = [NSMutableArray array];
-      NSDirectoryEnumerator *enumerator = [fileManager enumeratorAtPath: path];
-      for (NSString *entry in enumerator)
-        {
-          /* Trash, caches and the "._" companions some cards carry. */
-          if ([[entry lastPathComponent] hasPrefix: @"."])
-            {
-              if ([[enumerator fileAttributes] fileType]
-                  == NSFileTypeDirectory)
-                [enumerator skipDescendents];
-              continue;
-            }
-          if ([[enumerator fileAttributes] fileType] == NSFileTypeDirectory)
-            continue;
-          NSString *extension = [[entry pathExtension] lowercaseString];
-          if ([extension length] == 0
-              || ![extensions containsObject: extension])
-            continue;
+      for (NSString *entry in [self filesInFolder: path])
+        if ([extensions containsObject:
+               [[entry pathExtension] lowercaseString]])
           [inside addObject: entry];
-        }
       [inside sortUsingSelector: @selector(localizedStandardCompare:)];
       for (NSString *entry in inside)
         [found addObject: [NSURL fileURLWithPath:

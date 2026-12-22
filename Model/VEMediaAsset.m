@@ -160,7 +160,10 @@
 {
   if (_fileURL == nil || _fileURL.isFileURL == NO)
     return NO;
-  return [[NSFileManager defaultManager] fileExistsAtPath: _fileURL.path];
+  BOOL isFolder = NO;
+  return [[NSFileManager defaultManager] fileExistsAtPath: _fileURL.path
+                                              isDirectory: &isFolder]
+         && !isFolder;
 }
 
 - (NSString *)description
