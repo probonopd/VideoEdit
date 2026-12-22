@@ -26,6 +26,7 @@ static const CGFloat kThumbHeight = 88.0;
 static const CGFloat kCellGap = 10.0;
 static const CGFloat kGridMargin = 8.0;
 static const CGFloat kDragThreshold = 4.0;
+static const CGFloat kDragImageWidth = 80.0;
 
 /* Sort orders, as the tags of the sort popup's items; View > Sort By
  * uses the same numbers. */
@@ -1024,36 +1025,51 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
                 owner: self];
   [self writeAssets: selected toPasteboard: board];
 
-  /* dragImage:at:offset:event:pasteboard:source:slideBack: crashes the X11
-   * backend here (XGServer window:::: segfaults while creating the drag
-   * view). The pasteboard payload above is enough for now: the timeline
-   * can still read it on drop. */
+  NSImage *image = [self dragImageForAssets: selected];
+  /* Beside the pointer, so that the marker in the timeline is seen. */
+  [self dragImage: image
+               at: NSMakePoint(p.x + 8, p.y + [image size].height + 8)
+           offset: NSZeroSize
+            event: event
+       pasteboard: board
+           source: self
+        slideBack: NO];
+  /* The drag is over when this returns. */
+  _dragArmed = NO;
 }
 
-/* Small visual carrier for the drag; its contents matter only as
- * feedback, the payload lives on the pasteboard. Built from a cached
- * bitmap rep directly so we never need lockFocus: that helper creates
- * a real window context and crashes under drag conditions here. */
-- (NSImage *)dragImageForAssets:(NSArray<VEMediaAsset *> *)assets
+/* For sound, which has no picture: a bar in the grey of a selection. */
+- (NSImage *)plainDragImage
 {
-  NSSize size = NSMakeSize(56, 44);
-  NSImage *image = [[NSImage alloc] initWithSize: size];
-  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
+  NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc]
     initWithBitmapDataPlanes: NULL
-                  pixelsWide: size.width
-                  pixelsHigh: size.height
+                  pixelsWide: (NSInteger)kDragImageWidth
+                  pixelsHigh: 24
                bitsPerSample: 8
-             samplesPerPixel: 4
-                    hasAlpha: YES
+             samplesPerPixel: 3
+                    hasAlpha: NO
                     isPlanar: NO
               colorSpaceName: NSCalibratedRGBColorSpace
                  bytesPerRow: 0
-                bitsPerPixel: 0];
-  if (rep != nil)
-    {
-      [image addRepresentation: rep];
-      [rep release];
-    }
+                bitsPerPixel: 0] autorelease];
+  memset([rep bitmapData], 0x80, [rep bytesPerRow] * [rep pixelsHigh]);
+  NSImage *image = [[[NSImage alloc]
+    initWithSize: NSMakeSize(kDragImageWidth, 24)] autorelease];
+  [image addRepresentation: rep];
+  return image;
+}
+
+/* What hangs at the pointer: the picture of the first medium, small. */
+- (NSImage *)dragImageForAssets:(NSArray<VEMediaAsset *> *)assets
+{
+  NSImage *picture = [self thumbnailForAsset: [assets firstObject]];
+  NSImage *image = [[picture copy] autorelease];
+  NSSize size = [image size];
+  if (image == nil || size.width <= 0 || size.height <= 0)
+    return [self plainDragImage];
+  [image setScalesWhenResized: YES];
+  [image setSize: NSMakeSize(kDragImageWidth,
+                             kDragImageWidth * size.height / size.width)];
   return image;
 }
 
@@ -1084,6 +1100,10 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
+  /* What comes from here is here already; its files must not be imported
+   * a second time. */
+  if ([sender draggingSource] == self)
+    return NSDragOperationNone;
   if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
     return NSDragOperationCopy;
   NSArray *types = sender.draggingPasteboard.types;
@@ -1107,6 +1127,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
+  if ([sender draggingSource] == self)
+    return NSDragOperationNone;
   if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
     return NSDragOperationCopy;
 
