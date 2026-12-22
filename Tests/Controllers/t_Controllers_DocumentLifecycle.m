@@ -14,6 +14,7 @@
 #import "AppDelegate.h"
 #import "VEDocumentController.h"
 #import "VideoDocument.h"
+#import "TimelineController.h"
 #import "MainWindowController.h"
 #import "VEProject.h"
 #import "VECommandStack.h"
@@ -187,6 +188,41 @@ int main(void)
     [inner release];
     PASS([[dc documents] count] == 0,
          "closing the project window closes the project without a crash");
+  }
+
+  /* --- the user closes the window: the project is really gone --- */
+  {
+    /* It used to stay registered with its unsaved changes, so the
+     * application asked again about a film the user had just discarded. */
+    NSAutoreleasePool *inner = [NSAutoreleasePool new];
+    [delegate createNewDocument];
+    VideoDocument *document = UntitledDocument(dc);
+    UseTemporaryRecovery(document);
+    [[document.mainWindowController window] performClose: nil];
+    PASS([[dc documents] count] == 0,
+         "closing the window with the mouse closes the project");
+    [inner release];
+  }
+
+  /* --- an edit still being shown when the project closes --- */
+  {
+    /* The interface follows an edit a moment later; that moment can come
+     * after the project was closed. */
+    NSAutoreleasePool *inner = [NSAutoreleasePool new];
+    [delegate createNewDocument];
+    VideoDocument *document = UntitledDocument(dc);
+    UseTemporaryRecovery(document);
+    TimelineController *timeline = [document.timelineController retain];
+    [timeline refreshAfterModelChange: nil];
+    [document close];
+    [inner release];
+    PASS(timeline.document == nil,
+         "what outlives a closed project no longer refers to it");
+    PASS_RUNS(({
+      [[NSRunLoop currentRunLoop]
+        runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+      [timeline release];
+    }), "an update still due when a project closes does no harm");
   }
 
   /* --- opening a file replaces the untouched Untitled project --- */
