@@ -593,3 +593,7 @@
 "Remove Speed Keyframe" = "Remove Speed Keyframe";
 "Change Speed Keyframe" = "Change Speed Keyframe";
 "Color Grade..." = "Color Grade...";
+"The media engine on this system lacks \"%@\", which this film needs." = "The media engine on this system lacks \"%@\", which this film needs.";
+"The file of the lookup table effect cannot be read: %@" = "The file of the lookup table effect cannot be read: %@";
+"no file was chosen" = "no file was chosen";
+"The project uses the effect \"%@\", which this installation does not have." = "The project uses the effect \"%@\", which this installation does not have.";

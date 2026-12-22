@@ -41,6 +41,7 @@ t_Engine_EffectPlugins_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_LargeProject_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_FrameCache_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_AudioSync_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_RenderCheck_OBJC_FILES += $(ALL_SOURCES)
 
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
@@ -83,4 +84,6 @@ t_Engine_LargeProject_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fft
 t_Engine_FrameCache_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_AudioSync_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_RenderCheck_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
