@@ -385,7 +385,7 @@ int main(void)
     oldPath =
       installFakeTools(outDir, realMelt, logPath,
                        @"vcodec=*_nvenc) a=vcodec=libx264 ;; "
-                       @"preset=p4) continue ;; "
+                       @"preset=p4|vtag=*) continue ;; "
                        @"vcodec=*_vaapi) exit 1 ;;");
     NSMutableDictionary *autoH265 = [[autoH264 mutableCopy] autorelease];
     autoH265[VEExportCodecKey] = @(VEExportCodecH265);
