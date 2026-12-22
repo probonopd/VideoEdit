@@ -190,6 +190,8 @@ int main(void)
     c.speed = 1.25;
     c.volume = 0.7;
     c.fadeInSeconds = 1.5;
+    PASS(c.keepsPitch == YES, "a new clip keeps its pitch");
+    c.keepsPitch = NO;
     c.fadeOutSeconds = 2.5;
     c.muted = YES;
     c.opacity = 0.4;
@@ -219,6 +221,7 @@ int main(void)
          "playing backwards survives round trip");
     PASS_NEAR(back.volume, 0.7, "volume survives round trip");
     PASS_NEAR(back.fadeInSeconds, 1.5, "the fade in survives round trip");
+    PASS(back.keepsPitch == NO, "letting the pitch follow survives round trip");
     PASS_NEAR(back.fadeOutSeconds, 2.5, "the fade out survives round trip");
     PASS(back.muted == YES, "muted flag survives round trip");
     PASS_NEAR(back.opacity, 0.4, "opacity survives round trip");
@@ -311,6 +314,7 @@ int main(void)
 
     VEClip *old = [VEClip clipWithSerializedRepresentation: @{
                     @"asset-id": @"a" }];
+    PASS(old.keepsPitch == YES, "an old file keeps the pitch");
     PASS(EQ(old.volume, 1.0) && EQ(old.opacity, 1.0),
          "an old file without the values gets the neutral ones");
     [old release];

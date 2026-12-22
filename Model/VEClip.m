@@ -58,6 +58,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     {
       _uniqueID = [[[NSUUID UUID] UUIDString] copy];
       _speed = 1.0;
+      _keepsPitch = YES;
       _volume = 1.0;
       _opacity = 1.0;
       _autoMotionPreset = VEAutoMotionPresetNone;
@@ -242,6 +243,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   d[@"source-in"] = @(_sourceIn);
   d[@"source-out"] = @(_sourceOut);
   d[@"speed"] = @(_speed);
+  if (!_keepsPitch)
+    d[@"keeps-pitch"] = [NSNumber numberWithBool: NO];
   if (_reversed)
     d[@"reversed"] = @YES;
   if (_frozen)
@@ -350,6 +353,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
    * freeze or mute a clip after an old project file is loaded */
   double speed = [dict[@"speed"] doubleValue];
   c->_speed = speed > 0.0 ? speed : 1.0;
+  NSNumber *keepsPitch = dict[@"keeps-pitch"];
+  c->_keepsPitch = keepsPitch == nil || [keepsPitch boolValue];
   c->_reversed = [dict[@"reversed"] boolValue];
   c->_frozen = [dict[@"frozen"] boolValue];
   /* Only a missing value means the neutral one: a clip turned down to
@@ -454,6 +459,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_sourceIn = _sourceIn;
   copy->_sourceOut = _sourceOut;
   copy->_speed = _speed;
+  copy->_keepsPitch = _keepsPitch;
   copy->_reversed = _reversed;
   copy->_frozen = _frozen;
   copy->_volume = _volume;
@@ -537,6 +543,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _sourceIn = tmp->_sourceIn;
   _sourceOut = tmp->_sourceOut;
   _speed = tmp->_speed;
+  _keepsPitch = tmp->_keepsPitch;
   _reversed = tmp->_reversed;
   _frozen = tmp->_frozen;
   _volume = tmp->_volume;

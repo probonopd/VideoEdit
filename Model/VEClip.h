@@ -64,6 +64,11 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 /* Playback rate: >1 fast, <1 slow. */
 @property (nonatomic, assign) double speed;
 
+/* Whether sound keeps its pitch when the speed is not 1. YES by default, so
+ * that voices stay voices; NO gives the sound of a tape running faster or
+ * slower. */
+@property (nonatomic, assign) BOOL keepsPitch;
+
 /* Plays the clip backwards (SPEC 18). The speed stays a positive factor;
  * this only says in which direction the source is read. */
 @property (nonatomic, assign, getter=isReversed) BOOL reversed;
