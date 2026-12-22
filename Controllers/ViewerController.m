@@ -509,18 +509,18 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
    * setState:. */
   _setInButton = [self transportButtonWithTitle: _(@"Set In")
                                          action: @selector(setInPointAction:)
-                                        toolTip: _(@"Start the part of the media to add here")
+                                        toolTip: _(@"In point: the part that goes into the film begins at this picture. Click again to take it back")
                                           width: kRangeButtonWidth];
   [_setInButton setButtonType: NSPushOnPushOffButton];
   _setOutButton = [self transportButtonWithTitle: _(@"Set Out")
                                           action: @selector(setOutPointAction:)
-                                         toolTip: _(@"End the part of the media to add here")
+                                         toolTip: _(@"Out point: the part that goes into the film ends at this picture. Click again to take it back")
                                            width: kRangeButtonWidth + 6];
   [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
     [self transportButtonWithTitle: _(@"Add")
                             action: @selector(addAssetToTimelineAction:)
-                           toolTip: _(@"Add the media to the film (Return in the browser)")
+                           toolTip: _(@"Add the media, from its in point to its out point, at the cut nearest to the playhead (Return in the library)")
                              width: 48];
   _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];

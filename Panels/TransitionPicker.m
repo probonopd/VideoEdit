@@ -6,6 +6,7 @@
 
 #import "TransitionPicker.h"
 #import "VEHexColor.h"
+#import "VEGlossary.h"
 
 #import "VETransitionModel.h"
 #import "AppearanceMetrics.h"
@@ -249,9 +250,9 @@
 
 - (void)buildPanel
 {
-  /* Four tiles per row keep every transition visible at the minimum dialog
-   * width; tiles are taller than push buttons so they read as a palette. */
-  const NSUInteger tilesPerRow = 4;
+  /* Three tiles per row show every name in full, also in German; the
+   * tiles are taller than push buttons so they read as a palette. */
+  const NSUInteger tilesPerRow = 3;
   const CGFloat tileHeight = 36;
   const CGFloat previewHeight = 60;
   const CGFloat sliderWidth = 200;
@@ -385,7 +386,7 @@
   if ([transitionID isEqualToString: VETransitionCut])
     title = _(@"Hard Cut");
   [button setTitle: title];
-  [button setToolTip: title];
+  [button setToolTip: [VEGlossary explanationOfTerm: title]];
   /* On/off bevel tiles keep the chosen transition visibly selected. */
   [button setButtonType: NSPushOnPushOffButton];
   [button setBezelStyle: NSRegularSquareBezelStyle];

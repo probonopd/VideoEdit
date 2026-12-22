@@ -15,7 +15,9 @@
 #import "MainWindowController.h"
 #import "TimelineController.h"
 #import "VEClipMenu.h"
+#import "VEGlossary.h"
 #import "VEHelpPanel.h"
+#import "VETransitionModel.h"
 #import "VERecoveryStore.h"
 #import "VideoDocument.h"
 
@@ -219,6 +221,32 @@ int main(void)
   PASS([[[VEHelpPanel sharedPanel].textView string]
          rangeOfString: @"Clip > Speed > Fast 2x"].length > 0,
        "the guide can be read");
+  /* --- the words of the trade are explained --- */
+  NSMutableArray *mute = [NSMutableArray array];
+  for (NSString *term in @[ @"Reverse", @"Ripple Delete", @"Stabilization",
+                            @"Transform", @"Video Fade In", @"Audio Fade Out",
+                            @"Normalize Loudness", @"Keyframe", @"Split",
+                            @"Speed", @"Transition", @"In Point" ])
+    if ([[VEGlossary explanationOfTerm: term] length] == 0)
+      [mute addObject: term];
+  for (NSString *transition in [VETransitionModel offeredTransitionIDs])
+    {
+      NSString *name =
+        [VETransitionModel displayNameForTransitionID: transition];
+      if ([transition isEqualToString: VETransitionCut])
+        name = @"Hard Cut";
+      if ([[VEGlossary explanationOfTerm: name] length] == 0)
+        [mute addObject: name];
+    }
+  PASS([mute count] == 0, "the glossary explains them (not: %s)",
+       [[mute componentsJoinedByString: @", "] UTF8String]);
+  [[VEHelpPanel sharedPanel] showGlossary];
+  NSString *glossary = [[VEHelpPanel sharedPanel].textView string];
+  PASS([glossary rangeOfString: @"Reverse\nPlays the clip backwards"].length > 0
+       && [glossary rangeOfString: @"Audio Fade In"].location
+          < [glossary rangeOfString: @"Wipe Right"].location,
+       "and Help > Glossary shows it in order");
+
   [[VEHelpPanel sharedPanel] showKeyboardShortcuts];
   PASS([[[VEHelpPanel sharedPanel].textView string]
          rangeOfString: @"Command B\tSplit at Playhead"].length > 0,

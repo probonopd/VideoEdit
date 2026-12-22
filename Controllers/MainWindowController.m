@@ -8,6 +8,7 @@
 #import "MainWindowController+Validation.h"
 #import "VEClipMenu.h"
 #import "VEErrorPanel.h"
+#import "VEGlossary.h"
 #import "AppearanceMetrics.h"
 
 #import <objc/message.h>
@@ -964,14 +965,14 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     {
       item.action = @selector(splitAtPlayhead:);
       item.paletteLabel = _(@"Split at Playhead");
-      item.toolTip = _(@"Cut the clip in two at the playhead");
+      item.toolTip = [VEGlossary explanationOfTerm: _(@"Split")];
       item.image = [self toolbarIconNamed: @"split"];
     }
   else if ([itemIdentifier isEqualToString: @"Speed"])
     {
       item.action = @selector(showSpeedMenu:);
       item.paletteLabel = _(@"Speed");
-      item.toolTip = _(@"Play the selected clips slower or faster");
+      item.toolTip = [VEGlossary explanationOfTerm: _(@"Speed")];
       item.image = [self toolbarIconNamed: @"speed"];
     }
   else if ([itemIdentifier isEqualToString: @"Export"])
@@ -992,7 +993,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     {
       item.action = @selector(addTransition:);
       item.paletteLabel = _(@"Add Transition");
-      item.toolTip = _(@"Add a transition between clips");
+      item.toolTip = [VEGlossary explanationOfTerm: _(@"Transition")];
       item.image = [self toolbarIconNamed: @"transition"];
     }
   else if ([itemIdentifier isEqualToString: @"Snap"])
@@ -1024,7 +1025,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     {
       item.action = @selector(soloAllTracks:);
       item.paletteLabel = _(@"Solo All");
-      item.toolTip = _(@"Solo all tracks (mute all except selected)");
+      item.toolTip = _(@"Turn solo on or off for all tracks");
       item.image = [self toolbarIconNamed: @"solo"];
     }
 

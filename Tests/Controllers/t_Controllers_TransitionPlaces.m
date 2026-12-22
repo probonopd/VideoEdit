@@ -38,6 +38,19 @@ static NSString *joints(VideoDocument *document)
   return names;
 }
 
+static NSArray<NSButton *> *tilesIn(NSView *view)
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (NSView *sub in [view subviews])
+    {
+      if ([sub isKindOfClass: [NSButton class]]
+          && [sub respondsToSelector: @selector(transitionID)])
+        [found addObject: sub];
+      [found addObjectsFromArray: tilesIn(sub)];
+    }
+  return found;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -83,6 +96,23 @@ int main(void)
   title.timelineStart = 4.0;
   [[timeline trackForKind: VETrackKindTitles] addClip: title];
   [view reloadData];
+
+  /* --- the names of the transitions --- */
+  [controller chooseTransition];
+  NSMutableArray *cut = [NSMutableArray array], *silent = [NSMutableArray array];
+  for (NSButton *tile in tilesIn([[picker valueForKey: @"panel"] contentView]))
+    {
+      CGFloat width = [[tile title] sizeWithAttributes:
+        @{ NSFontAttributeName: [tile font] }].width;
+      if (width > NSWidth([tile frame]) - 8.0)
+        [cut addObject: [tile title]];
+      if ([[tile toolTip] length] == 0)
+        [silent addObject: [tile title]];
+    }
+  PASS([cut count] == 0, "every name fits on its tile (not: %s)",
+       [[cut componentsJoinedByString: @", "] UTF8String]);
+  PASS([silent count] == 0, "and is explained (not: %s)",
+       [[silent componentsJoinedByString: @", "] UTF8String]);
 
   /* --- a selected title --- */
   view.selectedClipIDs = @[ title.uniqueID ];

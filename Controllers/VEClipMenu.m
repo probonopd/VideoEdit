@@ -60,7 +60,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Tagged(_(@"Fast 8x"), @selector(setClipSpeed:), 800),
     With(Item(_(@"Custom..."), @selector(showSpeedDialog:)), @{ kKey: @"j" }),
     @{},
-    Item(_(@"Play Backwards"), @selector(toggleClipReversed:)),
+    Item(_(@"Reverse"), @selector(toggleClipReversed:)),
     Item(_(@"Keep Pitch"), @selector(toggleClipKeepsPitch:))
   ];
 }
@@ -77,11 +77,11 @@ static NSDictionary *Short(NSDictionary *entry)
     Tagged(_(@"Loud 150%"), @selector(setClipVolume:), 150),
     Tagged(_(@"Loud 200%"), @selector(setClipVolume:), 200),
     @{},
-    Item(_(@"Fade In Sound"), @selector(toggleClipFadeIn:)),
-    Item(_(@"Fade Out Sound"), @selector(toggleClipFadeOut:)),
-    Item(_(@"Even Out Loudness"), @selector(toggleClipNormalized:)),
+    Item(_(@"Audio Fade In"), @selector(toggleClipFadeIn:)),
+    Item(_(@"Audio Fade Out"), @selector(toggleClipFadeOut:)),
+    Item(_(@"Normalize Loudness"), @selector(toggleClipNormalized:)),
     @{},
-    Item(_(@"Back to Normal"), @selector(resetClipVolume:))
+    Item(_(@"Reset Volume"), @selector(resetClipVolume:))
   ];
 }
 
@@ -95,7 +95,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Tagged(_(@"Flip Horizontally"), @selector(flipClip:), VEClipFlipHorizontal),
     Tagged(_(@"Flip Vertically"), @selector(flipClip:), VEClipFlipVertical),
     @{},
-    Item(_(@"Back to Normal"), @selector(resetClipRotation:))
+    Item(_(@"Reset Rotation"), @selector(resetClipRotation:))
   ];
 }
 
@@ -151,8 +151,8 @@ static NSDictionary *Short(NSDictionary *entry)
     Tagged(_(@"Transition Out..."), @selector(chooseClipTransition:),
            VETransitionEdgeOut),
     @{},
-    Item(_(@"Fade In from Black"), @selector(toggleClipPictureFadeIn:)),
-    Item(_(@"Fade Out to Black"), @selector(toggleClipPictureFadeOut:)),
+    Item(_(@"Video Fade In"), @selector(toggleClipPictureFadeIn:)),
+    Item(_(@"Video Fade Out"), @selector(toggleClipPictureFadeOut:)),
     @{},
     Item(_(@"Remove Transitions"), @selector(removeClipTransitions:))
   ];

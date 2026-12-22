@@ -386,6 +386,9 @@ static NSString *KeyFromCharacter(unichar character)
   [helpMenu addItemWithTitle: _(@"Keyboard Shortcuts")
                       action: @selector(showKeyboardShortcuts:)
                keyEquivalent: @""];
+  [helpMenu addItemWithTitle: _(@"Glossary")
+                      action: @selector(showGlossary:)
+               keyEquivalent: @""];
 
   [NSApp setMainMenu: mainMenu];
   [mainMenu release];
@@ -783,6 +786,12 @@ TO_TIMELINE(goToNextMarker:)
 {
   (void)sender;
   [[VEHelpPanel sharedPanel] showKeyboardShortcuts];
+}
+
+- (void)showGlossary:(id)sender
+{
+  (void)sender;
+  [[VEHelpPanel sharedPanel] showGlossary];
 }
 
 #pragma mark - Focus

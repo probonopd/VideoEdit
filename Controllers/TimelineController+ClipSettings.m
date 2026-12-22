@@ -174,7 +174,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setReversedForSelectedClips:(BOOL)reversed
 {
   [self changeClips: [self selectedClipsWithSpeed]
-              named: reversed ? _(@"Play Backwards") : _(@"Play Forwards")
+              named: _(@"Reverse")
            mutation: ^(VEClip *clip) { clip.reversed = reversed; }];
 }
 
@@ -338,7 +338,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setFadeInForSelectedClips:(double)seconds
 {
   [self changeClips: [self selectedClipsWithSound]
-              named: _(@"Fade In Sound")
+              named: _(@"Audio Fade In")
            mutation: ^(VEClip *clip) {
              clip.fadeInSeconds = MIN(seconds, [clip timelineDuration] / 2.0);
            }];
@@ -347,7 +347,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setFadeOutForSelectedClips:(double)seconds
 {
   [self changeClips: [self selectedClipsWithSound]
-              named: _(@"Fade Out Sound")
+              named: _(@"Audio Fade Out")
            mutation: ^(VEClip *clip) {
              clip.fadeOutSeconds = MIN(seconds, [clip timelineDuration] / 2.0);
            }];
@@ -364,7 +364,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setNormalizedForSelectedClips:(BOOL)normalized
 {
   [self changeClips: [self selectedClipsWithSound]
-              named: _(@"Even Out Loudness")
+              named: _(@"Normalize Loudness")
            mutation: ^(VEClip *clip) {
              RemoveNormalize(clip);
              if (!normalized)
@@ -440,7 +440,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setPictureFadeInForSelectedClips:(double)seconds
 {
   [self changeClips: [self selectedClipsWithPicture]
-              named: _(@"Fade In from Black")
+              named: _(@"Video Fade In")
            mutation: ^(VEClip *clip) {
              clip.opacityFadeInDuration =
                MIN(seconds, [clip timelineDuration] / 2.0);
@@ -450,7 +450,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)setPictureFadeOutForSelectedClips:(double)seconds
 {
   [self changeClips: [self selectedClipsWithPicture]
-              named: _(@"Fade Out to Black")
+              named: _(@"Video Fade Out")
            mutation: ^(VEClip *clip) {
              clip.opacityFadeOutDuration =
                MIN(seconds, [clip timelineDuration] / 2.0);
