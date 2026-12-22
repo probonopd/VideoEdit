@@ -130,7 +130,7 @@
 
 - (NSArray<VEClip *> *)clips
 {
-  return [_clips copy];
+  return [[_clips copy] autorelease];
 }
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range

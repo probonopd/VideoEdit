@@ -71,6 +71,36 @@ static NSDictionary *StateOf(VETimeline *timeline)
   return Canonical([timeline serializedRepresentation]);
 }
 
+/* Where two states differ, to have something to look for. */
+static NSString *Difference(id a, id b, NSString *where)
+{
+  if (a == b || [a isEqual: b])
+    return nil;
+  if ([a isKindOfClass: [NSDictionary class]]
+      && [b isKindOfClass: [NSDictionary class]])
+    {
+      NSMutableSet *keys = [NSMutableSet setWithArray: [a allKeys]];
+      [keys addObjectsFromArray: [b allKeys]];
+      for (NSString *key in keys)
+        {
+          NSString *found = Difference(a[key], b[key],
+            [where stringByAppendingFormat: @"/%@", key]);
+          if (found != nil)
+            return found;
+        }
+    }
+  if ([a isKindOfClass: [NSArray class]] && [b isKindOfClass: [NSArray class]]
+      && [a count] == [b count])
+    for (NSUInteger i = 0; i < [a count]; i++)
+      {
+        NSString *found = Difference(a[i], b[i],
+          [where stringByAppendingFormat: @"/%lu", (unsigned long)i]);
+        if (found != nil)
+          return found;
+      }
+  return [NSString stringWithFormat: @"%@: %@ became %@", where, a, b];
+}
+
 /* What is wrong with the film, or nil. */
 static NSString *FaultIn(VETimeline *timeline)
 {
@@ -301,7 +331,9 @@ int main(int argc, char **argv)
           VEProject *back =
             [VEProject projectWithPlist: [project plistRepresentation]];
           if (problem == nil && ![after isEqual: StateOf(back.timeline)])
-            problem = @"was the last before the file gave another film";
+            problem = [NSString stringWithFormat:
+              @"was the last before the file gave another film, %@",
+              Difference(after, StateOf(back.timeline), @"")];
           [back release];
         }
       if (problem != nil)

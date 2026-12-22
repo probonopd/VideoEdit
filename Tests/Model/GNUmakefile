@@ -34,7 +34,7 @@ t_Model_Subtitles_OBJC_FILES = t_Model_Subtitles.m $(MODEL_SOURCES)
 t_Model_Preferences_OBJC_FILES = t_Model_Preferences.m $(MODEL_SOURCES)
 t_Model_Translations_OBJC_FILES = t_Model_Translations.m $(MODEL_SOURCES)
 t_VETimeline_OBJC_FILES = t_VETimeline.m $(MODEL_SOURCES) \
-	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m
+	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m ../../Commands/VETimelineCommand.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

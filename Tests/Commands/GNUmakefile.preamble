@@ -11,7 +11,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workers
 COMMAND_DIR = ../../Commands
 COMMAND_SOURCES = \
 	$(COMMAND_DIR)/VECommandStack.m \
-	$(COMMAND_DIR)/VEEditingCommands.m
+	$(COMMAND_DIR)/VEEditingCommands.m $(COMMAND_DIR)/VETimelineCommand.m
 
 t_Commands_Stack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_AddRemove_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)

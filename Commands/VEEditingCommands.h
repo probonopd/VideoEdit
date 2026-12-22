@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 #import "VECommandStack.h"
+#import "VETimelineCommand.h"
 #import "VETimeline.h"
 #import "VEClip.h"
 #import "VEEffect.h"
@@ -53,7 +54,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
  * magnetic storyline (append, or ripple insert at a time); on secondary
  * tracks they are free-placed. Undo removes them again with gap closing
  * on main. */
-@interface VEAddClipsCommand : VECommand
+@interface VEAddClipsCommand : VETimelineCommand
 
 /* Appends to the end of the primary storyline. */
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -82,7 +83,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Removes clips by ID. Main-track removals close their gap; undo puts
  * the exact clips (deep copies keep effects/keyframes/transitions and
  * positions) back where they were. */
-@interface VERemoveClipsCommand : VECommand
+@interface VERemoveClipsCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                          clipIDs:(NSArray<NSString *> *)clipIDs;
@@ -93,7 +94,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
  * out of the main storyline run through remove+insert so the primary
  * line stays magnetic (SPEC 10/13); secondary-to-secondary moves are
  * free placements. */
-@interface VEMoveClipCommand : VECommand
+@interface VEMoveClipCommand : VETimelineCommand
 
 /* Moves onto the first track of a kind. */
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -113,7 +114,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Trims one edge of a clip to a boundary time. Left trims advance the
  * source in-point; right trims move the source out-point. On the main
  * storyline neighbours ripple so no gap or overlap can appear. */
-@interface VETrimClipCommand : VECommand
+@interface VETrimClipCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -124,7 +125,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 
 /* Splits a clip at a timeline position (SPEC 12). Undo merges back to
  * the original single clip state from a saved deep copy. */
-@interface VESplitClipCommand : VECommand
+@interface VESplitClipCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -138,7 +139,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Duplicates clips: on main directly after each original (magnetic),
  * on secondary tracks offset on the same track. Duplicates get fresh
  * IDs; undo removes only the duplicates. */
-@interface VEDuplicateClipsCommand : VECommand
+@interface VEDuplicateClipsCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                          clipIDs:(NSArray<NSString *> *)clipIDs;
@@ -205,7 +206,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
  * that predecessor's outgoing slot, so each boundary has one transition;
  * dissolves and wipes then overlap the two clips. VETransitionCut clears
  * the slot. An occupied slot is replaced and restored by undo. */
-@interface VEAddTransitionCommand : VECommand
+@interface VEAddTransitionCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -217,7 +218,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 
 /* Detaches the transition from one edge of a clip, resolving the edge the
  * same way as VEAddTransitionCommand; undo restores it exactly. */
-@interface VERemoveTransitionCommand : VECommand
+@interface VERemoveTransitionCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -257,7 +258,7 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 
 /* Removes a clip and ripples subsequent clips to close the gap on the
  * main storyline. */
-@interface VERippleDeleteCommand : VECommand
+@interface VERippleDeleteCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID;

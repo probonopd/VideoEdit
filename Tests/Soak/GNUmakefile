@@ -5,7 +5,7 @@ TEST_TOOL_NAME = t_Soak_Editing
 
 t_Soak_Editing_OBJC_FILES = t_Soak_Editing.m \
 	$(wildcard ../../Model/*.m) \
-	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m \
+	../../Commands/VECommandStack.m ../../Commands/VEEditingCommands.m ../../Commands/VETimelineCommand.m \
 	../../Commands/VEClipStateCommand.m ../../Commands/VETrackStateCommand.m
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
