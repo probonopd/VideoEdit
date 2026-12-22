@@ -90,6 +90,7 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 - (void)renderAtPosition:(double)seconds;
 
 /* Safe area overlay mode (Off/Broadcast/Standard). */
+- (VESafeAreaMode)safeAreaMode;
 - (void)setSafeAreaMode:(VESafeAreaMode)mode;
 
 @end

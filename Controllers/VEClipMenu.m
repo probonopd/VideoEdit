@@ -1,0 +1,264 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEClipMenu.h"
+#import "MainWindowController+Clips.h"
+#import "VEEffectCatalog.h"
+#import "VEMenuChoices.h"
+#import "VETransitionModel.h"
+
+/* Keys of an entry. An entry without a title is a separator. */
+static NSString * const kTitle = @"title";
+static NSString * const kAction = @"action";
+static NSString * const kTag = @"tag";
+static NSString * const kObject = @"object";
+static NSString * const kKey = @"key";
+static NSString * const kShift = @"shift";
+static NSString * const kItems = @"items";
+static NSString * const kLabelColors = @"label-colors";
+/* In the short form too. */
+static NSString * const kShort = @"short";
+
+static NSDictionary *Item(NSString *title, SEL action)
+{
+  return @{ kTitle: title, kAction: NSStringFromSelector(action) };
+}
+
+static NSDictionary *Tagged(NSString *title, SEL action, NSInteger tag)
+{
+  return @{ kTitle: title, kAction: NSStringFromSelector(action),
+            kTag: @(tag) };
+}
+
+static NSDictionary *With(NSDictionary *entry, NSDictionary *more)
+{
+  NSMutableDictionary *result =
+    [NSMutableDictionary dictionaryWithDictionary: entry];
+  [result addEntriesFromDictionary: more];
+  return result;
+}
+
+static NSDictionary *Short(NSDictionary *entry)
+{
+  return With(entry, @{ kShort: @YES });
+}
+
+@implementation VEClipMenu
+
+/* The tag is the speed in hundredths. */
++ (NSArray<NSDictionary *> *)speedEntries
+{
+  return @[
+    Tagged(_(@"Slow 0.25x"), @selector(setClipSpeed:), 25),
+    Tagged(_(@"Slow 0.5x"), @selector(setClipSpeed:), 50),
+    Tagged(_(@"Normal"), @selector(setClipSpeed:), 100),
+    Tagged(_(@"Fast 2x"), @selector(setClipSpeed:), 200),
+    Tagged(_(@"Fast 4x"), @selector(setClipSpeed:), 400),
+    Tagged(_(@"Fast 8x"), @selector(setClipSpeed:), 800),
+    With(Item(_(@"Custom..."), @selector(showSpeedDialog:)), @{ kKey: @"j" }),
+    @{},
+    Item(_(@"Play Backwards"), @selector(toggleClipReversed:)),
+    Item(_(@"Keep Pitch"), @selector(toggleClipKeepsPitch:))
+  ];
+}
+
+/* The tag is the volume in percent. */
++ (NSArray<NSDictionary *> *)volumeEntries
+{
+  return @[
+    Item(_(@"Mute"), @selector(toggleClipMuted:)),
+    @{},
+    Tagged(_(@"Quiet 25%"), @selector(setClipVolume:), 25),
+    Tagged(_(@"Quiet 50%"), @selector(setClipVolume:), 50),
+    Tagged(_(@"Normal 100%"), @selector(setClipVolume:), 100),
+    Tagged(_(@"Loud 150%"), @selector(setClipVolume:), 150),
+    Tagged(_(@"Loud 200%"), @selector(setClipVolume:), 200),
+    @{},
+    Item(_(@"Fade In Sound"), @selector(toggleClipFadeIn:)),
+    Item(_(@"Fade Out Sound"), @selector(toggleClipFadeOut:)),
+    Item(_(@"Even Out Loudness"), @selector(toggleClipNormalized:)),
+    @{},
+    Item(_(@"Back to Normal"), @selector(resetClipVolume:))
+  ];
+}
+
+/* The tag of a rotation is in degrees, clockwise. */
++ (NSArray<NSDictionary *> *)rotationEntries
+{
+  return @[
+    Tagged(_(@"Rotate Right"), @selector(rotateClip:), 90),
+    Tagged(_(@"Rotate Left"), @selector(rotateClip:), -90),
+    @{},
+    Tagged(_(@"Flip Horizontally"), @selector(flipClip:), VEClipFlipHorizontal),
+    Tagged(_(@"Flip Vertically"), @selector(flipClip:), VEClipFlipVertical),
+    @{},
+    Item(_(@"Back to Normal"), @selector(resetClipRotation:))
+  ];
+}
+
+/* One submenu for each category that has something in it: single effects,
+ * by their ID, then the ready-made looks, by theirs. */
++ (NSArray<NSDictionary *> *)effectEntries
+{
+  NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+  for (NSNumber *category in @[ @(VEEffectCategoryColor),
+                                @(VEEffectCategoryLook),
+                                @(VEEffectCategoryBlur),
+                                @(VEEffectCategorySharpen),
+                                @(VEEffectCategoryTransform),
+                                @(VEEffectCategoryDistort),
+                                @(VEEffectCategoryOther) ])
+    {
+      VEEffectCategory which = [category integerValue];
+      NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
+      for (VEEffectDefinition *effect in
+             [VEEffectCatalog effectsInCategory: which])
+        {
+          NSString *title = _(effect.label);
+          if (effect.needsFile)
+            title = [NSString stringWithFormat: _(@"%@..."), title];
+          [items addObject: With(Item(title, @selector(toggleClipEffect:)),
+                                 @{ kObject: effect.effectID })];
+        }
+      NSArray<VEEffectPreset *> *looks =
+        [VEEffectCatalog presetsInCategory: which];
+      if ([items count] > 0 && [looks count] > 0)
+        [items addObject: @{}];
+      for (VEEffectPreset *look in looks)
+        [items addObject: With(Item(_(look.label), @selector(applyClipLook:)),
+                               @{ kObject: look.presetID })];
+      if ([items count] > 0)
+        [entries addObject: @{ kTitle: _(VEEffectCategoryDisplayName(which)),
+                               kItems: items }];
+    }
+  [entries addObject: @{}];
+  [entries addObject: Item(_(@"Remove All Effects"),
+                           @selector(removeClipEffects:))];
+  return entries;
+}
+
++ (NSArray<NSDictionary *> *)transitionEntries
+{
+  return @[
+    With(Item(_(@"Add Transition..."), @selector(addTransition:)),
+         @{ kKey: @"t" }),
+    @{},
+    Tagged(_(@"Transition In..."), @selector(chooseClipTransition:),
+           VETransitionEdgeIn),
+    Tagged(_(@"Transition Out..."), @selector(chooseClipTransition:),
+           VETransitionEdgeOut),
+    @{},
+    Item(_(@"Fade In from Black"), @selector(toggleClipPictureFadeIn:)),
+    Item(_(@"Fade Out to Black"), @selector(toggleClipPictureFadeOut:)),
+    @{},
+    Item(_(@"Remove Transitions"), @selector(removeClipTransitions:))
+  ];
+}
+
++ (NSArray<NSDictionary *> *)entries
+{
+  return @[
+    With(Short(Item(_(@"Split at Playhead"), @selector(splitAtPlayhead:))),
+         @{ kKey: @"b" }),
+    Item(_(@"Trim Start to Playhead"), @selector(trimStartToPlayhead:)),
+    Item(_(@"Trim End to Playhead"), @selector(trimEndToPlayhead:)),
+    Item(_(@"Nudge Left"), @selector(nudgeLeft:)),
+    Item(_(@"Nudge Right"), @selector(nudgeRight:)),
+    Short(@{}),
+    Short(@{ kTitle: _(@"Speed"), kItems: [self speedEntries] }),
+    Short(Item(_(@"Add Freeze Frame"), @selector(addFreezeFrame:))),
+    Short(@{ kTitle: _(@"Volume"), kItems: [self volumeEntries] }),
+    Short(@{ kTitle: _(@"Rotate and Flip"), kItems: [self rotationEntries] }),
+    Short(@{ kTitle: _(@"Effects"), kItems: [self effectEntries] }),
+    Short(@{ kTitle: _(@"Transition"), kItems: [self transitionEntries] }),
+    Short(@{}),
+    Short(Item(_(@"Edit Title..."), @selector(editClipTitle:))),
+    With(Short(Item(_(@"Replace Media..."), @selector(replaceMedia:))),
+         @{ kKey: @"r" }),
+    Item(_(@"Match Durations"), @selector(matchDurations:)),
+    Short(@{ kTitle: _(@"Label Color"), kLabelColors: @YES }),
+    Short(@{}),
+    Short(Item(_(@"Copy"), @selector(copy:))),
+    Short(Item(_(@"Paste at Playhead"), @selector(paste:))),
+    Short(Item(_(@"Duplicate"), @selector(duplicateSelected:))),
+    With(Short(Item(_(@"Delete"), @selector(deleteSelected:))),
+         @{ kKey: @"\b" }),
+    With(Short(Item(_(@"Ripple Delete"), @selector(rippleDeleteSelected:))),
+         @{ kKey: @"\b", kShift: @YES }),
+    Short(@{}),
+    Short(Item(_(@"Show in Inspector"), @selector(showClipInInspector:)))
+  ];
+}
+
++ (void)addEntries:(NSArray<NSDictionary *> *)entries
+            toMenu:(NSMenu *)menu
+            target:(id)target
+          withKeys:(BOOL)withKeys
+{
+  for (NSDictionary *entry in entries)
+    {
+      if (entry[kTitle] == nil)
+        {
+          [menu addItem: [NSMenuItem separatorItem]];
+          continue;
+        }
+      NSMenuItem *item = [[NSMenuItem alloc]
+        initWithTitle: entry[kTitle]
+               action: entry[kAction] != nil
+                         ? NSSelectorFromString(entry[kAction]) : NULL
+        keyEquivalent: (withKeys ? entry[kKey] : nil) ?: @""];
+      if (withKeys && entry[kKey] != nil)
+        [item setKeyEquivalentModifierMask: entry[kShift] != nil
+           ? (NSEventModifierFlagCommand | NSEventModifierFlagShift)
+           : NSEventModifierFlagCommand];
+      [item setTag: [entry[kTag] integerValue]];
+      [item setRepresentedObject: entry[kObject]];
+      [item setTarget: target];
+      if (entry[kItems] != nil || entry[kLabelColors] != nil)
+        {
+          NSMenu *submenu = [[NSMenu alloc] initWithTitle: entry[kTitle]];
+          if (entry[kLabelColors] != nil)
+            [VEMenuChoices addLabelColorsToMenu: submenu
+                                         target: target
+                                         action: @selector(setClipColorLabel:)];
+          else
+            [self addEntries: entry[kItems] toMenu: submenu target: target
+                    withKeys: withKeys];
+          [item setSubmenu: submenu];
+          [submenu release];
+        }
+      [menu addItem: item];
+      [item release];
+    }
+}
+
++ (void)addItemsToMenu:(NSMenu *)menu
+{
+  [self addEntries: [self entries] toMenu: menu target: nil withKeys: YES];
+}
+
+/* A clip can be right-clicked in a window that is not the key one, so the
+ * items name their target instead of asking the responder chain. */
++ (NSMenu *)contextMenuWithTarget:(id)target
+{
+  NSMutableArray<NSDictionary *> *shown = [NSMutableArray array];
+  for (NSDictionary *entry in [self entries])
+    if ([entry[kShort] boolValue])
+      [shown addObject: entry];
+  NSMenu *menu = [[NSMenu alloc] initWithTitle: @""];
+  [self addEntries: shown toMenu: menu target: target withKeys: NO];
+  return [menu autorelease];
+}
+
++ (NSMenu *)speedMenuWithTarget:(id)target
+{
+  NSMenu *menu = [[NSMenu alloc] initWithTitle: _(@"Speed")];
+  [self addEntries: [self speedEntries] toMenu: menu target: target
+          withKeys: NO];
+  return [menu autorelease];
+}
+
+@end

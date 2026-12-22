@@ -32,6 +32,28 @@ static NSEvent *mouseEvent(VETimelineView *view, NSPoint p, NSEventType type)
                             pressure: 1.0];
 }
 
+/* Stands in for the timeline controller, which does this with a command. */
+@interface TrackSwitches : NSObject <VETimelineViewDelegate>
+@end
+
+@implementation TrackSwitches
+
+- (void)timelineView:(id)view
+         requestMute:(BOOL)mute
+       ofTrackWithID:(NSString *)trackID
+{
+  [[view project].timeline trackWithID: trackID].muted = mute;
+}
+
+- (void)timelineView:(id)view
+         requestSolo:(BOOL)solo
+       ofTrackWithID:(NSString *)trackID
+{
+  [[view project].timeline trackWithID: trackID].soloed = solo;
+}
+
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -93,6 +115,8 @@ int main(void)
   PASS([view isMuteButtonAtPoint: mutePoint outTrack: &hit] && hit == main,
        "the mute button is in the header");
 
+  TrackSwitches *switches = [[TrackSwitches alloc] init];
+  view.delegate = switches;
   PASS(main.muted == NO, "a track starts unmuted");
   [view mouseDown: mouseEvent(view, mutePoint, NSLeftMouseDown)];
   [view mouseUp: mouseEvent(view, mutePoint, NSLeftMouseUp)];
@@ -124,6 +148,8 @@ int main(void)
   PASS([view.selectedClipIDs count] == 1,
        "and a click beside the header still selects the clip there");
 
+  view.delegate = nil;
+  [switches release];
   [view release];
   [scrollView release];
   [window release];

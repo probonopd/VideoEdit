@@ -29,6 +29,7 @@
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestDuplicateSelected:(id)view;
+- (void)timelineViewDidRequestCutSelected:(id)view;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
 - (void)timelineViewDidRequestSelectAll:(id)view;
@@ -56,15 +57,18 @@
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
                    onTrackWithID:(NSString *)trackID;
+/* The menu for the selected clips, and the choices for their speed. */
+- (NSMenu *)menuForClipsInTimelineView:(id)view;
+- (NSMenu *)speedMenuForTimelineView:(id)view;
 - (void)timelineView:(id)view
-    requestTransitionPickerForClipWithID:(NSString *)clipID
-                                    edge:(VETransitionEdge)edge;
-- (void)timelineViewDidChangeTrackStates:(id)view;
+         requestMute:(BOOL)mute
+       ofTrackWithID:(NSString *)trackID;
+- (void)timelineView:(id)view
+         requestSolo:(BOOL)solo
+       ofTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
     requestResizeTrackWithID:(NSString *)trackID
                     toHeight:(CGFloat)height;
-- (void)timelineView:(id)view
-    requestRemoveTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID;
 - (void)timelineView:(id)view requestAddMarkerAtTime:(double)time;
@@ -73,8 +77,6 @@
 - (void)timelineView:(id)view
     requestMoveMarkerWithID:(NSString *)markerID
                      toTime:(double)time;
-- (void)timelineView:(id)view
-    didRequestEditTitleClipWithID:(NSString *)clipID;
 @end
 
 /* Single custom timeline surface (PLAN decision 9): one view draws one
@@ -159,6 +161,10 @@
 - (void)deselectAll;
 - (VEClip *)firstSelectedClip;
 - (NSArray<VEClip *> *)selectedClips;
+
+/* The badge that shows a clip's speed and opens the choices when clicked;
+ * empty when the clip plays as filmed or is too short for it. */
+- (NSRect)speedBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
 
 /* Asks the enclosing scroll view to bring the playhead into view. */
 - (void)revealPlayhead;

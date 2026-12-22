@@ -21,6 +21,9 @@
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
 #import "VEMulticamCommands.h"
+#import "VETrackStateCommand.h"
+#import "VEClipMenu.h"
+#import "MainWindowController.h"
 #import "VEAudioSync.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
@@ -156,13 +159,66 @@
   [self syncEngineWithTimeline];
 }
 
-- (void)timelineView:(id)view requestRemoveTrackWithID:(NSString *)trackID
+- (void)changeAllTracksNamed:(NSString *)name
+                    mutation:(void (^)(VETrack *track))mutation
 {
-  (void)view;
-  [self removeTrackWithID: trackID];
+  VETimeline *timeline = _document.project.timeline;
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VETrack *track in timeline.tracks)
+    {
+      VETrackStateCommand *part =
+        [[VETrackStateCommand alloc] initWithTimeline: timeline
+                                              trackID: track.uniqueID
+                                                 name: name
+                                             mutation: mutation];
+      [parts addObject: [part autorelease]];
+    }
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: name
+                                                    commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)toggleMuteOfAllTracks
+{
+  BOOL mute = NO;
+  for (VETrack *track in _document.project.timeline.tracks)
+    if (!track.muted)
+      mute = YES;
+  [self changeAllTracksNamed: mute ? _(@"Mute All") : _(@"Unmute")
+                    mutation: ^(VETrack *track) {
+                      track.muted = mute;
+                      track.soloed = NO;
+                    }];
+}
+
+- (void)toggleSoloOfAllTracks
+{
+  BOOL solo = NO;
+  for (VETrack *track in _document.project.timeline.tracks)
+    if (!track.soloed)
+      solo = YES;
+  [self changeAllTracksNamed: _(@"Solo All")
+                    mutation: ^(VETrack *track) {
+                      track.soloed = solo;
+                      track.muted = NO;
+                    }];
 }
 
 #pragma mark - VETimelineViewDelegate
+
+- (NSMenu *)menuForClipsInTimelineView:(id)view
+{
+  (void)view;
+  return [VEClipMenu contextMenuWithTarget: _document.mainWindowController];
+}
+
+- (NSMenu *)speedMenuForTimelineView:(id)view
+{
+  (void)view;
+  return [VEClipMenu speedMenuWithTarget: _document.mainWindowController];
+}
 
 - (void)timelineViewDidChangeSelection:(id)view
 {
@@ -211,14 +267,41 @@
   (void)view;
 }
 
-/* Mute and solo are saved with the project, so changing them is an
- * unsaved change like any other, not only something the engine has to
- * hear about. */
-- (void)timelineViewDidChangeTrackStates:(id)view
+/* Mute and solo are saved with the project, so they are changes to undo
+ * and to save like any other. */
+- (void)timelineView:(id)view
+         requestMute:(BOOL)mute
+       ofTrackWithID:(NSString *)trackID
 {
   (void)view;
-  [self syncEngineWithTimeline];
-  [_document setDirty: YES];
+  [self changeTrackWithID: trackID
+                    named: mute ? _(@"Mute") : _(@"Unmute")
+                 mutation: ^(VETrack *track) { track.muted = mute; }];
+}
+
+- (void)timelineView:(id)view
+         requestSolo:(BOOL)solo
+       ofTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [self changeTrackWithID: trackID
+                    named: _(@"Solo")
+                 mutation: ^(VETrack *track) { track.soloed = solo; }];
+}
+
+- (void)changeTrackWithID:(NSString *)trackID
+                    named:(NSString *)name
+                 mutation:(void (^)(VETrack *track))mutation
+{
+  VETrackStateCommand *cmd =
+    [[VETrackStateCommand alloc]
+        initWithTimeline: _document.project.timeline
+                 trackID: trackID
+                    name: name
+                mutation: mutation];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestUndo:(id)view
@@ -282,27 +365,41 @@
   [self goToPreviousEdit: nil];
 }
 
+/* The selected clips the playhead is inside of; without one, the clip on the
+ * storyline, which is the one the viewer shows. */
+- (NSArray<VEClip *> *)clipsToSplit
+{
+  double time = [self playheadTime];
+  NSMutableArray<VEClip *> *hit = [NSMutableArray array];
+  for (VEClip *clip in [[self timelineView] selectedClips])
+    if (time > clip.timelineStart && time < clip.timelineEnd)
+      [hit addObject: clip];
+  if ([hit count] == 0)
+    for (VEClip *clip in _document.project.timeline.mainTrack.clips)
+      if (time > clip.timelineStart && time < clip.timelineEnd)
+        [hit addObject: clip];
+  return hit;
+}
+
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view
 {
   (void)view;
-  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
-  if ([selected count] != 1)
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in [self clipsToSplit])
+    {
+      VESplitClipCommand *part =
+        [[VESplitClipCommand alloc] initWithTimeline: _document.project.timeline
+                                              clipID: clip.uniqueID
+                                              atTime: [self playheadTime]];
+      [parts addObject: [part autorelease]];
+    }
+  if ([parts count] == 0)
     return;
-  VEClip *clip = selected.firstObject;
-  double splitTime = [self timelineView].playheadTime;
-
-  if (splitTime <= clip.timelineStart || splitTime >= clip.timelineEnd)
-    return;
-
-  VESplitClipCommand *cmd =
-    [[VESplitClipCommand alloc] initWithTimeline: _document.project.timeline
-                                         clipID: clip.uniqueID
-                                         atTime: splitTime];
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Split Clip")
+                                                    commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 /* The length other editors give a freeze frame too. */
@@ -439,22 +536,63 @@ static const double kFreezeFrameSeconds = 2.0;
   [VETimelinePasteboard copyClips: clips];
 }
 
+- (void)cutSelectedClips
+{
+  [self timelineViewDidRequestCopySelected: nil];
+  [self timelineViewDidRequestDeleteSelected: nil];
+}
+
+- (void)timelineViewDidRequestCutSelected:(id)view
+{
+  (void)view;
+  [self cutSelectedClips];
+}
+
+/* Where a clip that has no track of its own yet belongs. */
+- (VETrackKind)trackKindForNewClip:(VEClip *)clip
+{
+  if (clip.isTitleClip)
+    return VETrackKindTitles;
+  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+  return asset.mediaType == VEMediaTypeAudio ? VETrackKindMusic
+                                             : VETrackKindMain;
+}
+
+/* Pictures go into the storyline, titles and music onto their own tracks. */
 - (void)timelineViewDidRequestPaste:(id)view
 {
   (void)view;
   NSArray<VEClip *> *clips = [VETimelinePasteboard clipsFromPasteboard];
-  if ([clips count] == 0)
+  VETimeline *timeline = _document.project.timeline;
+  double time = [self playheadTime];
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (NSNumber *kind in @[ @(VETrackKindMain), @(VETrackKindTitles),
+                            @(VETrackKindMusic) ])
+    {
+      VETrackKind wanted = [kind integerValue];
+      NSMutableArray<VEClip *> *group = [NSMutableArray array];
+      for (VEClip *clip in clips)
+        if ([self trackKindForNewClip: clip] == wanted)
+          [group addObject: clip];
+      if ([group count] == 0)
+        continue;
+      VEAddClipsCommand *part = wanted == VETrackKindMain
+        ? [[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                                clips: group
+                                         insertAtTime: time]
+        : [[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                                clips: group
+                                              onTrack: wanted
+                                               atTime: time];
+      [parts addObject: [part autorelease]];
+    }
+  if ([parts count] == 0)
     return;
-
-  VEAddClipsCommand *cmd =
-    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                         clips: clips
-                                   insertAtTime: [self timelineView].playheadTime];
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Paste")
+                                                    commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestSelectAll:(id)view
@@ -532,11 +670,9 @@ static const double kFreezeFrameSeconds = 2.0;
   [self syncEngineWithTimeline];
 }
 
-- (void)timelineView:(id)view
-    requestTransitionPickerForClipWithID:(NSString *)clipID
-                                    edge:(VETransitionEdge)edge
+- (void)chooseTransitionForClipWithID:(NSString *)clipID
+                                 edge:(VETransitionEdge)edge
 {
-  (void)view;
   [_transitionTargetClipID release];
   _transitionTargetClipID = [clipID copy];
   _transitionTargetEdge = edge;
@@ -549,13 +685,6 @@ static const double kFreezeFrameSeconds = 2.0;
 
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID
-{
-  (void)view;
-  [self showTitleEditorForClipWithID: clipID];
-}
-
-- (void)timelineView:(id)view
-    didRequestEditTitleClipWithID:(NSString *)clipID
 {
   (void)view;
   [self showTitleEditorForClipWithID: clipID];
@@ -759,32 +888,51 @@ static const double kFreezeFrameSeconds = 2.0;
   return points;
 }
 
+- (NSNumber *)editPointAfterPlayhead
+{
+  for (NSNumber *point in [self editPoints])
+    if ([point doubleValue] > [self playheadTime] + 1e-6)
+      return point;
+  return nil;
+}
+
+- (NSNumber *)editPointBeforePlayhead
+{
+  NSNumber *last = nil;
+  for (NSNumber *point in [self editPoints])
+    if ([point doubleValue] < [self playheadTime] - 1e-6)
+      last = point;
+  return last;
+}
+
 - (void)goToNextEdit:(id)sender
 {
   (void)sender;
-  double now = [self playheadTime];
-  for (NSNumber *point in [self editPoints])
-    {
-      if ([point doubleValue] > now + 1e-6)
-        {
-          [self movePlayheadTo: [point doubleValue]];
-          return;
-        }
-    }
+  NSNumber *point = [self editPointAfterPlayhead];
+  if (point != nil)
+    [self movePlayheadTo: [point doubleValue]];
 }
 
 - (void)goToPreviousEdit:(id)sender
 {
   (void)sender;
-  double now = [self playheadTime];
-  double target = -1.0;
-  for (NSNumber *point in [self editPoints])
-    {
-      if ([point doubleValue] < now - 1e-6)
-        target = [point doubleValue];
-    }
-  if (target >= 0.0)
-    [self movePlayheadTo: target];
+  NSNumber *point = [self editPointBeforePlayhead];
+  if (point != nil)
+    [self movePlayheadTo: [point doubleValue]];
+}
+
+- (void)goToNextFrame:(id)sender
+{
+  (void)sender;
+  [self movePlayheadTo:
+    [self playheadTime] + 1.0 / _document.project.settings.fps];
+}
+
+- (void)goToPreviousFrame:(id)sender
+{
+  (void)sender;
+  [self movePlayheadTo:
+    [self playheadTime] - 1.0 / _document.project.settings.fps];
 }
 
 - (void)goToStart:(id)sender
@@ -841,6 +989,17 @@ static const double kFreezeFrameSeconds = 2.0;
              < fabs(clip.timelineEnd - playhead)
     ? VETransitionEdgeIn : VETransitionEdgeOut;
   return YES;
+}
+
+- (BOOL)canAddTransition
+{
+  VEClip *clip = nil;
+  VETransitionEdge edge = VETransitionEdgeOut;
+  if (![self boundaryForNewTransitionClip: &clip edge: &edge])
+    return NO;
+  return clip.isTitleClip
+         || [_document.project assetWithID: clip.assetID].mediaType
+              != VEMediaTypeAudio;
 }
 
 - (void)transitionPickerDidSelectTransition:(VETransitionModel *)transition
@@ -1146,6 +1305,18 @@ static const double kSyncMinimumConfidence = 0.3;
   [cmd release];
   [self refreshAfterModelChange: self];
   return done;
+}
+
+- (BOOL)canCutToAngle:(NSInteger)angle
+{
+  VECutToAngleCommand *cmd =
+    [[VECutToAngleCommand alloc]
+        initWithTimeline: _document.project.timeline
+                   angle: angle
+                  atTime: [self timelineView].playheadTime];
+  BOOL possible = [cmd isValid];
+  [cmd release];
+  return possible;
 }
 
 - (void)cutToAngle:(NSInteger)angle

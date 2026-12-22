@@ -947,6 +947,11 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   return _frameView;
 }
 
+- (VESafeAreaMode)safeAreaMode
+{
+  return [_frameView safeAreaMode];
+}
+
 - (void)setSafeAreaMode:(VESafeAreaMode)mode
 {
   [_frameView setSafeAreaMode: mode];

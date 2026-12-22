@@ -1,0 +1,467 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "TimelineController+ClipSettings.h"
+
+#import "VideoDocument.h"
+#import "VETimelineView.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VEMediaAsset.h"
+#import "VEAudioEffect.h"
+#import "VEEffectCatalog.h"
+#import "VEKeyframes.h"
+#import "VECommandStack.h"
+#import "VEEditingCommands.h"
+#import "VEClipStateCommand.h"
+#import "VESpeedDialog.h"
+
+const double VEMinimumSpeed = 0.1;
+const double VEMaximumSpeed = 20.0;
+const double VEMenuFadeSeconds = 1.0;
+
+/* The loudness clips are evened out to, the one broadcasts are mixed to. */
+static const double kNormalLoudness = -23.0;
+
+static void RemoveKeys(VEKeyframes *keys)
+{
+  for (NSNumber *time in [keys keyTimes])
+    [keys removeValueAtTime: [time doubleValue]];
+}
+
+static void RemoveNormalize(VEClip *clip)
+{
+  for (NSUInteger i = [clip.audioEffects count]; i > 0; i--)
+    if ([clip.audioEffects[i - 1] effectType] == VEAudioEffectTypeNormalize)
+      [clip.audioEffects removeObjectAtIndex: i - 1];
+}
+
+static BOOL HasEffect(VEClip *clip, NSString *effectID)
+{
+  for (VEEffect *effect in clip.effects)
+    if ([effect.effectID isEqualToString: effectID])
+      return YES;
+  return NO;
+}
+
+@implementation TimelineController (ClipSettings)
+
+#pragma mark - Which clips
+
+- (NSArray<VEClip *> *)selectedClipsPassing:(BOOL (^)(VEClip *clip,
+                                                      VEMediaAsset *asset))test
+{
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (VEClip *clip in [[self timelineView] selectedClips])
+    if (test(clip, [self.document.project assetWithID: clip.assetID]))
+      [clips addObject: clip];
+  return clips;
+}
+
+- (NSArray<VEClip *> *)selectedClipsWithSpeed
+{
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return !clip.isTitleClip && !clip.isFrozen
+           && asset.mediaType != VEMediaTypeImage;
+  }];
+}
+
+- (NSArray<VEClip *> *)selectedClipsWithSound
+{
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return !clip.isTitleClip && !clip.isFrozen && asset.hasAudio;
+  }];
+}
+
+- (NSArray<VEClip *> *)selectedClipsWithPicture
+{
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return clip.isTitleClip || asset.mediaType != VEMediaTypeAudio;
+  }];
+}
+
+- (void)changeClips:(NSArray<VEClip *> *)clips
+              named:(NSString *)name
+           mutation:(void (^)(VEClip *clip))mutation
+{
+  if ([clips count] == 0)
+    return;
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      VEClipStateCommand *part =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: self.document.project.timeline
+                      clipID: clip.uniqueID
+                        name: name
+                    mutation: mutation];
+      [parts addObject: part];
+      [part release];
+    }
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: name
+                                                    commands: parts];
+  [self.document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+#pragma mark - Speed
+
+- (void)changeSpeedForSelectedClips:(double)speed
+                         keepsPitch:(NSNumber *)keepsPitch
+{
+  if (!(speed >= VEMinimumSpeed && speed <= VEMaximumSpeed))
+    [NSException raise: NSInvalidArgumentException
+                format: @"A clip cannot play at %g times its speed", speed];
+  [self changeClips: [self selectedClipsWithSpeed]
+              named: _(@"Change Speed")
+           mutation: ^(VEClip *clip) {
+             clip.speed = speed;
+             if (keepsPitch != nil)
+               clip.keepsPitch = [keepsPitch boolValue];
+             /* A speed that changes on the way would win over this one. */
+             [clip.speedKeyframes removeAllObjects];
+           }];
+}
+
+- (void)setSpeedForSelectedClips:(double)speed
+{
+  [self changeSpeedForSelectedClips: speed keepsPitch: nil];
+}
+
+- (void)setSpeedForSelectedClips:(double)speed keepsPitch:(BOOL)keepsPitch
+{
+  [self changeSpeedForSelectedClips: speed keepsPitch: @(keepsPitch)];
+}
+
+- (void)setReversedForSelectedClips:(BOOL)reversed
+{
+  [self changeClips: [self selectedClipsWithSpeed]
+              named: reversed ? _(@"Play Backwards") : _(@"Play Forwards")
+           mutation: ^(VEClip *clip) { clip.reversed = reversed; }];
+}
+
+- (void)setKeepsPitchForSelectedClips:(BOOL)keepsPitch
+{
+  [self changeClips: [self selectedClipsWithSpeed]
+              named: _(@"Keep Pitch")
+           mutation: ^(VEClip *clip) { clip.keepsPitch = keepsPitch; }];
+}
+
+/* Usually called from a menu, whose own event loop is still running; a
+ * second modal loop inside it corrupts AppKit's modal session. */
+- (void)showSpeedDialog
+{
+  [self performSelector: @selector(runSpeedDialog)
+             withObject: nil
+             afterDelay: 0.0];
+}
+
+- (void)runSpeedDialog
+{
+  NSArray<VEClip *> *clips = [self selectedClipsWithSpeed];
+  if ([clips count] == 0)
+    return;
+  double sourceSeconds = 0.0;
+  for (VEClip *clip in clips)
+    sourceSeconds += [clip sourceDuration];
+
+  VESpeedDialog *dialog =
+    [[VESpeedDialog alloc] initWithSpeed: [clips.firstObject speed]
+                              keepsPitch: [clips.firstObject keepsPitch]
+                           sourceSeconds: sourceSeconds
+                               clipCount: [clips count]
+                            minimumSpeed: VEMinimumSpeed
+                            maximumSpeed: VEMaximumSpeed
+                                     fps: self.document.project.settings.fps];
+  if ([dialog runModal])
+    [self setSpeedForSelectedClips: dialog.speed
+                        keepsPitch: dialog.keepsPitch];
+  [dialog release];
+}
+
+#pragma mark - Volume
+
+- (void)setMutedForSelectedClips:(BOOL)muted
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: muted ? _(@"Mute") : _(@"Unmute")
+           mutation: ^(VEClip *clip) { clip.muted = muted; }];
+}
+
+- (void)setVolumeForSelectedClips:(double)volume
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Set Volume")
+           mutation: ^(VEClip *clip) {
+             clip.volume = volume;
+             clip.muted = NO;
+             /* Volumes keyed over time would win over this one. */
+             RemoveKeys(clip.volumeKeyframes);
+           }];
+}
+
+- (void)setFadeInForSelectedClips:(double)seconds
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Fade In Sound")
+           mutation: ^(VEClip *clip) {
+             clip.fadeInSeconds = MIN(seconds, [clip timelineDuration] / 2.0);
+           }];
+}
+
+- (void)setFadeOutForSelectedClips:(double)seconds
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Fade Out Sound")
+           mutation: ^(VEClip *clip) {
+             clip.fadeOutSeconds = MIN(seconds, [clip timelineDuration] / 2.0);
+           }];
+}
+
+- (BOOL)isNormalized:(VEClip *)clip
+{
+  for (VEAudioEffect *effect in clip.audioEffects)
+    if (effect.effectType == VEAudioEffectTypeNormalize)
+      return YES;
+  return NO;
+}
+
+- (void)setNormalizedForSelectedClips:(BOOL)normalized
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Even Out Loudness")
+           mutation: ^(VEClip *clip) {
+             RemoveNormalize(clip);
+             if (!normalized)
+               return;
+             VEAudioEffect *effect =
+               [VEAudioEffect audioEffectWithType: VEAudioEffectTypeNormalize
+                                           params: @{ @"target":
+                                                        @(kNormalLoudness) }];
+             [clip.audioEffects addObject: effect];
+             [effect release];
+           }];
+}
+
+- (BOOL)hasChangedVolume:(VEClip *)clip
+{
+  return clip.volume != 1.0 || clip.audioGain != 1.0 || clip.muted
+         || clip.fadeInSeconds > 0.0 || clip.fadeOutSeconds > 0.0
+         || !clip.volumeKeyframes.isEmpty || [self isNormalized: clip];
+}
+
+- (void)resetVolumeForSelectedClips
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Reset Volume")
+           mutation: ^(VEClip *clip) {
+             clip.volume = 1.0;
+             clip.audioGain = 1.0;
+             clip.muted = NO;
+             clip.fadeInSeconds = 0.0;
+             clip.fadeOutSeconds = 0.0;
+             RemoveKeys(clip.volumeKeyframes);
+             RemoveNormalize(clip);
+           }];
+}
+
+#pragma mark - Rotate and flip
+
+- (void)rotateSelectedClipsBy:(double)degrees
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Rotate")
+           mutation: ^(VEClip *clip) {
+             double turned = fmod(clip.rotationDegrees + degrees, 360.0);
+             clip.rotationDegrees = turned < 0.0 ? turned + 360.0 : turned;
+           }];
+}
+
+- (void)setFlippedHorizontallyForSelectedClips:(BOOL)flipped
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Flip Horizontally")
+           mutation: ^(VEClip *clip) { clip.flipHorizontal = flipped; }];
+}
+
+- (void)setFlippedVerticallyForSelectedClips:(BOOL)flipped
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Flip Vertically")
+           mutation: ^(VEClip *clip) { clip.flipVertical = flipped; }];
+}
+
+- (void)resetRotationForSelectedClips
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Reset Rotation")
+           mutation: ^(VEClip *clip) {
+             clip.rotationDegrees = 0.0;
+             clip.flipHorizontal = NO;
+             clip.flipVertical = NO;
+           }];
+}
+
+- (void)setPictureFadeInForSelectedClips:(double)seconds
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Fade In from Black")
+           mutation: ^(VEClip *clip) {
+             clip.opacityFadeInDuration =
+               MIN(seconds, [clip timelineDuration] / 2.0);
+           }];
+}
+
+- (void)setPictureFadeOutForSelectedClips:(double)seconds
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Fade Out to Black")
+           mutation: ^(VEClip *clip) {
+             clip.opacityFadeOutDuration =
+               MIN(seconds, [clip timelineDuration] / 2.0);
+           }];
+}
+
+#pragma mark - Effects
+
+- (BOOL)clip:(VEClip *)clip hasEffectWithID:(NSString *)effectID
+{
+  return HasEffect(clip, effectID);
+}
+
+- (void)addEffectWithIDToSelectedClips:(NSString *)effectID
+                                  file:(NSString *)path
+{
+  if (![VEEffectCatalog containsEffectWithID: effectID])
+    [NSException raise: NSInvalidArgumentException
+                format: @"There is no effect %@", effectID];
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Add Effect")
+           mutation: ^(VEClip *clip) {
+             if (HasEffect(clip, effectID))
+               return;
+             VEEffect *effect = [VEEffectCatalog freshEffectWithID: effectID];
+             if (path != nil)
+               effect.filePath = path;
+             [clip.effects addObject: effect];
+           }];
+}
+
+- (void)chooseFileForEffectWithID:(NSString *)effectID
+{
+  [self performSelector: @selector(runFilePanelForEffectWithID:)
+             withObject: effectID
+             afterDelay: 0.0];
+}
+
+- (void)runFilePanelForEffectWithID:(NSString *)effectID
+{
+  if ([[self selectedClipsWithPicture] count] == 0)
+    return;
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle: _(@"Choose Lookup Table")];
+  [panel setCanChooseFiles: YES];
+  [panel setCanChooseDirectories: NO];
+  [panel setAllowsMultipleSelection: NO];
+  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  if ([panel runModal] == NSOKButton && [panel URL] != nil)
+    [self addEffectWithIDToSelectedClips: effectID file: [[panel URL] path]];
+}
+
+- (void)removeEffectWithIDFromSelectedClips:(NSString *)effectID
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Remove Effect")
+           mutation: ^(VEClip *clip) {
+             for (NSUInteger i = [clip.effects count]; i > 0; i--)
+               if ([[clip.effects[i - 1] effectID] isEqualToString: effectID])
+                 [clip.effects removeObjectAtIndex: i - 1];
+           }];
+}
+
+/* A look sets the effects it is made of; one look replaces another. */
+- (void)addLookWithIDToSelectedClips:(NSString *)presetID
+{
+  if ([VEEffectCatalog presetForPresetID: presetID] == nil)
+    [NSException raise: NSInvalidArgumentException
+                format: @"There is no look %@", presetID];
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Add Effect")
+           mutation: ^(VEClip *clip) {
+             for (VEEffect *effect in
+                    [VEEffectCatalog effectsFromPresetID: presetID])
+               {
+                 NSUInteger place = [clip.effects count];
+                 for (NSUInteger i = [clip.effects count]; i > 0; i--)
+                   if ([[clip.effects[i - 1] effectID]
+                         isEqualToString: effect.effectID])
+                     {
+                       place = i - 1;
+                       [clip.effects removeObjectAtIndex: place];
+                     }
+                 [clip.effects insertObject: effect atIndex: place];
+               }
+           }];
+}
+
+- (void)removeEffectsFromSelectedClips
+{
+  [self changeClips: [self selectedClipsWithPicture]
+              named: _(@"Remove Effects")
+           mutation: ^(VEClip *clip) { [clip.effects removeAllObjects]; }];
+}
+
+#pragma mark - Transitions
+
+/* The ends of the selected clips that have a transition, each boundary
+ * between two clips once: @[ clip ID, @(edge) ]. */
+- (NSArray<NSArray *> *)transitionEdgesOfSelectedClips
+{
+  VETimeline *timeline = self.document.project.timeline;
+  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
+  NSMutableArray<NSArray *> *edges = [NSMutableArray array];
+  for (VEClip *clip in selected)
+    {
+      VEClip *before = [timeline clipBefore: clip];
+      if ([timeline transitionBeforeClip: clip] != nil
+          && ![selected containsObject: before])
+        [edges addObject: @[ clip.uniqueID, @(VETransitionEdgeIn) ]];
+      if (clip.transitionOut != nil)
+        [edges addObject: @[ clip.uniqueID, @(VETransitionEdgeOut) ]];
+    }
+  return edges;
+}
+
+- (BOOL)selectedClipsHaveTransitions
+{
+  return [[self transitionEdgesOfSelectedClips] count] > 0;
+}
+
+- (void)removeTransitionsOfSelectedClips
+{
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (NSArray *edge in [self transitionEdgesOfSelectedClips])
+    {
+      VERemoveTransitionCommand *part =
+        [[VERemoveTransitionCommand alloc]
+            initWithTimeline: self.document.project.timeline
+                      clipID: edge[0]
+                        edge: [edge[1] integerValue]];
+      [parts addObject: part];
+      [part release];
+    }
+  if ([parts count] == 0)
+    return;
+  VEGroupCommand *cmd =
+    [[VEGroupCommand alloc] initWithName: _(@"Remove Transitions")
+                                commands: parts];
+  [self.document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+@end
