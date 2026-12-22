@@ -110,6 +110,19 @@ NSString *VETestToneMP4(void)
                   @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
 }
 
+NSString *VETestCornersMP4(void)
+{
+  return generate(@"corners.mp4",
+                  @"-f lavfi -i \"color=red:s=320x180:r=25,"
+                  @"drawbox=160:0:160:90:lime:fill,"
+                  @"drawbox=0:90:160:90:blue:fill,"
+                  @"drawbox=160:90:160:90:yellow:fill\" "
+                  @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
+                  @"-t 4 -af volume=2 -ac 2 "
+                  @"-c:v libx264 -preset ultrafast -crf 10 -g 5 "
+                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+}
+
 NSString *VETestNoiseWAV(int seed, double delaySeconds)
 {
   NSString *name = [NSString stringWithFormat: @"noise-%d-%.3f.wav",

@@ -42,11 +42,12 @@ VETestSound VETestEngineSound(VEMLTEngine *engine, double start,
                               double seconds, int channel)
 {
   VETestSound sound = { NULL, 0 };
+  double duration = [engine duration];   // builds the graph if it is stale
   mlt_tractor tractor = graphOf(engine);
   if (tractor == NULL)
     return sound;
   mlt_producer producer = MLT_TRACTOR_PRODUCER(tractor);
-  double fps = mlt_producer_get_length(producer) / [engine duration];
+  double fps = mlt_producer_get_length(producer) / duration;
   int first = (int)lround(start * fps);
   int frames = (int)lround(seconds * fps);
   sound.samples = malloc(sizeof(double) * (size_t)((seconds + 1.0) * kRate));

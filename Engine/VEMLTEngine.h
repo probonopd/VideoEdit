@@ -70,7 +70,6 @@
 - (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
 - (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID;
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID;
-- (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID;
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID;
 - (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID;
 
