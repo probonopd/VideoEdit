@@ -18,7 +18,8 @@
 #
 # The sample film has two clips of 4 s and 6 s with sound, a third one in
 # the library only, and music. Pass -NSLanguages '(German)' or
-# -GSScaleFactor 1.1 to start; VE_EMPTY=1 starts without the film.
+# -GSScaleFactor 1.1 to start; VE_EMPTY=1 starts without the film, VE_ENV adds
+# environment variables (VE_ENV=NSZombieEnabled=YES).
 set -u
 [ $# -ge 3 ] || { sed -n '7,22p' "$0"; exit 2; }
 N=$1 U=$2 COMMAND=$3
@@ -28,7 +29,7 @@ STATE=/tmp/ve-ui-$N
 MAKEFILES=$(gnustep-config --variable=GNUSTEP_MAKEFILES)
 export DISPLAY=:$N
 as_user() {
-  sudo -H -u "$U" env DISPLAY=":$N" VE_AUDIO_OUTPUT_DEVICE=none \
+  sudo -H -u "$U" env DISPLAY=":$N" VE_AUDIO_OUTPUT_DEVICE=none ${VE_ENV:-} \
     FONTCONFIG_PATH=/System/Library/Preferences \
     FONTCONFIG_FILE=/System/Library/Preferences/fonts.conf "$@"
 }
@@ -58,7 +59,8 @@ def track(name, kind, media, i, clips):
     return {'uniqueID': name, 'kind': kind, 'mediaType': media, 'trackIndex': i,
             'muted': False, 'soloed': False, 'gain': 1.0, 'pan': 0.0, 'height': 48.0,
             'clips': clips}
-plistlib.dump({'project-version': 2, 'settings': {'width': 640, 'height': 360, 'fps': 25.0},
+plistlib.dump({'project-version': 2, 'settings': {'width': 640, 'height': 360, 'fps': 25.0,
+                                       'defaultImageDuration': 5.0},
   'metadata': {}, 'subtitles': [],
   'assets': [asset('beach.mp4', 0, 4), asset('dog.mp4', 0, 6), asset('garden.mp4', 0, 5),
              asset('music.wav', 1, 20, 0, 0)],
@@ -72,6 +74,7 @@ P
 
 case $COMMAND in
 start)
+  [ -S "/tmp/.X11-unix/X$N" ] && { echo "display $N is in use"; exit 1; }
   [ -e "$STATE" ] && { echo "already started, stop it first"; exit 1; }
   as_user mkdir -p "$STATE"
   as_user sh -c '. "$0/GNUstep.sh"; rm -rf "$(gnustep-config \
@@ -96,6 +99,7 @@ start)
 stop)
   as_user kill -9 "$(cat "$STATE/pid")" 2>/dev/null
   kill "$(cat "/tmp/ve-ui-$N.xvfb")" 2>/dev/null
+  for _ in $(seq 50); do [ -S "/tmp/.X11-unix/X$N" ] || break; sleep 0.1; done
   as_user rm -rf "$STATE"; rm -f "/tmp/ve-ui-$N.xvfb" ;;
 shot) import -window root "$1" ;;
 menu) drive menu_select "$1" ;;

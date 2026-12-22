@@ -49,15 +49,19 @@ NSString * const VETimelinePasteboardType = @"org.gershwin.videoclip";
   if ([pl isKindOfClass:[NSArray class]] == NO)
     return @[];
 
-  /* deserialization builds brand new clip objects, which is exactly the
-     deep-copy independence paste should have */
+  /* Deserialization builds brand new clip objects, which is exactly the
+     deep-copy independence paste should have. They get names of their own
+     too: with the ID of the copied clip, a change to the pasted one would
+     land on the original. */
   NSMutableArray *out =
     [NSMutableArray arrayWithCapacity:[pl count]];
   for (NSDictionary *d in pl)
     {
       if ([d isKindOfClass:[NSDictionary class]] == NO)
         continue;
-      [out addObject:[VEClip clipWithSerializedRepresentation:d]];
+      VEClip *clip = [VEClip clipWithSerializedRepresentation:d];
+      clip.uniqueID = [[NSUUID UUID] UUIDString];
+      [out addObject:clip];
     }
   return out;
 }

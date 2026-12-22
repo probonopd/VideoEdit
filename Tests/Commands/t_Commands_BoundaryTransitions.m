@@ -174,17 +174,24 @@ int main(void)
     music.timelineStart = 2.0;
     [[tl trackForKind: VETrackKindMusic] addClip: music];
 
+    VEClip *later = clipOfLength(1.0);
+    later.timelineStart = 4.5;
+    [[tl trackForKind: VETrackKindMusic] addClip: later];
+
     VERippleDeleteCommand *ripple =
       [[[VERippleDeleteCommand alloc] initWithTimeline: tl
                                                 clipID: b.uniqueID] autorelease];
     PASS([stack executeCommand: ripple],
          "ripple deleting the middle clip with other tracks present");
-    PASS(title.timelineStart == 0.5,
+    PASS(title.timelineStart == 2.0,
          "the title, which started inside the deleted clip, moves to"
-         " where that picture now is (%g)", title.timelineStart);
-    PASS(music.timelineStart == 0.0,
-         "music starting after the cut shifts left by the same amount"
-         " the picture did (%g)", music.timelineStart);
+         " the cut, not over an earlier picture (%g)", title.timelineStart);
+    PASS(music.timelineStart == 2.0,
+         "music that started with the deleted clip starts at the cut (%g)",
+         music.timelineStart);
+    PASS(later.timelineStart == 2.5,
+         "music after the deleted clip keeps its place in the picture (%g)",
+         later.timelineStart);
     PASS(early.timelineStart == 0.5,
          "music that was already before the cut is untouched (%g)",
          early.timelineStart);

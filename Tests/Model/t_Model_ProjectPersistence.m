@@ -278,6 +278,20 @@ int main(void)
     [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
   }
 
+  /* --- settings a file does not have, or that make no sense --- */
+  {
+    VEProject *old = [VEProject projectWithPlist:
+      @{ @"settings": @{ @"fps": @25.0, @"width": @0 } }];
+    PASS(EQ(old.settings.fps, 25.0), "what the file says is used");
+    PASS(old.settings.width == 1920 && old.settings.height == 1080,
+         "a project never opens without a frame size");
+    PASS(EQ(old.settings.defaultImageDuration, 5.0),
+         "a missing photo duration is the usual one, not zero");
+    PASS(old.settings.videoBitrate == 8000 && old.settings.gopSize == 12,
+         "and the export settings are usable");
+    [old release];
+  }
+
   [arp release];
   return 0;
 }

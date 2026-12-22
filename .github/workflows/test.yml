@@ -1,0 +1,67 @@
+# Builds VideoEdit and runs all tests in the current development image: the
+# same ready-made system people and cloud sessions use, nothing is built but
+# VideoEdit itself.
+name: test
+
+on:
+  # Only by hand: for now the checks run locally with Tests/check.sh.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the development image
+        run: |
+          curl -fsSL -o /tmp/cloud-setup.sh https://raw.githubusercontent.com/gershwin-desktop/gershwin-developer/dev/Library/Scripts/cloud-setup.sh
+          sudo bash /tmp/cloud-setup.sh
+
+      - name: Install what VideoEdit needs
+        run: |
+          sudo mkdir -p /gershwin/work/main
+          sudo mount --bind "$GITHUB_WORKSPACE" /gershwin/work/main
+          sudo gershwin apt-get update -qq
+          sudo gershwin env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libmlt-dev libmlt++-dev melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
+            librsvg2-bin imagemagick xvfb xauth zip unzip pkg-config sudo x11-utils \
+            fonts-dejavu-core
+          sudo gershwin useradd -m -s /bin/bash uitest81
+
+      - name: Build without warnings
+        run: |
+          sudo GERSHWIN_CWD=/work/main gershwin bash -c 'set -o pipefail; make -j4 2>&1 | tee /tmp/build.log'
+          # The two lines about the overridden .desktop rule are expected.
+          if sudo grep -E '\.(m|h):[0-9]+:[0-9]+: warning:' /gershwin/tmp/build.log; then exit 1; fi
+
+      - name: Test
+        run: sudo GERSHWIN_CWD=/work/main gershwin env LOGS=/work/log Tests/run-all.sh 77
+
+      - name: Use the application
+        run: |
+          for script in Tests/EndToEnd/{e2e,overdraw,speed}.sh; do
+            [ -f "$script" ] || continue
+            sudo GERSHWIN_CWD=/work/main gershwin "$script" 81 uitest81
+          done
+
+      - name: Keep the logs of a failure
+        if: failure()
+        run: |
+          mkdir -p logs
+          sudo cp -r /gershwin/work/log /gershwin/tmp/videoedit-* logs/ || true
+          sudo chmod -R a+r logs
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: logs

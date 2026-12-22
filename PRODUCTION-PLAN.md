@@ -70,7 +70,7 @@ other clip settings are in the same position, so this is a pattern to fix, not o
   have the same weight, and it has only two tooltips.
 - Several engine filters are skipped with only a log warning when they are missing, so an unknown number of effects
   may be in the state of B3. `PLAN.md` marks all of them done.
-- No CI. `README.md` is a feature list with keys rather than help, and `SPEC.mdx` is a diverging copy of `SPEC.md`.
+- `README.md` is a feature list with keys rather than help, and `SPEC.mdx` is a diverging copy of `SPEC.md`.
 - `AGENTS.md` records a crash on closing an edited document that is not yet reproduced.
 
 ## 3. Method: journeys, not features
@@ -147,7 +147,7 @@ Phases are run in order; the gate decides whether the next one starts.
 
 | Phase | Content | Gate |
 | --- | --- | --- |
-| 0. Ground | Build and run in the cloud container; drive it on a private display; fixture media; all existing tests run and their real results written down; B1 to B5 confirmed or struck; CI for build and tests | Application starts, a click and a screenshot work, one clip goes through import to export |
+| 0. Ground | Build and run in the cloud container; drive it on a private display; fixture media; all existing tests run and their real results written down; B1 to B5 confirmed or struck; one local script for build and tests | Application starts, a click and a screenshot work, one clip goes through import to export |
 | 1. Trust | B1 to B4 and every other edit that bypasses the command stack; an undo audit that walks all edits; every silent engine fallback turned into an error or removed; the crash on close; save and recovery | No known way to lose work; undo audit complete |
 | 2. Findable | Write `JOURNEYS.md` and `CONTROLS.md` by running them; Clip, Playback and Help menus; context menu; Speed end to end as the reference, with B5; multiple selection | Every journey's place is among the first two tries; user has seen screenshots and agreed section 4 |
 | 3. Pleasant | Inspector rework and split of its source file; toolbar; empty states; drag feedback; tooltips everywhere; wording pass and German | Control ledger has no open row |
@@ -189,7 +189,7 @@ Targets to be measured first in phase 4 on the user's ordinary machine, and adju
 ## 8. Ready to give to strangers when
 
 1. All journeys pass all six steps; anything not supported is absent from the interface.
-2. Undo audit, menu audit and render check are green in CI.
+2. Undo audit, menu audit and render check are green in `Tests/check.sh`.
 3. No open crash and no known data loss.
 4. Three to five people of the audience, who have not seen it before, finish a two-minute film with cuts, music, a title,
    one 2x clip and an export without help. Where someone gets stuck, that place is fixed and tried with someone else.
@@ -233,7 +233,7 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 
 ## 11. Decisions for the user
 
-1. Is the new menu structure (Clip, Playback, Help) right in principle? Phase 2 brings the screenshots.
+1. Decided on 2026-12-22 with screenshots: the menu structure with Clip, Playback and Help stays as built.
 2. Keep Pitch on by default when the speed changes? Proposed: yes.
 3. Should rarely used features (picture-in-picture preview window, spectrum display, watermark, blend modes) stay
    visible, move behind disclosure, or go? Proposed: disclosure, unless the control ledger shows they do not work.

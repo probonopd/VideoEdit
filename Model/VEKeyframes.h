@@ -40,6 +40,10 @@ typedef NS_ENUM(NSInteger, VEKeyframeStyle)
 - (void)setStyle:(VEKeyframeStyle)style atTime:(double)time;
 - (void)setStyleForAllKeys:(VEKeyframeStyle)style;
 
+/* The same course counted from a later or earlier start; what lies before
+ * the new start is dropped, the value it had there is kept. */
+- (void)moveStartTo:(double)time;
+
 + (instancetype)keyframesWithSerializedRepresentation:(id)plist;
 - (NSArray *)serializedRepresentation;
 

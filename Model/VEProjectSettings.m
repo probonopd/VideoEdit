@@ -47,19 +47,20 @@
 
 + (instancetype)settingsWithSerializedRepresentation:(NSDictionary *)dict
 {
+  /* What the file does not have, or has as zero, keeps the default from
+   * -init: a film without a size or a frame rate cannot be shown at all. */
   VEProjectSettings *s = [[self alloc] init];
-  if (dict != nil)
+  for (NSString *key in @[ @"fps", @"width", @"height",
+                           @"defaultImageDuration", @"videoBitrate",
+                           @"audioBitrate", @"gopSize" ])
     {
-      s.fps = [dict[@"fps"] doubleValue];
-      s.width = [dict[@"width"] intValue];
-      s.height = [dict[@"height"] intValue];
-      s.defaultImageDuration = [dict[@"defaultImageDuration"] doubleValue];
-      s.proxyMode = [dict[@"proxyMode"] integerValue];
-      s.gpuAccelerationType = [dict[@"gpuAccelerationType"] integerValue];
-      s.codec = [dict[@"codec"] integerValue];
-      s.videoBitrate = [dict[@"videoBitrate"] integerValue];
-      s.audioBitrate = [dict[@"audioBitrate"] integerValue];
-      s.gopSize = [dict[@"gopSize"] integerValue];
+      if ([dict[key] doubleValue] > 0.0)
+        [s setValue: dict[key] forKey: key];
+    }
+  for (NSString *key in @[ @"proxyMode", @"gpuAccelerationType", @"codec" ])
+    {
+      if (dict[key] != nil)
+        [s setValue: dict[key] forKey: key];
     }
   return s;
 }

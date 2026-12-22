@@ -30,8 +30,8 @@ int main(void)
        "main window knows its controller");
   PASS([dc documentForWindow: window] == document,
        "document is found from its main window");
-  PASS(![window isReleasedWhenClosed],
-       "closing the main window does not release it");
+  PASS([window isReleasedWhenClosed],
+       "the document learns when its main window is closed");
 
   PASS_RUNS(([document close], [document release], [controller release]),
             "closing the document releases it and its window controller");

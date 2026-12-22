@@ -73,6 +73,15 @@
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver: self];
+  /* An update that is still due keeps its controller alive beyond the
+   * document; it must neither run nor find a freed document. */
+  [NSObject cancelPreviousPerformRequestsWithTarget: _timelineController];
+  [NSObject cancelPreviousPerformRequestsWithTarget: _inspectorController];
+  _timelineController.document = nil;
+  [_timelineController setTimelineView: nil];
+  [_mainWindowController setTimelineController: nil];
+  _mediaLibraryController.document = nil;
+  [_inspectorController setDocument: nil];
   [_recoveryStore release];
   [_recoveryIdentifier release];
   [_project release];
