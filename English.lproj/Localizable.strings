@@ -729,3 +729,7 @@
 "seconds for all %lu clips" = "seconds for all %lu clips";
 "times" = "times";
 "The clip is at the start of the film." = "The clip is at the start of the film.";
+"The media engine on this system lacks \"%@\", which this film needs." = "The media engine on this system lacks \"%@\", which this film needs.";
+"The file of the lookup table effect cannot be read: %@" = "The file of the lookup table effect cannot be read: %@";
+"no file was chosen" = "no file was chosen";
+"The project uses the effect \"%@\", which this installation does not have." = "The project uses the effect \"%@\", which this installation does not have.";

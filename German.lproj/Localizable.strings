@@ -729,3 +729,7 @@
 "seconds for all %lu clips" = "Sekunden für alle %lu Clips";
 "times" = "mal";
 "The clip is at the start of the film." = "Der Clip ist am Anfang des Films.";
+"The media engine on this system lacks \"%@\", which this film needs." = "Der Medien-Engine auf diesem System fehlt \"%@\", das dieser Film braucht.";
+"The file of the lookup table effect cannot be read: %@" = "Die Datei des Effekts Farbtabelle kann nicht gelesen werden: %@";
+"no file was chosen" = "es wurde keine Datei gewählt";
+"The project uses the effect \"%@\", which this installation does not have." = "Das Projekt verwendet den Effekt \"%@\", den es in dieser Installation nicht gibt.";

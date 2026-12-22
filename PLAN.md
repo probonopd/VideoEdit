@@ -307,7 +307,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 ### Phase 29 - Speed Ramping [done]
 - [x] VESpeedKeyframe model: time (double) and speed (double) properties with serialization
 - [x] VEClip: added speedKeyframes NSMutableArray<VESpeedKeyframe *> property with serialization
-- [x] VEMLTEngine: when building clip producer, if speedKeyframes exists, skip timewarp and use avfilter.video.speed filter with animated speed
+- [ ] Taken out again: MLT has no filter that ramps speed. A project with speed keyframes plays the clip at its constant speed
 - [x] InspectorController: Speed section shows current speed (or "Constant" if no keyframes), "Add Speed Keyframe" button at playhead, list of keyframes with time and speed, delete button for each keyframe
 
 ### Phase 30 - Video Effects Categories and Presets [done]

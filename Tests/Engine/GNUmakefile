@@ -8,7 +8,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_ColorEffects t_Engine_Speed t_Engine_TitlePosition t_Engine_Subtitles \
 	t_Engine_TrackMix t_Engine_Spectrum t_Engine_KeyframeStyles \
 	t_Engine_EffectPlugins t_Engine_LargeProject t_Engine_FrameCache \
-	t_Engine_AudioSync
+	t_Engine_AudioSync t_Engine_RenderCheck
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands -I../../Engine
@@ -25,7 +25,7 @@ t_Engine_AudioEffects_OBJC_FILES = t_Engine_AudioEffects.m VETestFixtures.m
 t_Engine_AudioPlayback_OBJC_FILES = t_Engine_AudioPlayback.m VETestFixtures.m
 t_Engine_ExportProfile_OBJC_FILES = t_Engine_ExportProfile.m VETestFixtures.m
 t_Engine_ColorEffects_OBJC_FILES = t_Engine_ColorEffects.m VETestFixtures.m
-t_Engine_Speed_OBJC_FILES = t_Engine_Speed.m VETestFixtures.m
+t_Engine_Speed_OBJC_FILES = t_Engine_Speed.m VETestFixtures.m VETestMeasure.m
 t_Engine_TitlePosition_OBJC_FILES = t_Engine_TitlePosition.m VETestFixtures.m
 t_Engine_Subtitles_OBJC_FILES = t_Engine_Subtitles.m VETestFixtures.m
 t_Engine_TrackMix_OBJC_FILES = t_Engine_TrackMix.m VETestFixtures.m
@@ -36,6 +36,7 @@ t_Engine_LargeProject_OBJC_FILES = t_Engine_LargeProject.m VETestFixtures.m
 t_Engine_FrameCache_OBJC_FILES = t_Engine_FrameCache.m VETestFixtures.m
 t_Engine_AudioSync_OBJC_FILES = t_Engine_AudioSync.m VETestFixtures.m
 t_Engine_FrameCache_OBJC_FILES = t_Engine_FrameCache.m VETestFixtures.m
+t_Engine_RenderCheck_OBJC_FILES = t_Engine_RenderCheck.m VETestFixtures.m VETestMeasure.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

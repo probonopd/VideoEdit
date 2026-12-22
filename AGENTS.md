@@ -84,6 +84,11 @@ Both tests share `Tests/EndToEnd/common.sh`.
   temporary directory, or they leave recovery records in the user's
   Application Support directory.
 
+`Tests/check.sh` runs everything a change has to pass on this machine: a
+clean build without warnings, all test tools and the end-to-end scripts.
+CI is not used for now; its workflow starts only by hand. Run this script
+before every push instead.
+
 `Tests/run-all.sh 77 [layer ...]` builds and runs all test tools on its own
 display, four at a time, and prints one line per tool. Build the
 application first.

@@ -4,8 +4,7 @@
 name: test
 
 on:
-  push:
-  pull_request:
+  # Only by hand: for now the checks run locally with Tests/check.sh.
   workflow_dispatch:
 
 permissions:
