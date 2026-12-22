@@ -377,6 +377,36 @@ static NSError *VEMissingServiceError(NSString *service)
   return YES;
 }
 
+/* AppKit keeps colours multiplied by their transparency, a PNG file does
+ * not, and nothing on the way from one to the other tells them apart: what
+ * is half transparent, the edges of letters too, came out too dark. */
+static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
+{
+  int w = [rep pixelsWide], h = [rep pixelsHigh];
+  if ([rep samplesPerPixel] != 4 || [rep bitsPerSample] != 8
+      || [rep isPlanar]
+      || ([rep bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat))
+    return rep;
+  NSBitmapImageRep *plain = [[[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL pixelsWide: w pixelsHigh: h
+               bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO
+              colorSpaceName: [rep colorSpaceName]
+                bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
+                 bytesPerRow: w * 4 bitsPerPixel: 32] autorelease];
+  const unsigned char *from = [rep bitmapData];
+  unsigned char *to = [plain bitmapData];
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++)
+      {
+        const unsigned char *p = from + y * [rep bytesPerRow] + x * 4;
+        unsigned char *q = to + (y * w + x) * 4;
+        for (int i = 0; i < 3; i++)
+          q[i] = p[3] == 0 ? 0 : MIN(255, (p[i] * 255 + p[3] / 2) / p[3]);
+        q[3] = p[3];
+      }
+  return plain;
+}
+
 /* Renders a title payload into a transparent PNG sized to the profile so
  * qtblend can composite it full-frame (PLAN decision 6). */
 - (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
@@ -406,7 +436,7 @@ static NSError *VEMissingServiceError(NSString *service)
       return nil;
     }
 
-  NSData *png = [rep representationUsingType: NSPNGFileType properties: @{}];
+  NSData *png = [VEBitmapForPNG(rep) representationUsingType: NSPNGFileType properties: @{}];
   if (!png || png.length == 0)
     {
       if (error)
@@ -516,7 +546,8 @@ static NSError *VEMissingServiceError(NSString *service)
 
   if (clip.isTitleClip)
     {
-      NSString *png = [self renderTitlePNG: clip.titlePayload error: error];
+      NSString *png = [self renderTitlePNG: [VEClipFilters titlePayloadToDraw: clip]
+                                   error: error];
       if (!png)
         return NULL;
       resource = png;
@@ -1066,6 +1097,13 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
   return YES;
 }
 
+/* A transition that is a cut is none. */
+static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
+{
+  return [transition.transitionID isEqualToString: VETransitionCut]
+    ? nil : transition;
+}
+
 /* The storyline's clips sit in the playlist at full length; every
  * transition then becomes an MLT mix that overlaps neighbouring entries:
  * dissolves and wipes overlap the two clips (the model already shortened
@@ -1083,7 +1121,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
     {
       VEClip *clip = clips[i];
       int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-      VETransitionModel *out = clip.transitionOut;
+      VETransitionModel *out = VEVisibleTransition(clip.transitionOut);
       if (out != nil && i + 1 < count && [out overlapsClips])
         {
           int frames =
@@ -1120,7 +1158,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
             return NO;
         }
 
-      VETransitionModel *in = clip.transitionIn;
+      VETransitionModel *in = VEVisibleTransition(clip.transitionIn);
       if (i == 0 && in != nil)
         {
           int frames = MIN(VEFrameForSeconds(in.durationSeconds, _fps),

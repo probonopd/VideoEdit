@@ -133,6 +133,42 @@ static VEEffect *effect(NSString *effectID, NSDictionary *values)
   return made;
 }
 
+/* Whether an export at half the size shows and plays what the viewer
+ * does, at four moments and in two stretches of sound. */
+static void compare(VEProject *project, const double *times, double early,
+                    double later)
+{
+  NSString *half = exported(project, 320, 180, nil);
+  for (int i = 0; i < 4; i++)
+    {
+      double difference = VETestPictureDifference(
+        VETestFilePicture(half, times[i], 320, 180),
+        preview(project, times[i], 320, 180));
+      PASS(difference < 4.0, "an export at half the size shows the same at "
+           "%.1f s (%.2f)", times[i], difference);
+    }
+
+  VETestSound sound = VETestFileSound(half);
+  VEMLTEngine *engine = [[VEMLTEngine new] autorelease];
+  [engine synchronizeWithProject: project error: NULL];
+  for (int i = 0; i < 2; i++)
+    {
+      double from = i ? later : early;
+      /* From the start, because a changed speed needs a run-up. */
+      VETestSound all = VETestEngineSound(engine, 0.0, from + 0.2, 0);
+      VETestSound heard = VETestPartOfSound(all, from, 0.1);
+      double a = VETestLevel(heard);
+      VETestSound part = VETestPartOfSound(sound, from, 0.1);
+      double b = VETestLevel(part);
+      PASS(a > 0.01 && fabs(a - b) < 0.06 * a + 0.002,
+           "and sounds the same at %.1f s (%.3f, %.3f)", from, a, b);
+      VETestFreeSound(heard);
+      VETestFreeSound(all);
+      VETestFreeSound(part);
+    }
+  VETestFreeSound(sound);
+}
+
 /* Settings in pixels, files the engine writes, a move and a mix at once. */
 static void checkSettings(void)
 {
@@ -156,33 +192,33 @@ static void checkSettings(void)
   project.subtitles =
     @[ [VESubtitle subtitleWithStart: 1.6 end: 2.4 text: @"HHHHHHHHHH"] ];
 
-  NSString *half = exported(project, 320, 180, nil);
-  double times[] = { 0.2, 0.8, 1.2, 2.0 };
-  for (int i = 0; i < 4; i++)
-    {
-      double difference = VETestPictureDifference(
-        VETestFilePicture(half, times[i], 320, 180),
-        preview(project, times[i], 320, 180));
-      PASS(difference < 4.0, "an export at half the size shows the same at "
-           "%.1f s (%.2f)", times[i], difference);
-    }
+  compare(project, (double[]){ 0.2, 0.8, 1.2, 2.0 }, 0.52, 2.08);
+}
 
-  VETestSound sound = VETestFileSound(half);
-  VEMLTEngine *engine = [[VEMLTEngine new] autorelease];
-  [engine synchronizeWithProject: project error: NULL];
-  for (int i = 0; i < 2; i++)
-    {
-      double from = i ? 2.08 : 0.52;
-      VETestSound heard = VETestEngineSound(engine, from, 0.1, 0);
-      double a = VETestLevel(heard);
-      VETestSound part = VETestPartOfSound(sound, from, 0.1);
-      double b = VETestLevel(part);
-      PASS(a > 0.01 && fabs(a - b) < 0.06 * a + 0.002,
-           "and sounds the same at %.1f s (%.3f, %.3f)", from, a, b);
-      VETestFreeSound(heard);
-      VETestFreeSound(part);
-    }
-  VETestFreeSound(sound);
+/* Changed speed, a cut-off picture, sound that changes and a title that
+ * comes up over a half transparent background. */
+static void checkMoreSettings(void)
+{
+  VEProject *project = film(640, 360);
+  VEClip *fast = clipOf(project, VETestToneMP4(), 2.0);
+  fast.speed = 2.0;
+  fast.reversed = YES;
+  [fast.effects addObject: effect(@"crop", @{ @"left": @30.0 })];
+  [fast.volumeKeyframes setValue: 1.0 atTime: 0.0];
+  [fast.volumeKeyframes setValue: 0.2 atTime: 1.0];
+  VEClip *turned = clipOf(project, VETestCornersMP4(), 1.4);
+  turned.rotationDegrees = 90.0;
+  turned.volume = 0.5;
+  turned.autoMotionPreset = VEAutoMotionPresetSlowZoomIn;
+  [project.timeline appendClipsToMain: @[ fast, turned ]];
+  VEClip *title = [[VEClip titleClipWithText: @"" durationSeconds: 2.0]
+                    autorelease];
+  title.titlePayload = @{ VETitleTextKey: @"Title", VETitleFontSizeKey: @80,
+    VETitleColorHexKey: @"#FFFFFF",
+    VETitleBackgroundColorHexKey: @"#004080", VETitleBackgroundAlphaKey: @0.5,
+    VETitleAnimationDurationKey: @1.0, VETitleFadeInSecondsKey: @0.4 };
+  [[project.timeline trackForKind: VETrackKindTitles] addClip: title];
+  compare(project, (double[]){ 0.2, 0.6, 1.2, 2.2 }, 0.52, 2.0);
 }
 
 static Box markOf(NSDictionary *watermark, int threshold)
@@ -324,6 +360,7 @@ int main(void)
   checkFormat();
   checkTitles();
   checkSettings();
+  checkMoreSettings();
   checkWatermark();
   checkAV1();
   [pool release];

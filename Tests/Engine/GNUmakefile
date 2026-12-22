@@ -9,7 +9,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_TrackMix t_Engine_Spectrum t_Engine_KeyframeStyles \
 	t_Engine_EffectPlugins t_Engine_LargeProject t_Engine_FrameCache \
 	t_Engine_AudioSync t_Engine_RenderCheck t_Engine_ExportFilm \
-	t_Engine_Features
+	t_Engine_Features t_Engine_EffectCheck
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands -I../../Engine
@@ -40,6 +40,9 @@ t_Engine_FrameCache_OBJC_FILES = t_Engine_FrameCache.m VETestFixtures.m
 t_Engine_RenderCheck_OBJC_FILES = t_Engine_RenderCheck.m VETestFixtures.m VETestMeasure.m
 t_Engine_ExportFilm_OBJC_FILES = t_Engine_ExportFilm.m VETestFixtures.m VETestMeasure.m
 t_Engine_Features_OBJC_FILES = t_Engine_Features.m VETestFixtures.m
+t_Engine_EffectCheck_HAS_RESOURCE_BUNDLE = yes
+t_Engine_EffectCheck_RESOURCE_FILES = ../../Resources/TitleTemplates
+t_Engine_EffectCheck_OBJC_FILES = t_Engine_EffectCheck.m VETestFixtures.m VETestMeasure.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

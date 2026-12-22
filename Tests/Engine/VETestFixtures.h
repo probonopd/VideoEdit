@@ -37,6 +37,18 @@ NSString *VETestToneMP4(void);
  * tone of VETestToneMP4. */
 NSString *VETestCornersMP4(void);
 
+/* Four seconds, 320x180, of one grey, 40 percent bright. */
+NSString *VETestGreyMP4(void);
+
+/* Four seconds, 320x180, of a still picture with much detail that is
+ * shaken by a few pixels. */
+NSString *VETestShakyMP4(void);
+
+/* A loud 440 Hz tone for a second and then the same one 26 dB quieter;
+ * and a tenth of a second of noise at half a second into silence. */
+NSString *VETestLoudQuietWAV(void);
+NSString *VETestBurstWAV(void);
+
 /* Six seconds of pink noise that are the same on every run for one seed;
  * with a delay the same noise starts that many seconds later, after
  * silence - two cameras that heard the same room. */
