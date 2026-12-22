@@ -60,8 +60,8 @@ int main(void)
        {
          if ([NSThread isMainThread])
            [mainThreadChecks addObject: @"completion"];
-         deliveredAssets = assets;
-         deliveredErrors = errors;
+         deliveredAssets = [assets retain];
+         deliveredErrors = [errors retain];
          completionCalls++;
        }];
 

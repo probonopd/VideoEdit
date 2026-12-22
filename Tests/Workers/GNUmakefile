@@ -4,7 +4,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
 	t_Workers_Archive t_Workers_Capture t_VEProxyManager \
-	t_Workers_ExportFinisher
+	t_Workers_ExportFinisher t_Workers_ImportOddFiles
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m
@@ -16,6 +16,13 @@ t_Workers_Waveform_OBJC_FILES = t_Workers_Waveform.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VEWaveformStore.m
 t_Workers_ImportQueue_OBJC_FILES = t_Workers_ImportQueue.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
+	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
+	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
+
+t_Workers_ImportOddFiles_OBJC_FILES = t_Workers_ImportOddFiles.m \
+	VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \

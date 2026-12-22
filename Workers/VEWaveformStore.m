@@ -136,7 +136,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
   NSTask *task = [NSTask new];
   task.launchPath = ffmpeg;
   task.arguments = @[
-    @"-v", @"quiet",
+    @"-nostdin", @"-v", @"quiet",
     @"-i", asset.fileURL.path,
     @"-vn", @"-ac", @"1", @"-ar", @"8000",
     @"-f", @"s16le", @"pipe:1"
@@ -194,6 +194,10 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
       if (cancelledEarly)
         break;
     }
+  /* Nobody reads the rest, and ffmpeg would wait for that forever: a
+   * closed pipe ends it, a signal does not while it is writing. */
+  if (cancelledEarly)
+    [handle closeFile];
   [task waitUntilExit];
 
   if (peaks.count == 0 && !cancelledEarly)
