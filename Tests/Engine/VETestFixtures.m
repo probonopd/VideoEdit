@@ -134,6 +134,15 @@ NSString *VETestGreyMP4(void)
                   @"-pix_fmt yuv420p -an");
 }
 
+NSString *VETestShapeMP4(int width, int height)
+{
+  return generate([NSString stringWithFormat: @"white%dx%d.mp4", width, height],
+                  [NSString stringWithFormat:
+                    @"-f lavfi -i color=white:s=%dx%d:r=25 -t 4 "
+                    @"-c:v libx264 -preset ultrafast -crf 10 -g 5 "
+                    @"-pix_fmt yuv420p -an", width, height]);
+}
+
 NSString *VETestShakyMP4(void)
 {
   return generate(@"shaky.mp4",

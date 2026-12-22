@@ -40,6 +40,9 @@ NSString *VETestCornersMP4(void);
 /* Four seconds, 320x180, of one grey, 40 percent bright. */
 NSString *VETestGreyMP4(void);
 
+/* Four seconds of white, as large as is said. */
+NSString *VETestShapeMP4(int width, int height);
+
 /* Four seconds, 320x180, of a still picture with much detail that is
  * shaken by a few pixels. */
 NSString *VETestShakyMP4(void);

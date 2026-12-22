@@ -595,14 +595,17 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
        * plays the source backwards. It is opened through the loader like
        * any other media: what fits the picture into the frame and brings
        * the sound to the film's sample rate is added there, and warped
-       * media needs both as much as any other. */
+       * media needs both as much as any other. At normal speed there is
+       * no pitch to keep, and what keeps it takes a moment to start,
+       * which is heard at a cut. */
       NSString *warpResource =
         [NSString stringWithFormat: @"%@:%@:%@", service,
                   VENum(reversed ? -speed : speed), resource];
       producer = [self newCutOfService: nil
                               resource: warpResource
                             properties: @{
-                              @"warp_pitch": @(clip.keepsPitch ? 1 : 0) }];
+                              @"warp_pitch":
+                                @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }];
     }
   else if (frozen)
     producer = [self newCutOfService: service

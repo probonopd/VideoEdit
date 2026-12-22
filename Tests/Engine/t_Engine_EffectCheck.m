@@ -173,6 +173,27 @@ static void checkEffects(void)
   PASS(light(colourIn(picture, 0.0, 0.0, 0.22, 1.0)) < 0.02
        && colourIn(picture, 0.28, 0.3, 0.45, 0.45).r > 0.9,
        "resized to half it stands in the middle");
+  /* Also when the media has another shape than the film. */
+  NSString *shapes[] = { VETestShapeMP4(160, 120), VETestShapeMP4(120, 180),
+                         VETestShapeMP4(640, 160) };
+  for (int i = 0; i < 3; i++)
+    {
+      picture = pictureOf(shapes[i],
+        @[ effect(@"resize", @{ @"width": @160.0, @"height": @90.0 }) ]);
+      Colour left = colourIn(picture, 0.0, 0.0, 0.24, 1.0);
+      Colour right = colourIn(picture, 0.76, 0.0, 1.0, 1.0);
+      Colour above = colourIn(picture, 0.0, 0.0, 1.0, 0.24);
+      Colour below = colourIn(picture, 0.0, 0.76, 1.0, 1.0);
+      Colour middle = colourIn(picture, 0.45, 0.45, 0.55, 0.55);
+      double most = 0.0;
+      Colour around[] = { left, right, above, below };
+      for (int j = 0; j < 4; j++)
+        most = MAX(most, light(around[j]));
+      PASS(most < 0.02 && light(middle) > 0.9,
+           "resized to half, shape %d stands in the middle (%.2f %.2f %.2f "
+           "%.2f, %.2f)", i, light(left), light(right), light(above),
+           light(below), light(middle));
+    }
   picture = pictureOf(VETestGreyMP4(),
     @[ effect(@"mask", @{ @"ellipse": @0.0, @"center-x": @0.25,
                           @"center-y": @0.5, @"width": @0.4,

@@ -410,8 +410,10 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
           atFrame:(int)frame
           default:(double)value
 {
+  /* A key that is on the frame but for a rounding error counts from this
+   * frame on. */
   return keyframes.isEmpty
-    ? value : [keyframes valueAtTime: [self secondsAtFrame: frame]];
+    ? value : [keyframes valueAtTime: [self secondsAtFrame: frame] + 1e-6];
 }
 
 /* From nothing at the clip's first frame up to 1, and back to nothing at
