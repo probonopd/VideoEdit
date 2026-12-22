@@ -1,6 +1,6 @@
 # Production plan
 
-Status: plan only, nothing built (2026-12-22). Goal: a person who has cut a few home films in another editor sits
+Status: phase 0 done, phases 1 and 2 under way (2026-12-22). Goal: a person who has cut a few home films in another editor sits
 down at VideoEdit, finds what they need without a manual, never loses work, and exports a film that looks and sounds
 like what they previewed.
 
@@ -201,11 +201,10 @@ Items 4 and 5 need people; a cloud session prepares the task sheet and works thr
 
 - **One phase per session** (phases 2 and 3 may need several). A session begins by reading this file, `AGENTS.md`,
   `JOURNEYS.md` and `CONTROLS.md` when they exist, and the last report below.
-- **Setup, phase 0's first job.** The container has no GNUstep. The stack comes from `gershwin-developer`
-  (`make corelibs`), as in Composer's `.github/workflows/build.yml`, plus the Eau theme and the UI driver that
-  `Tests/EndToEnd/common.sh` expects, and MLT, melt, FFmpeg, FFTW, ImageMagick and xdotool from packages. The working
-  steps become the environment's setup script, so later sessions start with a built stack. The session needs read
-  access to the repositories involved; if one is missing, it asks at once.
+- **Setup.** The stack is not built. `Library/Scripts/cloud-setup.sh` of `gershwin-developer` downloads the current
+  development image and unpacks it to `/gershwin`; `gershwin <command>` then runs in it. The session needs
+  `gershwin-desktop/gershwin-desktop` attached to download the release. Bind-mount the checkout to `/gershwin/work/main`
+  and install the packages listed in `AGENTS.md`, "In a cloud session".
 - **Skills named in `AGENTS.md`** (`driveui`, `gnustep-nsdocument-apps`) are not in this repository. Phase 0 writes the
   parts it needs into `AGENTS.md`.
 - **What the cloud cannot judge:** real sound output, smoothness on real graphics, cameras, the user's own desktop and
@@ -241,4 +240,11 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 
 ## 12. Reports
 
-None yet.
+### Phase 0, 2026-12-22
+
+- The application builds without warnings of its own and runs on a private display; import, add, play and export pass
+  end to end. `Tests/run-all.sh` builds and runs every test tool in about a minute and a half; all are green.
+- Repaired on the way: the end-to-end test did not know the system's new file dialog; the proxy test was never part of
+  the build and crashed on its own format string; one button had no translation.
+- B1, B2 and B6 to B8 had red cases written from the source and are fixed. B3 is confirmed: MLT has no such filter.
+- New finding: without the `frei0r` plugins the shape mask is skipped with only a log line. Same class as B3.

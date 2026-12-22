@@ -25,7 +25,7 @@ int main(void)
 
   NSString *cacheDir = manager.proxyCacheDirectory;
   PASS(cacheDir != nil && cacheDir.length > 0,
-       "%s (%@)", "proxy cache directory is non-empty",
+       "%s (%s)", "proxy cache directory is non-empty",
        cacheDir.UTF8String);
 
   VEMediaAsset *asset = [VEMediaAsset new];
@@ -63,7 +63,7 @@ int main(void)
 
   NSString *newProxyPath = [manager proxyPathForAsset: asset];
   PASS(newProxyPath != nil,
-       "%s (%@)", "proxy path exists after generation",
+       "%s (%s)", "proxy path exists after generation",
        newProxyPath ? newProxyPath.UTF8String : "nil");
 
   if (newProxyPath != nil)

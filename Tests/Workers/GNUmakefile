@@ -3,7 +3,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
-	t_Workers_Archive t_Workers_Capture
+	t_Workers_Archive t_Workers_Capture t_VEProxyManager
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m
@@ -32,6 +32,11 @@ t_Workers_Archive_OBJC_FILES = t_Workers_Archive.m \
 t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VECaptureSession.m
+
+t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Workers/VEProbeWorker.m ../../Workers/VEWaveformStore.m \
+	../../Workers/VEProxyManager.m ../../Workers/VEProxyGenerator.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

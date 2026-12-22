@@ -36,22 +36,13 @@ start_display
 launch_app -NSDefaultOpenDirectory "$WORK/media"
 
 
-# Import: File > Import Media..., choose the fixture, OK.
+# Import: File > Import Media..., choose the fixture, Open.
 drive menu_invoke 1 3 >/dev/null
-drive wait_until --class NSButton --text OK --window "Import Media" \
+drive wait_until --class NSTableViewRow --text clip.mp4 --window "Import Media" \
   --timeout 10 >/dev/null || fail "Import Media panel did not open"
-# The column listing the directory's files is the rightmost matrix.
-ROW=$(drive get_full_tree | awk -F'\t' -v h="$SCREEN_H" \
-  '$2 == "NSMatrix" && $10 == "Import Media" {
-      gsub(/[{}=;a-z]/, " ", $6); split($6, f, " +");
-      if (f[2] >= x) { x = f[2]; y = f[3] + f[5] } }
-   END { printf "%d %d\n", x + 40, h - y + 7 }')
-set -- $ROW
-DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" mousedown 1 sleep 0.2 mouseup 1
+click_widget "$(widget_id NSTableViewRow clip.mp4 "Import Media")"
 sleep 0.5
-OK=$(widget_id NSButton OK "Import Media")
-set -- $(center_of "$OK")
-DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" mousedown 1 sleep 0.2 mouseup 1
+click_widget "$(widget_id NSButton Open "Import Media")"
 # The panel is kept for reuse and stays in the widget tree after it closed;
 # the next step shows whether the media arrived.
 sleep 1

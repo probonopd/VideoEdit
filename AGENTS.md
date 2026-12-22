@@ -84,6 +84,30 @@ Both tests share `Tests/EndToEnd/common.sh`.
   temporary directory, or they leave recovery records in the user's
   Application Support directory.
 
+`Tests/run-all.sh 77 [layer ...]` builds and runs all test tools on its own
+display, four at a time, and prints one line per tool. Build the
+application first.
+
+`Tests/EndToEnd/ui.sh 81 uitest81 start` opens the application with a small
+sample film to try things by hand: `menu Edit/Undo`, `click X Y`, `key`,
+`drag`, `shot file.png`, `drive <drive_ui command>`, `stop`. Look at the
+screenshots; the head of the script lists everything.
+
+## In a cloud session
+
+`cloud-setup.sh` of gershwin-developer unpacks the development image to
+`/gershwin`; `gershwin <command>` runs a command in it as root, in the
+directory `$GERSHWIN_CWD`. Bind-mount the checkout below `/gershwin/work`
+and install:
+
+```sh
+gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
+  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins librsvg2-bin \
+  imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
+  fonts-dejavu-core
+gershwin useradd -m -s /bin/bash uitest81
+```
+
 ## Verifying the UI
 
 Only on an isolated Xvfb display (for example `:77`), never on the user's

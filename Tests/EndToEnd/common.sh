@@ -63,7 +63,13 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-as_user() { sudo -H -u "$U" env DISPLAY="$DISPLAY_NAME" "$@"; }
+# The desktop's font set: without it every text goes through font
+# substitution and looks and measures different from what users see.
+as_user() {
+  sudo -H -u "$U" env DISPLAY="$DISPLAY_NAME" \
+    FONTCONFIG_PATH=/System/Library/Preferences \
+    FONTCONFIG_FILE=/System/Library/Preferences/fonts.conf "$@"
+}
 drive() { as_user "$DRIVE_UI" --pid "$APP_PID" "$@"; }
 
 # Reads a widget's text by class and a pattern its text matches.
@@ -83,6 +89,13 @@ center_of() {
   drive get_full_tree | awk -F'\t' -v id="$1" -v h="$SCREEN_H" '$9 == id {
       gsub(/[{}=;a-z]/, " ", $6); split($6, f, " +");
       printf "%d %d\n", f[2] + f[4] / 2, h - (f[3] + f[5] / 2); exit }'
+}
+
+# A real mouse click on the middle of a widget.
+click_widget() {
+  set -- $(center_of "$1")
+  [ $# -eq 2 ] || fail "widget to click not found"
+  DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" mousedown 1 sleep 0.2 mouseup 1
 }
 
 start_display() {
