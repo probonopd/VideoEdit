@@ -67,6 +67,20 @@
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
                     atTime:(double)time;
 
+/* The cut of the storyline nearest to a time, for putting something there by
+ * hand: past the middle of a clip means after it. The clip that is moved is
+ * left out, as if the storyline had closed up behind it; nil when what is
+ * put there is new. */
+- (NSUInteger)storylineIndexNearestTime:(double)time
+                            withoutClip:(VEClip *)moved;
+
+/* Where that cut is on the storyline as it is now. */
+- (double)timeOfStorylineIndex:(NSUInteger)index
+                   withoutClip:(VEClip *)moved;
+
+- (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
+                    atIndex:(NSUInteger)index;
+
 /* Inserts right after a storyline clip; a time would be ambiguous where a
  * dissolve overlaps two clips. Does nothing for clips off the storyline. */
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips

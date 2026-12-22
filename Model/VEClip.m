@@ -5,6 +5,7 @@
  */
 
 #import "VEClip.h"
+#include <float.h>
 #import "VEDuckingEffect.h"
 #import "VEKeyframeAnimation.h"
 #import "VETitleTemplate.h"
@@ -233,6 +234,22 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   still.sourceOut = frame + seconds;
   still.muted = YES;
   return still;
+}
+
+- (double)earliestStartWithMediaLength:(double)mediaLength
+{
+  if (_frozen || [self isTitleClip])
+    return -DBL_MAX;
+  double left = _reversed ? mediaLength - _sourceOut : _sourceIn;
+  return _timelineStart - MAX(0.0, left) / [self mediaSecondsPerSecond];
+}
+
+- (double)latestEndWithMediaLength:(double)mediaLength
+{
+  if (_frozen || [self isTitleClip] || mediaLength <= 0.0)
+    return DBL_MAX;
+  double left = _reversed ? _sourceIn : mediaLength - _sourceOut;
+  return [self timelineEnd] + MAX(0.0, left) / [self mediaSecondsPerSecond];
 }
 
 - (void)setTimelineStartTime:(double)t

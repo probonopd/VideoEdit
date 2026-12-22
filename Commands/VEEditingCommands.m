@@ -493,13 +493,19 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (source == nil || dest == nil)
     return NO;
 
+  /* On the storyline a clip goes to the nearest cut: moved by less than
+   * half of its neighbour it stays where it is. */
+  NSUInteger index = dest.kind != VETrackKindMain ? 0
+    : [_timeline storylineIndexNearestTime:_newStart
+        withoutClip:source.kind == VETrackKindMain ? clip : nil];
+
   /* Removing and inserting keeps the storyline magnetic. */
   if (source.kind == VETrackKindMain)
     [_timeline removeClipsClosingGap:@[ _clipID ]];
   else
     [_timeline dropClipWithID:_clipID];
   if (dest.kind == VETrackKindMain)
-    [_timeline insertClipsIntoMain:@[ clip ] atTime:_newStart];
+    [_timeline insertClipsIntoMain:@[ clip ] atIndex:index];
   else
     PlaceClip(clip, _newStart, dest);
   return YES;

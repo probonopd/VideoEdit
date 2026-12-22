@@ -172,6 +172,12 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 /* Maps a timeline position onto the source media time. */
 - (double)sourceTimeAtTimelineTime:(double)t;
 /* Trims the right edge so that the clip ends at timeline position t. */
+/* How far the ends of the clip can be pulled out before the media ends,
+ * which is mediaLength seconds long; 0 for a photo. A title, a photo or a
+ * held picture can last for any time. */
+- (double)earliestStartWithMediaLength:(double)mediaLength;
+- (double)latestEndWithMediaLength:(double)mediaLength;
+
 /* The clip begins at t and still shows at every moment what it showed
  * before: the start of its media range, for a clip played backwards the
  * end of it, and its keyframes follow. */

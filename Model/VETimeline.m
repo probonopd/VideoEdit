@@ -347,10 +347,58 @@ static double OverlapBetween(VEClip *left, VEClip *right)
         }
     }
 
-  NSMutableArray<VEClip *> *newOrder = [NSMutableArray arrayWithArray: order];
+  [self insertClipsIntoMain: clips atIndex: index];
+}
+
+- (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips
+                    atIndex:(NSUInteger)index
+{
+  NSMutableArray<VEClip *> *newOrder =
+    [NSMutableArray arrayWithArray: [self mainClipsInOrder]];
   [newOrder replaceObjectsInRange: NSMakeRange(index, 0)
              withObjectsFromArray: clips];
   [self packMainTrackInOrder: newOrder];
+}
+
+- (NSArray<VEClip *> *)storylineWithoutClip:(VEClip *)moved
+{
+  NSMutableArray<VEClip *> *order =
+    [NSMutableArray arrayWithArray: [self mainClipsInOrder]];
+  if (moved != nil)
+    [order removeObjectIdenticalTo: moved];
+  return order;
+}
+
+- (NSUInteger)storylineIndexNearestTime:(double)time
+                            withoutClip:(VEClip *)moved
+{
+  NSArray<VEClip *> *order = [self storylineWithoutClip: moved];
+  NSUInteger count = [order count];
+  double cursor = 0.0;
+  for (NSUInteger i = 0; i < count; i++)
+    {
+      double length = [order[i] timelineDuration];
+      if (time < cursor + length / 2.0)
+        return i;
+      cursor += length
+        - OverlapBetween(order[i], i + 1 < count ? order[i + 1] : nil);
+    }
+  return count;
+}
+
+- (double)timeOfStorylineIndex:(NSUInteger)index
+                   withoutClip:(VEClip *)moved
+{
+  NSArray<VEClip *> *order = [self storylineWithoutClip: moved];
+  /* Between its old neighbours the clip stays where it is. */
+  if (index < [order count]
+      && (moved == nil || [self clipBefore: order[index]] != moved))
+    return order[index].timelineStart;
+  if (moved != nil && [self trackOfClip: moved] == [self mainTrack]
+      && (index == [order count]
+            ? [[self mainClipsInOrder] lastObject] == moved : YES))
+    return moved.timelineStart;
+  return [[order lastObject] timelineEnd];
 }
 
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips

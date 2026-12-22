@@ -453,9 +453,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                                     commands: steps];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestDeleteSelected:(id)view
@@ -523,9 +521,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                               clipIDs: selectedIDs];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestCopySelected:(id)view
@@ -615,9 +611,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                         atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineView:(id)view
@@ -633,9 +627,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                toBoundaryTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineView:(id)view
@@ -666,9 +658,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                         atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)chooseTransitionForClipWithID:(NSString *)clipID

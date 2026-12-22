@@ -733,3 +733,4 @@
 "The file of the lookup table effect cannot be read: %@" = "The file of the lookup table effect cannot be read: %@";
 "no file was chosen" = "no file was chosen";
 "The project uses the effect \"%@\", which this installation does not have." = "The project uses the effect \"%@\", which this installation does not have.";
+"%.2f s" = "%.2f s";

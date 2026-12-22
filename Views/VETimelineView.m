@@ -11,6 +11,7 @@
 #import "VEClip.h"
 #import "VETimelineMarker.h"
 #import "VEProject.h"
+#import "VEProjectSettings.h"
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
 #import "VEWaveformCache.h"
@@ -1022,8 +1023,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         break;
 
       case VEDragModeTrim:
-        _trimPreviewTime = [self snappedTime: [_layout timeForX: p.x]
-                                   excluding: @[ _trimClipID ]];
+        _trimPreviewTime = [self possibleTrimTime:
+          [self snappedTime: [_layout timeForX: p.x]
+                  excluding: @[ _trimClipID ]]];
         [self setNeedsDisplay: YES];
         [[NSCursor resizeLeftRightCursor] set];
         break;
@@ -1244,6 +1246,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Trim drag
 
+/* An edge stops where the media ends and before it meets the other one. */
+- (double)possibleTrimTime:(double)time
+{
+  VEClip *clip = [[self timeline] clipWithID: _trimClipID];
+  double media = [_project assetWithID: clip.assetID].durationSeconds;
+  double shortest = 1.0 / _project.settings.fps;
+  if (_trimEdge == VETrimEdgeLeft)
+    return MIN(MAX(time, [clip earliestStartWithMediaLength: media]),
+               clip.timelineEnd - shortest);
+  return MAX(MIN(time, [clip latestEndWithMediaLength: media]),
+             clip.timelineStart + shortest);
+}
+
 - (void)finishTrimDrag
 {
   if (_trimClipID == nil)
@@ -1316,6 +1331,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _dropActive = YES;
   _dropTime = MAX([_layout timeForX: p.x], 0.0);
   _dropTrack = [_layout trackNearestY: p.y];
+  /* What is dropped on the storyline goes to a cut, and the marker shows
+   * to which. */
+  VETimeline *timeline = [self timeline];
+  if (_dropTrack == timeline.mainTrack)
+    _dropTime = [timeline timeOfStorylineIndex:
+      [timeline storylineIndexNearestTime: _dropTime withoutClip: nil]
+                                   withoutClip: nil];
+  else
+    _dropTime = [self snappedTime: _dropTime excluding: @[]];
   [self setNeedsDisplay: YES];
   return NSDragOperationCopy;
 }
@@ -1907,7 +1931,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_gridInterval > 0.0)
     [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
-  [self drawTransitions];
+  [self drawTransitionsInRect: dirtyRect];
   [self drawTrackDividers];
   [self drawDragOverlays];
   if (_dropActive)
@@ -2416,7 +2440,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [path stroke];
 }
 
-- (void)drawTransitions
+- (void)drawTransitionsInRect:(NSRect)dirtyRect
 {
   VETimeline *timeline = [self timeline];
   if (timeline == nil)
@@ -2424,12 +2448,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETrack *main = timeline.mainTrack;
   for (VETrack *track in [_layout tracksTopToBottom])
     {
-      for (VEClip *clip in track.clips)
+      NSArray<VEClip *> *clips = track.clips;
+      NSUInteger count = [clips count];
+      for (NSUInteger i = 0; i < count; i++)
         {
+          VEClip *clip = clips[i];
           NSRect row = [_layout clipRectForClip: clip inTrack: track];
           VETransitionModel *in = clip.transitionIn;
           VETransitionModel *out = clip.transitionOut;
           double length = clip.timelineEnd - clip.timelineStart;
+          /* A dip reaches over the cut, by no more than half the clip. */
+          if (!NSIntersectsRect(NSInsetRect(row, -row.size.width / 2.0 - 1.0,
+                                            0.0), dirtyRect))
+            continue;
           if (in != nil && ![in.transitionID isEqual: VETransitionCut])
             [self drawTransitionBandFrom: clip.timelineStart
                                       to: clip.timelineStart
@@ -2443,15 +2474,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           /* On the storyline an outgoing transition belongs to the
            * boundary with the next clip: overlapping ones span the
            * overlap, dips are centred on the cut. */
-          VEClip *next = nil;
-          if (track == main)
-            {
-              for (VEClip *c in track.clips)
-                {
-                  if ([timeline clipBefore: c] == clip)
-                    next = c;
-                }
-            }
+          VEClip *next =
+            track == main && i + 1 < count ? clips[i + 1] : nil;
           if (next == nil)
             {
               [self drawTransitionBandFrom: clip.timelineEnd
@@ -2462,8 +2486,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                       fall: YES];
               continue;
             }
-          double overlap = [timeline overlapAfterClip: clip];
-          if (overlap > 0.0)
+          if ([out overlapsClips])
             [self drawTransitionBandFrom: next.timelineStart
                                       to: clip.timelineEnd
                                    inRow: row
@@ -2530,6 +2553,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           [self drawGhostRect: NSMakeRect(x, y + 1, w,
                                           target.effectiveHeight - 2)];
         }
+      VETimeline *timeline = [self timeline];
+      if (_moveDestTrack == timeline.mainTrack)
+        {
+          VEClip *moved = [timeline clipWithID: _moveAnchorClipID];
+          if (![timeline.mainTrack.clips containsObject: moved])
+            moved = nil;
+          NSUInteger index =
+            [timeline storylineIndexNearestTime: _moveTargetTime
+                                    withoutClip: moved];
+          [self drawInsertionMarkerAtTime:
+                  [timeline timeOfStorylineIndex: index withoutClip: moved]
+                                  onTrack: _moveDestTrack];
+        }
     }
   else if (_dragMode == VEDragModeTrim && _trimClipID != nil)
     {
@@ -2562,7 +2598,45 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           w = [_layout xForTime: _trimPreviewTime] - x;
         }
       [self drawGhostRect: NSMakeRect(x, y + 1, w, h)];
+      double length = _trimEdge == VETrimEdgeLeft
+        ? originalEnd - _trimPreviewTime : _trimPreviewTime - originalStart;
+      [self drawReadout: [NSString stringWithFormat: _(@"%.2f s"), length]
+                    atX: [_layout xForTime: _trimPreviewTime]
+                  inRow: NSMakeRect(x, y, w, h)];
     }
+}
+
+/* The cut something put on the storyline goes to. */
+- (void)drawInsertionMarkerAtTime:(double)time onTrack:(VETrack *)track
+{
+  CGFloat x = [_layout xForTime: time];
+  CGFloat y = [_layout yForTrack: track];
+  NSRect line = NSMakeRect(x - 1.5, y, 3.0, track.effectiveHeight);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.6] setFill];
+  NSRectFillUsingOperation(NSInsetRect(line, -1.0, 0.0),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.2 alpha: 1.0]
+    setFill];
+  NSRectFill(line);
+}
+
+/* A small dark label beside an edge that is being dragged. */
+- (void)drawReadout:(NSString *)text atX:(CGFloat)x inRow:(NSRect)row
+{
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [self clipLabelFont],
+    NSForegroundColorAttributeName: [NSColor whiteColor]
+  };
+  NSSize size = [text sizeWithAttributes: attributes];
+  NSRect box = NSMakeRect(x + 6.0, NSMidY(row) - size.height / 2.0 - 2.0,
+                          size.width + 10.0, size.height + 4.0);
+  NSRect seen = [self visibleRect];
+  if (NSMaxX(box) > NSMaxX(seen))
+    box.origin.x = x - 6.0 - box.size.width;
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.8] setFill];
+  [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 4 yRadius: 4] fill];
+  [text drawAtPoint: NSMakePoint(NSMinX(box) + 5.0, NSMinY(box) + 2.0)
+     withAttributes: attributes];
 }
 
 - (void)drawDropIndicator
@@ -2575,9 +2649,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.15] setFill];
   NSRectFill(row);
 
-  CGFloat x = [_layout xForTime: _dropTime];
-  [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.9] setStroke];
-  NSRectFill(NSMakeRect(x, y, 1.5, h));
+  [self drawInsertionMarkerAtTime: _dropTime onTrack: _dropTrack];
 }
 
 #pragma mark - Markers

@@ -733,3 +733,4 @@
 "The file of the lookup table effect cannot be read: %@" = "Die Datei des Effekts Farbtabelle kann nicht gelesen werden: %@";
 "no file was chosen" = "es wurde keine Datei gewählt";
 "The project uses the effect \"%@\", which this installation does not have." = "Das Projekt verwendet den Effekt \"%@\", den es in dieser Installation nicht gibt.";
+"%.2f s" = "%.2f s";
