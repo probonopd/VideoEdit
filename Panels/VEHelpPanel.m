@@ -9,7 +9,6 @@
 
 static const CGFloat kWindowWidth = 560.0;
 static const CGFloat kWindowHeight = 520.0;
-static const CGFloat kKeyColumnWidth = 190.0;
 
 @implementation VEHelpTopic
 
@@ -316,12 +315,6 @@ static void Append(NSMutableAttributedString *text, NSString *string,
 
 - (void)showKeyboardShortcuts
 {
-  NSMutableParagraphStyle *row = [[NSMutableParagraphStyle alloc] init];
-  NSTextTab *tab = [[NSTextTab alloc] initWithType: NSLeftTabStopType
-                                          location: kKeyColumnWidth];
-  [row setTabStops: @[ tab ]];
-  [row setHeadIndent: kKeyColumnWidth];
-  [tab release];
   NSMutableAttributedString *text = [[NSMutableAttributedString alloc] init];
   NSArray *groups = @[
     @[ _(@"In the timeline, after a click into it"),
@@ -329,6 +322,19 @@ static void Append(NSMutableAttributedString *text, NSString *string,
     @[ _(@"Everywhere"),
        [VEHelpPanel shortcutsInMenu: [NSApp mainMenu]] ]
   ];
+  /* The keys have longer names in some languages. */
+  CGFloat column = 0.0;
+  NSDictionary *font = @{ NSFontAttributeName: METRICS_FONT_SYSTEM_REGULAR_13 };
+  for (NSArray *group in groups)
+    for (NSArray<NSString *> *shortcut in group[1])
+      column = MAX(column, [shortcut[0] sizeWithAttributes: font].width);
+  column = ceil(column) + METRICS_SPACE_16;
+  NSMutableParagraphStyle *row = [[NSMutableParagraphStyle alloc] init];
+  NSTextTab *tab = [[NSTextTab alloc] initWithType: NSLeftTabStopType
+                                          location: column];
+  [row setTabStops: @[ tab ]];
+  [row setHeadIndent: column];
+  [tab release];
   for (NSArray *group in groups)
     {
       Append(text, [group[0] stringByAppendingString: @"\n"],

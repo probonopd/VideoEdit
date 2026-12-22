@@ -9,6 +9,7 @@
 #import "VideoDocument.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VEMediaAsset.h"
 #import "VEAudioEffect.h"
@@ -37,6 +38,30 @@ static void RemoveNormalize(VEClip *clip)
   for (NSUInteger i = [clip.audioEffects count]; i > 0; i--)
     if ([clip.audioEffects[i - 1] effectType] == VEAudioEffectTypeNormalize)
       [clip.audioEffects removeObjectAtIndex: i - 1];
+}
+
+/* What an effect chosen in the menu starts with. The defaults of the
+ * catalog leave the picture as it is, which would look as if nothing had
+ * happened. A shape mask shows with its defaults already, and what a
+ * plugin starts with is its own affair. */
+static NSDictionary *StartingValues(NSString *effectID, VEProjectSettings *film)
+{
+  NSDictionary *values = @{
+    @"brightness": @{ @"level": @1.2 },
+    @"contrast": @{ @"level": @1.2 },
+    @"saturation": @{ @"level": @1.4 },
+    @"exposure": @{ @"stops": @0.5 },
+    @"temperature": @{ @"kelvin": @5000.0 },
+    @"grade": @{ @"gain-r": @1.15, @"gain-g": @1.15, @"gain-b": @1.15 },
+    @"opacity": @{ @"opacity": @0.7 },
+    @"blur": @{ @"radius": @8.0 },
+    @"sharpen": @{ @"amount": @1.5 },
+    @"crop": @{ @"left": @10.0, @"top": @10.0,
+                @"right": @10.0, @"bottom": @10.0 },
+    @"resize": @{ @"width": @(film.width / 2.0),
+                  @"height": @(film.height / 2.0) }
+  };
+  return values[effectID];
 }
 
 static BOOL HasEffect(VEClip *clip, NSString *effectID)
@@ -339,12 +364,21 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   if (![VEEffectCatalog containsEffectWithID: effectID])
     [NSException raise: NSInvalidArgumentException
                 format: @"There is no effect %@", effectID];
+  NSDictionary *values = StartingValues(effectID,
+                                        self.document.project.settings);
   [self changeClips: [self selectedClipsWithPicture]
               named: _(@"Add Effect")
            mutation: ^(VEClip *clip) {
              if (HasEffect(clip, effectID))
                return;
              VEEffect *effect = [VEEffectCatalog freshEffectWithID: effectID];
+             if (values != nil)
+               {
+                 NSMutableDictionary *params =
+                   [NSMutableDictionary dictionaryWithDictionary: effect.params];
+                 [params addEntriesFromDictionary: values];
+                 effect.params = params;
+               }
              if (path != nil)
                effect.filePath = path;
              [clip.effects addObject: effect];

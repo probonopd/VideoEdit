@@ -15,6 +15,7 @@
 #import "TimelineController+ClipSettings.h"
 #import "VEClipMenu.h"
 #import "VECommandStack.h"
+#import "VEEffectCatalog.h"
 #import "VEMediaAsset.h"
 #import "VEProject.h"
 #import "VERecoveryStore.h"
@@ -286,6 +287,24 @@ int main(void)
        [[idle componentsJoinedByString: @", "] UTF8String]);
   PASS([lost count] == 0, "and all are taken back (not: %s)",
        [[lost componentsJoinedByString: @", "] UTF8String]);
+
+  /* --- an effect from the menu can be seen --- */
+  NSMutableArray *unseen = [NSMutableArray array];
+  view.selectedClipIDs = @[ idA ];
+  for (VEEffectDefinition *effect in [VEEffectCatalog allEffects])
+    {
+      if ([effect.parameters count] == 0
+          || [effect.effectID isEqualToString: @"mask"])
+        continue;
+      [controller addEffectWithIDToSelectedClips: effect.effectID file: nil];
+      if ([[(VEEffect *)[CLIP(idA).effects lastObject] params] isEqual:
+             [[VEEffectCatalog freshEffectWithID: effect.effectID] params]])
+        [unseen addObject: effect.effectID];
+      [stack undo];
+    }
+  PASS([unseen count] == 0,
+       "no effect starts with values that leave the picture as it is (%s)",
+       [[unseen componentsJoinedByString: @", "] UTF8String]);
 
   /* --- cut, paste, split --- */
   view.selectedClipIDs = @[ idTitle, idMusic, idA ];

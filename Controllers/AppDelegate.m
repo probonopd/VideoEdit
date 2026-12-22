@@ -174,9 +174,10 @@ static NSString *KeyFromCharacter(unichar character)
   [editMenu addItemWithTitle: _(@"Undo")
                       action: @selector(undo:)
                keyEquivalent: @"z"];
-  [editMenu addItemWithTitle: _(@"Redo")
-                      action: @selector(redo:)
-               keyEquivalent: @"Z"];
+  [self addShiftedItemWithTitle: _(@"Redo")
+                         action: @selector(redo:)
+                            key: @"Z"
+                             to: editMenu];
   [editMenu addItem: [NSMenuItem separatorItem]];
   [editMenu addItemWithTitle: _(@"Cut")
                       action: @selector(cut:)
