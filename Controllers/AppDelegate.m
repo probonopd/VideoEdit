@@ -139,6 +139,9 @@ static NSString *KeyFromCharacter(unichar character)
   [[fileMenu itemAtIndex: [fileMenu numberOfItems] - 1]
     setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+  [[fileMenu addItemWithTitle: _(@"Record Voice-Over...")
+                       action: @selector(recordVoiceOver:)
+                keyEquivalent: @""] setTarget: [VECapturePanel sharedPanel]];
   [fileMenu addItem: [NSMenuItem separatorItem]];
   /* Closing the window closes its project, asking to save it first. */
   [fileMenu addItemWithTitle: _(@"Close")

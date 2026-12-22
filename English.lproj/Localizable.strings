@@ -917,3 +917,10 @@
 "Locate Missing Media..." = "Locate Missing Media...";
 "Import %lu files from \"%@\"?" = "Import %lu files from \"%@\"?";
 "Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are." = "Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are.";
+"Record Voice-Over..." = "Record Voice-Over...";
+"Record Voice-Over" = "Record Voice-Over";
+"Voice-Over" = "Voice-Over";
+"No sound input was found." = "No sound input was found.";
+"Goes to the playhead" = "Goes to the playhead";
+"Speak over the film" = "Speak over the film";
+"Put the playhead where the voice should begin and choose %@. The recording goes onto a sound track there." = "Put the playhead where the voice should begin and choose %@. The recording goes onto a sound track there.";

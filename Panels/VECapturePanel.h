@@ -20,6 +20,11 @@
 @property (nonatomic, copy) NSString *folder;
 
 - (void)showForDocument:(VideoDocument *)document;
+/* File > Record Voice-Over...: the same panel with only the microphone;
+ * the recording goes onto a sound track where the playhead was when it
+ * started. */
+- (void)recordVoiceOver:(id)sender;
+- (void)showVoiceOverForDocument:(VideoDocument *)document;
 /* Starts a recording, or stops the one that is running. */
 - (void)toggleRecording:(id)sender;
 - (BOOL)isRecording;

@@ -17,6 +17,7 @@
 @public
   VEErrorPanel *panel;
   BOOL gaveUp;
+  int shown;
 }
 @end
 
@@ -38,6 +39,23 @@
 - (void)closeWindow
 {
   [[panel window] performClose: nil];
+}
+/* How many are on screen; each is then dismissed. */
+- (void)countPanels
+{
+  int now = 0;
+  /* The list must not keep a panel longer than the application does. */
+  @autoreleasepool
+    {
+      for (NSWindow *window in [NSApp windows])
+        if ([window isVisible])
+          now++;
+    }
+  if (now > shown)
+    shown = now;
+  [self performSelector: @selector(countPanels) withObject: nil
+             afterDelay: 0.3 inModes: @[ NSModalPanelRunLoopMode ]];
+  [[NSApp modalWindow] performClose: nil];
 }
 - (void)giveUp
 {
@@ -183,6 +201,16 @@ int main(void)
     PASS([user endsWith: @selector(pressEscape)], "Escape closes the panel");
     PASS([user endsWith: @selector(closeWindow)],
          "and so does the button in its title bar");
+    /* Two errors at once come one after the other. */
+    [VEErrorPanel presentMessage: @"One" explanation: nil detail: nil];
+    [VEErrorPanel presentMessage: @"Two" explanation: nil detail: nil];
+    user->shown = 0;
+    [user performSelector: @selector(countPanels) withObject: nil
+               afterDelay: 1.0 inModes: @[ NSModalPanelRunLoopMode ]];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+      [NSDate dateWithTimeIntervalSinceNow: 0.5]];
+    PASS(user->shown == 1,
+         "two errors do not pile up (%d at once)", user->shown);
     [empty release];
   }
 

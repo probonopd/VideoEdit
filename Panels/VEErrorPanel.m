@@ -282,10 +282,31 @@ static NSString *WrappedText(NSString *text, NSFont *font)
                 inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
 }
 
+/* One after the other: several errors at once, such as from a disk that
+ * went away, must not pile up as panels inside panels. */
 - (void)runModalAndRelease
 {
-  [self runModal];
+  static NSMutableArray<VEErrorPanel *> *waiting = nil;
+  /* The timer that led here also belongs to the mode of the panel and is
+   * over only when this method is, so it fires again in there. */
+  if (_presented)
+    return;
+  _presented = YES;
+  if (waiting != nil)
+    {
+      [waiting addObject: self];
+      [self release];
+      return;
+    }
+  waiting = [[NSMutableArray alloc] initWithObjects: self, nil];
   [self release];
+  while ([waiting count] > 0)
+    {
+      [waiting[0] runModal];
+      [waiting removeObjectAtIndex: 0];
+    }
+  [waiting release];
+  waiting = nil;
 }
 
 - (void)runModal

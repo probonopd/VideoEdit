@@ -31,6 +31,9 @@
 /* Asks before a folder with many files is imported; it may not be the one
  * the user meant. */
 - (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder;
+/* A voice-over that was just recorded: into the library and onto a sound
+ * track at this time, as one step. */
+- (void)importVoiceOver:(NSURL *)url atTime:(double)time;
 - (void)importData:(NSData *)data withExtension:(NSString *)extension;
 /* Fills in the thumbnails and waveforms a project opened from disk does
  * not carry, in the background, and shows them as they arrive. */

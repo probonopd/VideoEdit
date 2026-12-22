@@ -18,6 +18,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 
 @interface MediaLibraryController () <VEMediaBrowserViewDelegate>
 @end
@@ -213,6 +214,31 @@ static const NSUInteger kManyFiles = 20;
                           NSDictionary<NSURL *, NSError *> *errors)
     {
       [self handleImportCompletion: assets errors: errors];
+    }];
+}
+
+- (void)importVoiceOver:(NSURL *)url atTime:(double)time
+{
+  if (_document == nil)
+    return;
+  [self prepareToShowProgress];
+  [_importQueue importFiles: @[ url ]
+      completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                          NSDictionary<NSURL *, NSError *> *errors)
+    {
+      if ([assets count] == 0 || _document == nil)
+        {
+          [self handleImportCompletion: assets errors: errors];
+          return;
+        }
+      VEAddRecordingCommand *cmd =
+        [[VEAddRecordingCommand alloc] initWithProject: _document.project
+                                                 asset: [assets firstObject]
+                                                atTime: time];
+      [_document.commandStack executeCommand: cmd];
+      [cmd release];
+      [self handleImportCompletion: @[] errors: errors];
+      [_document.timelineController refreshAfterModelChange: self];
     }];
 }
 

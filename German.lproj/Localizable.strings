@@ -917,3 +917,10 @@
 "Locate Missing Media..." = "Fehlende Medien suchen …";
 "Import %lu files from \"%@\"?" = "%lu Dateien aus „%@“ importieren?";
 "Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are." = "Alle Filme, Fotos und Tonaufnahmen aus dem Ordner und den Ordnern darin kommen in die Mediathek. Die Dateien selbst bleiben, wo sie sind.";
+"Record Voice-Over..." = "Voice-over aufnehmen …";
+"Record Voice-Over" = "Voice-over aufnehmen";
+"Voice-Over" = "Voice-over";
+"No sound input was found." = "Es wurde kein Toneingang gefunden.";
+"Goes to the playhead" = "Kommt an die Abspielposition";
+"Speak over the film" = "Über den Film sprechen";
+"Put the playhead where the voice should begin and choose %@. The recording goes onto a sound track there." = "Setzen Sie die Abspielposition dorthin, wo die Stimme beginnen soll, und wählen Sie %@. Die Aufnahme kommt dort auf eine Tonspur.";

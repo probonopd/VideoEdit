@@ -175,7 +175,10 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   still running (a file dialog that is closing, an import finishing on
   the main thread): it nests inside that session and the process dies.
   `VEErrorPanel` defers itself with `performSelector:afterDelay:0` in
-  both the default and the modal run loop modes; do the same.
+  both the default and the modal run loop modes; do the same, and guard
+  the method with a flag: its timer is over only when the method returns,
+  so it fires again inside the modal session the method starts, and
+  cancelling the request does not prevent that.
 - The theme pulses the window's default button on a timer and keeps a
   pointer to it. Rebuilding a window's content while such a button is in
   it crashes in `DefaultButtonAnimationController pulseTick`; send
