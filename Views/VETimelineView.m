@@ -1972,12 +1972,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self drawClipsInRect: dirtyRect];
   [self drawTransitionsInRect: dirtyRect];
   [self drawTrackDividers];
-  [self drawDragOverlays];
-  if (_dropActive)
-    [self drawDropIndicator];
   [self drawRulerArea];
   [self drawMarkers];
   [self drawPlayhead];
+  [self drawDragOverlays];
+  if (_dropActive)
+    [self drawDropIndicator];
   [self drawTrackHeaders];
   if (_dragMode == VEDragModeRubberBand)
     [self drawRubberBand];
@@ -2277,7 +2277,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   /* Waveform for audio-bearing clips; music clips get the full body. */
   if (kind == VETrackKindMusic || (asset != nil && asset.hasAudio))
-    [self drawWaveformForClip: clip inRect: inner atX: textLeft];
+    {
+      /* Below the name, which nobody could read on top of it. */
+      NSRect below = inner;
+      CGFloat nameHeight = [[self clipLabelFont] boundingRectForFont].size.height;
+      if (inner.size.height > nameHeight * 2.0)
+        {
+          below.origin.y += nameHeight;
+          below.size.height -= nameHeight;
+        }
+      [self drawWaveformForClip: clip inRect: below atX: textLeft];
+    }
 
   NSDictionary *labelAttributes = @{
     NSFontAttributeName: [self clipLabelFont],
@@ -2658,7 +2668,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 /* The cut something put on the storyline goes to. */
 - (void)drawInsertionMarkerAtTime:(double)time onTrack:(VETrack *)track
 {
-  CGFloat x = [_layout xForTime: time];
+  /* At the beginning of the film it stands beside the track names. */
+  CGFloat x = MAX([_layout xForTime: time],
+                  [_layout xForTime: 0.0] + 2.5);
   CGFloat y = [_layout yForTrack: track];
   NSRect line = NSMakeRect(x - 1.5, y, 3.0, track.effectiveHeight);
   [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.6] setFill];
