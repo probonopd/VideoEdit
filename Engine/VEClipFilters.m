@@ -271,7 +271,7 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
         {
           if (error)
             *error = VEEffectError([NSString stringWithFormat:
-              _(@"The file of the lookup table effect cannot be read: %@"),
+              _(@"The LUT file cannot be read: %@"),
               [effect.filePath length] > 0
                 ? effect.filePath : _(@"no file was chosen")]);
           return nil;

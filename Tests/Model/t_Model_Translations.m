@@ -13,6 +13,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "VEEffectCatalog.h"
+#import "VEAudioEffect.h"
 #import "VETransitionModel.h"
 #import "VEAutoMotionPreset.h"
 #import "VEProjectTemplate.h"
@@ -144,8 +145,25 @@ static NSSet *modelNames(void)
   for (VEEffectDefinition *definition in [VEEffectCatalog allEffects])
     {
       [names addObject: definition.label];
+      [names addObject: definition.helpText];
       for (VEEffectParameterSpec *spec in definition.parameters)
-        [names addObject: spec.name];
+        {
+          [names addObject: spec.name];
+          [names addObject: spec.helpText];
+        }
+    }
+  for (VEAudioEffectType type = VEAudioEffectTypeEQ;
+       type <= VEAudioEffectTypeNormalize; type++)
+    {
+      [names addObject: [VEAudioEffect humanLabelForType: type]];
+      [names addObject: [VEAudioEffect helpTextForType: type]];
+      for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+        {
+          [names addObject: [VEAudioEffect labelForParameter: name
+                                                      ofType: type]];
+          [names addObject: [VEAudioEffect helpTextForParameter: name
+                                                         ofType: type]];
+        }
     }
   for (VEEffectPreset *preset in [VEEffectCatalog allPresets])
     [names addObject: preset.label];

@@ -3,13 +3,16 @@
 <!-- An example effect plugin. Copy it to Library/VideoEdit/Effects in
      your home (~/GNUstep/Library/VideoEdit/Effects) or in the System
      domain, and VideoEdit offers "Vignette" under Add Effect. Each
-     number is written to the MLT filter property named in "property". -->
+     number is written to the MLT filter property named in "property".
+     The "help" texts are shown as tooltips. -->
 <plist version="1.0">
 <dict>
     <key>id</key>
     <string>example.vignette</string>
     <key>label</key>
     <string>Vignette</string>
+    <key>help</key>
+    <string>Darkens the corners of the picture and leads the eye to its middle.</string>
     <key>category</key>
     <string>Color</string>
     <key>service</key>
@@ -21,6 +24,8 @@
             <string>smoothness</string>
             <key>property</key>
             <string>smooth</string>
+            <key>help</key>
+            <string>How gradually the picture gets darker towards the corners.</string>
             <key>default</key>
             <real>0.8</real>
             <key>min</key>
