@@ -18,6 +18,12 @@
 + (NSImage *)imageForTitlePayload:(NSDictionary *)payload
                         frameSize:(NSSize)frameSize;
 
+/* How high the text of the payload is with all its lines, in whole pixels:
+ * credits are drawn on a picture of this height and pass the frame. */
++ (int)heightOfTextInTitlePayload:(NSDictionary *)payload
+                        frameSize:(NSSize)frameSize
+                       pixelScale:(double)pixelScale;
+
 /* The same for a frame of another size than the project's, as an export
  * may have: everything given in pixels is multiplied by the scale. */
 + (NSImage *)imageForTitlePayload:(NSDictionary *)payload

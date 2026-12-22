@@ -5,9 +5,9 @@
     <key>templateID</key>
     <string>opening-credits</string>
     <key>name</key>
-    <string>Opening Credits</string>
+    <string>Credit Roll</string>
     <key>description</key>
-    <string>Scroll up animation</string>
+    <string>Several lines roll through the frame while the clip lasts</string>
     <key>fontName</key>
     <string>Helvetica-Bold</string>
     <key>fontSize</key>

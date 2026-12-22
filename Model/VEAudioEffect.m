@@ -66,17 +66,114 @@
   return VEAudioEffectTypeEQ;
 }
 
-+ (NSString *)humanLabelForType:(VEAudioEffectType)type
+/* The effect itself and then its numbers, each with its name in the
+ * project file, what it is called and what it does. */
++ (NSArray<NSArray<NSString *> *> *)descriptionOfType:(VEAudioEffectType)type
 {
   switch (type)
     {
-      case VEAudioEffectTypeEQ: return @"EQ";
-      case VEAudioEffectTypeCompressor: return @"Compressor";
-      case VEAudioEffectTypeReverb: return @"Reverb";
-      case VEAudioEffectTypeNoiseReduction: return @"Noise Reduction";
-      case VEAudioEffectTypeNormalize: return @"Normalize";
+      case VEAudioEffectTypeEQ:
+        return @[
+          @[ @"", @"Gain",
+             (@"Makes the whole sound louder or quieter before the effects "
+              @"that follow it.") ],
+          @[ @"gain", @"Gain",
+             (@"The change of the level in decibels: 0 dB leaves it, +6 dB "
+              @"is twice the amplitude.") ] ];
+      case VEAudioEffectTypeCompressor:
+        return @[
+          @[ @"", @"Compressor",
+             (@"Turns loud passages down, so that loud and quiet ones lie "
+              @"closer together. Use it on voices that whisper and shout.") ],
+          @[ @"threshold", @"Threshold",
+             (@"The level in decibels above which the compressor turns the "
+              @"sound down.") ],
+          @[ @"ratio", @"Ratio",
+             (@"How strongly it is turned down: at 4:1, 4 dB above the "
+              @"threshold become 1 dB.") ],
+          @[ @"attack", @"Attack",
+             (@"How many milliseconds the compressor takes to turn a loud "
+              @"sound down. A longer attack lets the beginning of words and "
+              @"drums through.") ],
+          @[ @"release", @"Release",
+             (@"How many milliseconds it takes until the level is back after "
+              @"a loud sound. A very short release is heard as pumping.") ] ];
+      case VEAudioEffectTypeReverb:
+        return @[
+          @[ @"", @"Reverb",
+             (@"Adds the echo of a room. It makes a dry recording sound as "
+              @"if it was made in a hall.") ],
+          @[ @"roomSize", @"Room Size",
+             (@"The size of the room: the larger it is, the longer the "
+              @"reverb lasts.") ],
+          @[ @"damping", @"Damping",
+             (@"How much the walls swallow high frequencies. More damping "
+              @"sounds softer and darker.") ],
+          @[ @"wetDry", @"Wet/Dry Mix",
+             (@"How loud the reverb (wet) is against the original sound "
+              @"(dry).") ] ];
+      case VEAudioEffectTypeNoiseReduction:
+        return @[
+          @[ @"", @"Noise Gate",
+             (@"Turns the sound down while it is quieter than -35 dB, which "
+              @"removes hiss and hum in pauses. It does not take noise out "
+              @"of speech.") ],
+          @[ @"strength", @"Range",
+             (@"How far the gate turns the sound down while it is closed: "
+              @"100 percent is 30 dB.") ] ];
+      case VEAudioEffectTypeNormalize:
+        return @[
+          @[ @"", @"Loudness Normalization",
+             (@"Brings the clip to a target loudness as measured by EBU "
+              @"R128, so that music and voices from different sources fit "
+              @"together.") ],
+          @[ @"target", @"Target Loudness",
+             (@"The loudness to reach, in LUFS: -23 is the standard for "
+              @"European television, -14 is usual for web video.") ] ];
     }
-  return @"";
+  return nil;
+}
+
++ (NSArray<NSString *> *)descriptionOf:(NSString *)name
+                                ofType:(VEAudioEffectType)type
+{
+  for (NSArray<NSString *> *row in [self descriptionOfType: type])
+    if ([row[0] isEqualToString: name])
+      return row;
+  [NSException raise: NSInvalidArgumentException
+              format: @"No parameter %@ in sound effect %d", name, (int)type];
+  return nil;
+}
+
++ (NSString *)humanLabelForType:(VEAudioEffectType)type
+{
+  return [self descriptionOf: @"" ofType: type][1];
+}
+
++ (NSString *)helpTextForType:(VEAudioEffectType)type
+{
+  return [self descriptionOf: @"" ofType: type][2];
+}
+
++ (NSArray<NSString *> *)parameterNamesForType:(VEAudioEffectType)type
+{
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (NSArray<NSString *> *row in [self descriptionOfType: type])
+    if ([row[0] length] > 0)
+      [names addObject: row[0]];
+  return names;
+}
+
++ (NSString *)labelForParameter:(NSString *)name
+                         ofType:(VEAudioEffectType)type
+{
+  return [self descriptionOf: name ofType: type][1];
+}
+
++ (NSString *)helpTextForParameter:(NSString *)name
+                            ofType:(VEAudioEffectType)type
+{
+  return [self descriptionOf: name ofType: type][2];
 }
 
 - (instancetype)init

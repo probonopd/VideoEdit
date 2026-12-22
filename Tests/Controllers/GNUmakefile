@@ -3,7 +3,7 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
-	t_Controllers_PlayButton t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
+	t_Controllers_PlayButton t_Controllers_PlaybackRate t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
 	t_Controllers_ExportPanel t_Controllers_FrontDocument \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
 	t_Controllers_DocumentSaving \
@@ -27,6 +27,7 @@ ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
+t_Controllers_PlaybackRate_OBJC_FILES = t_Controllers_PlaybackRate.m
 t_Controllers_TransportLayout_OBJC_FILES = t_Controllers_TransportLayout.m
 t_Controllers_ResizeRoundTrip_OBJC_FILES = t_Controllers_ResizeRoundTrip.m
 t_Controllers_ExportPresets_OBJC_FILES = t_Controllers_ExportPresets.m

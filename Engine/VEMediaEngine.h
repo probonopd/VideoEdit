@@ -60,6 +60,9 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
 /* Timeline duration of the synchronized project in seconds. */
 - (double)duration;
 
+/* Pictures per second of what was synchronized last. */
+- (double)frameRate;
+
 /* Target size for preview frames; frames are scaled to fit while keeping
  * the profile aspect ratio inside this size. */
 - (void)setPreviewSize:(NSSize)size;

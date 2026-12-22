@@ -10,6 +10,7 @@
 #import <math.h>
 #import "VESubtitleFile.h"
 #import "VEClipFilters.h"
+#import "VEHexColor.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
 
@@ -418,7 +419,8 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
 }
 
 /* Renders a title payload into a transparent PNG sized to the profile so
- * qtblend can composite it full-frame (PLAN decision 6). */
+ * qtblend can composite it full-frame (PLAN decision 6), or as high as its
+ * text when that rolls through the frame. */
 - (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
 {
   if (payload == nil)
@@ -431,7 +433,8 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
 
   NSImage *canvas =
     [VETitleRenderer imageForTitlePayload: payload
-                                frameSize: NSMakeSize(_width, _height)
+                                frameSize:
+      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
                                pixelScale: _pixelScale];
   NSBitmapImageRep *rep =
     [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
@@ -727,6 +730,59 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
   return format;
 }
 
+/* The text of a title on its way over its background, which stands still.
+ * They are two tracks of their own, so that what comes after sees one
+ * picture of the size of the frame, however high the text is. */
+- (mlt_producer)newTitle:(mlt_producer)text
+             movingAlong:(NSString *)path
+                 payload:(NSDictionary *)payload
+            lengthFrames:(int)lengthFrames
+                   error:(NSError **)error
+{
+  NSColor *colour =
+    [VEColorFromHexString(payload[VETitleBackgroundColorHexKey])
+      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  NSNumber *alpha = payload[VETitleBackgroundAlphaKey];
+  NSString *resource = colour == nil ? @"#00000000"
+    : [NSString stringWithFormat: @"#%02x%02x%02x%02x",
+                (int)lround((alpha ? [alpha doubleValue] : 1.0) * 255.0),
+                (int)lround([colour redComponent] * 255.0),
+                (int)lround([colour greenComponent] * 255.0),
+                (int)lround([colour blueComponent] * 255.0)];
+  mlt_producer background =
+    mlt_factory_producer(_profile, "color", [resource UTF8String]);
+  mlt_transition move = mlt_factory_transition(_profile, "qtblend", NULL);
+  if (background == NULL || move == NULL)
+    {
+      mlt_producer_close(background);
+      mlt_transition_close(move);
+      if (error)
+        *error = VEMissingServiceError(background ? @"qtblend" : @"color");
+      return NULL;
+    }
+  mlt_properties_set_int(MLT_PRODUCER_PROPERTIES(background), "length",
+                         lengthFrames);
+  mlt_producer_set_in_and_out(background, 0, lengthFrames - 1);
+
+  mlt_tractor tractor = mlt_tractor_new();
+  /* Its length is written to an export as a time, which needs the rate. */
+  mlt_service_set_profile(MLT_TRACTOR_SERVICE(tractor), _profile);
+  mlt_tractor_set_track(tractor, background, 0);
+  mlt_tractor_set_track(tractor, text, 1);
+  mlt_properties_set(MLT_TRANSITION_PROPERTIES(move), "rect",
+                     [path UTF8String]);
+  mlt_transition_set_in_and_out(move, 0, lengthFrames - 1);
+  mlt_field_plant_transition(mlt_tractor_field(tractor), move, 0, 1);
+  mlt_transition_close(move);
+  mlt_producer_close(background);
+  mlt_producer producer = MLT_TRACTOR_PRODUCER(tractor);
+  mlt_producer_set_in_and_out(producer, 0, lengthFrames - 1);
+  /* Closed before the text, which it listens to. */
+  [_clipProducers insertObject: [NSValue valueWithPointer: producer]
+                       atIndex: 0];
+  return producer;
+}
+
 /* A clip is a small playlist of its own with everything that is set on
  * the clip attached to it, so its settings count from the clip's first
  * frame and stay with it wherever its frames are used: a mix takes them
@@ -739,6 +795,20 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
   int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
   mlt_producer media = [self mediaOfClip: clip onTrack: track
                             lengthFrames: lengthFrames error: error];
+  if (media == NULL)
+    return NULL;
+
+  VEClipFilters *filters =
+    [[[VEClipFilters alloc] initWithClip: clip
+                                 project: _project
+                                  format: [self filmFormat]
+                            lengthFrames: lengthFrames
+                              heldFrames: heldFrames] autorelease];
+  NSString *path = [filters pathOfTitle];
+  if (path != nil)
+    media = [self newTitle: media movingAlong: path
+                   payload: clip.titlePayload lengthFrames: lengthFrames
+                     error: error];
   if (media == NULL)
     return NULL;
 
@@ -779,12 +849,6 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
 
   mlt_producer producer = mlt_playlist_producer(playlist);
   mlt_service service = MLT_PRODUCER_SERVICE(producer);
-  VEClipFilters *filters =
-    [[[VEClipFilters alloc] initWithClip: clip
-                                 project: _project
-                                  format: [self filmFormat]
-                            lengthFrames: lengthFrames
-                              heldFrames: heldFrames] autorelease];
   if (track.mediaType == VETrackMediaTypeVideo)
     {
       for (VETransitionModel *transition in
@@ -1833,6 +1897,11 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
         return (double) frames / _fps;
     }
   return _durationSeconds;
+}
+
+- (double)frameRate
+{
+  return _fps;
 }
 
 - (void)setPreviewSize:(NSSize)size

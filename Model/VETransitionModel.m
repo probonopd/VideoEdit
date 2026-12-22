@@ -59,10 +59,10 @@ NSString * const VETransitionFlyIn = @"flyIn";
 {
   NSDictionary *names = @{
     VETransitionCut: @"Cut",
-    VETransitionDissolve: @"Dissolve",
-    VETransitionSmoothDissolve: @"Dissolve",
-    VETransitionAdditiveDissolve: @"Dissolve",
-    VETransitionNonAddDissolve: @"Dissolve",
+    VETransitionDissolve: @"Cross Dissolve",
+    VETransitionSmoothDissolve: @"Cross Dissolve",
+    VETransitionAdditiveDissolve: @"Cross Dissolve",
+    VETransitionNonAddDissolve: @"Cross Dissolve",
     VETransitionRandomDissolve: @"Random Dissolve",
     VETransitionWipeLeft: @"Wipe Left",
     VETransitionWipeRight: @"Wipe Right",

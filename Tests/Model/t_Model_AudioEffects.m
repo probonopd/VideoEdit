@@ -16,7 +16,7 @@ int main(void)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
 
   PASS_EQUAL([VEAudioEffect humanLabelForType: VEAudioEffectTypeNormalize],
-             @"Normalize", "loudness normalization has a name");
+             @"Loudness Normalization", "loudness normalization has a name");
   PASS_EQUAL([VEAudioEffect effectIDForType: VEAudioEffectTypeNormalize],
              @"normalize", "and an identifier of its own");
   PASS([VEAudioEffect typeForEffectID: @"normalize"]
@@ -66,7 +66,24 @@ int main(void)
       PASS([label length] > 0 && [identifier length] > 0
            && [VEAudioEffect typeForEffectID: identifier] == type,
            "audio effect %ld is named and identified", (long)type);
+      BOOL explained = [[VEAudioEffect helpTextForType: type] length] > 0
+        && [[VEAudioEffect parameterNamesForType: type] count] > 0;
+      for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+        if ([[VEAudioEffect labelForParameter: name ofType: type] length] == 0
+            || [[VEAudioEffect helpTextForParameter: name
+                                             ofType: type] length] == 0)
+          explained = NO;
+      PASS(explained, "and it and its numbers are explained");
     }
+
+  PASS_EQUAL([VEAudioEffect humanLabelForType: VEAudioEffectTypeNoiseReduction],
+             @"Noise Gate", "a gate is called a gate");
+  NSArray *numbers = @[ @"threshold", @"ratio", @"attack", @"release" ];
+  PASS_EQUAL([VEAudioEffect parameterNamesForType: VEAudioEffectTypeCompressor],
+             numbers, "a compressor has its four numbers");
+  PASS_EXCEPTION([VEAudioEffect labelForParameter: @"no"
+                                           ofType: VEAudioEffectTypeEQ],
+                 NSInvalidArgumentException, "an unknown number is refused");
 
   [effect release];
   [loaded release];
