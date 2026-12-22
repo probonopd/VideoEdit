@@ -65,6 +65,7 @@ NSString * const VECommandStackDidChangeNotification =
 {
   NSMutableArray<VECommand *> *_undoStack;
   NSMutableArray<VECommand *> *_redoStack;
+  BOOL _topMayMerge;
 }
 
 - (instancetype)init
@@ -109,9 +110,11 @@ NSString * const VECommandStackDidChangeNotification =
   if ([command execute] == NO)
     return NO;
 
-  BOOL merged = [[_undoStack lastObject] coalesceWithCommand:command];
+  BOOL merged = _topMayMerge
+    && [[_undoStack lastObject] coalesceWithCommand:command];
   if (merged == NO)
     [_undoStack addObject:command];
+  _topMayMerge = YES;
 
   /* any new execution invalidates everything on the redo branch */
   [_redoStack removeAllObjects];
@@ -122,10 +125,16 @@ NSString * const VECommandStackDidChangeNotification =
   return YES;
 }
 
+- (void)endCoalescing
+{
+  _topMayMerge = NO;
+}
+
 - (void)undo
 {
   if ([_undoStack count] == 0)
     return;
+  [self endCoalescing];
 
   /* Callers release a command right after executing it, so the stack is
    * usually its only owner: it must reach the other stack before it
@@ -144,6 +153,7 @@ NSString * const VECommandStackDidChangeNotification =
 {
   if ([_redoStack count] == 0)
     return;
+  [self endCoalescing];
 
   VECommand *command = [_redoStack lastObject];
   [command redo];

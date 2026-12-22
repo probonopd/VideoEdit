@@ -16,7 +16,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_ErrorPanel t_Controllers_Subtitles t_Controllers_TitleTemplatePlugins \
 	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing \
 	t_Controllers_Multicam t_Controllers_Capture \
-	t_Controllers_WindowTeardown
+	t_Controllers_WindowTeardown t_Controllers_UndoAudit
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -56,6 +56,7 @@ t_Controllers_KeyboardEditing_OBJC_FILES = t_Controllers_KeyboardEditing.m
 t_Controllers_Multicam_OBJC_FILES = t_Controllers_Multicam.m ../Engine/VETestFixtures.m
 t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
+t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make
