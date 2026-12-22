@@ -27,10 +27,25 @@
 @property (nonatomic, copy) void (^progressHandler)(NSInteger completed,
                                                     NSInteger total);
 
+/* Optional, called on the main thread before each file is read, with its
+ * place in everything that is waiting: file 3 of 12. */
+@property (nonatomic, copy) void (^startHandler)(NSURL *url,
+                                                 NSInteger number,
+                                                 NSInteger total);
+
+/* YES while files are being read or wait for it. Main thread only. */
+@property (nonatomic, readonly) BOOL isImporting;
+
+/* Files given while others are still being read wait for their turn.
+ * Every call gets its own completion. Main thread only. */
 - (void)importFiles:(NSArray<NSURL *> *)urls
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *assets,
                               NSDictionary<NSURL *, NSError *> *errors))
         completion;
+
+/* Leaves out every file that has not been read yet. What was read so far
+ * is still delivered. */
+- (void)stopImporting;
 
 /* Makes the pictures a project needs but does not carry: thumbnails and
  * waveform peaks live in caches, so a project opened on another machine,
@@ -40,8 +55,13 @@
 - (void)prepareAssets:(NSArray<VEMediaAsset *> *)assets
            completion:(void (^)(NSArray<VEMediaAsset *> *prepared))completion;
 
-/* Import raw image/video data. Saves to temp file with given extension,
- * then processes like a normal file import. */
+/* Where pictures that came without a file are kept: the project refers to
+ * them like to any other file, so they must outlast the session. */
++ (NSString *)droppedMediaDirectory;
+
+/* Import raw image/video data, such as a picture dragged out of a web
+ * page. Saves it as a file with the given extension in the directory
+ * above, then processes that like a normal file import. */
 - (void)importData:(NSData *)data
       withExtension:(NSString *)extension
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *assets,

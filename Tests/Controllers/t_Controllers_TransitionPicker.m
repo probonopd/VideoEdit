@@ -44,7 +44,9 @@ int main(void)
 
   NSMutableArray *names = [NSMutableArray array];
   for (NSString *tid in [VETransitionModel offeredTransitionIDs])
-    [names addObject: [VETransitionModel displayNameForTransitionID: tid]];
+    /* "Cut" would read like the menu command of that name. */
+    [names addObject: [tid isEqualToString: VETransitionCut] ? @"Hard Cut"
+      : [VETransitionModel displayNameForTransitionID: tid]];
 
   [[TransitionPicker sharedPicker] showTransitionPicker];
   NSWindow *window = WindowTitled(@"Transition");

@@ -22,12 +22,15 @@
 
 - (void)setBrowserView:(VEMediaBrowserView *)view;
 - (VEMediaBrowserView *)browserView;
+/* Takes everything in, folders as well as files. What is in the library
+ * already is chosen there instead of being added a second time. */
 - (void)importFiles:(NSArray<NSURL *> *)urls;
 - (void)importData:(NSData *)data withExtension:(NSString *)extension;
 /* Fills in the thumbnails and waveforms a project opened from disk does
  * not carry, in the background, and shows them as they arrive. */
 - (void)prepareMissingAssetPreviews;
 - (void)refreshBrowserAssets;
+- (void)stopImporting:(id)sender;
 - (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets;
 - (void)removeSelectedAssets;
 - (void)removeAssets:(NSArray<VEMediaAsset *> *)assets;

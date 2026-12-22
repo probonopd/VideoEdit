@@ -27,6 +27,11 @@
 #include <string.h>
 #include <unistd.h>
 
+@interface VEMLTEngine ()
+@property (nonatomic, readwrite, retain) NSError *graphError;
+@property (nonatomic, readwrite, retain) NSError *soundError;
+@end
+
 @implementation VEMLTEngine
 {
   VEProject *_project;
@@ -136,6 +141,8 @@ static NSError *VEMissingServiceError(NSString *service)
 {
   [self stopAudioPlayback];
   [_audioEngine release];
+  [_graphError release];
+  [_soundError release];
   [self destroyGraph];
   [self closeSourcesBeyondUse];
   if (_profile)
@@ -253,7 +260,7 @@ static NSError *VEMissingServiceError(NSString *service)
   NSFileManager *fm = [NSFileManager defaultManager];
   if (_filesDirectory == nil)
     _filesDirectory = [[NSTemporaryDirectory() stringByAppendingPathComponent:
-      [NSString stringWithFormat: @"VideoEdit-graph-%@",
+      [NSString stringWithFormat: @"%@%d-%@", VEGraphFilesPrefix, getpid(),
                 [[NSUUID UUID] UUIDString]]] copy];
   [fm createDirectoryAtPath: _filesDirectory
       withIntermediateDirectories: YES attributes: nil error: NULL];
@@ -370,6 +377,36 @@ static NSError *VEMissingServiceError(NSString *service)
   return YES;
 }
 
+/* AppKit keeps colours multiplied by their transparency, a PNG file does
+ * not, and nothing on the way from one to the other tells them apart: what
+ * is half transparent, the edges of letters too, came out too dark. */
+static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
+{
+  int w = [rep pixelsWide], h = [rep pixelsHigh];
+  if ([rep samplesPerPixel] != 4 || [rep bitsPerSample] != 8
+      || [rep isPlanar]
+      || ([rep bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat))
+    return rep;
+  NSBitmapImageRep *plain = [[[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL pixelsWide: w pixelsHigh: h
+               bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO
+              colorSpaceName: [rep colorSpaceName]
+                bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
+                 bytesPerRow: w * 4 bitsPerPixel: 32] autorelease];
+  const unsigned char *from = [rep bitmapData];
+  unsigned char *to = [plain bitmapData];
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++)
+      {
+        const unsigned char *p = from + y * [rep bytesPerRow] + x * 4;
+        unsigned char *q = to + (y * w + x) * 4;
+        for (int i = 0; i < 3; i++)
+          q[i] = p[3] == 0 ? 0 : MIN(255, (p[i] * 255 + p[3] / 2) / p[3]);
+        q[3] = p[3];
+      }
+  return plain;
+}
+
 /* Renders a title payload into a transparent PNG sized to the profile so
  * qtblend can composite it full-frame (PLAN decision 6). */
 - (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
@@ -382,8 +419,10 @@ static NSError *VEMissingServiceError(NSString *service)
   if (![self canRenderTitles: error])
     return nil;
 
-  NSImage *canvas = [VETitleRenderer imageForTitlePayload: payload
-                                                frameSize: NSMakeSize(_width, _height)];
+  NSImage *canvas =
+    [VETitleRenderer imageForTitlePayload: payload
+                                frameSize: NSMakeSize(_width, _height)
+                               pixelScale: _pixelScale];
   NSBitmapImageRep *rep =
     [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
   if (!rep)
@@ -397,7 +436,7 @@ static NSError *VEMissingServiceError(NSString *service)
       return nil;
     }
 
-  NSData *png = [rep representationUsingType: NSPNGFileType properties: @{}];
+  NSData *png = [VEBitmapForPNG(rep) representationUsingType: NSPNGFileType properties: @{}];
   if (!png || png.length == 0)
     {
       if (error)
@@ -507,7 +546,8 @@ static NSError *VEMissingServiceError(NSString *service)
 
   if (clip.isTitleClip)
     {
-      NSString *png = [self renderTitlePNG: clip.titlePayload error: error];
+      NSString *png = [self renderTitlePNG: [VEClipFilters titlePayloadToDraw: clip]
+                                   error: error];
       if (!png)
         return NULL;
       resource = png;
@@ -555,14 +595,17 @@ static NSError *VEMissingServiceError(NSString *service)
        * plays the source backwards. It is opened through the loader like
        * any other media: what fits the picture into the frame and brings
        * the sound to the film's sample rate is added there, and warped
-       * media needs both as much as any other. */
+       * media needs both as much as any other. At normal speed there is
+       * no pitch to keep, and what keeps it takes a moment to start,
+       * which is heard at a cut. */
       NSString *warpResource =
         [NSString stringWithFormat: @"%@:%@:%@", service,
                   VENum(reversed ? -speed : speed), resource];
       producer = [self newCutOfService: nil
                               resource: warpResource
                             properties: @{
-                              @"warp_pitch": @(clip.keepsPitch ? 1 : 0) }];
+                              @"warp_pitch":
+                                @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }];
     }
   else if (frozen)
     producer = [self newCutOfService: service
@@ -1057,6 +1100,13 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
   return YES;
 }
 
+/* A transition that is a cut is none. */
+static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
+{
+  return [transition.transitionID isEqualToString: VETransitionCut]
+    ? nil : transition;
+}
+
 /* The storyline's clips sit in the playlist at full length; every
  * transition then becomes an MLT mix that overlaps neighbouring entries:
  * dissolves and wipes overlap the two clips (the model already shortened
@@ -1074,7 +1124,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
     {
       VEClip *clip = clips[i];
       int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-      VETransitionModel *out = clip.transitionOut;
+      VETransitionModel *out = VEVisibleTransition(clip.transitionOut);
       if (out != nil && i + 1 < count && [out overlapsClips])
         {
           int frames =
@@ -1111,7 +1161,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
             return NO;
         }
 
-      VETransitionModel *in = clip.transitionIn;
+      VETransitionModel *in = VEVisibleTransition(clip.transitionIn);
       if (i == 0 && in != nil)
         {
           int frames = MIN(VEFrameForSeconds(in.durationSeconds, _fps),
@@ -1335,11 +1385,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   BOOL built = [self buildGraphForProject: project error: &problem];
   /* Half a graph would show half a film. */
   if (!built)
-    {
-      [self destroyGraph];
-      NSLog(@"[VEMediaEngine] the film cannot be shown: %@",
-            problem.localizedDescription);
-    }
+    [self destroyGraph];
+  self.graphError = built ? nil : problem;
   if (error)
     *error = problem;
   return built;
@@ -1783,6 +1830,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     mlt_factory_consumer(_profile, "xml", path.fileSystemRepresentation);
   if (!consumer)
     return nil;
+  /* Names of properties that are ours start with this. */
+  mlt_properties_set(MLT_CONSUMER_PROPERTIES(consumer), "store", "videoedit");
   mlt_consumer_connect(consumer, MLT_TRACTOR_SERVICE(_tractor));
   mlt_consumer_start(consumer);
   /* The xml consumer serializes synchronously during start; the bounded
@@ -1832,7 +1881,19 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                             (double)height / project.settings.height);
   NSString *xml = nil;
   if ([engine synchronizeWithProject: copy error: error])
-    xml = [[[engine mltXMLString] retain] autorelease];
+    {
+      if (engine->_filesDirectory != nil)
+        mlt_properties_set(MLT_TRACTOR_PROPERTIES(engine->_tractor),
+                           [VEGraphFilesProperty UTF8String],
+                           [engine->_filesDirectory UTF8String]);
+      xml = [engine mltXMLString];
+      /* The files now belong to the export, which runs after this. */
+      if (xml != nil)
+        {
+          [engine->_filesDirectory release];
+          engine->_filesDirectory = nil;
+        }
+    }
   [engine release];
   [copy release];
 
@@ -1947,6 +2008,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
 - (BOOL)startAudioPlaybackAtTime:(double)seconds
 {
+  self.soundError = nil;
   if (_project == nil)
     return NO;
 
@@ -1955,8 +2017,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   NSError *error = nil;
   if (![_audioEngine synchronizeWithProject: _project error: &error])
     {
-      NSLog(@"[VEMediaEngine] WARNING: audio playback graph did not build "
-            @"(%@); staying silent", error.localizedDescription);
+      self.soundError = error;
       return NO;
     }
   if (_audioEngine->_tractor == NULL)
@@ -1967,7 +2028,10 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   [self stopAudioPlayback];
 
   mlt_consumer consumer = NULL;
-  for (NSString *name in [self audioConsumerCandidateNames])
+  NSArray<NSString *> *candidates = [self audioConsumerCandidateNames];
+  if ([candidates count] == 0)
+    return NO;
+  for (NSString *name in candidates)
     {
       consumer = mlt_factory_consumer(_audioEngine->_profile,
                                       name.UTF8String, NULL);
@@ -1976,8 +2040,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     }
   if (consumer == NULL)
     {
-      NSLog(@"[VEMediaEngine] WARNING: no audio output service is "
-            @"available; playback stays silent");
+      self.soundError = VEEngineError(VEMediaEngineErrorServiceUnavailable,
+        _(@"The media engine on this system cannot play sound."));
       return NO;
     }
 
@@ -2001,8 +2065,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                            MLT_TRACTOR_SERVICE(_audioEngine->_tractor)) != 0
       || mlt_consumer_start(consumer) != 0)
     {
-      NSLog(@"[VEMediaEngine] WARNING: the audio device would not open; "
-            @"playback stays silent");
+      self.soundError = VEEngineError(VEMediaEngineErrorServiceUnavailable,
+        _(@"The sound output could not be opened."));
       mlt_consumer_close(consumer);
       return NO;
     }

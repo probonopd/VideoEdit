@@ -130,6 +130,35 @@ int main(void)
   PASS([delegate->removed count] == 2,
        "Delete asks to take the chosen media out of the project");
 
+  /* What a right click offers, for a file and beside the files. */
+  {
+    NSPoint onFile = [browser convertPoint: NSMakePoint(40, 80) toView: nil];
+    NSPoint beside = [browser convertPoint: NSMakePoint(40, 380) toView: nil];
+    NSEvent *click[2];
+    for (int i = 0; i < 2; i++)
+      click[i] = [NSEvent mouseEventWithType: NSRightMouseDown
+                                    location: i == 0 ? onFile : beside
+                               modifierFlags: 0
+                                   timestamp: 0
+                                windowNumber: [window windowNumber]
+                                     context: nil
+                                 eventNumber: 0
+                                  clickCount: 1
+                                    pressure: 1.0];
+    [browser keyDown: keyEvent(browser, NSEndFunctionKey, 0)];
+    NSMenu *menu = [browser menuForEvent: click[0]];
+    PASS_EQUAL(selectedName(browser), @"a.mp4",
+               "a right click chooses the file under it");
+    PASS([menu numberOfItems] == 6
+         && [[menu itemAtIndex: 0] action] == @selector(addAction:)
+         && [[menu itemAtIndex: 2] isEnabled],
+         "and offers what can be done with it");
+    menu = [browser menuForEvent: click[1]];
+    PASS([menu numberOfItems] == 1
+         && [[menu itemAtIndex: 0] action] == @selector(importMedia:),
+         "beside the files it offers to import some");
+  }
+
   /* An empty browser too narrow for its hint on one line wraps it inside
    * the margins instead of letting it run out at both ends (German does
    * that at the browser's usual width). */

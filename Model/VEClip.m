@@ -5,6 +5,7 @@
  */
 
 #import "VEClip.h"
+#include <float.h>
 #import "VEDuckingEffect.h"
 #import "VEKeyframeAnimation.h"
 #import "VETitleTemplate.h"
@@ -205,9 +206,18 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return _keyframeAnimations;
 }
 
+/* How fast the media goes by; a held picture counts as normal speed. */
+- (double)mediaSecondsPerSecond
+{
+  return _frozen || _speed <= 0.0 ? 1.0 : _speed;
+}
+
 - (double)sourceTimeAtTimelineTime:(double)t
 {
-  return _sourceIn + (t - _timelineStart) * _speed;
+  if (_frozen)
+    return _sourceIn;
+  double played = (t - _timelineStart) * [self mediaSecondsPerSecond];
+  return _reversed ? _sourceOut - played : _sourceIn + played;
 }
 
 - (VEClip *)freezeFrameClipAtTimelineTime:(double)t duration:(double)seconds
@@ -226,9 +236,49 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return still;
 }
 
+- (double)earliestStartWithMediaLength:(double)mediaLength
+{
+  if (_frozen || [self isTitleClip])
+    return -DBL_MAX;
+  double left = _reversed ? mediaLength - _sourceOut : _sourceIn;
+  return _timelineStart - MAX(0.0, left) / [self mediaSecondsPerSecond];
+}
+
+- (double)latestEndWithMediaLength:(double)mediaLength
+{
+  if (_frozen || [self isTitleClip] || mediaLength <= 0.0)
+    return DBL_MAX;
+  double left = _reversed ? _sourceIn : mediaLength - _sourceOut;
+  return [self timelineEnd] + MAX(0.0, left) / [self mediaSecondsPerSecond];
+}
+
+- (void)setTimelineStartTime:(double)t
+{
+  double removed = t - _timelineStart;
+  double media = removed * [self mediaSecondsPerSecond];
+  /* A held picture stays the same one and is only shown shorter. */
+  if (_frozen || _reversed)
+    _sourceOut -= media;
+  else
+    _sourceIn += media;
+  /* A title has no media before its start to show. */
+  if ([self isTitleClip] && _sourceIn < 0.0)
+    {
+      _sourceOut -= _sourceIn;
+      _sourceIn = 0.0;
+    }
+  _timelineStart = t;
+  for (VEKeyframes *keys in [self allKeyframeTracks])
+    [keys moveStartTo: removed];
+}
+
 - (void)setTimelineEndTime:(double)t
 {
-  _sourceOut = [self sourceTimeAtTimelineTime: t];
+  double length = (t - _timelineStart) * [self mediaSecondsPerSecond];
+  if (_reversed && !_frozen)
+    _sourceIn = _sourceOut - length;
+  else
+    _sourceOut = _sourceIn + length;
 }
 
 - (NSDictionary *)serializedRepresentation

@@ -44,10 +44,11 @@
             stringByAppendingPathExtension: @"png"];
 
   /* Grab the middle frame for videos; still images are read directly.
-   * scale=320:-1 keeps the source aspect ratio at a fixed width. */
+   * The picture keeps its shape within a square, upright ones are no
+   * larger than wide ones. */
   NSMutableArray *arguments = [NSMutableArray arrayWithArray:
-                                    @[ @"-y", @"-v", @"quiet" ]];
-  if (asset.mediaType != VEMediaTypeImage && asset.durationSeconds > 0)
+                                    @[ @"-nostdin", @"-y", @"-v", @"quiet" ]];
+  if (asset.mediaType == VEMediaTypeVideo && asset.durationSeconds > 0)
     {
       [arguments addObjectsFromArray:
                       @[ @"-ss",
@@ -57,7 +58,9 @@
   [arguments addObjectsFromArray:
                   @[ @"-i", asset.fileURL.path,
                      @"-frames:v", @"1",
-                     @"-vf", @"scale=320:-1" ]];
+                     @"-vf", @"scale=320:320:force_original_aspect_ratio=decrease",
+                     /* Ten bits per colour would make a 16 bit PNG. */
+                     @"-pix_fmt", @"rgba" ]];
 
   /* Write to a temporary name and rename atomically; the cache dir then
    * only ever contains finished PNGs, never partial files. The temp name
@@ -74,8 +77,8 @@
   NSTask *task = [NSTask new];
   task.launchPath = ffmpeg;
   task.arguments = arguments;
-  task.standardOutput = [NSPipe pipe];
-  task.standardError = [NSPipe pipe];
+  task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+  task.standardError = [NSFileHandle fileHandleWithNullDevice];
   [task launch];
   [task waitUntilExit];
 

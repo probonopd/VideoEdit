@@ -12,6 +12,8 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "InspectorController.h"
+#import "TimelineController.h"
+#import "VETimelineView.h"
 #import "VEInspectorRow.h"
 #import "VideoDocument.h"
 #import "VEProject.h"
@@ -195,9 +197,17 @@ static VEClip *addClip(VideoDocument *document, VETrackKind kind,
   return clip;
 }
 
+/* The timeline says what is selected, and says it again after a change. */
+static void selectClips(VideoDocument *document, NSArray<VEClip *> *clips)
+{
+  [document.timelineController timelineView].selectedClipIDs =
+    [clips valueForKey: @"uniqueID"];
+  [inspector showForClips: clips];
+}
+
 static void testSections(VideoDocument *document, VEClip *clip)
 {
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   NSMutableArray *order = [NSMutableArray array];
   for (VEInspectorSection *section in [inspector sections])
     if (section.parentIdentifier == nil)
@@ -214,11 +224,13 @@ static void testSections(VideoDocument *document, VEClip *clip)
        && [inspector rowNamed: @"gain"].slider == nil,
        "and a closed section has no controls");
 
+  letItFollow();
   [headerButton(@"Sound", @selector(toggleSection:)) performClick: nil];
+  letItFollow();
   PASS([inspector rowNamed: @"volume"].slider == nil,
        "a click on its triangle closes a section");
   VEClip *other = addClip(document, VETrackKindMain, 3.0);
-  [inspector showForClip: other];
+  selectClips(document, @[ other ]);
   PASS(![inspector isSectionOpen: @"sound"],
        "which stays closed for the next clip");
   InspectorController *next = [InspectorController new];
@@ -226,12 +238,14 @@ static void testSections(VideoDocument *document, VEClip *clip)
   [next showForClip: other];
   PASS(![next isSectionOpen: @"sound"], "and in the next window");
   [next release];
+  letItFollow();
   [headerButton(@"Sound", @selector(toggleSection:)) performClick: nil];
+  letItFollow();
   PASS([inspector rowNamed: @"volume"].slider != nil,
        "until it is opened again");
 
   /* Reset */
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   NSButton *reset = headerButton(@"Sound", @selector(resetSection:));
   PASS(reset != nil && ![reset isEnabled],
        "there is nothing to reset in an untouched clip");
@@ -253,7 +267,7 @@ static void testSections(VideoDocument *document, VEClip *clip)
 
 static void testTyping(VideoDocument *document, VEClip *clip)
 {
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   type(@"volume", @"50");
   PASS(clip.volume == 0.5, "a number can be typed (%g)", clip.volume);
   type(@"volume", @"62,5 %");
@@ -290,7 +304,7 @@ static void testTyping(VideoDocument *document, VEClip *clip)
   letItFollow();
 
   clip.frozen = YES;
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   BOOL offers = NO;
   for (NSString *row in @[ @"speed", @"speed.preset", @"reversed" ])
     offers = offers || [[inspector rowNamed: row].slider isEnabled]
@@ -301,7 +315,7 @@ static void testTyping(VideoDocument *document, VEClip *clip)
 
   VEClip *music = addClip(document, VETrackKindMusic, 4.0);
   music.timelineStart = 1.0;
-  [inspector showForClip: music];
+  selectClips(document, @[ music ]);
   PASS(!shows(@"picture"), "sound has no picture to set");
   type(@"start", @"00:00:02:00");
   PASS(fabs(music.timelineStart - 2.0) < 1e-6,
@@ -316,7 +330,7 @@ static void testTyping(VideoDocument *document, VEClip *clip)
        "a time that is not a time changes nothing");
   PASS_EQUAL([[inspector rowNamed: @"duration"].field stringValue],
              @"00:00:03:00", "and the field says what the clip is again");
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   PASS(![[inspector rowNamed: @"start"].field isEditable],
        "a clip in the storyline cannot be placed by hand");
 }
@@ -324,7 +338,7 @@ static void testTyping(VideoDocument *document, VEClip *clip)
 static void testPlacing(VideoDocument *document)
 {
   VEClip *overlay = addClip(document, VETrackKindOverlay, 2.0);
-  [inspector showForClip: overlay];
+  selectClips(document, @[ overlay ]);
   PASS([inspector isSectionOpen: @"overlay.place"],
        "size and position of a clip above the storyline are in reach");
   drag(@"scaleKeyframes", 50.0);
@@ -342,14 +356,14 @@ static void testPlacing(VideoDocument *document)
 
 static void testFades(VideoDocument *document, VEClip *clip)
 {
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   drag(@"fadeInSeconds", 1.0);
   letItFollow();
   PASS(clip.fadeInSeconds == 1.0 && clip.opacityFadeInDuration == 0.0,
        "the fade among the sound settings fades the sound");
-  drag(@"opacityFadeInDuration", 1.5);
+  drag(@"opacityFadeInDuration", 0.5);
   letItFollow();
-  PASS(clip.fadeInSeconds == 1.0 && clip.opacityFadeInDuration == 1.5,
+  PASS(clip.fadeInSeconds == 1.0 && clip.opacityFadeInDuration == 0.5,
        "the one among the picture settings the picture");
   PASS(![[inspector rowNamed: @"fadeInSeconds"].label
           isEqualToString: [inspector rowNamed: @"opacityFadeInDuration"].label],
@@ -360,7 +374,7 @@ static void testFades(VideoDocument *document, VEClip *clip)
 
 static void testEffects(VideoDocument *document, VEClip *clip)
 {
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   [inspector addEffectWithID: @"grade"];
   letItFollow();
   NSString *blue = nil, *red = nil;
@@ -388,7 +402,7 @@ static void testEffects(VideoDocument *document, VEClip *clip)
                       autorelease];
   table.filePath = @"/tmp/one.cube";
   [clip.effects addObject: table];
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   [inspector setFile: @"/tmp/two.cube" forEffectAtIndex: 0];
   PASS_EQUAL(clip.effects[0].filePath, @"/tmp/two.cube",
              "a lookup table can be given another file");
@@ -403,7 +417,7 @@ static void testKeyframes(VideoDocument *document, VEClip *clip)
 {
   [clip.opacityKeyframes setValue: 0.0 atTime: 0.0];
   [clip.opacityKeyframes setValue: 1.0 atTime: 1.0];
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   [inspector setSection: @"picture.more" open: YES];
   choose(@"picture.style", @"Smooth");
   PASS([clip.opacityKeyframes styleAtTime: 0.0] == VEKeyframeStyleSmooth,
@@ -421,7 +435,7 @@ static void testSeveral(VideoDocument *document, VEClip *first,
 {
   first.volume = 0.25;
   second.volume = 0.75;
-  [inspector showForClips: @[ first, second ]];
+  selectClips(document, @[ first, second ]);
   PASS([inspector rowNamed: @"start"] == nil,
        "several clips have no common start");
   PASS_EQUAL([[inspector rowNamed: @"volume"].field stringValue], @"Mixed",
@@ -441,14 +455,14 @@ static void testSeveral(VideoDocument *document, VEClip *first,
 
   VEClip *music = addClip(document, VETrackKindMusic, 2.0);
   music.timelineStart = 20.0;
-  [inspector showForClips: @[ first, music ]];
+  selectClips(document, @[ first, music ]);
   PASS(shows(@"sound") && !shows(@"picture"),
        "clips of different kinds show what they share");
 }
 
 static void testProject(VideoDocument *document)
 {
-  [inspector clearSelection];
+  selectClips(document, @[]);
   PASS(shows(@"project") && !shows(@"clip"),
        "without a selection the project's settings show");
   VEInspectorRow *first = [[inspector sections][0].rows firstObject];
@@ -504,7 +518,7 @@ static void testLayout(VideoDocument *document, NSArray *clips)
     for (NSArray *selection in selections)
       {
         [panel setFrameSize: NSMakeSize([width doubleValue], 400.0)];
-        [inspector showForClips: selection];
+        selectClips(document, selection);
         openEverything();
         if ([selection count] > 0)
           {
@@ -520,7 +534,7 @@ static void testLayout(VideoDocument *document, NSArray *clips)
       }
 
   /* The wheel only ever scrolls. */
-  [inspector showForClip: clips[0]];
+  selectClips(document, @[ clips[0] ]);
   letItFollow();
   double volume = ((VEClip *)clips[0]).volume;
   [[panel contentView] scrollToPoint: NSMakePoint(0.0, 200.0)];
@@ -576,24 +590,30 @@ int main(void)
   [NSApplication sharedApplication];
   [[NSUserDefaults standardUserDefaults] removeObjectForKey: kOpenSections];
 
-  inspector = [InspectorController new];
   VideoDocument *document = [VideoDocument new];
   NSString *records = [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-inspector-%d", (int)getpid()]];
   VERecoveryStore *store =
     [[VERecoveryStore alloc] initWithDirectory: records];
   document.recoveryStore = store;
+  [document makeWindowControllers];
   [store release];
+  inspector = [InspectorController new];
   PASS(!shows(@"project"), "no project settings without a document");
   inspector.document = document;
   PASS(shows(@"project"),
        "project settings show as soon as the inspector has its document");
 
+  PASS_RUNS([inspector release],
+            "an inspector is released without a crash");
+  /* From here on the one in the window. */
+  inspector = document.inspectorController;
+
   addAsset(document, @"asset", VEMediaTypeVideo);
   addAsset(document, @"music", VEMediaTypeAudio);
   VEClip *clip = addClip(document, VETrackKindMain, 2.0);
   VEClip *second = addClip(document, VETrackKindMain, 8.0);
-  [inspector showForClip: clip];
+  selectClips(document, @[ clip ]);
   PASS(shows(@"clip") && !shows(@"project"), "a selected clip replaces them");
 
   testSections(document, clip);
@@ -609,7 +629,7 @@ int main(void)
                     autorelease];
   [[document.project.timeline trackForKind: VETrackKindTitles]
     addClip: title];
-  [inspector showForClip: title];
+  selectClips(document, @[ title ]);
   PASS_EQUAL([inspector sections][0].identifier, @"title",
              "a title's text comes first");
   VEClip *overlay =
@@ -619,8 +639,7 @@ int main(void)
   testLayout(document, @[ clip, overlay, title ]);
   testOwnership(document, clip, second);
 
-  PASS_RUNS([inspector release],
-            "an inspector is released without a crash");
+  [document close];
   PASS_RUNS([document release],
             "a closed document tears its engine down without raising");
   [[NSUserDefaults standardUserDefaults] removeObjectForKey: kOpenSections];

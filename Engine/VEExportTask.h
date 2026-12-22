@@ -40,7 +40,9 @@ extern NSString * const VEExportWatermarkImagePathKey; /* NSString */
 extern NSString * const VEExportWatermarkPositionKey; /* NSNumber, VEExportWatermarkPosition */
 extern NSString * const VEExportWatermarkOpacityKey;  /* NSNumber double 0.0-1.0 */
 extern NSString * const VEExportAudioOnlyKey;         /* NSNumber BOOL */
-extern NSString * const VEExportIncludeChaptersKey;   /* NSNumber BOOL */
+/* NSNumber BOOL, for the caller: melt writes no chapters, so whoever
+ * starts the export adds them to the finished file. */
+extern NSString * const VEExportIncludeChaptersKey;
 
 typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
 {
@@ -54,7 +56,9 @@ typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
 /* Background export runner: renders an MLT XML string (as produced by
  * -mltXMLString on the engine) to a media file by driving the external
  * `melt` CLI. The XML travels through a temp file so the graph is frozen
- * at start time and later edits cannot corrupt a running export.
+ * at start time and later edits cannot corrupt a running export. The files
+ * that were written for the graph go with the task: an XML string can be
+ * exported once.
  *
  * Concurrency model: one worker thread probes encoders, then launches and
  * supervises melt, one reader thread drains both output pipes via

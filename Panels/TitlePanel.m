@@ -80,6 +80,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)dealloc
 {
+  [_editingClip release];
   [_panel release];
   [_textField release];
   [_fontButton release];
@@ -117,7 +118,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)showTitlePanelForClip:(VEClip *)clip
 {
-  _editingClip = clip;
+  /* Owned: the clip may be deleted while its title is being edited. */
+  self.editingClip = clip;
 
   if (_panel == nil)
     [self buildPanel];
@@ -126,6 +128,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   [_panel center];
   [_panel makeKeyAndOrderFront: nil];
+  /* The words come first: typing replaces what stands there. */
+  [_panel makeFirstResponder: _textField];
+  [_textField selectText: nil];
 }
 
 #pragma mark - UI Loading
@@ -172,6 +177,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
       [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
       [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
+      [self updateFadeLabels];
 
       _selectedMotionPreset = clip.autoMotionPreset;
     }
@@ -184,6 +190,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
                     format: @"Title style %@ is missing", kDefaultStyleID];
       [_stylePopup selectItemWithTitle: _(style.name)];
       [self applyStyle: style];
+      [_positionXSlider setDoubleValue: 0.5];
+      [_positionYSlider setDoubleValue: 0.5];
+      [self updatePositionLabel];
       _selectedMotionPreset = VEAutoMotionPresetNone;
     }
 
@@ -303,7 +312,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeInSlider setDoubleValue: 0.5];
   [_fadeInSlider setTarget: self];
   [_fadeInSlider setAction: @selector(fadeInChanged:)];
-  _fadeInLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
+  _fadeInLabel = [[VEDialogLayout valueLabelWithString: @"0.5 s"
                                                  width: valueWidth] retain];
   [layout addRowWithLabel: _(@"Fade In:") controls: @[_fadeInSlider, _fadeInLabel]];
 
@@ -313,7 +322,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeOutSlider setDoubleValue: 0.5];
   [_fadeOutSlider setTarget: self];
   [_fadeOutSlider setAction: @selector(fadeOutChanged:)];
-  _fadeOutLabel = [[VEDialogLayout valueLabelWithString: @"0.5s"
+  _fadeOutLabel = [[VEDialogLayout valueLabelWithString: @"0.5 s"
                                                   width: valueWidth] retain];
   [layout addRowWithLabel: _(@"Fade Out:") controls: @[_fadeOutSlider, _fadeOutLabel]];
 
@@ -340,6 +349,24 @@ static NSString * const kDefaultStyleID = @"centered-title";
                                               target: self
                                               action: @selector(doneAction:)] retain];
   [_doneButton setKeyEquivalent: @"\r"];
+
+  [_stylePopup setToolTip:
+    _(@"A ready-made look to start from; everything below can be changed")];
+  [_textField setToolTip: _(@"The words of the title")];
+  [_fontButton setToolTip: _(@"Choose another font or size")];
+  [_textColorWell setToolTip: _(@"The color of the letters")];
+  [_bgColorWell setToolTip: _(@"The color behind the letters")];
+  [_backgroundToggle setToolTip:
+    _(@"With a background the title covers the film; without one the film "
+      @"is seen behind the letters")];
+  [_positionXSlider setToolTip: _(@"Move the title to the left or right")];
+  [_positionYSlider setToolTip: _(@"Move the title up or down")];
+  [_fadeInSlider setToolTip: _(@"How long the title takes to appear")];
+  [_fadeOutSlider setToolTip: _(@"How long the title takes to disappear")];
+  [_motionPopup setToolTip: _(@"How the title moves while it is shown")];
+  [_previewView setToolTip: _(@"The title as it will look in the film")];
+  [_cancelButton setToolTip: _(@"Close without changing anything")];
+  [_doneButton setToolTip: _(@"Put the title into the film")];
 
   layout.minimumHeight = previewHeight;
   CGFloat contentHeight = [layout finishInWindow: _panel
@@ -440,8 +467,15 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   [_fadeInSlider setDoubleValue: tmpl.fadeIn];
   [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
-  [_fadeInLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeIn]];
-  [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", tmpl.fadeOut]];
+  [self updateFadeLabels];
+}
+
+- (void)updateFadeLabels
+{
+  [_fadeInLabel setStringValue:
+    [NSString stringWithFormat: @"%.1f s", [_fadeInSlider doubleValue]]];
+  [_fadeOutLabel setStringValue:
+    [NSString stringWithFormat: @"%.1f s", [_fadeOutSlider doubleValue]]];
 }
 
 - (void)textDidChange:(id)sender
@@ -459,13 +493,13 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)textColorDidChange:(id)sender
 {
-  _selectedTextColor = [[sender color] retain];
+  self.selectedTextColor = [sender color];
   [self updatePreview];
 }
 
 - (void)bgColorDidChange:(id)sender
 {
-  _selectedBgColor = [[sender color] retain];
+  self.selectedBgColor = [sender color];
   [self updatePreview];
 }
 
@@ -492,15 +526,15 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)fadeInChanged:(id)sender
 {
-  double value = [(NSSlider *)sender doubleValue];
-  [_fadeInLabel setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+  (void)sender;
+  [self updateFadeLabels];
   [self updatePreview];
 }
 
 - (void)fadeOutChanged:(id)sender
 {
-  double value = [(NSSlider *)sender doubleValue];
-  [_fadeOutLabel setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+  (void)sender;
+  [self updateFadeLabels];
   [self updatePreview];
 }
 
@@ -542,6 +576,10 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 - (void)updatePreview
 {
+  /* A title without words would be a clip nobody can see. */
+  NSString *words = [[_textField stringValue] stringByTrimmingCharactersInSet:
+    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  [_doneButton setEnabled: [words length] > 0];
   NSImage *preview = [self renderTitlePreview];
   [_previewView setFrameImage: preview];
 }
@@ -564,9 +602,6 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (NSDictionary *)currentPayload
 {
   NSString *text = _textField.stringValue;
-  if (text.length == 0)
-    text = @"Title";
-
   NSMutableDictionary *payload = [NSMutableDictionary dictionary];
   payload[VETitleTextKey] = text;
   payload[VETitleFontNameKey] = _selectedFont.fontName ?: @"Helvetica";
@@ -609,8 +644,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
 {
   (void)notification;
   [[NSFontManager sharedFontManager] setAction: @selector(changeFont:)];
-  [_panel release];
-  _panel = nil;
+  if ([NSFontPanel sharedFontPanelExists])
+    [[NSFontPanel sharedFontPanel] orderOut: nil];
 }
 
 #pragma mark - Color Utilities

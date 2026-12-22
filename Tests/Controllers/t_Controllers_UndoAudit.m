@@ -18,7 +18,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
-#import "TimelineController.h"
+#import "TimelineController+ClipSettings.h"
 #import "InspectorController.h"
 #import "VEInspectorRow.h"
 #import "MediaLibraryController.h"
@@ -41,10 +41,6 @@
 #import "VEAssetCommands.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
-
-@interface VETimelineView (Testing)
-- (void)toggleMuteForTrack:(VETrack *)track;
-@end
 
 @interface TimelineController (Testing) <VETimelineViewDelegate>
 @end
@@ -102,19 +98,25 @@ static NSString *difference(id a, id b)
 }
 
 /* The inspector follows an edit once the action that made it is over. */
+/* What was put off until later has happened, and what that put off. */
 static void letTheApplicationFollow(void)
 {
-  [[NSRunLoop currentRunLoop]
-    runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.01]];
+  for (int round = 0; round < 3; round++)
+    {
+      NSMutableArray *done = [NSMutableArray array];
+      [done performSelector: @selector(addObject:) withObject: @"done"
+                 afterDelay: 0.0];
+      while ([done count] == 0)
+        [[NSRunLoop currentRunLoop]
+          runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.005]];
+    }
 }
 
 /* Redo or undo of these is known to be inexact; UNDO.md says how. They
  * count as hopes, so that the test tells when one is repaired. */
 static BOOL isKnownToFail(NSString *name)
 {
-  return [@[ @"timelineViewDidRequestSplitAtPlayhead:",
-             @"timelineViewDidRequestDuplicateSelected:",
-             @"timelineView:requestCutToAngle:", @"A freeze frame",
+  return [@[ @"timelineView:requestCutToAngle:",
              @"Removing media in use" ] containsObject: name];
 }
 
@@ -494,6 +496,9 @@ static void auditTimeline(void)
   auditRequest(@"timelineViewDidRequestDeleteSelected:", ^{
     [controller timelineViewDidRequestDeleteSelected: view]; });
   selectClips(@[ @"beach" ]);
+  auditRequest(@"timelineViewDidRequestCutSelected:", ^{
+    [controller timelineViewDidRequestCutSelected: view]; });
+  selectClips(@[ @"beach" ]);
   auditRequest(@"timelineViewDidRequestRippleDeleteSelected:", ^{
     [controller timelineViewDidRequestRippleDeleteSelected: view]; });
   selectClips(@[ @"dog", @"overlay" ]);
@@ -561,8 +566,7 @@ static void auditTimeline(void)
     [controller addTrackOfKind: VETrackKindMusic]; });
   [controller addTrackOfKind: VETrackKindOverlay];
   NSString *track = [[timeline.tracks lastObject] uniqueID];
-  auditRequest(@"timelineView:requestRemoveTrackWithID:", ^{
-    [controller timelineView: view requestRemoveTrackWithID: track]; });
+  audit(@"Removing a track", ^{ [controller removeTrackWithID: track]; });
 
   view.playheadTime = 4.0;
   audit(@"A freeze frame", ^{ [controller addFreezeFrameAtPlayhead]; });
@@ -576,18 +580,52 @@ static void auditTimeline(void)
   audit(@"Labelling clips", ^{
     [controller setLabelColorHex: @"0000FF" onSelectedClips: YES]; });
 
-  /* Mute and solo by the buttons in a track's header are saved with the
-   * project but do not go through the command stack yet; see UNDO.md. */
-  VETrack *music = [timeline trackForKind: VETrackKindMusic];
-  [auditedRequests addObject: @"timelineViewDidChangeTrackStates:"];
-  [document.commandStack removeAllCommands];
-  [document setDirty: NO];
-  [view toggleMuteForTrack: music];
-  PASS([document isDocumentEdited], "muting a track is something to save");
-  testHopeful = YES;
-  PASS([document.commandStack canUndo], "muting a track can be undone");
-  testHopeful = NO;
-  music.muted = NO;
+  NSString *music = [timeline trackForKind: VETrackKindMusic].uniqueID;
+  auditRequest(@"timelineView:requestMute:ofTrackWithID:", ^{
+    [controller timelineView: view requestMute: YES ofTrackWithID: music]; });
+  auditRequest(@"timelineView:requestSolo:ofTrackWithID:", ^{
+    [controller timelineView: view requestSolo: YES ofTrackWithID: music]; });
+}
+
+static id later(void (^edit)(void))
+{
+  return [[edit copy] autorelease];
+}
+
+/* What the Clip menu, the clip's badge and the inspector share. */
+static void auditClipSettings(void)
+{
+  TimelineController *controller = document.timelineController;
+  selectClips(@[ @"dog", @"overlay" ]);
+  NSDictionary *edits = @{
+    @"speed": later(^{ [controller setSpeedForSelectedClips: 2.0]; }),
+    @"speed and pitch": later(^{
+      [controller setSpeedForSelectedClips: 0.5 keepsPitch: NO]; }),
+    @"backwards": later(^{ [controller setReversedForSelectedClips: YES]; }),
+    @"pitch": later(^{ [controller setKeepsPitchForSelectedClips: NO]; }),
+    @"mute": later(^{ [controller setMutedForSelectedClips: YES]; }),
+    @"volume": later(^{ [controller setVolumeForSelectedClips: 0.5]; }),
+    @"sound in": later(^{ [controller setFadeInForSelectedClips: 1.0]; }),
+    @"sound out": later(^{ [controller setFadeOutForSelectedClips: 1.0]; }),
+    @"loudness": later(^{ [controller setNormalizedForSelectedClips: YES]; }),
+    @"rotate": later(^{ [controller rotateSelectedClipsBy: 90.0]; }),
+    @"across": later(^{ [controller setFlippedHorizontallyForSelectedClips: YES]; }),
+    @"down": later(^{ [controller setFlippedVerticallyForSelectedClips: YES]; }),
+    @"picture in": later(^{ [controller setPictureFadeInForSelectedClips: 1.0]; }),
+    @"picture out": later(^{ [controller setPictureFadeOutForSelectedClips: 1.0]; })
+  };
+  for (NSString *name in edits)
+    audit([@"Clip menu: " stringByAppendingString: name], edits[name]);
+
+  selectClips(@[ @"beach", @"dog" ]);
+  NSDictionary *removals = @{
+    @"remove effect": later(^{
+      [controller removeEffectWithIDFromSelectedClips: @"blur"]; }),
+    @"remove effects": later(^{ [controller removeEffectsFromSelectedClips]; }),
+    @"remove transitions": later(^{ [controller removeTransitionsOfSelectedClips]; })
+  };
+  for (NSString *name in removals)
+    audit([@"Clip menu: " stringByAppendingString: name], removals[name]);
 }
 
 /* The edits that belong to the library, the mixer and the panels. */
@@ -703,7 +741,8 @@ static NSSet *requestsThatAreNoEdits(void)
     @"timelineViewDidRequestSelectAll:", @"timelineViewDidRequestUndo:",
     @"timelineViewDidRequestRedo:", @"timelineViewDidRequestZoomToFit:",
     @"timelineViewDidRequestNextEdit:", @"timelineViewDidRequestPreviousEdit:",
-    @"timelineView:requestResizeTrackWithID:toHeight:", nil];
+    @"timelineView:requestResizeTrackWithID:toHeight:",
+    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:", nil];
 }
 
 static NSArray *requestsLeftOut(void)
@@ -729,7 +768,8 @@ static NSArray *commandsLeftOut(void)
 {
   /* Only their subclasses are ever executed. */
   NSSet *abstract = [NSSet setWithObjects: @"VECommand",
-                           @"VEClipScalarCommand", nil];
+                           @"VEClipScalarCommand",
+                           @"VETimelineCommand", nil];
   NSMutableArray *missing = [NSMutableArray array];
   int count = objc_getClassList(NULL, 0);
   Class *classes = malloc(sizeof(Class) * count);
@@ -766,6 +806,7 @@ int main(void)
   makeFilm();
 
   auditTimeline();
+  auditClipSettings();
   auditLibraryAndPanels();
   auditRemainingCommands();
 

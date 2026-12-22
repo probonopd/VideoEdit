@@ -37,6 +37,23 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 /* Replaces the whole library contents shown by the browser. */
 - (void)setAssets:(NSArray<VEMediaAsset *> *)assets;
 
+/* The media that is on the timeline; it carries a sign, so that what was
+ * not used yet can be told apart (SPEC 6). */
+- (void)setUsedAssetIDs:(NSSet<NSString *> *)assetIDs;
+
+/* Chooses these and scrolls to the first of them. */
+- (void)selectAssets:(NSArray<VEMediaAsset *> *)assets;
+
+/* A line above the media that says what is being imported, with a bar and
+ * a Stop button that sends the action to the target. The fraction is
+ * between 0 and 1; a nil text takes the line away. */
+- (void)showActivity:(NSString *)text fraction:(double)fraction;
+- (void)setActivityStopTarget:(id)target action:(SEL)action;
+@property (nonatomic, readonly) NSString *activityText;
+
+/* What the pointer resting on a file tells about it. */
+- (NSString *)toolTipForAsset:(VEMediaAsset *)asset;
+
 /* Currently highlighted assets in display order. */
 - (NSArray<VEMediaAsset *> *)selectedAssets;
 
@@ -47,5 +64,6 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 /* Set sort mode programmatically. Tag maps to sort order:
  * 0=Name, 1=Kind, 2=Duration, 3=Date, 4=Size */
 - (void)setSortByTag:(NSInteger)tag;
+- (NSInteger)sortTag;
 
 @end

@@ -8,6 +8,7 @@
 
 #import "VEClip.h"
 #import "VETimeline.h"
+#import "VEEditingCommands.h"
 
 @implementation VEClipStateCommand
 {
@@ -16,6 +17,7 @@
   NSString *_clipID;
   void (^_mutation)(VEClip *clip);
   NSDictionary *_before;
+  VELengthChange *_lengthChange;
 }
 
 @synthesize coalescingKey = _coalescingKey;
@@ -40,6 +42,7 @@
   [_clipID release];
   [_mutation release];
   [_before release];
+  [_lengthChange release];
   [_coalescingKey release];
   [super dealloc];
 }
@@ -49,15 +52,6 @@
   return [_timeline clipWithID:_clipID];
 }
 
-/* A change of length moves the storyline clips behind the clip, like a
- * trim or a new speed does. */
-- (void)packIfLengthOfClip:(VEClip *)clip changedFrom:(double)oldLength
-{
-  if (fabs([clip timelineDuration] - oldLength) > 1e-9
-      && [_timeline trackContainingClipID:_clipID].kind == VETrackKindMain)
-    [_timeline packMainTrack];
-}
-
 - (BOOL)execute
 {
   VEClip *clip = [self targetClip];
@@ -65,11 +59,16 @@
     return NO;
 
   if (_before == nil)
-    _before = [[clip serializedRepresentation] retain];
+    {
+      _before = [[clip serializedRepresentation] retain];
+      /* A change of length moves the clips behind the clip, like a trim
+       * or a new speed does. */
+      _lengthChange = [[VELengthChange alloc] initWithTimeline:_timeline
+                                                          clip:clip];
+    }
 
-  double oldLength = [clip timelineDuration];
   _mutation(clip);
-  [self packIfLengthOfClip:clip changedFrom:oldLength];
+  [_lengthChange moveFollowingClips];
   return YES;
 }
 
@@ -78,9 +77,8 @@
   VEClip *clip = [self targetClip];
   if (clip == nil || _before == nil)
     return;
-  double oldLength = [clip timelineDuration];
   [clip restoreFromSerializedRepresentation:_before];
-  [self packIfLengthOfClip:clip changedFrom:oldLength];
+  [_lengthChange restore];
 }
 
 - (void)redo
@@ -91,9 +89,8 @@
   VEClip *clip = [self targetClip];
   if (clip == nil || _mutation == nil)
     return;
-  double oldLength = [clip timelineDuration];
   _mutation(clip);
-  [self packIfLengthOfClip:clip changedFrom:oldLength];
+  [_lengthChange moveFollowingClips];
 }
 
 - (BOOL)coalesceWithCommand:(VECommand *)command

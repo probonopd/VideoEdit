@@ -11,7 +11,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workers
 COMMAND_DIR = ../../Commands
 COMMAND_SOURCES = \
 	$(COMMAND_DIR)/VECommandStack.m \
-	$(COMMAND_DIR)/VEEditingCommands.m
+	$(COMMAND_DIR)/VEEditingCommands.m $(COMMAND_DIR)/VETimelineCommand.m
 
 t_Commands_Stack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_AddRemove_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
@@ -33,6 +33,8 @@ t_Commands_UndoManager_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 t_Commands_MultiTrack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_BoundaryTransitions_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_Markers_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
+t_Commands_LengthChange_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEClipStateCommand.m $(COMMAND_DIR)/VETimelinePasteboard.m
 t_Commands_Geometry_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 
 # The model keeps clip and marker colors as NSColor, so every tool needs gui.

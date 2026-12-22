@@ -293,7 +293,7 @@
 
   [layout beginGroup];
   _durationSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
-                                            minValue: 0.0
+                                            minValue: 0.1
                                             maxValue: 5.0] retain];
   [_durationSlider setDoubleValue: 1.0];
   [_durationSlider setTarget: self];
@@ -335,6 +335,10 @@
                                             action: @selector(okAction:)] retain];
   [_okButton setKeyEquivalent: @"\r"];
 
+  [_durationSlider setToolTip: _(@"How long the transition takes")];
+  [_borderSlider setToolTip:
+    _(@"The width of a line along the edge, for transitions that have one")];
+  [_borderColorWell setToolTip: _(@"The color of that line")];
   [layout finishInWindow: _panel buttons: @[_okButton, _cancelButton]];
   [layout release];
 
@@ -347,7 +351,11 @@
                                   frame:(NSRect)frame
 {
   TransitionTypeButton *button = [[TransitionTypeButton alloc] initWithFrame: frame];
+  /* "Cut" alone is the menu command that takes something away. */
+  if ([transitionID isEqualToString: VETransitionCut])
+    title = _(@"Hard Cut");
   [button setTitle: title];
+  [button setToolTip: title];
   /* On/off bevel tiles keep the chosen transition visibly selected. */
   [button setButtonType: NSPushOnPushOffButton];
   [button setBezelStyle: NSRegularSquareBezelStyle];

@@ -11,6 +11,7 @@
 #import "VEClip.h"
 #import "VETimelineMarker.h"
 #import "VEProject.h"
+#import "VEProjectSettings.h"
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
 #import "VEWaveformCache.h"
@@ -127,7 +128,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   double _dropTime;
   VETrack *_dropTrack;
 
-  NSString *_contextClipID;
   NSString *_selectedMarkerID;
   NSString *_dragMarkerID;
   double _dragMarkerTime;
@@ -192,7 +192,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_moveOrigins release];
   [_moveAnchorClipID release];
   [_trimClipID release];
-  [_contextClipID release];
   [_selectedMarkerID release];
   [_dragMarkerID release];
   [_currentTrack release];
@@ -821,24 +820,20 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)toggleMuteForTrack:(VETrack *)track
 {
-  track.muted = !track.muted;
-  [self setNeedsDisplay: YES];
-  [self notifyTrackStateChanged];
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestMute:ofTrackWithID:)])
+    [_delegate timelineView: self
+                requestMute: !track.muted
+              ofTrackWithID: track.uniqueID];
 }
 
 - (void)toggleSoloForTrack:(VETrack *)track
 {
-  track.soloed = !track.soloed;
-  [self setNeedsDisplay: YES];
-  [self notifyTrackStateChanged];
-}
-
-- (void)notifyTrackStateChanged
-{
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineViewDidChangeTrackStates:)])
-    [_delegate timelineViewDidChangeTrackStates: self];
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestSolo:ofTrackWithID:)])
+    [_delegate timelineView: self
+                requestSolo: !track.soloed
+              ofTrackWithID: track.uniqueID];
 }
 
 #pragma mark - Mouse handling
@@ -896,6 +891,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     self.currentTrack = track;
   BOOL extend = (event.modifierFlags & (NSShiftKeyMask | NSCommandKeyMask))
                 != 0;
+
+  if (clip != nil && !extend
+      && NSPointInRect(p, [self speedBadgeRectForClip: clip inTrack: track])
+      && [_delegate respondsToSelector: @selector(speedMenuForTimelineView:)])
+    {
+      [self selectClipForMenu: clip];
+      [NSMenu popUpContextMenu: [_delegate speedMenuForTimelineView: self]
+                     withEvent: event
+                       forView: self];
+      return;
+    }
 
   if (clip != nil && event.clickCount == 2 && [clip isTitleClip])
     {
@@ -1017,8 +1023,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         break;
 
       case VEDragModeTrim:
-        _trimPreviewTime = [self snappedTime: [_layout timeForX: p.x]
-                                   excluding: @[ _trimClipID ]];
+        _trimPreviewTime = [self possibleTrimTime:
+          [self snappedTime: [_layout timeForX: p.x]
+                  excluding: @[ _trimClipID ]]];
         [self setNeedsDisplay: YES];
         [[NSCursor resizeLeftRightCursor] set];
         break;
@@ -1239,6 +1246,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Trim drag
 
+/* An edge stops where the media ends and before it meets the other one. */
+- (double)possibleTrimTime:(double)time
+{
+  VEClip *clip = [[self timeline] clipWithID: _trimClipID];
+  double media = [_project assetWithID: clip.assetID].durationSeconds;
+  double shortest = 1.0 / _project.settings.fps;
+  if (_trimEdge == VETrimEdgeLeft)
+    return MIN(MAX(time, [clip earliestStartWithMediaLength: media]),
+               clip.timelineEnd - shortest);
+  return MAX(MIN(time, [clip latestEndWithMediaLength: media]),
+             clip.timelineStart + shortest);
+}
+
 - (void)finishTrimDrag
 {
   if (_trimClipID == nil)
@@ -1311,6 +1331,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _dropActive = YES;
   _dropTime = MAX([_layout timeForX: p.x], 0.0);
   _dropTrack = [_layout trackNearestY: p.y];
+  /* What is dropped on the storyline goes to a cut, and the marker shows
+   * to which. */
+  VETimeline *timeline = [self timeline];
+  if (_dropTrack == timeline.mainTrack)
+    _dropTime = [timeline timeOfStorylineIndex:
+      [timeline storylineIndexNearestTime: _dropTime withoutClip: nil]
+                                   withoutClip: nil];
+  else
+    _dropTime = [self snappedTime: _dropTime excluding: @[]];
   [self setNeedsDisplay: YES];
   return NSDragOperationCopy;
 }
@@ -1390,7 +1419,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             return;
           case 'x':
           case 'X':
-            [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+            [self forwardSelector: @selector(timelineViewDidRequestCutSelected:)];
             return;
           case 'c':
           case 'C':
@@ -1852,6 +1881,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
      requestRemoveMarkerWithID: _selectedMarkerID];
 }
 
+/* A clip's menu is the short form of the Clip menu and comes from the
+ * delegate. Beside the clips it is about the place and its track. */
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
@@ -1861,166 +1892,35 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
   if (rowTrack != nil)
     self.currentTrack = rowTrack;
-  if (clip != nil && ![_selectedClipIDs containsObject: clip.uniqueID])
+  if (clip != nil && ![self isPointInHeaderColumn: p])
     {
-      self.selectedClipIDs = @[ clip.uniqueID ];
-      [self notifySelectionChanged];
+      [self selectClipForMenu: clip];
+      return [_delegate respondsToSelector:
+                @selector(menuForClipsInTimelineView:)]
+        ? [_delegate menuForClipsInTimelineView: self] : nil;
     }
-
-  [_contextClipID release];
-  _contextClipID = [clip.uniqueID retain];
+  if (rowTrack == nil)
+    return nil;
 
   NSMenu *menu = [[NSMenu alloc] init];
-  if (clip != nil && [clip isTitleClip])
-    {
-      [menu addItemWithTitle: _(@"Edit Title...")
-                       action: @selector(editTitleAction:)
-                keyEquivalent: @""];
-      [menu addItem: [NSMenuItem separatorItem]];
-    }
-  [menu addItemWithTitle: _(@"Split at Playhead")
-                   action: @selector(splitAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Transition In...")
-                   action: @selector(transitionInAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Transition Out...")
-                   action: @selector(transitionOutAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Duplicate")
-                   action: @selector(duplicateAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Copy")
-                   action: @selector(copyAction:)
-            keyEquivalent: @""];
   [menu addItemWithTitle: _(@"Paste at Playhead")
-                   action: @selector(pasteAction:)
-            keyEquivalent: @""];
+                  action: @selector(paste:)
+           keyEquivalent: @""];
   [menu addItem: [NSMenuItem separatorItem]];
-  [menu addItemWithTitle: _(@"Delete")
-                   action: @selector(deleteAction:)
-            keyEquivalent: @""];
-  [menu addItemWithTitle: _(@"Ripple Delete")
-                   action: @selector(rippleDeleteAction:)
-            keyEquivalent: @""];
-  if (rowTrack != nil)
-    {
-      [menu addItem: [NSMenuItem separatorItem]];
-      NSString *title = [NSString stringWithFormat: _(@"Remove Track %@"),
-                                  [[self timeline] nameForTrack: rowTrack]];
-      [menu addItemWithTitle: title
-                      action: @selector(removeTrackAction:)
-               keyEquivalent: @""];
-    }
-  /* Enabled explicitly: only the track entry depends on state, and it
-   * must stay disabled for the tracks editing relies on. */
-  [menu setAutoenablesItems: NO];
-  for (NSMenuItem *item in menu.itemArray)
-    {
-      [item setTarget: self];
-      if (item.action == @selector(removeTrackAction:))
-        [item setEnabled: [[self timeline] canRemoveTrack: rowTrack]];
-    }
-
-  [menu autorelease];
-  return menu;
+  [menu addItemWithTitle: [NSString stringWithFormat: _(@"Remove Track %@"),
+                            [[self timeline] nameForTrack: rowTrack]]
+                  action: @selector(removeCurrentTrack:)
+           keyEquivalent: @""];
+  return [menu autorelease];
 }
 
-/* The menu opened on a specific clip; keep it around so actions that need
- * a target clip can pass it through to the delegate. */
-- (NSString *)contextOrFirstSelectedClipID
+/* A menu opened on one of several selected clips is about all of them. */
+- (void)selectClipForMenu:(VEClip *)clip
 {
-  if (_contextClipID != nil
-      && [[self timeline] clipWithID: _contextClipID] != nil)
-    return _contextClipID;
-  return _selectedClipIDs.firstObject;
-}
-
-- (void)editTitleAction:(id)sender
-{
-  (void) sender;
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:didRequestEditTitleClipWithID:)])
-    {
-      NSString *clipID = [self contextOrFirstSelectedClipID];
-      if (clipID != nil)
-        [_delegate timelineView: self
-            didRequestEditTitleClipWithID: clipID];
-    }
-}
-
-- (void)splitAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
-}
-
-- (void)requestTransitionPickerForEdge:(VETransitionEdge)edge
-{
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:requestTransitionPickerForClipWithID:edge:)])
-    {
-      NSString *clipID = [self contextOrFirstSelectedClipID];
-      if (clipID != nil)
-        [_delegate timelineView: self
-            requestTransitionPickerForClipWithID: clipID
-                                            edge: edge];
-    }
-}
-
-- (void)transitionInAction:(id)sender
-{
-  (void) sender;
-  [self requestTransitionPickerForEdge: VETransitionEdgeIn];
-}
-
-- (void)transitionOutAction:(id)sender
-{
-  (void) sender;
-  [self requestTransitionPickerForEdge: VETransitionEdgeOut];
-}
-
-- (void)duplicateAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector:
-          @selector(timelineViewDidRequestDuplicateSelected:)];
-}
-
-- (void)copyAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestCopySelected:)];
-}
-
-- (void)pasteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestPaste:)];
-}
-
-- (void)deleteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
-}
-
-- (void)rippleDeleteAction:(id)sender
-{
-  (void) sender;
-  [self forwardSelector: @selector(timelineViewDidRequestRippleDeleteSelected:)];
-}
-
-- (void)removeTrackAction:(id)sender
-{
-  (void) sender;
-  if (_currentTrack != nil && _delegate
-      && [_delegate respondsToSelector:
-            @selector(timelineView:requestRemoveTrackWithID:)])
-    [_delegate timelineView: self
-        requestRemoveTrackWithID: _currentTrack.uniqueID];
+  if ([_selectedClipIDs containsObject: clip.uniqueID])
+    return;
+  self.selectedClipIDs = @[ clip.uniqueID ];
+  [self notifySelectionChanged];
 }
 
 #pragma mark - Drawing
@@ -2031,7 +1931,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_gridInterval > 0.0)
     [self drawGridLines];
   [self drawClipsInRect: dirtyRect];
-  [self drawTransitions];
+  [self drawTransitionsInRect: dirtyRect];
   [self drawTrackDividers];
   [self drawDragOverlays];
   if (_dropActive)
@@ -2237,6 +2137,63 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return image;
 }
 
+/* "2x", with an arrow in front when the clip plays backwards; nil for a clip
+ * that plays as it was filmed. */
+- (NSString *)speedBadgeForClip:(VEClip *)clip
+{
+  BOOL fast = fabs(clip.speed - 1.0) > 1e-6;
+  if (clip.isTitleClip || clip.isFrozen || (!fast && !clip.isReversed))
+    return nil;
+  NSString *speed = [NSString stringWithFormat: @"%.3gx", clip.speed];
+  return clip.isReversed
+    ? [NSString stringWithFormat: @"%C %@", (unichar)0x25C0, speed] : speed;
+}
+
+- (NSDictionary *)speedBadgeAttributes
+{
+  return @{ NSFontAttributeName: [self clipLabelFont],
+            NSForegroundColorAttributeName: [NSColor blackColor] };
+}
+
+- (NSRect)speedBadgeRectForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  NSString *badge = [self speedBadgeForClip: clip];
+  if (badge == nil)
+    return NSZeroRect;
+  NSSize size = [badge sizeWithAttributes: [self speedBadgeAttributes]];
+  CGFloat width = ceil(size.width) + 10;
+  /* Beside the trim handle, so that the end can still be dragged. */
+  CGFloat right = NSMaxX(rect) - _layout.trimHandleWidth - 1;
+  if (right - width < NSMinX(rect) + _layout.trimHandleWidth)
+    return NSZeroRect;
+  return NSMakeRect(floor(right - width), floor(NSMinY(rect)) + 3,
+                    width, ceil(size.height) + 2);
+}
+
+- (NSRect)speedBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track
+{
+  return [self speedBadgeRectForClip: clip
+                          inClipRect: [_layout clipRectForClip: clip
+                                                       inTrack: track]];
+}
+
+- (void)drawSpeedBadgeForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
+  if (NSIsEmptyRect(badgeRect))
+    return;
+  CGFloat radius = NSHeight(badgeRect) / 2;
+  NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect: badgeRect
+                                                       xRadius: radius
+                                                       yRadius: radius];
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.3 alpha: 1.0]
+    setFill];
+  [pill fill];
+  [[self speedBadgeForClip: clip]
+       drawAtPoint: NSMakePoint(NSMinX(badgeRect) + 5, NSMinY(badgeRect) + 1)
+    withAttributes: [self speedBadgeAttributes]];
+}
+
 - (void)drawClip:(VEClip *)clip rect:(NSRect)rect kind:(VETrackKind)kind
 {
   BOOL selected = [_selectedClipIDs containsObject: clip.uniqueID];
@@ -2296,6 +2253,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
               clip.titlePayload[VETitleTextKey] ?: @""]
     : (asset.name ?: @"?");
   CGFloat labelWidth = inner.size.width - (textLeft - inner.origin.x) - 8;
+  NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
+  if (!NSIsEmptyRect(badgeRect))
+    labelWidth = NSMinX(badgeRect) - textLeft - 4;
   NSString *visible = VETruncatedText(label, labelWidth, labelAttributes);
   if (contrast)
     {
@@ -2308,15 +2268,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [visible drawAtPoint: NSMakePoint(textLeft, inner.origin.y + 3)
         withAttributes: labelAttributes];
 
-  /* Speed badge; anything that alters duration deserves a hint. */
-  if (fabs(clip.speed - 1.0) > 1e-6)
-    {
-      NSString *badge = [NSString stringWithFormat: @"x%.4g", clip.speed];
-      NSSize badgeSize = [badge sizeWithAttributes: labelAttributes];
-      [badge drawAtPoint: NSMakePoint(NSMaxX(inner) - badgeSize.width - 4,
-                                      inner.origin.y + 3)
-          withAttributes: labelAttributes];
-    }
+  [self drawSpeedBadgeForClip: clip inClipRect: rect];
   if (clip.muted)
     {
       [@"M" drawAtPoint: NSMakePoint(NSMaxX(inner) - 12,
@@ -2488,7 +2440,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [path stroke];
 }
 
-- (void)drawTransitions
+- (void)drawTransitionsInRect:(NSRect)dirtyRect
 {
   VETimeline *timeline = [self timeline];
   if (timeline == nil)
@@ -2496,12 +2448,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETrack *main = timeline.mainTrack;
   for (VETrack *track in [_layout tracksTopToBottom])
     {
-      for (VEClip *clip in track.clips)
+      NSArray<VEClip *> *clips = track.clips;
+      NSUInteger count = [clips count];
+      for (NSUInteger i = 0; i < count; i++)
         {
+          VEClip *clip = clips[i];
           NSRect row = [_layout clipRectForClip: clip inTrack: track];
           VETransitionModel *in = clip.transitionIn;
           VETransitionModel *out = clip.transitionOut;
           double length = clip.timelineEnd - clip.timelineStart;
+          /* A dip reaches over the cut, by no more than half the clip. */
+          if (!NSIntersectsRect(NSInsetRect(row, -row.size.width / 2.0 - 1.0,
+                                            0.0), dirtyRect))
+            continue;
           if (in != nil && ![in.transitionID isEqual: VETransitionCut])
             [self drawTransitionBandFrom: clip.timelineStart
                                       to: clip.timelineStart
@@ -2515,15 +2474,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           /* On the storyline an outgoing transition belongs to the
            * boundary with the next clip: overlapping ones span the
            * overlap, dips are centred on the cut. */
-          VEClip *next = nil;
-          if (track == main)
-            {
-              for (VEClip *c in track.clips)
-                {
-                  if ([timeline clipBefore: c] == clip)
-                    next = c;
-                }
-            }
+          VEClip *next =
+            track == main && i + 1 < count ? clips[i + 1] : nil;
           if (next == nil)
             {
               [self drawTransitionBandFrom: clip.timelineEnd
@@ -2534,8 +2486,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                       fall: YES];
               continue;
             }
-          double overlap = [timeline overlapAfterClip: clip];
-          if (overlap > 0.0)
+          if ([out overlapsClips])
             [self drawTransitionBandFrom: next.timelineStart
                                       to: clip.timelineEnd
                                    inRow: row
@@ -2602,6 +2553,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           [self drawGhostRect: NSMakeRect(x, y + 1, w,
                                           target.effectiveHeight - 2)];
         }
+      VETimeline *timeline = [self timeline];
+      if (_moveDestTrack == timeline.mainTrack)
+        {
+          VEClip *moved = [timeline clipWithID: _moveAnchorClipID];
+          if (![timeline.mainTrack.clips containsObject: moved])
+            moved = nil;
+          NSUInteger index =
+            [timeline storylineIndexNearestTime: _moveTargetTime
+                                    withoutClip: moved];
+          [self drawInsertionMarkerAtTime:
+                  [timeline timeOfStorylineIndex: index withoutClip: moved]
+                                  onTrack: _moveDestTrack];
+        }
     }
   else if (_dragMode == VEDragModeTrim && _trimClipID != nil)
     {
@@ -2634,7 +2598,45 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           w = [_layout xForTime: _trimPreviewTime] - x;
         }
       [self drawGhostRect: NSMakeRect(x, y + 1, w, h)];
+      double length = _trimEdge == VETrimEdgeLeft
+        ? originalEnd - _trimPreviewTime : _trimPreviewTime - originalStart;
+      [self drawReadout: [NSString stringWithFormat: _(@"%.2f s"), length]
+                    atX: [_layout xForTime: _trimPreviewTime]
+                  inRow: NSMakeRect(x, y, w, h)];
     }
+}
+
+/* The cut something put on the storyline goes to. */
+- (void)drawInsertionMarkerAtTime:(double)time onTrack:(VETrack *)track
+{
+  CGFloat x = [_layout xForTime: time];
+  CGFloat y = [_layout yForTrack: track];
+  NSRect line = NSMakeRect(x - 1.5, y, 3.0, track.effectiveHeight);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.6] setFill];
+  NSRectFillUsingOperation(NSInsetRect(line, -1.0, 0.0),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.2 alpha: 1.0]
+    setFill];
+  NSRectFill(line);
+}
+
+/* A small dark label beside an edge that is being dragged. */
+- (void)drawReadout:(NSString *)text atX:(CGFloat)x inRow:(NSRect)row
+{
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [self clipLabelFont],
+    NSForegroundColorAttributeName: [NSColor whiteColor]
+  };
+  NSSize size = [text sizeWithAttributes: attributes];
+  NSRect box = NSMakeRect(x + 6.0, NSMidY(row) - size.height / 2.0 - 2.0,
+                          size.width + 10.0, size.height + 4.0);
+  NSRect seen = [self visibleRect];
+  if (NSMaxX(box) > NSMaxX(seen))
+    box.origin.x = x - 6.0 - box.size.width;
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.8] setFill];
+  [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 4 yRadius: 4] fill];
+  [text drawAtPoint: NSMakePoint(NSMinX(box) + 5.0, NSMinY(box) + 2.0)
+     withAttributes: attributes];
 }
 
 - (void)drawDropIndicator
@@ -2647,9 +2649,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.15] setFill];
   NSRectFill(row);
 
-  CGFloat x = [_layout xForTime: _dropTime];
-  [[NSColor colorWithCalibratedWhite: 1.0 alpha: 0.9] setStroke];
-  NSRectFill(NSMakeRect(x, y, 1.5, h));
+  [self drawInsertionMarkerAtTime: _dropTime onTrack: _dropTrack];
 }
 
 #pragma mark - Markers

@@ -99,13 +99,14 @@ int main(void)
          "with the room size and damping that were asked for");
   }
 
-  /* --- Noise Reduction: FFmpeg's afftdn, which needs no noise sample --- */
+  /* --- Noise Reduction: a gate, which needs no noise sample --- */
   {
     NSString *xml = xmlForEffect(VEAudioEffectTypeNoiseReduction,
       @{ @"strength": @(0.9) });
-    PASS([xml rangeOfString: @"avfilter.afftdn"].location != NSNotFound,
-         "noise reduction is FFmpeg's own denoiser");
-    PASS([xml rangeOfString: @"27"].location != NSNotFound,
+    PASS([xml rangeOfString: @"avfilter.agate"].location != NSNotFound,
+         "noise reduction is a gate, not a denoiser that MLT ignores");
+    /* 27 dB. */
+    PASS([xml rangeOfString: @">0.0446684<"].location != NSNotFound,
          "at a reduction the strength asked for");
   }
 

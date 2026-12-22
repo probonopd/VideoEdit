@@ -19,28 +19,88 @@
 @end
 
 @implementation VEImportBatchResult
+
+- (void)dealloc
+{
+  [_assets release];
+  [_errors release];
+  [super dealloc];
+}
+
+@end
+
+/* Files handed over in one go, with who wants to hear about them. */
+@interface VEImportBatch : NSObject
+@property (nonatomic, copy) NSArray<NSURL *> *urls;
+@property (nonatomic, copy) void (^completion)(NSArray<VEMediaAsset *> *,
+  NSDictionary<NSURL *, NSError *> *);
+@end
+
+@implementation VEImportBatch
+
+- (void)dealloc
+{
+  [_urls release];
+  [_completion release];
+  [super dealloc];
+}
+
 @end
 
 @implementation VEImportQueue
 {
-  /* Set while a batch runs so overlapping imports are refused instead of
-   * interleaved; serial processing keeps cache writes and FIFO order
-   * simple to reason about. */
-  BOOL _busy;
-  /* The batch's completion handler; captured here because it must run on
-   * the main thread while importFiles: returns immediately. */
-  void (^_completionBlock)(NSArray<VEMediaAsset *> *,
-                           NSDictionary<NSURL *, NSError *> *);
+  /* The batch being read is the first one. One after the other keeps
+   * cache writes and the order of the files simple to reason about.
+   * Main thread only. */
+  NSMutableArray<VEImportBatch *> *_batches;
+  VEBackgroundTask *_task;
+  /* Files of finished batches, for "3 of 12" across all that wait. */
+  NSInteger _finishedCount;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
+    _batches = [[NSMutableArray alloc] init];
+  return self;
+}
+
+- (void)dealloc
+{
+  [_task release];
+  [_batches release];
+  [_progressHandler release];
+  [_startHandler release];
+  [super dealloc];
 }
 
 + (NSArray<NSString *> *)importableFileTypes
 {
-  return @[ @"public.movie", @"public.audio", @"public.image",
-            @"mp4", @"mov", @"avi", @"mkv", @"m4v", @"webm", @"ts",
-            @"mts", @"mpg", @"mpeg", @"wmv", @"flv",
-            @"mp3", @"wav", @"m4a", @"flac", @"ogg", @"aac", @"aiff",
-            @"png", @"jpg", @"jpeg", @"tiff", @"tif", @"bmp", @"gif",
-            @"heic", @"webp" ];
+  static NSArray<NSString *> *types = nil;
+  if (types == nil)
+    {
+      NSArray<NSString *> *extensions =
+        @[ @"mp4", @"mov", @"avi", @"mkv", @"m4v", @"webm", @"ts", @"mts",
+           @"m2ts", @"mpg", @"mpeg", @"vob", @"wmv", @"flv", @"3gp", @"3g2",
+           @"ogv", @"mxf", @"dv",
+           @"mp3", @"wav", @"m4a", @"flac", @"ogg", @"oga", @"opus", @"aac",
+           @"ac3", @"aiff", @"aif", @"wma", @"mka", @"amr", @"caf",
+           @"png", @"jpg", @"jpeg", @"tiff", @"tif", @"bmp", @"gif",
+           @"heic", @"heif", @"avif", @"webp" ];
+      NSMutableArray<NSString *> *all = [NSMutableArray arrayWithArray:
+        @[ @"public.movie", @"public.audio", @"public.image" ]];
+      /* The open panel compares letter by letter, and cameras and phones
+       * write IMG_0001.MOV. */
+      for (NSString *extension in extensions)
+        {
+          [all addObject: extension];
+          [all addObject: [extension uppercaseString]];
+          [all addObject: [extension capitalizedString]];
+        }
+      types = [all copy];
+    }
+  return types;
 }
 
 + (NSArray<NSURL *> *)mediaFilesInURLs:(NSArray<NSURL *> *)urls
@@ -65,8 +125,19 @@
       /* Sorted, so a folder of takes arrives in the order it is read in
        * the file manager rather than in whatever order the disk gives. */
       NSMutableArray<NSString *> *inside = [NSMutableArray array];
-      for (NSString *entry in [fileManager enumeratorAtPath: path])
+      NSDirectoryEnumerator *enumerator = [fileManager enumeratorAtPath: path];
+      for (NSString *entry in enumerator)
         {
+          /* Trash, caches and the "._" companions some cards carry. */
+          if ([[entry lastPathComponent] hasPrefix: @"."])
+            {
+              if ([[enumerator fileAttributes] fileType]
+                  == NSFileTypeDirectory)
+                [enumerator skipDescendents];
+              continue;
+            }
+          if ([[enumerator fileAttributes] fileType] == NSFileTypeDirectory)
+            continue;
           NSString *extension = [[entry pathExtension] lowercaseString];
           if ([extension length] == 0
               || ![extensions containsObject: extension])
@@ -81,130 +152,122 @@
   return found;
 }
 
+- (BOOL)isImporting
+{
+  return [_batches count] > 0;
+}
+
 - (void)importFiles:(NSArray<NSURL *> *)urls
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
                               NSDictionary<NSURL *, NSError *> *))completion
 {
-  if (!completion || urls.count == 0)
+  if ([urls count] == 0)
     {
-      completion(@[], @{});
+      if (completion)
+        completion(@[], @{});
       return;
     }
 
-  @synchronized (self)
-    {
-      if (_busy)
-        {
-          completion(@[], @{});
-          return;
-        }
-      _busy = YES;
-    }
+  VEImportBatch *batch = [[VEImportBatch alloc] init];
+  batch.urls = urls;
+  batch.completion = completion;
+  [_batches addObject: batch];
+  [batch release];
+  if ([_batches count] == 1)
+    [self startNextBatch];
+}
 
-  _completionBlock = [completion copy];
+- (void)stopImporting
+{
+  if ([_batches count] == 0)
+    return;
+  /* The batch being read ends after the file it is at. */
+  [_task cancel];
+  NSArray<VEImportBatch *> *waiting =
+    [_batches subarrayWithRange: NSMakeRange(1, [_batches count] - 1)];
+  [_batches removeObjectsInArray: waiting];
+  for (VEImportBatch *batch in waiting)
+    if (batch.completion)
+      batch.completion(@[], @{});
+}
 
-  NSMutableArray<NSURL *> *queue = [urls mutableCopy];
-  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
-  NSMutableDictionary<NSURL *, NSError *> *errors =
-    [NSMutableDictionary dictionary];
-  NSInteger totalCount = urls.count;
+- (NSInteger)totalCount
+{
+  NSInteger total = _finishedCount;
+  for (VEImportBatch *batch in _batches)
+    total += [batch.urls count];
+  return total;
+}
 
-  VEBackgroundTask *task =
-    [VEBackgroundTask taskWithWorkBlock:
+- (void)startNextBatch
+{
+  NSArray<NSURL *> *urls = [_batches[0] urls];
+  _task = [VEBackgroundTask taskWithWorkBlock:
          ^(VEBackgroundTask *running)
          {
            signal(SIGPIPE, SIG_IGN);
-           VEProbeWorker *probe = [VEProbeWorker new];
-           VEThumbnailer *thumbnailer = [VEThumbnailer new];
-           VEWaveformStore *waveforms = [VEWaveformStore new];
+           NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
+           NSMutableDictionary<NSURL *, NSError *> *errors =
+             [NSMutableDictionary dictionary];
+           NSInteger done = 0;
 
-            /* Serial FIFO: pop from the front until done. A failure is
-             * recorded and the batch moves on (SPEC 7). */
-            while (![running isCancelled])
-              {
-                NSURL *url = nil;
-                @synchronized (self)
-                  {
-                    if (queue.count == 0)
-                      break;
-                    url = [[queue objectAtIndex: 0] retain];
-                    [queue removeObjectAtIndex: 0];
-                  }
-                if (!url)
-                  continue;
-
-                VEMediaAsset *asset = [VEMediaAsset new];
-                asset.fileURL = url;
-
-                NSError *fileError = nil;
-                if ([probe probeAsset: asset error: &fileError])
-                  {
-                    NSError *thumbError = nil;
-                    [thumbnailer generateThumbnailForAsset: asset
-                                                     error: &thumbError];
-
-                    if (asset.hasAudio
-                        && asset.mediaType != VEMediaTypeImage)
-                      {
-                        NSError *waveError = nil;
-                        [waveforms generatePeaksForAsset: asset
-                                                   error: &waveError];
-                        if (!waveError)
-                          {
-                            NSString *path = [waveforms peakFilePathForAssetID: asset.uniqueID];
-                            if (path)
-                              {
-                                NSData *data = [NSData dataWithContentsOfFile: path];
-                                if (data)
-                                  [[VEWaveformCache sharedCache] cacheWaveformData: data
-                                                                         forAsset: asset];
-                              }
-                          }
-                      }
-                   @synchronized (self)
-                     {
-                       [assets addObject: asset];
-                     }
-                 }
+           /* A failure is recorded and the batch moves on (SPEC 7). */
+           for (NSURL *url in urls)
+             {
+               if ([running isCancelled])
+                 break;
+               NSAutoreleasePool *pool = [NSAutoreleasePool new];
+               [self performSelectorOnMainThread: @selector(deliverStart:)
+                                      withObject: @[ url, @(done + 1) ]
+                                   waitUntilDone: YES];
+               NSError *error = nil;
+               VEMediaAsset *asset = [self readFile: url error: &error];
+               if (asset != nil)
+                 [assets addObject: asset];
                else
-                 {
-                   @synchronized (self)
-                     {
-                       errors[url] = fileError;
-                     }
-                 }
-
-               if (self->_progressHandler)
-                 {
-                   NSInteger completed = totalCount - queue.count;
-                   [self performSelectorOnMainThread:
-                              @selector(deliverProgress:)
-                              withObject:
-                                @[ @(completed), @(totalCount) ]
-                              waitUntilDone: YES];
-                 }
-               /* Released only here because a failed file is keyed by it. */
-               [url release];
+                 errors[url] = error;
+               done++;
+               [self performSelectorOnMainThread: @selector(deliverProgress:)
+                                      withObject: @(done)
+                                   waitUntilDone: YES];
+               [pool release];
              }
 
            VEImportBatchResult *result = [VEImportBatchResult new];
-           @synchronized (self)
-             {
-               result.assets = [assets copy];
-               result.errors = [errors copy];
-               self->_busy = NO;
-             }
-           [self performSelectorOnMainThread:
-                      @selector(deliverBatchResult:)
-                      withObject: result
-                      waitUntilDone: YES];
+           result.assets = assets;
+           result.errors = errors;
+           [self performSelectorOnMainThread: @selector(deliverBatchResult:)
+                                  withObject: result
+                               waitUntilDone: YES];
+           [result release];
          }];
+  [_task start];
+}
 
-  task.completionHandler = ^(VEBackgroundTask *finished){
-    /* Nothing extra here; the work block delivers the real batch result
-     * itself so errors and assets arrive together. */
-  };
-  [task start];
+/* The finished asset with its preview and its waveform, or nil. A preview
+ * that cannot be made leaves the asset usable. Worker thread. */
+- (VEMediaAsset *)readFile:(NSURL *)url error:(NSError **)error
+{
+  VEProbeWorker *probe = [[VEProbeWorker new] autorelease];
+  VEThumbnailer *thumbnailer = [[VEThumbnailer new] autorelease];
+  VEWaveformStore *waveforms = [[VEWaveformStore new] autorelease];
+
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+  asset.fileURL = url;
+  if (![probe probeAsset: asset error: error])
+    return nil;
+
+  [thumbnailer generateThumbnailForAsset: asset error: NULL];
+  if (asset.hasAudio && asset.mediaType != VEMediaTypeImage
+      && [waveforms generatePeaksForAsset: asset error: NULL])
+    {
+      NSData *data = [NSData dataWithContentsOfFile:
+        [waveforms peakFilePathForAssetID: asset.uniqueID]];
+      if (data != nil)
+        [[VEWaveformCache sharedCache] cacheWaveformData: data
+                                                forAsset: asset];
+    }
+  return asset;
 }
 
 - (void)prepareAssets:(NSArray<VEMediaAsset *> *)assets
@@ -281,17 +344,44 @@
 }
 
 /* Main thread only. */
-- (void)deliverProgress:(NSArray *)numbers
+- (void)deliverStart:(NSArray *)urlAndNumber
 {
-  if (_progressHandler && numbers.count == 2)
-    _progressHandler([numbers[0] integerValue], [numbers[1] integerValue]);
+  if (_startHandler)
+    _startHandler(urlAndNumber[0],
+                  _finishedCount + [urlAndNumber[1] integerValue],
+                  [self totalCount]);
+}
+
+/* Main thread only. */
+- (void)deliverProgress:(NSNumber *)done
+{
+  if (_progressHandler)
+    _progressHandler(_finishedCount + [done integerValue],
+                     [self totalCount]);
 }
 
 /* Main thread only. */
 - (void)deliverBatchResult:(VEImportBatchResult *)result
 {
-  if (_completionBlock)
-    _completionBlock(result.assets, result.errors);
+  VEImportBatch *batch = [[_batches[0] retain] autorelease];
+  [_batches removeObjectAtIndex: 0];
+  /* The task's work block holds the queue. */
+  [_task release];
+  _task = nil;
+  if ([_batches count] > 0)
+    {
+      _finishedCount += [batch.urls count];
+      [self startNextBatch];
+    }
+  else
+    _finishedCount = 0;
+  if (batch.completion)
+    batch.completion(result.assets, result.errors);
+}
+
++ (NSString *)droppedMediaDirectory
+{
+  return [VEWaveformStore cacheDirectoryForKind: @"Dropped Media"];
 }
 
 - (void)importData:(NSData *)data
@@ -299,27 +389,37 @@
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *,
                               NSDictionary<NSURL *, NSError *> *))completion
 {
-  if (!completion || !data || data.length == 0)
+  if ([data length] == 0)
     {
-      completion(@[], @{});
+      if (completion)
+        completion(@[], @{});
       return;
     }
 
-  NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                        [NSString stringWithFormat: @"VideoEdit_import_%@.%@",
-                          [[NSUUID UUID] UUIDString], extension]];
-  if (![data writeToFile: tmpPath atomically: YES])
+  NSString *directory = [VEImportQueue droppedMediaDirectory];
+  NSString *path = nil;
+  int number = 1;
+  do
+    path = [directory stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"%@ %d.%@", _(@"Picture"), number++,
+                                  extension]];
+  while ([[NSFileManager defaultManager] fileExistsAtPath: path]);
+
+  NSURL *url = [NSURL fileURLWithPath: path];
+  if (![data writeToFile: path atomically: YES])
     {
-      NSError *err = [NSError errorWithDomain: @"VEImportQueue"
-                                         code: 1
-                                     userInfo: @{ NSLocalizedDescriptionKey:
-                                                  _(@"Failed to write temp file") }];
-      completion(@[], @{ (id)[NSNull null]: err });
+      NSError *error = [NSError errorWithDomain: VEImportErrorDomain
+                                           code: VEImportErrorProbeFailed
+                                       userInfo:
+        @{ NSLocalizedDescriptionKey:
+             _(@"There is no room to keep it, or the folder for it cannot "
+               @"be written to.") }];
+      if (completion)
+        completion(@[], @{ url: error });
       return;
     }
 
-  [self importFiles: @[ [NSURL fileURLWithPath: tmpPath] ]
-      completionHandler: completion];
+  [self importFiles: @[ url ] completionHandler: completion];
 }
 
 @end

@@ -9,6 +9,14 @@
 
 @class VEProject;
 
+/* Property of a graph made for an export: the directory with the files
+ * that were written for it (pictures of titles, wipe maps, subtitles). The
+ * export removes it when it is over. */
+extern NSString * const VEGraphFilesProperty;
+
+/* What the names of such directories begin with. */
+extern NSString * const VEGraphFilesPrefix;
+
 extern NSString * const VEMediaEngineErrorDomain;
 
 typedef NS_ENUM(NSInteger, VEMediaEngineError)

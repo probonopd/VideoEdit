@@ -10,6 +10,7 @@
 
 #import "InspectorControllerPrivate.h"
 
+#import "TimelineController+ClipSettings.h"
 #import "VEAudioEffect.h"
 #import "VEEffect.h"
 #import "VEEffectCatalog.h"
@@ -23,6 +24,7 @@ typedef struct
 } VEInspectorUnit;
 
 @interface InspectorController (EffectMenus)
+- (BOOL)allClipsHaveEffect:(NSString *)effectID;
 - (NSMenu *)pictureEffectsMenu;
 - (NSMenu *)soundEffectsMenu;
 - (void)popUpMenu:(NSMenu *)menu at:(NSView *)button;
@@ -121,6 +123,7 @@ typedef struct
         (void)sender;
         [inspector addEffectWithID: @"grade"];
       };
+      grade.enabled = ![self allClipsHaveEffect: @"grade"];
       [section.rows addObject: grade];
     }
   if (sound)
@@ -324,34 +327,15 @@ typedef struct
 
 @implementation InspectorController (Effects)
 
-- (void)addEffects:(NSArray<VEEffect *> *)effects
-{
-  [self changeClipsNamed: _(@"Add Effect") mutation: ^(VEClip *clip) {
-    /* A copy each time, so redo cannot bring back an effect that was
-     * changed since, and no two clips share one. */
-    for (VEEffect *effect in effects)
-      {
-        VEEffect *added = [effect copy];
-        [clip.effects addObject: added];
-        [added release];
-      }
-  }];
-}
-
+/* The same as from the Clip menu, where it is done. */
 - (void)addEffectWithID:(NSString *)effectID
 {
-  VEEffect *effect = [VEEffectCatalog freshEffectWithID: effectID];
-  if (effect == nil)
-    [NSException raise: NSInvalidArgumentException
-                format: @"There is no effect \"%@\"", effectID];
+  TimelineController *timeline = _document.timelineController;
+  /* Without its file the film cannot be shown at all. */
   if ([VEEffectCatalog definitionForEffectID: effectID].needsFile)
-    {
-      /* Without its file the film cannot be shown at all. */
-      effect.filePath = [self chooseEffectFile];
-      if (effect.filePath == nil)
-        return;
-    }
-  [self addEffects: @[ effect ]];
+    [timeline chooseFileForEffectWithID: effectID];
+  else
+    [timeline addEffectWithIDToSelectedClips: effectID file: nil];
 }
 
 - (void)addPictureEffect:(NSMenuItem *)sender
@@ -361,8 +345,8 @@ typedef struct
 
 - (void)addLook:(NSMenuItem *)sender
 {
-  [self addEffects:
-    [VEEffectCatalog effectsFromPresetID: [sender representedObject]]];
+  [_document.timelineController
+    addLookWithIDToSelectedClips: [sender representedObject]];
 }
 
 /* The file an effect works from, such as a lookup table. */
@@ -392,6 +376,15 @@ typedef struct
   return item;
 }
 
+/* A clip has each effect once. */
+- (BOOL)allClipsHaveEffect:(NSString *)effectID
+{
+  for (VEClip *clip in _clips)
+    if (![_document.timelineController clip: clip hasEffectWithID: effectID])
+      return NO;
+  return YES;
+}
+
 - (NSMenu *)pictureEffectsMenu
 {
   NSMenu *menu = [[[NSMenu alloc] init] autorelease];
@@ -408,11 +401,16 @@ typedef struct
     {
       VEEffectCategory category = [group[0] integerValue];
       NSMenu *submenu = [[[NSMenu alloc] initWithTitle: group[1]] autorelease];
+      [submenu setAutoenablesItems: NO];
       for (VEEffectDefinition *effect in
              [VEEffectCatalog effectsInCategory: category])
-        [[self addItemWithTitle: _(effect.label)
-                         action: @selector(addPictureEffect:) to: submenu]
-          setRepresentedObject: effect.effectID];
+        {
+          NSMenuItem *item =
+            [self addItemWithTitle: _(effect.label)
+                            action: @selector(addPictureEffect:) to: submenu];
+          [item setRepresentedObject: effect.effectID];
+          [item setEnabled: ![self allClipsHaveEffect: effect.effectID]];
+        }
       if (category == VEEffectCategoryLook)
         {
           /* A lookup table is loaded, a look is applied in one click. */

@@ -12,7 +12,7 @@
 #import "InspectorControllerPrivate.h"
 
 #import "MainWindowController.h"
-#import "TimelineController.h"
+#import "TimelineController+ClipSettings.h"
 #import "VEAutoMotionPreset.h"
 #import "VEDuckingEffect.h"
 #import "VEEditingCommands.h"
@@ -109,6 +109,7 @@ static const double kCustomSpeed = 0.0;
   return row;
 }
 
+/* How long a fade takes, which is never more than half of the clip. */
 - (VEInspectorRow *)secondsOfProperty:(NSString *)key
                                 label:(NSString *)label
                              undoName:(NSString *)undoName
@@ -118,6 +119,10 @@ static const double kCustomSpeed = 0.0;
                                         factor: 1.0 minimum: 0.0 maximum: 5.0
                                        neutral: 0.0 format: @"%.1f s"];
   row.highest = 60.0;
+  row.change = ^(VEClip *clip, id value) {
+    double most = [clip timelineDuration] / 2.0;
+    [clip setValue: @(MIN([value doubleValue], most)) forKey: key];
+  };
   row.undoName = undoName;
   row.toolTip = toolTip;
   return row;
@@ -211,7 +216,7 @@ static const double kCustomSpeed = 0.0;
                 VEClip *clip = [[inspector shownClips] firstObject];
                 [(id<VETimelineViewDelegate>)inspector.document
                     .timelineController timelineView: nil
-                       didRequestEditTitleClipWithID: clip.uniqueID];
+                       didDoubleClickTitleClipWithID: clip.uniqueID];
               }];
   edit.sharable = NO;
   [section.rows addObject: edit];
@@ -472,7 +477,7 @@ static const double kCustomSpeed = 0.0;
     [VEInspectorRow rowWithIdentifier: @"speed.preset"
                                  kind: VEInspectorRowPopup
                                 label: _(@"Speed:")];
-  preset.undoName = _(@"Set Speed");
+  preset.undoName = _(@"Change Speed");
   preset.toolTip =
     _(@"How fast the clip plays. At half speed it lasts twice as long");
   NSArray *speeds = @[ @[ @"0.25x", @0.25 ], @[ @"0.5x", @0.5 ],
@@ -488,6 +493,8 @@ static const double kCustomSpeed = 0.0;
   };
   preset.change = ^(VEClip *target, id value) {
     target.speed = [value doubleValue];
+    /* A speed that changes on the way would win over this one. */
+    [target.speedKeyframes removeAllObjects];
   };
   /* Any speed can be typed in the field below. */
   preset.intercept = ^BOOL (id value) {
@@ -501,11 +508,12 @@ static const double kCustomSpeed = 0.0;
 
   VEInspectorRow *speed = [self numberOfProperty: @"speed" named: @"speed"
                                            label: @"" factor: 1.0
-                                         minimum: 0.1 maximum: 8.0
+                                         minimum: VEMinimumSpeed maximum: 8.0
                                          neutral: 1.0 format: @"%.2fx"];
-  speed.highest = 20.0;
+  speed.highest = VEMaximumSpeed;
   speed.logarithmic = YES;
-  speed.undoName = _(@"Set Speed");
+  speed.change = preset.change;
+  speed.undoName = _(@"Change Speed");
   speed.toolTip = preset.toolTip;
   [section.rows addObject: speed];
 

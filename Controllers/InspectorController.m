@@ -328,8 +328,15 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   if (identifier == nil)
     return;
   [self finishTyping];
-  /* The click is still being handled by the button that goes away. */
-  [[sender retain] autorelease];
+  /* The button goes away with the change, and is still handling the click
+   * or the key that pressed it. */
+  [self performSelector: @selector(toggleSectionNamed:)
+             withObject: identifier
+             afterDelay: 0.0];
+}
+
+- (void)toggleSectionNamed:(NSString *)identifier
+{
   [self setSection: identifier open: ![self isSectionOpen: identifier]];
 }
 
@@ -407,12 +414,20 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   [self runCommands: commands named: name];
 }
 
+- (void)forgetPendingChange
+{
+  for (NSString *step in @[ @"showPicture", @"finishChange" ])
+    [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                             selector: NSSelectorFromString(step)
+                                               object: nil];
+}
+
 /* While a slider is held down only the picture follows. The run loop is in
  * its default mode again once the slider is let go: then the undo step is
  * complete, and the timeline and the rows catch up. */
 - (void)followChange
 {
-  [NSObject cancelPreviousPerformRequestsWithTarget: self];
+  [self forgetPendingChange];
   [self performSelector: @selector(showPicture)
              withObject: nil
              afterDelay: 0.0
@@ -432,7 +447,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
 
 - (void)finishChange
 {
-  [NSObject cancelPreviousPerformRequestsWithTarget: self];
+  [self forgetPendingChange];
   [_document.commandStack endCoalescing];
   [_document.timelineController refreshAfterModelChange: self];
   [self refresh];

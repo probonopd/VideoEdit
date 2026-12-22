@@ -59,13 +59,16 @@ static const double kDefaultDuration = 2.0;
 
 - (void)build
 {
-  _window = [[NSWindow alloc]
+  _window = [[NSPanel alloc]
     initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 380)
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
                   defer: YES];
   [_window setTitle: _(@"Subtitles")];
   [_window setReleasedWhenClosed: NO];
+  /* A panel, so that Escape closes it; it stays when another application
+   * comes to the front. */
+  [_window setHidesOnDeactivate: NO];
 
   NSView *content = [_window contentView];
   VEDialogLayout *layout =
@@ -123,6 +126,14 @@ static const double kDefaultDuration = 2.0;
     [VEDialogLayout pushButtonWithTitle: _(@"Remove")
                                  target: self
                                  action: @selector(removeSelected:)];
+  [scroll setToolTip:
+    _(@"Every subtitle with its times; choose one to change it")];
+  [_startField setToolTip: _(@"When the subtitle appears")];
+  [_endField setToolTip: _(@"When the subtitle disappears")];
+  [_textField setToolTip: _(@"What the chosen subtitle says")];
+  [addButton setToolTip:
+    _(@"Write a new subtitle that begins where the film stands now")];
+  [removeButton setToolTip: _(@"Take the chosen subtitle out")];
   [layout finishInWindow: _window
                  buttons: @[ closeButton, removeButton, addButton ]];
   [layout release];

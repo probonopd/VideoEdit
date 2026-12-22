@@ -233,7 +233,7 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 
 ## 11. Decisions for the user
 
-1. Is the new menu structure (Clip, Playback, Help) right in principle? Phase 2 brings the screenshots.
+1. Decided on 2026-12-22 with screenshots: the menu structure with Clip, Playback and Help stays as built.
 2. Keep Pitch on by default when the speed changes? Proposed: yes.
 3. Should rarely used features (picture-in-picture preview window, spectrum display, watermark, blend modes) stay
    visible, move behind disclosure, or go? Proposed: disclosure, unless the control ledger shows they do not work.

@@ -1,0 +1,84 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "TimelineController.h"
+#import "VEClip.h"
+
+/* The speeds a clip can be given. */
+extern const double VEMinimumSpeed;
+extern const double VEMaximumSpeed;
+
+/* How long a fade chosen from the menu takes. */
+extern const double VEMenuFadeSeconds;
+
+/* Settings of the selected clips, for the menus, the clip's badge and the
+ * inspector. Each call changes every selected clip it can apply to as one
+ * undo step, brings timeline and viewer up to date, and leaves clips alone
+ * that cannot have the setting (a title has no speed, a photo no sound).
+ * With no such clip selected it does nothing; ask first which there are. */
+@interface TimelineController (ClipSettings)
+
+/* The selected clips that move, so they have a speed: no titles, photos or
+ * freeze frames. */
+- (NSArray<VEClip *> *)selectedClipsWithSpeed;
+/* Those with sound to change. */
+- (NSArray<VEClip *> *)selectedClipsWithSound;
+/* Those with a picture, titles included. */
+- (NSArray<VEClip *> *)selectedClipsWithPicture;
+
+/* One undo step for a change to several clips. */
+- (void)changeClips:(NSArray<VEClip *> *)clips
+              named:(NSString *)name
+           mutation:(void (^)(VEClip *clip))mutation;
+
+/* Raises NSInvalidArgumentException outside of the speeds above. */
+- (void)setSpeedForSelectedClips:(double)speed;
+- (void)setSpeedForSelectedClips:(double)speed keepsPitch:(BOOL)keepsPitch;
+- (void)setReversedForSelectedClips:(BOOL)reversed;
+- (void)setKeepsPitchForSelectedClips:(BOOL)keepsPitch;
+/* Asks for a speed or a new duration, once the menu or button that wants
+ * it is done with its own event. */
+- (void)showSpeedDialog;
+
+- (void)setMutedForSelectedClips:(BOOL)muted;
+- (void)setVolumeForSelectedClips:(double)volume;
+/* Of the sound. 0 takes the fade away; no fade is longer than half of its clip. */
+- (void)setFadeInForSelectedClips:(double)seconds;
+- (void)setFadeOutForSelectedClips:(double)seconds;
+- (BOOL)isNormalized:(VEClip *)clip;
+- (void)setNormalizedForSelectedClips:(BOOL)normalized;
+/* Whether any of the above is different from what a new clip has. */
+- (BOOL)hasChangedVolume:(VEClip *)clip;
+/* Full volume, not muted, no fades. */
+- (void)resetVolumeForSelectedClips;
+
+/* Clockwise. */
+- (void)rotateSelectedClipsBy:(double)degrees;
+- (void)setFlippedHorizontallyForSelectedClips:(BOOL)flipped;
+- (void)setFlippedVerticallyForSelectedClips:(BOOL)flipped;
+- (void)resetRotationForSelectedClips;
+
+/* The picture comes out of black, or goes into it. */
+- (void)setPictureFadeInForSelectedClips:(double)seconds;
+- (void)setPictureFadeOutForSelectedClips:(double)seconds;
+
+- (BOOL)clip:(VEClip *)clip hasEffectWithID:(NSString *)effectID;
+/* Clips that have the effect already keep it as it is set. The file is for
+ * the effects that work from one, nil for the others. */
+- (void)addEffectWithIDToSelectedClips:(NSString *)effectID
+                                  file:(NSString *)path;
+/* The same for an effect that needs a file, asking for it first, once the
+ * menu that wants it is done with its own event. */
+- (void)chooseFileForEffectWithID:(NSString *)effectID;
+- (void)removeEffectWithIDFromSelectedClips:(NSString *)effectID;
+- (void)addLookWithIDToSelectedClips:(NSString *)presetID;
+- (void)removeEffectsFromSelectedClips;
+
+/* Whether there is a transition at either end of a selected clip. */
+- (BOOL)selectedClipsHaveTransitions;
+- (void)removeTransitionsOfSelectedClips;
+
+@end

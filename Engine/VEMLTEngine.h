@@ -57,6 +57,15 @@
  * a matter of milliseconds. */
 - (void)projectDidChange;
 
+/* Why there is no picture: what synchronizeWithProject:error: said the
+ * last time the graph was built, also when that happened because the
+ * project was edited. Nil when the film can be shown. */
+@property (nonatomic, readonly, retain) NSError *graphError;
+
+/* Why startAudioPlaybackAtTime: started nothing, or nil when it did or
+ * when sound was turned off from outside. */
+@property (nonatomic, readonly, retain) NSError *soundError;
+
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID;
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;

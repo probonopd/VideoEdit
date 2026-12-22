@@ -78,8 +78,14 @@
   NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"template"];
   col.width = listSize.width;
   [[col dataCell] setWraps: YES];
+  [col setEditable: NO];
   [_tableView addTableColumn: col];
   [col release];
+
+  [_tableView setTarget: self];
+  [_tableView setDoubleAction: @selector(createAction:)];
+  [_tableView setToolTip:
+    _(@"The shape and speed of the picture; double-click to begin")];
 
   [scrollView setDocumentView: _tableView];
   /* Create uses the chosen template, the first one until another is
