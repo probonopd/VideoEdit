@@ -11,6 +11,52 @@
 #import "Testing.h"
 #import "VEErrorPanel.h"
 
+/* Runs the panel and presses Escape once it is up, or closes it. */
+@interface Impatient : NSObject
+{
+@public
+  VEErrorPanel *panel;
+  BOOL gaveUp;
+}
+@end
+
+@implementation Impatient
+- (void)pressEscape
+{
+  [NSApp postEvent: [NSEvent keyEventWithType: NSKeyDown
+                                     location: NSZeroPoint
+                                modifierFlags: 0
+                                    timestamp: 0
+                                 windowNumber: [[panel window] windowNumber]
+                                      context: nil
+                                   characters: @"\033"
+                  charactersIgnoringModifiers: @"\033"
+                                    isARepeat: NO
+                                      keyCode: 9]
+           atStart: NO];
+}
+- (void)closeWindow
+{
+  [[panel window] performClose: nil];
+}
+- (void)giveUp
+{
+  gaveUp = YES;
+  [NSApp stopModal];
+}
+- (BOOL)endsWith:(SEL)action
+{
+  NSArray *modes = @[ NSModalPanelRunLoopMode ];
+  gaveUp = NO;
+  [self performSelector: action withObject: nil afterDelay: 0.3 inModes: modes];
+  [self performSelector: @selector(giveUp) withObject: nil afterDelay: 5.0
+                inModes: modes];
+  [panel runModal];
+  [NSObject cancelPreviousPerformRequestsWithTarget: self];
+  return !gaveUp;
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -115,6 +161,28 @@ int main(void)
       }
     PASS(inside, "long names are broken rather than cut off");
     PASS(listed, "and every file of a list has a line of its own");
+
+    /* The sentence of the engine for a file that is gone, once cut off. */
+    VEErrorPanel *wide = [[[VEErrorPanel alloc]
+      initWithMessage: @"The media service avformat could not open "
+        "/home/someone/Videos/Holiday 2026/Wednesday on the beach.mp4 and "
+        "nothing can be shown."
+          explanation: @"" detail: nil] autorelease];
+    BOOL whole = NO;
+    for (NSView *view in [[[wide window] contentView] subviews])
+      if ([view isKindOfClass: [NSTextField class]])
+        {
+          NSSize needed = [[(NSTextField *)view cell] cellSize];
+          whole = NSWidth([view frame]) >= needed.width
+            && NSHeight([view frame]) >= needed.height;
+        }
+    PASS(whole, "a long first line is shown to its end");
+
+    Impatient *user = [[Impatient new] autorelease];
+    user->panel = wide;
+    PASS([user endsWith: @selector(pressEscape)], "Escape closes the panel");
+    PASS([user endsWith: @selector(closeWindow)],
+         "and so does the button in its title bar");
     [empty release];
   }
 

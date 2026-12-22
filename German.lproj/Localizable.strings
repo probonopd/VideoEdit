@@ -915,3 +915,5 @@
 "None of the missing files is in this folder." = "In diesem Ordner liegt keine der fehlenden Dateien.";
 "Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File." = "Dateien werden an ihrem Namen und Inhalt erkannt. Eine Datei, die jetzt anders heißt, können Sie mit „Datei suchen“ zeigen.";
 "Locate Missing Media..." = "Fehlende Medien suchen …";
+"Import %lu files from \"%@\"?" = "%lu Dateien aus „%@“ importieren?";
+"Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are." = "Alle Filme, Fotos und Tonaufnahmen aus dem Ordner und den Ordnern darin kommen in die Mediathek. Die Dateien selbst bleiben, wo sie sind.";
