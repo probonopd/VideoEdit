@@ -56,6 +56,10 @@ typedef struct
                 lengthFrames:(int)lengthFrames
                   heldFrames:(int)heldFrames;
 
+/* What has to be drawn of a title: all of it, or without the background
+ * when the text comes in over it, which the filters then add. */
++ (NSDictionary *)titlePayloadToDraw:(VEClip *)clip;
+
 /* In the order they are applied. */
 - (NSArray<VEFilterSpec *> *)pictureFilters:(NSError **)error;
 - (NSArray<VEFilterSpec *> *)soundFilters;

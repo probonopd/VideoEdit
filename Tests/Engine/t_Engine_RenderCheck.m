@@ -427,15 +427,14 @@ static void checkStorylineAndSource(void)
 static void checkBlending(void)
 {
   struct { VEBlendMode mode; const char *name; double red, green; } modes[] = {
-    /* What the red corner becomes, which is (0.91, 0, 0) once it has been
-     * through the video encoder. */
+    /* What the red corner becomes. */
     { VEBlendModeNormal, "normal", 0.5, 0.5 },
-    { VEBlendModeMultiply, "multiply", 0.46, 0.0 },
+    { VEBlendModeMultiply, "multiply", 0.5, 0.0 },
     { VEBlendModeScreen, "screen", 1.0, 0.5 },
-    { VEBlendModeOverlay, "overlay", 0.91, 0.0 },
-    { VEBlendModeHardLight, "hard light", 0.91, 0.0 },
-    { VEBlendModeSoftLight, "soft light", 0.91, 0.0 },
-    { VEBlendModeDifference, "difference", 0.41, 0.5 },
+    { VEBlendModeOverlay, "overlay", 1.0, 0.0 },
+    { VEBlendModeHardLight, "hard light", 1.0, 0.0 },
+    { VEBlendModeSoftLight, "soft light", 1.0, 0.0 },
+    { VEBlendModeDifference, "difference", 0.5, 0.5 },
     { VEBlendModeExclusion, "exclusion", 0.5, 0.5 }
   };
   for (int i = 0; i < 8; i++)

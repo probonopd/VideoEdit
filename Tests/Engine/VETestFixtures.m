@@ -107,7 +107,8 @@ NSString *VETestToneMP4(void)
                   @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
                   @"-t 4 -af volume=2 -ac 2 "
                   @"-c:v libx264 -preset ultrafast -crf 16 -g 5 "
-                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+                  @"-vf scale=out_color_matrix=bt709 -pix_fmt yuv420p "
+                  @"-colorspace bt709 -c:a pcm_s16le -f mov");
 }
 
 NSString *VETestCornersMP4(void)
@@ -120,7 +121,52 @@ NSString *VETestCornersMP4(void)
                   @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
                   @"-t 4 -af volume=2 -ac 2 "
                   @"-c:v libx264 -preset ultrafast -crf 10 -g 5 "
-                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+                  @"-vf scale=out_color_matrix=bt709 -pix_fmt yuv420p "
+                  @"-colorspace bt709 -c:a pcm_s16le -f mov");
+}
+
+NSString *VETestGreyMP4(void)
+{
+  return generate(@"grey.mp4",
+                  @"-f lavfi -i color=0x666666:s=320x180:r=25 -t 4 "
+                  @"-vf scale=out_color_matrix=bt709 -c:v libx264 "
+                  @"-preset ultrafast -crf 10 -g 5 -colorspace bt709 "
+                  @"-pix_fmt yuv420p -an");
+}
+
+NSString *VETestShapeMP4(int width, int height)
+{
+  return generate([NSString stringWithFormat: @"white%dx%d.mp4", width, height],
+                  [NSString stringWithFormat:
+                    @"-f lavfi -i color=white:s=%dx%d:r=25 -t 4 "
+                    @"-c:v libx264 -preset ultrafast -crf 10 -g 5 "
+                    @"-pix_fmt yuv420p -an", width, height]);
+}
+
+NSString *VETestShakyMP4(void)
+{
+  return generate(@"shaky.mp4",
+                  @"-f lavfi -i \"testsrc2=s=400x240:r=25,"
+                  @"trim=end_frame=1,loop=99:1,setpts=N/25/TB,"
+                  @"crop=320:180:40+8*sin(n*1.3):30+6*cos(n*1.7)\" "
+                  @"-t 4 -c:v libx264 -preset ultrafast -crf 10 -g 5 "
+                  @"-pix_fmt yuv420p -an");
+}
+
+NSString *VETestLoudQuietWAV(void)
+{
+  return generate(@"loudquiet.wav",
+                  @"-f lavfi -i \"aevalsrc=0.5*sin(2*PI*440*t)"
+                  @"*if(lt(t\\,1)\\,1\\,0.05):s=48000:d=4\" "
+                  @"-ac 2 -c:a pcm_s16le");
+}
+
+NSString *VETestBurstWAV(void)
+{
+  return generate(@"burst.wav",
+                  @"-f lavfi -i \"aevalsrc=0.5*(random(0)*2-1)"
+                  @"*between(t\\,0.5\\,0.6):s=48000:d=4\" "
+                  @"-ac 2 -c:a pcm_s16le");
 }
 
 NSString *VETestNoiseWAV(int seed, double delaySeconds)

@@ -6,4 +6,6 @@
 
 #import "VEMediaEngine.h"
 
+NSString * const VEGraphFilesProperty = @"videoedit.files";
+NSString * const VEGraphFilesPrefix = @"VideoEdit-graph-";
 NSString * const VEMediaEngineErrorDomain = @"VEMediaEngineErrorDomain";

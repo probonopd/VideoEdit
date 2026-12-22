@@ -12,6 +12,7 @@
 #import "VEClip.h"
 #import "VEDuckingEffect.h"
 #import "VEEffectCatalog.h"
+#import "VEHexColor.h"
 #import "VEMediaAsset.h"
 #import "VEMediaEngine.h"
 #import "VEProject.h"
@@ -282,15 +283,15 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
     }
   else if ([eid isEqualToString: @"crop"])
     {
-      /* In pixels of the film's frame, which use_profile maps onto the
-       * media's own size. */
-      service = @"crop";
+      /* What is cut off is empty and the rest stays where it is. MLT's own
+       * crop makes the rest fill the frame again. */
+      double left = number(@"left"), top = number(@"top");
+      service = @"qtcrop";
       settings = @{
-        @"use_profile": @"1",
-        @"left": VENum(lround(number(@"left") * format.width / 100.0)),
-        @"right": VENum(lround(number(@"right") * format.width / 100.0)),
-        @"top": VENum(lround(number(@"top") * format.height / 100.0)),
-        @"bottom": VENum(lround(number(@"bottom") * format.height / 100.0))
+        @"rect": [NSString stringWithFormat: @"%@%%/%@%%:%@%%x%@%%",
+          VENum(left), VENum(top),
+          VENum(MAX(0.0, 100.0 - left - number(@"right"))),
+          VENum(MAX(0.0, 100.0 - top - number(@"bottom")))]
       };
     }
   else if ([eid isEqualToString: @"resize"])
@@ -348,12 +349,14 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
            * transfer curve instead of threshold/ratio, so one is built:
            * unity gain below the threshold, then the ratio's slope above
            * it, continued past 0 dB since compand extrapolates a curve's
-           * last segment. The name of the sox effect comes first. */
+           * last segment. The name of the sox effect comes first, and
+           * after the curve that nothing is added and that it was quiet
+           * before the clip: it starts pressed down otherwise. */
           double threshold = MIN(number(@"threshold"), -0.1);
           double outAtZero = threshold - threshold / MAX(number(@"ratio"), 0.01);
           return [VEFilterSpec filterWithService: @"sox.compand" settings: @{
             @"effect": [NSString stringWithFormat:
-              @"compand %@,%@ -70,-70,%@,%@,0,%@",
+              @"compand %@,%@ -70,-70,%@,%@,0,%@ 0 -90",
               VENum(number(@"attack") / 1000.0),
               VENum(number(@"release") / 1000.0),
               VENum(threshold), VENum(threshold), VENum(outAtZero)] }];
@@ -379,14 +382,18 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
           @"target_loudness": VENum(number(@"target")) }];
 
       case VEAudioEffectTypeNoiseReduction:
-        /* sox's own noisered needs a profile of the noise sampled from a
-         * quiet stretch of the SAME clip, a step this effect does not ask
-         * the user for; FFmpeg's afftdn needs no such profile, only a
-         * reduction amount, so strength maps onto that directly - up to
-         * 30 dB, well short of the filter's own 97 dB ceiling, since more
-         * starts to eat the wanted sound along with the noise. */
-        return [VEFilterSpec filterWithService: @"avfilter.afftdn" settings: @{
-          @"av.noise_reduction": VENum(MAX(number(@"strength") * 30.0, 0.01))
+        /* A gate, which closes on what is quieter than -35 dB: hiss and
+         * hum between words go down by up to 30 dB, and what is louder
+         * passes as it is. Real denoisers are not to be had: sox's needs
+         * a sample of the noise alone, which the user is not asked for,
+         * and those of FFmpeg give back their sound in blocks of their own
+         * length, which MLT throws away. */
+        return [VEFilterSpec filterWithService: @"avfilter.agate" settings: @{
+          @"av.threshold": @"0.018",
+          @"av.ratio": @"10",
+          @"av.attack": @"2",
+          @"av.release": @"100",
+          @"av.range": VENum(pow(10.0, -30.0 * number(@"strength") / 20.0))
         }];
     }
   return nil;
@@ -403,8 +410,10 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
           atFrame:(int)frame
           default:(double)value
 {
+  /* A key that is on the frame but for a rounding error counts from this
+   * frame on. */
   return keyframes.isEmpty
-    ? value : [keyframes valueAtTime: [self secondsAtFrame: frame]];
+    ? value : [keyframes valueAtTime: [self secondsAtFrame: frame] + 1e-6];
 }
 
 /* From nothing at the clip's first frame up to 1, and back to nothing at
@@ -600,9 +609,57 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
   return [VEFilterSpec filterWithService: @"qtblend" settings: settings];
 }
 
+static double VETitleRiseSeconds(VEClip *clip)
+{
+  return clip.isTitleClip
+    ? [clip.titlePayload[VETitleAnimationDurationKey] doubleValue] : 0.0;
+}
+
++ (NSDictionary *)titlePayloadToDraw:(VEClip *)clip
+{
+  if (VETitleRiseSeconds(clip) <= 0.0)
+    return clip.titlePayload;
+  NSMutableDictionary *payload =
+    [NSMutableDictionary dictionaryWithDictionary: clip.titlePayload];
+  [payload removeObjectForKey: VETitleBackgroundColorHexKey];
+  return payload;
+}
+
+/* The text comes up from below the frame into its place, over a
+ * background that stands still. In a clip that is too short for it the
+ * text is quicker, since it has to arrive. */
+- (VEFilterSpec *)titleRise
+{
+  double seconds = VETitleRiseSeconds(_clip);
+  if (seconds <= 0.0)
+    return nil;
+  int frames = MIN(VEFrameForSeconds(seconds, _format.fps), _last);
+  unsigned int colour = 0;   // in the order of its bytes: red is the last
+  NSColor *background =
+    [VEColorFromHexString(_clip.titlePayload[VETitleBackgroundColorHexKey])
+      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  if (background != nil)
+    {
+      NSNumber *alpha = _clip.titlePayload[VETitleBackgroundAlphaKey];
+      double a = alpha != nil ? [alpha doubleValue] : 1.0;
+      colour = (unsigned int)lround(a * 255.0) << 24
+        | (unsigned int)lround([background blueComponent] * 255.0) << 16
+        | (unsigned int)lround([background greenComponent] * 255.0) << 8
+        | (unsigned int)lround([background redComponent] * 255.0);
+    }
+  return [VEFilterSpec filterWithService: @"qtblend" settings: @{
+    @"rect": [NSString stringWithFormat: @"0=0 %d %dx%d 1;%d=0 0 %dx%d 1",
+                       _format.height, _format.width, _format.height,
+                       frames, _format.width, _format.height],
+    @"background_color": [NSString stringWithFormat: @"0x%08x", colour] }];
+}
+
 - (NSArray<VEFilterSpec *> *)pictureFilters:(NSError **)error
 {
   NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
+  VEFilterSpec *rise = [self titleRise];
+  if (rise != nil)
+    [filters addObject: rise];
   if (_clip.stabilizationEnabled && !_clip.isTitleClip)
     [filters addObject: [VEFilterSpec filterWithService: @"deshake"
                                                settings: @{}]];
