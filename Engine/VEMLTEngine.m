@@ -1899,6 +1899,11 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   return _durationSeconds;
 }
 
+- (double)frameRate
+{
+  return _fps;
+}
+
 - (void)setPreviewSize:(NSSize)size
 {
   if (size.width < 16 || size.height < 16)
