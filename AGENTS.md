@@ -279,6 +279,18 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   because `-boundingRectWithSize:options:attributes:` returns one line.
 - Try it: `./VideoEdit.app/VideoEdit -NSLanguages '(German)'`.
 
+## Wording
+
+- Use the terms of the industry, in the interface, the help and the manual:
+  Codec, Bitrate, GOP Size, Audio Ducking, Keyframes, Stabilization,
+  Transform, Opacity, Gain, Compressor, Chroma Key, J-cut. Users are meant to
+  learn the names that they will hear and find elsewhere. Do not replace
+  them by a description ("Steady the Picture") and do not hide them.
+- Explain them in a tooltip: one or two plain sentences on what it does and
+  when to use it, not the term again in other words. Every control with
+  such a term has one. In German use the term that German editors use, which
+  is often the English one (Keyframe, Codec, Ducking).
+
 ## Look of dialogs and panels
 
 - `VEDialogLayout` labels paint the window colour behind their text (the

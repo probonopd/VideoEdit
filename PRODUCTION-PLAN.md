@@ -238,6 +238,9 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 3. Should rarely used features (picture-in-picture preview window, spectrum display, watermark, blend modes) stay
    visible, move behind disclosure, or go? Proposed: disclosure, unless the control ledger shows they do not work.
 
+4. Decided on 2026-12-22: technical terms are not hidden or paraphrased. The interface uses the proper names of the
+   industry and explains them in tooltips.
+
 ## 12. Reports
 
 ### Phase 0, 2026-12-22
