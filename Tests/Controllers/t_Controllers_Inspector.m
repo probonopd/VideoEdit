@@ -451,6 +451,41 @@ int main(void)
     PASS([shot.effects count] == effects, "and undo removes it");
   }
 
+  /* --- the selection is kept, however the caller holds it --- */
+  {
+    extern BOOL NSZombieEnabled;
+    BOOL zombies = NSZombieEnabled;
+    NSZombieEnabled = YES;
+    VEClip *first = [document.project.timeline.mainTrack.clips firstObject];
+    VEClip *second = [document.project.timeline.mainTrack.clips lastObject];
+    double outOfSecond = second.sourceOut;
+    double outOfFirst = first.sourceOut;
+    NSAutoreleasePool *inner = [NSAutoreleasePool new];
+    [inspector showForClips: [NSMutableArray arrayWithObjects: first, second,
+                                             nil]];
+    [inner release];
+    PASS_RUNS([inspector setOutPointForSelectedClips],
+              "the selection outlives the list it was shown with");
+    PASS(first != second && fabs(second.sourceOut - outOfFirst) < 1e-9
+         && fabs(outOfSecond - outOfFirst) > 1e-9,
+         "and the buttons for several clips work on it (%g, was %g)",
+         second.sourceOut, outOfSecond);
+    [document.commandStack undo];
+
+    /* A selected clip can leave the project while it is still shown. */
+    VEClip *gone = [VEClip clipWithAssetID: @"asset"];
+    [inspector showForClip: gone];
+    [gone release];
+    PASS_RUNS([inspector showForClip: first],
+              "a clip that is shown is kept as long as it is shown");
+    [inspector showForClips: @[ first, second ]];
+    [inspector setDocument: nil];
+    PASS([inspector valueForKey: @"selectedClips"] == nil
+         && [inspector valueForKey: @"currentClip"] == nil,
+         "an inspector without a document lets go of the clips");
+    NSZombieEnabled = zombies;
+  }
+
   PASS_RUNS([inspector release],
             "an inspector showing a clip is released without a crash");
   PASS_RUNS([document release],

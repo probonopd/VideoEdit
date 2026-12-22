@@ -45,6 +45,7 @@ static const CGFloat kGroupSpacing = 12.0;
 
 @interface InspectorController () <NSTextViewDelegate>
 - (void)buildInterface;
+- (void)holdClip:(VEClip *)clip clips:(NSArray<VEClip *> *)clips;
 - (void)rebuildContent;
 - (void)forgetRowControls;
 - (void)showClipProperties;
@@ -89,8 +90,7 @@ static const CGFloat kGroupSpacing = 12.0;
   if (document == nil)
     {
       /* The project is going away and takes its clips along. */
-      _currentClip = nil;
-      _selectedClips = nil;
+      [self holdClip: nil clips: nil];
       return;
     }
   [self rebuildContent];
@@ -109,9 +109,24 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [self holdClip: nil clips: nil];
   [_panel release];
   [_contentView release];
   [super dealloc];
+}
+
+/* The clips shown are owned: the timeline hands over a list nobody else
+ * keeps, and an undo can take a clip out of the project before the
+ * selection follows. */
+- (void)holdClip:(VEClip *)clip clips:(NSArray<VEClip *> *)clips
+{
+  [clip retain];
+  [_currentClip release];
+  _currentClip = clip;
+  NSArray *copy = [clips copy];
+  [_selectedClips release];
+  _selectedClips = copy;
+  _currentEffect = nil;
 }
 
 - (BOOL)clipIsOnOverlayTrack:(VEClip *)clip
@@ -137,14 +152,13 @@ static const CGFloat kGroupSpacing = 12.0;
 
 - (void)showForClip:(VEClip *)clip
 {
-  _currentClip = clip;
-  _currentEffect = nil;
+  [self holdClip: clip clips: nil];
   [self rebuildContent];
 }
 
 - (void)showForEffect:(VEEffect *)effect onClip:(VEClip *)clip
 {
-  _currentClip = clip;
+  [self holdClip: clip clips: nil];
   _currentEffect = effect;
   [self rebuildContent];
 }
@@ -152,24 +166,19 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)showForTransitionOnClip:(VEClip *)clip edge:(NSInteger)edge
 {
   (void)edge;
-  _currentClip = clip;
-  _currentEffect = nil;
+  [self holdClip: clip clips: nil];
   [self rebuildContent];
 }
 
 - (void)clearSelection
 {
-  _currentClip = nil;
-  _currentEffect = nil;
-  _selectedClips = nil;
+  [self holdClip: nil clips: nil];
   [self rebuildContent];
 }
 
 - (void)showForClips:(NSArray<VEClip *> *)clips
 {
-  _currentClip = nil;
-  _currentEffect = nil;
-  _selectedClips = clips;
+  [self holdClip: nil clips: clips];
   [self rebuildContent];
 }
 
