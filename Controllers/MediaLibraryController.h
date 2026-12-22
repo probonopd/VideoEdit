@@ -16,6 +16,9 @@
   VideoDocument *_document;
   VEMediaBrowserView *_browserView;
   VEImportQueue *_importQueue;
+  /* What the browser shows, to notice when an edit changed the library. */
+  NSArray *_shownNames;
+  NSArray *_shownIDs;
 }
 
 @property (nonatomic, assign) VideoDocument *document;
@@ -25,6 +28,12 @@
 /* Takes everything in, folders as well as files. What is in the library
  * already is chosen there instead of being added a second time. */
 - (void)importFiles:(NSArray<NSURL *> *)urls;
+/* Asks before a folder with many files is imported; it may not be the one
+ * the user meant. */
+- (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder;
+/* A voice-over that was just recorded: into the library and onto a sound
+ * track at this time, as one step. */
+- (void)importVoiceOver:(NSURL *)url atTime:(double)time;
 - (void)importData:(NSData *)data withExtension:(NSString *)extension;
 /* Fills in the thumbnails and waveforms a project opened from disk does
  * not carry, in the background, and shows them as they arrive. */

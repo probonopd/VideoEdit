@@ -66,7 +66,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_widthField setAction: @selector(apply:)];
   [_heightField setTarget: self];
   [_heightField setAction: @selector(apply:)];
-  [layout addRowWithLabel: _(@"Frame Size:")
+  [layout addRowWithLabel: _(@"Resolution:")
                  controls: @[ _widthField,
                               [VEDialogLayout labelWithString: @"x"],
                               _heightField ]];
@@ -85,14 +85,14 @@ static const NSUInteger kTextSizeCount = 4;
   [layout addRowWithLabel: _(@"Proxies:") controls: @[ _proxyPopup ]];
 
   [layout beginGroup];
-  [layout addGroupTitle: _(@"Unsaved Work")];
+  [layout addGroupTitle: _(@"Autosave")];
   _recoverySlider = [VEDialogLayout sliderWithWidth: 160
                                            minValue: 1.0
                                            maxValue: 30.0];
   [_recoverySlider setTarget: self];
   [_recoverySlider setAction: @selector(apply:)];
   _recoveryLabel = [VEDialogLayout valueLabelWithString: @"2s" width: 60];
-  [layout addRowWithLabel: _(@"Write After:")
+  [layout addRowWithLabel: _(@"Autosave After:")
                  controls: @[ _recoverySlider, _recoveryLabel ]];
 
   [layout beginGroup];
@@ -112,16 +112,20 @@ static const NSUInteger kTextSizeCount = 4;
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
                                  action: @selector(close:)];
-  NSString *frame = _(@"Width and height of the picture in new projects");
+  NSString *frame = _(@"Width and height of the picture in new projects, "
+                      @"in pixels. 1920 x 1080 is Full HD.");
   [_widthField setToolTip: frame];
   [_heightField setToolTip: frame];
-  [_fpsField setToolTip: _(@"Pictures per second in new projects")];
+  [_fpsField setToolTip: 
+    _(@"Frames per second (fps) in new projects. Choose what the camera "
+      @"records, usually 25 or 30.")];
   [_proxyPopup setToolTip:
-    _(@"Whether small copies of large films are made, so that editing stays "
-      @"fluid. The exported film always uses the originals.")];
+    _(@"Proxies are small copies of large video files, made so that playback "
+      @"stays smooth while editing. The export always uses the originals.")];
   [_recoverySlider setToolTip:
-    _(@"How soon after a change a copy is written, from which the project "
-      @"can be recovered after a crash")];
+    _(@"How soon after a change a recovery copy is written, from which the "
+      @"project can be restored after a crash. Your own file changes only when "
+      @"you save.")];
   [_textSizePopup setToolTip: _(@"The size of the writing in the timeline")];
   [_contrastCheckbox setToolTip:
     _(@"Stronger colors that are easier to tell apart")];

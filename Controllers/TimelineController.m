@@ -17,6 +17,7 @@
 #import "VETimelineMarker.h"
 #import "VETextPrompt.h"
 #import "VEMediaAsset.h"
+#import "VEAssetCommands.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
 #import "VECommandStack.h"
@@ -549,7 +550,7 @@ static const double kFreezeFrameSeconds = 2.0;
   NSArray<VEClip *> *clips = [[self timelineView] selectedClips];
   if ([clips count] == 0)
     return;
-  [VETimelinePasteboard copyClips: clips];
+  [VETimelinePasteboard copyClips: clips fromProject: _document.project];
 }
 
 - (void)cutSelectedClips
@@ -564,31 +565,44 @@ static const double kFreezeFrameSeconds = 2.0;
   [self cutSelectedClips];
 }
 
-/* Where a clip that has no track of its own yet belongs. */
+/* Where a clip that has no track of its own yet belongs; its media may be
+ * among what is only being added with it. */
 - (VETrackKind)trackKindForNewClip:(VEClip *)clip
+                         newAssets:(NSArray<VEMediaAsset *> *)newAssets
 {
   if (clip.isTitleClip)
     return VETrackKindTitles;
   VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+  for (VEMediaAsset *added in newAssets)
+    if ([added.uniqueID isEqualToString: clip.assetID])
+      asset = added;
   return asset.mediaType == VEMediaTypeAudio ? VETrackKindMusic
                                              : VETrackKindMain;
 }
 
-/* Pictures go into the storyline, titles and music onto their own tracks. */
+/* Pictures go into the storyline, titles and music onto their own tracks.
+ * Clips from another project bring their media, in the same undo step. */
 - (void)timelineViewDidRequestPaste:(id)view
 {
   (void)view;
-  NSArray<VEClip *> *clips = [VETimelinePasteboard clipsFromPasteboard];
+  NSArray<VEMediaAsset *> *newAssets = nil;
+  NSArray<VEClip *> *clips =
+    [VETimelinePasteboard clipsForProject: _document.project
+                                newAssets: &newAssets];
   VETimeline *timeline = _document.project.timeline;
   double time = [self playheadTime];
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  if ([clips count] > 0 && [newAssets count] > 0)
+    [parts addObject: [[[VEAddAssetsCommand alloc]
+                         initWithProject: _document.project
+                                  assets: newAssets] autorelease]];
   for (NSNumber *kind in @[ @(VETrackKindMain), @(VETrackKindTitles),
                             @(VETrackKindMusic) ])
     {
       VETrackKind wanted = [kind integerValue];
       NSMutableArray<VEClip *> *group = [NSMutableArray array];
       for (VEClip *clip in clips)
-        if ([self trackKindForNewClip: clip] == wanted)
+        if ([self trackKindForNewClip: clip newAssets: newAssets] == wanted)
           [group addObject: clip];
       if ([group count] == 0)
         continue;

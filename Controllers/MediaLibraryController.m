@@ -18,12 +18,15 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 
 @interface MediaLibraryController () <VEMediaBrowserViewDelegate>
 @end
 
-@implementation MediaLibraryController
+/* More files than this out of a folder are not imported unasked. */
+static const NSUInteger kManyFiles = 20;
 
+@implementation MediaLibraryController
 
 - (instancetype)init
 {
@@ -42,6 +45,8 @@
   /* The queue may outlive its controller and must not call it then. */
   _importQueue.startHandler = nil;
   [_importQueue release];
+  [_shownNames release];
+  [_shownIDs release];
   [_browserView release];
   [super dealloc];
 }
@@ -62,11 +67,24 @@
       [_importQueue stopImporting];
       return;
     }
-  /* Every edit can bring media into the film or take it out. */
   [center addObserver: self
-             selector: @selector(showUsedMedia)
+             selector: @selector(projectDidChange:)
                  name: VECommandStackDidChangeNotification
                object: _document.commandStack];
+}
+
+/* Every edit, undo and redo can bring media into the film or take it out,
+ * and some change the library itself. */
+- (void)projectDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  if (![[_document.project.assets valueForKey: @"name"]
+          isEqual: _shownNames]
+      || ![[_document.project.assets valueForKey: @"uniqueID"]
+             isEqual: _shownIDs])
+    [self refreshBrowserAssets];
+  else
+    [self showUsedMedia];
 }
 
 - (void)showUsedMedia
@@ -97,7 +115,12 @@
 
 - (void)refreshBrowserAssets
 {
-  [_browserView setAssets: _document.project.assets];
+  NSArray<VEMediaAsset *> *assets = _document.project.assets;
+  [_shownNames release];
+  _shownNames = [[assets valueForKey: @"name"] copy];
+  [_shownIDs release];
+  _shownIDs = [[assets valueForKey: @"uniqueID"] copy];
+  [_browserView setAssets: assets];
   [self showUsedMedia];
 }
 
@@ -150,12 +173,72 @@
   if ([unknown count] == 0)
     return;
 
+  /* The files of one folder in such number may be the wrong folder. Asked
+   * only when the file dialog or the drag this comes from is over. */
+  NSString *folder = [[urls firstObject] path];
+  if ([urls count] < [files count] && [unknown count] > kManyFiles)
+    [self performSelector: @selector(importManyFiles:)
+               withObject: @[ unknown, [folder lastPathComponent] ]
+               afterDelay: 0.0];
+  else
+    [self startImport: unknown];
+}
+
+- (void)importManyFiles:(NSArray *)filesAndFolder
+{
+  NSArray<NSURL *> *files = filesAndFolder[0];
+  if (_document != nil
+      && [self confirmImportOfCount: [files count] from: filesAndFolder[1]])
+    [self startImport: files];
+}
+
+- (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder
+{
+  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+  [alert setAlertStyle: NSInformationalAlertStyle];
+  alert.messageText = [NSString stringWithFormat:
+    _(@"Import %lu files from \"%@\"?"), (unsigned long)count, folder];
+  alert.informativeText =
+    _(@"Every film, photo and sound in the folder and in the folders inside "
+      @"it goes into the library. The files themselves stay where they are.");
+  [alert addButtonWithTitle: _(@"Import")];
+  [alert addButtonWithTitle: _(@"Cancel")];
+  return [alert runModal] == NSAlertFirstButtonReturn;
+}
+
+- (void)startImport:(NSArray<NSURL *> *)unknown
+{
   [self prepareToShowProgress];
   [_importQueue importFiles: unknown
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,
                           NSDictionary<NSURL *, NSError *> *errors)
     {
       [self handleImportCompletion: assets errors: errors];
+    }];
+}
+
+- (void)importVoiceOver:(NSURL *)url atTime:(double)time
+{
+  if (_document == nil)
+    return;
+  [self prepareToShowProgress];
+  [_importQueue importFiles: @[ url ]
+      completionHandler: ^(NSArray<VEMediaAsset *> *assets,
+                          NSDictionary<NSURL *, NSError *> *errors)
+    {
+      if ([assets count] == 0 || _document == nil)
+        {
+          [self handleImportCompletion: assets errors: errors];
+          return;
+        }
+      VEAddRecordingCommand *cmd =
+        [[VEAddRecordingCommand alloc] initWithProject: _document.project
+                                                 asset: [assets firstObject]
+                                                atTime: time];
+      [_document.commandStack executeCommand: cmd];
+      [cmd release];
+      [self handleImportCompletion: @[] errors: errors];
+      [_document.timelineController refreshAfterModelChange: self];
     }];
 }
 

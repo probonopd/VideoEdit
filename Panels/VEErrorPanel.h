@@ -16,6 +16,7 @@
   NSString *_explanationText;
   NSString *_detailText;
   BOOL _detailsVisible;
+  BOOL _presented;
 }
 
 /* Shows the error and returns when the user has read it. */
