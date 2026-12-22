@@ -138,7 +138,21 @@
 {
   if ([_times count] == 0 || time == 0.0)
     return;
-  if (_times[0].doubleValue < time)
+  /* A curve that eases is described by both of its ends, so the key it
+   * leaves from stays, before the start. */
+  NSUInteger passed = 0;
+  while (passed < [_times count] && _times[passed].doubleValue <= time)
+    passed++;
+  if (passed > 0 && passed < [_times count]
+      && _times[passed - 1].doubleValue < time
+      && _styles[passed - 1].integerValue == VEKeyframeStyleSmooth)
+    {
+      NSRange before = NSMakeRange(0, passed - 1);
+      [_times removeObjectsInRange: before];
+      [_values removeObjectsInRange: before];
+      [_styles removeObjectsInRange: before];
+    }
+  else if (_times[0].doubleValue < time)
     {
       double value = [self valueAtTime: time];
       VEKeyframeStyle style = VEKeyframeStyleLinear;

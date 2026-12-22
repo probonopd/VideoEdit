@@ -32,6 +32,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
  * written to. Nil for the built-in effects, which the engine knows. */
 @property (nonatomic, readonly, copy) NSString *property;
 
+/* One or two sentences for a tooltip on what the number does. English;
+ * the interface shows _(spec.helpText). Nil when a plugin gives none. */
+@property (nonatomic, readonly, copy) NSString *helpText;
+
 @end
 
 /* A curated effect as offered to the user (SPEC 17): stable ID plus human
@@ -51,6 +55,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 /* For an effect from a plugin: the MLT filter it stands for. Nil for the
  * built-in effects. */
 @property (nonatomic, readonly, copy) NSString *service;
+
+/* What the effect does and when to use it, for a tooltip. English; the
+ * interface shows _(definition.helpText). Nil when a plugin gives none. */
+@property (nonatomic, readonly, copy) NSString *helpText;
 
 - (VEEffectParameterSpec *)parameterNamed:(NSString *)name;
 
@@ -86,7 +94,7 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 
 /* Effects described by .veeffect files (SPEC 40): a plist naming an id,
  * a label, a category, the MLT filter and its numbers with the filter
- * property each is written to. The catalogue reads the Effects folder of
+ * property each is written to, and "help" texts for either. The catalogue reads the Effects folder of
  * VideoEdit in every Library domain by itself; this adds another folder.
  * A file that is broken, or whose id is already taken, is skipped.
  * Returns how many effects were added. */

@@ -5,6 +5,7 @@
  */
 
 #import "VEHelpPanel.h"
+#import "VEGlossary.h"
 #import "AppearanceMetrics.h"
 
 static const CGFloat kWindowWidth = 560.0;
@@ -76,9 +77,17 @@ static const CGFloat kWindowHeight = 520.0;
   NSArray *table = @[
     @[ _(@"Put pictures and sound into my film"),
        _(@"Choose %@ and pick the files. Click one of them in the library, "
-         @"then click Add under the viewer. Pictures go into the storyline, "
-         @"music goes onto its own track."),
-       @[ @[ file, _(@"Import Media...") ] ] ],
+         @"then click Add under the viewer. Pictures go to the cut nearest to "
+         @"the playhead, or to the end; music goes onto its own track. %@ "
+         @"cuts the clip at the playhead in two and puts the pictures "
+         @"there. %@ always adds at the end."),
+       @[ @[ file, _(@"Import Media...") ],
+          @[ timeline, _(@"Insert at Playhead") ],
+          @[ timeline, _(@"Append to Film") ] ] ],
+    @[ _(@"Change how long photos and titles are seen"),
+       _(@"Click the photo or title; hold Shift to select several. Choose %@ "
+         @"and type the seconds."),
+       @[ @[ clip, _(@"Duration...") ] ] ],
     @[ _(@"Cut something out of the middle of a clip"),
        _(@"Put the playhead where the part begins and choose %@. Do the same "
          @"where it ends. Click the part in between and choose %@; the rest "
@@ -100,7 +109,7 @@ static const CGFloat kWindowHeight = 520.0;
     @[ _(@"Play a clip backwards"),
        _(@"Click the clip and choose %@. Choose it again to play the clip "
          @"forwards."),
-       @[ @[ clip, speed, _(@"Play Backwards") ] ] ],
+       @[ @[ clip, speed, _(@"Reverse") ] ] ],
     @[ _(@"Hold a picture still for a moment"),
        _(@"Put the playhead on the picture and choose %@."),
        @[ @[ clip, _(@"Add Freeze Frame") ] ] ],
@@ -109,19 +118,26 @@ static const CGFloat kWindowHeight = 520.0;
        @[ @[ clip, volume, _(@"Quiet 50%") ],
           @[ clip, volume, _(@"Loud 200%") ],
           @[ clip, volume, _(@"Mute") ],
-          @[ clip, volume, _(@"Back to Normal") ] ] ],
+          @[ clip, volume, _(@"Reset Volume") ] ] ],
     @[ _(@"Let the sound come in or end softly"),
        _(@"Click the clip or the music and choose %@ or %@."),
-       @[ @[ clip, volume, _(@"Fade In Sound") ],
-          @[ clip, volume, _(@"Fade Out Sound") ] ] ],
+       @[ @[ clip, volume, _(@"Audio Fade In") ],
+          @[ clip, volume, _(@"Audio Fade Out") ] ] ],
+    @[ _(@"Let the music stop when the film does"),
+       _(@"Click the music and choose %@. It is cut off after the last "
+         @"picture and fades out."),
+       @[ @[ clip, _(@"End with Film") ] ] ],
     @[ _(@"Begin or end the film in black"),
        _(@"Click the first clip and choose %@. Click the last clip and choose "
          @"%@."),
-       @[ @[ clip, transition, _(@"Fade In from Black") ],
-          @[ clip, transition, _(@"Fade Out to Black") ] ] ],
+       @[ @[ clip, transition, _(@"Video Fade In") ],
+          @[ clip, transition, _(@"Video Fade Out") ] ] ],
     @[ _(@"Blend one clip into the next"),
-       _(@"Click the first of the two clips, put the playhead near its end "
-         @"and choose %@. %@ makes it a plain cut again."),
+       _(@"Put the playhead near the cut and choose %@. The window says "
+         @"between which clips the transition goes, and can add it at all "
+         @"cuts of the film. With several clips selected it goes to every "
+         @"cut between them. %@ makes the cuts at a selected clip plain "
+         @"again."),
        @[ @[ clip, transition, _(@"Add Transition...") ],
           @[ clip, transition, _(@"Remove Transitions") ] ] ],
     @[ _(@"Write a title over the picture"),
@@ -313,6 +329,23 @@ static void Append(NSMutableAttributedString *text, NSString *string,
              METRICS_FONT_SYSTEM_REGULAR_13, style);
     }
   [self showText: text title: _(@"How Do I...")];
+  [text release];
+  [style release];
+}
+
+- (void)showGlossary
+{
+  NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+  [style setParagraphSpacing: METRICS_SPACE_12];
+  NSMutableAttributedString *text = [[NSMutableAttributedString alloc] init];
+  for (NSArray<NSString *> *entry in [VEGlossary entries])
+    {
+      Append(text, [entry[0] stringByAppendingString: @"\n"],
+             METRICS_FONT_SYSTEM_BOLD_13, [NSParagraphStyle defaultParagraphStyle]);
+      Append(text, [entry[1] stringByAppendingString: @"\n"],
+             METRICS_FONT_SYSTEM_REGULAR_13, style);
+    }
+  [self showText: text title: _(@"Glossary")];
   [text release];
   [style release];
 }

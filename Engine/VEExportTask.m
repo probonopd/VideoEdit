@@ -525,6 +525,16 @@ static NSString *VEPercentageInLine(NSString *line)
   return [escaped autorelease];
 }
 
+/* How long the film is: the graph's first producer lies under all of it. */
+- (double)graphSeconds
+{
+  double rate = [[self graphProfile: @"frame_rate_num"] doubleValue]
+    / MAX(1.0, [[self graphProfile: @"frame_rate_den"] doubleValue]);
+  double frames = [[self graphText:
+    @"<property name=\"length\">([0-9]+)</property>"] doubleValue];
+  return rate > 0.0 ? frames / rate : 0.0;
+}
+
 /* Consumer options after "avformat:<path>" for the given video encoder.
  * Unknown or empty settings are simply not emitted rather than guessed
  * at. Size and rate are not among them: they are in the graph, and melt
@@ -560,10 +570,39 @@ static NSString *VEPercentageInLine(NSString *line)
   else
     {
       emit(@"vcodec", encoder);
+      /* The other name of H.265 in these files, hev1, which is the one the
+       * muxer takes by itself, is not opened by many players. */
+      NSString *format = _settings[VEExportFormatKey] ?: @"mp4";
+      if (([encoder hasPrefix: @"hevc"] || [encoder isEqualToString: @"libx265"])
+          && [@[ @"mp4", @"mov" ] containsObject: format])
+        emit(@"vtag", @"hvc1");
       NSNumber *videoBitrateNum = _settings[VEExportVideoBitrateKey];
       if (videoBitrateNum != nil)
-        emit(@"vb", [NSString stringWithFormat: @"%ldk",
-                              (long) [videoBitrateNum integerValue]]);
+        {
+          double kbps = [videoBitrateNum doubleValue];
+          emit(@"vb", [NSString stringWithFormat: @"%ldk", lround(kbps)]);
+          /* An encoder makes up for a costly scene later in the film. The
+           * shorter the film, the less there is of later, so the peak and
+           * the buffer (VBV) that it may be exceeded by grow with the
+           * length: from a constant bitrate to twice the average at one
+           * minute. SVT-AV1 refuses a peak together with an average. */
+          double seconds = [self graphSeconds];
+          if (![encoder isEqualToString: @"libsvtav1"])
+            {
+              /* libvpx heeds neither unless the bitrate is constant. */
+              BOOL constant = [encoder isEqualToString: @"libvpx-vp9"]
+                && seconds < 60.0;
+              double peak = constant ? kbps
+                : kbps * (1.0 + MIN(1.0, seconds / 60.0));
+              emit(@"maxrate", [NSString stringWithFormat: @"%ldk",
+                                         lround(peak)]);
+              if (constant)
+                emit(@"minrate", [NSString stringWithFormat: @"%ldk",
+                                           lround(peak)]);
+              emit(@"bufsize", [NSString stringWithFormat: @"%ldk",
+                lround(kbps * MIN(2.0, MAX(0.5, seconds / 4.0)))]);
+            }
+        }
       emit(@"g", _settings[VEExportGOPKey]);
       /* NVENC's own preset naming; every other encoder rejects "p4". */
       if (gpuType == VEExportGpuTypeNVENC)

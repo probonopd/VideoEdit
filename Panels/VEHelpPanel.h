@@ -42,6 +42,8 @@
 
 - (void)showGuide;
 - (void)showKeyboardShortcuts;
+/* The words of the trade, see VEGlossary. */
+- (void)showGlossary;
 
 @property (nonatomic, readonly) NSWindow *window;
 @property (nonatomic, readonly) NSTextView *textView;

@@ -43,6 +43,25 @@ extern const double VEMenuFadeSeconds;
  * it is done with its own event. */
 - (void)showSpeedDialog;
 
+/* Those that stand still, so their length can be anything: titles, photos
+ * and freeze frames. */
+- (NSArray<VEClip *> *)selectedClipsWithoutSpeed;
+/* Makes clips last this long, or as long as their media does. */
+- (void)setDuration:(double)seconds
+           forClips:(NSArray<VEClip *> *)clips
+              named:(NSString *)name;
+/* The clips that would change by that. */
+- (NSArray<VEClip *> *)clips:(NSArray<VEClip *> *)clips
+             withoutDuration:(double)seconds;
+/* Asks how long the clips without a speed should last, once the menu that
+ * wants it is done with its own event. */
+- (void)showDurationDialog;
+
+/* The selected sounds beside the storyline that go on after its last
+ * picture; they can be made to end with it, fading out. */
+- (NSArray<VEClip *> *)selectedClipsOutlastingFilm;
+- (void)endSelectedClipsWithFilm;
+
 - (void)setMutedForSelectedClips:(BOOL)muted;
 - (void)setVolumeForSelectedClips:(double)volume;
 /* Of the sound. 0 takes the fade away; no fade is longer than half of its clip. */

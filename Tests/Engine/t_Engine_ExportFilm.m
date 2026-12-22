@@ -339,6 +339,59 @@ static void checkFormat(void)
     }
 }
 
+/* What ffprobe says about the picture of a file. */
+static NSString *said(NSString *path, NSString *entries)
+{
+  FILE *probe = popen([[NSString stringWithFormat: @"ffprobe -v error "
+    @"-select_streams v -show_entries stream=%@ -of csv=p=0 '%@'", entries,
+    path] UTF8String], "r");
+  char line[256] = "";
+  fgets(line, sizeof(line), probe);
+  pclose(probe);
+  return [@(line) stringByTrimmingCharactersInSet:
+           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+/* Many players open H.265 in MP4 and MOV only under the name hvc1. */
+static void checkHEVCTag(void)
+{
+  VEProject *project = film(320, 180);
+  [project.timeline appendClipsToMain:
+    @[ clipOf(project, VETestToneMP4(), 0.4) ]];
+  for (NSString *format in @[ @"mp4", @"mov" ])
+    PASS_EQUAL(said(exported(project, 320, 180,
+                 @{ VEExportCodecKey: @(VEExportCodecH265),
+                    VEExportFormatKey: format }), @"codec_tag_string"),
+               @"hvc1", "H.265 in %s is tagged hvc1", [format UTF8String]);
+  PASS_EQUAL(said(exported(project, 320, 180, @{ VEExportFormatKey: @"mp4" }),
+                  @"codec_tag_string"), @"avc1", "and H.264 is avc1");
+}
+
+/* A picture that could take any number of bits keeps to its bitrate, also
+ * in a film too short for an average. */
+static void checkBitrate(void)
+{
+  NSString *noise =
+    [VETestFixtureDir() stringByAppendingPathComponent: @"noise.mp4"];
+  VETestRunShell([NSString stringWithFormat: @"ffmpeg -v error -y -f lavfi "
+    @"-i testsrc2=s=640x360:r=25,noise=alls=40:allf=t -t 4 -c:v libx264 "
+    @"-preset ultrafast -pix_fmt yuv420p '%@'", noise]);
+  VEProject *project = film(640, 360);
+  [project.timeline appendClipsToMain: @[ clipOf(project, noise, 3.0) ]];
+  NSDictionary *codecs = @{ @"H.264": @(VEExportCodecH264),
+    @"H.265": @(VEExportCodecH265), @"VP9": @(VEExportCodecVP9) };
+  for (NSString *name in codecs)
+    {
+      NSString *path = exported(project, 640, 360, @{
+        VEExportCodecKey: codecs[name],
+        VEExportFormatKey: @"mp4", VEExportVideoBitrateKey: @1000 });
+      double rate = [said(path, @"bit_rate") doubleValue] / 1000.0;
+      PASS(rate > 500.0 && rate < 1300.0,
+           "three seconds of %s noise at 1000 kbit/s take %.0f",
+           [name UTF8String], rate);
+    }
+}
+
 static void checkAV1(void)
 {
   VEProject *project = film(320, 180);
@@ -346,7 +399,8 @@ static void checkAV1(void)
     @[ clipOf(project, VETestToneMP4(), 1.0) ]];
   NSDate *start = [NSDate date];
   NSString *path = exported(project, 320, 180,
-                            @{ VEExportCodecKey: @(VEExportCodecAV1) });
+                            @{ VEExportCodecKey: @(VEExportCodecAV1),
+                               VEExportVideoBitrateKey: @1000 });
   double seconds = -[start timeIntervalSinceNow];
   PASS(path != nil && VETestFilePicture(path, 0.5, 160, 90) != nil,
        "AV1 is written (%.1f s for one second of film)", seconds);
@@ -362,6 +416,8 @@ int main(void)
   checkSettings();
   checkMoreSettings();
   checkWatermark();
+  checkHEVCTag();
+  checkBitrate();
   checkAV1();
   [pool release];
   NSSet<NSString *> *left = files();

@@ -11,7 +11,7 @@
 #import "VEImportQueue.h"
 #import "VEErrorPanel.h"
 #import "VETextPrompt.h"
-#import "TimelineController.h"
+#import "TimelineController+Adding.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VEClip.h"
@@ -462,48 +462,10 @@ static const NSUInteger kManyFiles = 20;
   [self addAssetsToTimeline: [_browserView selectedAssets]];
 }
 
-/* Sound plays under the film on the music track at the playhead, every
- * other kind of media follows on the storyline. */
 - (void)addAssetsToTimeline:(NSArray<VEMediaAsset *> *)assets
 {
-  if ([assets count] == 0 || _document == nil)
-    return;
-
-  NSMutableArray<VEClip *> *storyline = [NSMutableArray array];
-  NSMutableArray<VEClip *> *sound = [NSMutableArray array];
-  for (VEMediaAsset *asset in assets)
-    {
-      VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
-      clip.sourceIn = 0.0;
-      clip.sourceOut = asset.durationSeconds > 0.0
-        ? asset.durationSeconds
-        : _document.project.settings.defaultImageDuration;
-      [(asset.mediaType == VEMediaTypeAudio ? sound : storyline)
-        addObject: clip];
-      [clip release];
-    }
-
-  if ([storyline count] > 0)
-    {
-      VEAddClipsCommand *cmd =
-        [[VEAddClipsCommand alloc]
-            initWithTimeline: _document.project.timeline
-                       clips: storyline];
-      [_document.commandStack executeCommand: cmd];
-      [cmd release];
-    }
-  if ([sound count] > 0)
-    {
-      VEAddClipsCommand *cmd =
-        [[VEAddClipsCommand alloc]
-            initWithTimeline: _document.project.timeline
-                       clips: sound
-                     onTrack: VETrackKindMusic
-                      atTime: [_document.timelineController playheadTime]];
-      [_document.commandStack executeCommand: cmd];
-      [cmd release];
-    }
-  [_document.timelineController refreshAfterModelChange: self];
+  [_document.timelineController addAssets: assets
+                                placement: VEAddAtNearestCut];
 }
 
 - (void)mediaBrowserDidRequestMissingMedia:(id)browser

@@ -5,6 +5,8 @@
  */
 
 #import "TimelineController.h"
+#import "TimelineController+Adding.h"
+#import "TimelineController+ClipSettings.h"
 
 #import "VideoDocument.h"
 #import "VETimelineView.h"
@@ -55,8 +57,20 @@
 {
   _timelineView.delegate = nil;
   [_waveformStore release];
-  [_transitionTargetClipID release];
+  [_transitionPlaces release];
   [super dealloc];
+}
+
+/* The picker outlives the project it was opened for. */
+- (void)setDocument:(VideoDocument *)document
+{
+  _document = document;
+  TransitionPicker *picker = [TransitionPicker sharedPicker];
+  if (document == nil && picker.delegate == self)
+    {
+      picker.delegate = nil;
+      [picker close];
+    }
 }
 
 - (void)setTimelineView:(VETimelineView *)view
@@ -92,7 +106,13 @@
   [engine synchronizeWithProject: _document.project error: &error];
   if (error != nil)
     NSLog(@"TimelineController: engine sync failed: %@", error.localizedDescription);
-  [_document.viewerController timelineDidChange];
+  /* The engine holds the film now and no longer the media the viewer was
+   * showing, so the viewer goes along. */
+  ViewerController *viewer = _document.viewerController;
+  if ([viewer showsAsset])
+    [viewer showTimelineAtTime: [self playheadTime]];
+  else
+    [viewer timelineDidChange];
 }
 
 #pragma mark - Command helpers
@@ -246,11 +266,10 @@
 - (void)toggleTimelinePlayback:(id)sender
 {
   (void)sender;
-  if (_document.viewerController != nil)
-    {
-      [self syncEngineWithTimeline];
-      [_document.viewerController togglePlayPause: nil];
-    }
+  ViewerController *viewer = _document.viewerController;
+  if (![viewer isPlaying])
+    [self syncEngineWithTimeline];
+  [viewer togglePlayPause: nil];
 }
 
 - (void)timelineViewDidRequestTogglePlayback:(id)view
@@ -652,26 +671,31 @@ static const double kFreezeFrameSeconds = 2.0;
                    onTrackWithID:(NSString *)trackID
 {
   (void)view;
+  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
   for (NSString *assetID in assetIDs)
     {
       VEMediaAsset *asset = [_document.project assetWithID: assetID];
       if (asset == nil)
         continue;
-      VEClip *clip = [VEClip clipWithAssetID: assetID];
-      clip.sourceIn = 0.0;
-      clip.sourceOut = asset.durationSeconds > 0.0 ? asset.durationSeconds : _document.project.settings.defaultImageDuration;
-      [clips addObject: clip];
+      [assets addObject: asset];
+      [clips addObject: [self clipForAsset: asset]];
     }
-
   if ([clips count] == 0)
     return;
 
+  VETimeline *timeline = _document.project.timeline;
+  if ([trackID isEqualToString: timeline.mainTrack.uniqueID])
+    {
+      [self setPlayheadTime: time];
+      [self addAssets: assets placement: VEAddAtNearestCut];
+      return;
+    }
   VEAddClipsCommand *cmd =
-    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                         clips: clips
-                                 onTrackWithID: trackID
-                                        atTime: time];
+    [[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                          clips: clips
+                                  onTrackWithID: trackID
+                                         atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];
@@ -680,11 +704,31 @@ static const double kFreezeFrameSeconds = 2.0;
 - (void)chooseTransitionForClipWithID:(NSString *)clipID
                                  edge:(VETransitionEdge)edge
 {
-  [_transitionTargetClipID release];
-  _transitionTargetClipID = [clipID copy];
-  _transitionTargetEdge = edge;
+  VETimeline *timeline = _document.project.timeline;
+  VEClip *clip = [timeline clipWithID: clipID];
+  if (clip == nil)
+    return;
+  [self showTransitionPickerForPlaces: @[ [self placeAtEdge: edge
+                                                     ofClip: clip] ]];
+}
+
+- (void)chooseTransition
+{
+  NSArray<NSArray *> *places = [self placesForNewTransition];
+  if ([places count] == 0)
+    NSBeep();
+  else
+    [self showTransitionPickerForPlaces: places];
+}
+
+- (void)showTransitionPickerForPlaces:(NSArray<NSArray *> *)places
+{
+  [_transitionPlaces release];
+  _transitionPlaces = [places copy];
   TransitionPicker *picker = [TransitionPicker sharedPicker];
   picker.delegate = self;
+  picker.placeDescription = [self descriptionOfPlaces: places];
+  picker.numberOfCuts = [[self cutsOfStoryline] count];
   [picker showTransitionPicker];
 }
 
@@ -758,29 +802,40 @@ static const double kFreezeFrameSeconds = 2.0;
 - (void)addMarkerAtPlayhead:(id)sender
 {
   (void)sender;
+  [self addMarkerAtTime: [self playheadTime] label: @""];
+}
+
+- (void)addMarkerAtTime:(double)time label:(NSString *)label
+{
   VEAddMarkerCommand *cmd =
     [[VEAddMarkerCommand alloc] initWithTimeline: _document.project.timeline
-                                            time: [self playheadTime]
-                                           label: @""];
+                                            time: time
+                                           label: label];
   [_document.commandStack executeCommand: cmd];
   [self timelineView].selectedMarkerID = [cmd markerID];
   [cmd release];
   [self refreshAfterModelChange: self];
 }
 
+/* The marker is made once its name is known, so that one undo takes it
+ * back. */
 - (void)timelineView:(id)view requestAddMarkerAtTime:(double)time
 {
   (void)view;
-  VEAddMarkerCommand *cmd =
-    [[VEAddMarkerCommand alloc] initWithTimeline: _document.project.timeline
-                                            time: time
-                                           label: @""];
-  [_document.commandStack executeCommand: cmd];
-  [self timelineView].selectedMarkerID = [cmd markerID];
-  [cmd release];
-  [self refreshAfterModelChange: self];
-  [self timelineView: view requestRenameMarkerWithID:
-    [self timelineView].selectedMarkerID];
+  [self performSelector: @selector(promptForNewMarkerAtTime:)
+             withObject: @(time)
+             afterDelay: 0.0];
+}
+
+- (void)promptForNewMarkerAtTime:(NSNumber *)time
+{
+  if (_document == nil)
+    return;
+  NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
+                                         label: _(@"Name:")
+                                          text: @""];
+  if (label != nil)
+    [self addMarkerAtTime: [time doubleValue] label: label];
 }
 
 /* Asks for the name in a panel, as there is nowhere on the ruler to type.
@@ -956,97 +1011,184 @@ static const double kFreezeFrameSeconds = 2.0;
 
 #pragma mark - TransitionPickerDelegate
 
-/* Where a transition from the picker goes when it was not opened for one
- * clip edge: between two selected neighbours; otherwise at the edge of the
- * (first) selected clip nearer to the playhead; without a selection at the
- * nearer edge of the storyline clip under the playhead. */
-- (BOOL)boundaryForNewTransitionClip:(VEClip **)outClip
-                                edge:(VETransitionEdge *)outEdge
+/* A place for a transition is the ID of a clip and the edge of it. The cut
+ * between two storyline clips is the end of the left one. */
+- (NSArray *)placeAtEdge:(VETransitionEdge)edge ofClip:(VEClip *)clip
+{
+  VEClip *before = [_document.project.timeline clipBefore: clip];
+  if (edge == VETransitionEdgeIn && before != nil)
+    return @[ before.uniqueID, @(VETransitionEdgeOut) ];
+  return @[ clip.uniqueID, @(edge) ];
+}
+
+- (NSArray<VEClip *> *)storylineClips
+{
+  return [_document.project.timeline.mainTrack.clips
+    sortedArrayUsingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+      return [@(a.timelineStart) compare: @(b.timelineStart)];
+    }];
+}
+
+- (NSArray<NSArray *> *)cutsOfStoryline
+{
+  NSMutableArray<NSArray *> *cuts = [NSMutableArray array];
+  NSArray<VEClip *> *clips = [self storylineClips];
+  for (NSUInteger i = 1; i < [clips count]; i++)
+    [cuts addObject: [self placeAtEdge: VETransitionEdgeIn ofClip: clips[i]]];
+  return cuts;
+}
+
+/* The one nearest to the playhead. A cut is the time where the next clip
+ * begins. */
+- (NSArray *)nearestOfPlaces:(NSArray<NSArray *> *)places
 {
   VETimeline *timeline = _document.project.timeline;
-  NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
-  if ([selected count] == 2)
+  double playhead = [self playheadTime];
+  NSArray *nearest = nil;
+  double smallest = DBL_MAX;
+  for (NSArray *place in places)
     {
-      VEClip *first = selected[0];
-      VEClip *second = selected[1];
-      VEClip *left = [timeline clipBefore: second] == first ? first
-                   : [timeline clipBefore: first] == second ? second : nil;
-      if (left != nil)
+      VEClip *clip = [timeline clipWithID: place[0]];
+      double time = [place[1] integerValue] == VETransitionEdgeOut
+        ? clip.timelineEnd - [timeline overlapAfterClip: clip]
+        : clip.timelineStart;
+      if (fabs(time - playhead) < smallest)
         {
-          *outClip = left;
-          *outEdge = VETransitionEdgeOut;
-          return YES;
+          smallest = fabs(time - playhead);
+          nearest = place;
         }
     }
+  return nearest;
+}
 
-  VEClip *clip = [selected firstObject];
-  double playhead = [self timelineView].playheadTime;
-  if (clip == nil)
+/* Where a transition from the picker goes when it was not opened for one
+ * edge: to every cut between selected storyline clips; with one selected
+ * to the nearer of its cuts; otherwise to the cut nearest to the playhead.
+ * A selected title or sound has no say in it. A film of one clip has only
+ * its beginning and its end. */
+- (NSArray<NSArray *> *)placesForNewTransition
+{
+  NSArray<VEClip *> *clips = [self storylineClips];
+  NSArray<NSString *> *selected = [self timelineView].selectedClipIDs;
+  NSMutableArray<NSArray *> *between = [NSMutableArray array];
+  NSMutableArray<NSArray *> *beside = [NSMutableArray array];
+  for (NSUInteger i = 1; i < [clips count]; i++)
     {
-      for (VEClip *c in timeline.mainTrack.clips)
-        {
-          if (playhead >= c.timelineStart && playhead < c.timelineEnd)
-            clip = c;
-        }
+      BOOL left = [selected containsObject: [clips[i - 1] uniqueID]];
+      BOOL right = [selected containsObject: [clips[i] uniqueID]];
+      NSArray *cut = [self placeAtEdge: VETransitionEdgeIn ofClip: clips[i]];
+      if (left && right)
+        [between addObject: cut];
+      if (left || right)
+        [beside addObject: cut];
     }
-  if (clip == nil)
-    return NO;
-  *outClip = clip;
-  *outEdge = fabs(playhead - clip.timelineStart)
-             < fabs(clip.timelineEnd - playhead)
-    ? VETransitionEdgeIn : VETransitionEdgeOut;
-  return YES;
+  if ([between count] > 0)
+    return between;
+
+  NSArray<NSArray *> *possible = [beside count] > 0 ? beside
+                                                    : [self cutsOfStoryline];
+  if ([possible count] == 0 && [clips count] == 1)
+    possible = @[ [self placeAtEdge: VETransitionEdgeIn ofClip: clips[0]],
+                  [self placeAtEdge: VETransitionEdgeOut ofClip: clips[0]] ];
+  NSArray *nearest = [self nearestOfPlaces: possible];
+  return nearest != nil ? @[ nearest ] : @[];
 }
 
 - (BOOL)canAddTransition
 {
-  VEClip *clip = nil;
-  VETransitionEdge edge = VETransitionEdgeOut;
-  if (![self boundaryForNewTransitionClip: &clip edge: &edge])
-    return NO;
-  return clip.isTitleClip
-         || [_document.project assetWithID: clip.assetID].mediaType
-              != VEMediaTypeAudio;
+  return [[self placesForNewTransition] count] > 0;
+}
+
+- (NSString *)nameOfClip:(VEClip *)clip
+{
+  if (clip.isTitleClip)
+    return clip.titlePayload[VETitleTextKey] ?: _(@"Title");
+  return [_document.project assetWithID: clip.assetID].name;
+}
+
+- (NSString *)descriptionOfPlaces:(NSArray<NSArray *> *)places
+{
+  if ([places count] > 1)
+    return [NSString stringWithFormat:
+      _(@"At the %lu cuts between the selected clips"),
+      (unsigned long)[places count]];
+
+  VEClip *clip = [_document.project.timeline clipWithID: places[0][0]];
+  if ([places[0][1] integerValue] == VETransitionEdgeIn)
+    return [NSString stringWithFormat: _(@"At the beginning of %@"),
+                                       [self nameOfClip: clip]];
+  NSArray<VEClip *> *clips = [self storylineClips];
+  NSUInteger next = [clips indexOfObjectIdenticalTo: clip];
+  if (next == NSNotFound || next + 1 >= [clips count])
+    return [NSString stringWithFormat: _(@"At the end of %@"),
+                                       [self nameOfClip: clip]];
+  return [NSString stringWithFormat: _(@"Between %@ and %@"),
+    [self nameOfClip: clip], [self nameOfClip: clips[next + 1]]];
+}
+
+- (void)addTransition:(VETransitionModel *)transition
+             atPlaces:(NSArray<NSArray *> *)places
+{
+  VETimeline *timeline = _document.project.timeline;
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  double border = transition.borderWidth;
+  NSString *color = transition.borderColorHex;
+  for (NSArray *place in places)
+    {
+      /* The picker stays open while the film is being edited. */
+      if ([timeline clipWithID: place[0]] == nil)
+        continue;
+      VETransitionEdge edge = [place[1] integerValue];
+      VEAddTransitionCommand *part =
+        [[VEAddTransitionCommand alloc]
+            initWithTimeline: timeline
+                      clipID: place[0]
+                        edge: edge
+              transitionType: transition.transitionID
+             durationSeconds: transition.durationSeconds];
+      [parts addObject: part];
+      [part release];
+      if (![VETransitionModel isMoveTransitionID: transition.transitionID])
+        continue;
+      VEClipStateCommand *look =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: timeline
+                      clipID: place[0]
+                        name: _(@"Add Transition")
+                    mutation: ^(VEClip *clip) {
+                      VETransitionModel *added = edge == VETransitionEdgeIn
+                        ? clip.transitionIn : clip.transitionOut;
+                      added.borderWidth = border;
+                      added.borderColorHex = color;
+                    }];
+      [parts addObject: look];
+      [look release];
+    }
+  if ([parts count] == 0)
+    {
+      NSBeep();
+      return;
+    }
+  VEGroupCommand *cmd =
+    [[VEGroupCommand alloc] initWithName: _(@"Add Transition")
+                                commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)transitionPickerDidSelectTransition:(VETransitionModel *)transition
 {
   if (transition == nil)
     return;
-
-  VETimeline *timeline = _document.project.timeline;
-  VEClip *clip = nil;
-  VETransitionEdge edge = VETransitionEdgeOut;
-  if (_transitionTargetClipID != nil)
-    {
-      clip = [timeline clipWithID: _transitionTargetClipID];
-      edge = (VETransitionEdge) _transitionTargetEdge;
-      [_transitionTargetClipID release];
-      _transitionTargetClipID = nil;
-    }
-  else if (![self boundaryForNewTransitionClip: &clip edge: &edge])
-    clip = nil;
-  if (clip == nil)
-    {
-      NSBeep();
-      return;
-    }
-
-  VEAddTransitionCommand *cmd =
-    [[VEAddTransitionCommand alloc] initWithTimeline: timeline
-                                              clipID: clip.uniqueID
-                                                edge: edge
-                                      transitionType: transition.transitionID
-                                     durationSeconds: transition.durationSeconds];
-  [_document.commandStack executeCommand: cmd];
-  [cmd release];
-  [self refreshAfterModelChange: self];
+  NSArray<NSArray *> *places = _transitionPlaces;
+  if ([TransitionPicker sharedPicker].atAllCuts)
+    places = [self cutsOfStoryline];
+  [self addTransition: transition atPlaces: places];
 }
 
 - (void)transitionPickerDidCancel
 {
-  [_transitionTargetClipID release];
-  _transitionTargetClipID = nil;
 }
 
 - (void)timelineViewDidRequestTrimStartToPlayhead:(id)view
@@ -1348,38 +1490,9 @@ static const double kSyncMinimumConfidence = 0.3;
 - (void)matchDurationsForSelectedClips
 {
   NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
-  if ([selected count] < 2)
-    return;
-
-  double targetDuration = [selected.firstObject timelineDuration];
-  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
-  for (VEClip *clip in selected)
-    {
-      double delta = targetDuration - [clip timelineDuration];
-      /* The film's seconds are the source's seconds times the speed. */
-      double speed = clip.speed > 0.0 && !clip.isFrozen ? clip.speed : 1.0;
-      double newOut = clip.sourceOut + delta * speed;
-      if (newOut <= clip.sourceIn)
-        continue;
-      VEClipStateCommand *part =
-        [[VEClipStateCommand alloc]
-            initWithTimeline: _document.project.timeline
-                      clipID: clip.uniqueID
-                        name: _(@"Match Durations")
-                    mutation: ^(VEClip *target) {
-                      target.sourceOut = newOut;
-                    }];
-      [parts addObject: [part autorelease]];
-    }
-  if ([parts count] == 0)
-    return;
-
-  VEGroupCommand *cmd =
-    [[VEGroupCommand alloc] initWithName: _(@"Match Durations")
-                                commands: parts];
-  [_document.commandStack executeCommand: cmd];
-  [cmd release];
-  [self refreshAfterModelChange: self];
+  [self setDuration: [[selected firstObject] timelineDuration]
+           forClips: selected
+              named: _(@"Match Durations")];
 }
 
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name
@@ -1411,51 +1524,6 @@ static const double kSyncMinimumConfidence = 0.3;
 - (void)viewerDidChangePosition:(double)seconds
 {
   [self setPlayheadTime: seconds];
-}
-
-- (void)viewerDidRequestAddToTimeline:(id)viewer
-{
-  (void)viewer;
-  if (_document == nil || _document.project == nil || _document.project.timeline == nil)
-    return;
-
-  VEMediaAsset *asset = [_document.viewerController currentAsset];
-  if (asset == nil)
-    return;
-
-  VETimeRange *range = [_document.viewerController currentInOutRange];
-  double sourceIn = range.startTime;
-  double sourceOut = range.endTime;
-  double dur = asset.durationSeconds;
-  if (dur <= 0.0)
-    dur = 5.0;
-  if (sourceOut <= sourceIn)
-    {
-      sourceIn = 0.0;
-      sourceOut = dur;
-    }
-
-  VEClip *clip = [VEClip clipWithAssetID: asset.uniqueID];
-  clip.sourceIn = sourceIn;
-  clip.sourceOut = sourceOut;
-
-  /* Sound plays under the film, so it goes to the music track at the
-   * playhead; pictures follow one another on the storyline. */
-  VEAddClipsCommand *cmd;
-  if (asset.mediaType == VEMediaTypeAudio)
-    cmd = [[VEAddClipsCommand alloc]
-             initWithTimeline: _document.project.timeline
-                        clips: @[ clip ]
-                      onTrack: VETrackKindMusic
-                       atTime: [self playheadTime]];
-  else
-    cmd = [[VEAddClipsCommand alloc]
-             initWithTimeline: _document.project.timeline
-                        clips: @[ clip ]];
-  [_document.commandStack executeCommand: cmd];
-  [cmd release];
-
-  [self refreshAfterModelChange: self];
 }
 
 @end

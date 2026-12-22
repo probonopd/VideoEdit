@@ -341,6 +341,30 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     [command redo];
 }
 
+/* A slider dragged for several clips sends the same group again and again:
+ * each part merges with its counterpart. Parts that merge do so for the
+ * same clip and the same value only, so the first one decides. */
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![command isKindOfClass: [VEGroupCommand class]])
+    return NO;
+  VEGroupCommand *other = (VEGroupCommand *)command;
+  NSUInteger count = [_commands count];
+  if ([other->_commands count] != count
+      || ![other.name isEqualToString: self.name])
+    return NO;
+  NSUInteger merged = 0;
+  for (NSUInteger i = 0; i < count; i++)
+    if ([_commands[i] coalesceWithCommand: other->_commands[i]])
+      merged++;
+    else if (merged == 0)
+      return NO;
+    else
+      [NSException raise: NSInternalInconsistencyException
+                  format: @"Only a part of \"%@\" can be merged", self.name];
+  return YES;
+}
+
 @end
 
 @implementation VEAddClipsCommand
@@ -1280,6 +1304,21 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       [fresh release];
     }
   [_timeline packMainTrack];
+  return YES;
+}
+
+/* A slider dragged for the length of a transition is one step. */
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![command isKindOfClass: [VEAddTransitionCommand class]])
+    return NO;
+  VEAddTransitionCommand *other = (VEAddTransitionCommand *)command;
+  if (![other->_ownerID isEqualToString: _ownerID]
+      || other->_ownerEdge != _ownerEdge
+      || ![other->_type isEqualToString: _type])
+    return NO;
+  _duration = other->_duration;
+  [self adoptOutcomeOfCommand: other];
   return YES;
 }
 

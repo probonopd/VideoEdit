@@ -60,6 +60,12 @@ extern NSString * const VECommandStackDidChangeNotification;
  * fails or execute fails. */
 - (BOOL)executeCommand:(VECommand *)command;
 
+/* The next command starts an undo step of its own even when it could merge
+ * with the top one: call it when a gesture ends, such as a slider being let
+ * go, so that two drags of the same slider are two steps. Undo and redo do
+ * it as well. */
+- (void)endCoalescing;
+
 - (void)undo;
 - (void)redo;
 

@@ -41,6 +41,9 @@
 - (void)refreshBrowserAssets;
 - (void)stopImporting:(id)sender;
 - (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets;
+/* Says which files could not be read, and why. */
+- (void)tellAboutFailures:(NSDictionary<NSURL *, NSError *> *)errors
+                 imported:(NSUInteger)imported;
 - (void)removeSelectedAssets;
 - (void)removeAssets:(NSArray<VEMediaAsset *> *)assets;
 - (NSArray *)clipsUsingAssets:(NSArray<VEMediaAsset *> *)assets;

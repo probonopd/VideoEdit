@@ -176,6 +176,20 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
   [self.veDocument.timelineController resetVolumeForSelectedClips];
 }
 
+#pragma mark - Length
+
+- (void)showDurationDialog:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController showDurationDialog];
+}
+
+- (void)endClipsWithFilm:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController endSelectedClipsWithFilm];
+}
+
 #pragma mark - Rotate and flip
 
 - (void)rotateClip:(id)sender

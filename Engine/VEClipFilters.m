@@ -12,11 +12,11 @@
 #import "VEClip.h"
 #import "VEDuckingEffect.h"
 #import "VEEffectCatalog.h"
-#import "VEHexColor.h"
 #import "VEMediaAsset.h"
 #import "VEMediaEngine.h"
 #import "VEProject.h"
 #import "VETimeline.h"
+#import "VETitleRenderer.h"
 #import "VETrack.h"
 #import "VETransitionModel.h"
 
@@ -184,6 +184,10 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
   VEFilmFormat _format;
   int _last;          // the clip's last frame
   int _heldFrom;      // from here on its picture stands still
+  /* A movement that takes the clip's length may have begun before the
+   * clip, which is then a part of a split one, and end after it. */
+  int _motionFrom;    // how many of its frames are over
+  int _motionLast;    // its last frame
 }
 
 - (instancetype)initWithClip:(VEClip *)clip
@@ -200,6 +204,10 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
       _format = format;
       _last = MAX(0, lengthFrames - 1);
       _heldFrom = MAX(0, _last + 1 - heldFrames);
+      _motionFrom = VEFrameForSeconds(clip.motionOffset, format.fps);
+      _motionLast = clip.motionLength > 0.0
+        ? MAX(1, VEFrameForSeconds(clip.motionLength, format.fps)) - 1
+        : _last;
     }
   return self;
 }
@@ -263,7 +271,7 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
         {
           if (error)
             *error = VEEffectError([NSString stringWithFormat:
-              _(@"The file of the lookup table effect cannot be read: %@"),
+              _(@"The LUT file cannot be read: %@"),
               [effect.filePath length] > 0
                 ? effect.filePath : _(@"no file was chosen")]);
           return nil;
@@ -732,7 +740,8 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
   NSString *rect = VEAnimation(bends, 5, ^(int frame, double *v) {
     frame = MIN(frame, held);
     double motionScale, motionShift;
-    VEAutoMotion(_clip.autoMotionPreset, frame / (double)MAX(1, _last),
+    VEAutoMotion(_clip.autoMotionPreset,
+                 (frame + _motionFrom) / (double)MAX(1, _motionLast),
                  &motionScale, &motionShift);
     double scale = [self valueOf: _clip.scaleKeyframes atFrame: frame
                          default: 1.0] * motionScale * fit;
@@ -818,57 +827,73 @@ static BOOL VEEffectLacksItsFile(VEEffect *effect)
   return names;
 }
 
-static double VETitleRiseSeconds(VEClip *clip)
+static double VETitleMoveSeconds(NSDictionary *payload)
 {
-  return clip.isTitleClip
-    ? [clip.titlePayload[VETitleAnimationDurationKey] doubleValue] : 0.0;
+  return [payload[VETitleAnimationDurationKey] doubleValue];
+}
+
+/* Several lines that move are credits: they pass through the frame while
+ * the clip lasts. A single one comes into its place and stays there. */
+static BOOL VETitleRolls(NSDictionary *payload)
+{
+  NSString *text = payload[VETitleTextKey];
+  return VETitleMoveSeconds(payload) > 0.0
+    && [text isKindOfClass: [NSString class]]
+    && [text rangeOfString: @"\n"].location != NSNotFound;
+}
+
++ (NSSize)sizeOfTitlePayload:(NSDictionary *)payload
+                      format:(VEFilmFormat)format
+{
+  NSSize frame = NSMakeSize(format.width, format.height);
+  if (VETitleRolls(payload))
+    frame.height = [VETitleRenderer heightOfTextInTitlePayload: payload
+                                                     frameSize: frame
+                                                    pixelScale:
+                                                      format.pixelScale];
+  return frame;
 }
 
 + (NSDictionary *)titlePayloadToDraw:(VEClip *)clip
 {
-  if (VETitleRiseSeconds(clip) <= 0.0)
+  if (VETitleMoveSeconds(clip.titlePayload) <= 0.0)
     return clip.titlePayload;
   NSMutableDictionary *payload =
     [NSMutableDictionary dictionaryWithDictionary: clip.titlePayload];
   [payload removeObjectForKey: VETitleBackgroundColorHexKey];
+  /* Both halves of a split title look the same but for these. */
+  [payload removeObjectForKey: VETitleFadeInSecondsKey];
+  [payload removeObjectForKey: VETitleFadeOutSecondsKey];
   return payload;
 }
 
-/* The text comes up from below the frame into its place, over a
- * background that stands still. In a clip that is too short for it the
- * text is quicker, since it has to arrive. */
-- (VEFilterSpec *)titleRise
+- (NSString *)pathOfTitle
 {
-  double seconds = VETitleRiseSeconds(_clip);
-  if (seconds <= 0.0)
+  double seconds = VETitleMoveSeconds(_clip.titlePayload);
+  if (!_clip.isTitleClip || seconds <= 0.0)
     return nil;
-  int frames = MIN(VEFrameForSeconds(seconds, _format.fps), _last);
-  unsigned int colour = 0;   // in the order of its bytes: red is the last
-  NSColor *background =
-    [VEColorFromHexString(_clip.titlePayload[VETitleBackgroundColorHexKey])
-      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
-  if (background != nil)
-    {
-      NSNumber *alpha = _clip.titlePayload[VETitleBackgroundAlphaKey];
-      double a = alpha != nil ? [alpha doubleValue] : 1.0;
-      colour = (unsigned int)lround(a * 255.0) << 24
-        | (unsigned int)lround([background blueComponent] * 255.0) << 16
-        | (unsigned int)lround([background greenComponent] * 255.0) << 8
-        | (unsigned int)lround([background redComponent] * 255.0);
-    }
-  return [VEFilterSpec filterWithService: @"qtblend" settings: @{
-    @"rect": [NSString stringWithFormat: @"0=0 %d %dx%d 1;%d=0 0 %dx%d 1",
-                       _format.height, _format.width, _format.height,
-                       frames, _format.width, _format.height],
-    @"background_color": [NSString stringWithFormat: @"0x%08x", colour] }];
+  NSSize text =
+    [VEClipFilters sizeOfTitlePayload:
+                     [VEClipFilters titlePayloadToDraw: _clip]
+                               format: _format];
+  BOOL rolls = VETitleRolls(_clip.titlePayload);
+  int arrived = rolls
+    ? _motionLast : MIN(VEFrameForSeconds(seconds, _format.fps), _motionLast);
+  double end = rolls ? -text.height : 0.0;
+  NSMutableIndexSet *bends = [self bendsOfKeyframes: @[]];
+  [self addBend: arrived - _motionFrom to: bends];
+  return VEAnimation(bends, 1, ^(int frame, double *v) {
+    double part = MIN(1.0, (frame + _motionFrom) / (double)MAX(1, arrived));
+    v[0] = _format.height + (end - _format.height) * part;
+  }, ^(const double *v) {
+    return [NSString stringWithFormat: @"0 %@ %dx%d 1", VENum(v[0]),
+                     (int)text.width, (int)text.height];
+  });
 }
 
 - (NSArray<VEFilterSpec *> *)pictureFilters:(NSError **)error
 {
   NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
-  VEFilterSpec *rise = [self titleRise];
-  if (rise != nil)
-    [filters addObject: rise];
   if (_clip.stabilizationEnabled && !_clip.isTitleClip)
     [filters addObject: [VEFilterSpec filterWithService: @"deshake"
                                                settings: @{}]];
