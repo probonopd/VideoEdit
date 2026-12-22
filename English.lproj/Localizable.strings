@@ -582,3 +582,13 @@
 "Border Color:" = "Border Color:";
 "Audio Recording" = "Audio Recording";
 "Audio Only needs a sound system chosen to record from." = "Audio Only needs a sound system chosen to record from.";
+"Fade In" = "Fade In";
+"Fade Out" = "Fade Out";
+"Opacity Fade In" = "Opacity Fade In";
+"Opacity Fade Out" = "Opacity Fade Out";
+"Volume Keyframe" = "Volume Keyframe";
+"Opacity Keyframe" = "Opacity Keyframe";
+"Add Sound Effect" = "Add Sound Effect";
+"Change Sound Effect" = "Change Sound Effect";
+"Remove Speed Keyframe" = "Remove Speed Keyframe";
+"Change Speed Keyframe" = "Change Speed Keyframe";

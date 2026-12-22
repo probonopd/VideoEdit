@@ -16,6 +16,7 @@
 #import "VEClip.h"
 #import "VEEffect.h"
 #import "VEEditingCommands.h"
+#import "VEClipStateCommand.h"
 
 #define PASS_NEAR(v, want, desc) \
   do { double v_ = (v), w_ = (want); \
@@ -118,6 +119,70 @@ int main(void)
                                            clipID:c.uniqueID
                                             value:0.0];
     PASS(zero.isValid == NO, "zero speed refused");
+  }
+
+  /* --- a dragged control is one step, two controls are two --- */
+  {
+    VEClip *c = nil;
+    VETimeline *tl = TimelineWithClip(&c);
+    VECommandStack *stack = [[VECommandStack alloc] init];
+    for (int i = 1; i <= 3; i++)
+      {
+        double value = i * 0.5;
+        VEClipStateCommand *cmd =
+          [[VEClipStateCommand alloc] initWithTimeline:tl
+                                                clipID:c.uniqueID
+                                                  name:@"Fade In"
+                                              mutation:^(VEClip *clip) {
+                                                clip.fadeInSeconds = value;
+                                              }];
+        cmd.coalescingKey = @"fadeIn";
+        [stack executeCommand:cmd];
+        [cmd release];
+      }
+    VEClipStateCommand *other =
+      [[VEClipStateCommand alloc] initWithTimeline:tl
+                                            clipID:c.uniqueID
+                                              name:@"Fade Out"
+                                          mutation:^(VEClip *clip) {
+                                            clip.fadeOutSeconds = 1.0;
+                                          }];
+    other.coalescingKey = @"fadeOut";
+    [stack executeCommand:other];
+    [other release];
+
+    [stack undo];
+    PASS_NEAR(c.fadeOutSeconds, 0.0, "the other control is its own step");
+    PASS_NEAR(c.fadeInSeconds, 1.5, "which leaves the first one alone");
+    [stack undo];
+    PASS_NEAR(c.fadeInSeconds, 0.0, "one undo takes back the whole drag");
+    PASS(stack.canUndo == NO, "and it was one step");
+    [stack redo];
+    PASS_NEAR(c.fadeInSeconds, 1.5, "redo brings back its last value");
+    [stack release];
+  }
+
+  /* --- a state change that alters the length keeps the storyline packed */
+  {
+    VEClip *c = nil;
+    VETimeline *tl = TimelineWithClip(&c);
+    VEClip *next = [VEClip clipWithAssetID:@"b"];
+    next.sourceOut = 4.0;
+    [tl appendClipsToMain:@[ next ]];
+    [next release];
+    double before = next.timelineStart;
+    VEClipStateCommand *cmd =
+      [[VEClipStateCommand alloc] initWithTimeline:tl
+                                            clipID:c.uniqueID
+                                              name:@"Shorten"
+                                          mutation:^(VEClip *clip) {
+                                            clip.sourceOut -= 2.0;
+                                          }];
+    [cmd execute];
+    PASS_NEAR(next.timelineStart, before - 2.0, "the next clip follows");
+    [cmd undo];
+    PASS_NEAR(next.timelineStart, before, "and goes back on undo");
+    [cmd release];
   }
 
   /* --- effect parameter set / undo / redo --- */

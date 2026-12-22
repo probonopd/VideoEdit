@@ -54,6 +54,12 @@ other clip settings are in the same position, so this is a pattern to fix, not o
 | B3 | Speed keyframes use the filter `avfilter.video.speed`, which is not among the filters of the FFmpeg installed here. The engine logs a warning and goes on. | `VEMLTEngine.m`, speed ramping | A visible feature that very likely does nothing, while also switching off the clip's constant speed. |
 | B4 | The speed slider does not refresh the timeline as the preset popup does, and only sets a property on the existing producer. | `-sliderChanged:`, `-updateSpeed:onClipWithID:` | The timeline shows the old length and the preview may keep the old speed. |
 | B5 | Nothing sets pitch compensation for changed speed. | `VEMLTEngine.m` | Voices at 2x sound high, in slow motion low, with no choice offered. |
+| B6 | The sound fades (Fade In, Fade Out) are not part of the project file, of recovery or of a copied clip. | `VEClip.m` | Fades are gone after save and reopen, duplicate or split. |
+| B7 | A volume or opacity of 0 is read back as 1. | `VEClip.m` | A silenced clip is loud again when the project is reopened. |
+| B8 | Adding a video effect, a look or a sound effect, and changing a sound effect, bypasses the command stack. | `InspectorController.m` | As B2. |
+| B9 | The inspector has no way to remove an effect. | `InspectorController.m` | An effect added by mistake stays; undo did not help (B8). |
+| B10 | Match Durations ignores the speed of a clip. | `TimelineController.m` | Clips at 2x end up with the wrong length. |
+| B11 | Almost every menu item is always enabled. | `AppDelegate.m` `-validateMenuItem:` | Choosing one that cannot apply silently does nothing. |
 
 ### 2.3 Structure
 

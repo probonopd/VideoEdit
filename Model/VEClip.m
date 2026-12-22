@@ -249,6 +249,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   d[@"volume"] = @(_volume);
   d[@"muted"] = @(_muted);
   d[@"opacity"] = @(_opacity);
+  if (_fadeInSeconds > 0.0)
+    d[@"fade-in"] = @(_fadeInSeconds);
+  if (_fadeOutSeconds > 0.0)
+    d[@"fade-out"] = @(_fadeOutSeconds);
   if (_autoMotionPreset != VEAutoMotionPresetNone)
     d[@"auto-motion-preset"] = @((NSInteger)_autoMotionPreset);
   if (_flipHorizontal)
@@ -348,11 +352,15 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   c->_speed = speed > 0.0 ? speed : 1.0;
   c->_reversed = [dict[@"reversed"] boolValue];
   c->_frozen = [dict[@"frozen"] boolValue];
-  double vol = [dict[@"volume"] doubleValue];
-  c->_volume = vol > 0.0 ? vol : 1.0;
+  /* Only a missing value means the neutral one: a clip turned down to
+   * nothing has to stay silent. */
+  NSNumber *vol = dict[@"volume"];
+  c->_volume = vol != nil ? MAX(0.0, [vol doubleValue]) : 1.0;
   c->_muted = [dict[@"muted"] boolValue];
-  double op = [dict[@"opacity"] doubleValue];
-  c->_opacity = op > 0.0 ? op : 1.0;
+  NSNumber *op = dict[@"opacity"];
+  c->_opacity = op != nil ? MAX(0.0, [op doubleValue]) : 1.0;
+  c->_fadeInSeconds = MAX(0.0, [dict[@"fade-in"] doubleValue]);
+  c->_fadeOutSeconds = MAX(0.0, [dict[@"fade-out"] doubleValue]);
   NSInteger preset = [dict[@"auto-motion-preset"] integerValue];
   if (preset >= VEAutoMotionPresetNone && preset <= VEAutoMotionPresetPanAndZoom)
     c->_autoMotionPreset = (VEAutoMotionPreset)preset;
@@ -451,6 +459,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_volume = _volume;
   copy->_muted = _muted;
   copy->_opacity = _opacity;
+  copy->_fadeInSeconds = _fadeInSeconds;
+  copy->_fadeOutSeconds = _fadeOutSeconds;
   copy->_autoMotionPreset = _autoMotionPreset;
   copy->_flipHorizontal = _flipHorizontal;
   copy->_flipVertical = _flipVertical;
@@ -532,6 +542,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _volume = tmp->_volume;
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;
+  _fadeInSeconds = tmp->_fadeInSeconds;
+  _fadeOutSeconds = tmp->_fadeOutSeconds;
   _autoMotionPreset = tmp->_autoMotionPreset;
   _flipHorizontal = tmp->_flipHorizontal;
   _flipVertical = tmp->_flipVertical;

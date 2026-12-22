@@ -30,6 +30,7 @@
 - (void)autoMotionChanged:(id)sender;
 - (void)duckingChanged:(id)sender;
 - (void)widenLabelColumn;
+- (void)addEffectWithID:(NSString *)effectID;
 @end
 
 /* The popup that offers a choice with this title. */
@@ -410,6 +411,44 @@ int main(void)
     [document.commandStack undo];
     PASS(still.duckingEffect == nil || !still.duckingEffect.enabled,
          "and undo turns it off again");
+  }
+
+  /* --- every slider of a clip can be taken back --- */
+  {
+    VEClip *shot = [VEClip clipWithAssetID: @"asset"];
+    shot.sourceOut = 8.0;
+    [document.project.timeline appendClipsToMain: @[ shot ]];
+    [shot release];
+    [inspector showForClip: shot];
+
+    NSArray *sliders = @[
+      @[ @"volumeSlider", @"volume", @0.5 ],
+      @[ @"speedSlider", @"speed", @2.0 ],
+      @[ @"opacitySlider", @"opacity", @0.5 ],
+      @[ @"fadeInSlider", @"fadeInSeconds", @1.0 ],
+      @[ @"fadeOutSlider", @"fadeOutSeconds", @1.0 ],
+      @[ @"opacityFadeInSlider", @"opacityFadeInDuration", @1.0 ],
+      @[ @"opacityFadeOutSlider", @"opacityFadeOutDuration", @1.0 ]
+    ];
+    for (NSArray *entry in sliders)
+      {
+        NSSlider *slider = [inspector valueForKey: entry[0]];
+        double before = [[shot valueForKey: entry[1]] doubleValue];
+        [slider setDoubleValue: [entry[2] doubleValue]];
+        [inspector sliderChanged: slider];
+        double after = [[shot valueForKey: entry[1]] doubleValue];
+        PASS(slider != nil && fabs(after - [entry[2] doubleValue]) < 1e-6,
+             "%s changes the clip", [entry[1] UTF8String]);
+        [document.commandStack undo];
+        PASS(fabs([[shot valueForKey: entry[1]] doubleValue] - before) < 1e-9,
+             "undo takes the %s back", [entry[1] UTF8String]);
+      }
+
+    NSUInteger effects = [shot.effects count];
+    [inspector addEffectWithID: @"brightness"];
+    PASS([shot.effects count] == effects + 1, "an effect can be added");
+    [document.commandStack undo];
+    PASS([shot.effects count] == effects, "and undo removes it");
   }
 
   PASS_RUNS([inspector release],

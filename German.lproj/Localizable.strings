@@ -582,3 +582,13 @@
 "Border Color:" = "Rahmenfarbe:";
 "Audio Recording" = "Tonaufnahme";
 "Audio Only needs a sound system chosen to record from." = "Nur Ton benötigt ein ausgewähltes Tonsystem, von dem aufgenommen wird.";
+"Fade In" = "Einblenden";
+"Fade Out" = "Ausblenden";
+"Opacity Fade In" = "Bild einblenden";
+"Opacity Fade Out" = "Bild ausblenden";
+"Volume Keyframe" = "Lautstärke-Schlüsselbild";
+"Opacity Keyframe" = "Deckkraft-Schlüsselbild";
+"Add Sound Effect" = "Toneffekt hinzufügen";
+"Change Sound Effect" = "Toneffekt ändern";
+"Remove Speed Keyframe" = "Tempo-Schlüsselbild entfernen";
+"Change Speed Keyframe" = "Tempo-Schlüsselbild ändern";

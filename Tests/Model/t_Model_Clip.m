@@ -125,6 +125,8 @@ int main(void)
     orig.speed = 1.5;
     orig.reversed = YES;
     orig.volume = 0.8;
+    orig.fadeInSeconds = 1.5;
+    orig.fadeOutSeconds = 2.5;
     orig.muted = YES;
     orig.opacity = 0.6;
     [orig.effects addObject: brightnessEffect(1.1)];
@@ -141,6 +143,8 @@ int main(void)
     /* mutate the copy; original must stay put */
     copy.timelineStart = 100.0;
     copy.sourceOut = 50.0;
+    PASS(EQ(copy.fadeInSeconds, 1.5) && EQ(copy.fadeOutSeconds, 2.5),
+         "a copy fades like the original");
     copy.volume = 0.1;
     copy.muted = NO;
     copy.speed = 3.0;
@@ -185,6 +189,8 @@ int main(void)
     c.timelineStart = 3.5;
     c.speed = 1.25;
     c.volume = 0.7;
+    c.fadeInSeconds = 1.5;
+    c.fadeOutSeconds = 2.5;
     c.muted = YES;
     c.opacity = 0.4;
     [c.effects addObject: brightnessEffect(1.3)];
@@ -212,6 +218,8 @@ int main(void)
     PASS(back.isReversed == c.isReversed,
          "playing backwards survives round trip");
     PASS_NEAR(back.volume, 0.7, "volume survives round trip");
+    PASS_NEAR(back.fadeInSeconds, 1.5, "the fade in survives round trip");
+    PASS_NEAR(back.fadeOutSeconds, 2.5, "the fade out survives round trip");
     PASS(back.muted == YES, "muted flag survives round trip");
     PASS_NEAR(back.opacity, 0.4, "opacity survives round trip");
     PASS_NEAR([back timelineDuration], [c timelineDuration],
@@ -287,6 +295,25 @@ int main(void)
           [NSString stringWithFormat: @"asset-%d", i]];
     }), "the media of a clip can be replaced again and again");
     [c release];
+  }
+
+  /* --- silent and invisible are values, not missing ones --- */
+  {
+    VEClip *c = [VEClip clipWithAssetID: @"a"];
+    c.volume = 0.0;
+    c.opacity = 0.0;
+    VEClip *back = [VEClip clipWithSerializedRepresentation:
+                     [c serializedRepresentation]];
+    PASS(EQ(back.volume, 0.0), "a silenced clip is silent when reopened");
+    PASS(EQ(back.opacity, 0.0), "a hidden clip is hidden when reopened");
+    [back release];
+    [c release];
+
+    VEClip *old = [VEClip clipWithSerializedRepresentation: @{
+                    @"asset-id": @"a" }];
+    PASS(EQ(old.volume, 1.0) && EQ(old.opacity, 1.0),
+         "an old file without the values gets the neutral ones");
+    [old release];
   }
 
   [arp release];

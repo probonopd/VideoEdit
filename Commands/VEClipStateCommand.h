@@ -22,4 +22,9 @@
                             name:(NSString *)name
                         mutation:(void (^)(VEClip *clip))mutation;
 
+/* Set by controls that send a stream of values, such as a slider being
+ * dragged: commands with the same key on the same clip merge into one undo
+ * step. nil, the default, never merges. */
+@property (nonatomic, copy) NSString *coalescingKey;
+
 @end

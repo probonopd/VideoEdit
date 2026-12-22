@@ -1178,7 +1178,9 @@ static const double kSyncMinimumConfidence = 0.3;
   for (VEClip *clip in selected)
     {
       double delta = targetDuration - [clip timelineDuration];
-      double newOut = clip.sourceOut + delta;
+      /* The film's seconds are the source's seconds times the speed. */
+      double speed = clip.speed > 0.0 && !clip.isFrozen ? clip.speed : 1.0;
+      double newOut = clip.sourceOut + delta * speed;
       if (newOut <= clip.sourceIn)
         continue;
       VEClipStateCommand *part =

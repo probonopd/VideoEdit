@@ -1321,12 +1321,17 @@ static const CGFloat kGroupSpacing = 12.0;
           double clipTime = playheadTime - _currentClip.timelineStart;
           if (clipTime >= 0 && clipTime <= _currentClip.timelineDuration)
             {
-              [_currentClip.volumeKeyframes setValue: value atTime: clipTime];
+              [self applyClipChangeNamed: _(@"Volume Keyframe")
+                           coalescingKey: [NSString stringWithFormat:
+                                            @"volume-key-%.4f", clipTime]
+                                mutation: ^(VEClip *clip) {
+                                  [clip.volumeKeyframes setValue: value
+                                                      atTime: clipTime];
+                                }];
             }
         }
       else
         {
-          _currentClip.volume = value;
           VECommandStack *stack = _document.commandStack;
           VESetVolumeCommand *cmd =
             [[VESetVolumeCommand alloc] initWithTimeline: _document.project.timeline
@@ -1341,7 +1346,6 @@ static const CGFloat kGroupSpacing = 12.0;
   else if (sl == _speedSlider)
     {
       [self showValue: value inField: _speedField];
-      _currentClip.speed = value;
       VECommandStack *stack = _document.commandStack;
       VESetSpeedCommand *cmd =
         [[VESetSpeedCommand alloc] initWithTimeline: _document.project.timeline
@@ -1351,6 +1355,17 @@ static const CGFloat kGroupSpacing = 12.0;
       [cmd release];
       [(VEMLTEngine *)_document.engine
           updateSpeed: value onClipWithID: _currentClip.uniqueID];
+      /* A changed speed changes the clip's length and moves the clips
+       * behind it. Once the slider is let go, not for every step of the
+       * drag: that would rebuild the whole graph each time. */
+      [NSObject cancelPreviousPerformRequestsWithTarget:
+                  _document.timelineController
+                selector: @selector(refreshAfterModelChange:)
+                  object: self];
+      [_document.timelineController
+        performSelector: @selector(refreshAfterModelChange:)
+             withObject: self
+             afterDelay: 0.0];
     }
   else if (sl == _opacitySlider)
     {
@@ -1361,12 +1376,17 @@ static const CGFloat kGroupSpacing = 12.0;
           double clipTime = playheadTime - _currentClip.timelineStart;
           if (clipTime >= 0 && clipTime <= _currentClip.timelineDuration)
             {
-              [_currentClip.opacityKeyframes setValue: value atTime: clipTime];
+              [self applyClipChangeNamed: _(@"Opacity Keyframe")
+                           coalescingKey: [NSString stringWithFormat:
+                                            @"opacity-key-%.4f", clipTime]
+                                mutation: ^(VEClip *clip) {
+                                  [clip.opacityKeyframes setValue: value
+                                                      atTime: clipTime];
+                                }];
             }
         }
       else
         {
-          _currentClip.opacity = value;
           VECommandStack *stack = _document.commandStack;
           VESetOpacityCommand *cmd =
             [[VESetOpacityCommand alloc] initWithTimeline: _document.project.timeline
@@ -1381,27 +1401,43 @@ static const CGFloat kGroupSpacing = 12.0;
   else if (sl == _fadeInSlider)
     {
       [self showValue: value inField: _fadeInField];
-      _currentClip.fadeInSeconds = value;
+      [self applyClipChangeNamed: _(@"Fade In")
+                   coalescingKey: @"fadeInSeconds"
+                        mutation: ^(VEClip *clip) {
+                          clip.fadeInSeconds = value;
+                        }];
       [(VEMLTEngine *)_document.engine
           updateFadeIn: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _fadeOutSlider)
     {
       [self showValue: value inField: _fadeOutField];
-      _currentClip.fadeOutSeconds = value;
+      [self applyClipChangeNamed: _(@"Fade Out")
+                   coalescingKey: @"fadeOutSeconds"
+                        mutation: ^(VEClip *clip) {
+                          clip.fadeOutSeconds = value;
+                        }];
       [(VEMLTEngine *)_document.engine
           updateFadeOut: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _opacityFadeInSlider)
     {
-      _currentClip.opacityFadeInDuration = value;
+      [self applyClipChangeNamed: _(@"Opacity Fade In")
+                   coalescingKey: @"opacityFadeInDuration"
+                        mutation: ^(VEClip *clip) {
+                          clip.opacityFadeInDuration = value;
+                        }];
       [_opacityFadeInField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
       [(VEMLTEngine *)_document.engine
           updateOpacityFadeIn: value onClipWithID: _currentClip.uniqueID];
     }
   else if (sl == _opacityFadeOutSlider)
     {
-      _currentClip.opacityFadeOutDuration = value;
+      [self applyClipChangeNamed: _(@"Opacity Fade Out")
+                   coalescingKey: @"opacityFadeOutDuration"
+                        mutation: ^(VEClip *clip) {
+                          clip.opacityFadeOutDuration = value;
+                        }];
       [_opacityFadeOutField setStringValue: [NSString stringWithFormat: @"%.1f", value]];
       [(VEMLTEngine *)_document.engine
           updateOpacityFadeOut: value onClipWithID: _currentClip.uniqueID];
@@ -1704,6 +1740,14 @@ static const NSInteger kParametersPerEffect = 100;
 - (void)applyClipChangeNamed:(NSString *)name
                     mutation:(void (^)(VEClip *clip))mutation
 {
+  [self applyClipChangeNamed: name coalescingKey: nil mutation: mutation];
+}
+
+/* With a key, a stream of values from one control is one undo step. */
+- (void)applyClipChangeNamed:(NSString *)name
+               coalescingKey:(NSString *)key
+                    mutation:(void (^)(VEClip *clip))mutation
+{
   if (_currentClip == nil || _document == nil)
     return;
   VEClipStateCommand *cmd =
@@ -1712,6 +1756,7 @@ static const NSInteger kParametersPerEffect = 100;
                   clipID: _currentClip.uniqueID
                     name: name
                 mutation: mutation];
+  cmd.coalescingKey = key;
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 }
@@ -1753,6 +1798,7 @@ static const NSInteger kParametersPerEffect = 100;
 
   double gain = [_audioGainSlider doubleValue];
   [self applyClipChangeNamed: _(@"Audio Gain")
+               coalescingKey: @"audioGain"
                     mutation: ^(VEClip *clip) { clip.audioGain = gain; }];
 
   double gainDb = 20.0 * log10(MAX(0.001, gain));
@@ -2092,11 +2138,14 @@ static const NSInteger kParametersPerEffect = 100;
         break;
     }
 
-  [_currentClip.audioEffects addObject: ae];
+  [self applyClipChangeNamed: _(@"Add Sound Effect")
+                    mutation: ^(VEClip *clip) {
+                      VEAudioEffect *added = [ae copy];
+                      [clip.audioEffects addObject: added];
+                      [added release];
+                    }];
   [ae release];
-
-  [self rebuildContent];
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 - (void)addAudioEffectParameterSlidersForEffect:(VEAudioEffect *)effect atIndex:(NSUInteger)index atY:(CGFloat *)y
@@ -2256,43 +2305,36 @@ static const NSInteger kParametersPerEffect = 100;
   if (index >= [_currentClip.audioEffects count])
     return;
 
-  VEAudioEffect *ae = _currentClip.audioEffects[index];
   double value = [sl doubleValue];
-
-  if (tag < 100)
+  NSString *parameter = nil;
+  switch (_currentClip.audioEffects[index].effectType)
     {
-      switch (ae.effectType)
-        {
-          case VEAudioEffectTypeEQ:
-            [ae setNumber: value forParameterNamed: @"gain"];
-            break;
-          case VEAudioEffectTypeReverb:
-            [ae setNumber: value forParameterNamed: @"roomSize"];
-            break;
-          case VEAudioEffectTypeNoiseReduction:
-            [ae setNumber: value forParameterNamed: @"strength"];
-            break;
-          case VEAudioEffectTypeNormalize:
-            [ae setNumber: value forParameterNamed: @"target"];
-            break;
-          default:
-            break;
-        }
+      case VEAudioEffectTypeEQ:
+        parameter = tag < 100 ? @"gain" : nil;
+        break;
+      case VEAudioEffectTypeReverb:
+        parameter = tag < 100 ? @"roomSize" : @"wetDry";
+        break;
+      case VEAudioEffectTypeNoiseReduction:
+        parameter = tag < 100 ? @"strength" : nil;
+        break;
+      case VEAudioEffectTypeNormalize:
+        parameter = tag < 100 ? @"target" : nil;
+        break;
+      case VEAudioEffectTypeCompressor:
+        parameter = tag < 100 ? nil : @"threshold";
+        break;
     }
-  else
-    {
-      switch (ae.effectType)
-        {
-          case VEAudioEffectTypeCompressor:
-            [ae setNumber: value forParameterNamed: @"threshold"];
-            break;
-          case VEAudioEffectTypeReverb:
-            [ae setNumber: value forParameterNamed: @"wetDry"];
-            break;
-          default:
-            break;
-        }
-    }
+  if (parameter == nil)
+    return;
+  [self applyClipChangeNamed: _(@"Change Sound Effect")
+               coalescingKey: [NSString stringWithFormat: @"audio-effect-%lu-%@",
+                                        (unsigned long)index, parameter]
+                    mutation: ^(VEClip *clip) {
+                      if (index < [clip.audioEffects count])
+                        [clip.audioEffects[index] setNumber: value
+                                          forParameterNamed: parameter];
+                    }];
 
   [(VEMLTEngine *)_document.engine
       updateAudioEffectAtIndex: index onClipWithID: _currentClip.uniqueID];
@@ -2468,14 +2510,7 @@ static const NSInteger kParametersPerEffect = 100;
     {
       NSString *presetID = [effectID substringFromIndex: 7];
       NSArray<VEEffect *> *presetEffects = [VEEffectCatalog effectsFromPresetID: presetID];
-      for (VEEffect *e in presetEffects)
-        {
-          VEEffect *copy = [e copy];
-          [_currentClip.effects addObject: copy];
-          [copy release];
-        }
-      [self rebuildContent];
-      [_document.viewerController renderAtPosition: [_document.viewerController position]];
+      [self addEffects: presetEffects];
       return;
     }
 
@@ -2488,10 +2523,23 @@ static const NSInteger kParametersPerEffect = 100;
     return;
   VEEffect *e = [VEEffectCatalog freshEffectWithID: effectID];
   if (e != nil)
-    [_currentClip.effects addObject: e];
+    [self addEffects: @[ e ]];
+}
 
-  [self rebuildContent];
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+- (void)addEffects:(NSArray<VEEffect *> *)effects
+{
+  [self applyClipChangeNamed: _(@"Add Effect")
+                    mutation: ^(VEClip *clip) {
+                      /* A copy each time, so redo cannot bring back an
+                       * effect that was changed since. */
+                      for (VEEffect *effect in effects)
+                        {
+                          VEEffect *added = [effect copy];
+                          [clip.effects addObject: added];
+                          [added release];
+                        }
+                    }];
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 /* Color Grade gets its own button, not just a spot in the Add Effect
@@ -2506,16 +2554,40 @@ static const NSInteger kParametersPerEffect = 100;
 
 #pragma mark - Multi-Select Actions
 
+/* One change to every selected clip is one undo step. */
+- (void)applyToSelectedClipsNamed:(NSString *)name
+                         mutation:(void (^)(VEClip *clip))mutation
+{
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in _selectedClips)
+    {
+      VEClipStateCommand *part =
+        [[VEClipStateCommand alloc]
+            initWithTimeline: _document.project.timeline
+                      clipID: clip.uniqueID
+                        name: name
+                    mutation: mutation];
+      [parts addObject: [part autorelease]];
+    }
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: name
+                                                    commands: parts];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [_document.timelineController refreshAfterModelChange: self];
+}
+
 - (void)setInPointForSelectedClips
 {
   if ([_selectedClips count] < 2)
     return;
   double inPoint = _selectedClips.firstObject.sourceIn;
-  for (VEClip *clip in _selectedClips)
-    {
-      clip.sourceIn = inPoint;
-    }
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [self applyToSelectedClipsNamed: _(@"Set In Point")
+                         mutation: ^(VEClip *clip) {
+                           /* A clip that ends before the point would get
+                            * no length at all; it stays as it is. */
+                           if (inPoint < clip.sourceOut)
+                             clip.sourceIn = inPoint;
+                         }];
 }
 
 - (void)setOutPointForSelectedClips
@@ -2523,25 +2595,16 @@ static const NSInteger kParametersPerEffect = 100;
   if ([_selectedClips count] < 2)
     return;
   double outPoint = _selectedClips.firstObject.sourceOut;
-  for (VEClip *clip in _selectedClips)
-    {
-      clip.sourceOut = outPoint;
-    }
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [self applyToSelectedClipsNamed: _(@"Set Out Point")
+                         mutation: ^(VEClip *clip) {
+                           if (outPoint > clip.sourceIn)
+                             clip.sourceOut = outPoint;
+                         }];
 }
 
 - (void)matchDurationForSelectedClips
 {
-  if ([_selectedClips count] < 2)
-    return;
-  double targetDuration = [_selectedClips.firstObject timelineDuration];
-  for (VEClip *clip in _selectedClips)
-    {
-      double currentDuration = [clip timelineDuration];
-      double delta = targetDuration - currentDuration;
-      clip.sourceOut += delta;
-    }
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [_document.timelineController matchDurationsForSelectedClips];
 }
 
 - (void)addSpeedKeyframe:(id)sender
@@ -2555,10 +2618,13 @@ static const NSInteger kParametersPerEffect = 100;
   clipTime = MAX(0.0, MIN(clipTime, _currentClip.timelineDuration));
 
   VESpeedKeyframe *skf = [VESpeedKeyframe keyframeWithTime: clipTime speed: _currentClip.speed];
-  [_currentClip.speedKeyframes addObject: skf];
-
-  [self rebuildContent];
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [self applyClipChangeNamed: _(@"Add Speed Keyframe")
+                    mutation: ^(VEClip *clip) {
+                      VESpeedKeyframe *added = [skf copy];
+                      [clip.speedKeyframes addObject: added];
+                      [added release];
+                    }];
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 - (void)removeSpeedKeyframe:(id)sender
@@ -2568,20 +2634,16 @@ static const NSInteger kParametersPerEffect = 100;
   NSButton *btn = (NSButton *) sender;
   double time = btn.tag / 1000.0;
 
-  VESpeedKeyframe *toRemove = nil;
-  for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
-    {
-      if (fabs(skf.time - time) < 0.001)
-        {
-          toRemove = skf;
-          break;
-        }
-    }
-  if (toRemove != nil)
-    [_currentClip.speedKeyframes removeObject: toRemove];
-
-  [self rebuildContent];
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [self applyClipChangeNamed: _(@"Remove Speed Keyframe")
+                    mutation: ^(VEClip *clip) {
+                      VESpeedKeyframe *toRemove = nil;
+                      for (VESpeedKeyframe *skf in clip.speedKeyframes)
+                        if (fabs(skf.time - time) < 0.001)
+                          toRemove = skf;
+                      if (toRemove != nil)
+                        [clip.speedKeyframes removeObject: toRemove];
+                    }];
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 - (void)speedKeyframeSpeedChanged:(id)sender
@@ -2593,16 +2655,13 @@ static const NSInteger kParametersPerEffect = 100;
   double newSpeed = [tf doubleValue];
   newSpeed = MAX(0.1, MIN(newSpeed, 4.0));
 
-  for (VESpeedKeyframe *skf in _currentClip.speedKeyframes)
-    {
-      if (fabs(skf.time - time) < 0.001)
-        {
-          skf.speed = newSpeed;
-          break;
-        }
-    }
-
-  [_document.viewerController renderAtPosition: [_document.viewerController position]];
+  [self applyClipChangeNamed: _(@"Change Speed Keyframe")
+                    mutation: ^(VEClip *clip) {
+                      for (VESpeedKeyframe *skf in clip.speedKeyframes)
+                        if (fabs(skf.time - time) < 0.001)
+                          skf.speed = newSpeed;
+                    }];
+  [_document.timelineController refreshAfterModelChange: self];
 }
 
 /* The preset that matches a speed, so the popup shows what is set. */
