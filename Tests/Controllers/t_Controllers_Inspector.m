@@ -225,7 +225,7 @@ static void testSections(VideoDocument *document, VEClip *clip)
        "and a closed section has no controls");
 
   letItFollow();
-  [headerButton(@"Sound", @selector(toggleSection:)) performClick: nil];
+  [headerButton(@"Audio", @selector(toggleSection:)) performClick: nil];
   letItFollow();
   PASS([inspector rowNamed: @"volume"].slider == nil,
        "a click on its triangle closes a section");
@@ -239,20 +239,20 @@ static void testSections(VideoDocument *document, VEClip *clip)
   PASS(![next isSectionOpen: @"sound"], "and in the next window");
   [next release];
   letItFollow();
-  [headerButton(@"Sound", @selector(toggleSection:)) performClick: nil];
+  [headerButton(@"Audio", @selector(toggleSection:)) performClick: nil];
   letItFollow();
   PASS([inspector rowNamed: @"volume"].slider != nil,
        "until it is opened again");
 
   /* Reset */
   selectClips(document, @[ clip ]);
-  NSButton *reset = headerButton(@"Sound", @selector(resetSection:));
+  NSButton *reset = headerButton(@"Audio", @selector(resetSection:));
   PASS(reset != nil && ![reset isEnabled],
        "there is nothing to reset in an untouched clip");
   drag(@"volume", 50.0);
   tick(@"muted", YES);
   letItFollow();
-  reset = headerButton(@"Sound", @selector(resetSection:));
+  reset = headerButton(@"Audio", @selector(resetSection:));
   PASS([reset isEnabled] && clip.volume == 0.5 && clip.muted,
        "after a change there is");
   [reset performClick: nil];

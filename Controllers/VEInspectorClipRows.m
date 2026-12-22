@@ -188,11 +188,11 @@ static const double kCustomSpeed = 0.0;
 
   VEInspectorRow *size =
     [VEInspectorRow numberWithIdentifier: @"title.size"
-                                   label: _(@"Text Size:")
+                                   label: _(@"Font Size:")
                                  minimum: 10.0 maximum: 200.0
                                   format: @"%.0f px"];
   size.highest = 1000.0;
-  size.undoName = _(@"Text Size");
+  size.undoName = _(@"Font Size");
   size.toolTip = _(@"How large the letters are, in pixels of the finished film");
   VEClip *fresh = [VEClip titleClipWithText: @"" durationSeconds: 1.0];
   size.defaultValue = fresh.titlePayload[VETitleFontSizeKey];
@@ -308,7 +308,7 @@ static const double kCustomSpeed = 0.0;
                                 label: _(@"Label Color:")];
   label.undoName = _(@"Label Color");
   label.toolTip =
-    _(@"A color for the clip in the timeline, to find it again. It is not seen in the film");
+    _(@"A color for the clip in the timeline, to group clips or to find one again. It is not part of the film");
   NSMenu *colors = [[NSMenu alloc] init];
   [VEMenuChoices addLabelColorsToMenu: colors target: nil action: NULL];
   label.choices = [VEInspectorRow choicesFromMenu: colors];
@@ -413,8 +413,8 @@ static const double kCustomSpeed = 0.0;
                 label: begins ? _(@"Transition In:") : _(@"Transition Out:")];
   kind.undoName = _(@"Add Transition");
   kind.toolTip = begins
-    ? _(@"How the film changes from the picture before to this clip")
-    : _(@"How the film changes from this clip to the picture after it");
+    ? _(@"The transition from the clip before to this one, such as a dissolve or a wipe. None is a hard cut")
+    : _(@"The transition from this clip to the next one, such as a dissolve or a wipe. None is a hard cut");
   /* A cut is the absence of a transition, so it is offered as None. */
   NSMutableArray *choices =
     [NSMutableArray arrayWithObject: @[ _(@"None"), VETransitionCut ]];
@@ -479,7 +479,7 @@ static const double kCustomSpeed = 0.0;
                                 label: _(@"Speed:")];
   preset.undoName = _(@"Change Speed");
   preset.toolTip =
-    _(@"How fast the clip plays. At half speed it lasts twice as long");
+    _(@"How fast the clip plays. Below 1x is slow motion and makes the clip longer, above 1x is fast motion and makes it shorter");
   NSArray *speeds = @[ @[ @"0.25x", @0.25 ], @[ @"0.5x", @0.5 ],
                        @[ _(@"Normal"), @1.0 ], @[ @"2x", @2.0 ],
                        @[ @"4x", @4.0 ], @[ @"8x", @8.0 ],
@@ -518,9 +518,9 @@ static const double kCustomSpeed = 0.0;
   [section.rows addObject: speed];
 
   VEInspectorRow *backwards =
-    [self checkboxOfProperty: @"reversed" label: _(@"Play Backwards")
+    [self checkboxOfProperty: @"reversed" label: _(@"Reverse")
                      neutral: NO
-                     toolTip: _(@"Play the clip from its end to its beginning")];
+                     toolTip: _(@"Plays the clip from its end to its beginning. Use it for effects, such as water that flows back")];
   [section.rows addObject: backwards];
 
   /* A freeze frame holds one picture; speed and direction would do nothing
@@ -532,7 +532,7 @@ static const double kCustomSpeed = 0.0;
     [section.rows addObject:
       [self checkboxOfProperty: @"keepsPitch" label: _(@"Keep Pitch")
                        neutral: YES
-                       toolTip: _(@"Voices stay as high as they are when the clip plays faster or slower. Without it they sound like a tape at the wrong speed")]];
+                       toolTip: _(@"Keeps the pitch of the audio when the speed is changed, so that voices sound natural. Without it, faster also sounds higher")]];
   return section;
 }
 
@@ -631,11 +631,11 @@ static const double kCustomSpeed = 0.0;
 {
   VEInspectorRow *row =
     [VEInspectorRow rowWithIdentifier: identifier kind: VEInspectorRowPopup
-                                label: _(@"Between Keys:")];
-  row.undoName = _(@"Keyframe Style");
+                                label: _(@"Interpolation:")];
+  row.undoName = _(@"Keyframe Interpolation");
   row.toolTip =
-    _(@"How the value gets from one keyframe to the next: evenly, gently starting and stopping, or all at once");
-  row.choices = @[ @[ _(@"Straight"), @(VEKeyframeStyleLinear) ],
+    _(@"How the value gets from one keyframe to the next. Linear is even, Smooth starts and stops gently, Hold jumps at the next keyframe");
+  row.choices = @[ @[ _(@"Linear"), @(VEKeyframeStyleLinear) ],
                    @[ _(@"Smooth"), @(VEKeyframeStyleSmooth) ],
                    @[ _(@"Hold"), @(VEKeyframeStyleHold) ] ];
   row.defaultValue = @(VEKeyframeStyleLinear);
@@ -663,26 +663,26 @@ static const double kCustomSpeed = 0.0;
 {
   VEInspectorSection *section =
     [VEInspectorSection sectionWithIdentifier: @"picture"
-                                        title: _(@"Picture")];
+                                        title: _(@"Video")];
   VEInspectorRow *opacity = [self numberOfProperty: @"opacity"
     named: @"opacity" label: _(@"Opacity:") factor: 100.0
     minimum: 0.0 maximum: 100.0 neutral: 100.0 format: @"%.0f %%"];
   opacity.undoName = _(@"Set Opacity");
   opacity.toolTip =
-    _(@"How solid the picture is; at zero it cannot be seen. With keyframes, this is the value at the playhead");
+    _(@"How opaque the video is. At 0 percent it is fully transparent and shows the track below. With keyframes, this is the value at the playhead");
   [self keyRow: opacity track: @"opacityKeyframes" factor: 100.0];
   [section.rows addObject: opacity];
 
   [section.rows addObject:
     [self secondsOfProperty: @"opacityFadeInDuration"
-                      label: _(@"Fade Picture In:")
-                   undoName: _(@"Fade Picture In")
-                    toolTip: _(@"How long the picture takes to appear, out of black or out of the picture below it")]];
+                      label: _(@"Video Fade In:")
+                   undoName: _(@"Video Fade In")
+                    toolTip: _(@"How long the video takes to appear at the start of the clip, from black or from the track below. Use it for a soft beginning")]];
   [section.rows addObject:
     [self secondsOfProperty: @"opacityFadeOutDuration"
-                      label: _(@"Fade Picture Out:")
-                   undoName: _(@"Fade Picture Out")
-                    toolTip: _(@"How long the picture takes to disappear")]];
+                      label: _(@"Video Fade Out:")
+                   undoName: _(@"Video Fade Out")
+                    toolTip: _(@"How long the video takes to disappear at the end of the clip, to black or to the track below")]];
 
   BOOL overlay = [self kindOfTrackWithClip: clip] == VETrackKindOverlay;
   if ([self clipIsStill: clip])
@@ -692,7 +692,7 @@ static const double kCustomSpeed = 0.0;
                                     label: _(@"Motion:")];
       motion.undoName = _(@"Motion");
       motion.toolTip =
-        _(@"Moves slowly over the picture, so that a still does not stand still");
+        _(@"Slowly pans or zooms over a still image, also known as the Ken Burns effect. Use it to bring life into photos");
       NSMenu *menu = [[NSMenu alloc] init];
       [VEMenuChoices addMotionPresetsToMenu: menu];
       motion.choices = [VEInspectorRow choicesFromMenu: menu];
@@ -709,13 +709,13 @@ static const double kCustomSpeed = 0.0;
   else if (!clip.isFrozen)
     [section.rows addObject:
       [self checkboxOfProperty: @"stabilizationEnabled"
-                         label: _(@"Steady the Picture")
+                         label: _(@"Stabilization")
                        neutral: NO
-                       toolTip: _(@"Makes shaky pictures from a handheld camera calmer")]];
+                       toolTip: _(@"Evens out the shake of a handheld camera. Use it when a shot was filmed without a tripod")]];
 
   VEInspectorSection *more =
     [VEInspectorSection sectionWithIdentifier: @"picture.more"
-      title: overlay ? _(@"Blending and Keyframes") : _(@"Keyframes")];
+      title: overlay ? _(@"Blend Mode and Keyframes") : _(@"Keyframes")];
   more.startsOpen = NO;
   more.parentIdentifier = section.identifier;
   if (overlay)
@@ -724,7 +724,7 @@ static const double kCustomSpeed = 0.0;
     [self keyframesCheckboxForTrack: @"opacityKeyframes"
                            property: @"opacity"
                               label: _(@"Opacity Keyframes")
-                            toolTip: _(@"Lets the opacity change during the clip: put the playhead somewhere, set the opacity, and go on to the next place")]];
+                            toolTip: _(@"Lets the opacity change during the clip. Each change sets a keyframe at the playhead, and the value moves from one keyframe to the next")]];
   BOOL keyed = !clip.opacityKeyframes.isEmpty;
   if (!clip.isTitleClip)
     {
@@ -830,39 +830,42 @@ static const double kCustomSpeed = 0.0;
    * normally fills the frame. */
   VEInspectorSection *section = [VEInspectorSection
     sectionWithIdentifier: open ? @"overlay.place" : @"picture.place"
-                    title: _(@"Size and Position")];
+                    title: _(@"Transform")];
   section.startsOpen = open;
   section.parentIdentifier = parent;
   [section.rows addObject:
     [self placementRowForTrack: @"scaleKeyframes" label: _(@"Scale:")
       factor: 100.0 minimum: 10.0 maximum: 400.0
       format: @"%.0f %%" undoName: _(@"Scale Clip")
-      toolTip: _(@"The size of the picture; at one hundred percent it fills the frame")]];
+      toolTip: _(@"The size of the video in the frame. 100 percent fills the frame, less makes a picture in picture, more zooms in")]];
   [section.rows addObject:
     [self placementRowForTrack: @"positionXKeyframes" label: _(@"X Position:")
       factor: 1.0 minimum: -width maximum: width
       format: @"%.0f px" undoName: _(@"Move Clip")
-      toolTip: _(@"How far the picture is moved to the right of the middle, or to the left with a minus")]];
+      toolTip: _(@"How far the video is moved horizontally from the center, in pixels. Positive is right, negative is left")]];
   [section.rows addObject:
     [self placementRowForTrack: @"positionYKeyframes" label: _(@"Y Position:")
       factor: 1.0 minimum: -height maximum: height
       format: @"%.0f px" undoName: _(@"Move Clip")
-      toolTip: _(@"How far the picture is moved down from the middle, or up with a minus")]];
+      toolTip: _(@"How far the video is moved vertically from the center, in pixels. Positive is down, negative is up")]];
   [section.rows addObject:
     [self placementRowForTrack: @"rotationKeyframes" label: _(@"Rotation:")
       factor: 1.0 minimum: -180.0 maximum: 180.0
       format: _(@"%.0f deg") undoName: _(@"Rotate Clip")
-      toolTip: _(@"How far the picture is turned clockwise")]];
+      toolTip: _(@"How far the video is rotated clockwise around its center. Use it to level a slanted horizon")]];
 
   VEInspectorRow *turn =
     [VEInspectorRow rowWithIdentifier: @"rotationDegrees"
                                  kind: VEInspectorRowPopup
-                                label: _(@"Turn:")];
+                                label: _(@"Orientation:")];
   turn.undoName = _(@"Rotate Clip");
   turn.toolTip =
-    _(@"Sets a picture upright that was filmed with the camera on its side");
-  NSArray *turns = @[ @[ _(@"Not Turned"), @0.0 ], @[ _(@"Right"), @90.0 ],
-                      @[ _(@"Upside Down"), @180.0 ], @[ _(@"Left"), @270.0 ] ];
+    _(@"Rotates the video clockwise in quarter turns and fits it into the frame. Use it for a clip that was filmed with the camera on its side");
+  NSString *degrees = _(@"%.0f deg");
+  NSMutableArray *turns = [NSMutableArray array];
+  for (NSNumber *turned in @[ @0.0, @90.0, @180.0, @270.0 ])
+    [turns addObject:
+      @[ [NSString stringWithFormat: degrees, [turned doubleValue]], turned ]];
   turn.choices = turns;
   turn.defaultValue = @0.0;
   turn.value = ^id (VEClip *clip) {
@@ -876,24 +879,24 @@ static const double kCustomSpeed = 0.0;
   [section.rows addObject:
     [self checkboxOfProperty: @"flipHorizontal" label: _(@"Flip Horizontally")
                      neutral: NO
-                     toolTip: _(@"Swaps left and right, like a mirror")]];
+                     toolTip: _(@"Mirrors the video, so that left and right are swapped")]];
   [section.rows addObject:
     [self checkboxOfProperty: @"flipVertical" label: _(@"Flip Vertically")
                      neutral: NO
-                     toolTip: _(@"Swaps top and bottom")]];
+                     toolTip: _(@"Mirrors the video, so that top and bottom are swapped")]];
   return section;
 }
 
 - (VEInspectorRow *)placementKeyframesCheckbox
 {
   __block InspectorController *inspector = self;
-  NSString *label = _(@"Size and Position Keyframes");
+  NSString *label = _(@"Transform Keyframes");
   VEInspectorRow *row =
     [VEInspectorRow rowWithIdentifier: @"placement.keys"
                                  kind: VEInspectorRowCheckbox label: label];
   row.undoName = label;
   row.toolTip =
-    _(@"Lets the picture move during the clip: put the playhead somewhere, place the picture, and go on to the next place");
+    _(@"Lets scale, position and rotation change during the clip. Each change sets a keyframe at the playhead, and the video moves from one keyframe to the next");
   row.defaultValue = @NO;
   row.value = ^id (VEClip *clip) { return @([inspector clipMoves: clip]); };
   row.command = ^VECommand *(VEClip *clip, id value) {
@@ -929,7 +932,7 @@ static const double kCustomSpeed = 0.0;
                                 label: _(@"Blend Mode:")];
   row.undoName = _(@"Blend Mode");
   row.toolTip =
-    _(@"How the picture mixes with the one below it. Multiply darkens, Screen brightens");
+    _(@"How the colors of the clip are combined with the track below. Multiply darkens, Screen brightens and drops black, Overlay adds contrast");
   row.choices = @[
     @[ _(@"Normal"), @(VEBlendModeNormal) ],
     @[ _(@"Multiply"), @(VEBlendModeMultiply) ],
@@ -953,26 +956,26 @@ static const double kCustomSpeed = 0.0;
 - (NSArray<VEInspectorSection *> *)soundSectionsForClip:(VEClip *)clip
 {
   VEInspectorSection *section =
-    [VEInspectorSection sectionWithIdentifier: @"sound" title: _(@"Sound")];
+    [VEInspectorSection sectionWithIdentifier: @"sound" title: _(@"Audio")];
   VEInspectorRow *volume = [self numberOfProperty: @"volume" named: @"volume"
     label: _(@"Volume:") factor: 100.0 minimum: 0.0 maximum: 200.0
     neutral: 100.0 format: @"%.0f %%"];
   volume.undoName = _(@"Set Volume");
   volume.toolTip =
-    _(@"How loud the clip is; one hundred percent is as loud as it was recorded, two hundred twice that. With keyframes, this is the value at the playhead");
+    _(@"How loud the clip is in the mix. 100 percent is the recorded level, 200 percent is 6 dB louder. With keyframes, this is the value at the playhead");
   [self keyRow: volume track: @"volumeKeyframes" factor: 100.0];
   [section.rows addObject: volume];
   [section.rows addObject:
     [self checkboxOfProperty: @"muted" label: _(@"Mute") neutral: NO
-                     toolTip: _(@"Silences the clip and keeps its volume for later")]];
+                     toolTip: _(@"Silences the clip and keeps its volume setting for later")]];
   [section.rows addObject:
-    [self secondsOfProperty: @"fadeInSeconds" label: _(@"Fade Sound In:")
-                   undoName: _(@"Fade Sound In")
-                    toolTip: _(@"How long the sound takes to become as loud as it is")]];
+    [self secondsOfProperty: @"fadeInSeconds" label: _(@"Audio Fade In:")
+                   undoName: _(@"Audio Fade In")
+                    toolTip: _(@"How long the audio takes to rise from silence at the start of the clip. A short fade also hides a click at the cut")]];
   [section.rows addObject:
-    [self secondsOfProperty: @"fadeOutSeconds" label: _(@"Fade Sound Out:")
-                   undoName: _(@"Fade Sound Out")
-                    toolTip: _(@"How long the sound takes to become silent")]];
+    [self secondsOfProperty: @"fadeOutSeconds" label: _(@"Audio Fade Out:")
+                   undoName: _(@"Audio Fade Out")
+                    toolTip: _(@"How long the audio takes to fall to silence at the end of the clip. Use it to end music softly")]];
   [self addDuckingRowsForClip: clip to: section];
 
   VEInspectorSection *more =
@@ -988,7 +991,7 @@ static const double kCustomSpeed = 0.0;
   gain.lowest = -40.0;
   gain.undoName = _(@"Audio Gain");
   gain.toolTip =
-    _(@"Makes a recording louder that is too quiet even at the highest volume, or quieter with a minus");
+    _(@"Raises or lowers the level of the recording before the volume is applied, in decibels. Use it when a recording is too quiet as a whole");
   gain.defaultValue = @0.0;
   gain.value = ^id (VEClip *target) {
     return @(20.0 * log10(MAX(0.01, target.audioGain)));
@@ -1001,7 +1004,7 @@ static const double kCustomSpeed = 0.0;
     [self keyframesCheckboxForTrack: @"volumeKeyframes"
                            property: @"volume"
                               label: _(@"Volume Keyframes")
-                            toolTip: _(@"Lets the volume change during the clip: put the playhead somewhere, set the volume, and go on to the next place")]];
+                            toolTip: _(@"Lets the volume change during the clip. Each change sets a keyframe at the playhead, and the value moves from one keyframe to the next")]];
   if (!clip.volumeKeyframes.isEmpty)
     [more.rows addObject:
       [self keyframeStyleRowForTracks: @[ @"volumeKeyframes" ]
@@ -1017,7 +1020,7 @@ static const double kCustomSpeed = 0.0;
                                 label: _(@"Audio Ducking")];
   on.undoName = _(@"Audio Ducking");
   on.toolTip =
-    _(@"Makes the music and all other sound quieter while this clip plays, so that people can be understood");
+    _(@"Lowers the music and all other audio while this clip plays. Use it on a voice, so that it can be understood over the music");
   on.defaultValue = @NO;
   on.value = ^id (VEClip *target) {
     return @(target.duckingEffect != nil && target.duckingEffect.isEnabled);
@@ -1039,7 +1042,7 @@ static const double kCustomSpeed = 0.0;
     numberWithIdentifier: @"ducking.reduction" label: _(@"Reduction:")
                  minimum: 0.0 maximum: 100.0 format: @"%.0f %%"];
   reduction.toolTip =
-    _(@"How much quieter the other sound becomes; at the right end it is silent");
+    _(@"How much the other audio is lowered. 100 percent silences it");
   reduction.defaultValue = @(fresh.reduction * 100.0);
   reduction.value = ^id (VEClip *target) {
     return @(target.duckingEffect.reduction * 100.0);
@@ -1051,7 +1054,7 @@ static const double kCustomSpeed = 0.0;
     numberWithIdentifier: @"ducking.transition" label: _(@"Transition:")
                  minimum: 0.1 maximum: 2.0 format: @"%.1f s"];
   transition.toolTip =
-    _(@"How long the other sound takes to become quieter and louder again");
+    _(@"How long the other audio takes to go down and to come back up");
   transition.defaultValue = @(fresh.transitionDuration);
   transition.value = ^id (VEClip *target) {
     return @(target.duckingEffect.transitionDuration);

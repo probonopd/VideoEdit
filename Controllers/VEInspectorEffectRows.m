@@ -56,6 +56,34 @@ typedef struct
   return fraction;
 }
 
+/* What a number of a built-in effect does, nil for one of a plugin. */
+- (NSString *)explanationOfParameter:(NSString *)name
+                            ofEffect:(NSString *)effectID
+{
+  if ([effectID isEqualToString: @"grade"])
+    {
+      NSString *band = [[name componentsSeparatedByString: @"-"] firstObject];
+      return @{
+        @"lift": _(@"Lift sets the level of the shadows. Raising one color tints the dark areas"),
+        @"gamma": _(@"Gamma sets the level of the midtones and leaves black and white alone. Raising one color tints them"),
+        @"gain": _(@"Gain sets the level of the highlights. Raising one color tints the bright areas")
+      }[band];
+    }
+  return @{
+    @"brightness": _(@"Makes the video brighter or darker as a whole. 100 percent changes nothing"),
+    @"contrast": _(@"Sets how far bright and dark areas are apart. Use it when the video looks flat"),
+    @"saturation": _(@"Sets how strong the colors are. 0 percent is black and white, 100 percent changes nothing"),
+    @"exposure": _(@"Makes the video brighter or darker in stops, as on a camera. One stop doubles or halves the light"),
+    @"temperature": _(@"The white balance in kelvin. Lower values are warmer, higher values are cooler, 6500 K is daylight"),
+    @"blur": _(@"Blurs the video. A larger radius blurs more; use it for backgrounds or to hide something"),
+    @"sharpen": _(@"Raises the contrast at edges, so that the video looks sharper. Too much shows noise and halos"),
+    @"crop": _(@"Cuts off this much of the frame at this edge. Use it to remove black bars or something at the border"),
+    @"resize": _(@"Resizes the video to this many pixels, independent of its aspect ratio"),
+    @"opacity": _(@"How opaque the video is. At 0 percent it is fully transparent"),
+    @"mask": _(@"Shows only what is inside the mask. This sets its shape, size, center or how soft its edge is, in percent of the frame")
+  }[effectID];
+}
+
 - (NSString *)labelForParameter:(NSString *)name
 {
   /* Parameter names are keys; the strings file gives them words. */
@@ -103,9 +131,9 @@ typedef struct
       VEInspectorRow *add =
         [VEInspectorRow rowWithIdentifier: @"effects.add"
                                      kind: VEInspectorRowButton
-                                    label: _(@"Add Picture Effect")];
+                                    label: _(@"Add Video Effect")];
       add.toolTip =
-        _(@"Choose an effect that changes the picture, such as brightness or blur");
+        _(@"Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table");
       add.perform = ^(id sender) {
         [inspector popUpMenu: [inspector pictureEffectsMenu] at: sender];
       };
@@ -118,7 +146,7 @@ typedef struct
                                      kind: VEInspectorRowButton
                                     label: _(@"Color Grade...")];
       grade.toolTip =
-        _(@"Correct the colors of the shadows, the middle and the highlights");
+        _(@"Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue");
       grade.perform = ^(id sender) {
         (void)sender;
         [inspector addEffectWithID: @"grade"];
@@ -131,9 +159,9 @@ typedef struct
       VEInspectorRow *add =
         [VEInspectorRow rowWithIdentifier: @"effects.add-sound"
                                      kind: VEInspectorRowButton
-                                    label: _(@"Add Sound Effect")];
+                                    label: _(@"Add Audio Effect")];
       add.toolTip =
-        _(@"Choose an effect that changes the sound, such as echo or less noise");
+        _(@"Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction");
       add.perform = ^(id sender) {
         [inspector popUpMenu: [inspector soundEffectsMenu] at: sender];
       };
@@ -193,7 +221,8 @@ typedef struct
                      maximum: spec.maximumValue * factor
                       format: unit.format];
       row.undoName = _(@"Set Effect Parameter");
-      row.toolTip = [NSString stringWithFormat: @"%@: %@", title, _(name)];
+      row.toolTip = [self explanationOfParameter: name ofEffect: effectID]
+        ?: [NSString stringWithFormat: @"%@: %@", title, _(name)];
       row.defaultValue = @(spec.defaultValue * factor);
       row.value = ^id (VEClip *clip) {
         return @([clip.effects[index] valueForParameterNamed: name] * factor);
@@ -215,7 +244,7 @@ typedef struct
                          ? [NSString stringWithFormat: _(@"File: %@"), file]
                          : _(@"Choose File...")];
   choose.toolTip =
-    _(@"Choose the lookup table that the colors are changed with");
+    _(@"Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera");
   choose.perform = ^(id sender) {
     (void)sender;
     NSString *path = [inspector chooseEffectFile];
@@ -235,34 +264,34 @@ typedef struct
     {
       case VEAudioEffectTypeEQ:
         return @[ @[ @"gain", _(@"Gain:"), @"%.1f dB", @1, @-12, @12, @0,
-                     _(@"How much louder or quieter") ] ];
+                     _(@"How much the equalizer raises or lowers the level, in decibels") ] ];
       case VEAudioEffectTypeCompressor:
         return @[
           @[ @"threshold", _(@"Threshold:"), @"%.0f dB", @1, @-60, @0, @-20,
-             _(@"Sound louder than this is made quieter") ],
+             _(@"The level above which the compressor turns the audio down. Lower values compress more of it") ],
           @[ @"ratio", _(@"Ratio:"), @"%.1f : 1", @1, @1, @20, @4,
-             _(@"How strongly loud sound is made quieter") ],
+             _(@"How strongly the level above the threshold is reduced. At 4 : 1, four decibels too many become one") ],
           @[ @"attack", _(@"Attack:"), @"%.0f ms", @1, @1, @200, @10,
-             _(@"How fast it reacts when the sound gets loud") ],
+             _(@"How quickly the compressor reacts when the level goes above the threshold. A longer attack keeps the punch of drums and consonants") ],
           @[ @"release", _(@"Release:"), @"%.0f ms", @1, @10, @1000, @100,
-             _(@"How fast it lets go when the sound gets quiet again") ] ];
+             _(@"How quickly the compressor stops when the level is below the threshold again. Too short a release makes the audio pump") ] ];
       case VEAudioEffectTypeReverb:
         return @[
-          @[ @"roomSize", _(@"Room:"), @"%.0f %%", @100, @0, @100, @50,
-             _(@"How large the room sounds") ],
+          @[ @"roomSize", _(@"Room Size:"), @"%.0f %%", @100, @0, @100, @50,
+             _(@"The size of the simulated room. A larger room reverberates longer") ],
           @[ @"damping", _(@"Damping:"), @"%.0f %%", @100, @0, @100, @50,
-             _(@"How much the walls of the room swallow") ],
+             _(@"How much of the high frequencies the walls absorb. More damping sounds warmer and duller") ],
           @[ @"wetDry", _(@"Wet/Dry:"), @"%.0f %%", @100, @0, @100, @30,
-             _(@"How much of the echo is mixed in") ] ];
+             _(@"The mix of the original (dry) and the reverberated (wet) audio. 0 percent is all dry") ] ];
       case VEAudioEffectTypeNoiseReduction:
         return @[ @[ @"strength", _(@"Strength:"), @"%.0f %%", @100, @0, @100,
                      @50,
-                     _(@"How much noise is taken away; too much makes voices sound hollow") ] ];
+                     _(@"How much steady background noise, such as hiss or hum, is removed. Too much makes voices sound hollow") ] ];
       case VEAudioEffectTypeNormalize:
         /* Broadcast loudness, the level most material is mastered to. */
-        return @[ @[ @"target", _(@"Loudness:"), @"%.0f LUFS", @1, @-40, @-6,
+        return @[ @[ @"target", _(@"Target Loudness:"), @"%.0f LUFS", @1, @-40, @-6,
                      @-23,
-                     _(@"How loud the clip should be on average. -23 is usual for television, -14 for the web") ] ];
+                     _(@"The average loudness the clip is brought to, in LUFS. -23 is the standard for television, -14 is common on the web") ] ];
     }
   return @[];
 }
@@ -290,7 +319,7 @@ typedef struct
                      minimum: [parameter[4] doubleValue]
                      maximum: [parameter[5] doubleValue]
                       format: parameter[2]];
-      row.undoName = _(@"Change Sound Effect");
+      row.undoName = _(@"Change Audio Effect");
       row.toolTip = parameter[7];
       row.defaultValue = parameter[6];
       row.value = ^id (VEClip *clip) {
@@ -309,7 +338,7 @@ typedef struct
 {
   VEAudioEffectType type = (VEAudioEffectType)[sender tag];
   NSArray *parameters = [self parametersOfAudioEffect: type];
-  [self changeClipsNamed: _(@"Add Sound Effect") mutation: ^(VEClip *clip) {
+  [self changeClipsNamed: _(@"Add Audio Effect") mutation: ^(VEClip *clip) {
     VEAudioEffect *effect = [[VEAudioEffect alloc] init];
     effect.effectType = type;
     for (NSArray *parameter in parameters)

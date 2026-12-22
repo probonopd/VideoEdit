@@ -42,13 +42,13 @@
 
   VEInspectorRow *duration = [VEInspectorRow
     numberWithIdentifier: @"project.image-duration"
-                   label: _(@"Photos Last:")
+                   label: _(@"Still Duration:")
                  minimum: 1.0 maximum: 30.0 format: @"%.1f s"];
   duration.lowest = 0.1;
   duration.highest = 600.0;
-  duration.undoName = _(@"Photo Duration");
+  duration.undoName = _(@"Still Duration");
   duration.toolTip =
-    _(@"How long photos are shown that are added to the film from now on");
+    _(@"The duration of still images, such as photos, that are added to the timeline from now on");
   duration.defaultValue =
     @([VEProjectSettings defaultSettings].defaultImageDuration);
   [self bindRow: duration toKeyPath: @"settings.defaultImageDuration"];
@@ -60,7 +60,7 @@
                                 label: _(@"Proxies:")];
   proxies.undoName = _(@"Proxies");
   proxies.toolTip =
-    _(@"Smaller copies of large videos make editing smoother. The finished film always uses the originals");
+    _(@"Proxies are smaller copies of large videos that make editing smoother. The export always uses the original media");
   proxies.choices = @[ @[ _(@"Automatic"), @(VEProxyModeAutomatic) ],
                        @[ _(@"Never"), @(VEProxyModeNever) ],
                        @[ _(@"Ask"), @(VEProxyModeAsk) ] ];
@@ -86,10 +86,10 @@
   __block InspectorController *inspector = self;
   VEInspectorSection *storage =
     [VEInspectorSection sectionWithIdentifier: @"storage"
-                                        title: _(@"Storage")];
+                                        title: _(@"Cache")];
   storage.startsOpen = NO;
   [storage.rows addObject: [VEInspectorRow noteWithText:
-    _(@"Small pictures and sound waves of your media are kept so that they appear at once. They are made again when needed.")]];
+    _(@"Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed.")]];
   /* Adding up the files takes a while. */
   if (![self isOpen: storage])
     return storage;

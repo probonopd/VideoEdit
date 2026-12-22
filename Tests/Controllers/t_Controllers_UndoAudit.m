@@ -519,12 +519,13 @@ static void auditTimeline(void)
     [controller timelineView: view requestNudgeByFrames: 5]; });
   auditRequest(@"timelineView:requestCutToAngle:", ^{
     [controller timelineView: view requestCutToAngle: 2]; });
-  auditRequest(@"timelineView:requestMoveClipWithID:toTrackWithID:atTime:", ^{
+  auditRequest(@"timelineView:requestMoveClipWithID:andClipsWithIDs:"
+               "toTrackWithID:atTime:", ^{
     [controller timelineView: view requestMoveClipWithID: overlay
-               toTrackWithID: overlayTrack atTime: 5.0]; });
+             andClipsWithIDs: @[] toTrackWithID: overlayTrack atTime: 5.0]; });
   audit(@"Moving an overlay to the storyline", ^{
     [controller timelineView: view requestMoveClipWithID: overlay
-               toTrackWithID: timeline.mainTrack.uniqueID atTime: 0.0]; });
+             andClipsWithIDs: @[] toTrackWithID: timeline.mainTrack.uniqueID atTime: 0.0]; });
   auditRequest(@"timelineView:requestTrimClipWithID:edge:toTime:", ^{
     [controller timelineView: view requestTrimClipWithID: beach
                         edge: VETrimEdgeRight toTime: 4.0]; });
