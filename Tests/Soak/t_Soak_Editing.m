@@ -191,10 +191,17 @@ static VECommand *RandomEdit(VETimeline *timeline)
         }
       case 4:
       case 5:
-        return [[VEMoveClipCommand alloc] initWithTimeline: timeline
-                                                    clipID: clip.uniqueID
-                                             toTrackWithID: track.uniqueID
-                                                    atTime: time];
+        {
+          VEMoveClipCommand *move =
+            [[VEMoveClipCommand alloc] initWithTimeline: timeline
+                                                 clipID: clip.uniqueID
+                                          toTrackWithID: track.uniqueID
+                                                 atTime: time];
+          if (random() % 2)
+            move.companionIDs = @[ [(VEClip *)Any([timeline allClips]) uniqueID],
+                                   [(VEClip *)Any([timeline allClips]) uniqueID] ];
+          return move;
+        }
       case 6:
       case 7:
         return [[VETrimClipCommand alloc]

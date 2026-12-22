@@ -111,6 +111,16 @@ NSString *VETestToneMP4(void)
                   @"-colorspace bt709 -c:a pcm_s16le -f mov");
 }
 
+NSString *VETestSineWAV(int hertz, double amplitude)
+{
+  return generate([NSString stringWithFormat: @"sine-%d-%d.wav", hertz,
+                            (int)lround(amplitude * 1000.0)],
+                  [NSString stringWithFormat:
+                    @"-f lavfi -i \"aevalsrc=%f*sin(2*PI*%d*t)"
+                    @"|%f*sin(2*PI*%d*t):c=stereo:s=48000:d=4\" "
+                    @"-c:a pcm_f32le", amplitude, hertz, amplitude, hertz]);
+}
+
 NSString *VETestCornersMP4(void)
 {
   return generate(@"corners.mp4",

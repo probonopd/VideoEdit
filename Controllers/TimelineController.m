@@ -614,6 +614,7 @@ static const double kFreezeFrameSeconds = 2.0;
 
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
+          andClipsWithIDs:(NSArray<NSString *> *)companionIDs
             toTrackWithID:(NSString *)trackID
                    atTime:(double)time
 {
@@ -623,6 +624,7 @@ static const double kFreezeFrameSeconds = 2.0;
                                         clipID: clipID
                                  toTrackWithID: trackID
                                         atTime: time];
+  cmd.companionIDs = companionIDs;
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];

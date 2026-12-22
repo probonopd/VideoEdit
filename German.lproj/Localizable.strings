@@ -84,7 +84,6 @@
 "Clear Thumbnail Cache" = "Vorschaubilder löschen";
 "Clear Waveform Cache" = "Wellenformen löschen";
 "Clip" = "Clip";
-"Clip %@ references unknown asset %@" = "Clip %@ verweist auf unbekannte Medien %@";
 "Clip snapping is off - click to turn it on" = "Einrasten ist aus - zum Einschalten klicken";
 "Clip snapping is on - click to turn it off" = "Einrasten ist an - zum Ausschalten klicken";
 "Close" = "Schließen";
@@ -227,7 +226,6 @@
 "Match Duration" = "Dauer angleichen";
 "Match Durations" = "Dauern angleichen";
 "Matroska MKV" = "Matroska MKV";
-"Media service %@ could not open %@" = "Der Mediendienst %@ konnte %@ nicht öffnen";
 "Medium" = "Mittel";
 "Minimize" = "Im Dock ablegen";
 "Missing Asset" = "Fehlende Medien";
@@ -893,6 +891,10 @@
 "The export settings do not match the film that was built for them." = "Die Exporteinstellungen passen nicht zu dem Film, der dafür erstellt wurde.";
 "The media engine on this system cannot play sound." = "Die Medien-Engine auf diesem System kann keinen Ton abspielen.";
 "The sound output could not be opened." = "Die Tonausgabe konnte nicht geöffnet werden.";
+"Media not found" = "Medium nicht gefunden";
+"unknown media" = "unbekanntes Medium";
+"%@ (no file was chosen)" = "%@ (keine Datei gewählt)";
+"The film cannot be exported because these files are missing or cannot be read:" = "Der Film kann nicht exportiert werden, weil diese Dateien fehlen oder nicht gelesen werden können:";
 "\"%@\" could not be saved." = "„%@“ konnte nicht gesichert werden.";
 "The file could not be written to this place. Try another folder or disk." = "Die Datei konnte an diesem Ort nicht geschrieben werden. Versuchen Sie einen anderen Ordner oder Datenträger.";
 "There is no room left on the disk. Make some room or choose another disk." = "Auf dem Datenträger ist kein Platz mehr. Schaffen Sie Platz oder wählen Sie einen anderen Datenträger.";

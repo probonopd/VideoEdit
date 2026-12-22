@@ -84,7 +84,6 @@
 "Clear Thumbnail Cache" = "Clear Thumbnail Cache";
 "Clear Waveform Cache" = "Clear Waveform Cache";
 "Clip" = "Clip";
-"Clip %@ references unknown asset %@" = "Clip %@ references unknown asset %@";
 "Clip snapping is off - click to turn it on" = "Clip snapping is off - click to turn it on";
 "Clip snapping is on - click to turn it off" = "Clip snapping is on - click to turn it off";
 "Close" = "Close";
@@ -227,7 +226,6 @@
 "Match Duration" = "Match Duration";
 "Match Durations" = "Match Durations";
 "Matroska MKV" = "Matroska MKV";
-"Media service %@ could not open %@" = "Media service %@ could not open %@";
 "Medium" = "Medium";
 "Minimize" = "Minimize";
 "Missing Asset" = "Missing Asset";
@@ -893,6 +891,10 @@
 "The export settings do not match the film that was built for them." = "The export settings do not match the film that was built for them.";
 "The media engine on this system cannot play sound." = "The media engine on this system cannot play sound.";
 "The sound output could not be opened." = "The sound output could not be opened.";
+"Media not found" = "Media not found";
+"unknown media" = "unknown media";
+"%@ (no file was chosen)" = "%@ (no file was chosen)";
+"The film cannot be exported because these files are missing or cannot be read:" = "The film cannot be exported because these files are missing or cannot be read:";
 "\"%@\" could not be saved." = "\"%@\" could not be saved.";
 "The file could not be written to this place. Try another folder or disk." = "The file could not be written to this place. Try another folder or disk.";
 "There is no room left on the disk. Make some room or choose another disk." = "There is no room left on the disk. Make some room or choose another disk.";
