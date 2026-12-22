@@ -439,6 +439,14 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   return YES;
 }
 
+static NSDictionary *PayloadWithout(NSDictionary *payload, NSString *key)
+{
+  NSMutableDictionary *rest =
+    [NSMutableDictionary dictionaryWithDictionary: payload];
+  [rest removeObjectForKey: key];
+  return rest;
+}
+
 - (NSString *)splitClipWithID:(NSString *)clipID
                        atTime:(double)time
 {
@@ -454,6 +462,10 @@ static double OverlapBetween(VEClip *left, VEClip *right)
 
   VETrack *track = [self trackOfClip: left];
 
+  /* Before there are two of them, so that both know the whole of it. */
+  if (left.autoMotionPreset != VEAutoMotionPresetNone
+      || [left.titlePayload[VETitleAnimationDurationKey] doubleValue] > 0.0)
+    [left fixMotion];
   VEClip *right = [[left copy] autorelease];
   right.uniqueID = [[NSUUID UUID] UUIDString];
   [right setTimelineStartTime: time];
@@ -466,6 +478,13 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   left.transitionOut = nil;
   left.fadeOutSeconds = 0.0;
   left.opacityFadeOutDuration = 0.0;
+  if ([left isTitleClip])
+    {
+      right.titlePayload =
+        PayloadWithout(right.titlePayload, VETitleFadeInSecondsKey);
+      left.titlePayload =
+        PayloadWithout(left.titlePayload, VETitleFadeOutSecondsKey);
+    }
 
   if (track == [self mainTrack])
     {

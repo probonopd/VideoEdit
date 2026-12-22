@@ -140,6 +140,34 @@ int main(void)
     [old release];
   }
 
+  /* --- the course counted from a later start, as after a split --- */
+  for (VEKeyframeStyle style = VEKeyframeStyleLinear;
+       style <= VEKeyframeStyleSmooth; style++)
+    {
+      VEKeyframes *whole = [[VEKeyframes new] autorelease];
+      [whole setValue: 3.0 atTime: 0.0];
+      [whole setValue: 1.0 atTime: 1.0];
+      [whole setValue: 5.0 atTime: 3.0];
+      [whole setStyleForAllKeys: style];
+      VEKeyframes *later = [[whole copy] autorelease];
+      [later moveStartTo: 1.7];
+      double worst = 0.0;
+      for (double t = 0.0; t < 2.0; t += 0.05)
+        worst = MAX(worst, fabs([whole valueAtTime: 1.7 + t]
+                                - [later valueAtTime: t]));
+      PASS(worst < 1e-9, "style %d: the values stay the same (%g)",
+           (int)style, worst);
+      [later moveStartTo: 0.6];
+      worst = 0.0;
+      for (double t = 0.0; t < 1.4; t += 0.05)
+        worst = MAX(worst, fabs([whole valueAtTime: 2.3 + t]
+                                - [later valueAtTime: t]));
+      PASS(worst < 1e-9, "style %d: and after another split (%g)",
+           (int)style, worst);
+      PASS([later count] == 2, "style %d: nothing else is kept (%d keys)",
+           (int)style, (int)[later count]);
+    }
+
   [arp release];
   return 0;
 }

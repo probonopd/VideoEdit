@@ -13,7 +13,9 @@
 
 #import "Testing.h"
 #import "../../Engine/VEMLTEngine.h"
+#import "../../Model/VEAutoMotionPreset.h"
 #import "../../Model/VEClip.h"
+#import "../../Model/VEKeyframes.h"
 #import "../../Model/VEMediaAsset.h"
 #import "../../Model/VEProject.h"
 #import "../../Model/VEProjectSettings.h"
@@ -137,6 +139,38 @@ int main(void)
     keys(clip);
     [clip.positionXKeyframes setStyleForAllKeys: VEKeyframeStyleHold];
   });
+  check("eased keys", 0.4, 2.4, two, 2, ^(VEClip *clip) {
+    keys(clip);
+    for (VEKeyframes *track in [clip allKeyframeTracks])
+      [track setStyleForAllKeys: VEKeyframeStyleSmooth];
+  });
+  for (NSInteger preset = VEAutoMotionPresetSlowZoomIn;
+       preset <= VEAutoMotionPresetPanAndZoom; preset++)
+    check([VEAutoMotionPresetGetTitle(preset) UTF8String], 0.4, 2.4, two, 2,
+          ^(VEClip *clip) { clip.autoMotionPreset = preset; });
+  check("a frozen clip that moves", 0.4, 2.4, two, 2, ^(VEClip *clip) {
+    clip.frozen = YES;
+    clip.autoMotionPreset = VEAutoMotionPresetPanAndZoom;
+  });
+
+  /* Titles, with the first cut while the text is still on its way. */
+  NSMutableDictionary *title = [NSMutableDictionary dictionary];
+  title[VETitleTextKey] = @"Title";
+  title[VETitleFontSizeKey] = @40;
+  title[VETitleBackgroundColorHexKey] = @"#203060";
+  void (^asTitle)(VEClip *) = ^(VEClip *clip) {
+    clip.assetID = nil;
+    clip.titlePayload = title;
+    clip.sourceIn = 0.0;
+    clip.sourceOut = 2.0;
+  };
+  title[VETitleFadeInSecondsKey] = @0.4;
+  title[VETitleFadeOutSecondsKey] = @0.4;
+  check("a title that fades", 0.0, 2.0, two, 2, asTitle);
+  title[VETitleAnimationDurationKey] = @1.0;
+  check("a title that rises", 0.0, 2.0, two, 2, asTitle);
+  title[VETitleTextKey] = @"One\nTwo\nThree\nFour\nFive\nSix\nSeven";
+  check("credits that roll", 0.0, 2.0, two, 2, asTitle);
   check("fades", 0.4, 2.4, one, 1, ^(VEClip *clip) {
     clip.fadeInSeconds = 0.6;
     clip.fadeOutSeconds = 0.6;

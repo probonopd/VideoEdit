@@ -98,6 +98,17 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
  * asset. Defaults to VEAutoMotionPresetNone. */
 @property (nonatomic, assign) VEAutoMotionPreset autoMotionPreset;
 
+/* A motion preset and the movement of a title take the clip's length, and
+ * go on where they were when the clip is split: motionLength is then the
+ * length they were made for, in seconds, and motionOffset how much of it
+ * lies before this clip. Both are 0 for a clip that has its movement for
+ * itself; choosing another preset makes it one again. */
+@property (nonatomic, assign) double motionOffset;
+@property (nonatomic, assign) double motionLength;
+
+/* Gives the clip the movement it has now to share with a part of it. */
+- (void)fixMotion;
+
 @property (nonatomic, readonly, strong) NSMutableArray<VEEffect *> *effects;
 @property (nonatomic, strong) VETransitionModel *transitionIn;
 @property (nonatomic, strong) VETransitionModel *transitionOut;

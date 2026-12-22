@@ -41,7 +41,9 @@ typedef NS_ENUM(NSInteger, VEKeyframeStyle)
 - (void)setStyleForAllKeys:(VEKeyframeStyle)style;
 
 /* The same course counted from a later or earlier start; what lies before
- * the new start is dropped, the value it had there is kept. */
+ * the new start is dropped, the value it had there is kept. In the
+ * middle of a curve that eases, the key it began with stays, at a time
+ * before 0. */
 - (void)moveStartTo:(double)time;
 
 + (instancetype)keyframesWithSerializedRepresentation:(id)plist;
