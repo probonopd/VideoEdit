@@ -21,8 +21,6 @@ extern NSString * const VEMediaEngineErrorDomain;
 
 typedef NS_ENUM(NSInteger, VEMediaEngineError)
 {
-  /* A clip references an asset ID that is not in the project. */
-  VEMediaEngineErrorUnknownAsset = 1,
   /* An MLT service (producer/filter/transition) could not be created;
    * we fail hard instead of rendering something visually wrong. */
   VEMediaEngineErrorServiceUnavailable = 2,
@@ -33,7 +31,9 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
   /* A media file could not be probed at all. */
   VEMediaEngineErrorProbeFailed = 5,
   /* Export settings were incomplete or contradictory. */
-  VEMediaEngineErrorBadSettings = 6
+  VEMediaEngineErrorBadSettings = 6,
+  /* Files of the film are gone or cannot be read; the message names them. */
+  VEMediaEngineErrorMissingMedia = 7
 };
 
 /* The engine facade used by controllers and workers (SPEC 36). No MLT

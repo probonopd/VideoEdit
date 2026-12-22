@@ -125,9 +125,9 @@ static void checkMissing(void)
   table.filePath = @"/no/such/table.cube";
   [clip.effects addObject: table];
   [engine projectDidChange];
-  PASS([engine renderFrameAtTime: 0.5] == nil
-       && names(engine.graphError, @"/no/such/table.cube"),
-       "a lookup table that is gone is named");
+  PASS([engine renderFrameAtTime: 0.5] != nil
+       && [[engine clipIDsWithoutMedia] isEqual: @[ clip.uniqueID ]],
+       "a clip whose lookup table is gone is named");
 }
 
 /* Collects what the serialized graph sets on its filters and transitions. */

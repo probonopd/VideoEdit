@@ -52,6 +52,9 @@ NSString *VETestShakyMP4(void);
 NSString *VETestLoudQuietWAV(void);
 NSString *VETestBurstWAV(void);
 
+/* Four seconds of a pure tone in both channels; full scale is 1. */
+NSString *VETestSineWAV(int hertz, double amplitude);
+
 /* Six seconds of pink noise that are the same on every run for one seed;
  * with a delay the same noise starts that many seconds later, after
  * silence - two cameras that heard the same room. */
