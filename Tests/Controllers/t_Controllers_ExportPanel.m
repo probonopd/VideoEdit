@@ -38,6 +38,23 @@ static NSUInteger OpaqueLabels(NSView *view)
   return count;
 }
 
+static NSUInteger ControlsWithoutToolTip(NSView *view)
+{
+  NSUInteger count = 0;
+  if ([view isKindOfClass: [NSTabView class]])
+    {
+      for (NSTabViewItem *item in [(NSTabView *)view tabViewItems])
+        count += ControlsWithoutToolTip([item view]);
+      return count;
+    }
+  if ([view isKindOfClass: [NSControl class]] && [(NSControl *)view target] != nil
+      && [[view toolTip] length] == 0)
+    count++;
+  for (NSView *sub in [view subviews])
+    count += ControlsWithoutToolTip(sub);
+  return count;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -68,6 +85,21 @@ int main(void)
   PASS_EQUAL([path stringValue],
              [movies stringByAppendingPathComponent: @"Holiday.mp4"],
              "the output path starts as the project in the Movies folder");
+
+  /* Somebody who does not know what a bitrate is sees what the film can be
+   * for; the rest waits behind a button. */
+  PASS([tabs isHidden], "the technical settings are closed");
+  CGFloat closed = NSHeight([window frame]);
+  NSButton *more = [panel valueForKey: @"settingsButton"];
+  [NSApp sendAction: [more action] to: [more target] from: more];
+  PASS(![tabs isHidden] && NSHeight([window frame]) > closed + 100,
+       "a button opens them");
+  [NSApp sendAction: [more action] to: [more target] from: more];
+  PASS([tabs isHidden] && NSHeight([window frame]) == closed,
+       "and closes them again");
+  NSUInteger silent = ControlsWithoutToolTip([window contentView]);
+  PASS(silent == 0, "every control has a tooltip (%lu have none)",
+       (unsigned long)silent);
 
   NSPopUpButton *format = [panel valueForKey: @"formatPopup"];
   [format selectItemAtIndex: 3];

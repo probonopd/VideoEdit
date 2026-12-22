@@ -6,21 +6,27 @@
 
 /* The export window ignored the project: it always started at 1920x1080
  * and 30 fps, so a vertical or 25 fps film came out squeezed and with
- * doubled frames, and "Custom" (fifth in the popup) applied a phone preset
- * that was not even listed. The window starts as the project is; a size
- * preset keeps the project's shape and frame rate and brings the format,
- * codec and bitrates that suit it; Custom changes nothing. Needs DISPLAY. */
+ * doubled frames. It starts as the project is. It asked for formats,
+ * codecs and bitrates; it now asks what the film is for, which brings a
+ * size in the project's shape, its frame rate, and a format that plays
+ * where the film is going. A film for mail fits into a mail. What is set
+ * by hand is Custom and kept. Needs DISPLAY. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ExportPanel.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
+#import "VETimeline.h"
+#import "VEClip.h"
 
 static void Choose(ExportPanel *panel, NSString *title)
 {
   NSPopUpButton *popup = [panel valueForKey: @"presetPopup"];
   [popup selectItemWithTitle: title];
+  if (![[popup titleOfSelectedItem] isEqualToString: title])
+    [NSException raise: NSInvalidArgumentException
+                format: @"There is no choice %@", title];
   [NSApp sendAction: [popup action] to: [popup target] from: popup];
 }
 
@@ -32,6 +38,31 @@ static NSString *Size(ExportPanel *panel)
     [[panel valueForKey: @"fpsField"] stringValue]];
 }
 
+static NSInteger Kbps(ExportPanel *panel)
+{
+  return [[panel valueForKey: @"videoBitrateField"] integerValue];
+}
+
+static NSString *Popup(ExportPanel *panel, NSString *key)
+{
+  return [[panel valueForKey: key] titleOfSelectedItem];
+}
+
+static void SetLength(VEProject *project, double seconds)
+{
+  VEClip *clip = [project.timeline.mainTrack.clips firstObject];
+  if (clip == nil)
+    {
+      clip = [VEClip clipWithAssetID: @"asset"];
+      clip.sourceOut = seconds;
+      [project.timeline appendClipsToMain: @[ clip ]];
+      [clip release];
+      return;
+    }
+  clip.sourceOut = seconds;
+  [project.timeline packMainTrack];
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -41,36 +72,62 @@ int main(void)
   project.settings.width = 1080;
   project.settings.height = 1920;
   project.settings.fps = 25;
+  SetLength(project, 60.0);
 
   ExportPanel *panel = [ExportPanel sharedPanel];
   panel.project = project;
   panel.suggestedName = @"Story";
   [panel showExportPanel];
+  NSTextField *path = [panel valueForKey: @"outputPathField"];
 
   PASS_EQUAL(Size(panel), @"1080x1920@25",
              "the export starts as the project is");
-  PASS_EQUAL([[panel valueForKey: @"presetPopup"] titleOfSelectedItem],
-             @"Same as Project", "which the preset says");
+  PASS_EQUAL(Popup(panel, @"presetPopup"), @"Best Quality",
+             "in its best quality");
+  NSInteger best = Kbps(panel);
 
   Choose(panel, @"Web");
-  PASS_EQUAL(Size(panel), @"720x1280@25",
-             "Web keeps the project's shape and frame rate at 720 lines");
-  PASS_EQUAL([[panel valueForKey: @"formatPopup"] titleOfSelectedItem],
-             @"MP4", "as MP4");
-  PASS_EQUAL([[panel valueForKey: @"codecPopup"] titleOfSelectedItem],
-             @"H.264", "with H.264, which every browser plays");
-  PASS([[panel valueForKey: @"videoBitrateSlider"] doubleValue] == 5000,
-       "at a bitrate suited to streaming");
-  PASS_EQUAL([[panel valueForKey: @"videoBitrateLabel"] stringValue],
-             @"5000 kbps", "which the label shows");
-  PASS_EQUAL([[panel valueForKey: @"audioBitratePopup"] titleOfSelectedItem],
-             @"128 kbps", "and a small audio bitrate");
+  PASS_EQUAL(Size(panel), @"1080x1920@25",
+             "Web keeps the project's shape and frame rate");
+  PASS_EQUAL(Popup(panel, @"formatPopup"), @"MP4", "as MP4");
+  PASS_EQUAL(Popup(panel, @"codecPopup"), @"H.264",
+             "with H.264, which every browser plays");
+  PASS(Kbps(panel) < best && Kbps(panel) > 4000,
+       "at a bitrate suited to streaming (%ld)", (long)Kbps(panel));
 
   Choose(panel, @"Custom");
-  PASS_EQUAL(Size(panel), @"720x1280@25", "Custom changes nothing");
+  PASS_EQUAL(Size(panel), @"1080x1920@25", "Custom changes nothing");
 
   Choose(panel, @"4K 2160p");
   PASS_EQUAL(Size(panel), @"2160x3840@25", "4K is 2160 lines");
+
+  /* Mail: 25 MB less what the mail adds. */
+  for (NSNumber *seconds in @[ @20, @60, @300, @480 ])
+    {
+      SetLength(project, [seconds doubleValue]);
+      Choose(panel, @"Small Enough to Mail");
+      double megabytes = (Kbps(panel) + 128) * [seconds doubleValue] / 8000.0;
+      PASS(megabytes <= 18.5, "%@ s for mail are %.1f MB at %@", seconds,
+           megabytes, Size(panel));
+    }
+  SetLength(project, 3 * 3600.0);
+  Choose(panel, @"Small Enough to Mail");
+  PASS([[[panel valueForKey: @"estimateLabel"] stringValue]
+         rangeOfString: @"too long"].location != NSNotFound,
+       "and three hours are too long for it, which it says");
+  SetLength(project, 60.0);
+
+  Choose(panel, @"Sound Only");
+  PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.m4a",
+             "sound only is an M4A file");
+  Choose(panel, @"One Picture");
+  PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.png",
+             "one picture is a PNG file");
+  PASS(![[panel valueForKey: @"settingsButton"] isEnabled],
+       "for which there is nothing to set");
+  Choose(panel, @"Phone Held Upright");
+  PASS_EQUAL([[path stringValue] lastPathComponent], @"Story.mp4",
+             "a film is a film file again");
 
   /* Another document, landscape at 30 fps. */
   VEProject *other = [[VEProject alloc] init];
@@ -79,18 +136,34 @@ int main(void)
   other.settings.fps = 30;
   panel.project = other;
   [panel showExportPanel];
-  PASS_EQUAL(Size(panel), @"3840x2160@30",
-             "the chosen preset follows the project it exports");
+  PASS_EQUAL(Size(panel), @"1080x1920@30",
+             "a phone held upright gets an upright film of any project");
+  Choose(panel, @"Web");
+  PASS_EQUAL(Size(panel), @"1280x720@30",
+             "Web does not blow up a small project");
+
+  /* What does not fit together cannot be chosen together. */
+  NSPopUpButton *format = [panel valueForKey: @"formatPopup"];
+  NSPopUpButton *codec = [panel valueForKey: @"codecPopup"];
+  [format selectItemAtIndex: 1];
+  [NSApp sendAction: [format action] to: [format target] from: format];
+  PASS_EQUAL([codec titleOfSelectedItem], @"VP9", "WebM brings its own codec");
+  PASS_EQUAL(Popup(panel, @"presetPopup"), @"Custom", "and is Custom");
+  [codec selectItemAtIndex: 0];
+  [NSApp sendAction: [codec action] to: [codec target] from: codec];
+  PASS_EQUAL([format titleOfSelectedItem], @"MP4",
+             "H.264 takes a WebM back to MP4");
 
   /* Typing a size of one's own is Custom, and kept. */
+  Choose(panel, @"Web");
   NSTextField *width = [panel valueForKey: @"widthField"];
   [width setStringValue: @"1000"];
   [[NSNotificationCenter defaultCenter]
     postNotificationName: NSControlTextDidChangeNotification object: width];
-  PASS_EQUAL([[panel valueForKey: @"presetPopup"] titleOfSelectedItem],
-             @"Custom", "a size typed in makes the preset Custom");
+  PASS_EQUAL(Popup(panel, @"presetPopup"), @"Custom",
+             "a size typed in makes it Custom");
   [panel showExportPanel];
-  PASS_EQUAL(Size(panel), @"1000x2160@30",
+  PASS_EQUAL(Size(panel), @"1000x720@30",
              "and stays when the window opens again");
 
   [project release];
