@@ -56,6 +56,11 @@ APP_PID=
 cleanup() {
   set +e
   [ -n "$APP_PID" ] && sudo -u "$U" kill -9 "$APP_PID" 2>/dev/null
+  # The next script takes the same slot.
+  for _ in $(seq 50); do
+    [ -n "$APP_PID" ] && kill -0 "$APP_PID" 2>/dev/null || break
+    sleep 0.1
+  done
   [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
   # A test that makes a file outside $WORK names it here.
   [ -n "${OUTPUT_FILE:-}" ] && sudo -u "$U" rm -f "$OUTPUT_FILE"

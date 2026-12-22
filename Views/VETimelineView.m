@@ -140,6 +140,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   CGFloat _resizeCurrentHeight;
 
   NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
+  NSMutableDictionary<NSString *, NSDictionary *> *_waveforms;
 }
 
 @synthesize delegate = _delegate;
@@ -160,6 +161,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _snappingEnabled = YES;
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
+      _waveforms = [[NSMutableDictionary alloc] init];
       // [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
       [[NSNotificationCenter defaultCenter]
         addObserver: self
@@ -196,6 +198,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_dragMarkerID release];
   [_currentTrack release];
   [_thumbnailCache release];
+  [_waveforms release];
   [super dealloc];
 }
 
@@ -222,6 +225,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)viewDidMoveToSuperview
 {
   [super viewDidMoveToSuperview];
+  /* The track names stay at the left edge while the film scrolls past, so
+   * what was drawn before cannot be shifted along. */
+  if ([[self superview] isKindOfClass: [NSClipView class]])
+    [(NSClipView *)[self superview] setCopiesOnScroll: NO];
   [self resizeToContent];
 }
 
@@ -395,7 +402,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (contentWidth <= 0.0)
     return;
 
-  CGFloat desiredPixelsPerSecond = viewportWidth / duration;
+  CGFloat desiredPixelsPerSecond =
+    (viewportWidth - _layout.headerWidth) / duration;
   _layout.pixelsPerSecond = MAX(kMinPixelsPerSecond,
                                  MIN(kMaxPixelsPerSecond,
                                      desiredPixelsPerSecond));
@@ -420,7 +428,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   CGFloat viewportWidth = scrollView.contentView.frame.size.width;
   NSArray<VEClip *> *clips = [[self timeline] allClips];
-  double newPPS = [_layout zoomToFitAllWithClips:clips viewportWidth:viewportWidth];
+  double newPPS = [_layout zoomToFitAllWithClips: clips
+    viewportWidth: viewportWidth - _layout.headerWidth];
   if (fabs(_layout.pixelsPerSecond - newPPS) > 1e-9)
     {
       _layout.pixelsPerSecond = newPPS;
@@ -944,7 +953,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             }
           if (_selectedMarkerID != nil)
             self.selectedMarkerID = nil;
-          double t = [_layout timeForX: p.x];
+          double t = [self frameTimeNearest: [_layout timeForX: p.x]];
           self.playheadTime = t;
           [self notifyPlayheadMovedByUser];
           _dragMode = VEDragModePlayhead;
@@ -1040,7 +1049,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
       case VEDragModePlayhead:
         {
-          double t = [_layout timeForX: p.x];
+          double t = [self frameTimeNearest: [_layout timeForX: p.x]];
           self.playheadTime = t;
           [self notifyPlayheadMovedByUser];
         }
@@ -1178,13 +1187,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       if (track == nil)
         continue;
 
-      /* The storyline stays magnetic: only the anchor clip ever leaves or
-       * re-enters the main track per drag, everything else moves within
-       * its secondary row. */
-      if (track.kind == VETrackKindMain
-          && ![clip.uniqueID isEqualToString: _moveAnchorClipID])
-        continue;
-
       [_moveOrigins addObject:
         @{ @"id": clip.uniqueID,
            @"trackID": track.uniqueID,
@@ -1202,12 +1204,43 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return nil;
 }
 
+/* What VEMoveClipCommand moves along with the clip under the pointer: the
+ * storyline clips when it stays on the storyline, the others when it stays
+ * off it. */
+- (BOOL)movesAlong:(NSDictionary *)origin
+{
+  NSDictionary *anchor = [self moveOriginForID: _moveAnchorClipID];
+  if (origin == anchor)
+    return YES;
+  VETrack *main = [self timeline].mainTrack;
+  BOOL fromMain = [anchor[@"trackID"] isEqualToString: main.uniqueID];
+  return fromMain == (_moveDestTrack == main)
+    && fromMain == [origin[@"trackID"] isEqualToString: main.uniqueID];
+}
+
+- (NSArray<NSString *> *)clipIDsMovedAlong
+{
+  NSMutableArray *ids = [NSMutableArray array];
+  for (NSDictionary *origin in _moveOrigins)
+    if (![origin[@"id"] isEqualToString: _moveAnchorClipID]
+        && [self movesAlong: origin])
+      [ids addObject: origin[@"id"]];
+  return ids;
+}
+
+/* Cuts fall between two pictures, never inside one. */
+- (double)frameTimeNearest:(double)time
+{
+  double fps = _project.settings.fps;
+  return fps > 0.0 ? round(time * fps) / fps : time;
+}
+
 - (void)updateMoveDrag
 {
   NSPoint p = _dragCurrentPoint;
   double raw = [_layout timeForX: p.x] - _moveGrabOffset;
-  _moveTargetTime = [self snappedTime: raw
-                            excluding: [self selectedClipIDs]];
+  _moveTargetTime = [self frameTimeNearest:
+    [self snappedTime: raw excluding: [self selectedClipIDs]]];
 
   /* Straying into the ruler keeps the clip on its own track rather than
    * sending it to the bottom row. */
@@ -1236,27 +1269,33 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   if (_delegate
       && [_delegate respondsToSelector:
-            @selector(timelineView:requestMoveClipWithID:toTrackWithID:
-                                                                  atTime:)])
+            @selector(timelineView:requestMoveClipWithID:andClipsWithIDs:
+                                             toTrackWithID:atTime:)])
     [_delegate timelineView: self
         requestMoveClipWithID: _moveAnchorClipID
+              andClipsWithIDs: [self clipIDsMovedAlong]
                 toTrackWithID: _moveDestTrack.uniqueID
                        atTime: _moveTargetTime];
 }
 
 #pragma mark - Trim drag
 
-/* An edge stops where the media ends and before it meets the other one. */
+/* An edge stops where the media ends and before it meets the other one, and
+ * the clip lasts for a whole number of frames. */
 - (double)possibleTrimTime:(double)time
 {
   VEClip *clip = [[self timeline] clipWithID: _trimClipID];
   double media = [_project assetWithID: clip.assetID].durationSeconds;
-  double shortest = 1.0 / _project.settings.fps;
-  if (_trimEdge == VETrimEdgeLeft)
-    return MIN(MAX(time, [clip earliestStartWithMediaLength: media]),
-               clip.timelineEnd - shortest);
-  return MAX(MIN(time, [clip latestEndWithMediaLength: media]),
-             clip.timelineStart + shortest);
+  double fps = _project.settings.fps;
+  BOOL left = _trimEdge == VETrimEdgeLeft;
+  double longest = left
+    ? clip.timelineEnd - [clip earliestStartWithMediaLength: media]
+    : [clip latestEndWithMediaLength: media] - clip.timelineStart;
+  double length = left ? clip.timelineEnd - time : time - clip.timelineStart;
+  length = MAX(1.0, round(length * fps)) / fps;
+  if (length > longest)
+    length = MAX(1.0, floor(longest * fps + 1e-6)) / fps;
+  return left ? clip.timelineEnd - length : clip.timelineStart + length;
 }
 
 - (void)finishTrimDrag
@@ -1336,8 +1375,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETimeline *timeline = [self timeline];
   if (_dropTrack == timeline.mainTrack)
     _dropTime = [timeline timeOfStorylineIndex:
-      [timeline storylineIndexNearestTime: _dropTime withoutClip: nil]
-                                   withoutClip: nil];
+      [timeline storylineIndexNearestTime: _dropTime withoutClips: nil]
+                                  withoutClips: nil];
   else
     _dropTime = [self snappedTime: _dropTime excluding: @[]];
   [self setNeedsDisplay: YES];
@@ -2106,9 +2145,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     {
       for (VEClip *clip in track.clips)
         {
-          if (_dragMode == VEDragModeTrim
-              && [clip.uniqueID isEqualToString: _trimClipID])
-            continue;
           NSRect rect = [_layout clipRectForClip: clip inTrack: track];
           if (!NSIntersectsRect(rect, dirtyRect))
             continue;
@@ -2328,19 +2364,26 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   double rate = 0.0;
   NSArray<NSNumber *> *peaks = nil;
 
-  NSData *cachedData = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
-  if (cachedData)
+  /* Reading the file of a long recording again for every drawing would
+   * make scrolling stop. */
+  NSString *file = asset.fileURL.path;
+  NSDictionary *waveform = file != nil ? _waveforms[file] : nil;
+  if (waveform == nil)
     {
-      NSDictionary *dict = [NSPropertyListSerialization
-          propertyListWithData: cachedData
+      NSData *data = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
+      if (data != nil)
+        waveform = [NSPropertyListSerialization
+          propertyListWithData: data
                        options: NSPropertyListImmutable
                         format: NULL
-                         error: nil];
-      if (dict)
-        {
-          rate = [dict[@"rate"] doubleValue];
-          peaks = dict[@"peaks"];
-        }
+                         error: NULL];
+      if (waveform != nil && file != nil)
+        _waveforms[file] = waveform;
+    }
+  if (waveform != nil)
+    {
+      rate = [waveform[@"rate"] doubleValue];
+      peaks = waveform[@"peaks"];
     }
   if ((peaks == nil || rate <= 0.0) && _waveformStore != nil)
     peaks = [_waveformStore peaksForAssetID: clip.assetID
@@ -2349,8 +2392,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (peaks == nil || [peaks count] == 0 || rate <= 0.0)
     return nil;
 
-  CGFloat x0 = MAX(startX, inner.origin.x + 1);
-  CGFloat x1 = NSMaxX(inner) - 1;
+  NSRect seen = [self visibleRect];
+  CGFloat x0 = MAX(MAX(startX, inner.origin.x + 1), floor(NSMinX(seen)) - 2);
+  CGFloat x1 = MIN(NSMaxX(inner) - 1, NSMaxX(seen) + 2);
   if (x1 <= x0)
     return nil;
 
@@ -2536,6 +2580,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
       for (NSDictionary *origin in _moveOrigins)
         {
+          if (![self movesAlong: origin])
+            continue;
           double duration = [origin[@"duration"] doubleValue];
           double start = [origin[@"start"] doubleValue] + offset;
           if (start < 0)
@@ -2549,21 +2595,24 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
           CGFloat y = [_layout yForTrack: target];
           CGFloat x = [_layout xForTime: start];
-          CGFloat w = [_layout xForTime: duration];
+          CGFloat w = [_layout widthForDuration: duration];
           [self drawGhostRect: NSMakeRect(x, y + 1, w,
                                           target.effectiveHeight - 2)];
         }
       VETimeline *timeline = [self timeline];
       if (_moveDestTrack == timeline.mainTrack)
         {
-          VEClip *moved = [timeline clipWithID: _moveAnchorClipID];
-          if (![timeline.mainTrack.clips containsObject: moved])
-            moved = nil;
-          NSUInteger index =
-            [timeline storylineIndexNearestTime: _moveTargetTime
-                                    withoutClip: moved];
+          VEClip *held = [timeline clipWithID: _moveAnchorClipID];
+          NSArray *along = [self clipIDsMovedAlong];
+          NSMutableArray<VEClip *> *moved = [NSMutableArray array];
+          for (VEClip *clip in timeline.mainTrack.clips)
+            if (clip == held || [along containsObject: clip.uniqueID])
+              [moved addObject: clip];
+          NSUInteger index = [timeline storylineIndexForClips: moved
+                                                       heldBy: held
+                                                       atTime: _moveTargetTime];
           [self drawInsertionMarkerAtTime:
-                  [timeline timeOfStorylineIndex: index withoutClip: moved]
+                  [timeline timeOfStorylineIndex: index withoutClips: moved]
                                   onTrack: _moveDestTrack];
         }
     }
