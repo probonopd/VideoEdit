@@ -431,8 +431,6 @@
 "Text Size:" = "Textgröße:";
 "Text:" = "Text:";
 "The MLT colour producer is unavailable." = "Der MLT-Farbgenerator ist nicht verfügbar.";
-"The MLT playlist service is unavailable." = "Der MLT-Wiedergabelistendienst ist nicht verfügbar.";
-"The MLT service '%@' needed for transitions is unavailable." = "Der für Übergänge nötige MLT-Dienst '%@' ist nicht verfügbar.";
 "The MLT tractor could not be created." = "Der MLT-Tractor konnte nicht erstellt werden.";
 "The audio analysis could not be saved." = "Die Tonanalyse konnte nicht gesichert werden.";
 "The audio could not be analyzed." = "Der Ton konnte nicht analysiert werden.";
@@ -458,7 +456,6 @@
 "The project could not be archived." = "Das Projekt konnte nicht archiviert werden.";
 "The project has no settings." = "Das Projekt hat keine Einstellungen.";
 "The project was archived" = "Das Projekt wurde archiviert";
-"The qtblend compositor is required but unavailable." = "Der Compositor qtblend wird gebraucht, ist aber nicht verfügbar.";
 "The recording could not be finished: %@" = "Die Aufnahme konnte nicht abgeschlossen werden: %@";
 "The recording could not be kept." = "Die Aufnahme konnte nicht behalten werden.";
 "The render graph could not be serialized." = "Der Wiedergabegraph konnte nicht geschrieben werden.";
@@ -601,3 +598,5 @@
 "The selected GPU acceleration has no encoder for this codec." = "Die gewählte GPU-Beschleunigung hat keinen Encoder für diesen Codec.";
 "No %@ encoder on this system can write these settings." = "Kein Encoder für %@ auf diesem System kann mit diesen Einstellungen schreiben.";
 "The export settings do not match the film that was built for them." = "Die Exporteinstellungen passen nicht zu dem Film, der dafür erstellt wurde.";
+"The media engine on this system cannot play sound." = "Die Medien-Engine auf diesem System kann keinen Ton abspielen.";
+"The sound output could not be opened." = "Die Tonausgabe konnte nicht geöffnet werden.";

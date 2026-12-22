@@ -27,6 +27,11 @@
 #include <string.h>
 #include <unistd.h>
 
+@interface VEMLTEngine ()
+@property (nonatomic, readwrite, retain) NSError *graphError;
+@property (nonatomic, readwrite, retain) NSError *soundError;
+@end
+
 @implementation VEMLTEngine
 {
   VEProject *_project;
@@ -136,6 +141,8 @@ static NSError *VEMissingServiceError(NSString *service)
 {
   [self stopAudioPlayback];
   [_audioEngine release];
+  [_graphError release];
+  [_soundError release];
   [self destroyGraph];
   [self closeSourcesBeyondUse];
   if (_profile)
@@ -1337,11 +1344,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   BOOL built = [self buildGraphForProject: project error: &problem];
   /* Half a graph would show half a film. */
   if (!built)
-    {
-      [self destroyGraph];
-      NSLog(@"[VEMediaEngine] the film cannot be shown: %@",
-            problem.localizedDescription);
-    }
+    [self destroyGraph];
+  self.graphError = built ? nil : problem;
   if (error)
     *error = problem;
   return built;
@@ -1963,6 +1967,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
 - (BOOL)startAudioPlaybackAtTime:(double)seconds
 {
+  self.soundError = nil;
   if (_project == nil)
     return NO;
 
@@ -1971,8 +1976,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   NSError *error = nil;
   if (![_audioEngine synchronizeWithProject: _project error: &error])
     {
-      NSLog(@"[VEMediaEngine] WARNING: audio playback graph did not build "
-            @"(%@); staying silent", error.localizedDescription);
+      self.soundError = error;
       return NO;
     }
   if (_audioEngine->_tractor == NULL)
@@ -1983,7 +1987,10 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   [self stopAudioPlayback];
 
   mlt_consumer consumer = NULL;
-  for (NSString *name in [self audioConsumerCandidateNames])
+  NSArray<NSString *> *candidates = [self audioConsumerCandidateNames];
+  if ([candidates count] == 0)
+    return NO;
+  for (NSString *name in candidates)
     {
       consumer = mlt_factory_consumer(_audioEngine->_profile,
                                       name.UTF8String, NULL);
@@ -1992,8 +1999,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     }
   if (consumer == NULL)
     {
-      NSLog(@"[VEMediaEngine] WARNING: no audio output service is "
-            @"available; playback stays silent");
+      self.soundError = VEEngineError(VEMediaEngineErrorServiceUnavailable,
+        _(@"The media engine on this system cannot play sound."));
       return NO;
     }
 
@@ -2017,8 +2024,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                            MLT_TRACTOR_SERVICE(_audioEngine->_tractor)) != 0
       || mlt_consumer_start(consumer) != 0)
     {
-      NSLog(@"[VEMediaEngine] WARNING: the audio device would not open; "
-            @"playback stays silent");
+      self.soundError = VEEngineError(VEMediaEngineErrorServiceUnavailable,
+        _(@"The sound output could not be opened."));
       mlt_consumer_close(consumer);
       return NO;
     }

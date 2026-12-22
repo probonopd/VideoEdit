@@ -583,6 +583,9 @@ static NSString *VEPercentageInLine(NSString *line)
 
 - (void)start
 {
+  if (self.completionHandler == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"Nobody would learn how this export ends"];
   [_stateLock lock];
   if (_started || _finished)
     {
@@ -593,10 +596,6 @@ static NSString *VEPercentageInLine(NSString *line)
    * exactly one completion, and -cancel must work before melt runs. */
   _started = YES;
   [_stateLock unlock];
-
-  if (!self.completionHandler)
-    NSLog(@"[VEExportTask] WARNING: starting an export without a "
-          @"completion handler makes its result unobservable");
 
   /* Encoder probes and the melt launch take noticeable time, so none of
    * it may block the calling (usually main) thread. */

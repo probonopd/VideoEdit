@@ -431,8 +431,6 @@
 "Text Size:" = "Text Size:";
 "Text:" = "Text:";
 "The MLT colour producer is unavailable." = "The MLT colour producer is unavailable.";
-"The MLT playlist service is unavailable." = "The MLT playlist service is unavailable.";
-"The MLT service '%@' needed for transitions is unavailable." = "The MLT service '%@' needed for transitions is unavailable.";
 "The MLT tractor could not be created." = "The MLT tractor could not be created.";
 "The audio analysis could not be saved." = "The audio analysis could not be saved.";
 "The audio could not be analyzed." = "The audio could not be analyzed.";
@@ -458,7 +456,6 @@
 "The project could not be archived." = "The project could not be archived.";
 "The project has no settings." = "The project has no settings.";
 "The project was archived" = "The project was archived";
-"The qtblend compositor is required but unavailable." = "The qtblend compositor is required but unavailable.";
 "The recording could not be finished: %@" = "The recording could not be finished: %@";
 "The recording could not be kept." = "The recording could not be kept.";
 "The render graph could not be serialized." = "The render graph could not be serialized.";
@@ -601,3 +598,5 @@
 "The selected GPU acceleration has no encoder for this codec." = "The selected GPU acceleration has no encoder for this codec.";
 "No %@ encoder on this system can write these settings." = "No %@ encoder on this system can write these settings.";
 "The export settings do not match the film that was built for them." = "The export settings do not match the film that was built for them.";
+"The media engine on this system cannot play sound." = "The media engine on this system cannot play sound.";
+"The sound output could not be opened." = "The sound output could not be opened.";
