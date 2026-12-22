@@ -178,49 +178,22 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   read the bytes rather than calling `colorAtX:y:` per pixel, which is
   far too slow for a whole frame.
 
-## Open: a real SIGSEGV closing an edited document, not yet reproduced
+## Closing a project
 
-A build installed to SYSTEM crashed (exit 139) on the user's own desktop,
-apparently around the Schliessen (save changes) alert when closing an
-edited, untitled document. Not yet reproduced under gdb after four real
-attempts on an isolated Xvfb display, each checked against gdb's own log
-line (a signal line, or `[Inferior N exited normally]`), not just
-`ps -p PID`, which cannot tell a crash from a clean quit.
-
-- Opening the Title panel (Timeline > Add Title) does not by itself dirty
-  the document: it only calls `showTitlePanel:`, which shows the panel
-  and pushes nothing onto `VECommandStack` until the user actually adds a
-  title from it. Timeline > Add Track does dirty it at once
-  (`VEAddTrackCommand`); use that, or toggle a track's mute/solo, or
-  select a clip and Edit > Duplicate, to get a real repro.
-- `VEErrorPanel` already sends `setDefaultButtonCell: nil` before
-  rebuilding its content (see the pulseTick trap above), so it is not an
-  open instance of that crash class; checked and ruled out as the cause.
-- The fourth attempt went all the way through the real flow by hand: add
-  a track, `Ablage/Schliessen`, wait for `EauAlertPanel` to actually show,
-  click "Speichern" with a real X11 click (a `drive_ui click` alone did
-  not trigger it the same way), work the real `NSSavePanel` (pick a
-  folder, type a filename with real key events, click the real "Ok"),
-  all confirmed against a `drive_ui capture` screenshot rather than
-  trusted coordinates. Still `[Inferior N exited normally]`, no signal.
-  "Nicht speichern" (Don't Save), Cancel-then-close-again, Cmd+Q instead
-  of File>Close, a project with real imported media, and multiple open
-  documents are the remaining untried variables.
-- `drive_ui`'s reported "screen" frame for a *nested* control (not a
-  top-level window) does not reliably match real X11 coordinates: it
-  looks like local AppKit (bottom-up) y is not always flipped correctly
-  through the view hierarchy. A synthetic `click --text`/`click <id>`
-  worked for the alert's own buttons but not reliably for controls deep
-  inside the `NSSavePanel` (it also silently no-ops rather than erroring
-  when it targets the wrong, non-editable text field). When a click or
-  `type` has no visible effect, take a `drive_ui capture` screenshot and
-  click the real pixel coordinates with `xdotool mousemove <x> <y> click
-  1` instead of trusting the reported nested screen frame.
-- Given this remained unreproduced after a careful, real-input-driven
-  attempt, the next diagnostic step is likely enabling a core dump on the
-  user's own desktop (`ulimit -c unlimited`, check `core_pattern`) so the
-  next real occurrence leaves a core file to read post-mortem with gdb,
-  rather than continuing to guess at the exact input sequence.
+- The main window must stay `releasedWhenClosed`: only then does the toolkit
+  tell the document that its window is gone. Without it a project whose
+  window the user closed stayed registered with its unsaved changes, the
+  application asked about the discarded film again, and deferred updates
+  went to freed objects (the crash after "Don't Save").
+- `VideoDocument` clears the controllers' `document` and cancels their
+  deferred calls in `-dealloc`. A controller that defers work with
+  `performSelector:afterDelay:` outlives its document; everything it does
+  must cope with `document` being nil.
+- The desktop ends an application with its last window. That is its rule for
+  all applications; do not override it here.
+- `drive_ui`'s screen frame for a control deep inside a dialog can be wrong.
+  When a click has no effect, take a screenshot and click real pixels
+  (`ui.sh ... click X Y`).
 
 ## Code conventions that are easy to get wrong
 

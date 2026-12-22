@@ -86,6 +86,13 @@ static const CGFloat kGroupSpacing = 12.0;
 - (void)setDocument:(VideoDocument *)document
 {
   _document = document;
+  if (document == nil)
+    {
+      /* The project is going away and takes its clips along. */
+      _currentClip = nil;
+      _selectedClips = nil;
+      return;
+    }
   [self rebuildContent];
 }
 

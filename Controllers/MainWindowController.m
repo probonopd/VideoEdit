@@ -214,10 +214,10 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
        * through the responder chain only once we own the window. */
       [self setWindow: _mainWindow];
       [self synchronizeWindowTitleWithDocumentName];
-      /* -setWindow: makes a document's window release itself on close;
-       * this controller already owns _mainWindow and releases it in
-       * -dealloc, so closing must not release it a second time. */
-      [_mainWindow setReleasedWhenClosed: NO];
+      /* Only a window that is released when closed tells its document that
+       * it is gone. The window controller holds one more reference across
+       * the close, and this one is given back in -dealloc. */
+      [_mainWindow setReleasedWhenClosed: YES];
       /* NSWindow answers Edit > Undo itself with the undo manager its
        * delegate returns; ours routes that to the command stack. */
       [_mainWindow setDelegate: self];
