@@ -46,7 +46,6 @@
 "Archive Project" = "Projekt archivieren";
 "Archive Project..." = "Projekt archivieren …";
 "Archive cancelled." = "Archivieren abgebrochen.";
-"Archive was not created." = "Das Archiv wurde nicht erstellt.";
 "Ask" = "Nachfragen";
 "Asset has no file URL." = "Die Mediendatei hat keinen Ort.";
 "Asset is nil or has no ID." = "Die Medien fehlen oder haben keine Kennung.";
@@ -98,10 +97,7 @@
 "Contrast" = "Kontrast";
 "Cool Tone" = "Kühler Ton";
 "Copy" = "Kopieren";
-"Could not copy project file." = "Die Projektdatei konnte nicht kopiert werden.";
-"Could not create temp directory." = "Der temporäre Ordner konnte nicht angelegt werden.";
 "Could not move archive to final location." = "Das Archiv konnte nicht an seinen Ort verschoben werden.";
-"Could not start zip: %@" = "zip konnte nicht gestartet werden: %@";
 "Create" = "Erstellen";
 "Credits" = "Abspann";
 "Crop" = "Beschneiden";
@@ -897,3 +893,14 @@
 "The export settings do not match the film that was built for them." = "Die Exporteinstellungen passen nicht zu dem Film, der dafür erstellt wurde.";
 "The media engine on this system cannot play sound." = "Die Medien-Engine auf diesem System kann keinen Ton abspielen.";
 "The sound output could not be opened." = "Die Tonausgabe konnte nicht geöffnet werden.";
+"\"%@\" could not be saved." = "„%@“ konnte nicht gesichert werden.";
+"The file could not be written to this place. Try another folder or disk." = "Die Datei konnte an diesem Ort nicht geschrieben werden. Versuchen Sie einen anderen Ordner oder Datenträger.";
+"There is no room left on the disk. Make some room or choose another disk." = "Auf dem Datenträger ist kein Platz mehr. Schaffen Sie Platz oder wählen Sie einen anderen Datenträger.";
+"Files cannot be changed in this folder. Choose another one." = "In diesem Ordner können keine Dateien geändert werden. Wählen Sie einen anderen.";
+"There is no safety copy of your latest changes." = "Von Ihren letzten Änderungen gibt es keine Sicherheitskopie.";
+"%@ If VideoEdit ended unexpectedly now, what you changed since you last saved would be lost. Save the project." = "%@ Würde VideoEdit jetzt unerwartet beendet, ginge verloren, was Sie seit dem letzten Sichern geändert haben. Sichern Sie das Projekt.";
+"The files could not be prepared." = "Die Dateien konnten nicht vorbereitet werden.";
+"The archive needs %.1f GB, but only %.1f GB are free on this disk." = "Das Archiv braucht %.1f GB, auf diesem Datenträger sind aber nur %.1f GB frei.";
+"and %lu more" = "und %lu weitere";
+"These files cannot be found:" = "Diese Dateien wurden nicht gefunden:";
+"Open the project again to show where they are now, or remove them from the library if the film does not need them." = "Öffnen Sie das Projekt erneut, um zu zeigen, wo sie jetzt sind, oder entfernen Sie sie aus der Mediathek, wenn der Film sie nicht braucht.";

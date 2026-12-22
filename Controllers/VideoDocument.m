@@ -21,6 +21,7 @@
 #import "VETimelineView.h"
 #import "ViewerController.h"
 #import "VERelinkDialog.h"
+#import "VEErrorPanel.h"
 #import "VERecoveryStore.h"
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
@@ -165,6 +166,55 @@
   return ok;
 }
 
+/* The toolkit moves the saved project out of the way before it writes the
+ * new one, and leaves it there when that fails. The project replaces its
+ * own file safely, so it must not: Save As does not touch the old file. */
+- (BOOL)writeSafelyToURL:(NSURL *)url
+                  ofType:(NSString *)typeName
+        forSaveOperation:(NSSaveOperationType)operation
+                   error:(NSError **)error
+{
+  return [super writeSafelyToURL: url
+                          ofType: typeName
+                forSaveOperation: operation == NSSaveOperation
+                                    ? NSSaveAsOperation : operation
+                           error: error];
+}
+
+- (BOOL)presentError:(NSError *)error
+{
+  [VEErrorPanel presentError: error];
+  return NO;
+}
+
+/* The menu still works while the save panel is up, and Save would open
+ * another panel on top of it. */
+- (void)runModalSavePanelForSaveOperation:(NSSaveOperationType)operation
+                                 delegate:(id)delegate
+                          didSaveSelector:(SEL)didSaveSelector
+                              contextInfo:(void *)contextInfo
+{
+  if (_savePanelIsUp)
+    {
+      if (delegate != nil && didSaveSelector != NULL)
+        {
+          void (*reply)(id, SEL, id, BOOL, void *) =
+            (void (*)(id, SEL, id, BOOL, void *))
+              [delegate methodForSelector: didSaveSelector];
+          reply(delegate, didSaveSelector, self, NO, contextInfo);
+        }
+      return;
+    }
+  /* Saving on the way to closing may let go of the document. */
+  [[self retain] autorelease];
+  _savePanelIsUp = YES;
+  [super runModalSavePanelForSaveOperation: operation
+                                  delegate: delegate
+                           didSaveSelector: didSaveSelector
+                               contextInfo: contextInfo];
+  _savePanelIsUp = NO;
+}
+
 - (NSArray<NSString *> *)writableTypesForSaveOperation:(NSSaveOperationType)operation
 {
   return @[ VEProjectFileType ];
@@ -210,13 +260,28 @@
 - (void)writeRecoveryRecord
 {
   NSError *error = nil;
-  if (![_recoveryStore saveProject: _project
-                        identifier: _recoveryIdentifier
-                       originalURL: [self fileURL]
-                             error: &error])
-    [NSException raise: NSInternalInconsistencyException
-                format: @"Cannot write recovery record: %@",
-                        [error localizedDescription]];
+  if ([_recoveryStore saveProject: _project
+                       identifier: _recoveryIdentifier
+                      originalURL: [self fileURL]
+                            error: &error])
+    {
+      _recoveryWriteFailed = NO;
+      return;
+    }
+  /* Every edit tries again; the user hears of it once. */
+  if (_recoveryWriteFailed)
+    return;
+  _recoveryWriteFailed = YES;
+  [VEErrorPanel presentMessage:
+                  _(@"There is no safety copy of your latest changes.")
+                   explanation: [NSString stringWithFormat:
+                     _(@"%@ If VideoEdit ended unexpectedly now, what you "
+                       @"changed since you last saved would be lost. Save "
+                       @"the project."),
+                     [error localizedRecoverySuggestion]]
+                        detail: [[[error userInfo]
+                                   objectForKey: NSUnderlyingErrorKey]
+                                   localizedDescription]];
 }
 
 - (void)discardRecoveryRecord

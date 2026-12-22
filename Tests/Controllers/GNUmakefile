@@ -6,6 +6,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_PlayButton t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
 	t_Controllers_ExportPanel t_Controllers_FrontDocument \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
+	t_Controllers_DocumentSaving \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
 	t_Controllers_RecentProjects t_Controllers_Relink \
@@ -60,6 +61,7 @@ t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
+t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

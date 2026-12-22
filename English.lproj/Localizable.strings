@@ -46,7 +46,6 @@
 "Archive Project" = "Archive Project";
 "Archive Project..." = "Archive Project...";
 "Archive cancelled." = "Archive cancelled.";
-"Archive was not created." = "Archive was not created.";
 "Ask" = "Ask";
 "Asset has no file URL." = "Asset has no file URL.";
 "Asset is nil or has no ID." = "Asset is nil or has no ID.";
@@ -98,10 +97,7 @@
 "Contrast" = "Contrast";
 "Cool Tone" = "Cool Tone";
 "Copy" = "Copy";
-"Could not copy project file." = "Could not copy project file.";
-"Could not create temp directory." = "Could not create temp directory.";
 "Could not move archive to final location." = "Could not move archive to final location.";
-"Could not start zip: %@" = "Could not start zip: %@";
 "Create" = "Create";
 "Credits" = "Credits";
 "Crop" = "Crop";
@@ -897,3 +893,14 @@
 "The export settings do not match the film that was built for them." = "The export settings do not match the film that was built for them.";
 "The media engine on this system cannot play sound." = "The media engine on this system cannot play sound.";
 "The sound output could not be opened." = "The sound output could not be opened.";
+"\"%@\" could not be saved." = "\"%@\" could not be saved.";
+"The file could not be written to this place. Try another folder or disk." = "The file could not be written to this place. Try another folder or disk.";
+"There is no room left on the disk. Make some room or choose another disk." = "There is no room left on the disk. Make some room or choose another disk.";
+"Files cannot be changed in this folder. Choose another one." = "Files cannot be changed in this folder. Choose another one.";
+"There is no safety copy of your latest changes." = "There is no safety copy of your latest changes.";
+"%@ If VideoEdit ended unexpectedly now, what you changed since you last saved would be lost. Save the project." = "%@ If VideoEdit ended unexpectedly now, what you changed since you last saved would be lost. Save the project.";
+"The files could not be prepared." = "The files could not be prepared.";
+"The archive needs %.1f GB, but only %.1f GB are free on this disk." = "The archive needs %.1f GB, but only %.1f GB are free on this disk.";
+"and %lu more" = "and %lu more";
+"These files cannot be found:" = "These files cannot be found:";
+"Open the project again to show where they are now, or remove them from the library if the film does not need them." = "Open the project again to show where they are now, or remove them from the library if the film does not need them.";

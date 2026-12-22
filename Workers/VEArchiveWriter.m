@@ -7,342 +7,321 @@
 #import "VEArchiveWriter.h"
 #import "VEToolLocator.h"
 #import "VEProject.h"
-#import "VEMediaAsset.h"
+
+NSString * const VEArchiveErrorDomain = @"VEArchiveErrorDomain";
+
+/* The names of so many missing files fit into a message. */
+static const NSUInteger kNamedFiles = 5;
+/* The exit status of zip when its output could not be written. */
+static const int kZipCouldNotWrite = 14;
+
+static NSError *ArchiveError(VEArchiveError code, NSString *message,
+                             NSString *detail)
+{
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+  info[NSLocalizedDescriptionKey] = message;
+  if ([detail length] > 0)
+    info[NSLocalizedRecoverySuggestionErrorKey] = detail;
+  return [NSError errorWithDomain: VEArchiveErrorDomain code: code
+                         userInfo: info];
+}
 
 @implementation VEArchiveWriter
 {
-  VEProject *_project;
-  NSURL *_projectURL;
-  NSURL *_archiveURL;
+  NSString *_projectName;
+  /* The project as it goes into the archive, and where the files are that
+   * it names: name in the archive -> path. */
+  NSDictionary *_plist;
+  NSMutableDictionary<NSString *, NSString *> *_files;
 
   NSLock *_lock;
+  BOOL _started;
   BOOL _cancelled;
-  BOOL _finished;
-  NSThread *_workerThread;
   NSTask *_zipTask;
-  NSString *_tempDir;
 }
+
+@synthesize archiveURL = _archiveURL;
+@synthesize completionHandler = _completionHandler;
 
 + (instancetype)writerWithProject:(VEProject *)project
                       projectURL:(NSURL *)projectURL
                       archiveURL:(NSURL *)archiveURL
 {
-  VEArchiveWriter *w = [[self alloc] init];
-  if (w)
+  VEArchiveWriter *writer = [[self alloc] init];
+  writer->_projectName =
+    [[[projectURL lastPathComponent] stringByDeletingPathExtension] copy];
+  writer->_archiveURL = [archiveURL retain];
+  /* Taken now: the project may be edited while the archive is made. */
+  [writer readProject: project];
+  return writer;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil)
     {
-      w->_project = project;
-      w->_projectURL = projectURL;
-      w->_archiveURL = archiveURL;
-      w->_lock = [NSLock new];
+      _files = [NSMutableDictionary new];
+      _lock = [NSLock new];
     }
-  return w;
+  return self;
 }
 
 - (void)dealloc
 {
-  [self cancel];
+  [_projectName release];
+  [_archiveURL release];
+  [_plist release];
+  [_files release];
   [_lock release];
+  [_zipTask release];
+  [_completionHandler release];
   [super dealloc];
+}
+
+/* Every file gets a name of its own beside the project. */
+- (void)readProject:(VEProject *)project
+{
+  NSMutableDictionary<NSString *, NSString *> *names =
+    [NSMutableDictionary dictionary];
+  NSMutableSet<NSString *> *taken = [NSMutableSet set];
+  _plist = [[project plistRepresentationWithFiles: ^NSString *(NSString *path) {
+    NSString *name = names[path];
+    if (name != nil)
+      return name;
+    NSString *file = [path lastPathComponent];
+    NSString *extension = [file pathExtension];
+    NSString *stem = [file stringByDeletingPathExtension];
+    /* Some disks do not tell "a.jpg" from "A.JPG". */
+    for (int number = 2; [taken containsObject: [file lowercaseString]];
+         number++)
+      {
+        file = [NSString stringWithFormat: @"%@ %d", stem, number];
+        if ([extension length] > 0)
+          file = [file stringByAppendingPathExtension: extension];
+      }
+    [taken addObject: [file lowercaseString]];
+    name = [VEProjectMediaFolder stringByAppendingPathComponent: file];
+    names[path] = name;
+    _files[name] = path;
+    return name;
+  }] retain];
 }
 
 - (BOOL)start
 {
-  [_lock lock];
-  if (_finished)
-    {
-      [_lock unlock];
-      return NO;
-    }
-  _finished = NO;
-  _cancelled = NO;
-  [_lock unlock];
-
-  _workerThread = [[NSThread alloc] initWithTarget: self
-                                          selector: @selector(workerMain)
-                                            object: nil];
-  _workerThread.name = @"VEArchiveWriter";
-  [_workerThread start];
+  if (_started)
+    return NO;
+  _started = YES;
+  /* The thread keeps the writer until it is through. */
+  NSThread *thread = [[NSThread alloc] initWithTarget: self
+                                             selector: @selector(workerMain)
+                                               object: nil];
+  [thread setName: @"VEArchiveWriter"];
+  [thread start];
+  [thread release];
   return YES;
 }
 
 - (void)cancel
 {
   [_lock lock];
-  if (_finished)
-    {
-      [_lock unlock];
-      return;
-    }
   _cancelled = YES;
-  if (_zipTask && _zipTask.isRunning)
+  if ([_zipTask isRunning])
     [_zipTask terminate];
   [_lock unlock];
+}
+
+- (BOOL)isCancelled
+{
+  [_lock lock];
+  BOOL cancelled = _cancelled;
+  [_lock unlock];
+  return cancelled;
 }
 
 - (void)workerMain
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-
   NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *name = [@"VideoEdit-" stringByAppendingString:
+                      [[NSProcessInfo processInfo] globallyUniqueString]];
+  /* What goes in, and beside its destination what comes out. */
+  NSString *stage = [NSTemporaryDirectory()
+                      stringByAppendingPathComponent: name];
+  NSString *working = [[[_archiveURL path] stringByDeletingLastPathComponent]
+    stringByAppendingPathComponent: [@"." stringByAppendingString: name]];
 
-  NSString *uuidStr = [[NSUUID UUID] UUIDString];
-  NSString *archiveDirName = [NSString stringWithFormat: @"VideoEdit-archive-%@", uuidStr];
-  _tempDir = [[NSTemporaryDirectory() stringByAppendingPathComponent: archiveDirName] retain];
+  NSError *error = [self missingMediaError];
+  if (error == nil)
+    error = [self archiveFrom: stage working: working];
+  [fm removeItemAtPath: stage error: NULL];
+  [fm removeItemAtPath: working error: NULL];
 
-  if (![fm createDirectoryAtPath: _tempDir
-      withIntermediateDirectories: YES
-                       attributes: nil
-                            error: nil])
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 1
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"Could not create temp directory.") }]
-            tempDir: nil];
-      [pool release];
-      return;
-    }
-
-  NSString *projectName = [_projectURL lastPathComponent];
-  if (!projectName)
-    projectName = @"project.veproject";
-  NSString *projectCopyPath = [_tempDir stringByAppendingPathComponent: projectName];
-
-  NSError *copyError = nil;
-  if (![fm copyItemAtURL: _projectURL
-                   toURL: [NSURL fileURLWithPath: projectCopyPath]
-                   error: &copyError])
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 2
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"Could not copy project file.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  NSArray<NSURL *> *mediaURLs = [_project mediaFileURLs];
-  NSInteger totalItems = 1 + [mediaURLs count];
-  NSInteger currentItem = 0;
-
-  for (NSURL *mediaURL in mediaURLs)
-    {
-      [_lock lock];
-      if (_cancelled)
-        {
-          [_lock unlock];
-          [self finishWithError:
-                  [NSError errorWithDomain: @"VEArchiveWriter"
-                                       code: 3
-                                   userInfo: @{ NSLocalizedDescriptionKey:
-                                                    _(@"Archive cancelled.") }]
-                tempDir: _tempDir];
-          [pool release];
-          return;
-        }
-      [_lock unlock];
-
-      currentItem++;
-      double fraction = (double)currentItem / (double)totalItems;
-      [self deliverProgress: fraction
-            statusMessage: [NSString stringWithFormat: @"Copying %@...",
-                                                     mediaURL.lastPathComponent]];
-
-      NSString *destPath = [_tempDir stringByAppendingPathComponent:
-                                        [mediaURL lastPathComponent]];
-      NSError *mediaCopyError = nil;
-      if (![fm copyItemAtURL: mediaURL
-                        toURL: [NSURL fileURLWithPath: destPath]
-                        error: &mediaCopyError])
-        {
-          NSString *destPath2 = [self uniqueFilePath: destPath
-                                           fromURL: mediaURL];
-          if (![fm copyItemAtURL: mediaURL
-                            toURL: [NSURL fileURLWithPath: destPath2]
-                            error: nil])
-            {
-              [self deliverProgress: fraction
-                    statusMessage: [NSString stringWithFormat:
-                                              @"Skipped (not found): %@",
-                                              mediaURL.lastPathComponent]];
-            }
-        }
-    }
-
-  [self deliverProgress: 1.0 statusMessage: @"Creating archive..."];
-
-  NSString *zipPath = [VEToolLocator pathOfExecutable: @"zip"];
-  if (!zipPath)
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 4
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"zip command not found.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  _zipTask = [NSTask new];
-  _zipTask.launchPath = zipPath;
-  NSString *archiveName = [[_archiveURL lastPathComponent]
-                            stringByDeletingPathExtension];
-  if (![archiveName hasSuffix: @".zip"])
-    archiveName = [archiveName stringByAppendingPathExtension: @"zip"];
-  _zipTask.currentDirectoryPath = _tempDir;
-  _zipTask.arguments = @[@"-r", archiveName, @"."];
-  _zipTask.environment = @{ @"ZIPOPTS": @"-1" };
-
-  NSPipe *stdoutPipe = [NSPipe pipe];
-  NSPipe *stderrPipe = [NSPipe pipe];
-  _zipTask.standardOutput = stdoutPipe;
-  _zipTask.standardError = stderrPipe;
-
-  @try
-    {
-      [_zipTask launch];
-    }
-  @catch (NSException *exc)
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 5
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                [NSString stringWithFormat:
-                                                      _(@"Could not start zip: %@"),
-                                                      exc.reason ?: exc.name] }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  [_zipTask waitUntilExit];
-
-  [_lock lock];
-  BOOL wasCancelled = _cancelled;
-  [_lock unlock];
-
-  NSData *stderrData = [[stderrPipe fileHandleForReading] readDataToEndOfFile];
-  NSString *stderrStr = [[NSString alloc] initWithData: stderrData
-                                              encoding: NSUTF8StringEncoding];
-  [stderrStr release];
-
-  if (wasCancelled)
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 3
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"Archive cancelled.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  if (_zipTask.terminationStatus != 0)
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 6
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"zip command failed.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  NSString *createdZipPath = [_tempDir stringByAppendingPathComponent: archiveName];
-  NSURL *finalURL = [NSURL fileURLWithPath: createdZipPath];
-
-  if (![fm fileExistsAtPath: createdZipPath])
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 7
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"Archive was not created.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  NSError *moveError = nil;
-  if ([fm fileExistsAtPath: _archiveURL.path])
-    [fm removeItemAtURL: _archiveURL error: nil];
-  if (![fm moveItemAtURL: finalURL toURL: _archiveURL error: &moveError])
-    {
-      [self finishWithError:
-              [NSError errorWithDomain: @"VEArchiveWriter"
-                                   code: 8
-                               userInfo: @{ NSLocalizedDescriptionKey:
-                                                _(@"Could not move archive to final location.") }]
-            tempDir: _tempDir];
-      [pool release];
-      return;
-    }
-
-  [self finishWithError: nil tempDir: _tempDir];
+  [self performSelectorOnMainThread: @selector(finishWithError:)
+                         withObject: error
+                      waitUntilDone: NO];
   [pool release];
 }
 
-- (NSString *)uniqueFilePath:(NSString *)path fromURL:(NSURL *)url
+- (NSError *)missingMediaError
+{
+  NSMutableArray<NSString *> *missing = [NSMutableArray array];
+  for (NSString *path in [_files allValues])
+    if (![[NSFileManager defaultManager] isReadableFileAtPath: path])
+      [missing addObject: path];
+  if ([missing count] == 0)
+    return nil;
+
+  [missing sortUsingSelector: @selector(localizedCaseInsensitiveCompare:)];
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (NSString *path in missing)
+    if ([names count] < kNamedFiles)
+      [names addObject: [path lastPathComponent]];
+  if ([missing count] > kNamedFiles)
+    [names addObject: [NSString stringWithFormat: _(@"and %lu more"),
+                       (unsigned long)([missing count] - kNamedFiles)]];
+  /* A list, with what to do about it below. */
+  [names insertObject: _(@"These files cannot be found:") atIndex: 0];
+  [names addObject:
+    _(@"Open the project again to show where they are now, or remove them "
+      @"from the library if the film does not need them.")];
+  return ArchiveError(VEArchiveErrorMissingMedia,
+    [names componentsJoinedByString: @"\n"],
+    [missing componentsJoinedByString: @"\n"]);
+}
+
+/* nil when the archive is in its place. */
+- (NSError *)archiveFrom:(NSString *)stage working:(NSString *)working
 {
   NSFileManager *fm = [NSFileManager defaultManager];
-  NSString *base = [path stringByDeletingPathExtension];
-  NSString *ext = [path pathExtension];
-  NSInteger counter = 1;
-  NSString *candidate = path;
-  while ([fm fileExistsAtPath: candidate])
-    {
-      candidate = [NSString stringWithFormat: @"%@_%@.%@",
-                                             base,
-                                             @(counter).stringValue,
-                                             ext];
-      counter++;
-    }
-  return candidate;
-}
+  NSError *cause = nil;
 
-- (void)deliverProgress:(double)fraction statusMessage:(NSString *)message
-{
-  if (!self.progressHandler)
-    return;
-  [self performSelectorOnMainThread: @selector(deliverProgressOnMain:)
-                         withObject: @{ @"fraction": @(fraction),
-                                        @"message": message }
-                      waitUntilDone: NO];
-}
+  NSString *zip = [VEToolLocator pathOfExecutable: @"zip"];
+  if (zip == nil)
+    return ArchiveError(VEArchiveErrorFailed,
+                        _(@"zip command not found."), nil);
+  if (![fm createDirectoryAtPath: working withIntermediateDirectories: NO
+                      attributes: nil error: &cause])
+    return ArchiveError(VEArchiveErrorFailed,
+      _(@"Files cannot be changed in this folder. Choose another one."),
+      [cause localizedDescription]);
 
-- (void)deliverProgressOnMain:(NSDictionary *)info
-{
-  if (self.progressHandler)
-    self.progressHandler([info[@"fraction"] doubleValue],
-                        info[@"message"]);
-}
+  cause = [self checkRoomIn: working];
+  if (cause != nil)
+    return cause;
 
-- (void)finishWithError:(NSError *)error tempDir:(NSString *)tempDir
-{
+  NSString *folder = [stage stringByAppendingPathComponent: _projectName];
+  if (![self fillFolder: folder error: &cause])
+    return ArchiveError(VEArchiveErrorFailed,
+      _(@"The files could not be prepared."), [cause localizedDescription]);
+
+  NSString *result = [working stringByAppendingPathComponent: @"film.zip"];
+  NSPipe *output = [NSPipe pipe];
   [_lock lock];
-  _finished = YES;
-  if (tempDir)
+  if (!_cancelled)
     {
-      [[NSFileManager defaultManager] removeItemAtPath: tempDir error: nil];
+      _zipTask = [NSTask new];
+      [_zipTask setLaunchPath: zip];
+      [_zipTask setCurrentDirectoryPath: stage];
+      /* Films and photos do not get any smaller, so they are only stored;
+       * links are followed. */
+      [_zipTask setArguments:
+        @[ @"-q", @"-r", @"-0", result,
+           [@"./" stringByAppendingString: _projectName] ]];
+      [_zipTask setStandardInput: [NSFileHandle fileHandleWithNullDevice]];
+      /* One pipe for both, so that neither can fill up unread. */
+      [_zipTask setStandardOutput: output];
+      [_zipTask setStandardError: output];
+      [_zipTask launch];
     }
   [_lock unlock];
 
-  [self performSelectorOnMainThread: @selector(deliverCompletionOnMain:)
-                         withObject: error
-                      waitUntilDone: NO];
+  NSString *complaint = nil;
+  if (_zipTask != nil)
+    {
+      NSData *said = [[output fileHandleForReading] readDataToEndOfFile];
+      [_zipTask waitUntilExit];
+      complaint = [[[NSString alloc] initWithData: said
+                                         encoding: NSUTF8StringEncoding]
+                     autorelease];
+    }
+  if ([self isCancelled])
+    return ArchiveError(VEArchiveErrorCancelled, _(@"Archive cancelled."), nil);
+  if ([_zipTask terminationStatus] == kZipCouldNotWrite)
+    return ArchiveError(VEArchiveErrorDiskFull,
+                        _(@"There is no room left on the disk."), complaint);
+  if ([_zipTask terminationStatus] != 0)
+    return ArchiveError(VEArchiveErrorFailed, _(@"zip command failed."),
+                        complaint);
+
+  if (rename([result fileSystemRepresentation],
+             [[_archiveURL path] fileSystemRepresentation]) != 0)
+    return ArchiveError(VEArchiveErrorFailed,
+      _(@"Could not move archive to final location."),
+      [NSString stringWithUTF8String: strerror(errno)]);
+  return nil;
 }
 
-- (void)deliverCompletionOnMain:(NSError *)error
+/* Nothing is packed for half an hour only to fail at the end. */
+- (NSError *)checkRoomIn:(NSString *)folder
 {
-  if (self.completionHandler)
-    self.completionHandler(_archiveURL, error);
+  NSFileManager *fm = [NSFileManager defaultManager];
+  unsigned long long needed = 0;
+  for (NSString *path in [_files allValues])
+    needed += [[fm attributesOfItemAtPath:
+                     [path stringByResolvingSymlinksInPath] error: NULL]
+                fileSize];
+  unsigned long long free =
+    [[fm attributesOfFileSystemForPath: folder error: NULL]
+      [NSFileSystemFreeSize] unsignedLongLongValue];
+  if (needed <= free)
+    return nil;
+  return ArchiveError(VEArchiveErrorDiskFull,
+    [NSString stringWithFormat:
+      _(@"The archive needs %.1f GB, but only %.1f GB are free on this "
+        @"disk."), needed / 1e9, free / 1e9], nil);
+}
+
+/* The project and links to its files: they are read where they are, so no
+ * second copy of the whole film is needed. */
+- (BOOL)fillFolder:(NSString *)folder error:(NSError **)error
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  if (![fm createDirectoryAtPath:
+             [folder stringByAppendingPathComponent: VEProjectMediaFolder]
+     withIntermediateDirectories: YES attributes: nil error: error])
+    return NO;
+  for (NSString *name in _files)
+    if (symlink([[_files[name] stringByStandardizingPath]
+                  fileSystemRepresentation],
+                [[folder stringByAppendingPathComponent: name]
+                  fileSystemRepresentation]) != 0)
+      {
+        *error = [NSError errorWithDomain: NSPOSIXErrorDomain code: errno
+                                 userInfo:
+          @{ NSLocalizedDescriptionKey:
+               [NSString stringWithUTF8String: strerror(errno)] }];
+        return NO;
+      }
+  NSString *project = [[folder stringByAppendingPathComponent: _projectName]
+                        stringByAppendingPathExtension: @"veproject"];
+  NSData *data = [NSPropertyListSerialization
+    dataWithPropertyList: _plist format: NSPropertyListXMLFormat_v1_0
+                 options: 0 error: error];
+  return data != nil && [data writeToFile: project
+                                  options: NSDataWritingAtomic error: error];
+}
+
+- (void)finishWithError:(NSError *)error
+{
+  /* The handler usually holds the writer; let go of it here, or neither
+   * would ever be freed. */
+  void (^handler)(NSURL *, NSError *) = [_completionHandler retain];
+  self.completionHandler = nil;
+  if (handler != nil)
+    handler(_archiveURL, error);
+  [handler release];
 }
 
 @end

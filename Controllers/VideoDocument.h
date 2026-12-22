@@ -32,6 +32,8 @@
   NSString *_recoveryIdentifier;
   BOOL _isDirty;
   BOOL _needsRelinkPrompt;
+  BOOL _savePanelIsUp;
+  BOOL _recoveryWriteFailed;
 }
 
 @property (nonatomic, strong, readonly) VEProject *project;
