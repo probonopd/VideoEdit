@@ -109,6 +109,11 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
                    toTrackWithID:(NSString *)trackID
                           atTime:(double)newStart;
 
+/* Other clips that were selected and go along: on the storyline they stay
+ * together with the clip in their order, elsewhere they move on their own
+ * tracks by the same time. */
+@property (nonatomic, copy) NSArray<NSString *> *companionIDs;
+
 @end
 
 /* Trims one edge of a clip to a boundary time. Left trims advance the

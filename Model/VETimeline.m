@@ -360,19 +360,19 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   [self packMainTrackInOrder: newOrder];
 }
 
-- (NSArray<VEClip *> *)storylineWithoutClip:(VEClip *)moved
+- (NSArray<VEClip *> *)storylineWithoutClips:(NSArray<VEClip *> *)moved
 {
   NSMutableArray<VEClip *> *order =
     [NSMutableArray arrayWithArray: [self mainClipsInOrder]];
-  if (moved != nil)
-    [order removeObjectIdenticalTo: moved];
+  for (VEClip *clip in moved)
+    [order removeObjectIdenticalTo: clip];
   return order;
 }
 
 - (NSUInteger)storylineIndexNearestTime:(double)time
-                            withoutClip:(VEClip *)moved
+                           withoutClips:(NSArray<VEClip *> *)moved
 {
-  NSArray<VEClip *> *order = [self storylineWithoutClip: moved];
+  NSArray<VEClip *> *order = [self storylineWithoutClips: moved];
   NSUInteger count = [order count];
   double cursor = 0.0;
   for (NSUInteger i = 0; i < count; i++)
@@ -386,19 +386,31 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   return count;
 }
 
-- (double)timeOfStorylineIndex:(NSUInteger)index
-                   withoutClip:(VEClip *)moved
+- (NSUInteger)storylineIndexForClips:(NSArray<VEClip *> *)moved
+                              heldBy:(VEClip *)held
+                              atTime:(double)time
 {
-  NSArray<VEClip *> *order = [self storylineWithoutClip: moved];
-  /* Between its old neighbours the clip stays where it is. */
-  if (index < [order count]
-      && (moved == nil || [self clipBefore: order[index]] != moved))
-    return order[index].timelineStart;
-  if (moved != nil && [self trackOfClip: moved] == [self mainTrack]
-      && (index == [order count]
-            ? [[self mainClipsInOrder] lastObject] == moved : YES))
-    return moved.timelineStart;
-  return [[order lastObject] timelineEnd];
+  for (VEClip *clip in moved)
+    {
+      if (clip == held)
+        break;
+      time -= [clip timelineDuration];
+    }
+  return [self storylineIndexNearestTime: time withoutClips: moved];
+}
+
+- (double)timeOfStorylineIndex:(NSUInteger)index
+                  withoutClips:(NSArray<VEClip *> *)moved
+{
+  /* Right after what stays before it; a clip that would go back to its
+   * old neighbours is therefore marked where it is. */
+  NSArray<VEClip *> *order = [self storylineWithoutClips: moved];
+  if (index == 0)
+    return 0.0;
+  NSArray<VEClip *> *now = [self mainClipsInOrder];
+  NSUInteger next = [now indexOfObjectIdenticalTo: order[index - 1]] + 1;
+  return next < [now count] ? now[next].timelineStart
+                            : [[now lastObject] timelineEnd];
 }
 
 - (void)insertClipsIntoMain:(NSArray<VEClip *> *)clips

@@ -6,6 +6,7 @@
 
 #import "VERecoveryStore.h"
 #import "VEProject.h"
+#import "VESafeFile.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -110,10 +111,10 @@ static BOOL ProcessIsRunning(int pid)
                                                 error: error];
   if (data == nil)
     return NO;
-  /* Atomic, so a crash while writing leaves the previous record intact. */
-  return [data writeToFile: [self pathForIdentifier: identifier]
-                   options: NSDataWritingAtomic
-                     error: error];
+  /* A crash or a full disk while writing leaves the previous record. */
+  return [VESafeFile writeData: data
+                        toPath: [self pathForIdentifier: identifier]
+                         error: error];
 }
 
 - (NSArray<VERecoveryRecord *> *)recordsLeftByEndedProcesses
