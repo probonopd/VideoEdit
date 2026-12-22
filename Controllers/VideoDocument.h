@@ -32,6 +32,8 @@
   NSString *_recoveryIdentifier;
   BOOL _isDirty;
   BOOL _needsRelinkPrompt;
+  BOOL _savePanelIsUp;
+  BOOL _recoveryWriteFailed;
 }
 
 @property (nonatomic, strong, readonly) VEProject *project;
@@ -52,6 +54,9 @@
 /* Takes over a project made elsewhere, such as from a template chosen
  * when the film was started. */
 - (void)replaceProject:(VEProject *)newProject;
+
+/* Asks where the media is that was not found, if there is any. */
+- (void)showRelinkDialog;
 
 /* Subtitles of the finished film, read from and written back to the SRT
  * files everything else uses. Taking a set in goes on the command stack

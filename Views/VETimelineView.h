@@ -47,6 +47,7 @@
 /* Tracks are named by their uniqueID: several tracks can share a kind. */
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
+          andClipsWithIDs:(NSArray<NSString *> *)companionIDs
             toTrackWithID:(NSString *)trackID
                    atTime:(double)time;
 - (void)timelineView:(id)view

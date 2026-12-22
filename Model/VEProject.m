@@ -6,6 +6,7 @@
 
 #import "VEProject.h"
 #import "VEPreferences.h"
+#import "VESafeFile.h"
 #import "VESubtitle.h"
 
 /* 2 adds the subtitles of the film; a project of version 1 has none and
@@ -14,6 +15,67 @@ NSInteger const kVEProjectVersion = 2;
 NSString * const kVEProjectVersionKey = @"project-version";
 NSString * const VEProjectFileType = @"com.videoedit.veproject";
 NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
+NSString * const VEProjectMediaFolder = @"Media";
+
+/* Where media below the project's own folder is, seen from the project. */
+static NSString * const kRelativePathKey = @"relative-path";
+
+/* A copy of a project's plist in which the block has changed every
+ * dictionary that names a file: the media and the effects that read one. */
+static id PlistWithFiles(id plist, void (^change)(NSMutableDictionary *entry,
+                                                  NSString *key))
+{
+  if ([plist isKindOfClass: [NSArray class]])
+    {
+      NSMutableArray *copy = [NSMutableArray arrayWithCapacity: [plist count]];
+      for (id value in plist)
+        [copy addObject: PlistWithFiles(value, change)];
+      return copy;
+    }
+  if (![plist isKindOfClass: [NSDictionary class]])
+    return plist;
+  NSMutableDictionary *copy =
+    [NSMutableDictionary dictionaryWithCapacity: [plist count]];
+  for (id key in plist)
+    copy[key] = PlistWithFiles(plist[key], change);
+  if ([copy[@"file-path"] isKindOfClass: [NSString class]])
+    change(copy, @"file-path");
+  else if (copy[@"effect-id"] != nil
+           && [copy[@"file"] isKindOfClass: [NSString class]])
+    change(copy, @"file");
+  return copy;
+}
+
+/* The place of a file named in a project that was read from a folder. */
+static NSString *PathInFolder(NSString *path, NSString *relative,
+                              NSNumber *size, NSString *folder)
+{
+  if (![path isAbsolutePath])
+    return [folder stringByAppendingPathComponent: path];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  if ([fm fileExistsAtPath: path])
+    return path;
+  NSString *name = [path lastPathComponent];
+  NSMutableArray<NSString *> *places = [NSMutableArray arrayWithObjects:
+    name, [VEProjectMediaFolder stringByAppendingPathComponent: name], nil];
+  if ([relative isKindOfClass: [NSString class]])
+    [places insertObject: relative atIndex: 0];
+  for (NSString *place in places)
+    {
+      NSString *candidate = [folder stringByAppendingPathComponent: place];
+      BOOL isFolder = NO;
+      if (![fm fileExistsAtPath: candidate isDirectory: &isFolder] || isFolder)
+        continue;
+      /* Another file may have the same name. */
+      unsigned long long found =
+        [[fm attributesOfItemAtPath: [candidate stringByResolvingSymlinksInPath]
+                              error: NULL] fileSize];
+      if ([size unsignedLongLongValue] == 0
+          || found == [size unsignedLongLongValue])
+        return candidate;
+    }
+  return path;
+}
 
 @implementation VEProject
 {
@@ -191,6 +253,10 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
   if ([[NSFileManager defaultManager] fileExistsAtPath: newURL.path] == NO)
     return NO;
   asset.fileURL = newURL;
+  /* It may be another version of the file. */
+  asset.fileSizeBytes = [[[NSFileManager defaultManager]
+    attributesOfItemAtPath: [newURL.path stringByResolvingSymlinksInPath]
+                     error: NULL] fileSize];
   return YES;
 }
 
@@ -238,6 +304,17 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
             @"assets": assetList,
             @"subtitles": subtitleList,
             @"timeline": [_timeline serializedRepresentation] };
+}
+
+- (NSDictionary *)plistRepresentationWithFiles:
+    (NSString *(^)(NSString *path))nameOfFile
+{
+  return PlistWithFiles([self plistRepresentation],
+    ^(NSMutableDictionary *entry, NSString *key) {
+      entry[key] = nameOfFile(entry[key]);
+      [entry removeObjectForKey: @"thumbnail-path"];
+      [entry removeObjectForKey: @"proxy-path"];
+    });
 }
 
 + (instancetype)projectWithPlist:(NSDictionary *)plist
@@ -288,17 +365,26 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
 
 - (BOOL)writeToURL:(NSURL *)url error:(NSError **)error
 {
+  /* Media that lies with the project is found again after both have moved. */
+  NSString *folder = [[[url path] stringByDeletingLastPathComponent]
+                       stringByAppendingString: @"/"];
+  NSDictionary *plist = PlistWithFiles([self plistRepresentation],
+    ^(NSMutableDictionary *entry, NSString *key) {
+      if ([entry[key] hasPrefix: folder])
+        entry[kRelativePathKey] = [entry[key] substringFromIndex: [folder length]];
+    });
+
   /* XML format keeps project files inspectable and diffable (SPEC 39) */
   NSData *data =
     [NSPropertyListSerialization
-      dataWithPropertyList: [self plistRepresentation]
+      dataWithPropertyList: plist
                     format: NSPropertyListXMLFormat_v1_0
                    options: 0
                      error: error];
   if (data == nil)
     return NO;
 
-  return [data writeToURL: url options: NSDataWritingAtomic error: error];
+  return [VESafeFile writeData: data toPath: [url path] error: error];
 }
 
 + (instancetype)projectWithURL:(NSURL *)url error:(NSError **)error
@@ -358,7 +444,12 @@ NSString * const VEProjectErrorDomain = @"VEProjectErrorDomain";
       return nil;
     }
 
-  return [self projectWithPlist: plist];
+  NSString *folder = [[url path] stringByDeletingLastPathComponent];
+  return [self projectWithPlist: PlistWithFiles(plist,
+    ^(NSMutableDictionary *entry, NSString *key) {
+      entry[key] = PathInFolder(entry[key], entry[kRelativePathKey],
+                                entry[@"file-size-bytes"], folder);
+    })];
 }
 
 - (id)copyWithZone:(NSZone *)zone

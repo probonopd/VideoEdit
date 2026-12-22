@@ -18,6 +18,7 @@
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VETrack.h"
+#import "VETransitionModel.h"
 
 NSString *VENum(double value)
 {
@@ -151,6 +152,31 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
 
 @end
 
+/* Moves ease in and out rather than travelling at one speed: the effects
+ * machines called this smooth motion, and it is what makes a move look
+ * driven rather than slid. */
+double VEEasedProgress(double p)
+{
+  if (p <= 0.0)
+    return 0.0;
+  if (p >= 1.0)
+    return 1.0;
+  return p < 0.5 ? 2.0 * p * p : 1.0 - 2.0 * (1.0 - p) * (1.0 - p);
+}
+
+BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
+{
+  if ([transitionID isEqualToString: VETransitionSqueeze])
+    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0 };
+  else if ([transitionID isEqualToString: VETransitionGrowIn])
+    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0 };
+  else if ([transitionID isEqualToString: VETransitionFlyIn])
+    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0 };
+  else
+    return NO;
+  return YES;
+}
+
 @implementation VEClipFilters
 {
   VEClip *_clip;
@@ -182,6 +208,7 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
 {
   [_clip release];
   [_project release];
+  [_grainMap release];
   [super dealloc];
 }
 
@@ -468,11 +495,153 @@ static NSString *VEAnimation(NSIndexSet *bends, int count,
          != NSNotFound;
 }
 
-static double VEFadeOfTransition(VETransitionModel *transition)
+/* What a transition of a clip without a neighbour does to its picture. The
+ * clips of the storyline have theirs mixed on the track. */
+typedef NS_ENUM(NSInteger, VEEdgeKind)
 {
-  return transition == nil
-         || [transition.transitionID isEqualToString: VETransitionCut]
-    ? 0.0 : transition.durationSeconds;
+  VEEdgeNone = 0,
+  VEEdgeFade,
+  VEEdgeWipeLeft,
+  VEEdgeWipeRight,
+  VEEdgeGrains,
+  VEEdgeBlack,
+  VEEdgeWhite,
+  VEEdgeMove
+};
+
+typedef struct
+{
+  VEEdgeKind kind;
+  double seconds;
+  VEMoveStart move;
+} VEEdge;
+
+- (VEEdge)edgeOf:(VETransitionModel *)transition
+{
+  VEEdge edge = { VEEdgeNone, 0.0, { 0.0, 0.0, 1.0, 1.0, 0.0 } };
+  NSString *tid = transition.transitionID;
+  if (transition == nil || [tid isEqualToString: VETransitionCut]
+      || [self isOnStoryline])
+    return edge;
+  edge.seconds = transition.durationSeconds;
+  if (VEMoveStartForTransition(tid, &edge.move))
+    edge.kind = VEEdgeMove;
+  else if ([tid isEqualToString: VETransitionWipeLeft])
+    edge.kind = VEEdgeWipeLeft;
+  else if ([tid isEqualToString: VETransitionWipeRight])
+    edge.kind = VEEdgeWipeRight;
+  else if ([tid isEqualToString: VETransitionRandomDissolve])
+    edge.kind = VEEdgeGrains;
+  else if ([tid isEqualToString: VETransitionFadeToBlack]
+           || [tid isEqualToString: VETransitionFadeFromBlack])
+    edge.kind = VEEdgeBlack;
+  else if ([tid isEqualToString: VETransitionFadeToWhite]
+           || [tid isEqualToString: VETransitionFadeFromWhite])
+    edge.kind = VEEdgeWhite;
+  else
+    edge.kind = VEEdgeFade;
+  return edge;
+}
+
+static double VESecondsOfKind(VEEdge edge, VEEdgeKind kind)
+{
+  return edge.kind == kind ? edge.seconds : 0.0;
+}
+
+/* What a wipe, a random dissolve or a dip does to the picture before it
+ * is put in its place. At the clip's end everything runs the other way
+ * round: a wipe to the right uncovers the clip from the left when it
+ * comes and covers it from the left when it goes. */
+- (NSArray<VEFilterSpec *> *)filtersOfEdge:(VEEdge)edge atStart:(BOOL)atStart
+{
+  double in = atStart ? edge.seconds : 0.0;
+  double out = atStart ? 0.0 : edge.seconds;
+  NSMutableIndexSet *bends = [self bendsOfKeyframes: @[]];
+  [self addBendsOfFadeIn: in out: out to: bends];
+  void (^part)(int, double *) = ^(int frame, double *v) {
+    v[0] = [self fadeAtFrame: frame in: in out: out];
+  };
+  switch (edge.kind)
+    {
+      case VEEdgeWipeLeft:
+      case VEEdgeWipeRight:
+        {
+          BOOL fromLeft = (edge.kind == VEEdgeWipeRight) == atStart;
+          return @[ [VEFilterSpec filterWithService: @"qtcrop" settings: @{
+            @"rect": VEAnimation(bends, 1, part, ^(const double *v) {
+              return [NSString stringWithFormat: @"%@%%/0%%:%@%%x100%%",
+                               VENum(fromLeft ? 0.0 : 100.0 * (1.0 - v[0])),
+                               VENum(100.0 * v[0])];
+            }) }] ];
+        }
+
+      case VEEdgeGrains:
+        {
+          int frames = MIN(MAX(1, VEFrameForSeconds(edge.seconds, _format.fps)),
+                           _last + 1);
+          /* Counted from the filter's own first frame, and only there for
+           * as long as it takes: it coarsens the colours. */
+          return @[ [VEFilterSpec filterWithService: @"shape" settings: @{
+            @"resource": _grainMap,
+            @"use_luminance": @"1",
+            @"in": VENum(atStart ? 0 : _last - frames + 1),
+            @"out": VENum(atStart ? frames - 1 : _last),
+            @"mix": [NSString stringWithFormat: atStart
+                      ? @"0=0;%d=100" : @"0=100;%d=0", MAX(1, frames - 1)],
+            @"audio_match": @"0" }] ];
+        }
+
+      case VEEdgeBlack:
+      case VEEdgeWhite:
+        {
+          BOOL white = edge.kind == VEEdgeWhite;
+          NSString *level = VEAnimation(bends, 1, part, ^(const double *v) {
+            return VENum(white ? 1.0 - v[0] : v[0]);
+          });
+          NSString *end = white ? @"min" : @"max";
+          NSMutableDictionary *settings = [NSMutableDictionary dictionary];
+          for (NSString *channel in @[ @"r", @"g", @"b" ])
+            settings[[NSString stringWithFormat: @"av.%@o%@", channel, end]] =
+              level;
+          return @[ [VEFilterSpec filterWithService: @"avfilter.colorlevels"
+                                           settings: settings] ];
+        }
+
+      case VEEdgeNone:
+      case VEEdgeFade:
+      case VEEdgeMove:
+        break;
+    }
+  return @[];
+}
+
+/* Where a move has carried the frame, as a part of the frame, and how far
+ * it is turned. */
+- (VEMoveStart)moveOfEdge:(VEEdge)edge atStart:(BOOL)atStart frame:(int)frame
+{
+  VEMoveStart m = edge.move;
+  double along = VEEasedProgress(
+    [self fadeAtFrame: frame in: atStart ? edge.seconds : 0.0
+                  out: atStart ? 0.0 : edge.seconds]);
+  m.x *= 1.0 - along;
+  m.y *= 1.0 - along;
+  m.width += (1.0 - m.width) * along;
+  m.height += (1.0 - m.height) * along;
+  m.rotationDegrees *= 1.0 - along;
+  return m;
+}
+
+/* The size of the picture when it fills the frame as far as its shape
+ * allows, as parts of the frame. */
+- (NSSize)shapeInFrame
+{
+  VEMediaAsset *asset = [_project assetWithID: _clip.assetID];
+  if (_clip.isTitleClip || asset.width <= 0 || asset.height <= 0)
+    return NSMakeSize(1.0, 1.0);
+  double fit = MIN(_format.width / (double)asset.width,
+                   _format.height / (double)asset.height);
+  return NSMakeSize(asset.width * fit / _format.width,
+                    asset.height * fit / _format.height);
 }
 
 /* How much smaller a turned picture has to be so that all of it is still
@@ -484,14 +653,9 @@ static double VEFadeOfTransition(VETransitionModel *transition)
   if (s < 1e-6)
     return 1.0;
   double frameWidth = _format.width, frameHeight = _format.height;
-  double width = frameWidth, height = frameHeight;
-  VEMediaAsset *asset = [_project assetWithID: _clip.assetID];
-  if (!_clip.isTitleClip && asset.width > 0 && asset.height > 0)
-    {
-      double fit = MIN(frameWidth / asset.width, frameHeight / asset.height);
-      width = asset.width * fit;
-      height = asset.height * fit;
-    }
+  NSSize shape = [self shapeInFrame];
+  double width = frameWidth * shape.width;
+  double height = frameHeight * shape.height;
   return MIN(frameWidth / (width * c + height * s),
              frameHeight / (width * s + height * c));
 }
@@ -546,13 +710,18 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
       titleIn = [_clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
       titleOut = [_clip.titlePayload[VETitleFadeOutSecondsKey] doubleValue];
     }
-  /* Overlay and title clips have no neighbour to mix with; their
-   * transitions fade the layer itself. The storyline mixes instead. */
-  if (![self isOnStoryline])
-    {
-      titleIn = MAX(titleIn, VEFadeOfTransition(_clip.transitionIn));
-      titleOut = MAX(titleOut, VEFadeOfTransition(_clip.transitionOut));
-    }
+  VEEdge arriving = [self edgeOf: _clip.transitionIn];
+  VEEdge leaving = [self edgeOf: _clip.transitionOut];
+  titleIn = MAX(titleIn, VESecondsOfKind(arriving, VEEdgeFade));
+  titleOut = MAX(titleOut, VESecondsOfKind(leaving, VEEdgeFade));
+  [self addBendsOfFadeIn: VESecondsOfKind(arriving, VEEdgeMove)
+                     out: VESecondsOfKind(leaving, VEEdgeMove) to: bends];
+  /* A squeeze changes the shape of the picture. The compositor would keep
+   * it, so it is told the exact rectangle of the picture instead of one
+   * that the picture is fitted into. */
+  BOOL squeezed = arriving.move.width != arriving.move.height
+                  || leaving.move.width != leaving.move.height;
+  NSSize shape = squeezed ? [self shapeInFrame] : NSMakeSize(1.0, 1.0);
   double opacityIn = _clip.opacityFadeInDuration;
   double opacityOut = _clip.opacityFadeOutDuration;
   [self addBendsOfFadeIn: titleIn out: titleOut to: bends];
@@ -575,6 +744,19 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
     v[1] = (_format.height - v[3]) / 2.0
            + _format.pixelScale * [self valueOf: _clip.positionYKeyframes
                                         atFrame: frame default: 0.0];
+    v[0] += v[2] * (1.0 - shape.width) / 2.0;
+    v[1] += v[3] * (1.0 - shape.height) / 2.0;
+    v[2] *= shape.width;
+    v[3] *= shape.height;
+    for (int i = 0; i < 2; i++)
+      {
+        VEMoveStart m = [self moveOfEdge: i == 0 ? arriving : leaving
+                                 atStart: i == 0 frame: frame];
+        v[0] = m.x * _format.width + v[0] * m.width;
+        v[1] = m.y * _format.height + v[1] * m.height;
+        v[2] *= m.width;
+        v[3] *= m.height;
+      }
     v[4] = MAX(0.0, MIN(1.0,
              [self valueOf: _clip.opacityKeyframes atFrame: frame
                    default: _clip.opacity]))
@@ -587,7 +769,11 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
   NSString *turn = VEAnimation(bends, 1, ^(int frame, double *v) {
     v[0] = _clip.rotationDegrees
            + [self valueOf: _clip.rotationKeyframes
-                   atFrame: MIN(frame, held) default: 0.0];
+                   atFrame: MIN(frame, held) default: 0.0]
+           + [self moveOfEdge: arriving atStart: YES
+                        frame: frame].rotationDegrees
+           + [self moveOfEdge: leaving atStart: NO
+                        frame: frame].rotationDegrees;
   }, ^NSString *(const double *v) { return VENum(v[0]); });
 
   NSString *untouched = [NSString stringWithFormat: @"0 0 %dx%d 1",
@@ -596,17 +782,40 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
   /* Effects measure the picture itself with this filter behind them and
    * the frame with its empty sides without, so any of them asks for it. */
   if (!turned && [rect isEqualToString: untouched]
+      && arriving.kind == VEEdgeNone && leaving.kind == VEEdgeNone
       && [_clip.effects count] == 0
       && !_clip.flipHorizontal && !_clip.flipVertical)
     return nil;
   NSMutableDictionary *settings =
     [NSMutableDictionary dictionaryWithDictionary: @{ @"rect": rect }];
+  if (squeezed)
+    settings[@"distort"] = @"1";
   if (turned)
     {
       settings[@"rotation"] = turn;
       settings[@"rotate_center"] = @"1";
     }
   return [VEFilterSpec filterWithService: @"qtblend" settings: settings];
+}
+
+static BOOL VEEffectLacksItsFile(VEEffect *effect)
+{
+  return [[VEEffectCatalog definitionForEffectID: effect.effectID] needsFile]
+    && ![[NSFileManager defaultManager]
+          isReadableFileAtPath: effect.filePath ?: @""];
+}
+
++ (NSArray<NSString *> *)unreadableEffectFilesOfClip:(VEClip *)clip
+{
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (VEEffect *effect in clip.effects)
+    if (VEEffectLacksItsFile(effect))
+      [names addObject: [effect.filePath length] > 0
+        ? [effect.filePath lastPathComponent]
+        : [NSString stringWithFormat: _(@"%@ (no file was chosen)"),
+             _([[VEEffectCatalog definitionForEffectID: effect.effectID]
+                 label])]];
+  return names;
 }
 
 static double VETitleRiseSeconds(VEClip *clip)
@@ -666,6 +875,8 @@ static double VETitleRiseSeconds(VEClip *clip)
 
   for (VEEffect *effect in _clip.effects)
     {
+      if (VEEffectLacksItsFile(effect))
+        continue;
       VEFilterSpec *filter = [VEClipFilters filterForEffect: effect
                                                      format: _format
                                                       error: error];
@@ -688,6 +899,10 @@ static double VETitleRiseSeconds(VEClip *clip)
                              across ? -w : w, down ? -h : h] }]];
     }
 
+  [filters addObjectsFromArray:
+    [self filtersOfEdge: [self edgeOf: _clip.transitionIn] atStart: YES]];
+  [filters addObjectsFromArray:
+    [self filtersOfEdge: [self edgeOf: _clip.transitionOut] atStart: NO]];
   VEFilterSpec *placement = [self placement];
   if (placement != nil)
     [filters addObject: placement];
@@ -742,8 +957,11 @@ static double VETitleRiseSeconds(VEClip *clip)
 
   NSMutableIndexSet *bends =
     [self bendsOfKeyframes: @[ _clip.volumeKeyframes ]];
-  [self addBendsOfFadeIn: _clip.fadeInSeconds out: _clip.fadeOutSeconds
-                      to: bends];
+  double fadeIn =
+    MAX(_clip.fadeInSeconds, [self edgeOf: _clip.transitionIn].seconds);
+  double fadeOut =
+    MAX(_clip.fadeOutSeconds, [self edgeOf: _clip.transitionOut].seconds);
+  [self addBendsOfFadeIn: fadeIn out: fadeOut to: bends];
   NSArray<VEClip *> *above = [self clipsThatDuck];
   for (VEClip *other in above)
     {
@@ -761,8 +979,7 @@ static double VETitleRiseSeconds(VEClip *clip)
     double level =
       MAX(0.0, [self valueOf: _clip.volumeKeyframes atFrame: frame
                      default: _clip.volume])
-      * [self fadeAtFrame: frame in: _clip.fadeInSeconds
-                      out: _clip.fadeOutSeconds];
+      * [self fadeAtFrame: frame in: fadeIn out: fadeOut];
     for (VEClip *other in above)
       level *= [self levelUnder: other atFrame: frame];
     return level;

@@ -40,9 +40,10 @@ typedef NS_ENUM(NSInteger, VERelinkResult)
 + (void)presentWithAssets:(NSArray<VEMediaAsset *> *)missingAssets
                 delegate:(id<VERelinkDialogDelegate>)delegate;
 
-/* Files anywhere below a folder whose name is the one an asset lost,
- * keyed by asset ID. Only names decide, so nothing unrelated is ever put
- * in a project's place (SPEC 31). */
+/* Files anywhere below a folder that are the ones the assets lost, keyed by
+ * asset ID (SPEC 31). The name has to be the same, and so has the size of
+ * the file or else what kind of media it is and how long. Of several the
+ * one nearest to the folder is taken. */
 + (NSDictionary<NSString *, NSURL *> *)
     matchesForAssets:(NSArray<VEMediaAsset *> *)assets
             inFolder:(NSURL *)folder;
