@@ -18,7 +18,9 @@ mkdir -p "$LOGS"
 
 Xvfb ":$number" -screen 0 1600x1000x24 >"$LOGS/xvfb.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null' EXIT
+# Runs of several checkouts at the same time must not share files.
+export TEMP=$(mktemp -d /tmp/ve-temp.XXXXXX)
+trap 'kill $server 2>/dev/null; rm -rf "$TEMP"' EXIT
 export DISPLAY=":$number"
 for _ in $(seq 50); do
   [ -S "/tmp/.X11-unix/X$number" ] && break
