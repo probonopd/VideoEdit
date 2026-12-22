@@ -572,11 +572,9 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   BOOL hasSpeedKeyframes = !frozen && [clip.speedKeyframes count] > 0;
   double speed = (hasSpeedKeyframes || frozen) ? 1.0
     : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
-  /* Backwards playback is a negative timewarp speed; the source length
-   * is needed to find where the reversed stream starts. */
+  /* Backwards playback is a negative timewarp speed. */
   BOOL reversed = !hasSpeedKeyframes && !frozen && clip.isReversed
                   && !clip.isTitleClip;
-  double sourceLength = 0.0;
 
   if (clip.isTitleClip)
     {
@@ -616,7 +614,6 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
         {
           resource = asset.fileURL.path;
         }
-      sourceLength = asset.durationSeconds;
       /* Use timewarp only when no speed keyframes and speed is not 1.0 */
       if (frozen)
         service = @"hold";
@@ -643,11 +640,17 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   else if ([service isEqualToString: @"timewarp"])
     {
       /* timewarp resource syntax is "[speed:]resource"; a negative speed
-       * plays the source backwards. */
+       * plays the source backwards. It is opened through the loader like
+       * any other media: what fits the picture into the frame and brings
+       * the sound to the film's sample rate is added there, and warped
+       * media needs both as much as any other. */
       NSString *warpResource =
-        [NSString stringWithFormat: @"%@:%@",
+        [NSString stringWithFormat: @"%@:%@:%@", service,
                   VENum(reversed ? -speed : speed), resource];
-      producer = [self newCutOfService: service resource: warpResource];
+      producer = [self newCutOfService: nil
+                              resource: warpResource
+                            properties: @{
+                              @"warp_pitch": @(clip.keepsPitch ? 1 : 0) }];
     }
   else if (frozen)
     producer = [self newCutOfService: service
@@ -680,21 +683,17 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
    * "follow the producer"; every animated value is expressed in producer
    * frames and therefore needs the clip's in-point as offset. */
   /* timewarp position p shows source time p*speed/fps, so the clip start
-   * sits at sourceIn*speed seconds inside the warped stream. */
+   * sits sourceIn/speed seconds into the warped stream. */
   int inFrame;
   if (frozen)
     inFrame = 0;
   else if (reversed)
-    {
-      /* The reversed stream starts at the end of the source, so what was
-       * the out point is now the distance from its beginning. */
-      double fromEnd = MAX(sourceLength - clip.sourceOut, 0.0);
-      inFrame = VEFrameForSeconds(fromEnd * speed, _fps);
-    }
+    /* The reversed stream starts at the end of the source, so the out
+     * point is found by counting back from the stream's own length. */
+    inFrame = MAX(0, mlt_producer_get_length(producer)
+                     - VEFrameForSeconds(clip.sourceOut / speed, _fps));
   else
-    inFrame = speed == 1.0
-                ? VEFrameForSeconds(clip.sourceIn, _fps)
-                : VEFrameForSeconds(clip.sourceIn * speed, _fps);
+    inFrame = VEFrameForSeconds(clip.sourceIn / speed, _fps);
   [self attachFiltersToProducer: producer
                          forClip: clip
                        inProject: project

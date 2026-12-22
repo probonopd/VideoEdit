@@ -100,6 +100,16 @@ NSString *VETestWAV(void)
                   @"-f lavfi -i sine=frequency=440:duration=2");
 }
 
+NSString *VETestToneMP4(void)
+{
+  return generate(@"tone.mp4",
+                  @"-f lavfi -i testsrc2=s=320x180:r=25 "
+                  @"-f lavfi -i sine=frequency=440:sample_rate=48000 "
+                  @"-t 4 -af volume=2 -ac 2 "
+                  @"-c:v libx264 -preset ultrafast -crf 16 -g 5 "
+                  @"-pix_fmt yuv420p -c:a pcm_s16le -f mov");
+}
+
 NSString *VETestNoiseWAV(int seed, double delaySeconds)
 {
   NSString *name = [NSString stringWithFormat: @"noise-%d-%.3f.wav",
