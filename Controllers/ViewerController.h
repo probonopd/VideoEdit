@@ -69,6 +69,13 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 /* Combined range object for convenience. */
 - (VETimeRange *)currentInOutRange;
 
+/* The part of the media marked with Set In and Set Out, also after the
+ * viewer went on to something else; nil when all of it is meant. */
+- (VETimeRange *)markedRangeForAsset:(VEMediaAsset *)asset;
+
+/* Whether the viewer shows media from the library instead of the film. */
+- (BOOL)showsAsset;
+
 /* Current asset being previewed in source mode. */
 - (VEMediaAsset *)currentAsset;
 

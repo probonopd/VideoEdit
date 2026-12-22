@@ -30,6 +30,10 @@ enum
 - (void)toggleClipNormalized:(id)sender;
 - (void)resetClipVolume:(id)sender;
 
+/* For clips without a speed; the others have -showSpeedDialog:. */
+- (void)showDurationDialog:(id)sender;
+- (void)endClipsWithFilm:(id)sender;
+
 - (void)rotateClip:(id)sender;
 - (void)flipClip:(id)sender;
 - (void)resetClipRotation:(id)sender;

@@ -38,6 +38,25 @@
   return self;
 }
 
+/* The knob is drawn from these, so each shows at once. */
+- (void)setMinValue:(double)value
+{
+  _minValue = value;
+  [self setNeedsDisplay: YES];
+}
+
+- (void)setMaxValue:(double)value
+{
+  _maxValue = value;
+  [self setNeedsDisplay: YES];
+}
+
+- (void)setDoubleValue:(double)value
+{
+  _doubleValue = value;
+  [self setNeedsDisplay: YES];
+}
+
 - (void)setValueFromPoint:(NSPoint)point
 {
   NSRect bounds = [self bounds];

@@ -22,10 +22,8 @@
 {
   VideoDocument *_document;
   VEWaveformStore *_waveformStore;
-  /* Set while the transition picker was opened for one edge of one clip
-   * from the timeline's context menu. */
-  NSString *_transitionTargetClipID;
-  NSInteger _transitionTargetEdge;
+  /* What the transition picker was opened for, see -placeAtEdge:ofClip:. */
+  NSArray<NSArray *> *_transitionPlaces;
 }
 
 @property (nonatomic, assign) VideoDocument *document;
@@ -61,10 +59,12 @@
 - (void)toggleMuteOfAllTracks;
 - (void)toggleSoloOfAllTracks;
 - (void)showTitleEditorForClipWithID:(NSString *)clipID;
-/* Opens the transition picker for one end of a clip. */
+/* Opens the transition picker for the selected clips or the cut nearest to
+ * the playhead, or for one end of a clip. */
+- (void)chooseTransition;
 - (void)chooseTransitionForClipWithID:(NSString *)clipID
                                  edge:(VETransitionEdge)edge;
-/* Whether there is a clip for a transition from the picker to go to. */
+/* Whether there is a place for a transition to go to. */
 - (BOOL)canAddTransition;
 
 /* Holds the picture at the playhead of the main storyline for a while,
@@ -98,6 +98,8 @@
 - (BOOL)synchronizeSelectedClipsByAudio:(NSError **)error;
 - (BOOL)canCutToAngle:(NSInteger)angle;
 - (void)cutToAngle:(NSInteger)angle;
+/* Makes the selected clips as long as the first of them, or as long as
+ * their media lasts. */
 - (void)matchDurationsForSelectedClips;
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name;
 

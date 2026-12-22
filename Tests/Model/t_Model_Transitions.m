@@ -162,7 +162,7 @@ int main(void)
          && ![offered containsObject: VETransitionSmoothDissolve],
          "variants that render the same are not offered twice");
     PASS_EQUAL([VETransitionModel displayNameForTransitionID: VETransitionFadeFromWhite],
-               @"Through White", "older fades get the name of what they do");
+               @"Dip to White", "older fades get the name of what they do");
     PASS_EXCEPTION([VETransitionModel displayNameForTransitionID: @"nonsense"],
                    NSInvalidArgumentException, "unknown transitions are an error");
   }

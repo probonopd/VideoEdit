@@ -96,10 +96,8 @@
  * interval whose label spacing stays readable. */
 - (double)rulerTickInterval;
 
-/* Zoom helpers: return the zoom level (pixelsPerSecond) needed to fit the
- * given clips or time range into the viewport, clamped to valid zoom range. */
-- (double)zoomToFitAllWithClips:(NSArray<VEClip *> *)clips
-                   viewportWidth:(CGFloat)viewportWidth;
+/* The zoom level (pixelsPerSecond) needed to fit so many seconds into the
+ * viewport, clamped to the valid zoom range. */
 - (double)zoomToRange:(double)duration
          viewportWidth:(CGFloat)viewportWidth;
 

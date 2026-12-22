@@ -31,6 +31,9 @@
 
 - (void)showExportPanel:(id)sender;
 - (void)importMedia:(id)sender;
+/* Put what is selected in the library into the film. */
+- (void)insertMediaAtPlayhead:(id)sender;
+- (void)appendMediaToFilm:(id)sender;
 - (void)showTitlePanel:(id)sender;
 - (void)showTransitionPicker:(id)sender;
 - (void)addTitle:(id)sender;

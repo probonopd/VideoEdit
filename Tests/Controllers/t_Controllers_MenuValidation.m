@@ -49,7 +49,7 @@ int main(void)
   for (int i = 0; i < 2; i++)
     {
       VEClip *clip = [VEClip clipWithAssetID: @"asset"];
-      clip.sourceOut = 4.0;
+      clip.sourceOut = 4.0 + i;
       [timeline appendClipsToMain: @[ clip ]];
       [ids addObject: clip.uniqueID];
       [clip release];
