@@ -212,6 +212,27 @@ int main(void)
            "and backwards where it ends (%.1f against %.1f)", start, wanted);
     }
 
+  /* The speed of a clip that is already on screen. */
+  {
+    VEProject *project = rampProject(1.0, NO);
+    VEClip *clip = project.timeline.mainTrack.clips.firstObject;
+    VEMLTEngine *engine = [VEMLTEngine new];
+    [engine synchronizeWithProject: project error: NULL];
+    [engine setPreviewSize: NSMakeSize(160, 120)];
+    [engine renderFrameAtTime: 1.0];
+    clip.speed = 2.0;
+    [engine projectDidChange];
+    PASS(fabs([engine duration] - 2.0) < 0.05,
+         "a clip set to 2x lasts half as long at once (%.2f)",
+         [engine duration]);
+    double fast = VETestMeanLuminance([engine renderFrameAtTime: 1.0]);
+    double wanted = luminanceAt(forward, 2.0);
+    PASS(fabs(fast - wanted) < 8.0,
+         "and shows its middle after one second (%.1f against %.1f)",
+         fast, wanted);
+    [engine release];
+  }
+
   VEProject *frozen = frozenProject();
   double frozenEarly = luminanceAt(frozen, 0.5);
   double frozenLate = luminanceAt(frozen, 3.5);

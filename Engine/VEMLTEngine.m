@@ -73,6 +73,9 @@ static double VEClamp(double v, double lo, double hi)
 {
   VEProject *_project;
 
+  /* The project was edited since the graph was built. */
+  BOOL _graphIsStale;
+
   /* Owned MLT handles, all recreated per synchronize and released in
    * -destroyGraph; kept explicitly so nothing leaks even when a later
    * build step fails midway. */
@@ -2441,10 +2444,32 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return order;
 }
 
+- (void)projectDidChange
+{
+  _graphIsStale = YES;
+  [self invalidateFrameCache];
+}
+
+/* Whether there is a graph that shows the project as it is now. */
+- (BOOL)graphIsReady
+{
+  if (_graphIsStale && _project != nil)
+    {
+      NSError *error = nil;
+      if (![self synchronizeWithProject: _project error: &error])
+        {
+          NSLog(@"[VEMediaEngine] the film cannot be shown: %@",
+                error.localizedDescription);
+          return NO;
+        }
+    }
+  return _tractor != NULL;
+}
+
 - (BOOL)synchronizeWithProject:(VEProject *)project
                     error:(NSError **)error
 {
-
+  _graphIsStale = NO;
   if (error)
     *error = nil;
   /* Module lazy-loading can reset the process locale behind our back;
@@ -2824,7 +2849,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
  * from the frame's own audio, so what is drawn is what is heard. */
 - (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
   setlocale(LC_NUMERIC, "C");
 
@@ -2976,6 +3001,8 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (NSImage *)renderPiPFrameAtTime:(double)seconds
 {
+  if (![self graphIsReady])
+    return nil;
   if (_pipStale)
     {
       [self buildPiPTractorForProject: _project
@@ -3012,7 +3039,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (double)duration
 {
-  if (_tractor)
+  if ([self graphIsReady])
     {
       int frames =
         (int) mlt_producer_get_length(MLT_TRACTOR_PRODUCER(_tractor));
@@ -3072,7 +3099,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (NSImage *)renderFrameAtTime:(double)seconds
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
   setlocale(LC_NUMERIC, "C");
   double dur = self.duration;
@@ -3117,7 +3144,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (NSString *)mltXMLString
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
   setlocale(LC_NUMERIC, "C");
 
@@ -3505,21 +3532,11 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
     }
 }
 
+/* Another speed is other media at another length, so nothing in the graph
+ * can be adjusted for it. */
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _clipProducersByID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_producer producer;
-  [boxed getValue: &producer];
-  if (producer == NULL)
-    return;
-
-  mlt_properties p = mlt_producer_properties(producer);
-  if (speed <= 0.0)
-    speed = 1.0;
-  mlt_properties_set(p, "speed", [VENum(speed) UTF8String]);
+  [self projectDidChange];
 }
 
 - (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
