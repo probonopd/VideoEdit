@@ -55,6 +55,9 @@
  * when the film was started. */
 - (void)replaceProject:(VEProject *)newProject;
 
+/* Asks where the media is that was not found, if there is any. */
+- (void)showRelinkDialog;
+
 /* Subtitles of the finished film, read from and written back to the SRT
  * files everything else uses. Taking a set in goes on the command stack
  * like every other change. */

@@ -253,6 +253,10 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   if ([[NSFileManager defaultManager] fileExistsAtPath: newURL.path] == NO)
     return NO;
   asset.fileURL = newURL;
+  /* It may be another version of the file. */
+  asset.fileSizeBytes = [[[NSFileManager defaultManager]
+    attributesOfItemAtPath: [newURL.path stringByResolvingSymlinksInPath]
+                     error: NULL] fileSize];
   return YES;
 }
 

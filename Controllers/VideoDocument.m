@@ -139,8 +139,8 @@
     {
       _needsRelinkPrompt = NO;
       /* Deferred so the window is really on screen behind the panel. */
-      [self performSelector: @selector(showRelinkDialogForProject:)
-                 withObject: _project
+      [self performSelector: @selector(showRelinkDialog)
+                 withObject: nil
                  afterDelay: 0.0];
     }
 }
@@ -365,9 +365,9 @@
                                   error: error];
 }
 
-- (void)showRelinkDialogForProject:(VEProject *)project
+- (void)showRelinkDialog
 {
-  NSArray *missing = [project missingAssets];
+  NSArray *missing = [_project missingAssets];
   if ([missing count] == 0)
     return;
   [VERelinkDialog presentWithAssets: missing delegate: self];
@@ -380,13 +380,26 @@
   (void)dialog;
   if (![_project relinkAsset: asset withURL: url])
     return;
-  /* The graph still points at the file that is gone, and the project
-   * file still names it, so both have to learn about the new place. */
-  [_timelineController syncEngineWithTimeline];
-  [_mediaLibraryController refreshBrowserAssets];
-  /* The viewer still holds the frame it could not render. */
-  [_viewerController showTimelineAtTime: [_viewerController position]];
   [self setDirty: YES];
+  /* Once for all files that were found together, and while the dialog is
+   * still up. */
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(showRelinkedMedia)
+                                             object: nil];
+  [self performSelector: @selector(showRelinkedMedia)
+             withObject: nil
+             afterDelay: 0.0
+                inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+}
+
+/* The film was made without the files that were gone; both it and the
+ * library have to learn about the new place. */
+- (void)showRelinkedMedia
+{
+  [_timelineController syncEngineWithTimeline];
+  [_viewerController showTimelineAtTime: [_viewerController position]];
+  [_mediaLibraryController refreshBrowserAssets];
+  [_mediaLibraryController prepareMissingAssetPreviews];
 }
 
 - (void)relinkDialogDidIgnoreAsset:(VERelinkDialog *)dialog asset:(VEMediaAsset *)asset

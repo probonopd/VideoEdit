@@ -1283,6 +1283,9 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
            action: @selector(showInFolderAction:) target: self
           enabled: one && ![_missingIDs containsObject:
                               [[selected firstObject] uniqueID]]];
+  if ([_missingIDs count] > 0)
+    [self addItemTo: menu title: _(@"Locate Missing Media...")
+             action: @selector(locateAction:) target: self enabled: YES];
   [menu addItem: [NSMenuItem separatorItem]];
   [self addItemTo: menu title: _(@"Remove from Project")
            action: @selector(removeAction:) target: self enabled: YES];
@@ -1311,6 +1314,14 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   if (path != nil)
     [[NSWorkspace sharedWorkspace] selectFile: path
                      inFileViewerRootedAtPath: @""];
+}
+
+- (void)locateAction:(id)sender
+{
+  (void)sender;
+  if ([_delegate respondsToSelector:
+         @selector(mediaBrowserDidRequestMissingMedia:)])
+    [_delegate mediaBrowserDidRequestMissingMedia: self];
 }
 
 - (void)addAction:(id)sender

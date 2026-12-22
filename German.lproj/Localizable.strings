@@ -904,3 +904,12 @@
 "and %lu more" = "und %lu weitere";
 "These files cannot be found:" = "Diese Dateien wurden nicht gefunden:";
 "Open the project again to show where they are now, or remove them from the library if the film does not need them." = "Öffnen Sie das Projekt erneut, um zu zeigen, wo sie jetzt sind, oder entfernen Sie sie aus der Mediathek, wenn der Film sie nicht braucht.";
+"%@  -  found in %@" = "%@  -  gefunden in %@";
+"%@  -  was in %@" = "%@  -  war in %@";
+"The missing file is a sound; this one is not." = "Die fehlende Datei ist eine Tondatei, diese nicht.";
+"The missing file is a photo; this one is not." = "Die fehlende Datei ist ein Foto, diese nicht.";
+"The missing file is a film; this one is not." = "Die fehlende Datei ist ein Film, diese nicht.";
+"%@ does not fit here." = "%@ passt hier nicht.";
+"None of the missing files is in this folder." = "In diesem Ordner liegt keine der fehlenden Dateien.";
+"Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File." = "Dateien werden an ihrem Namen und Inhalt erkannt. Eine Datei, die jetzt anders heißt, können Sie mit „Datei suchen“ zeigen.";
+"Locate Missing Media..." = "Fehlende Medien suchen …";

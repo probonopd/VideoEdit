@@ -904,3 +904,12 @@
 "and %lu more" = "and %lu more";
 "These files cannot be found:" = "These files cannot be found:";
 "Open the project again to show where they are now, or remove them from the library if the film does not need them." = "Open the project again to show where they are now, or remove them from the library if the film does not need them.";
+"%@  -  found in %@" = "%@  -  found in %@";
+"%@  -  was in %@" = "%@  -  was in %@";
+"The missing file is a sound; this one is not." = "The missing file is a sound; this one is not.";
+"The missing file is a photo; this one is not." = "The missing file is a photo; this one is not.";
+"The missing file is a film; this one is not." = "The missing file is a film; this one is not.";
+"%@ does not fit here." = "%@ does not fit here.";
+"None of the missing files is in this folder." = "None of the missing files is in this folder.";
+"Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File." = "Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File.";
+"Locate Missing Media..." = "Locate Missing Media...";
