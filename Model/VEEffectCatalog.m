@@ -265,7 +265,7 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
         [[VEEffectParameterSpec alloc] initWithName: @"amount"
                                             default: 0.0 min: 0.0 max: 5.0];
 
-      defs = @[
+      defs = [@[
         [[VEEffectDefinition alloc] initWithID: @"brightness"
                                          label: @"Brightness"
                                        category: VEEffectCategoryColor
@@ -321,7 +321,7 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                          label: @"Sharpen"
                                        category: VEEffectCategorySharpen
                                     parameters: @[ sharpenAmount ]]
-      ];
+      ] retain];
     }
   return defs;
 }
@@ -412,7 +412,7 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
   static NSArray *presets = nil;
   if (presets == nil)
     {
-      presets = @[
+      presets = [@[
         /* Looks/Presets combine multiple effects */
         [[VEEffectPreset alloc] initWithID: @"warm-tone"
                                      label: @"Warm Tone"
@@ -488,7 +488,7 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
                                effectSpecs: @[
                                  @{@"effectID": @"sharpen", @"params": @{@"amount": @2.5}}
                                ]],
-      ];
+      ] retain];
     }
   return presets;
 }
