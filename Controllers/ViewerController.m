@@ -269,6 +269,19 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [self updateInOutButtons];
 }
 
+- (void)timelineDidChange
+{
+  if (_sourceMode)
+    return;
+  _duration = [_engine duration];
+  _outPoint = _duration;
+  _position = MIN(_position, _duration);
+  [self updateTransportRange];
+  [self updateControlStates];
+  if (![self isPlaying])
+    [self renderAtPosition: _position];
+}
+
 - (double)inPoint
 {
   return _inPoint;

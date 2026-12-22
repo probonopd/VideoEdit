@@ -58,6 +58,9 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 /* Timeline mode (SPEC 25): shows the synchronized project timeline at the
  * given seconds; range controls are hidden in this mode. */
 - (void)showTimelineAtTime:(double)seconds;
+/* The film was edited: shows its new length and what the picture at the
+ * playhead looks like now. */
+- (void)timelineDidChange;
 
 /* Current in/out range in media seconds (source mode). */
 - (double)inPoint;

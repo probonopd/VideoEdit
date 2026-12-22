@@ -91,6 +91,7 @@
   [engine synchronizeWithProject: _document.project error: &error];
   if (error != nil)
     NSLog(@"TimelineController: engine sync failed: %@", error.localizedDescription);
+  [_document.viewerController timelineDidChange];
 }
 
 #pragma mark - Command helpers
