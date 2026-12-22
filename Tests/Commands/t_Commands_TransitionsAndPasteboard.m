@@ -192,9 +192,14 @@ int main(void)
     PASS([copyRich.transitionIn.transitionID
              isEqual:VETransitionFadeFromBlack],
          "transitions survive serialization");
-    PASS_EQUAL([copyRich serializedRepresentation],
-               [rich serializedRepresentation],
-               "copied state equals original state in full");
+    PASS(![copyRich.uniqueID isEqualToString: rich.uniqueID],
+         "the copy has an ID of its own, or changing it would change the"
+         " original");
+    NSMutableDictionary *copied =
+      [[[copyRich serializedRepresentation] mutableCopy] autorelease];
+    copied[@"unique-id"] = rich.uniqueID;
+    PASS_EQUAL(copied, [rich serializedRepresentation],
+               "copied state equals original state in all else");
 
     copyRich.volume = 0.1;
     NSArray<VEClip *> *again = [VETimelinePasteboard clipsFromPasteboard];

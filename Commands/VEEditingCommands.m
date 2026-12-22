@@ -47,6 +47,90 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
     }
 }
 
+@implementation VELengthChange
+{
+  VETimeline *_timeline;
+  /* By ID: undoing a removal puts copies of the clips back. */
+  NSString *_clipID;
+  NSString *_nextID;
+  double _oldLength;
+  double _oldFollowingStart;
+  NSDictionary<NSString *, NSNumber *> *_starts;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline clip:(VEClip *)clip
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _clipID = [clip.uniqueID copy];
+      _oldLength = [clip timelineDuration];
+
+      NSArray<VEClip *> *clips = TrackOfClip(timeline, clip).clips;
+      NSUInteger index = [clips indexOfObjectIdenticalTo:clip];
+      VEClip *next = nil;
+      if (index != NSNotFound && index + 1 < [clips count])
+        next = clips[index + 1];
+      _nextID = [next.uniqueID copy];
+      _oldFollowingStart = next != nil ? next.timelineStart
+                                       : clip.timelineEnd;
+
+      NSMutableDictionary *starts = [NSMutableDictionary dictionary];
+      for (VEClip *c in [timeline allClips])
+        starts[c.uniqueID] = @(c.timelineStart);
+      _starts = [starts copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_clipID release];
+  [_nextID release];
+  [_starts release];
+  [super dealloc];
+}
+
+- (void)moveFollowingClips
+{
+  VEClip *clip = [_timeline clipWithID:_clipID];
+  if (clip == nil || fabs([clip timelineDuration] - _oldLength) < VEEps)
+    return;
+
+  VETrack *track = TrackOfClip(_timeline, clip);
+  VEClip *next = [_timeline clipWithID:_nextID];
+  if (track.kind == VETrackKindMain)
+    {
+      [_timeline packMainTrack];
+      double start = next != nil ? next.timelineStart : clip.timelineEnd;
+      RippleOtherTracks(_timeline, _oldFollowingStart,
+                        start - _oldFollowingStart);
+      return;
+    }
+
+  /* Clips that already lay over each other were put there on purpose. */
+  double overrun = clip.timelineEnd - next.timelineStart;
+  if (next == nil || overrun <= VEEps
+      || clip.timelineStart + _oldLength > _oldFollowingStart + VEEps)
+    return;
+  for (VEClip *c in track.clips)
+    if (c != clip && c.timelineStart >= _oldFollowingStart - VEEps)
+      c.timelineStart += overrun;
+}
+
+- (void)restore
+{
+  for (VEClip *c in [_timeline allClips])
+    {
+      NSNumber *start = _starts[c.uniqueID];
+      if (start != nil)
+        c.timelineStart = [start doubleValue];
+    }
+}
+
+@end
+
 static NSArray<VEClip *> *DeepCopyClips(NSArray<VEClip *> *clips)
 {
   NSMutableArray *out = [NSMutableArray arrayWithCapacity:[clips count]];
@@ -1005,6 +1089,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   double _value;
   double _oldValue;
   BOOL _hasOld;
+  VELengthChange *_lengthChange;
 }
 - (VEClip *)targetClip;
 - (double)currentValueForClip:(VEClip *)clip;
@@ -1030,6 +1115,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 - (void)dealloc
 {
   [_clipID release];
+  [_lengthChange release];
   [super dealloc];
 }
 
@@ -1061,9 +1147,12 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     {
       _oldValue = [self currentValueForClip:clip];
       _hasOld = YES;
+      if ([self changesDuration])
+        _lengthChange = [[VELengthChange alloc] initWithTimeline:_timeline
+                                                            clip:clip];
     }
   [self applyValue:_value toClip:clip];
-  [self clipDidChange];
+  [_lengthChange moveFollowingClips];
   return YES;
 }
 
@@ -1081,19 +1170,12 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   return NO;
 }
 
-/* A changed duration moves the storyline clips after it. */
-- (void)clipDidChange
-{
-  if ([self changesDuration])
-    [_timeline packMainTrack];
-}
-
 - (void)undo
 {
   VEClip *clip = [self targetClip];
   if (clip != nil)
     [self applyValue:_oldValue toClip:clip];
-  [self clipDidChange];
+  [_lengthChange restore];
 }
 
 - (void)redo
@@ -1102,7 +1184,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   VEClip *clip = [self targetClip];
   if (clip != nil)
     [self applyValue:_value toClip:clip];
-  [self clipDidChange];
+  [_lengthChange moveFollowingClips];
 }
 
 - (BOOL)coalesceWithCommand:(VECommand *)command
