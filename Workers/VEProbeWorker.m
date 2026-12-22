@@ -11,34 +11,37 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
 
 @implementation VEProbeWorker
 
-/* Runs ffprobe and returns its JSON report, or nil with a filled error.
+static NSError *ProbeError(VEImportError code, NSString *message)
+{
+  return [NSError errorWithDomain: VEImportErrorDomain
+                             code: code
+                         userInfo: @{ NSLocalizedDescriptionKey: message }];
+}
+
+/* What ffprobe says to the given question, or nil with a filled error.
  * Synchronous by design: the import queue calls this on worker threads. */
-- (NSDictionary *)runFFProbe:(NSURL *)url error:(NSError **)error
+- (NSDictionary *)runFFProbe:(NSURL *)url
+                   arguments:(NSArray<NSString *> *)arguments
+                       error:(NSError **)error
 {
   NSString *ffprobe = [VEToolLocator pathOfExecutable: @"ffprobe"];
   if (ffprobe == nil)
     {
       if (error)
-        *error = [NSError errorWithDomain: VEImportErrorDomain
-                                     code: VEImportErrorUnsupportedFile
-                                 userInfo: @{
-            NSLocalizedDescriptionKey:
-              _(@"ffprobe was not found. VideoEdit needs FFmpeg to read "
-                @"media files.")
-          }];
+        *error = ProbeError(VEImportErrorUnsupportedFile,
+          _(@"ffprobe was not found. VideoEdit needs FFmpeg to read "
+            @"media files."));
       return nil;
     }
 
-  NSTask *task = [NSTask new];
+  NSTask *task = [[NSTask new] autorelease];
   task.launchPath = ffprobe;
-  task.arguments = @[@"-v", @"quiet",
-                     @"-print_format", @"json",
-                     @"-show_format", @"-show_streams",
-                     url.path];
+  task.arguments = [[@[ @"-v", @"quiet", @"-print_format", @"json" ]
+    arrayByAddingObjectsFromArray: arguments]
+      arrayByAddingObject: url.path];
   NSPipe *stdoutPipe = [NSPipe pipe];
   task.standardOutput = stdoutPipe;
-  /* Drain stderr through a pipe so a chatty probe cannot deadlock. */
-  task.standardError = [NSPipe pipe];
+  task.standardError = [NSFileHandle fileHandleWithNullDevice];
 
   [task launch];
   NSData *output = [[stdoutPipe fileHandleForReading] readDataToEndOfFile];
@@ -47,13 +50,9 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
   if ([task terminationStatus] != 0)
     {
       if (error)
-        *error = [NSError errorWithDomain: VEImportErrorDomain
-                                     code: VEImportErrorUnsupportedFile
-                                 userInfo: @{
-            NSLocalizedDescriptionKey:
-              _(@"The media could not be opened. The file may be damaged "
-                @"or in an unsupported format.")
-          }];
+        *error = ProbeError(VEImportErrorUnsupportedFile,
+          _(@"The media could not be opened. The file may be damaged "
+            @"or in an unsupported format."));
       return nil;
     }
 
@@ -62,15 +61,70 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
   if (![report isKindOfClass: [NSDictionary class]])
     {
       if (error)
-        *error = [NSError errorWithDomain: VEImportErrorDomain
-                                     code: VEImportErrorProbeFailed
-                                 userInfo: @{
-            NSLocalizedDescriptionKey:
-              _(@"The media information could not be read.")
-          }];
+        *error = ProbeError(VEImportErrorProbeFailed,
+          _(@"The media information could not be read."));
       return nil;
     }
   return report;
+}
+
+/* Degrees by which a stream or frame is to be turned for showing it. */
+static int RotationOfSideData(NSArray *sideData)
+{
+  for (NSDictionary *entry in sideData)
+    if (entry[@"rotation"] != nil)
+      return [entry[@"rotation"] intValue];
+  return 0;
+}
+
+/* Phones store the picture as the sensor saw it and note how the phone was
+ * held: in the stream of a video, in the first frame of a photo. */
+- (BOOL)isTurnedOnItsSide:(NSDictionary *)videoStream
+                    image:(BOOL)isImage
+                      url:(NSURL *)url
+{
+  int rotation = RotationOfSideData(videoStream[@"side_data_list"]);
+  if (isImage)
+    {
+      NSDictionary *report =
+        [self runFFProbe: url
+               arguments: @[ @"-select_streams", @"v:0", @"-read_intervals",
+                             @"%+#1", @"-show_frames" ]
+                   error: NULL];
+      rotation = RotationOfSideData(
+        [report[@"frames"] firstObject][@"side_data_list"]);
+    }
+  return abs(rotation) % 180 == 90;
+}
+
+/* Still pictures arrive as video of one frame. The container tells them
+ * apart: the same codecs are also used by cameras (Motion JPEG) and
+ * screen recorders (PNG) for real videos. */
+static BOOL IsStillPicture(NSDictionary *videoStream, NSDictionary *format)
+{
+  NSString *container = format[@"format_name"];
+  if ([container rangeOfString: @"image2"].location != NSNotFound
+      || [container hasSuffix: @"_pipe"] || [container isEqual: @"gif"])
+    return YES;
+  NSString *brand = [format[@"tags"][@"major_brand"] lowercaseString];
+  return [@[ @"avif", @"heic", @"heix", @"mif1" ] containsObject: brand];
+}
+
+static double RateFromText(NSString *text)
+{
+  NSArray *parts = [text componentsSeparatedByString: @"/"];
+  double numerator = [[parts firstObject] doubleValue];
+  double denominator = [parts count] > 1 ? [parts[1] doubleValue] : 1.0;
+  return denominator > 0.0 ? numerator / denominator : 0.0;
+}
+
+/* The nominal rate, except for a phone video of varying rate: there it is
+ * the finest step between two pictures, up to 90000 a second. */
+static double FrameRateOfStream(NSDictionary *videoStream)
+{
+  double nominal = RateFromText(videoStream[@"r_frame_rate"]);
+  double average = RateFromText(videoStream[@"avg_frame_rate"]);
+  return average > 0.0 && nominal > average * 1.1 ? average : nominal;
 }
 
 - (BOOL)probeAsset:(VEMediaAsset *)asset error:(NSError **)error
@@ -104,8 +158,19 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
       return NO;
     }
 
+  if ([attrs fileSize] == 0)
+    {
+      if (error)
+        *error = ProbeError(VEImportErrorUnsupportedFile,
+          _(@"The file is empty. It may not have been copied to the end."));
+      return NO;
+    }
+
   NSError *probeError = nil;
-  NSDictionary *report = [self runFFProbe: asset.fileURL error: &probeError];
+  NSDictionary *report =
+    [self runFFProbe: asset.fileURL
+           arguments: @[ @"-show_format", @"-show_streams" ]
+               error: &probeError];
   if (!report)
     {
       if (error)
@@ -123,7 +188,9 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
   for (NSDictionary *stream in streams)
     {
       NSString *type = stream[@"codec_type"];
-      if ([type isEqual: @"video"] && !videoStream)
+      /* The cover of a song is no film. */
+      if ([type isEqual: @"video"] && !videoStream
+          && ![stream[@"disposition"][@"attached_pic"] boolValue])
         videoStream = stream;
       else if ([type isEqual: @"audio"] && !audioStream)
         audioStream = stream;
@@ -142,38 +209,10 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
       return NO;
     }
 
-  /* Still-image codecs surface as one-frame video streams; classify them
-   * as images so the library shows thumbnails, not fake movie clips. */
-  static NSSet *imageCodecs = nil;
-  if (!imageCodecs)
-    {
-      @synchronized ([VEProbeWorker class])
-        {
-          if (!imageCodecs)
-            /* Process-lifetime static: allocate owned so later import
-             * threads (which each get their own autorelease pool) do not
-             * hit a freed set. */
-            imageCodecs =
-              [[NSSet alloc] initWithArray: @[ @"png", @"mjpeg", @"jpeg",
-                                               @"bmp", @"gif", @"tiff",
-                                               @"webp" ]];
-        }
-    }
-
   VEMediaType mediaType = VEMediaTypeAudio;
   if (videoStream)
-    {
-      NSString *codecName = videoStream[@"codec_name"];
-      NSString *formatName = format[@"format_name"];
-      BOOL looksLikeImage =
-        codecName && [imageCodecs containsObject: codecName];
-      if (!looksLikeImage && formatName
-          && ([formatName rangeOfString: @"image2"].location != NSNotFound
-              || [formatName rangeOfString: @"pipe"].location != NSNotFound))
-        looksLikeImage = YES;
-
-      mediaType = looksLikeImage ? VEMediaTypeImage : VEMediaTypeVideo;
-    }
+    mediaType = IsStillPicture(videoStream, format)
+      ? VEMediaTypeImage : VEMediaTypeVideo;
   asset.mediaType = mediaType;
 
   /* Identification. */
@@ -188,6 +227,14 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
     duration = durationText.doubleValue;
   else if (videoStream[@"duration"])
     duration = [videoStream[@"duration"] doubleValue];
+  if (mediaType != VEMediaTypeImage && duration <= 0.0)
+    {
+      if (error)
+        *error = ProbeError(VEImportErrorUnsupportedFile,
+          _(@"The file does not say how long it is. The recording may not "
+            @"have been finished properly."));
+      return NO;
+    }
   /* Images carry zero duration per model convention (SPEC 21). */
   asset.durationSeconds
     = (mediaType == VEMediaTypeImage) ? 0.0 : duration;
@@ -195,20 +242,15 @@ NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
   /* Video geometry. */
   if (videoStream)
     {
-      asset.width = [videoStream[@"width"] intValue];
-      asset.height = [videoStream[@"height"] intValue];
-
-      /* r_frame_rate is a rational string like "30000/1001". */
-      NSString *rateText = videoStream[@"r_frame_rate"];
-      if (rateText)
-        {
-          NSArray *parts = [rateText componentsSeparatedByString: @"/"];
-          double numerator = [parts.firstObject doubleValue];
-          double denominator =
-            parts.count > 1 ? [parts[1] doubleValue] : 1.0;
-          if (denominator > 0 && numerator > 0)
-            asset.framesPerSecond = numerator / denominator;
-        }
+      int width = [videoStream[@"width"] intValue];
+      int height = [videoStream[@"height"] intValue];
+      BOOL turned = [self isTurnedOnItsSide: videoStream
+                                      image: mediaType == VEMediaTypeImage
+                                        url: asset.fileURL];
+      asset.width = turned ? height : width;
+      asset.height = turned ? width : height;
+      asset.framesPerSecond = mediaType == VEMediaTypeImage
+        ? 0.0 : FrameRateOfStream(videoStream);
     }
   else
     {

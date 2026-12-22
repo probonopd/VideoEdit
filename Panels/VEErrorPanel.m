@@ -10,10 +10,6 @@
 
 static const CGFloat kPanelWidth = 460.0;
 static const CGFloat kDetailHeight = 150.0;
-/* Characters per line of the explanation; the labels do not wrap by
- * themselves, so the text is broken up here. */
-static const NSUInteger kLineLength = 62;
-
 @implementation VEErrorPanel
 
 @synthesize window = _window;
@@ -95,29 +91,52 @@ static const NSUInteger kLineLength = 62;
   [super dealloc];
 }
 
-/* Whole words, so the explanation reads as sentences rather than as one
- * line running out of the panel. */
-- (NSArray<NSString *> *)explanationLines
+/* Whole words, so the text reads as sentences rather than as one line
+ * running out of the panel. Line breaks in the text stay; a word longer
+ * than a line, such as a file name, is broken. */
+static NSString *WrappedText(NSString *text, NSFont *font)
 {
+  CGFloat width = kPanelWidth - 2 * METRICS_CONTENT_SIDE_MARGIN - 8.0;
+  NSDictionary *attributes = @{ NSFontAttributeName: font };
+  BOOL (^fits)(NSString *) = ^(NSString *line) {
+    return (BOOL)([line sizeWithAttributes: attributes].width <= width);
+  };
   NSMutableArray<NSString *> *lines = [NSMutableArray array];
-  NSMutableString *line = [NSMutableString string];
-  for (NSString *word in [_explanationText componentsSeparatedByString: @" "])
+  for (NSString *paragraph in [text componentsSeparatedByString: @"\n"])
     {
-      if ([word length] == 0)
-        continue;
-      if ([line length] > 0
-          && [line length] + [word length] + 1 > kLineLength)
+      NSString *line = @"";
+      for (NSString *piece in [paragraph componentsSeparatedByString: @" "])
         {
-          [lines addObject: [[line copy] autorelease]];
-          [line setString: @""];
+          NSString *word = piece;
+          if ([word length] == 0)
+            continue;
+          NSString *longer = [line length] == 0
+            ? word : [NSString stringWithFormat: @"%@ %@", line, word];
+          if (fits(longer))
+            {
+              line = longer;
+              continue;
+            }
+          if ([line length] > 0)
+            [lines addObject: line];
+          while (!fits(word))
+            {
+              NSUInteger cut = [word length] - 1;
+              while (cut > 1 && !fits([word substringToIndex: cut]))
+                cut--;
+              cut = [word rangeOfComposedCharacterSequenceAtIndex: cut]
+                      .location;
+              if (cut == 0)
+                break;
+              [lines addObject: [word substringToIndex: cut]];
+              word = [word substringFromIndex: cut];
+            }
+          line = word;
         }
       if ([line length] > 0)
-        [line appendString: @" "];
-      [line appendString: word];
+        [lines addObject: line];
     }
-  if ([line length] > 0)
-    [lines addObject: [[line copy] autorelease]];
-  return lines;
+  return [lines componentsJoinedByString: @"\n"];
 }
 
 /* The content is built from scratch for each state: the layout sizes the
@@ -140,13 +159,20 @@ static const NSUInteger kLineLength = 62;
                                     left: METRICS_CONTENT_SIDE_MARGIN
                               labelWidth: 0];
 
-  NSTextField *message = [VEDialogLayout labelWithString: _messageText];
+  NSTextField *message = [VEDialogLayout labelWithString:
+    WrappedText(_messageText, METRICS_FONT_SYSTEM_BOLD_13)];
   [message setFont: METRICS_FONT_SYSTEM_BOLD_13];
   [message sizeToFit];
   [layout addCaption: message];
 
-  for (NSString *line in [self explanationLines])
-    [layout addCaption: [VEDialogLayout labelWithString: line]];
+  if ([_explanationText length] > 0)
+    {
+      NSTextField *explanation = [VEDialogLayout labelWithString: @""];
+      [explanation setStringValue:
+        WrappedText(_explanationText, [explanation font])];
+      [explanation sizeToFit];
+      [layout addCaption: explanation];
+    }
 
   if (_detailsVisible && [_detailText length] > 0)
     {

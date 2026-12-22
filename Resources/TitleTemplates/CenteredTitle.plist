@@ -21,7 +21,7 @@
     <key>alignment</key>
     <string>center</string>
     <key>hasBackground</key>
-    <true/>
+    <false/>
     <key>fadeIn</key>
     <real>0.5</real>
     <key>fadeOut</key>

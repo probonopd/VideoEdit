@@ -104,7 +104,7 @@ drive wait_until --class NSButton --text Export --window "Export Movie" \
 # The output path is filled in already: the project's name in the test
 # user's Movies folder, which is created on export if it is missing.
 FIELD=$(drive get_full_tree | awk -F'\t' \
-  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Output Path:" { print $9; exit }
+  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Save As:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
 OUT=$(drive get "$FIELD")
 case "$OUT" in

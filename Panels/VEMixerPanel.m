@@ -34,13 +34,16 @@ static const CGFloat kPanelWidth = 460.0;
   if (self != nil)
     {
       _rows = [NSMutableArray new];
-      _window = [[NSWindow alloc]
+      _window = [[NSPanel alloc]
         initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 200)
                   styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                     backing: NSBackingStoreBuffered
                       defer: YES];
       [_window setTitle: _(@"Mixer")];
       [_window setReleasedWhenClosed: NO];
+      /* A panel, so that Escape closes it; it stays when another application
+       * comes to the front. */
+      [_window setHidesOnDeactivate: NO];
     }
   return self;
 }

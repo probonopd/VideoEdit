@@ -22,6 +22,8 @@
 #import "VEMediaAsset.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#import "VEMediaBrowserView.h"
+#import "VEErrorPanel.h"
 
 int main(void)
 {
@@ -116,8 +118,75 @@ int main(void)
        "media that is in use names the clips that use it (%lu)",
        (unsigned long)[dependents count]);
 
+  /* --- what the browser tells --- */
+  VEMediaBrowserView *browser = [library browserView];
+  PASS([[browser toolTipForAsset: music] rangeOfString: @"Used"].location
+         != NSNotFound,
+       "media in the film says so");
+  VEMediaAsset *idle = [[VEMediaAsset new] autorelease];
+  idle.name = @"idle.wav";
+  idle.mediaType = VEMediaTypeAudio;
+  idle.durationSeconds = 3.0;
+  [library addImportedAssets: @[ idle ]];
+  PASS([[browser toolTipForAsset: idle] rangeOfString: @"Not used"].location
+         != NSNotFound,
+       "media that waits for its use as well");
+  [library addAssetsToTimeline: @[ idle ]];
+  PASS([[browser toolTipForAsset: idle] rangeOfString: @"Not used"].location
+         == NSNotFound,
+       "until it is added");
+  [document.commandStack undo];
+  PASS([[browser toolTipForAsset: idle] rangeOfString: @"Not used"].location
+         != NSNotFound,
+       "and again when that is undone");
+
+  /* --- real files: once each, and progress while they are read --- */
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-import-%d", (int)getpid()]];
+  [[NSFileManager defaultManager] createDirectoryAtPath: folder
+    withIntermediateDirectories: YES attributes: nil error: NULL];
+  system([[NSString stringWithFormat:
+    @"cd '%@' && for n in 1 2 3; do ffmpeg -nostdin -v error -y -f lavfi "
+    @"-i sine=d=1 s$n.wav; done", folder] UTF8String]);
+  before = [document.project.assets count];
+  [library importFiles: @[ [NSURL fileURLWithPath: folder] ]];
+  NSString *seen = nil;
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 30.0];
+  while ([document.project.assets count] == before
+         && [deadline timeIntervalSinceNow] > 0.0)
+    {
+      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+        beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
+      if (seen == nil && [browser activityText] != nil)
+        seen = [[[browser activityText] copy] autorelease];
+    }
+  PASS([document.project.assets count] == before + 3,
+       "a folder is imported");
+  PASS([seen rangeOfString: @"of 3"].location != NSNotFound,
+       "the browser says how far it is (%s)", [seen UTF8String]);
+  PASS([browser activityText] == nil, "and nothing any more at the end");
+
+  [library importFiles: @[ [NSURL fileURLWithPath:
+    [folder stringByAppendingPathComponent: @"s2.wav"]] ]];
+  PASS([document.project.assets count] == before + 3
+       && [[[[browser selectedAssets] firstObject] name]
+            isEqual: @"s2.wav"],
+       "a file that is there already is shown, not added twice");
+
+  /* A project may be closed while files are still being read. */
+  system([[NSString stringWithFormat: @"cp '%@/s1.wav' '%@/s4.wav'",
+    folder, folder] UTF8String]);
+  [library importFiles: @[ [NSURL fileURLWithPath:
+    [folder stringByAppendingPathComponent: @"s4.wav"]] ]];
+
   [document close];
   [document release];
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 2.0];
+  while ([deadline timeIntervalSinceNow] > 0.0)
+    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+      beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+  PASS(YES, "a project can be closed during an import");
+  [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
   [video release];
   [music release];
   [[NSFileManager defaultManager] removeItemAtPath:

@@ -24,7 +24,6 @@
 
 @implementation MediaLibraryController
 
-@synthesize document = _document;
 
 - (instancetype)init
 {
@@ -38,9 +37,45 @@
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [_browserView setActivityStopTarget: nil action: NULL];
+  /* The queue may outlive its controller and must not call it then. */
+  _importQueue.startHandler = nil;
   [_importQueue release];
   [_browserView release];
   [super dealloc];
+}
+
+- (VideoDocument *)document
+{
+  return _document;
+}
+
+- (void)setDocument:(VideoDocument *)document
+{
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center removeObserver: self];
+  _document = document;
+  if (_document == nil)
+    {
+      /* Nobody is left to receive the files. */
+      [_importQueue stopImporting];
+      return;
+    }
+  /* Every edit can bring media into the film or take it out. */
+  [center addObserver: self
+             selector: @selector(showUsedMedia)
+                 name: VECommandStackDidChangeNotification
+               object: _document.commandStack];
+}
+
+- (void)showUsedMedia
+{
+  NSMutableSet<NSString *> *used = [NSMutableSet set];
+  for (VEClip *clip in [_document.project.timeline allClips])
+    if (clip.assetID != nil)
+      [used addObject: clip.assetID];
+  [_browserView setUsedAssetIDs: used];
 }
 
 - (void)setBrowserView:(VEMediaBrowserView *)view
@@ -49,7 +84,10 @@
     return;
   [_browserView release];
   _browserView = [view retain];
+  [_browserView setActivityStopTarget: self
+                               action: @selector(stopImporting:)];
   [_browserView setAssets: _document.project.assets];
+  [self showUsedMedia];
 }
 
 - (VEMediaBrowserView *)browserView
@@ -60,7 +98,7 @@
 - (void)refreshBrowserAssets
 {
   [_browserView setAssets: _document.project.assets];
-  [_browserView reloadData];
+  [self showUsedMedia];
 }
 
 - (void)prepareMissingAssetPreviews
@@ -81,68 +119,141 @@
 
 - (void)importFiles:(NSArray<NSURL *> *)urls
 {
-  /* A folder stands for the media inside it (SPEC 7). */
-  urls = [VEImportQueue mediaFilesInURLs: urls];
-  if ([urls count] == 0)
+  if ([urls count] == 0 || _document == nil)
     return;
 
-  _importQueue.progressHandler = ^(NSInteger completed, NSInteger total)
+  /* A folder stands for the media inside it (SPEC 7). */
+  NSArray<NSURL *> *files = [VEImportQueue mediaFilesInURLs: urls];
+  if ([files count] == 0)
     {
-      (void)completed;
-      (void)total;
-    };
+      [VEErrorPanel presentMessage: _(@"There is nothing to import.")
+                       explanation:
+        [NSString stringWithFormat:
+          _(@"No film, photo or sound was found in %@."),
+          [[[urls firstObject] path] lastPathComponent]]
+                            detail: nil];
+      return;
+    }
 
-  __block MediaLibraryController *blockSelf = self;
-  [_importQueue importFiles: urls
+  NSMutableArray<NSURL *> *unknown = [NSMutableArray array];
+  NSMutableArray<VEMediaAsset *> *known = [NSMutableArray array];
+  for (NSURL *file in files)
+    {
+      VEMediaAsset *asset = [self assetForFile: [file path]];
+      if (asset != nil)
+        [known addObject: asset];
+      else
+        [unknown addObject: file];
+    }
+  if ([known count] > 0)
+    [_browserView selectAssets: known];
+  if ([unknown count] == 0)
+    return;
+
+  [self prepareToShowProgress];
+  [_importQueue importFiles: unknown
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,
                           NSDictionary<NSURL *, NSError *> *errors)
     {
-      [blockSelf handleImportCompletion: assets errors: errors];
+      [self handleImportCompletion: assets errors: errors];
     }];
+}
+
+- (VEMediaAsset *)assetForFile:(NSString *)path
+{
+  path = [path stringByStandardizingPath];
+  for (VEMediaAsset *asset in _document.project.assets)
+    if ([[[asset.fileURL path] stringByStandardizingPath]
+          isEqualToString: path])
+      return asset;
+  return nil;
 }
 
 - (void)importData:(NSData *)data withExtension:(NSString *)extension
 {
-  __block MediaLibraryController *blockSelf = self;
+  if (_document == nil)
+    return;
+  [self prepareToShowProgress];
   [_importQueue importData: data withExtension: extension
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,
                           NSDictionary<NSURL *, NSError *> *errors)
     {
-      [blockSelf handleImportCompletion: assets errors: errors];
+      [self handleImportCompletion: assets errors: errors];
     }];
+}
+
+- (void)prepareToShowProgress
+{
+  /* Not retained: the queue belongs to this controller, which clears the
+   * handler when it goes. */
+  __block MediaLibraryController *controller = self;
+  _importQueue.startHandler = ^(NSURL *url, NSInteger number, NSInteger total)
+    {
+      NSString *name = [[url path] lastPathComponent];
+      [controller->_browserView showActivity: total == 1
+        ? [NSString stringWithFormat: _(@"Importing %@"), name]
+        : [NSString stringWithFormat: _(@"Importing %ld of %ld: %@"),
+                    (long)number, (long)total, name]
+                                    fraction: (number - 0.5) / total];
+    };
+}
+
+- (void)stopImporting:(id)sender
+{
+  (void)sender;
+  [_importQueue stopImporting];
 }
 
 - (void)handleImportCompletion:(NSArray<VEMediaAsset *> *)assets
                         errors:(NSDictionary<NSURL *, NSError *> *)errors
 {
-  /* VEImportQueue already delivers on the main thread via performSelectorOnMainThread. */
-  if ([assets count] == 0 && [errors count] == 0)
+  /* The project may have been closed in the meantime. */
+  if (_document == nil)
     return;
+  if (![_importQueue isImporting])
+    [_browserView showActivity: nil fraction: 0.0];
 
   [self addImportedAssets: assets];
+  if ([errors count] > 0)
+    [self tellAboutFailures: errors imported: [assets count]];
+}
 
-  if ([errors count] == 0)
-    return;
-
-  /* Files that could not be read are said out loud, not only logged. */
-  NSMutableArray<NSString *> *names = [NSMutableArray array];
+/* Files that could not be read are said out loud by name, not only
+ * logged, and so is that the others are there. */
+- (void)tellAboutFailures:(NSDictionary<NSURL *, NSError *> *)errors
+                 imported:(NSUInteger)imported
+{
+  static const NSUInteger named = 5;
+  NSMutableArray<NSString *> *lines = [NSMutableArray array];
   NSMutableArray<NSString *> *details = [NSMutableArray array];
-  for (NSURL *url in errors)
+  NSArray<NSURL *> *urls = [[errors allKeys] sortedArrayUsingComparator:
+    ^NSComparisonResult(NSURL *a, NSURL *b)
     {
-      [names addObject: [[url path] lastPathComponent]];
+      return [[a path] localizedStandardCompare: [b path]];
+    }];
+  for (NSURL *url in urls)
+    {
+      NSString *reason = [errors[url] localizedDescription];
+      if ([lines count] < named)
+        [lines addObject: [urls count] == 1 ? reason
+          : [NSString stringWithFormat: @"%@: %@",
+                      [[url path] lastPathComponent], reason]];
       [details addObject: [NSString stringWithFormat: @"%@: %@",
-                           [url path],
-                           [errors[url] localizedDescription]]];
+                                    [url path], reason]];
     }
+  if ([urls count] > named)
+    [lines addObject: [NSString stringWithFormat: _(@"And %lu more."),
+                                (unsigned long)([urls count] - named)]];
+  if (imported > 0)
+    [lines addObject: _(@"Everything else was imported.")];
 
-  NSString *message = [names count] == 1
+  NSString *message = [urls count] == 1
     ? [NSString stringWithFormat: _(@"%@ could not be imported."),
-                [names firstObject]]
+                [[[urls firstObject] path] lastPathComponent]]
     : [NSString stringWithFormat: _(@"%lu files could not be imported."),
-                (unsigned long)[names count]];
+                (unsigned long)[urls count]];
   [VEErrorPanel presentMessage: message
-                   explanation: _(@"They may be damaged or in a format "
-                                  "VideoEdit cannot read.")
+                   explanation: [lines componentsJoinedByString: @"\n"]
                         detail: [details componentsJoinedByString: @"\n"]];
 }
 
@@ -196,7 +307,10 @@
   if (inUse > 0)
     {
       NSAlert *alert = [[NSAlert alloc] init];
-      alert.messageText = _(@"Remove media that is in use?");
+      alert.messageText = [assets count] == 1
+        ? [NSString stringWithFormat: _(@"Remove %@ although it is in use?"),
+                    [[assets firstObject] name]]
+        : _(@"Remove media that is in use?");
       alert.informativeText = inUse == 1
         ? _(@"A clip in this project uses this media and will be removed "
             @"with it. This can be undone.")
@@ -318,14 +432,13 @@
 - (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset
 {
   (void)browser;
-  (void)asset;
+  [self promptToRenameAsset: asset];
 }
 
 - (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray<VEMediaAsset *> *)assets
 {
   (void)browser;
-  (void)assets;
-  [self removeSelectedAssets];
+  [self removeAssets: assets];
 }
 
 - (void)mediaBrowser:(id)browser requestReorderOfAsset:(VEMediaAsset *)asset fromIndex:(NSInteger)fromIndex toIndex:(NSInteger)toIndex

@@ -113,6 +113,22 @@ int main(void)
     PASS(nearZero, "%s", "digital silence stays near zero");
   }
 
+  /* --- longer than what is analyzed: a lecture, a whole concert --- */
+  {
+    NSString *path = [WEFixtureDir()
+      stringByAppendingPathComponent: @"long.wav"];
+    NSString *command = [NSString stringWithFormat:
+      @"ffmpeg -nostdin -v error -y -f lavfi -i sine=r=8000:d=2400 '%@'",
+      path];
+    PASS(system([command UTF8String]) == 0, "forty minutes of sound made");
+    VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+    asset.uniqueID = @"long";
+    asset.fileURL = [NSURL fileURLWithPath: path];
+    VEWaveformStore *store = [[VEWaveformStore new] autorelease];
+    PASS([store generatePeaksForAsset: asset error: NULL],
+         "its analysis comes to an end");
+  }
+
   WECleanupFixtures();
   [arp release];
   return 0;
