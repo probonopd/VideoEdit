@@ -29,7 +29,9 @@
  * dissolve or wipe overlaps the two clips by its duration (the model lays
  * the storyline out that way), a dip mixes through a colour clip, and the
  * first and last clip fade from and to a colour clip; luma blends the
- * pictures and mix the sound. Overlay and title clips fade their layer.
+ * pictures and mix the sound. A clip on another
+ * track has the same transitions between it and the film below, made by
+ * its own filters; only the border of a move is left out there.
  *
  * Threading contract: owning thread only; see VEMediaEngine.h. */
 @interface VEMLTEngine : NSObject <VEMediaEngine>
@@ -61,6 +63,14 @@
  * last time the graph was built, also when that happened because the
  * project was edited. Nil when the film can be shown. */
 @property (nonatomic, readonly, retain) NSError *graphError;
+
+/* The clips, by their unique IDs, whose file is gone or cannot be read, in
+ * the order of the tracks. The film plays without them: a picture with
+ * the name of the file is shown in their place, or the clip without the
+ * effect whose file is missing. An export refuses with
+ * VEMediaEngineErrorMissingMedia instead. Files are looked for whenever
+ * the graph is built: send projectDidChange to look again. */
+@property (nonatomic, readonly) NSArray<NSString *> *clipIDsWithoutMedia;
 
 /* Why startAudioPlaybackAtTime: started nothing, or nil when it did or
  * when sound was turned off from outside. */

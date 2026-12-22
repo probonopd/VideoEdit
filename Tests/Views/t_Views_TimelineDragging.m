@@ -38,6 +38,7 @@
 }
 - (void)timelineView:(id)view
     requestMoveClipWithID:(NSString *)clipID
+          andClipsWithIDs:(NSArray<NSString *> *)companionIDs
             toTrackWithID:(NSString *)trackID
                    atTime:(double)time
 {
@@ -47,6 +48,7 @@
                                           clipID: clipID
                                    toTrackWithID: trackID
                                           atTime: time] autorelease];
+  move.companionIDs = companionIDs;
   [move execute];
 }
 @end
@@ -142,14 +144,47 @@ int main(void)
   Drag(view, 10.0, 1.0, y);
   PASS(timeline.mainTrack.clips[0] == clips[0], "and to the beginning");
 
+  /* Selected clips go together. */
+  VEClip *titles[2];
+  for (int i = 0; i < 2; i++)
+    {
+      titles[i] = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+      titles[i].sourceOut = 1.0;
+      titles[i].timelineStart = 1.0 + 3.0 * i;
+      [[timeline trackForKind: VETrackKindTitles] addClip: titles[i]];
+    }
+  CGFloat above = [view.layout yForTrack:
+    [timeline trackForKind: VETrackKindTitles]] + 15.0;
+  view.selectedClipIDs = @[ titles[0].uniqueID, titles[1].uniqueID ];
+  Drag(view, 4.5, 5.5, above);
+  PASS(NEAR(titles[0].timelineStart, 2.0) && NEAR(titles[1].timelineStart, 5.0),
+       "two titles move by the same time (%.2f, %.2f)",
+       titles[0].timelineStart, titles[1].timelineStart);
+  Drag(view, 5.5, 0.6, above);
+  PASS(titles[0].timelineStart == 0.0 && NEAR(titles[1].timelineStart, 3.0),
+       "and stop together at the beginning of the film (%.2f, %.2f)",
+       titles[0].timelineStart, titles[1].timelineStart);
+  for (int i = 0; i < 2; i++)
+    [timeline dropClipWithID: titles[i].uniqueID];
+
+  view.selectedClipIDs = @[ clips[0].uniqueID, clips[1].uniqueID ];
+  NSArray *shown = timeline.mainTrack.clips;
+  PASS(shown[0] == clips[0] && shown[1] == clips[1], "two clips in front");
+  Drag(view, 6.0, 11.0, y);
+  shown = timeline.mainTrack.clips;
+  PASS(shown[0] == clips[2] && shown[1] == clips[0] && shown[2] == clips[1],
+       "are moved behind the third in their order");
+  Drag(view, 10.0, 1.0, y);
+  view.selectedClipIDs = @[];
+
   /* Where the marker is drawn. */
-  PASS([timeline timeOfStorylineIndex: 0 withoutClip: clips[0]] == 0.0,
+  PASS([timeline timeOfStorylineIndex: 0 withoutClips: @[ clips[0] ]] == 0.0,
        "the marker stands at the clip while it would stay");
-  PASS([timeline timeOfStorylineIndex: 1 withoutClip: clips[0]] == 8.0,
+  PASS([timeline timeOfStorylineIndex: 1 withoutClips: @[ clips[0] ]] == 8.0,
        "after the second clip when it goes there");
-  PASS([timeline timeOfStorylineIndex: 2 withoutClip: clips[0]] == 12.0,
+  PASS([timeline timeOfStorylineIndex: 2 withoutClips: @[ clips[0] ]] == 12.0,
        "and at the end of the film");
-  PASS([timeline timeOfStorylineIndex: 1 withoutClip: nil] == 4.0,
+  PASS([timeline timeOfStorylineIndex: 1 withoutClips: nil] == 4.0,
        "something new goes to the cut itself");
 
   view.delegate = nil;

@@ -67,8 +67,8 @@ static const double kSmallestPiece = 0.11;
   double time = end;
   if (placement == VEAddAtNearestCut && playhead > 0.0 && playhead < end)
     time = [timeline timeOfStorylineIndex:
-             [timeline storylineIndexNearestTime: playhead withoutClip: nil]
-                              withoutClip: nil];
+             [timeline storylineIndexNearestTime: playhead withoutClips: nil]
+                              withoutClips: nil];
   if (placement == VEAddAtPlayhead && playhead < end)
     {
       time = playhead;

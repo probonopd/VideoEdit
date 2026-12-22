@@ -30,18 +30,22 @@
 
 /* What the user answers to the question for a name; nil is Cancel. */
 static NSString *answer = nil;
+static BOOL asked = NO;
 
 static NSString *answered(id self, SEL cmd, NSString *title, NSString *label,
                           NSString *text)
 {
+  asked = YES;
   return answer;
 }
 
 /* The question waits until the menu or key that asks it is done. */
 static void waitForQuestion(void)
 {
-  [[NSRunLoop currentRunLoop] runUntilDate:
-    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  asked = NO;
+  for (int i = 0; i < 100 && !asked; i++)
+    [[NSRunLoop currentRunLoop] runUntilDate:
+      [NSDate dateWithTimeIntervalSinceNow: 0.05]];
 }
 
 int main(void)

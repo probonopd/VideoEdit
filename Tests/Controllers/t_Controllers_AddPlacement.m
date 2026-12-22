@@ -269,8 +269,18 @@ int main(void)
   /* --- what is wrong --- */
   NSView *stage = [[viewer valueForKey: @"frameView"] superview];
   CGFloat height = NSHeight([stage frame]);
-  VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"lut"];
-  effect.filePath = @"/no/such/table.cube";
+  /* A plugin for a filter that this system does not have. */
+  NSString *folder =
+    [VETestFixtureDir() stringByAppendingPathComponent: @"effects"];
+  [[NSFileManager defaultManager] createDirectoryAtPath: folder
+    withIntermediateDirectories: YES attributes: nil error: NULL];
+  NSDictionary *plugin = @{ @"id": @"test.missing", @"label": @"Missing",
+    @"category": @"Color", @"service": @"no.such.filter",
+    @"parameters": @[] };
+  [plugin writeToFile: [folder stringByAppendingPathComponent: @"m.veeffect"]
+           atomically: YES];
+  [VEEffectCatalog addPluginsFromDirectory: folder];
+  VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"test.missing"];
   [[timeline clipWithID: firstID].effects addObject: effect];
   [controller refreshAfterModelChange: nil];
   VEMLTEngine *engine = (VEMLTEngine *)document.engine;

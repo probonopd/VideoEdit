@@ -203,6 +203,65 @@ int main(void)
          title.timelineStart, music.timelineStart, early.timelineStart);
   }
 
+  /* --- what lies over a picture goes where the picture goes --- */
+  {
+    VEClip *a = clipOfLength(3.0);
+    VEClip *b = clipOfLength(6.0);
+    VEClip *c = clipOfLength(2.0);
+    VETimeline *tl = storyline(@[ a, b, c ]);
+    VETrack *titles = [tl trackForKind: VETrackKindTitles];
+    VETrack *music = [tl trackForKind: VETrackKindMusic];
+    VEClip *overB = clipOfLength(1.0);
+    overB.timelineStart = 4.0;
+    [titles addClip: overB];
+    VEClip *overC = clipOfLength(1.0);
+    overC.timelineStart = 9.5;
+    [titles addClip: overC];
+    VEClip *song = clipOfLength(11.0);
+    song.timelineStart = 0.0;
+    [music addClip: song];
+    VECommandStack *stack = [[VECommandStack new] autorelease];
+
+    [stack executeCommand:
+      [[[VERemoveClipsCommand alloc] initWithTimeline: tl
+                                              clipIDs: @[ a.uniqueID ]] autorelease]];
+    PASS(overB.timelineStart == 1.0 && overC.timelineStart == 6.5,
+         "deleting the first shot takes the titles along (%g, %g)",
+         overB.timelineStart, overC.timelineStart);
+    PASS(song.timelineStart == 0.0, "the music still begins with the film");
+    [stack undo];
+    PASS(overB.timelineStart == 4.0 && overC.timelineStart == 9.5,
+         "undo puts them back");
+
+    [stack executeCommand:
+      [[[VEMoveClipCommand alloc] initWithTimeline: tl
+                                            clipID: c.uniqueID
+                                       toTrackKind: VETrackKindMain
+                                            atTime: 0.0] autorelease]];
+    PASS(c.timelineStart == 0.0 && overC.timelineStart == 0.5
+         && overB.timelineStart == 6.0 && song.timelineStart == 0.0,
+         "a shot moved to the front brings its title (%g, %g, %g)",
+         overC.timelineStart, overB.timelineStart, song.timelineStart);
+    [stack undo];
+
+    [stack executeCommand:
+      [[[VEAddClipsCommand alloc] initWithTimeline: tl
+                                             clips: @[ clipOfLength(5.0) ]
+                                      insertAtTime: 3.0] autorelease]];
+    PASS(overB.timelineStart == 9.0 && overC.timelineStart == 14.5
+         && song.timelineStart == 0.0,
+         "a shot put in between moves the titles behind it (%g, %g)",
+         overB.timelineStart, overC.timelineStart);
+    [stack undo];
+
+    [stack executeCommand:
+      [[[VERemoveClipsCommand alloc]
+         initWithTimeline: tl
+                  clipIDs: @[ b.uniqueID, overB.uniqueID ]] autorelease]];
+    PASS([titles.clips count] == 1 && overC.timelineStart == 3.5,
+         "a title that is deleted as well is gone");
+  }
+
   /* --- a duplicate goes right after its original, even inside an overlap --- */
   {
     VEClip *a = clipOfLength(2.0);

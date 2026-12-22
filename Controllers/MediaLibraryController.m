@@ -385,6 +385,12 @@
                                 placement: VEAddAtNearestCut];
 }
 
+- (void)mediaBrowserDidRequestMissingMedia:(id)browser
+{
+  (void)browser;
+  [_document showRelinkDialog];
+}
+
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs
 {
   (void)browser;

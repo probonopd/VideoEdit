@@ -61,6 +61,10 @@
   NSMutableDictionary<NSString *, NSMutableArray<NSValue *> *> *_sources;
   NSMutableDictionary<NSString *, NSNumber *> *_sourcesInUse;
 
+  /* What cannot be shown because its file is gone or unreadable. */
+  NSMutableArray<NSString *> *_clipsWithoutMedia;
+  NSMutableArray<NSString *> *_missingFiles;
+
   double _fps;
   int _width;
   int _height;
@@ -125,6 +129,8 @@ static NSError *VEMissingServiceError(NSString *service)
       _listeners = [[NSMutableArray alloc] init];
       _sources = [[NSMutableDictionary alloc] init];
       _sourcesInUse = [[NSMutableDictionary alloc] init];
+      _clipsWithoutMedia = [[NSMutableArray alloc] init];
+      _missingFiles = [[NSMutableArray alloc] init];
       _titlePictures = [[NSMutableDictionary alloc] init];
       _titlesInUse = [[NSMutableSet alloc] init];
       _lumaMaps = [[NSMutableDictionary alloc] init];
@@ -152,6 +158,8 @@ static NSError *VEMissingServiceError(NSString *service)
                                                error: NULL];
   [_filesDirectory release];
   [_subtitleFilePath release];
+  [_clipsWithoutMedia release];
+  [_missingFiles release];
   [_titlePictures release];
   [_titlesInUse release];
   [_lumaMaps release];
@@ -194,6 +202,8 @@ static NSError *VEMissingServiceError(NSString *service)
   [_clipProducers removeAllObjects];
   [_sourcesInUse removeAllObjects];
   [_titlesInUse removeAllObjects];
+  [_clipsWithoutMedia removeAllObjects];
+  [_missingFiles removeAllObjects];
   [self invalidateFrameCache];
   _durationSeconds = 0.0;
 }
@@ -530,8 +540,66 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
 
 #pragma mark - Clips
 
+- (void)noteClip:(VEClip *)clip withoutFile:(NSString *)name
+{
+  if (![_clipsWithoutMedia containsObject: clip.uniqueID])
+    [_clipsWithoutMedia addObject: clip.uniqueID];
+  if (![_missingFiles containsObject: name])
+    [_missingFiles addObject: name];
+}
+
+/* What stands in the film for media that cannot be shown: its name, or
+ * nothing where only its sound was used. */
+- (mlt_producer)placeholderForClip:(VEClip *)clip
+                           onTrack:(VETrack *)track
+                      lengthFrames:(int)lengthFrames
+                             error:(NSError **)error
+{
+  VEMediaAsset *asset = [_project assetWithID: clip.assetID];
+  NSString *name = [asset.fileURL.path lastPathComponent];
+  if ([name length] == 0)
+    name = asset.name ?: _(@"unknown media");
+  [self noteClip: clip withoutFile: name];
+
+  mlt_producer producer;
+  if (track.mediaType != VETrackMediaTypeVideo)
+    producer = mlt_factory_producer(_profile, "color", "#ff000000");
+  else
+    {
+      NSString *shown = name;
+      if ([shown length] > 32)
+        shown = [NSString stringWithFormat: @"%@...%@",
+                          [shown substringToIndex: 16],
+                          [shown substringFromIndex: [shown length] - 13]];
+      NSString *png = [self renderTitlePNG: @{
+          VETitleTextKey: [NSString stringWithFormat: @"%@\n%@",
+                                      _(@"Media not found"), shown],
+          VETitleFontSizeKey: @(_width / 24.0 / _pixelScale),
+          VETitleColorHexKey: @"#FFFFFF",
+          VETitleBackgroundColorHexKey: @"#7A2E2E",
+          VETitleAlignmentKey: @"center" }
+                                     error: error];
+      if (png == nil)
+        return NULL;
+      producer =
+        mlt_factory_producer(_profile, NULL, [png fileSystemRepresentation]);
+    }
+  if (producer == NULL)
+    {
+      if (error)
+        *error = VEMissingServiceError(@"color");
+      return NULL;
+    }
+  mlt_properties_set_int(MLT_PRODUCER_PROPERTIES(producer), "length",
+                         lengthFrames);
+  mlt_producer_set_in_and_out(producer, 0, lengthFrames - 1);
+  [_clipProducers addObject: [NSValue valueWithPointer: producer]];
+  return producer;
+}
+
 /* The part of its media that a clip shows, in the film's frames. */
 - (mlt_producer)mediaOfClip:(VEClip *)clip
+                     onTrack:(VETrack *)track
                 lengthFrames:(int)lengthFrames
                        error:(NSError **)error
 {
@@ -555,21 +623,9 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
   else
     {
       VEMediaAsset *asset = [_project assetWithID: clip.assetID];
-      if (!asset)
-        {
-          if (error)
-            *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                         code:
-                                           VEMediaEngineErrorUnknownAsset
-                                     userInfo:
-                                @{ NSLocalizedDescriptionKey:
-                                     [NSString stringWithFormat:
-                                                   _(@"Clip %@ references "
-                                                     @"unknown asset %@"),
-                                                   clip.uniqueID,
-                                                   clip.assetID] }];
-          return NULL;
-        }
+      /* Pictures of a file that is gone would open and show nothing. */
+      BOOL there = [[NSFileManager defaultManager]
+        isReadableFileAtPath: asset.fileURL.path ?: @""];
       if (_useProxies)
         {
           NSString *proxyPath = [[VEProxyManager sharedManager] proxyPathForAsset: asset];
@@ -582,6 +638,15 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
         {
           resource = asset.fileURL.path;
         }
+      /* A proxy shows the clip, but it cannot be exported. */
+      if (!there && ([resource length] == 0
+                     || [resource isEqualToString: asset.fileURL.path]))
+        return [self placeholderForClip: clip onTrack: track
+                           lengthFrames: lengthFrames error: error];
+      if (!there)
+        [self noteClip: clip
+           withoutFile: [asset.fileURL.path lastPathComponent]
+                          ?: _(@"unknown media")];
       if (frozen)
         service = @"hold";
       else if (speed != 1.0 || reversed)
@@ -617,21 +682,26 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
   else
     producer = [self newCutOfService: nil resource: resource properties: nil];
 
-  if (!producer)
+  /* The file is there and nothing can read it. */
+  if (!producer && clip.isTitleClip)
     {
       if (error)
-        *error =
-          [NSError errorWithDomain: VEMediaEngineErrorDomain
-                              code: VEMediaEngineErrorServiceUnavailable
-                          userInfo:
-                            @{ NSLocalizedDescriptionKey:
-                                 [NSString stringWithFormat:
-                                               _(@"Media service %@ could "
-                                                 @"not open %@"),
-                                               service ?: @"loader",
-                                               resource] }];
+        *error = VEEngineError(VEMediaEngineErrorRenderFailed,
+                               _(@"The title graphic could not be rendered."));
       return NULL;
     }
+  if (!producer && service != nil
+      && !mlt_properties_exists(
+           mlt_repository_producers(mlt_factory_repository()),
+           [service UTF8String]))
+    {
+      if (error)
+        *error = VEMissingServiceError(service);
+      return NULL;
+    }
+  if (!producer)
+    return [self placeholderForClip: clip onTrack: track
+                       lengthFrames: lengthFrames error: error];
 
   /* timewarp position p shows source time p*speed/fps, so the clip start
    * sits sourceIn/speed seconds into the warped stream. */
@@ -667,8 +737,8 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
                           error:(NSError **)error
 {
   int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-  mlt_producer media = [self mediaOfClip: clip lengthFrames: lengthFrames
-                                   error: error];
+  mlt_producer media = [self mediaOfClip: clip onTrack: track
+                            lengthFrames: lengthFrames error: error];
   if (media == NULL)
     return NULL;
 
@@ -717,6 +787,14 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
                               heldFrames: heldFrames] autorelease];
   if (track.mediaType == VETrackMediaTypeVideo)
     {
+      for (VETransitionModel *transition in
+             [NSArray arrayWithObjects: clip.transitionIn ?: clip.transitionOut,
+                                        clip.transitionOut, nil])
+        if ([transition.transitionID isEqualToString:
+               VETransitionRandomDissolve])
+          filters.grainMap = [self lumaMapForID: VETransitionRandomDissolve];
+      for (NSString *name in [VEClipFilters unreadableEffectFilesOfClip: clip])
+        [self noteClip: clip withoutFile: name];
       NSArray<VEFilterSpec *> *picture = [filters pictureFilters: error];
       if (picture == nil
           || ![self attachAll: picture to: service error: error])
@@ -769,9 +847,8 @@ static const char *VETransitionColour(VETransitionModel *model)
 /* luma changes darker pixels of its map first: a ramp rising to the right
  * wipes from left to right, noise gives the random (pixel) dissolve. The
  * map is written as a portable graymap because luma reads those directly. */
-- (NSString *)lumaMapForTransition:(VETransitionModel *)model
+- (NSString *)lumaMapForID:(NSString *)tid
 {
-  NSString *tid = model.transitionID;
   BOOL rightwards = [tid isEqualToString: VETransitionWipeRight];
   BOOL leftwards = [tid isEqualToString: VETransitionWipeLeft];
   BOOL random = [tid isEqualToString: VETransitionRandomDissolve];
@@ -815,42 +892,6 @@ static const char *VETransitionColour(VETransitionModel *model)
                 format: @"The wipe map %@ cannot be written", path];
   _lumaMaps[tid] = path;
   return path;
-}
-
-/* Where the arriving picture starts, as a part of the frame, and how far
- * it is turned; it always ends filling the frame straight. The numbers
- * follow what the effects machines of broadcast television did: a squeeze
- * comes in from the side, a zoom grows out of the middle, and a fly in
- * arrives turned from the upper right with a border around it. */
-typedef struct
-{
-  double x, y, width, height;   // parts of the frame, 0..1
-  double rotationDegrees;
-} VEMoveStart;
-
-/* Moves ease in and out rather than travelling at one speed: the effects
- * machines called this smooth motion, and it is what makes a move look
- * driven rather than slid. */
-static double VEEasedProgress(double p)
-{
-  if (p <= 0.0)
-    return 0.0;
-  if (p >= 1.0)
-    return 1.0;
-  return p < 0.5 ? 2.0 * p * p : 1.0 - 2.0 * (1.0 - p) * (1.0 - p);
-}
-
-static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
-{
-  if ([transitionID isEqualToString: VETransitionSqueeze])
-    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0 };
-  else if ([transitionID isEqualToString: VETransitionGrowIn])
-    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0 };
-  else if ([transitionID isEqualToString: VETransitionFlyIn])
-    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0 };
-  else
-    return NO;
-  return YES;
 }
 
 /* The arriving picture travels from where the move starts to the whole
@@ -1013,7 +1054,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
   if (isMove)
     [self setUpMove: move onTransition: picture forFrames: frames];
   NSString *map = !isMove && model != nil
-    ? [self lumaMapForTransition: model] : nil;
+    ? [self lumaMapForID: model.transitionID] : nil;
   if (map != nil)
     {
       mlt_properties lp = mlt_transition_properties(picture);
@@ -1340,6 +1381,38 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   return YES;
 }
 
+/* The sound of a layer is added to that of the layers below it at its own
+ * level. A field without this passes on the topmost sound only. */
+- (BOOL)plantSoundMixAtSlot:(int)slot error:(NSError **)error
+{
+  mlt_transition mix = mlt_factory_transition(_profile, "mix", NULL);
+  if (!mix)
+    {
+      if (error)
+        *error = VEMissingServiceError(@"mix");
+      return NO;
+    }
+  mlt_properties p = MLT_TRANSITION_PROPERTIES(mix);
+  mlt_properties_set_int(p, "always_active", 1);
+  mlt_properties_set_int(p, "sum", 1);
+  mlt_field_plant_transition(mlt_tractor_field(_tractor), mix, 0, slot);
+  mlt_transition_close(mix);
+  return YES;
+}
+
+/* Sounds that are added up can be louder than a file or a loudspeaker can
+ * hold. The whole mix is then turned down for that moment; whatever fits
+ * passes through unchanged. */
+- (BOOL)limitSound:(NSError **)error
+{
+  VEFilterSpec *limiter =
+    [VEFilterSpec filterWithService: @"avfilter.alimiter" settings: @{
+      @"av.limit": @"1", @"av.level": @"0",
+      @"av.attack": @"5", @"av.release": @"100" }];
+  return [self attach: limiter to: MLT_TRACTOR_SERVICE(_tractor)
+                error: error] != NULL;
+}
+
 #pragma mark - Synchronization
 
 /* Bottom to top: the storyline, overlays from the lowest row upwards (the
@@ -1375,6 +1448,13 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   if (_graphIsStale && _project != nil)
     [self synchronizeWithProject: _project error: NULL];
   return _tractor != NULL;
+}
+
+- (NSArray<NSString *> *)clipIDsWithoutMedia
+{
+  if (![self graphIsReady])
+    return @[];
+  return [NSArray arrayWithArray: _clipsWithoutMedia];
 }
 
 - (BOOL)synchronizeWithProject:(VEProject *)project
@@ -1463,7 +1543,10 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
   /* Track order matters: lower multitrack indices composite first, so the
    * background sits at 0 and every track after it lands above the ones
-   * before. Audio tracks get no compositor. */
+   * before. Audio tracks get no compositor.
+   *
+   * Muting a track and playing another one alone are about sound: the
+   * pictures stay in the film. */
   NSArray<VETrack *> *orderedTracks =
     [self compositeOrderForTimeline: project.timeline];
 
@@ -1484,8 +1567,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   int slot = 1;
   for (VETrack *track in orderedTracks)
     {
-      if (track.clips.count == 0 || track.muted
-          || (anyTrackSoloed && !track.soloed))
+      BOOL silent = track.muted || (anyTrackSoloed && !track.soloed);
+      if (track.clips.count == 0
+          || (silent && track.mediaType != VETrackMediaTypeVideo))
         continue;
 
       BOOL storyline = track.kind == VETrackKindMain;
@@ -1503,6 +1587,15 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
             return NO;
           mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
                                  slot);
+          /* A file whose sound alone is used may have pictures too. */
+          if (track.mediaType != VETrackMediaTypeVideo)
+            mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist),
+                                   "hide", 1);
+          if (silent)
+            mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist),
+                                   "hide", 2);
+          else if (![self plantSoundMixAtSlot: slot error: error])
+            return NO;
           if (track.mediaType == VETrackMediaTypeVideo
               && ![self compositeClips: clips onTrack: track atSlot: slot
                                  error: error])
@@ -1511,7 +1604,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
         }
     }
 
-  if (![self attachSubtitles: error])
+  if (![self limitSound: error] || ![self attachSubtitles: error])
     return NO;
   [self closeSourcesBeyondUse];
   [self removeUnusedTitles];
@@ -1880,7 +1973,18 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   engine->_pixelScale = MIN((double)width / project.settings.width,
                             (double)height / project.settings.height);
   NSString *xml = nil;
-  if ([engine synchronizeWithProject: copy error: error])
+  BOOL built = [engine synchronizeWithProject: copy error: error];
+  if (built && [engine->_missingFiles count] > 0)
+    {
+      built = NO;
+      if (error)
+        *error = VEEngineError(VEMediaEngineErrorMissingMedia,
+          [NSString stringWithFormat: @"%@\n%@",
+            _(@"The film cannot be exported because these files are missing "
+              @"or cannot be read:"),
+            [engine->_missingFiles componentsJoinedByString: @"\n"]]);
+    }
+  if (built)
     {
       if (engine->_filesDirectory != nil)
         mlt_properties_set(MLT_TRACTOR_PROPERTIES(engine->_tractor),

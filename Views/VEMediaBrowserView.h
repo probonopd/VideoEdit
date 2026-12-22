@@ -19,6 +19,8 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser;
 - (void)mediaBrowser:(id)browser requestRenameOfAsset:(VEMediaAsset *)asset;
 - (void)mediaBrowser:(id)browser requestRemovalOfAssets:(NSArray<VEMediaAsset *> *)assets;
+/* The user wants to show where files are that were not found (SPEC 31). */
+- (void)mediaBrowserDidRequestMissingMedia:(id)browser;
 /* Files dropped onto the browser from outside (SPEC 7 drag-and-drop import). */
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs;
 /* Raw image/video data dropped - import queue saves to temp and processes. */

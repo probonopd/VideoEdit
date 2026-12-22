@@ -21,6 +21,7 @@
 #import "VETimelineView.h"
 #import "ViewerController.h"
 #import "VERelinkDialog.h"
+#import "VEErrorPanel.h"
 #import "VERecoveryStore.h"
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
@@ -138,8 +139,8 @@
     {
       _needsRelinkPrompt = NO;
       /* Deferred so the window is really on screen behind the panel. */
-      [self performSelector: @selector(showRelinkDialogForProject:)
-                 withObject: _project
+      [self performSelector: @selector(showRelinkDialog)
+                 withObject: nil
                  afterDelay: 0.0];
     }
 }
@@ -163,6 +164,55 @@
   if (ok)
     [self setDirty: NO];
   return ok;
+}
+
+/* The toolkit moves the saved project out of the way before it writes the
+ * new one, and leaves it there when that fails. The project replaces its
+ * own file safely, so it must not: Save As does not touch the old file. */
+- (BOOL)writeSafelyToURL:(NSURL *)url
+                  ofType:(NSString *)typeName
+        forSaveOperation:(NSSaveOperationType)operation
+                   error:(NSError **)error
+{
+  return [super writeSafelyToURL: url
+                          ofType: typeName
+                forSaveOperation: operation == NSSaveOperation
+                                    ? NSSaveAsOperation : operation
+                           error: error];
+}
+
+- (BOOL)presentError:(NSError *)error
+{
+  [VEErrorPanel presentError: error];
+  return NO;
+}
+
+/* The menu still works while the save panel is up, and Save would open
+ * another panel on top of it. */
+- (void)runModalSavePanelForSaveOperation:(NSSaveOperationType)operation
+                                 delegate:(id)delegate
+                          didSaveSelector:(SEL)didSaveSelector
+                              contextInfo:(void *)contextInfo
+{
+  if (_savePanelIsUp)
+    {
+      if (delegate != nil && didSaveSelector != NULL)
+        {
+          void (*reply)(id, SEL, id, BOOL, void *) =
+            (void (*)(id, SEL, id, BOOL, void *))
+              [delegate methodForSelector: didSaveSelector];
+          reply(delegate, didSaveSelector, self, NO, contextInfo);
+        }
+      return;
+    }
+  /* Saving on the way to closing may let go of the document. */
+  [[self retain] autorelease];
+  _savePanelIsUp = YES;
+  [super runModalSavePanelForSaveOperation: operation
+                                  delegate: delegate
+                           didSaveSelector: didSaveSelector
+                               contextInfo: contextInfo];
+  _savePanelIsUp = NO;
 }
 
 - (NSArray<NSString *> *)writableTypesForSaveOperation:(NSSaveOperationType)operation
@@ -210,13 +260,28 @@
 - (void)writeRecoveryRecord
 {
   NSError *error = nil;
-  if (![_recoveryStore saveProject: _project
-                        identifier: _recoveryIdentifier
-                       originalURL: [self fileURL]
-                             error: &error])
-    [NSException raise: NSInternalInconsistencyException
-                format: @"Cannot write recovery record: %@",
-                        [error localizedDescription]];
+  if ([_recoveryStore saveProject: _project
+                       identifier: _recoveryIdentifier
+                      originalURL: [self fileURL]
+                            error: &error])
+    {
+      _recoveryWriteFailed = NO;
+      return;
+    }
+  /* Every edit tries again; the user hears of it once. */
+  if (_recoveryWriteFailed)
+    return;
+  _recoveryWriteFailed = YES;
+  [VEErrorPanel presentMessage:
+                  _(@"There is no safety copy of your latest changes.")
+                   explanation: [NSString stringWithFormat:
+                     _(@"%@ If VideoEdit ended unexpectedly now, what you "
+                       @"changed since you last saved would be lost. Save "
+                       @"the project."),
+                     [error localizedRecoverySuggestion]]
+                        detail: [[[error userInfo]
+                                   objectForKey: NSUnderlyingErrorKey]
+                                   localizedDescription]];
 }
 
 - (void)discardRecoveryRecord
@@ -300,9 +365,9 @@
                                   error: error];
 }
 
-- (void)showRelinkDialogForProject:(VEProject *)project
+- (void)showRelinkDialog
 {
-  NSArray *missing = [project missingAssets];
+  NSArray *missing = [_project missingAssets];
   if ([missing count] == 0)
     return;
   [VERelinkDialog presentWithAssets: missing delegate: self];
@@ -315,13 +380,26 @@
   (void)dialog;
   if (![_project relinkAsset: asset withURL: url])
     return;
-  /* The graph still points at the file that is gone, and the project
-   * file still names it, so both have to learn about the new place. */
-  [_timelineController syncEngineWithTimeline];
-  [_mediaLibraryController refreshBrowserAssets];
-  /* The viewer still holds the frame it could not render. */
-  [_viewerController showTimelineAtTime: [_viewerController position]];
   [self setDirty: YES];
+  /* Once for all files that were found together, and while the dialog is
+   * still up. */
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(showRelinkedMedia)
+                                             object: nil];
+  [self performSelector: @selector(showRelinkedMedia)
+             withObject: nil
+             afterDelay: 0.0
+                inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+}
+
+/* The film was made without the files that were gone; both it and the
+ * library have to learn about the new place. */
+- (void)showRelinkedMedia
+{
+  [_timelineController syncEngineWithTimeline];
+  [_viewerController showTimelineAtTime: [_viewerController position]];
+  [_mediaLibraryController refreshBrowserAssets];
+  [_mediaLibraryController prepareMissingAssetPreviews];
 }
 
 - (void)relinkDialogDidIgnoreAsset:(VERelinkDialog *)dialog asset:(VEMediaAsset *)asset

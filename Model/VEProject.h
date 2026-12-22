@@ -17,6 +17,9 @@ extern NSString * const VEProjectFileType;
 
 extern NSString * const VEProjectErrorDomain;
 
+/* The folder beside an archived project that holds its media. */
+extern NSString * const VEProjectMediaFolder;
+
 typedef NS_ENUM(NSInteger, VEProjectError)
 {
   VEProjectErrorUnknownAsset = 1,
@@ -74,6 +77,14 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 + (instancetype)projectWithPlist:(NSDictionary *)plist;
 - (NSDictionary *)plistRepresentation;
 
+/* The same for a project that goes to another machine: every file it uses
+ * is named as the block says, and what only this machine has made from them
+ * (previews, proxies) is left out. */
+- (NSDictionary *)plistRepresentationWithFiles:
+    (NSString *(^)(NSString *path))nameOfFile;
+
+/* A file that is named relative to the project is looked for beside it, and
+ * so is media that moved together with the project. */
 - (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
 + (instancetype)projectWithURL:(NSURL *)url error:(NSError **)error;
 

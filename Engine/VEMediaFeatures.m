@@ -47,15 +47,28 @@
   return @[ @"producer:loader", @"producer:color", @"transition:qtblend",
             @"transition:luma", @"transition:mix", @"filter:qtblend",
             @"filter:volume", @"filter:panner", @"filter:freeze",
-            @"producer:hold" ];
+            @"filter:avfilter.alimiter", @"producer:hold" ];
 }
 
 + (NSArray<NSString *> *)servicesOfTransition:(NSString *)transitionID
 {
-  return [VETransitionModel isMoveTransitionID: transitionID]
-    ? @[ @"transition:qtblend", @"transition:mix", @"filter:freeze",
-         @"filter:avfilter.drawbox" ]
-    : @[ @"transition:luma", @"transition:mix" ];
+  if ([VETransitionModel isMoveTransitionID: transitionID])
+    return @[ @"transition:qtblend", @"transition:mix", @"filter:freeze",
+              @"filter:avfilter.drawbox" ];
+  NSMutableArray<NSString *> *services =
+    [NSMutableArray arrayWithArray: @[ @"transition:luma",
+                                       @"transition:mix" ]];
+  /* What it takes on a track above the storyline. */
+  if ([@[ VETransitionWipeLeft, VETransitionWipeRight ]
+        containsObject: transitionID])
+    [services addObject: @"filter:qtcrop"];
+  if ([transitionID isEqualToString: VETransitionRandomDissolve])
+    [services addObject: @"filter:shape"];
+  if ([@[ VETransitionFadeToBlack, VETransitionFadeFromBlack,
+          VETransitionFadeToWhite, VETransitionFadeFromWhite ]
+        containsObject: transitionID])
+    [services addObject: @"filter:avfilter.colorlevels"];
+  return services;
 }
 
 /* Nil when the effect is not known. */

@@ -8,6 +8,13 @@
 #import "VEMediaAsset.h"
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
+#import "VEErrorPanel.h"
+#import "VEImportQueue.h"
+#import "VEProbeWorker.h"
+
+/* Seconds two versions of the same recording may differ: containers round
+ * the length each in their own way. */
+static const double kSameLength = 0.5;
 
 @interface VERelinkDialog ()
 @property (nonatomic, retain) NSTableView *tableView;
@@ -17,7 +24,7 @@
 
 - (instancetype)initWithAssets:(NSArray<VEMediaAsset *> *)missingAssets
 {
-  self = [super initWithContentRect: NSMakeRect(0, 0, 600, 400)
+  self = [super initWithContentRect: NSMakeRect(0, 0, 680, 400)
                         styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                           backing: NSBackingStoreBuffered
                             defer: YES];
@@ -72,6 +79,7 @@
   scroll.documentView = tv;
   self.tableView = tv;
   [tv release];
+  [self showResults];
   [layout addFullWidthView: scroll];
   [scroll release];
 
@@ -117,12 +125,66 @@
   if (row < 0 || row >= (NSInteger)[_missingAssets count])
     return @"";
   VEMediaAsset *asset = _missingAssets[row];
-  NSString *name = asset.name ?: [[asset.fileURL path] lastPathComponent];
-  NSString *state = [_results objectForKey: asset.uniqueID] != nil
-    ? @"found" : @"missing";
-  return [NSString stringWithFormat: @"%@  -  %@  (%@)",
-                   name ?: @"Unknown",
-                   [asset.fileURL path] ?: @"(no path)", state];
+  NSString *path = [asset.fileURL path];
+  NSString *name = asset.name ?: [path lastPathComponent];
+  NSString *folder = [path stringByDeletingLastPathComponent];
+  return [NSString stringWithFormat:
+    [self isFound: asset] ? _(@"%@  -  found in %@") : _(@"%@  -  was in %@"),
+    name, folder];
+}
+
+- (BOOL)isFound:(VEMediaAsset *)asset
+{
+  return _results[asset.uniqueID] != nil
+    && [_results[asset.uniqueID] integerValue] != VERelinkResultIgnore;
+}
+
+/* The next file that has to be located is chosen already. */
+- (void)showResults
+{
+  [self.tableView reloadData];
+  for (NSUInteger row = 0; row < [_missingAssets count]; row++)
+    if (![self isFound: _missingAssets[row]])
+      {
+        [self.tableView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
+                    byExtendingSelection: NO];
+        [self.tableView scrollRowToVisible: row];
+        return;
+      }
+}
+
+/* nil when the file can take the place of the asset. */
++ (NSString *)reasonAgainstURL:(NSURL *)url forAsset:(VEMediaAsset *)asset
+{
+  VEMediaAsset *chosen = [[VEMediaAsset new] autorelease];
+  chosen.fileURL = url;
+  VEProbeWorker *probe = [[VEProbeWorker new] autorelease];
+  NSError *error = nil;
+  if (![probe probeAsset: chosen error: &error])
+    return [error localizedDescription];
+  if (chosen.mediaType == asset.mediaType)
+    return nil;
+  switch (asset.mediaType)
+    {
+    case VEMediaTypeAudio:
+      return _(@"The missing file is a sound; this one is not.");
+    case VEMediaTypeImage:
+      return _(@"The missing file is a photo; this one is not.");
+    default:
+      return _(@"The missing file is a film; this one is not.");
+    }
+}
+
+/* Where the search starts: as near to the old place as there still is
+ * anything. */
+static NSString *NearestFolder(VEMediaAsset *asset)
+{
+  NSString *folder = [asset.fileURL path];
+  do
+    folder = [folder stringByDeletingLastPathComponent];
+  while ([folder length] > 1
+         && ![[NSFileManager defaultManager] fileExistsAtPath: folder]);
+  return folder;
 }
 
 /* Acts on the row the user picked in the list. */
@@ -139,22 +201,47 @@
   panel.canChooseDirectories = NO;
   panel.allowsMultipleSelection = NO;
   panel.message = [NSString stringWithFormat: _(@"Locate %@"),
-                            asset.name ?: @"the missing media file"];
+                            asset.name ?: [[asset.fileURL path]
+                                            lastPathComponent]];
+  [panel setDirectory: NearestFolder(asset)];
 
   [panel beginSheetModalForWindow: self completionHandler:
     ^(NSInteger result) {
       if (result == NSOKButton && panel.URL != nil)
         {
+          NSString *reason = [VERelinkDialog reasonAgainstURL: panel.URL
+                                                     forAsset: asset];
+          if (reason != nil)
+            {
+              [VEErrorPanel presentMessage: [NSString stringWithFormat:
+                _(@"%@ does not fit here."), [[panel.URL path]
+                                               lastPathComponent]]
+                               explanation: reason detail: nil];
+              return;
+            }
           [_results setObject: @(VERelinkResultLocateFile)
                        forKey: asset.uniqueID];
-          [self.tableView reloadData];
           if ([self.relinkDelegate respondsToSelector:
                  @selector(relinkDialog:didRelinkAsset:toURL:)])
             [self.relinkDelegate relinkDialog: self
                                didRelinkAsset: asset
                                         toURL: panel.URL];
+          [self showResults];
         }
     }];
+}
+
+/* Whether the file holds what the asset held, for one that was saved anew
+ * and so has another size. */
+static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
+{
+  VEMediaAsset *found = [[VEMediaAsset new] autorelease];
+  found.fileURL = url;
+  VEProbeWorker *probe = [[VEProbeWorker new] autorelease];
+  return [probe probeAsset: found error: NULL]
+    && found.mediaType == asset.mediaType
+    && fabs(found.durationSeconds - asset.durationSeconds) <= kSameLength
+    && found.width == asset.width && found.height == asset.height;
 }
 
 + (NSDictionary<NSString *, NSURL *> *)
@@ -168,26 +255,47 @@
     return matches;
 
   /* The names that are being looked for, so the folder is walked once. */
-  NSMutableDictionary<NSString *, NSString *> *wanted =
+  NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *places =
     [NSMutableDictionary dictionary];
   for (VEMediaAsset *asset in assets)
-    {
-      NSString *name = [[asset.fileURL path] lastPathComponent];
-      if (name == nil)
-        name = asset.name;
-      if (name != nil)
-        wanted[name] = asset.uniqueID;
-    }
+    places[[[asset.fileURL path] lastPathComponent]] = [NSMutableArray array];
+  for (NSString *entry in [VEImportQueue filesInFolder: root])
+    [places[[entry lastPathComponent]] addObject: entry];
 
-  NSDirectoryEnumerator *walker =
-    [[NSFileManager defaultManager] enumeratorAtPath: root];
-  for (NSString *entry in walker)
+  NSFileManager *fm = [NSFileManager defaultManager];
+  for (VEMediaAsset *asset in assets)
     {
-      NSString *assetID = wanted[[entry lastPathComponent]];
-      if (assetID == nil || matches[assetID] != nil)
-        continue;
-      matches[assetID] = [NSURL fileURLWithPath:
-        [root stringByAppendingPathComponent: entry]];
+      NSArray<NSString *> *candidates =
+        [places[[[asset.fileURL path] lastPathComponent]]
+          sortedArrayUsingComparator:
+            ^NSComparisonResult(NSString *a, NSString *b) {
+              return [@([[a pathComponents] count])
+                       compare: @([[b pathComponents] count])];
+            }];
+      NSURL *match = nil;
+      for (NSString *entry in candidates)
+        {
+          NSString *path = [root stringByAppendingPathComponent: entry];
+          long long size = [[fm attributesOfItemAtPath:
+            [path stringByResolvingSymlinksInPath] error: NULL] fileSize];
+          if (asset.fileSizeBytes > 0 && size == asset.fileSizeBytes)
+            {
+              match = [NSURL fileURLWithPath: path];
+              break;
+            }
+        }
+      for (NSString *entry in match == nil ? candidates : @[])
+        {
+          NSURL *url = [NSURL fileURLWithPath:
+            [root stringByAppendingPathComponent: entry]];
+          if (SameMedia(asset, url))
+            {
+              match = url;
+              break;
+            }
+        }
+      if (match != nil)
+        matches[asset.uniqueID] = match;
     }
   return matches;
 }
@@ -202,6 +310,7 @@
   panel.canChooseDirectories = YES;
   panel.allowsMultipleSelection = NO;
   panel.message = _(@"Choose the folder the media was moved to");
+  [panel setDirectory: NearestFolder([_missingAssets firstObject])];
 
   [panel beginSheetModalForWindow: self completionHandler:
     ^(NSInteger result) {
@@ -223,7 +332,14 @@
                                didRelinkAsset: asset
                                         toURL: found];
         }
-      [self.tableView reloadData];
+      [self showResults];
+      if ([matches count] == 0)
+        [VEErrorPanel presentMessage:
+          _(@"None of the missing files is in this folder.")
+                         explanation:
+          _(@"Files are found by their name and by what is in them. A file "
+            @"that has another name now can be shown with Locate File.")
+                              detail: nil];
     }];
 }
 
