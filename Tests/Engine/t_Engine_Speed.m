@@ -17,6 +17,7 @@
 #import "../../Engine/VEMediaEngine.h"
 #import "../../Engine/VEMLTEngine.h"
 #import "../../Model/VEClip.h"
+#import "../../Model/VESpeedKeyframe.h"
 #import "../../Model/VEProject.h"
 #import "../../Model/VEProjectSettings.h"
 #import "../../Model/VEMediaAsset.h"
@@ -211,6 +212,23 @@ int main(void)
       PASS(fabs(start - wanted) < 8.0,
            "and backwards where it ends (%.1f against %.1f)", start, wanted);
     }
+
+  /* A project from when speed could be keyed: nothing can render a ramp,
+   * so the clip plays at the one speed it has, which is also the one its
+   * length on the timeline comes from. */
+  {
+    VEProject *keyed = rampProject(2.0, NO);
+    VEClip *clip = keyed.timeline.mainTrack.clips.firstObject;
+    VESpeedKeyframe *key = [[VESpeedKeyframe new] autorelease];
+    key.time = 0.5;
+    key.speed = 4.0;
+    [clip.speedKeyframes addObject: key];
+    double shown = luminanceAt(keyed, 1.5);
+    double wanted = luminanceAt(forward, 3.0);
+    PASS(fabs(shown - wanted) < 8.0,
+         "a clip with keyed speed plays at its own speed (%.1f against %.1f)",
+         shown, wanted);
+  }
 
   /* The speed of a clip that is already on screen. */
   {

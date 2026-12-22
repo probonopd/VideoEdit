@@ -21,7 +21,6 @@
 #import "VETrack.h"
 #import "VEAutoMotionPreset.h"
 #import "VEAudioEffect.h"
-#import "VESpeedKeyframe.h"
 #import "VEProxyManager.h"
 
 #include <framework/mlt.h>
@@ -572,12 +571,9 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   /* A freeze frame repeats one picture; speed and direction mean nothing
    * to it. */
   BOOL frozen = clip.isFrozen && !clip.isTitleClip;
-  BOOL hasSpeedKeyframes = !frozen && [clip.speedKeyframes count] > 0;
-  double speed = (hasSpeedKeyframes || frozen) ? 1.0
-    : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
+  double speed = !frozen && fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
   /* Backwards playback is a negative timewarp speed. */
-  BOOL reversed = !hasSpeedKeyframes && !frozen && clip.isReversed
-                  && !clip.isTitleClip;
+  BOOL reversed = !frozen && clip.isReversed && !clip.isTitleClip;
 
   if (clip.isTitleClip)
     {
@@ -617,10 +613,9 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
         {
           resource = asset.fileURL.path;
         }
-      /* Use timewarp only when no speed keyframes and speed is not 1.0 */
       if (frozen)
         service = @"hold";
-      else if (!hasSpeedKeyframes && (speed != 1.0 || reversed))
+      else if (speed != 1.0 || reversed)
         service = @"timewarp";
     }
 
@@ -861,39 +856,6 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                           inFrame:(int)inFrame
                      lengthFrames:(int)lengthFrames
 {
-  /* --- speed ramping (SPEC 18): avfilter.video.speed with animation --- */
-  if ([clip.speedKeyframes count] > 0 && !clip.isFrozen)
-    {
-      mlt_filter speedFilter = mlt_factory_filter(_profile, "avfilter.video.speed", NULL);
-      if (speedFilter)
-        {
-          mlt_properties sp = mlt_filter_properties(speedFilter);
-          NSMutableString *speedAnim = [NSMutableString string];
-          for (VESpeedKeyframe *skf in clip.speedKeyframes)
-            {
-              if (speedAnim.length > 0)
-                [speedAnim appendString: @";"];
-              double frame = (double) (inFrame + VEFrameForSeconds(skf.time, _fps));
-              [speedAnim appendFormat: @"%@=%@", VENum(frame), VENum(skf.speed)];
-            }
-          /* Hold last speed until clip ends */
-          if (clip.speedKeyframes.count > 0)
-            {
-              VESpeedKeyframe *lastKf = clip.speedKeyframes.lastObject;
-              int endFrame = inFrame + lengthFrames - 1;
-              if (lastKf.time < clip.timelineDuration - 1e-9)
-                [speedAnim appendFormat: @";%@=%@", VENum((double) endFrame), VENum(lastKf.speed)];
-            }
-          mlt_properties_set(sp, "speed", [speedAnim UTF8String]);
-          mlt_service_attach((mlt_service) producer, speedFilter);
-          [_filters addObject: [NSValue valueWithPointer: speedFilter]];
-        }
-      else
-        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'avfilter.video.speed' "
-              @"unavailable; speed ramping skipped for clip %@",
-              clip.uniqueID);
-    }
-
   /* --- video stabilization (deshake filter) --- */
   if (clip.stabilizationEnabled && !clip.isTitleClip)
     {
