@@ -89,6 +89,12 @@
                                                       target: self
                                                       action: @selector(locateFile:)];
 
+  [relinkMatching setToolTip:
+    _(@"Look for all missing files in a folder and in what is inside it")];
+  [locateFile setToolTip: _(@"Show where the chosen file is now")];
+  [ignoreAll setToolTip:
+    _(@"Go on without these files; their clips stay empty until the files "
+      @"are found")];
   [layout finishInWindow: self buttons: @[doneButton, ignoreAll, locateFile]];
   [VEDialogLayout placeAlternateButton: relinkMatching inView: content];
   [layout release];

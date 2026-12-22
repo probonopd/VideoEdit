@@ -166,6 +166,36 @@ int main(void)
        [fresh[VETitleFontSizeKey] doubleValue]);
   PASS_EQUAL([[panel valueForKey: @"stylePopup"] titleOfSelectedItem],
              @"Centered Title", "the style it starts from is shown");
+  PASS(fresh[VETitleBackgroundColorHexKey] == nil,
+       "a new title lies over the film instead of hiding it");
+
+  /* What was set for one title must not stay for the next. */
+  {
+    NSMutableDictionary *corner =
+      [[title.titlePayload mutableCopy] autorelease];
+    corner[VETitlePositionXKey] = @0.1;
+    corner[VETitlePositionYKey] = @0.9;
+    corner[VETitleFadeInSecondsKey] = @2.0;
+    title.titlePayload = corner;
+    [panel showTitlePanelForClip: title];
+    PASS_EQUAL([[panel valueForKey: @"fadeInLabel"] stringValue], @"2.0 s",
+               "the times beside the sliders are those of the title");
+    [panel showTitlePanel];
+    fresh = [panel createOrUpdateClip].titlePayload;
+    PASS([fresh[VETitlePositionXKey] doubleValue] == 0.5
+         && [fresh[VETitlePositionYKey] doubleValue] == 0.5,
+         "a new title starts in the middle whatever was edited before");
+
+    NSTextField *words = [panel valueForKey: @"textField"];
+    [words setStringValue: @"  "];
+    [panel controlTextDidChange: nil];
+    PASS(![[panel valueForKey: @"doneButton"] isEnabled],
+         "a title without words cannot be added");
+    [words setStringValue: @"Holidays"];
+    [panel controlTextDidChange: nil];
+    PASS([[panel valueForKey: @"doneButton"] isEnabled],
+         "one with words can");
+  }
   panel.frameSize = NSMakeSize(1280, 720);
   [panel showTitlePanel];
   fresh = [panel createOrUpdateClip].titlePayload;

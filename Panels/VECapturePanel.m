@@ -89,6 +89,10 @@
   _recordButton = [VEDialogLayout pushButtonWithTitle: _(@"Start Recording")
                                                target: self
                                                action: @selector(toggleRecording:)];
+  [_sourcePopup setToolTip: _(@"What is recorded: the screen or a camera")];
+  [_soundPopup setToolTip: _(@"Where the sound comes from, if any")];
+  [_recordButton setToolTip:
+    _(@"Start or end the recording. It is then added to the media library.")];
   [layout finishInWindow: _window buttons: @[ _recordButton ]];
   [layout release];
 }

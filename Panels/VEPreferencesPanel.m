@@ -42,13 +42,16 @@ static const NSUInteger kTextSizeCount = 4;
 
 - (void)build
 {
-  _window = [[NSWindow alloc]
+  _window = [[NSPanel alloc]
     initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 200)
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
                   defer: YES];
   [_window setTitle: _(@"Preferences")];
   [_window setReleasedWhenClosed: NO];
+  /* A panel, so that Escape closes it; it stays when another application
+   * comes to the front. */
+  [_window setHidesOnDeactivate: NO];
 
   NSView *content = [_window contentView];
   VEDialogLayout *layout =
@@ -109,6 +112,19 @@ static const NSUInteger kTextSizeCount = 4;
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
                                  action: @selector(close:)];
+  NSString *frame = _(@"Width and height of the picture in new projects");
+  [_widthField setToolTip: frame];
+  [_heightField setToolTip: frame];
+  [_fpsField setToolTip: _(@"Pictures per second in new projects")];
+  [_proxyPopup setToolTip:
+    _(@"Whether small copies of large films are made, so that editing stays "
+      @"fluid. The exported film always uses the originals.")];
+  [_recoverySlider setToolTip:
+    _(@"How soon after a change a copy is written, from which the project "
+      @"can be recovered after a crash")];
+  [_textSizePopup setToolTip: _(@"The size of the writing in the timeline")];
+  [_contrastCheckbox setToolTip:
+    _(@"Stronger colors that are easier to tell apart")];
   [closeButton setKeyEquivalent: @"\r"];
   [layout finishInWindow: _window buttons: @[ closeButton ]];
   [layout release];
