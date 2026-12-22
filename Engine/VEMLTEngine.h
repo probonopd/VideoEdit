@@ -29,7 +29,9 @@
  * dissolve or wipe overlaps the two clips by its duration (the model lays
  * the storyline out that way), a dip mixes through a colour clip, and the
  * first and last clip fade from and to a colour clip; luma blends the
- * pictures and mix the sound. Overlay and title clips fade their layer.
+ * pictures and mix the sound. A clip on another
+ * track has the same transitions between it and the film below, made by
+ * its own filters; only the border of a move is left out there.
  *
  * Threading contract: owning thread only; see VEMediaEngine.h. */
 @interface VEMLTEngine : NSObject <VEMediaEngine>

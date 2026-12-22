@@ -787,6 +787,12 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
                               heldFrames: heldFrames] autorelease];
   if (track.mediaType == VETrackMediaTypeVideo)
     {
+      for (VETransitionModel *transition in
+             [NSArray arrayWithObjects: clip.transitionIn ?: clip.transitionOut,
+                                        clip.transitionOut, nil])
+        if ([transition.transitionID isEqualToString:
+               VETransitionRandomDissolve])
+          filters.grainMap = [self lumaMapForID: VETransitionRandomDissolve];
       for (NSString *name in [VEClipFilters unreadableEffectFilesOfClip: clip])
         [self noteClip: clip withoutFile: name];
       NSArray<VEFilterSpec *> *picture = [filters pictureFilters: error];
@@ -841,9 +847,8 @@ static const char *VETransitionColour(VETransitionModel *model)
 /* luma changes darker pixels of its map first: a ramp rising to the right
  * wipes from left to right, noise gives the random (pixel) dissolve. The
  * map is written as a portable graymap because luma reads those directly. */
-- (NSString *)lumaMapForTransition:(VETransitionModel *)model
+- (NSString *)lumaMapForID:(NSString *)tid
 {
-  NSString *tid = model.transitionID;
   BOOL rightwards = [tid isEqualToString: VETransitionWipeRight];
   BOOL leftwards = [tid isEqualToString: VETransitionWipeLeft];
   BOOL random = [tid isEqualToString: VETransitionRandomDissolve];
@@ -887,42 +892,6 @@ static const char *VETransitionColour(VETransitionModel *model)
                 format: @"The wipe map %@ cannot be written", path];
   _lumaMaps[tid] = path;
   return path;
-}
-
-/* Where the arriving picture starts, as a part of the frame, and how far
- * it is turned; it always ends filling the frame straight. The numbers
- * follow what the effects machines of broadcast television did: a squeeze
- * comes in from the side, a zoom grows out of the middle, and a fly in
- * arrives turned from the upper right with a border around it. */
-typedef struct
-{
-  double x, y, width, height;   // parts of the frame, 0..1
-  double rotationDegrees;
-} VEMoveStart;
-
-/* Moves ease in and out rather than travelling at one speed: the effects
- * machines called this smooth motion, and it is what makes a move look
- * driven rather than slid. */
-static double VEEasedProgress(double p)
-{
-  if (p <= 0.0)
-    return 0.0;
-  if (p >= 1.0)
-    return 1.0;
-  return p < 0.5 ? 2.0 * p * p : 1.0 - 2.0 * (1.0 - p) * (1.0 - p);
-}
-
-static BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
-{
-  if ([transitionID isEqualToString: VETransitionSqueeze])
-    *out = (VEMoveStart){ 1.0, 0.0, 0.0, 1.0, 0.0 };
-  else if ([transitionID isEqualToString: VETransitionGrowIn])
-    *out = (VEMoveStart){ 0.5, 0.5, 0.0, 0.0, 0.0 };
-  else if ([transitionID isEqualToString: VETransitionFlyIn])
-    *out = (VEMoveStart){ 0.64, 0.08, 0.30, 0.30, -15.0 };
-  else
-    return NO;
-  return YES;
 }
 
 /* The arriving picture travels from where the move starts to the whole
@@ -1085,7 +1054,7 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
   if (isMove)
     [self setUpMove: move onTransition: picture forFrames: frames];
   NSString *map = !isMove && model != nil
-    ? [self lumaMapForTransition: model] : nil;
+    ? [self lumaMapForID: model.transitionID] : nil;
   if (map != nil)
     {
       mlt_properties lp = mlt_transition_properties(picture);

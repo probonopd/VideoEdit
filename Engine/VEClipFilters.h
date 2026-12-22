@@ -37,6 +37,24 @@ typedef struct
   double pixelScale;
 } VEFilmFormat;
 
+/* Where the arriving picture starts, as a part of the frame, and how far
+ * it is turned; it always ends filling the frame straight. The numbers
+ * follow what the effects machines of broadcast television did: a squeeze
+ * comes in from the side, a zoom grows out of the middle, and a fly in
+ * arrives turned from the upper right with a border around it. */
+typedef struct
+{
+  double x, y, width, height;   // parts of the frame, 0..1
+  double rotationDegrees;
+} VEMoveStart;
+
+/* How far a move has come after a part of its time, both 0..1: it eases in
+ * and out. */
+double VEEasedProgress(double part);
+
+/* NO when the transition is not a move. */
+BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
+
 /* What the settings of a clip mean as MLT filters. This is the one place
  * that knows, for the preview and for the export. Positions count from the
  * clip's first frame. */
@@ -59,6 +77,9 @@ typedef struct
                       format:(VEFilmFormat)format
                 lengthFrames:(int)lengthFrames
                   heldFrames:(int)heldFrames;
+
+/* A picture of noise, by which a random dissolve chooses its pixels. */
+@property (nonatomic, copy) NSString *grainMap;
 
 /* What has to be drawn of a title: all of it, or without the background
  * when the text comes in over it, which the filters then add. */
