@@ -52,8 +52,6 @@ int main(void)
   VEClip *clip = [VEClip clipWithAssetID: red.uniqueID];
   clip.sourceIn = 0.0;
   clip.sourceOut = 2.0;
-  /* Slightly see-through, so the clip carries the opacity filter that
-   * the inspector's slider changes in place. */
   clip.opacity = 0.9;
   [project.timeline appendClipsToMain: @[ clip ]];
 
@@ -87,11 +85,13 @@ int main(void)
   }
 
   /* --- never a picture from before an edit --- */
+  clip.opacity = 0.0;
   [engine updateOpacity: 0.0 onClipWithID: clip.uniqueID];
   NSColor *faded = centre([engine renderFrameAtTime: 1.0]);
   PASS([faded redComponent] < 0.2,
        "a clip turned invisible is not shown from the cache (%.2f)",
        [faded redComponent]);
+  clip.opacity = 0.9;
   [engine updateOpacity: 0.9 onClipWithID: clip.uniqueID];
 
   [clip replaceSourceWithAssetID: blue.uniqueID];

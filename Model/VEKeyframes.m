@@ -134,6 +134,28 @@
     }
 }
 
+- (void)moveStartTo:(double)time
+{
+  if ([_times count] == 0 || time == 0.0)
+    return;
+  if (_times[0].doubleValue < time)
+    {
+      double value = [self valueAtTime: time];
+      VEKeyframeStyle style = VEKeyframeStyleLinear;
+      while ([_times count] > 0 && _times[0].doubleValue <= time)
+        {
+          style = (VEKeyframeStyle) _styles[0].integerValue;
+          [_times removeObjectAtIndex: 0];
+          [_values removeObjectAtIndex: 0];
+          [_styles removeObjectAtIndex: 0];
+        }
+      [self setValue: value atTime: time];
+      [self setStyle: style atTime: time];
+    }
+  for (NSUInteger i = 0; i < [_times count]; i++)
+    _times[i] = @(_times[i].doubleValue - time);
+}
+
 - (NSArray<NSNumber *> *)keyTimes
 {
   return [[_times copy] autorelease];

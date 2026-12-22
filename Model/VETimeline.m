@@ -255,6 +255,10 @@ static double OverlapBetween(VEClip *left, VEClip *right)
     {
       VEClip *clip = order[i];
       VEClip *next = i + 1 < count ? order[i + 1] : nil;
+      /* Only the beginning of the film has a transition of its own; a clip
+       * that got another one before it begins with that one's. */
+      if (i > 0)
+        clip.transitionIn = nil;
       clip.timelineStart = cursor;
       [main addClip: clip];
       cursor = clip.timelineEnd - OverlapBetween(clip, next);
@@ -400,20 +404,20 @@ static double OverlapBetween(VEClip *left, VEClip *right)
       || time >= end - VEMinSplitSegmentSeconds)
     return nil;
 
-  double cutSourceTime = [left sourceTimeAtTimelineTime: time];
-
   VETrack *track = [self trackOfClip: left];
 
   VEClip *right = [[left copy] autorelease];
   right.uniqueID = [[NSUUID UUID] UUIDString];
-  right.timelineStart = time;
-  right.sourceIn = cutSourceTime;
-  /* The cut itself is plain: the incoming transition stays with the left
-   * half and the outgoing one moves to the right half. */
+  [right setTimelineStartTime: time];
+  [left setTimelineEndTime: time];
+  /* The cut itself is plain: how the clip begins stays with the left half
+   * and how it ends moves to the right one, for transitions and fades. */
   right.transitionIn = nil;
+  right.fadeInSeconds = 0.0;
+  right.opacityFadeInDuration = 0.0;
   left.transitionOut = nil;
-
-  left.sourceOut = cutSourceTime;
+  left.fadeOutSeconds = 0.0;
+  left.opacityFadeOutDuration = 0.0;
 
   if (track == [self mainTrack])
     {

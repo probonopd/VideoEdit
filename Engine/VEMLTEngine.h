@@ -51,6 +51,12 @@
                                     fps:(double)fps
                                   error:(NSError **)error;
 
+/* The project was edited. The graph is built again before the next
+ * picture, sound or duration is asked for, and only then, so a slider may
+ * send this for every step of a drag. Media stays open, which makes this
+ * a matter of milliseconds. */
+- (void)projectDidChange;
+
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID;
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID;
 - (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
@@ -64,7 +70,6 @@
 - (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID;
 - (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID;
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID;
-- (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID;
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID;
 - (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID;
 

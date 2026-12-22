@@ -28,6 +28,15 @@ NSString *VETestPNG(void);
  * playback or a speed change needs. */
 NSString *VETestRampMP4(void);
 
+/* Four seconds of a detailed moving picture that is different in every
+ * corner, 320x180, with a loud 440 Hz tone. */
+NSString *VETestToneMP4(void);
+
+/* Four seconds, 320x180, red at the top left, green at the top right,
+ * blue at the bottom left and yellow at the bottom right, with the 440 Hz
+ * tone of VETestToneMP4. */
+NSString *VETestCornersMP4(void);
+
 /* Six seconds of pink noise that are the same on every run for one seed;
  * with a delay the same noise starts that many seconds later, after
  * silence - two cameras that heard the same room. */

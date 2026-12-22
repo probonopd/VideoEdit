@@ -48,7 +48,6 @@
 - (BOOL)canRemoveTrackWithID:(NSString *)trackID;
 - (void)removeTrackWithID:(NSString *)trackID;
 - (void)timelineViewDidChangeSelection:(id)view;
-- (void)timelineViewDidChangeTrackStates:(id)view;
 - (void)timelineViewDidRequestDuplicateSelected:(id)view;
 - (void)timelineViewDidRequestCopySelected:(id)view;
 - (void)timelineViewDidRequestPaste:(id)view;
@@ -56,6 +55,17 @@
 - (void)timelineViewDidRequestDeleteSelected:(id)view;
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view;
 - (void)timelineViewDidRequestSplitAtPlayhead:(id)view;
+
+- (NSArray<VEClip *> *)clipsToSplit;
+- (void)cutSelectedClips;
+- (void)toggleMuteOfAllTracks;
+- (void)toggleSoloOfAllTracks;
+- (void)showTitleEditorForClipWithID:(NSString *)clipID;
+/* Opens the transition picker for one end of a clip. */
+- (void)chooseTransitionForClipWithID:(NSString *)clipID
+                                 edge:(VETransitionEdge)edge;
+/* Whether there is a clip for a transition from the picker to go to. */
+- (BOOL)canAddTransition;
 
 /* Holds the picture at the playhead of the main storyline for a while,
  * moving what follows later. */
@@ -68,6 +78,11 @@
 - (void)setLabelColorHex:(NSString *)hex onSelectedClips:(BOOL)selectedOnly;
 - (void)goToNextEdit:(id)sender;
 - (void)goToPreviousEdit:(id)sender;
+/* The cuts of the storyline around the playhead, or nil. */
+- (NSNumber *)editPointAfterPlayhead;
+- (NSNumber *)editPointBeforePlayhead;
+- (void)goToNextFrame:(id)sender;
+- (void)goToPreviousFrame:(id)sender;
 - (void)goToStart:(id)sender;
 - (void)goToEnd:(id)sender;
 - (void)timelineView:(id)view
@@ -81,6 +96,7 @@
 /* Multicam: puts the selected cameras' clips in step by their sound, and
  * cuts to the camera on track V<angle> at the playhead. */
 - (BOOL)synchronizeSelectedClipsByAudio:(NSError **)error;
+- (BOOL)canCutToAngle:(NSInteger)angle;
 - (void)cutToAngle:(NSInteger)angle;
 - (void)matchDurationsForSelectedClips;
 - (NSArray<VEClip *> *)findClipWithName:(NSString *)name;

@@ -596,6 +596,106 @@ int main(void)
                "refused splits left the clip intact");
   }
 
+  /* --- both halves of a split go on showing what the clip showed --- */
+  {
+    VETimeline *tl = [[VETimeline alloc] init];
+    VEClip *c = [VEClip clipWithAssetID:@"a"];
+    c.sourceIn = 2.0;
+    c.sourceOut = 10.0;
+    c.reversed = YES;
+    c.fadeInSeconds = 1.0;
+    c.fadeOutSeconds = 1.5;
+    c.opacityFadeInDuration = 0.5;
+    c.opacityFadeOutDuration = 0.7;
+    [c.volumeKeyframes setValue:0.0 atTime:0.0];
+    [c.volumeKeyframes setValue:0.8 atTime:8.0];
+    [tl appendClipsToMain:@[ c ]];
+    VESplitClipCommand *split =
+      [[VESplitClipCommand alloc] initWithTimeline:tl
+                                            clipID:c.uniqueID
+                                            atTime:3.0];
+    PASS([split execute], "a clip played backwards is split");
+    VEClip *right = [tl clipWithID:split.rightClipID];
+    PASS_NEAR(c.sourceIn, 7.0, "backwards the first half is the late part");
+    PASS_NEAR(c.sourceOut, 10.0, "up to the end of the range");
+    PASS_NEAR(right.sourceIn, 2.0, "and the second half the early part");
+    PASS_NEAR(right.sourceOut, 7.0, "up to the cut");
+    PASS_NEAR([right.volumeKeyframes valueAtTime:0.0], 0.3,
+              "the volume goes on where it was at the cut");
+    PASS_NEAR([right.volumeKeyframes valueAtTime:5.0], 0.8,
+              "and arrives when it did before");
+    PASS(c.fadeInSeconds == 1.0 && c.fadeOutSeconds == 0.0
+         && right.fadeInSeconds == 0.0 && right.fadeOutSeconds == 1.5,
+         "the sound does not fade at the cut");
+    PASS(c.opacityFadeOutDuration == 0.0 && right.opacityFadeInDuration == 0.0
+         && c.opacityFadeInDuration == 0.5
+         && right.opacityFadeOutDuration == 0.7,
+         "nor does the picture");
+    [split undo];
+    PASS_NEAR(c.sourceIn, 2.0, "undo makes the clip whole");
+    PASS(c.fadeOutSeconds == 1.5, "with its fade");
+    [split redo];
+    PASS([tl clipWithID:right.uniqueID] == right,
+         "redo brings back the same second half, which later steps need");
+    [split release];
+    [c release];
+    [tl release];
+  }
+
+  /* --- a held picture stays the same one --- */
+  {
+    VETimeline *tl = [[VETimeline alloc] init];
+    VEClip *c = [VEClip clipWithAssetID:@"a"];
+    c.frozen = YES;
+    c.sourceIn = 5.0;
+    c.sourceOut = 9.0;
+    [tl appendClipsToMain:@[ c ]];
+    VETrimClipCommand *trim =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                           clipID:c.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:1.0];
+    PASS([trim execute], "a held picture is trimmed");
+    PASS_NEAR(c.sourceIn, 5.0, "to the same picture");
+    PASS_NEAR([c timelineDuration], 3.0, "shown shorter");
+    [trim release];
+    [c release];
+    [tl release];
+  }
+
+  /* --- what was trimmed off a beginning can be pulled out again --- */
+  {
+    VETimeline *tl = [[VETimeline alloc] init];
+    VEClip *a = [VEClip clipWithAssetID:@"a"];
+    a.sourceOut = 4.0;
+    VEClip *b = [VEClip clipWithAssetID:@"b"];
+    b.sourceIn = 3.0;
+    b.sourceOut = 8.0;
+    [tl appendClipsToMain:@[ a, b ]];
+    VETrimClipCommand *out =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                           clipID:b.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:2.0];
+    PASS([out execute], "the beginning of a clip can be extended");
+    PASS_NEAR(b.sourceIn, 1.0, "by the media before it");
+    PASS_NEAR(b.timelineStart, 4.0, "on the storyline it stays in its place");
+    PASS_NEAR([b timelineDuration], 7.0, "and gets longer");
+    [out undo];
+    PASS_NEAR(b.sourceIn, 3.0, "undo takes that back");
+    [out release];
+    VETrimClipCommand *tooFar =
+      [[VETrimClipCommand alloc] initWithTimeline:tl
+                                           clipID:b.uniqueID
+                                             edge:VETrimEdgeLeft
+                                  toBoundaryTime:0.5];
+    PASS([tooFar execute] == NO, "but not beyond the start of the media");
+    [tooFar release];
+    [a release];
+    [b release];
+    [tl release];
+  }
+
   [arp release];
   return 0;
 }

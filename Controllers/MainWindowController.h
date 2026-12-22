@@ -23,6 +23,7 @@
 @property (nonatomic, readonly) VETimelineView *timelineView;
 @property (nonatomic, readonly) VETimelineLayout *timelineLayout;
 @property (nonatomic, assign) VideoDocument *veDocument;
+@property (nonatomic, readonly, getter=isInspectorVisible) BOOL inspectorVisible;
 
 - (void)setInspectorController:(InspectorController *)controller;
 - (void)setMediaLibraryController:(MediaLibraryController *)controller;
@@ -53,6 +54,8 @@
 - (void)zoomOut:(id)sender;
 - (void)zoomToFitAll:(id)sender;
 - (void)zoomToSelection:(id)sender;
+/* Pops up the speed choices of Clip > Speed, for the toolbar. */
+- (void)showSpeedMenu:(id)sender;
 - (void)handleUndo:(id)sender;
 - (void)handleRedo:(id)sender;
 - (void)cut:(id)sender;

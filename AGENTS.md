@@ -54,6 +54,10 @@ user's Movies (Videos) folder, deleting the file afterwards.
 It passes `-NSDefaultOpenDirectory`: the open panel otherwise starts in
 the directory of the last run and the click on the fixture misses.
 
+`Tests/EndToEnd/speed.sh 77 uitest87` works the Clip menu with the mouse:
+flips a clip and doubles its speed, checks the viewer and the film's length
+after the edit, its undo and redo, and measures the exported file.
+
 `Tests/EndToEnd/overdraw.sh 77 uitest87 [scale]` checks at GSScaleFactor
 1.1 that redisplaying the window changes no pixel. Text and icons that come
 out bold at a fractional scale are views drawn a second time without their
@@ -83,6 +87,11 @@ Both tests share `Tests/EndToEnd/common.sh`.
 - Documents that are edited in a test get their own `VERecoveryStore` in a
   temporary directory, or they leave recovery records in the user's
   Application Support directory.
+
+`Tests/check.sh` runs everything a change has to pass on this machine: a
+clean build without warnings, all test tools and the end-to-end scripts.
+CI is not used for now; its workflow starts only by hand. Run this script
+before every push instead.
 
 `Tests/run-all.sh 77 [layer ...]` builds and runs all test tools on its own
 display, four at a time, and prints one line per tool. Build the
@@ -278,6 +287,12 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 - Menu items added straight to a popup's menu keep their on-state image,
   which the popup then draws in its title; clear it
   (`setOnStateImage: nil`) as `VEMenuChoices` does.
+- What can be done to clips stands once, in the table in
+  `Controllers/VEClipMenu.m`; the Clip menu, the clip's context menu and
+  the speed choices of the badge and the toolbar are made from it. A new
+  entry needs an action in `MainWindowController+Clips.m`, a rule in
+  `-reasonAgainstAction:tag:` for when it cannot apply, and no more:
+  `t_Controllers_MenuAudit` and `t_Controllers_ClipSettings` find it.
 - Inspector rows span `-rowWidth` (what is visible), never
   `kInspectorWidth`; sliders take `-sliderWidth`.
 

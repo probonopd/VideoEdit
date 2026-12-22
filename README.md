@@ -72,15 +72,24 @@ If you don't set in/out points, the entire clip is used.
 
 ### Split Clips
 1. Position the **playhead** (red vertical line) where you want to split
-2. Press **Cmd+B** (or **S** in the timeline) or use **Timeline > Split at Playhead**
+2. Press **Cmd+B** (or **S** in the timeline) or use **Clip > Split at Playhead**
 
 ### Delete Clips
 - Select a clip and press **Delete** key
-- Or right-click and choose **Delete Selected**
+- Or right-click and choose **Delete**
 
 ### Ripple Delete
 - Press **Shift+Delete** to delete and close the gap
-- **Timeline > Ripple Delete**
+- **Clip > Ripple Delete**
+
+### Change Speed
+- Select one or more clips and choose **Clip > Speed**, or click **Speed**
+  in the toolbar; **Custom...** asks for a speed or a new duration
+- A clip with a changed speed shows it in a yellow badge; click the badge
+  to change it again
+
+Everything else that can be done to clips is in the **Clip** menu too, and
+in short form behind a right click on a clip.
 
 ### Move Clips
 - Drag clips left/right to reposition them
@@ -124,8 +133,9 @@ The export runs in the background. You can continue editing while it renders.
 | Play/Pause | Space, or Cmd+L anywhere |
 | Go to start | Home |
 | Go to end | End |
-| Step forward | Right Arrow |
-| Step backward | Left Arrow |
+| Step forward | Right Arrow, or Cmd+Right anywhere |
+| Step backward | Left Arrow, or Cmd+Left anywhere |
+| Previous / next edit | Cmd+Up / Cmd+Down |
 | Split at playhead | Cmd+B, or S in the timeline |
 | Toggle snapping | Cmd+P, or N in the timeline |
 | Delete selected | Forward Delete |
@@ -144,6 +154,9 @@ The export runs in the background. You can continue editing while it renders.
 | Select the next or previous clip | Alt+Right / Alt+Left in the timeline |
 | Add title | Cmd+Y |
 | Add transition | Cmd+T |
+| Speed of the selected clips | Cmd+J |
+| Replace a clip's media | Cmd+R |
+| Help: how do I... | Cmd+? |
 | Show or hide the inspector | Cmd+Shift+I |
 | Go to the media browser | Cmd+Shift+B |
 | Go to the timeline | Cmd+Shift+T |

@@ -5,6 +5,8 @@
  */
 
 #import "MainWindowController.h"
+#import "MainWindowController+Validation.h"
+#import "VEClipMenu.h"
 #import "VEErrorPanel.h"
 #import "AppearanceMetrics.h"
 
@@ -48,7 +50,7 @@
 @property (nonatomic, assign) InspectorController *inspectorController;
 @property (nonatomic, assign) MediaLibraryController *mediaLibraryController;
 @property (nonatomic, assign) TimelineController *timelineController;
-@property (nonatomic, assign) BOOL inspectorVisible;
+@property (nonatomic, assign, getter=isInspectorVisible) BOOL inspectorVisible;
 @property (nonatomic, retain) NSPopover *searchPopover;
 @property (nonatomic, retain) NSSearchField *searchField;
 @property (nonatomic, retain) NSSlider *zoomSlider;
@@ -267,34 +269,6 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   _toolbar = [[NSToolbar alloc] initWithIdentifier: @"VideoEditToolbar"];
   [_mainWindow setToolbar: _toolbar];
-
-  NSArray *itemIdentifiers = @[
-    @"Import", @"Play", @"Title", @"Transition",
-    @"Separator",
-    @"MuteAll", @"SoloAll",
-    @"Separator",
-    @"ZoomIn", @"ZoomOut", @"Snap",
-    @"FlexibleSpace",
-    @"Inspector"
-  ];
-
-  NSInteger toolbarIndex = 0;
-  for (NSString *ident in itemIdentifiers)
-    {
-      if ([ident isEqualToString: @"Separator"])
-        {
-          [_toolbar insertItemWithItemIdentifier: NSToolbarSeparatorItemIdentifier atIndex: toolbarIndex];
-        }
-      else if ([ident isEqualToString: @"FlexibleSpace"])
-        {
-          [_toolbar insertItemWithItemIdentifier: NSToolbarFlexibleSpaceItemIdentifier atIndex: toolbarIndex];
-        }
-      else
-        {
-          [_toolbar insertItemWithItemIdentifier: ident atIndex: toolbarIndex];
-        }
-      toolbarIndex++;
-    }
 
   [_toolbar setDelegate: self];
 }
@@ -629,73 +603,6 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
             onToolbarItem: _snapToolbarItem];
 }
 
-#pragma mark - NSMenuItemValidation
-
-- (BOOL)validateMenuItem:(NSMenuItem *)item
-{
-  SEL action = item.action;
-  if (action == @selector(toggleSnapping:))
-    {
-      [item setState: [_timelineView isSnappingEnabled] ? NSOnState
-                                                        : NSOffState];
-      return _timelineView != nil;
-    }
-  if (action == @selector(toggleInspector:))
-    {
-      [item setState: _inspectorVisible ? NSOnState : NSOffState];
-      return YES;
-    }
-  if (action == @selector(removeCurrentTrack:))
-    {
-      VETrack *track = _timelineView.currentTrack;
-      return track != nil
-             && [_timelineController canRemoveTrackWithID: track.uniqueID];
-    }
-  if (action == @selector(addFreezeFrame:))
-    return [_timelineController canAddFreezeFrameAtPlayhead];
-  if (action == @selector(zoomToSelection:))
-    {
-      return _timelineView != nil
-             && [_timelineView.selectedClipIDs count] > 0;
-    }
-  if (action == @selector(replaceMedia:))
-    {
-      if (_timelineView == nil)
-        return NO;
-      if ([_timelineView.selectedClipIDs count] != 1)
-        return NO;
-      VEClip *clip = [_timelineView firstSelectedClip];
-      return clip != nil && !clip.isTitleClip;
-    }
-  if (action == @selector(rippleDeleteSelected:))
-    {
-      if (_timelineView == nil)
-        return NO;
-      if ([_timelineView.selectedClipIDs count] != 1)
-        return NO;
-      VEClip *clip = [_timelineView firstSelectedClip];
-      if (clip == nil)
-        return NO;
-      VETrack *track = nil;
-      VETimeline *timeline = _timelineView.project.timeline;
-      for (VETrack *t in timeline.tracks)
-        {
-          if ([[t clips] containsObject:clip])
-            {
-              track = t;
-              break;
-            }
-        }
-      return track != nil && track.kind == VETrackKindMain;
-    }
-  if (action == @selector(matchDurations:))
-    {
-      return _timelineView != nil
-             && [_timelineView.selectedClipIDs count] > 1;
-    }
-  return YES;
-}
-
 #pragma mark - Toolbar Actions
 
 - (NSImage *)toolbarIconNamed:(NSString *)name
@@ -969,7 +876,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 - (void)setGridInterval:(id)sender
 {
   NSMenuItem *item = sender;
-  double interval = [item tag];
+  double interval = [item tag] / 100.0;
   _currentGridInterval = interval;
   _timelineLayout.gridInterval = interval;
   _timelineView.gridInterval = interval;
@@ -1021,13 +928,13 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)toolbar;
   return @[
-    @"Import", @"Play", @"Title", @"Transition",
+    @"Import",
     NSToolbarSeparatorItemIdentifier,
-    @"MuteAll", @"SoloAll",
+    @"Split", @"Speed", @"Title", @"Transition",
     NSToolbarSeparatorItemIdentifier,
     @"Snap",
     NSToolbarFlexibleSpaceItemIdentifier,
-    @"Inspector"
+    @"Export", @"Inspector"
   ];
 }
 
@@ -1035,9 +942,9 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 {
   (void)toolbar;
   return @[
-    @"Import", @"Play", @"Title", @"Transition",
+    @"Import", @"Play", @"Split", @"Speed", @"Title", @"Transition",
     @"MuteAll", @"SoloAll",
-    @"Snap", @"Inspector",
+    @"Snap", @"Export", @"Inspector",
     NSToolbarSeparatorItemIdentifier,
     NSToolbarFlexibleSpaceItemIdentifier
   ];
@@ -1053,7 +960,8 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
    * the user reads under the icon is its own, translated label. */
   NSDictionary *labels = @{
     @"Import": _(@"Import"), @"Play": _(@"Play"), @"Title": _(@"Title"),
-    @"Transition": _(@"Transition"),
+    @"Split": _(@"Split"), @"Speed": _(@"Speed"),
+    @"Transition": _(@"Transition"), @"Export": _(@"Export"),
     @"Snap": _(@"Snap"), @"Inspector": _(@"Inspector"),
     @"MuteAll": _(@"Mute All"), @"SoloAll": _(@"Solo All")
   };
@@ -1078,6 +986,27 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.toolTip = _(@"Play or pause the timeline");
       item.image = [self toolbarIconNamed: @"play"];
       self.playToolbarItem = item;
+    }
+  else if ([itemIdentifier isEqualToString: @"Split"])
+    {
+      item.action = @selector(splitAtPlayhead:);
+      item.paletteLabel = _(@"Split at Playhead");
+      item.toolTip = _(@"Cut the clip in two at the playhead");
+      item.image = [self toolbarIconNamed: @"split"];
+    }
+  else if ([itemIdentifier isEqualToString: @"Speed"])
+    {
+      item.action = @selector(showSpeedMenu:);
+      item.paletteLabel = _(@"Speed");
+      item.toolTip = _(@"Play the selected clips slower or faster");
+      item.image = [self toolbarIconNamed: @"speed"];
+    }
+  else if ([itemIdentifier isEqualToString: @"Export"])
+    {
+      item.action = @selector(showExportPanel:);
+      item.paletteLabel = _(@"Export...");
+      item.toolTip = _(@"Save the film as a video file");
+      item.image = [self toolbarIconNamed: @"export"];
     }
   else if ([itemIdentifier isEqualToString: @"Title"])
     {
@@ -1129,6 +1058,32 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   return [item autorelease];
 }
 
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item
+{
+  return [self reasonAgainstAction: [item action] tag: [item tag]] == nil;
+}
+
+/* The toolbar has no items with menus, so the choices are popped up where
+ * the click was. */
+- (void)showSpeedMenu:(id)sender
+{
+  (void)sender;
+  NSView *content = [_mainWindow contentView];
+  NSEvent *event =
+    [NSEvent mouseEventWithType: NSLeftMouseDown
+                       location: [_mainWindow mouseLocationOutsideOfEventStream]
+                  modifierFlags: 0
+                      timestamp: 0
+                   windowNumber: [_mainWindow windowNumber]
+                        context: nil
+                    eventNumber: 0
+                     clickCount: 1
+                       pressure: 1.0];
+  [NSMenu popUpContextMenu: [VEClipMenu speedMenuWithTarget: self]
+                 withEvent: event
+                   forView: content];
+}
+
 #pragma mark - Edit menu actions
 
 - (void)handleUndo:(id)sender
@@ -1158,7 +1113,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 - (void)cut:(id)sender
 {
   (void)sender;
-  [_timelineController timelineViewDidRequestDeleteSelected: nil];
+  [_timelineController cutSelectedClips];
 }
 
 - (void)copy:(id)sender
@@ -1283,49 +1238,13 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 - (void)muteAllTracks:(id)sender
 {
   (void)sender;
-  if (_timelineController == nil || _timelineController.document == nil)
-    return;
-  VETimeline *tl = _timelineController.document.project.timeline;
-  BOOL allMuted = YES;
-  for (VETrack *track in tl.tracks)
-    {
-      if (!track.muted)
-        {
-          allMuted = NO;
-          break;
-        }
-    }
-  for (VETrack *track in tl.tracks)
-    {
-      track.muted = allMuted ? NO : YES;
-      track.soloed = NO;
-    }
-  [_timelineView setNeedsDisplay: YES];
-  [_timelineController timelineViewDidChangeTrackStates: _timelineView];
+  [_timelineController toggleMuteOfAllTracks];
 }
 
 - (void)soloAllTracks:(id)sender
 {
   (void)sender;
-  if (_timelineController == nil || _timelineController.document == nil)
-    return;
-  VETimeline *tl = _timelineController.document.project.timeline;
-  BOOL allSoloed = YES;
-  for (VETrack *track in tl.tracks)
-    {
-      if (!track.soloed)
-        {
-          allSoloed = NO;
-          break;
-        }
-    }
-  for (VETrack *track in tl.tracks)
-    {
-      track.soloed = allSoloed ? NO : YES;
-      track.muted = NO;
-    }
-  [_timelineView setNeedsDisplay: YES];
-  [_timelineController timelineViewDidChangeTrackStates: _timelineView];
+  [_timelineController toggleSoloOfAllTracks];
 }
 
 #pragma mark - VETimelineViewDelegate
@@ -1346,12 +1265,6 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
 {
   (void)view;
   [_timelineView zoomToFitAll];
-}
-
-- (void)timelineViewDidChangeTrackStates:(id)view
-{
-  (void)view;
-  [_timelineController syncEngineWithTimeline];
 }
 
 @end

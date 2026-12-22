@@ -382,6 +382,11 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [self setNeedsDisplay: YES];
 }
 
+- (NSInteger)sortTag
+{
+  return [[_sortButton selectedItem] tag];
+}
+
 - (void)setSortByTag:(NSInteger)tag
 {
   if ([_sortButton indexOfItemWithTag: tag] < 0)

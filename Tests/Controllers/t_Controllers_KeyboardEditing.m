@@ -180,7 +180,7 @@ int main(void)
   NSMenu *menu = [NSApp mainMenu];
   NSDictionary *expected = @{
     @"Add Title": @"y",
-    @"Add Transition": @"t",
+    @"Add Transition...": @"t",
     @"Play/Pause": @"l",
     @"Show Inspector": @"I",
     @"Focus Media Browser": @"B"
