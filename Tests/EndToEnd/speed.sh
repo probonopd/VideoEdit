@@ -128,7 +128,7 @@ choose File "Export..."
 drive wait_until --class NSButton --text Export --window "Export Movie" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 FIELD=$(drive get_full_tree | awk -F'\t' \
-  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Output Path:" { print $9; exit }
+  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Save As:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
 OUTPUT_FILE=$(drive get "$FIELD")
 drive click "$(widget_id NSButton Export "Export Movie")" >/dev/null

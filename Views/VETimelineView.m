@@ -2084,8 +2084,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSBezierPath *path = [NSBezierPath bezierPath];
   [path setLineWidth: 0.5];
 
-  double visibleStart = [_layout timeForX: 0];
-  double visibleEnd = [_layout timeForX: self.bounds.size.width];
+  double visibleStart = [_layout timeForX: NSMinX([self visibleRect]) - 60.0];
+  double visibleEnd = [_layout timeForX: NSMaxX([self visibleRect])];
 
   double startGrid = floor(visibleStart / _gridInterval) * _gridInterval;
   for (double t = startGrid; t <= visibleEnd + _gridInterval; t += _gridInterval)
@@ -2773,8 +2773,8 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   [sep stroke];
 
   double step = [_layout rulerTickInterval];
-  double visibleStart = [_layout timeForX: 0];
-  double visibleEnd = [_layout timeForX: self.bounds.size.width];
+  double visibleStart = [_layout timeForX: NSMinX([self visibleRect]) - 60.0];
+  double visibleEnd = [_layout timeForX: NSMaxX([self visibleRect])];
   double tick0 = floor(visibleStart / step) * step;
 
   NSDictionary *labelAttrs = @{
