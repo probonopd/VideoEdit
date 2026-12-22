@@ -1,0 +1,238 @@
+# Production plan
+
+Status: plan only, nothing built (2026-12-22). Goal: a person who has cut a few home films in another editor sits
+down at VideoEdit, finds what they need without a manual, never loses work, and exports a film that looks and sounds
+like what they previewed.
+
+`SPEC.md` says what the application does, `PLAN.md` how it is built, `AGENTS.md` how to build and test it. This file
+says how it gets good enough to give to strangers. It is written to be run in cloud sessions, one phase at a time;
+section 9 has the text to start one.
+
+The findings in section 2 come from reading the source. The application was not built or run for this survey, so
+phase 0 confirms each of them in the running application first.
+
+## 1. Who it is for
+
+People who have a film to make, not a career in it: holidays, school, a club, a small business, a video channel. They
+have used a consumer or semi-professional editor and expect the same things to be in the obvious places. They know
+"clip", "trim", "transition" and "slow motion". They do not know "timewarp", "keyframe interpolation" or "bitrate".
+
+The feel is a classic desktop application of 2005 to 2012: one window, a menu bar that lists everything the
+application can do, a small toolbar, an inspector, sheets and real dialogs, solid-looking controls drawn by the theme.
+No hamburger menus, no hidden gestures, no flat icon puzzles.
+
+Rules for every feature, label and dialog:
+
+1. **Four ways in.** Anything done to a clip is in the menu bar, in the clip's context menu and in the inspector, and
+   has a visible sign on the clip when it is set. Frequent ones also get a key.
+2. **The menu bar is the index.** A user who reads all menus once has seen every feature. What cannot apply now is
+   disabled, not hidden, and its tooltip or a message says what to select first.
+3. **Common values are one click, exact values are typed.** 2x is a menu item; 1.73x is a number field. A slider is
+   never the only way to set a number.
+4. **Direct manipulation first.** What can be dragged shows a cursor and a live value while it is dragged.
+5. **Every edit is one undo step** with a plain name ("Undo Change Speed"), and marks the project edited.
+6. **Proper term as the label, plain explanation in the tooltip.** Every control has a tooltip.
+7. **Nothing fails silently.** A setting that has no effect in the export is a bug, also when a log line says so.
+8. **Advanced things are one step away**, in a closed disclosure section, never in front of the simple ones.
+9. No toolkit, platform or other product names in anything the user reads.
+
+## 2. What the survey found
+
+### 2.1 The example: playing a clip at 2x
+
+The feature exists, but only in the inspector: a slider named Speed, then an unrelated row, then a popup labeled only
+"Preset" that holds 2x. There is no Speed command in the menu bar or in the clip's context menu, and the inspector has
+no speed control when several clips are selected. A search of the menus, which is what people do, finds nothing. Many
+other clip settings are in the same position, so this is a pattern to fix, not one missing menu item.
+
+### 2.2 Editing bugs seen on the way
+
+| # | Finding | Where | Effect |
+| --- | --- | --- | --- |
+| B1 | The Volume, Opacity and Speed sliders write the value into the clip before running the command, and the command records the old value when it runs. | `InspectorController.m` `-sliderChanged:`, `VEClipScalarCommand` | Undo restores the new value: it does nothing. |
+| B2 | The four fade sliders, Set In Point, Set Out Point and Match Duration of a multiple selection, and speed, volume and opacity keyframes write to the model without a command. | `InspectorController.m` | Not undoable; the project is not marked edited, so it can be closed without a save prompt; not in crash recovery. |
+| B3 | Speed keyframes use the filter `avfilter.video.speed`, which is not among the filters of the FFmpeg installed here. The engine logs a warning and goes on. | `VEMLTEngine.m`, speed ramping | A visible feature that very likely does nothing, while also switching off the clip's constant speed. |
+| B4 | The speed slider does not refresh the timeline as the preset popup does, and only sets a property on the existing producer. | `-sliderChanged:`, `-updateSpeed:onClipWithID:` | The timeline shows the old length and the preview may keep the old speed. |
+| B5 | Nothing sets pitch compensation for changed speed. | `VEMLTEngine.m` | Voices at 2x sound high, in slow motion low, with no choice offered. |
+
+### 2.3 Structure
+
+- There is no Clip menu and no Help menu. Clip, track, playhead, multicamera and zoom commands share one very long
+  Timeline menu.
+- The toolbar spends two places on Mute All and Solo All and has none for Split, Speed, Music or Export.
+- `InspectorController.m` builds one long scrolling column in one method of over 700 lines. Common and rare settings
+  have the same weight, and it has only two tooltips.
+- Several engine filters are skipped with only a log warning when they are missing, so an unknown number of effects
+  may be in the state of B3. `PLAN.md` marks all of them done.
+- No CI. `README.md` is a feature list with keys rather than help, and `SPEC.mdx` is a diverging copy of `SPEC.md`.
+- `AGENTS.md` records a crash on closing an edited document that is not yet reproduced.
+
+## 3. Method: journeys, not features
+
+A feature is done when a person finds it and it survives to the exported file. So everything is exercised through
+journeys: a task in a user's words, done in the running application through the real interface.
+
+Each journey records:
+
+1. **Find it.** From the task's words alone, before reading source: which menu, click or control would someone try
+   first, second, third? The place actually needed must be among the first two. If not, that is a finding, even when
+   the feature works.
+2. **Do it** with real mouse and key events. Count steps; note every moment the screen does not say what happened.
+3. **See it** in the timeline, the inspector and the viewer.
+4. **Undo and redo it.** The model is identical after each.
+5. **Keep it.** Save, close, reopen; and once with a `kill -9` and recovery.
+6. **Export it** and measure the file: duration, picture, sound.
+
+A step that fails becomes a red test, then a fix. The results live in `JOURNEYS.md`, one row per journey with pass or
+fail for each of the six, the finding, and the commit that fixed it.
+
+### 3.1 The journeys
+
+| Group | Journeys |
+| --- | --- |
+| Start | First launch with nothing; import a folder of phone videos (upright, mixed frame rates and sizes); import something broken or unsupported; continue yesterday's film |
+| Rough cut | Use only the good part of a shot; put a shot between two others; remove the middle of a shot; reorder; swap a shot for a better take |
+| Time | **Play a clip at 2x**; slow motion; exactly 1.5x; make this clip last 10 seconds; several clips at once; play backwards; hold a picture; speed up partway through |
+| Picture | Straighten a sideways clip; crop black bars; brighten; match two shots; black and white; picture in picture; blur; steady a shaky shot |
+| Sound | Add music and cut it to the film's length; lower the music under speech; silence the camera sound; keep the sound and show other pictures; fade out at the end; even out loud and quiet clips; record a voice-over |
+| Titles and transitions | Opening title; name of a person; rolling credits; dissolve between two clips; the same transition everywhere; fade to black |
+| Photos | Slide show with music; pan and zoom; change how long every photo stays |
+| Finish | Export for the web; for a phone held upright; small enough to mail; sound only; one frame as a picture; subtitles; play the result; find it on disk |
+| Trouble | Media moved or on an unplugged disk; disk full during export; cancel an export; close with unsaved work; undo thirty steps; crash and recover; move the project to another machine |
+
+Journeys that need a feature we do not have are findings too. They go on a list for a decision, they are not built on
+the way.
+
+### 3.2 The control ledger
+
+Next to the journeys, one mechanical pass: `CONTROLS.md` lists every menu item, context menu item, toolbar item,
+inspector row, dialog control and key. For each: does it do something, is it undoable, does it reach the export, has it
+a tooltip, is it translated. Controls that do nothing are repaired or removed. No third option.
+
+## 4. Interface direction
+
+Proposals to confirm on screenshots at the end of phase 2, before the larger rework of phase 3.
+
+- **Clip menu** (new): Speed (Slow 0.25x and 0.5x, Normal, Fast 2x, 4x and 8x, Custom..., Play Backwards), Freeze Frame,
+  Volume (Mute, Fade In, Fade Out, Normalize), Rotate and Flip, Crop..., Effects (by category), Transition In and Out,
+  Replace Media..., Split, Trim to Playhead, Label Color, Show in Inspector. The Timeline menu keeps tracks, markers,
+  snapping and zoom; moving the playhead goes to a Playback menu. The context menu of a clip is the short form of the
+  same menu, built from the same table so the two cannot drift apart.
+- **Speed, the reference example.** Clip > Speed and the context menu; a labeled Speed row near the top of the inspector
+  with popup, number field and Keep Pitch; Custom... asks for a speed or a new duration, each updating the other; a
+  badge on the clip ("2x") that opens the choices when clicked. It works on several clips as one undo step, and later
+  clips move along. When this is right, the other clip settings follow the same model.
+- **Inspector.** Sections Clip, Picture, Sound, Effects, Title, in the order people need them; the first open, the rarely
+  used ones (keyframes, blend modes, gain) behind disclosure triangles that remember their state. Every number can be
+  typed, every section has Reset. A multiple selection shows the same rows and applies to all.
+- **Toolbar.** Import, Split, Title, Transition, Music, Speed, Export and Inspector, with labels. Mute All and Solo All
+  leave the default set but stay available. Transport stays under the viewer.
+- **Empty states.** An empty library, timeline and inspector each say what to do next in one sentence.
+- **Feedback.** Live values while dragging, insertion marker when dropping, plain-language progress for import and export.
+- **Help menu.** A short task-based guide ("Change the speed of a clip"), the list of keys, and search if the toolkit
+  allows it.
+- **Looks.** Theme-drawn controls only, metrics from `AppearanceMetrics.h`, correct at scale factors 1, 1.1 and 2, in
+  English and German, on a 1280x800 screen.
+
+## 5. Phases
+
+Each phase ends with the application working, tests green, no warnings, and a short report appended to this file.
+Phases are run in order; the gate decides whether the next one starts.
+
+| Phase | Content | Gate |
+| --- | --- | --- |
+| 0. Ground | Build and run in the cloud container; drive it on a private display; fixture media; all existing tests run and their real results written down; B1 to B5 confirmed or struck; CI for build and tests | Application starts, a click and a screenshot work, one clip goes through import to export |
+| 1. Trust | B1 to B4 and every other edit that bypasses the command stack; an undo audit that walks all edits; every silent engine fallback turned into an error or removed; the crash on close; save and recovery | No known way to lose work; undo audit complete |
+| 2. Findable | Write `JOURNEYS.md` and `CONTROLS.md` by running them; Clip, Playback and Help menus; context menu; Speed end to end as the reference, with B5; multiple selection | Every journey's place is among the first two tries; user has seen screenshots and agreed section 4 |
+| 3. Pleasant | Inspector rework and split of its source file; toolbar; empty states; drag feedback; tooltips everywhere; wording pass and German | Control ledger has no open row |
+| 4. Solid | Large projects, long films, odd media, slow machine, memory over hours, disk full, unplugged disks, export compared with preview | Limits in section 6 hold |
+| 5. Release | In-application guide, README, packaging check, first-use trial with real people, fixes from it | Section 8 |
+
+Phase 1 comes before the interface work on purpose: new menu items on top of an undo that does nothing would only make
+the bug easier to reach.
+
+If B3 is confirmed, the variable speed control is taken out of the interface in phase 1 and comes back only when a ramp
+really renders, in preview and export, with sound in step.
+
+## 6. What "solid" means
+
+Targets to be measured first in phase 4 on the user's ordinary machine, and adjusted once if they turn out to be wrong:
+
+- A one-hour project with 500 clips opens in under 5 seconds; scrolling, zooming and dragging stay fluid.
+- Nothing blocks the interface for more than a quarter of a second; anything longer shows progress and can be canceled.
+- Full HD H.264 plays in real time with one overlay and a title; otherwise preview quality drops before frames stall.
+- Sound and picture in the export are within one frame of each other at the end of an hour.
+- Two hours of scripted random editing with undo and redo: no crash, memory levels off, the project reloads identically.
+- The media set covers upright phone video, variable frame rate, 10-bit and HEVC, mono, 5.1 and missing sound,
+  44.1 kHz, very large photos, photos with rotation flags, zero-length and truncated files, and names with spaces,
+  umlauts and quotes.
+
+## 7. Tests that stay behind
+
+- **Undo audit:** a table of all edits; each is executed, undone and redone, and the serialized project compared. A new
+  edit without a row fails the test. Exceptions (selection, zoom, playhead) are listed in `UNDO.md` with the reason.
+- **Menu audit:** every menu item has a target that answers it, a stable meaning that does not depend on its title, and
+  no key used twice. Everything in the clip context menu is also in the Clip menu.
+- **Render check:** every effect, title style, transition and clip setting changes the picture or sound of an exported
+  file compared with the same film without it. This is the test that would have caught B3.
+- **Text check:** wording rules, tooltips present, both languages complete (extends `t_Model_Translations`).
+- **Journeys as scripts:** the ten most common ones extend `Tests/EndToEnd`, starting with the 2x journey: open the clip
+  menu, choose 2x, check that the timeline length halves, undo, redo, export, measure the duration.
+- **Soak:** random editing with a fixed seed, printed on failure.
+
+## 8. Ready to give to strangers when
+
+1. All journeys pass all six steps; anything not supported is absent from the interface.
+2. Undo audit, menu audit and render check are green in CI.
+3. No open crash and no known data loss.
+4. Three to five people of the audience, who have not seen it before, finish a two-minute film with cuts, music, a title,
+   one 2x clip and an export without help. Where someone gets stuck, that place is fixed and tried with someone else.
+5. Someone uses it for a film of their own from beginning to end.
+
+Items 4 and 5 need people; a cloud session prepares the task sheet and works through the notes afterwards.
+
+## 9. Running this in a cloud session
+
+- **One phase per session** (phases 2 and 3 may need several). A session begins by reading this file, `AGENTS.md`,
+  `JOURNEYS.md` and `CONTROLS.md` when they exist, and the last report below.
+- **Setup, phase 0's first job.** The container has no GNUstep. The stack comes from `gershwin-developer`
+  (`make corelibs`), as in Composer's `.github/workflows/build.yml`, plus the Eau theme and the UI driver that
+  `Tests/EndToEnd/common.sh` expects, and MLT, melt, FFmpeg, FFTW, ImageMagick and xdotool from packages. The working
+  steps become the environment's setup script, so later sessions start with a built stack. The session needs read
+  access to the repositories involved; if one is missing, it asks at once.
+- **Skills named in `AGENTS.md`** (`driveui`, `gnustep-nsdocument-apps`) are not in this repository. Phase 0 writes the
+  parts it needs into `AGENTS.md`.
+- **What the cloud cannot judge:** real sound output, smoothness on real graphics, cameras, the user's own desktop and
+  window manager. Such checks are collected in the report as a short list for the user.
+- **Rules:** test first; each fix is its own commit; screenshots of every changed window at scale 1 and 1.1, English and
+  German. Taste questions are collected and asked together at the phase's end, with screenshots, not one by one. Push
+  only as the user says.
+- **Parallel work:** at most a few agents, split by file ownership. `InspectorController.m`, `VETimelineView.m` and
+  `AppDelegate.m` have one owner at a time.
+
+Text to start a session:
+
+```text
+Read PRODUCTION-PLAN.md and AGENTS.md, then carry out phase N of the plan.
+Work test-first, and check every change in the running application on a private
+display, not only in unit tests. Keep to the phase: note other findings in
+JOURNEYS.md or CONTROLS.md. Finish with the gate's result, what you could not
+verify, screenshots, and a report of at most 20 lines appended to
+PRODUCTION-PLAN.md.
+```
+
+## 10. Not in this plan
+
+New large features (scopes, node-based grading, collaboration, a plug-in marketplace), another engine, and a new project
+format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, reachable, reliable features, not more.
+
+## 11. Decisions for the user
+
+1. Is the new menu structure (Clip, Playback, Help) right in principle? Phase 2 brings the screenshots.
+2. Keep Pitch on by default when the speed changes? Proposed: yes.
+3. Should rarely used features (picture-in-picture preview window, spectrum display, watermark, blend modes) stay
+   visible, move behind disclosure, or go? Proposed: disclosure, unless the control ledger shows they do not work.
+
+## 12. Reports
+
+None yet.
