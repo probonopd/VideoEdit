@@ -1,0 +1,729 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEClipFilters.h"
+
+#import <math.h>
+
+#import "VEAudioEffect.h"
+#import "VEClip.h"
+#import "VEDuckingEffect.h"
+#import "VEEffectCatalog.h"
+#import "VEMediaAsset.h"
+#import "VEMediaEngine.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "VETrack.h"
+
+NSString *VENum(double value)
+{
+  char buf[64];
+  snprintf(buf, sizeof(buf), "%.6g", value);
+  for (char *p = buf; *p; p++)
+    if (*p == ',')
+      *p = '.';
+  return @(buf);
+}
+
+int VEFrameForSeconds(double seconds, double fps)
+{
+  int f = (int) llround(seconds * fps);
+  return f < 0 ? 0 : f;
+}
+
+/* Fraction encoding for avfilter.eq parameters: its option parser has been
+ * observed to reject decimal strings depending on ambient locale state at
+ * filter init time, while integer fraction expressions always parse. */
+static NSString *VEFraction(double value)
+{
+  long scaled = lround(value * 1000.0);
+  return [NSString stringWithFormat: @"%ld/1000", scaled];
+}
+
+/* MLT's volume filter reads its level in decibels. */
+static double VEDecibels(double factor)
+{
+  return factor > 1e-6 ? 20.0 * log10(factor) : -120.0;
+}
+
+static NSError *VEEffectError(NSString *message)
+{
+  return [NSError errorWithDomain: VEMediaEngineErrorDomain
+                             code: VEMediaEngineErrorServiceUnavailable
+                         userInfo: @{ NSLocalizedDescriptionKey: message }];
+}
+
+#pragma mark - Curves
+
+enum { kMaxValues = 5, kStepsBetweenBends = 16 };
+
+/* An MLT animation of up to five values that change together. The sampler
+ * says what they are at a frame, and the bends are the frames where they
+ * may change direction; between two bends the curve is followed in steps.
+ * Values that never change give a plain constant. */
+static NSString *VEAnimation(NSIndexSet *bends, int count,
+                             void (^sample)(int frame, double *values),
+                             NSString *(^text)(const double *values))
+{
+  NSMutableIndexSet *frames = [NSMutableIndexSet indexSet];
+  NSUInteger from = [bends firstIndex];
+  while (from != NSNotFound)
+    {
+      [frames addIndex: from];
+      NSUInteger to = [bends indexGreaterThanIndex: from];
+      if (to != NSNotFound)
+        {
+          NSUInteger steps = MIN(to - from, (NSUInteger)kStepsBetweenBends);
+          for (NSUInteger i = 1; i < steps; i++)
+            [frames addIndex: from + (to - from) * i / steps];
+        }
+      from = to;
+    }
+
+  /* A frame whose values lie on the line between its neighbours says
+   * nothing new. */
+  NSMutableArray<NSString *> *keys = [NSMutableArray array];
+  double before[kMaxValues], here[kMaxValues], after[kMaxValues];
+  double beforeFrame = 0.0;
+  NSUInteger frame = [frames firstIndex];
+  sample((int)frame, here);
+  while (frame != NSNotFound)
+    {
+      NSUInteger next = [frames indexGreaterThanIndex: frame];
+      BOOL needed = [keys count] == 0 || next == NSNotFound;
+      if (next != NSNotFound)
+        sample((int)next, after);
+      if (!needed)
+        {
+          double part = (frame - beforeFrame) / (next - beforeFrame);
+          for (int i = 0; i < count; i++)
+            if (fabs(before[i] + (after[i] - before[i]) * part - here[i])
+                > 1e-6 * (1.0 + fabs(here[i])))
+              needed = YES;
+        }
+      if (needed)
+        {
+          [keys addObject: [NSString stringWithFormat: @"%lu=%@",
+                                     (unsigned long)frame, text(here)]];
+          memcpy(before, here, sizeof(before));
+          beforeFrame = frame;
+        }
+      memcpy(here, after, sizeof(here));
+      frame = next;
+    }
+
+  NSString *first = [keys firstObject];
+  NSString *value =
+    [first substringFromIndex: NSMaxRange([first rangeOfString: @"="])];
+  if ([keys count] == 1
+      || ([keys count] == 2 && [[keys lastObject] hasSuffix:
+                                 [@"=" stringByAppendingString: value]]))
+    return value;
+  return [keys componentsJoinedByString: @";"];
+}
+
+#pragma mark -
+
+@implementation VEFilterSpec
+
+@synthesize service = _service;
+@synthesize settings = _settings;
+
++ (instancetype)filterWithService:(NSString *)service
+                         settings:(NSDictionary<NSString *, NSString *> *)settings
+{
+  VEFilterSpec *spec = [[self new] autorelease];
+  spec->_service = [service copy];
+  spec->_settings = [settings copy];
+  return spec;
+}
+
+- (void)dealloc
+{
+  [_service release];
+  [_settings release];
+  [super dealloc];
+}
+
+@end
+
+@implementation VEClipFilters
+{
+  VEClip *_clip;
+  VEProject *_project;
+  VEFilmFormat _format;
+  int _last;          // the clip's last frame
+  int _heldFrom;      // from here on its picture stands still
+}
+
+- (instancetype)initWithClip:(VEClip *)clip
+                     project:(VEProject *)project
+                      format:(VEFilmFormat)format
+                lengthFrames:(int)lengthFrames
+                  heldFrames:(int)heldFrames
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _clip = [clip retain];
+      _project = [project retain];
+      _format = format;
+      _last = MAX(0, lengthFrames - 1);
+      _heldFrom = MAX(0, _last + 1 - heldFrames);
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_clip release];
+  [_project release];
+  [super dealloc];
+}
+
+#pragma mark - Effects
+
++ (VEFilterSpec *)filterForEffect:(VEEffect *)effect
+                           format:(VEFilmFormat)format
+                            error:(NSError **)error
+{
+  NSString *eid = effect.effectID;
+  double (^number)(NSString *) = ^double(NSString *name) {
+    return [effect valueForParameterNamed: name];
+  };
+  NSString *service = nil;
+  NSDictionary<NSString *, NSString *> *settings = nil;
+
+  if ([eid isEqualToString: @"brightness"])
+    {
+      service = @"brightness";
+      settings = @{ @"level": VENum(number(@"level")) };
+    }
+  else if ([eid isEqualToString: @"contrast"])
+    {
+      service = @"avfilter.eq";
+      settings = @{ @"av.contrast": VEFraction(number(@"level")) };
+    }
+  else if ([eid isEqualToString: @"saturation"])
+    {
+      service = @"avfilter.eq";
+      settings = @{ @"av.saturation": VEFraction(number(@"level")) };
+    }
+  else if ([eid isEqualToString: @"mask"])
+    {
+      /* frei0r's alphaspot numbers its parameters; its shapes are picked
+       * by a value that it spreads over four kinds (rectangle, ellipse,
+       * triangle, diamond), and its size counts from the middle to the
+       * edge, so half the width and height the user sets. */
+      service = @"frei0r.alphaspot";
+      settings = @{
+        @"0": number(@"ellipse") >= 0.5 ? @"0.3" : @"0.0",
+        @"1": VENum(number(@"center-x")),
+        @"2": VENum(number(@"center-y")),
+        @"3": VENum(number(@"width") / 2.0),
+        @"4": VENum(number(@"height") / 2.0),
+        @"6": VENum(number(@"softness"))
+      };
+    }
+  else if ([eid isEqualToString: @"lut"])
+    {
+      if (![[NSFileManager defaultManager]
+             isReadableFileAtPath: effect.filePath ?: @""])
+        {
+          if (error)
+            *error = VEEffectError([NSString stringWithFormat:
+              _(@"The file of the lookup table effect cannot be read: %@"),
+              [effect.filePath length] > 0
+                ? effect.filePath : _(@"no file was chosen")]);
+          return nil;
+        }
+      service = @"avfilter.lut3d";
+      settings = @{ @"av.file": effect.filePath };
+    }
+  else if ([eid isEqualToString: @"grade"])
+    {
+      /* The nine numbers of a grade are named the same way in the model
+       * and in the filter apart from the separator. */
+      service = @"lift_gamma_gain";
+      NSMutableDictionary *bands = [NSMutableDictionary dictionary];
+      for (NSString *band in @[ @"lift", @"gamma", @"gain" ])
+        for (NSString *channel in @[ @"r", @"g", @"b" ])
+          bands[[NSString stringWithFormat: @"%@_%@", band, channel]] =
+            VENum(number([NSString stringWithFormat: @"%@-%@",
+                                   band, channel]));
+      settings = bands;
+    }
+  else if ([eid isEqualToString: @"temperature"])
+    {
+      service = @"avfilter.colortemperature";
+      settings = @{ @"av.temperature": VENum(number(@"kelvin")) };
+    }
+  else if ([eid isEqualToString: @"exposure"])
+    {
+      service = @"avfilter.exposure";
+      settings = @{ @"av.exposure": VENum(number(@"stops")) };
+    }
+  else if ([eid isEqualToString: @"sharpen"])
+    {
+      service = @"avfilter.unsharp";
+      settings = @{ @"av.luma_amount": VENum(number(@"amount")) };
+    }
+  else if ([eid isEqualToString: @"blur"])
+    {
+      /* box_blur radii are percent of frame size where 100% equals a
+       * blur radius of 10% of the width; convert requested pixels. */
+      NSString *percent = VENum(number(@"radius") * format.pixelScale
+                                * 1000.0 / format.width);
+      service = @"box_blur";
+      settings = @{ @"hradius": percent, @"vradius": percent };
+    }
+  else if ([eid isEqualToString: @"crop"])
+    {
+      /* In pixels of the film's frame, which use_profile maps onto the
+       * media's own size. */
+      service = @"crop";
+      settings = @{
+        @"use_profile": @"1",
+        @"left": VENum(lround(number(@"left") * format.width / 100.0)),
+        @"right": VENum(lround(number(@"right") * format.width / 100.0)),
+        @"top": VENum(lround(number(@"top") * format.height / 100.0)),
+        @"bottom": VENum(lround(number(@"bottom") * format.height / 100.0))
+      };
+    }
+  else if ([eid isEqualToString: @"resize"])
+    {
+      double w = MAX(number(@"width"), 16.0) * format.pixelScale;
+      double h = MAX(number(@"height"), 16.0) * format.pixelScale;
+      service = @"qtblend";
+      settings = @{
+        @"rect": [NSString stringWithFormat: @"%@ %@ %@x%@ 1",
+          VENum((format.width - w) / 2.0), VENum((format.height - h) / 2.0),
+          VENum(w), VENum(h)] };
+    }
+  else if ([eid isEqualToString: @"opacity"])
+    {
+      service = @"brightness";
+      settings = @{ @"level": @"1", @"alpha": VENum(number(@"opacity")) };
+    }
+  else
+    {
+      /* An effect from a plugin names its MLT filter and where each of
+       * its numbers goes, so it needs nothing from the engine. */
+      VEEffectDefinition *definition =
+        [VEEffectCatalog definitionForEffectID: eid];
+      if (definition.service == nil)
+        {
+          if (error)
+            *error = VEEffectError([NSString stringWithFormat:
+              _(@"The project uses the effect \"%@\", which this "
+                @"installation does not have."), eid]);
+          return nil;
+        }
+      service = definition.service;
+      NSMutableDictionary *numbers = [NSMutableDictionary dictionary];
+      for (VEEffectParameterSpec *spec in definition.parameters)
+        numbers[spec.property] = VENum(number(spec.name));
+      settings = numbers;
+    }
+  return [VEFilterSpec filterWithService: service settings: settings];
+}
+
++ (VEFilterSpec *)filterForAudioEffect:(VEAudioEffect *)effect
+{
+  double (^number)(NSString *) = ^double(NSString *name) {
+    return [effect valueForParameterNamed: name];
+  };
+  switch (effect.effectType)
+    {
+      case VEAudioEffectTypeEQ:
+        return [VEFilterSpec filterWithService: @"volume" settings: @{
+          @"level": VENum(number(@"gain")) }];
+
+      case VEAudioEffectTypeCompressor:
+        {
+          /* MLT has no dedicated compressor; sox's compand takes a
+           * transfer curve instead of threshold/ratio, so one is built:
+           * unity gain below the threshold, then the ratio's slope above
+           * it, continued past 0 dB since compand extrapolates a curve's
+           * last segment. The name of the sox effect comes first. */
+          double threshold = MIN(number(@"threshold"), -0.1);
+          double outAtZero = threshold - threshold / MAX(number(@"ratio"), 0.01);
+          return [VEFilterSpec filterWithService: @"sox.compand" settings: @{
+            @"effect": [NSString stringWithFormat:
+              @"compand %@,%@ -70,-70,%@,%@,0,%@",
+              VENum(number(@"attack") / 1000.0),
+              VENum(number(@"release") / 1000.0),
+              VENum(threshold), VENum(threshold), VENum(outAtZero)] }];
+        }
+
+      case VEAudioEffectTypeReverb:
+        {
+          /* sox's reverb takes its own six numbers, in percent/ms/dB
+           * rather than the model's 0..1 knobs; wetDry has no direct sox
+           * equivalent (the filter always keeps the dry signal unless run
+           * wet-only), so it becomes how loud the reverb tail is added on
+           * top of it. */
+          NSString *room = VENum(number(@"roomSize") * 100.0);
+          return [VEFilterSpec filterWithService: @"sox.reverb" settings: @{
+            @"effect": [NSString stringWithFormat: @"reverb %@ %@ %@ 100 0 %@",
+              room, VENum(number(@"damping") * 100.0), room,
+              VENum(-20.0 + number(@"wetDry") * 20.0)] }];
+        }
+
+      case VEAudioEffectTypeNormalize:
+        /* Single pass, so it needs no analysis run before playback. */
+        return [VEFilterSpec filterWithService: @"dynamic_loudness" settings: @{
+          @"target_loudness": VENum(number(@"target")) }];
+
+      case VEAudioEffectTypeNoiseReduction:
+        /* sox's own noisered needs a profile of the noise sampled from a
+         * quiet stretch of the SAME clip, a step this effect does not ask
+         * the user for; FFmpeg's afftdn needs no such profile, only a
+         * reduction amount, so strength maps onto that directly - up to
+         * 30 dB, well short of the filter's own 97 dB ceiling, since more
+         * starts to eat the wanted sound along with the noise. */
+        return [VEFilterSpec filterWithService: @"avfilter.afftdn" settings: @{
+          @"av.noise_reduction": VENum(MAX(number(@"strength") * 30.0, 0.01))
+        }];
+    }
+  return nil;
+}
+
+#pragma mark - What changes over the clip's time
+
+- (double)secondsAtFrame:(int)frame
+{
+  return frame / _format.fps;
+}
+
+- (double)valueOf:(VEKeyframes *)keyframes
+          atFrame:(int)frame
+          default:(double)value
+{
+  return keyframes.isEmpty
+    ? value : [keyframes valueAtTime: [self secondsAtFrame: frame]];
+}
+
+/* From nothing at the clip's first frame up to 1, and back to nothing at
+ * its last. */
+- (double)fadeAtFrame:(int)frame in:(double)inSeconds out:(double)outSeconds
+{
+  double level = 1.0;
+  int inFrames = VEFrameForSeconds(inSeconds, _format.fps);
+  int outFrames = VEFrameForSeconds(outSeconds, _format.fps);
+  if (inFrames > 1)
+    level *= MIN(1.0, frame / (double)(inFrames - 1));
+  if (outFrames > 1)
+    level *= MIN(1.0, (_last - frame) / (double)(outFrames - 1));
+  return level;
+}
+
+- (void)addBend:(int)frame to:(NSMutableIndexSet *)bends
+{
+  if (frame > 0 && frame < _last)
+    [bends addIndex: (NSUInteger)frame];
+}
+
+- (NSMutableIndexSet *)bendsOfKeyframes:(NSArray<VEKeyframes *> *)tracks
+{
+  NSMutableIndexSet *bends = [NSMutableIndexSet indexSetWithIndex: 0];
+  [bends addIndex: (NSUInteger)_last];
+  for (VEKeyframes *track in tracks)
+    for (NSNumber *time in [track keyTimes])
+      {
+        /* The frame before a key is where a held value ends. */
+        int frame = VEFrameForSeconds([time doubleValue], _format.fps);
+        [self addBend: frame - 1 to: bends];
+        [self addBend: frame to: bends];
+      }
+  return bends;
+}
+
+- (void)addBendsOfFadeIn:(double)inSeconds
+                     out:(double)outSeconds
+                      to:(NSMutableIndexSet *)bends
+{
+  [self addBend: VEFrameForSeconds(inSeconds, _format.fps) - 1 to: bends];
+  [self addBend: _last - VEFrameForSeconds(outSeconds, _format.fps) + 1
+             to: bends];
+}
+
+#pragma mark - Picture
+
+- (BOOL)isOnStoryline
+{
+  return [_project.timeline.mainTrack.clips indexOfObjectIdenticalTo: _clip]
+         != NSNotFound;
+}
+
+static double VEFadeOfTransition(VETransitionModel *transition)
+{
+  return transition == nil
+         || [transition.transitionID isEqualToString: VETransitionCut]
+    ? 0.0 : transition.durationSeconds;
+}
+
+/* How much smaller a turned picture has to be so that all of it is still
+ * in the frame. */
+- (double)scaleToFitWhenTurned
+{
+  double radians = _clip.rotationDegrees * M_PI / 180.0;
+  double c = fabs(cos(radians)), s = fabs(sin(radians));
+  if (s < 1e-6)
+    return 1.0;
+  double frameWidth = _format.width, frameHeight = _format.height;
+  double width = frameWidth, height = frameHeight;
+  VEMediaAsset *asset = [_project assetWithID: _clip.assetID];
+  if (!_clip.isTitleClip && asset.width > 0 && asset.height > 0)
+    {
+      double fit = MIN(frameWidth / asset.width, frameHeight / asset.height);
+      width = asset.width * fit;
+      height = asset.height * fit;
+    }
+  return MIN(frameWidth / (width * c + height * s),
+             frameHeight / (width * s + height * c));
+}
+
+/* The motion presets: how far along, how large, how far to the right as
+ * a part of the frame. A picture that is moved sideways is enlarged, so
+ * that no edge of it comes into view. */
+static void VEAutoMotion(VEAutoMotionPreset preset, double part,
+                         double *scale, double *shift)
+{
+  const double zoom = 0.2, travel = 0.1;
+  *scale = 1.0;
+  *shift = 0.0;
+  switch (preset)
+    {
+      case VEAutoMotionPresetNone:
+        break;
+      case VEAutoMotionPresetSlowZoomIn:
+        *scale = 1.0 + zoom * part;
+        break;
+      case VEAutoMotionPresetSlowZoomOut:
+        *scale = 1.0 + zoom * (1.0 - part);
+        break;
+      case VEAutoMotionPresetPanLeft:
+        *scale = 1.0 + zoom;
+        *shift = travel * (1.0 - 2.0 * part);
+        break;
+      case VEAutoMotionPresetPanRight:
+        *scale = 1.0 + zoom;
+        *shift = travel * (2.0 * part - 1.0);
+        break;
+      case VEAutoMotionPresetPanAndZoom:
+        *scale = 1.0 + zoom + zoom * part;
+        *shift = travel * (1.0 - 2.0 * part);
+        break;
+    }
+}
+
+/* Where the picture is in the frame, how it is turned and how much of it
+ * shows, all from the clip's settings, its keys and its motion preset
+ * together. */
+- (VEFilterSpec *)placement
+{
+  NSMutableIndexSet *bends = [self bendsOfKeyframes: @[
+    _clip.scaleKeyframes, _clip.positionXKeyframes, _clip.positionYKeyframes,
+    _clip.rotationKeyframes, _clip.opacityKeyframes ]];
+  [self addBend: _heldFrom to: bends];
+
+  double titleIn = 0.0, titleOut = 0.0;
+  if (_clip.isTitleClip)
+    {
+      titleIn = [_clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
+      titleOut = [_clip.titlePayload[VETitleFadeOutSecondsKey] doubleValue];
+    }
+  /* Overlay and title clips have no neighbour to mix with; their
+   * transitions fade the layer itself. The storyline mixes instead. */
+  if (![self isOnStoryline])
+    {
+      titleIn = MAX(titleIn, VEFadeOfTransition(_clip.transitionIn));
+      titleOut = MAX(titleOut, VEFadeOfTransition(_clip.transitionOut));
+    }
+  double opacityIn = _clip.opacityFadeInDuration;
+  double opacityOut = _clip.opacityFadeOutDuration;
+  [self addBendsOfFadeIn: titleIn out: titleOut to: bends];
+  [self addBendsOfFadeIn: opacityIn out: opacityOut to: bends];
+
+  double fit = [self scaleToFitWhenTurned];
+  int held = _heldFrom;
+  NSString *rect = VEAnimation(bends, 5, ^(int frame, double *v) {
+    frame = MIN(frame, held);
+    double motionScale, motionShift;
+    VEAutoMotion(_clip.autoMotionPreset, frame / (double)MAX(1, _last),
+                 &motionScale, &motionShift);
+    double scale = [self valueOf: _clip.scaleKeyframes atFrame: frame
+                         default: 1.0] * motionScale * fit;
+    v[2] = _format.width * scale;
+    v[3] = _format.height * scale;
+    v[0] = (_format.width - v[2]) / 2.0 + motionShift * _format.width
+           + _format.pixelScale * [self valueOf: _clip.positionXKeyframes
+                                        atFrame: frame default: 0.0];
+    v[1] = (_format.height - v[3]) / 2.0
+           + _format.pixelScale * [self valueOf: _clip.positionYKeyframes
+                                        atFrame: frame default: 0.0];
+    v[4] = MAX(0.0, MIN(1.0,
+             [self valueOf: _clip.opacityKeyframes atFrame: frame
+                   default: _clip.opacity]))
+           * [self fadeAtFrame: frame in: titleIn out: titleOut]
+           * [self fadeAtFrame: frame in: opacityIn out: opacityOut];
+  }, ^NSString *(const double *v) {
+    return [NSString stringWithFormat: @"%@ %@ %@x%@ %@", VENum(v[0]),
+                     VENum(v[1]), VENum(v[2]), VENum(v[3]), VENum(v[4])];
+  });
+  NSString *turn = VEAnimation(bends, 1, ^(int frame, double *v) {
+    v[0] = _clip.rotationDegrees
+           + [self valueOf: _clip.rotationKeyframes
+                   atFrame: MIN(frame, held) default: 0.0];
+  }, ^NSString *(const double *v) { return VENum(v[0]); });
+
+  NSString *untouched = [NSString stringWithFormat: @"0 0 %dx%d 1",
+                                  _format.width, _format.height];
+  BOOL turned = ![turn isEqualToString: @"0"];
+  /* Effects measure the picture itself with this filter behind them and
+   * the frame with its empty sides without, so any of them asks for it. */
+  if (!turned && [rect isEqualToString: untouched]
+      && [_clip.effects count] == 0
+      && !_clip.flipHorizontal && !_clip.flipVertical)
+    return nil;
+  NSMutableDictionary *settings =
+    [NSMutableDictionary dictionaryWithDictionary: @{ @"rect": rect }];
+  if (turned)
+    {
+      settings[@"rotation"] = turn;
+      settings[@"rotate_center"] = @"1";
+    }
+  return [VEFilterSpec filterWithService: @"qtblend" settings: settings];
+}
+
+- (NSArray<VEFilterSpec *> *)pictureFilters:(NSError **)error
+{
+  NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
+  if (_clip.stabilizationEnabled && !_clip.isTitleClip)
+    [filters addObject: [VEFilterSpec filterWithService: @"deshake"
+                                               settings: @{}]];
+
+  for (VEEffect *effect in _clip.effects)
+    {
+      VEFilterSpec *filter = [VEClipFilters filterForEffect: effect
+                                                     format: _format
+                                                      error: error];
+      if (filter == nil)
+        return nil;
+      [filters addObject: filter];
+    }
+
+  if (_clip.flipHorizontal || _clip.flipVertical)
+    {
+      /* A rectangle that is counted backwards mirrors what is drawn into
+       * it, with its transparency. */
+      int w = _format.width, h = _format.height;
+      BOOL across = _clip.flipHorizontal, down = _clip.flipVertical;
+      [filters addObject: [VEFilterSpec filterWithService: @"qtblend"
+        settings: @{
+          @"distort": @"1",
+          @"rect": [NSString stringWithFormat: @"%d %d %dx%d 1",
+                             across ? w : 0, down ? h : 0,
+                             across ? -w : w, down ? -h : h] }]];
+    }
+
+  VEFilterSpec *placement = [self placement];
+  if (placement != nil)
+    [filters addObject: placement];
+  return filters;
+}
+
+#pragma mark - Sound
+
+/* The clips that this one has to make room for (SPEC 20). */
+- (NSArray<VEClip *> *)clipsThatDuck
+{
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  if (_clip.duckingEffect.isEnabled)
+    return clips;
+  for (VETrack *track in _project.timeline.tracks)
+    if (!track.muted)
+      for (VEClip *other in track.clips)
+        if (other != _clip && other.duckingEffect.isEnabled
+            && other.timelineStart < _clip.timelineEnd
+            && other.timelineEnd > _clip.timelineStart)
+          [clips addObject: other];
+  return clips;
+}
+
+/* How loud the clip is under another one: down within the transition from
+ * where that one starts, and up again until it ends. */
+- (double)levelUnder:(VEClip *)other atFrame:(int)frame
+{
+  double time = _clip.timelineStart + [self secondsAtFrame: frame];
+  double inside = MIN(time - other.timelineStart, other.timelineEnd - time);
+  if (inside <= 0.0)
+    return 1.0;
+  double transition = MAX(other.duckingEffect.transitionDuration, 1e-6);
+  double reduction = MAX(0.0, MIN(1.0, other.duckingEffect.reduction));
+  return 1.0 - reduction * MIN(1.0, inside / transition);
+}
+
+- (NSArray<VEFilterSpec *> *)soundFilters
+{
+  /* Silence is silence, whatever else is set. */
+  if (_clip.muted)
+    return @[ [VEFilterSpec filterWithService: @"volume"
+                                     settings: @{ @"gain": @"0" }] ];
+
+  NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
+  if (fabs(_clip.audioGain - 1.0) > 1e-9)
+    [filters addObject:
+      [VEFilterSpec filterWithService: @"volume"
+                             settings: @{ @"gain": VENum(_clip.audioGain) }]];
+  for (VEAudioEffect *effect in _clip.audioEffects)
+    [filters addObject: [VEClipFilters filterForAudioEffect: effect]];
+
+  NSMutableIndexSet *bends =
+    [self bendsOfKeyframes: @[ _clip.volumeKeyframes ]];
+  [self addBendsOfFadeIn: _clip.fadeInSeconds out: _clip.fadeOutSeconds
+                      to: bends];
+  NSArray<VEClip *> *above = [self clipsThatDuck];
+  for (VEClip *other in above)
+    {
+      double transition = other.duckingEffect.transitionDuration;
+      for (NSNumber *time in @[ @(other.timelineStart),
+                                @(other.timelineStart + transition),
+                                @(other.timelineEnd - transition),
+                                @(other.timelineEnd) ])
+        [self addBend: VEFrameForSeconds([time doubleValue]
+                                         - _clip.timelineStart, _format.fps)
+                   to: bends];
+    }
+
+  double (^levelAt)(int) = ^double(int frame) {
+    double level =
+      MAX(0.0, [self valueOf: _clip.volumeKeyframes atFrame: frame
+                     default: _clip.volume])
+      * [self fadeAtFrame: frame in: _clip.fadeInSeconds
+                      out: _clip.fadeOutSeconds];
+    for (VEClip *other in above)
+      level *= [self levelUnder: other atFrame: frame];
+    return level;
+  };
+  NSString *level = VEAnimation(bends, 1, ^(int frame, double *v) {
+    v[0] = VEDecibels(levelAt(frame));
+  }, ^NSString *(const double *v) { return VENum(v[0]); });
+
+  /* A level that does not change is given as a factor, where nothing is
+   * exactly nothing. */
+  if ([level rangeOfString: @"="].location != NSNotFound)
+    [filters addObject: [VEFilterSpec filterWithService: @"volume"
+                                               settings: @{ @"level": level }]];
+  else if (fabs(levelAt(0) - 1.0) > 1e-9)
+    [filters addObject:
+      [VEFilterSpec filterWithService: @"volume"
+                             settings: @{ @"gain": VENum(levelAt(0)) }]];
+  return filters;
+}
+
+@end

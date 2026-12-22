@@ -9,19 +9,15 @@
 #import <fftw3.h>
 #import <math.h>
 #import "VESubtitleFile.h"
-#import "VEEffectCatalog.h"
+#import "VEClipFilters.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
 
-#import "VEDuckingEffect.h"
 #import "VEClip.h"
 #import "VEMediaAsset.h"
 #import "VEMLTRuntime.h"
 #import "VEProject.h"
 #import "VETrack.h"
-#import "VEAutoMotionPreset.h"
-#import "VEAudioEffect.h"
-#import "VESpeedKeyframe.h"
 #import "VEProxyManager.h"
 
 #include <framework/mlt.h>
@@ -31,62 +27,25 @@
 #include <string.h>
 #include <unistd.h>
 
-/* Locale-proof number formatting: MLT and libavfilter parse property
- * values expecting a '.' decimal separator, while GNUstep runs under the
- * user's locale where it may be a comma; every numeric string handed to
- * MLT goes through here. */
-static NSString *VENum(double value)
-{
-  char buf[64];
-  snprintf(buf, sizeof(buf), "%.6g", value);
-  for (char *p = buf; *p; p++)
-    if (*p == ',')
-      *p = '.';
-  return @(buf);
-}
-
-/* Fraction encoding for avfilter.eq parameters: its option parser has been
- * observed to reject decimal strings depending on ambient locale state at
- * filter init time, while integer fraction expressions always parse. */
-static NSString *VEFraction(double value)
-{
-  long scaled = lround(value * 1000.0);
-  return [NSString stringWithFormat: @"%ld/1000", scaled];
-}
-
-static int VEFrameForSeconds(double seconds, double fps)
-{
-  int f = (int) llround(seconds * fps);
-  return f < 0 ? 0 : f;
-}
-
-static double VEClamp(double v, double lo, double hi)
-{
-  if (v < lo)
-    return lo;
-  if (v > hi)
-    return hi;
-  return v;
-}
-
 @implementation VEMLTEngine
 {
   VEProject *_project;
 
+  /* The project was edited since the graph was built. */
+  BOOL _graphIsStale;
+
   /* Owned MLT handles, all recreated per synchronize and released in
    * -destroyGraph; kept explicitly so nothing leaks even when a later
-   * build step fails midway. */
+   * build step fails midway. Filters and transitions belong to what they
+   * are attached to. */
   mlt_profile _profile;
   mlt_tractor _tractor;
-  /* The SRT the subtitle filter reads; written per graph, removed with
-   * it. */
-  NSString *_subtitleFilePath;
+  mlt_producer _backgroundProducer;
   NSMutableArray<NSValue *> *_clipProducers;
   NSMutableArray<NSValue *> *_playlists;
-  NSMutableArray<NSValue *> *_filters;
-  NSMutableArray<NSValue *> *_transitions;
-  mlt_producer _backgroundProducer;
-  BOOL _destroyingGraph;
+  /* Pairs of what a playlist plays and the playlist, which listens to it
+   * and does not stop when it is closed. */
+  NSMutableArray<NSArray<NSValue *> *> *_listeners;
 
   /* Opened media, kept from one graph to the next: every edit rebuilds the
    * graph, and opening each file again made an edit in a long film take
@@ -97,54 +56,21 @@ static double VEClamp(double v, double lo, double hi)
   NSMutableDictionary<NSString *, NSMutableArray<NSValue *> *> *_sources;
   NSMutableDictionary<NSString *, NSNumber *> *_sourcesInUse;
 
-  /* Track-indexed rotation animations ("frame=value;...") collected while
-   * building rect animations, consumed when planting qtblend. */
-  NSMutableDictionary<NSString *, NSString *> *_rotationAnimations;
-
   double _fps;
   int _width;
   int _height;
+  double _pixelScale;
   double _durationSeconds;
   NSSize _previewSize;
 
-  /* Title PNGs rendered offscreen live until the next sync/dealloc. */
-  NSMutableArray<NSString *> *_tempFiles;
-
-  /* Mapping from clipID to the mlt_producer for that clip, used for
-   * in-place filter updates without rebuilding the whole graph. */
-  NSMutableDictionary<NSString *, NSValue *> *_clipProducersByID;
-
-  /* Mapping from clipID to array of effect filters (NSValue of mlt_filter)
-   * in the same order as VEClip.effects, used for effect parameter updates. */
-  NSMutableDictionary<NSString *, NSMutableArray *> *_effectFiltersByClipID;
-
-  /* Mapping from clipID to volume filter for that clip. */
-  NSMutableDictionary<NSString *, NSValue *> *_volumeFilterByClipID;
-
-  /* Mapping from clipID to opacity (brightness alpha) filter for that clip. */
-  NSMutableDictionary<NSString *, NSValue *> *_opacityFilterByClipID;
-
-  /* Mapping from clipID to fade-in brightness filter for that clip. */
-  NSMutableDictionary<NSString *, NSValue *> *_fadeInFilterByClipID;
-
-  /* Mapping from clipID to fade-out brightness filter for that clip. */
-  NSMutableDictionary<NSString *, NSValue *> *_fadeOutFilterByClipID;
-
-  /* Mapping from clipID to affine filter for auto-motion (SPEC 22). */
-  NSMutableDictionary<NSString *, NSValue *> *_autoMotionFilterByClipID;
-
-  /* Mapping from clipID to ducking volume filter for background clips (SPEC 20). */
-  NSMutableDictionary<NSString *, NSValue *> *_duckingFilterByClipID;
-
-  /* Mapping from clipID to array of audio effect filters (NSValue of mlt_filter)
-   * in the same order as VEClip.audioEffects, used for audio effect parameter updates. */
-  NSMutableDictionary<NSString *, NSMutableArray *> *_audioEffectFiltersByClipID;
-
-  /* Mapping from clipID to affine transform filter for flip/rotation (SPEC 33). */
-  NSMutableDictionary<NSString *, NSValue *> *_transformFilterByClipID;
-
-  /* Mapping from clipID to gain filter for audio boost (SPEC 40). */
-  NSMutableDictionary<NSString *, NSValue *> *_gainFilterByClipID;
+  /* What the graph reads from files that the engine writes: pictures of
+   * titles by their payload, wipe maps by their transition, and the
+   * subtitles. Pictures are kept while a title looks the same. */
+  NSString *_filesDirectory;
+  NSMutableDictionary<NSDictionary *, NSString *> *_titlePictures;
+  NSMutableSet<NSDictionary *> *_titlesInUse;
+  NSMutableDictionary<NSString *, NSString *> *_lumaMaps;
+  NSString *_subtitleFilePath;
 
   /* Real audio-out playback runs its own consumer against its own,
    * independent copy of the timeline: MLT's real-time consumer thread
@@ -156,15 +82,6 @@ static double VEClamp(double v, double lo, double hi)
    * of Play. */
   VEMLTEngine *_audioEngine;
   mlt_consumer _audioConsumer;
-
-  /* Separate tractor and profile for picture-in-picture preview. */
-  mlt_tractor _pipTractor;
-  mlt_profile _pipProfile;
-  /* The mirror opens every clip of the storyline again, so it is built
-   * when the small viewer first asks for a picture of a graph, not on
-   * every edit. */
-  BOOL _pipStale;
-  int _pipTotalFrames;
 
   /* Pictures made for the viewer by frame number, the one used last at
    * the end of the order; emptied by everything that changes the film or
@@ -178,35 +95,37 @@ static double VEClamp(double v, double lo, double hi)
  * small ones a narrow viewer asks for. */
 static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 
+static NSError *VEEngineError(VEMediaEngineError code, NSString *message)
+{
+  return [NSError errorWithDomain: VEMediaEngineErrorDomain
+                             code: code
+                         userInfo: @{ NSLocalizedDescriptionKey: message }];
+}
+
+static NSError *VEMissingServiceError(NSString *service)
+{
+  return VEEngineError(VEMediaEngineErrorServiceUnavailable,
+    [NSString stringWithFormat:
+      _(@"The media engine on this system lacks \"%@\", which this film "
+        @"needs."), service]);
+}
+
 - (instancetype)init
 {
   self = [super init];
   if (self)
     {
       _clipProducers = [[NSMutableArray alloc] init];
+      _playlists = [[NSMutableArray alloc] init];
+      _listeners = [[NSMutableArray alloc] init];
       _sources = [[NSMutableDictionary alloc] init];
+      _sourcesInUse = [[NSMutableDictionary alloc] init];
+      _titlePictures = [[NSMutableDictionary alloc] init];
+      _titlesInUse = [[NSMutableSet alloc] init];
+      _lumaMaps = [[NSMutableDictionary alloc] init];
       _frameCache = [[NSMutableDictionary alloc] init];
       _frameCacheOrder = [[NSMutableArray alloc] init];
-      _sourcesInUse = [[NSMutableDictionary alloc] init];
-      _playlists = [[NSMutableArray alloc] init];
-      _filters = [[NSMutableArray alloc] init];
-      _transitions = [[NSMutableArray alloc] init];
-      _rotationAnimations = [[NSMutableDictionary alloc] init];
-      _tempFiles = [[NSMutableArray alloc] init];
-      _clipProducersByID = [[NSMutableDictionary alloc] init];
-      _effectFiltersByClipID = [[NSMutableDictionary alloc] init];
-      _volumeFilterByClipID = [[NSMutableDictionary alloc] init];
-      _opacityFilterByClipID = [[NSMutableDictionary alloc] init];
-      _fadeInFilterByClipID = [[NSMutableDictionary alloc] init];
-      _fadeOutFilterByClipID = [[NSMutableDictionary alloc] init];
-      _autoMotionFilterByClipID = [[NSMutableDictionary alloc] init];
-      _duckingFilterByClipID = [[NSMutableDictionary alloc] init];
-      _audioEffectFiltersByClipID = [[NSMutableDictionary alloc] init];
-      _transformFilterByClipID = [[NSMutableDictionary alloc] init];
-      _gainFilterByClipID = [[NSMutableDictionary alloc] init];
-      _pipTractor = NULL;
-      _pipProfile = NULL;
-      _destroyingGraph = NO;
+      _pixelScale = 1.0;
       _previewSize = NSMakeSize(320, 240);
       VEMLTEnsureRuntime();
     }
@@ -217,15 +136,25 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 {
   [self stopAudioPlayback];
   [_audioEngine release];
-  [self removeSubtitleFile];
   [self destroyGraph];
   [self closeSourcesBeyondUse];
+  if (_profile)
+    mlt_profile_close(_profile);
+  if (_filesDirectory != nil)
+    [[NSFileManager defaultManager] removeItemAtPath: _filesDirectory
+                                               error: NULL];
+  [_filesDirectory release];
+  [_subtitleFilePath release];
+  [_titlePictures release];
+  [_titlesInUse release];
+  [_lumaMaps release];
+  [_clipProducers release];
+  [_playlists release];
+  [_listeners release];
   [_sources release];
   [_sourcesInUse release];
   [_frameCache release];
   [_frameCacheOrder release];
-  for (NSString *path in _tempFiles)
-    [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
   [_project release];
   [super dealloc];
 }
@@ -234,13 +163,12 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
 
 - (void)destroyGraph
 {
-  if (_destroyingGraph)
-    return;
-  _destroyingGraph = YES;
+  for (NSArray<NSValue *> *pair in _listeners)
+    mlt_events_disconnect((mlt_properties)[pair[0] pointerValue],
+                          [pair[1] pointerValue]);
+  [_listeners removeAllObjects];
 
-  /* Close tractor first - this releases multitrack/field and everything
-   * attached to them (including transitions and filters that are also in
-   * our arrays). After this, we must NOT close transitions/filters again. */
+  /* The tractor goes first, with the transitions planted in it. */
   if (_tractor)
     {
       mlt_tractor_close(_tractor);
@@ -251,65 +179,96 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
       mlt_producer_close(_backgroundProducer);
       _backgroundProducer = NULL;
     }
-  if (_pipTractor)
-    {
-      mlt_tractor_close(_pipTractor);
-      _pipTractor = NULL;
-    }
-  /* Do NOT close _pipProfile here - it shares internal data with _profile
-   * via memcpy, so closing it would corrupt _profile. The PiP tractor
-   * doesn't own the profile, and the next buildPiPTractorForProject will
-   * create a fresh profile anyway. */
-  _pipProfile = NULL;
-  _pipStale = NO;
-  [self invalidateFrameCache];
-  /* Playlists and clip producers are NOT attached to tractor and must be
-   * closed separately. Transitions and filters WERE attached to tractor's
-   * field and are now invalid after tractor_close - just clear the arrays. */
-  [self disconnectSourcesFromGraph];
-  for (NSValue *boxed in _playlists)
-    {
-      mlt_playlist p;
-      [boxed getValue: &p];
-      if (p)
-        mlt_playlist_close(p);
-    }
+  for (NSValue *boxed in [_playlists reverseObjectEnumerator])
+    mlt_playlist_close([boxed pointerValue]);
   [_playlists removeAllObjects];
   for (NSValue *boxed in _clipProducers)
-    {
-      mlt_producer p;
-      [boxed getValue: &p];
-      if (p)
-        mlt_producer_close(p);
-    }
+    mlt_producer_close([boxed pointerValue]);
   [_clipProducers removeAllObjects];
   [_sourcesInUse removeAllObjects];
-  /* Transitions and filters were attached to tractor's field and are now
-   * invalid - just clear the arrays without closing (avoids double-close) */
-  [_transitions removeAllObjects];
-  [_filters removeAllObjects];
-  [_rotationAnimations removeAllObjects];
-  [_clipProducersByID removeAllObjects];
-  [_effectFiltersByClipID removeAllObjects];
-  [_volumeFilterByClipID removeAllObjects];
-  [_opacityFilterByClipID removeAllObjects];
-  [_fadeInFilterByClipID removeAllObjects];
-  [_fadeOutFilterByClipID removeAllObjects];
-  [_autoMotionFilterByClipID removeAllObjects];
-  [_duckingFilterByClipID removeAllObjects];
-  [_audioEffectFiltersByClipID removeAllObjects];
-  [_transformFilterByClipID removeAllObjects];
-  [_gainFilterByClipID removeAllObjects];
+  [_titlesInUse removeAllObjects];
+  [self invalidateFrameCache];
   _durationSeconds = 0.0;
-  _destroyingGraph = NO;
 }
 
-- (void)clearTempFiles
+/* A new empty playlist, which lives as long as the graph. */
+- (mlt_playlist)playlist:(NSError **)error
+{
+  mlt_playlist playlist = mlt_playlist_new(_profile);
+  if (playlist == NULL)
+    {
+      if (error)
+        *error = VEMissingServiceError(@"playlist");
+      return NULL;
+    }
+  [_playlists addObject: [NSValue valueWithPointer: playlist]];
+  return playlist;
+}
+
+- (void)notePlaylist:(mlt_playlist)playlist plays:(mlt_producer)producer
+{
+  mlt_producer parent = mlt_producer_cut_parent(producer);
+  [_listeners addObject: @[
+    [NSValue valueWithPointer: MLT_PRODUCER_PROPERTIES(parent)],
+    [NSValue valueWithPointer: playlist] ]];
+}
+
+/* MLT's own service for a filter; nothing is left out because it is
+ * missing. */
+- (mlt_filter)attach:(VEFilterSpec *)spec
+                  to:(mlt_service)service
+               error:(NSError **)error
+{
+  mlt_filter filter =
+    mlt_factory_filter(_profile, spec.service.UTF8String, NULL);
+  if (filter == NULL)
+    {
+      if (error)
+        *error = VEMissingServiceError(spec.service);
+      return NULL;
+    }
+  mlt_properties properties = MLT_FILTER_PROPERTIES(filter);
+  for (NSString *name in spec.settings)
+    mlt_properties_set(properties, name.UTF8String,
+                       [spec.settings[name] UTF8String]);
+  mlt_service_attach(service, filter);
+  mlt_filter_close(filter);   // the service keeps its own reference
+  return filter;
+}
+
+- (BOOL)attachAll:(NSArray<VEFilterSpec *> *)specs
+               to:(mlt_service)service
+            error:(NSError **)error
+{
+  for (VEFilterSpec *spec in specs)
+    if ([self attach: spec to: service error: error] == NULL)
+      return NO;
+  return YES;
+}
+
+#pragma mark - Files
+
+- (NSString *)pathForNewFile:(NSString *)name
 {
   NSFileManager *fm = [NSFileManager defaultManager];
-  for (NSString *path in _tempFiles)
-    [fm removeItemAtPath: path error: nil];
-  [_tempFiles removeAllObjects];
+  if (_filesDirectory == nil)
+    _filesDirectory = [[NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"VideoEdit-graph-%@",
+                [[NSUUID UUID] UUIDString]]] copy];
+  [fm createDirectoryAtPath: _filesDirectory
+      withIntermediateDirectories: YES attributes: nil error: NULL];
+  return [_filesDirectory stringByAppendingPathComponent: name];
+}
+
+- (void)removeUnusedTitles
+{
+  for (NSDictionary *payload in [_titlePictures allKeys])
+    if (![_titlesInUse containsObject: payload])
+      {
+        [[NSFileManager defaultManager] removeItemAtPath: _titlePictures[payload]
+                                                   error: NULL];
+        [_titlePictures removeObjectForKey: payload];
+      }
 }
 
 #pragma mark - Profile
@@ -345,6 +304,7 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   /* Opened media belongs to the profile it was opened for. */
   [self destroyGraph];
   [self closeSourcesBeyondUse];
+  [self removeUnusedTitles];   // drawn for the old frame
   if (_profile)
     {
       mlt_profile_close(_profile);
@@ -414,6 +374,11 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
  * qtblend can composite it full-frame (PLAN decision 6). */
 - (NSString *)renderTitlePNG:(NSDictionary *)payload error:(NSError **)error
 {
+  if (payload == nil)
+    payload = @{};
+  [_titlesInUse addObject: payload];
+  if (_titlePictures[payload] != nil)
+    return _titlePictures[payload];
   if (![self canRenderTitles: error])
     return nil;
 
@@ -443,18 +408,8 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                          _(@"The title graphic could not be rendered.") }];
       return nil;
     }
-  NSString *dir =
-    [NSTemporaryDirectory() stringByAppendingPathComponent:
-           [NSString stringWithFormat: @"VideoEdit-titles-%ld",
-                 (long) getpid()]];
-  [[NSFileManager defaultManager] createDirectoryAtPath: dir
-                            withIntermediateDirectories: YES
-                                                 attributes: nil
-                                                      error: nil];
-  NSString *path =
-    [dir stringByAppendingPathComponent:
-           [NSString stringWithFormat: @"title-%@.png",
-                 [NSUUID UUID].UUIDString]];
+  NSString *path = [self pathForNewFile:
+    [NSString stringWithFormat: @"title-%@.png", [NSUUID UUID].UUIDString]];
   if (![png writeToFile: path atomically: YES])
     {
       if (error)
@@ -465,21 +420,16 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                          _(@"The title graphic could not be written.") }];
       return nil;
     }
-  [_tempFiles addObject: path];
+  _titlePictures[payload] = path;
   return path;
 }
 
 #pragma mark - Opened media
 
-/* A cut of opened media for one clip: its own range and filters over a
- * decoder that no other clip of this graph uses. */
-- (mlt_producer)newCutOfService:(NSString *)service
-                       resource:(NSString *)resource
-{
-  return [self newCutOfService: service resource: resource properties: nil];
-}
-
-/* Properties that change what the media produces (the frame a hold
+/* A cut of opened media for one clip: its own range over a decoder that
+ * no other clip of this graph uses.
+ *
+ * Properties that change what the media produces (the frame a hold
  * repeats) are set on the opened media, so media opened with other ones
  * is other media. */
 - (mlt_producer)newCutOfService:(NSString *)service
@@ -519,22 +469,6 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
   return mlt_producer_cut(source, 0, mlt_producer_get_length(source) - 1);
 }
 
-/* A playlist listens to the media its clips are cut from and does not
- * stop when it is closed; the next graph's filters on the same media
- * would then call into the closed one. */
-- (void)disconnectSourcesFromGraph
-{
-  for (NSMutableArray<NSValue *> *opened in [_sources allValues])
-    for (NSValue *boxedSource in opened)
-      {
-        mlt_producer source;
-        [boxedSource getValue: &source];
-        mlt_properties sp = MLT_PRODUCER_PROPERTIES(source);
-        for (NSValue *boxed in _playlists)
-          mlt_events_disconnect(sp, [boxed pointerValue]);
-      }
-}
-
 /* Media the last graph did not need any more is closed, so a file taken
  * out of the film is not held open for as long as the project is. */
 - (void)closeSourcesBeyondUse
@@ -555,40 +489,32 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
     }
 }
 
-#pragma mark - Clip producers
+#pragma mark - Clips
 
-/* Builds one producer per clip instance (producers are never shared across
- * clips or threads), maps source range through speed, attaches clip-local
- * filters, then narrows the playable range. */
-- (mlt_producer)producerForClip:(VEClip *)clip
-                       inProject:(VEProject *)project
-                           error:(NSError **)error
+/* The part of its media that a clip shows, in the film's frames. */
+- (mlt_producer)mediaOfClip:(VEClip *)clip
+                lengthFrames:(int)lengthFrames
+                       error:(NSError **)error
 {
   NSString *service = nil;
   NSString *resource = nil;
   /* A freeze frame repeats one picture; speed and direction mean nothing
    * to it. */
   BOOL frozen = clip.isFrozen && !clip.isTitleClip;
-  BOOL hasSpeedKeyframes = !frozen && [clip.speedKeyframes count] > 0;
-  double speed = (hasSpeedKeyframes || frozen) ? 1.0
-    : (fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0);
-  /* Backwards playback is a negative timewarp speed; the source length
-   * is needed to find where the reversed stream starts. */
-  BOOL reversed = !hasSpeedKeyframes && !frozen && clip.isReversed
-                  && !clip.isTitleClip;
-  double sourceLength = 0.0;
+  double speed = !frozen && fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
+  /* Backwards playback is a negative timewarp speed. */
+  BOOL reversed = !frozen && clip.isReversed && !clip.isTitleClip;
 
   if (clip.isTitleClip)
     {
       NSString *png = [self renderTitlePNG: clip.titlePayload error: error];
       if (!png)
         return NULL;
-      service = @"qimage";
       resource = png;
     }
   else
     {
-      VEMediaAsset *asset = [project assetWithID: clip.assetID];
+      VEMediaAsset *asset = [_project assetWithID: clip.assetID];
       if (!asset)
         {
           if (error)
@@ -616,38 +542,27 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
         {
           resource = asset.fileURL.path;
         }
-      sourceLength = asset.durationSeconds;
-      /* Use timewarp only when no speed keyframes and speed is not 1.0 */
       if (frozen)
         service = @"hold";
-      else if (!hasSpeedKeyframes && (speed != 1.0 || reversed))
+      else if (speed != 1.0 || reversed)
         service = @"timewarp";
     }
 
-  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
-  if (lengthFrames < 1)
-    lengthFrames = 1;
-
   mlt_producer producer = NULL;
-  if (clip.isTitleClip)
-    {
-      /* A title's picture is drawn anew for every graph, so there is
-       * nothing to keep. */
-      producer = mlt_factory_producer(_profile,
-                                      service.fileSystemRepresentation,
-                                      resource.fileSystemRepresentation);
-      if (!producer)
-        producer = mlt_factory_producer(_profile, "pixbuf",
-                                        resource.fileSystemRepresentation);
-    }
-  else if ([service isEqualToString: @"timewarp"])
+  if ([service isEqualToString: @"timewarp"])
     {
       /* timewarp resource syntax is "[speed:]resource"; a negative speed
-       * plays the source backwards. */
+       * plays the source backwards. It is opened through the loader like
+       * any other media: what fits the picture into the frame and brings
+       * the sound to the film's sample rate is added there, and warped
+       * media needs both as much as any other. */
       NSString *warpResource =
-        [NSString stringWithFormat: @"%@:%@",
+        [NSString stringWithFormat: @"%@:%@:%@", service,
                   VENum(reversed ? -speed : speed), resource];
-      producer = [self newCutOfService: service resource: warpResource];
+      producer = [self newCutOfService: nil
+                              resource: warpResource
+                            properties: @{
+                              @"warp_pitch": @(clip.keepsPitch ? 1 : 0) }];
     }
   else if (frozen)
     producer = [self newCutOfService: service
@@ -657,11 +572,10 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
                             @"length": @(lengthFrames),
                             @"out": @(lengthFrames - 1) }];
   else
-    producer = [self newCutOfService: service resource: resource];
+    producer = [self newCutOfService: nil resource: resource properties: nil];
 
   if (!producer)
     {
-      NSLog(@"DEBUG producerForClip: FAILED service=%@ resource=%@ clipID=%@", service, resource, clip.uniqueID);
       if (error)
         *error =
           [NSError errorWithDomain: VEMediaEngineErrorDomain
@@ -676,935 +590,126 @@ static const NSUInteger kVEFrameCacheByteLimit = 96 * 1024 * 1024;
       return NULL;
     }
 
-  /* Filters attach before the range is narrowed so their own ranges stay
-   * "follow the producer"; every animated value is expressed in producer
-   * frames and therefore needs the clip's in-point as offset. */
   /* timewarp position p shows source time p*speed/fps, so the clip start
-   * sits at sourceIn*speed seconds inside the warped stream. */
+   * sits sourceIn/speed seconds into the warped stream. */
   int inFrame;
   if (frozen)
     inFrame = 0;
   else if (reversed)
-    {
-      /* The reversed stream starts at the end of the source, so what was
-       * the out point is now the distance from its beginning. */
-      double fromEnd = MAX(sourceLength - clip.sourceOut, 0.0);
-      inFrame = VEFrameForSeconds(fromEnd * speed, _fps);
-    }
+    /* The reversed stream starts at the end of the source, so the out
+     * point is found by counting back from the stream's own length. */
+    inFrame = MAX(0, mlt_producer_get_length(producer)
+                     - VEFrameForSeconds(clip.sourceOut / speed, _fps));
   else
-    inFrame = speed == 1.0
-                ? VEFrameForSeconds(clip.sourceIn, _fps)
-                : VEFrameForSeconds(clip.sourceIn * speed, _fps);
-  [self attachFiltersToProducer: producer
-                         forClip: clip
-                       inProject: project
-                        inFrame: inFrame
-                   lengthFrames: lengthFrames];
+    inFrame = VEFrameForSeconds(clip.sourceIn / speed, _fps);
   mlt_producer_set_in_and_out(producer, inFrame,
                               inFrame + lengthFrames - 1);
-
   [_clipProducers addObject: [NSValue valueWithPointer: producer]];
-  _clipProducersByID[clip.uniqueID] = [NSValue valueWithPointer: producer];
   return producer;
 }
 
-#pragma mark - Filters
-
-/* Builds an MLT animation string for the volume of a background clip,
- * accounting for all foreground clips that have ducking enabled.
- * Returns nil if no ducking applies to this background clip.
- * The animation string uses frame numbers relative to the producer's
- * frame 0 (i.e., relative to the background clip's timelineStart). */
-- (NSString *)duckingVolumeAnimationForBackgroundClip:(VEClip *)bgClip
-                                          inProject:(VEProject *)project
+- (VEFilmFormat)filmFormat
 {
-  double bgStart = bgClip.timelineStart;
-  double bgEnd = bgClip.timelineEnd;
-
-  NSMutableArray<NSNumber *> *boundaryTimes = [NSMutableArray array];
-  NSMutableDictionary<NSNumber *, NSNumber *> *levelAtTime = [NSMutableDictionary dictionary];
-  [boundaryTimes addObject: @(bgStart)];
-  [boundaryTimes addObject: @(bgEnd)];
-  levelAtTime[@(bgStart)] = @(1.0);
-  levelAtTime[@(bgEnd)] = @(1.0);
-
-  for (VETrack *track in project.timeline.tracks)
-    {
-      for (VEClip *fgClip in track.clips)
-        {
-          if (fgClip.duckingEffect == nil || !fgClip.duckingEffect.isEnabled)
-            continue;
-
-          double fgStart = fgClip.timelineStart;
-          double fgEnd = fgClip.timelineEnd;
-
-          double overlapStart = MAX(bgStart, fgStart);
-          double overlapEnd = MIN(bgEnd, fgEnd);
-          if (overlapEnd <= overlapStart)
-            continue;
-
-          double transDur = fgClip.duckingEffect.transitionDuration;
-          double reduction = fgClip.duckingEffect.reduction;
-          double duckedLevel = 1.0 - reduction;
-          if (duckedLevel < 0.01)
-            duckedLevel = 0.01;
-
-          double fadeInStart = overlapStart;
-          double fadeInEnd = MIN(overlapStart + transDur, overlapEnd);
-          double fadeOutStart = MAX(overlapEnd - transDur, overlapStart);
-          double fadeOutEnd = overlapEnd;
-
-          NSArray *existingTimes = [boundaryTimes copy];
-          for (NSNumber *t in existingTimes)
-            {
-              double tv = t.doubleValue;
-              if (tv > fadeInStart && tv < fadeInEnd)
-                {
-                  [boundaryTimes addObject: @(fadeInStart)];
-                  [boundaryTimes addObject: @(fadeInEnd)];
-                }
-              if (tv > fadeOutStart && tv < fadeOutEnd)
-                {
-                  [boundaryTimes addObject: @(fadeOutStart)];
-                  [boundaryTimes addObject: @(fadeOutEnd)];
-                }
-            }
-          [boundaryTimes addObject: @(fadeInStart)];
-          [boundaryTimes addObject: @(fadeInEnd)];
-          [boundaryTimes addObject: @(fadeOutStart)];
-          [boundaryTimes addObject: @(fadeOutEnd)];
-
-          double currentLevel = [levelAtTime[@(fadeInStart)] doubleValue];
-          double newLevel = currentLevel * duckedLevel;
-          levelAtTime[@(fadeInStart)] = @(currentLevel);
-          levelAtTime[@(fadeInEnd)] = @(newLevel);
-          levelAtTime[@(fadeOutStart)] = @(newLevel);
-          levelAtTime[@(fadeOutEnd)] = @(currentLevel);
-        }
-    }
-
-  if ([boundaryTimes count] <= 2)
-    return nil;
-
-  [boundaryTimes sortUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
-    return [a compare: b];
-  }];
-
-  NSMutableString *anim = [NSMutableString string];
-  double prevLevel = 1.0;
-  for (NSUInteger i = 0; i < [boundaryTimes count]; i++)
-    {
-      double t = [boundaryTimes[i] doubleValue];
-      double frame = (t - bgStart) * _fps;
-      if (frame < 0)
-        frame = 0;
-      double level = [levelAtTime[@(t)] doubleValue];
-      if (fabs(level - prevLevel) > 1e-9 || i == 0)
-        {
-          if (anim.length > 0)
-            [anim appendString: @";"];
-          [anim appendFormat: @"%@=%@", VENum(frame), VENum(level)];
-          prevLevel = level;
-        }
-    }
-
-  return anim.length > 0 ? anim : nil;
+  VEFilmFormat format = { _fps, _width, _height, _pixelScale };
+  return format;
 }
 
-/* Encodes a VEKeyframes track (seconds relative to clip start) as an MLT
- * animation string like "0=1.0;25=0.5"; constant fallback otherwise.
- * Frames are expressed in producer time, so clip-local key times shift by
- * the clip's source-in frame. */
-- (NSString *)animationStringForKeyframes:(VEKeyframes *)keyframes
-                             defaultValue:(double)defaultValue
-                              clipSeconds:(double)clipSeconds
-                             offsetFrames:(int)offsetFrames
+/* A clip is a small playlist of its own with everything that is set on
+ * the clip attached to it, so its settings count from the clip's first
+ * frame and stay with it wherever its frames are used: a mix takes them
+ * from the playlist, not from the track. */
+- (mlt_producer)producerForClip:(VEClip *)clip
+                        onTrack:(VETrack *)track
+                     heldFrames:(int)heldFrames
+                          error:(NSError **)error
 {
-  NSArray<NSNumber *> *times = keyframes.keyTimes;
-  if (times.count == 0)
-    return VENum(defaultValue);
-  NSMutableString *s = [NSMutableString string];
-  for (NSUInteger i = 0; i < times.count; i++)
-    {
-      double t = times[i].doubleValue;
-      if (i > 0)
-        [s appendString: @";"];
-      /* MLT reads the character before "=" as how the value travels to
-       * the next key: nothing is a straight line, "c" eases in and out
-       * (the curve the model computes too) and "|" holds. */
-      NSString *type = @"";
-      switch ([keyframes styleAtTime: t])
-        {
-          case VEKeyframeStyleSmooth: type = @"c"; break;
-          case VEKeyframeStyleHold: type = @"|"; break;
-          case VEKeyframeStyleLinear: break;
-        }
-      [s appendFormat: @"%@%@=%@",
-            VENum((double) (offsetFrames + VEFrameForSeconds(t, _fps))),
-            type,
-            VENum([keyframes valueAtTime: t])];
-    }
-  /* Hold the last key until the clip ends so the tail never reverts. */
-  double lastTime = times.lastObject.doubleValue;
-  int endFrame = offsetFrames + VEFrameForSeconds(clipSeconds, _fps);
-  if (lastTime < clipSeconds - 1e-9)
-    [s appendFormat: @";%@=%@", VENum((double) endFrame),
-          VENum([keyframes valueAtTime: lastTime])];
-  return s;
-}
+  int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+  mlt_producer media = [self mediaOfClip: clip lengthFrames: lengthFrames
+                                   error: error];
+  if (media == NULL)
+    return NULL;
 
-- (void)attachFiltersToProducer:(mlt_producer)producer
-                           forClip:(VEClip *)clip
-                         inProject:(VEProject *)project
-                          inFrame:(int)inFrame
-                     lengthFrames:(int)lengthFrames
-{
-  /* --- speed ramping (SPEC 18): avfilter.video.speed with animation --- */
-  if ([clip.speedKeyframes count] > 0 && !clip.isFrozen)
+  /* The outgoing picture stands still while a move runs, the way an
+   * effects machine froze it in its frame store before flying the new
+   * picture in. */
+  if (heldFrames > 0)
     {
-      mlt_filter speedFilter = mlt_factory_filter(_profile, "avfilter.video.speed", NULL);
-      if (speedFilter)
-        {
-          mlt_properties sp = mlt_filter_properties(speedFilter);
-          NSMutableString *speedAnim = [NSMutableString string];
-          for (VESpeedKeyframe *skf in clip.speedKeyframes)
-            {
-              if (speedAnim.length > 0)
-                [speedAnim appendString: @";"];
-              double frame = (double) (inFrame + VEFrameForSeconds(skf.time, _fps));
-              [speedAnim appendFormat: @"%@=%@", VENum(frame), VENum(skf.speed)];
-            }
-          /* Hold last speed until clip ends */
-          if (clip.speedKeyframes.count > 0)
-            {
-              VESpeedKeyframe *lastKf = clip.speedKeyframes.lastObject;
-              int endFrame = inFrame + lengthFrames - 1;
-              if (lastKf.time < clip.timelineDuration - 1e-9)
-                [speedAnim appendFormat: @";%@=%@", VENum((double) endFrame), VENum(lastKf.speed)];
-            }
-          mlt_properties_set(sp, "speed", [speedAnim UTF8String]);
-          mlt_service_attach((mlt_service) producer, speedFilter);
-          [_filters addObject: [NSValue valueWithPointer: speedFilter]];
-        }
-      else
-        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'avfilter.video.speed' "
-              @"unavailable; speed ramping skipped for clip %@",
-              clip.uniqueID);
+      VEFilterSpec *freeze =
+        [VEFilterSpec filterWithService: @"freeze" settings: @{
+          @"frame": [NSString stringWithFormat: @"%d",
+                              lengthFrames - heldFrames] }];
+      mlt_filter hold = [self attach: freeze to: MLT_PRODUCER_SERVICE(media)
+                               error: error];
+      if (hold == NULL)
+        return NULL;
+      int end = mlt_producer_get_in(media) + lengthFrames;
+      mlt_filter_set_in_and_out(hold, end - heldFrames, end - 1);
     }
 
-  /* --- video stabilization (deshake filter) --- */
-  if (clip.stabilizationEnabled && !clip.isTitleClip)
+  mlt_playlist playlist = [self playlist: error];
+  if (playlist == NULL)
+    return NULL;
+  mlt_playlist_append(playlist, media);
+  [self notePlaylist: playlist plays: media];
+  /* Media that ends before the clip does, by a frame lost to rounding or
+   * because the file was replaced by a shorter one, stays on its last
+   * picture; the clips behind it would move otherwise. */
+  int missing = lengthFrames - mlt_producer_get_playtime(media);
+  if (missing > 0)
     {
-      mlt_filter stabFilter = mlt_factory_filter(_profile, "deshake", NULL);
-      if (stabFilter)
-        {
-          mlt_service_attach((mlt_service) producer, stabFilter);
-          [_filters addObject: [NSValue valueWithPointer: stabFilter]];
-        }
-      else
-        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'deshake' "
-              @"unavailable; video stabilization skipped for clip %@",
-              clip.uniqueID);
+      int last = mlt_producer_get_out(media);
+      mlt_playlist_append_io(playlist, mlt_producer_cut_parent(media),
+                             last, last);
+      [self notePlaylist: playlist plays: media];
+      mlt_playlist_repeat_clip(playlist, 1, missing);
     }
 
-  /* --- audio level (SPEC 19): volume/mute/keyframes --- */
-  VEMediaAsset *asset =
-    clip.isTitleClip ? nil : [project assetWithID: clip.assetID];
-  BOOL audioRelevant =
-    (asset && asset.hasAudio) || !clip.volumeKeyframes.isEmpty;
-
-  /* --- audio gain (SPEC 40): boost/reduce before volume --- */
-  if (audioRelevant && clip.audioGain != 1.0)
+  mlt_producer producer = mlt_playlist_producer(playlist);
+  mlt_service service = MLT_PRODUCER_SERVICE(producer);
+  VEClipFilters *filters =
+    [[[VEClipFilters alloc] initWithClip: clip
+                                 project: _project
+                                  format: [self filmFormat]
+                            lengthFrames: lengthFrames
+                              heldFrames: heldFrames] autorelease];
+  if (track.mediaType == VETrackMediaTypeVideo)
     {
-      mlt_filter gain = mlt_factory_filter(_profile, "volume", NULL);
-      if (gain)
-        {
-          mlt_properties gp = mlt_filter_properties(gain);
-          mlt_properties_set(gp, "gain", [VENum(clip.audioGain) UTF8String]);
-          mlt_service_attach((mlt_service) producer, gain);
-          [_filters addObject: [NSValue valueWithPointer: gain]];
-          _gainFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: gain];
-        }
+      NSArray<VEFilterSpec *> *picture = [filters pictureFilters: error];
+      if (picture == nil
+          || ![self attachAll: picture to: service error: error])
+        return NULL;
     }
-
-  if (audioRelevant)
-    {
-      double baseVolume = clip.muted ? 0.0 : clip.volume;
-      mlt_filter volume = mlt_factory_filter(_profile, "volume", NULL);
-      if (volume)
-        {
-          mlt_properties vp = mlt_filter_properties(volume);
-          mlt_properties_set(vp, "level",
-              [[self animationStringForKeyframes: clip.volumeKeyframes
-                                    defaultValue: baseVolume
-                                     clipSeconds: clip.timelineDuration
-                                    offsetFrames: inFrame]
-                UTF8String]);
-          mlt_service_attach((mlt_service) producer, volume);
-          [_filters addObject: [NSValue valueWithPointer: volume]];
-          _volumeFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: volume];
-        }
-      else
-        NSLog(@"[VEMediaEngine] WARNING: MLT filter 'volume' unavailable; "
-              @"clip %@ plays at full level",
-              clip.uniqueID);
-    }
-
-  /* --- audio effects (SPEC 19): EQ, Compressor, Reverb, Noise Reduction --- */
-  for (NSUInteger i = 0; i < [clip.audioEffects count]; i++)
-    {
-      VEAudioEffect *audioEffect = clip.audioEffects[i];
-      [self applyAudioEffect: audioEffect
-                   atIndex: i
-            onClipWithID: clip.uniqueID
-               toProducer: producer];
-    }
-
-  /* --- clip opacity: the brightness filter's alpha, a constant or an
-   * animation for keyframes and fades (MLT has no plain alpha filter) --- */
-  BOOL needsOpacityFades = (clip.opacityFadeInDuration > 0.0 || clip.opacityFadeOutDuration > 0.0);
-  if (clip.opacity < 0.999 || !clip.opacityKeyframes.isEmpty || needsOpacityFades)
-    {
-      mlt_filter opacityFilter = [self newOpacityFilterForClip: clip
-                                                       inFrame: inFrame
-                                                  lengthFrames: lengthFrames];
-      if (opacityFilter)
-        {
-          mlt_service_attach((mlt_service) producer, opacityFilter);
-          [_filters addObject: [NSValue valueWithPointer: opacityFilter]];
-          _opacityFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: opacityFilter];
-        }
-    }
-
-  /* --- clip-level audio/video fades (independent of transitions) --- */
-  if (clip.fadeInSeconds > 0.0 || clip.fadeOutSeconds > 0.0)
-    [self attachClipFadesToProducer: producer
-                            forClip: clip
-                             inFrame: inFrame
-                        lengthFrames: lengthFrames];
-
-  /* --- curated effects (SPEC 17) --- */
-  for (NSUInteger i = 0; i < [clip.effects count]; i++)
-    {
-      VEEffect *effect = clip.effects[i];
-      [self applyEffect: effect
-                atIndex: i
-         onClipWithID: clip.uniqueID
-            toProducer: producer];
-    }
-
-  /* --- audio ducking (SPEC 20): reduce volume on background clips during
-   * foreground clip's active range. The ducking effect lives on the
-   * foreground clip; this block handles the volume reduction on other clips. */
-  if (audioRelevant && clip.duckingEffect == nil)
-    {
-      NSString *duckingAnim =
-        [self duckingVolumeAnimationForBackgroundClip:clip inProject:project];
-      if (duckingAnim != nil)
-        {
-          mlt_filter duckVol = mlt_factory_filter(_profile, "volume", NULL);
-          if (duckVol)
-            {
-              mlt_properties vp = mlt_filter_properties(duckVol);
-              mlt_properties_set(vp, "level", [duckingAnim UTF8String]);
-              mlt_service_attach((mlt_service) producer, duckVol);
-              [_filters addObject: [NSValue valueWithPointer: duckVol]];
-              _duckingFilterByClipID[clip.uniqueID] =
-                [NSValue valueWithPointer: duckVol];
-            }
-        }
-    }
-
-  /* --- clip transform: flip and rotation (SPEC 33) --- */
-  if (clip.flipHorizontal || clip.flipVertical || clip.rotationDegrees != 0.0)
-    {
-      [self applyTransformToProducer: producer forClip: clip];
-    }
-}
-
-- (void)applyEffect:(VEEffect *)effect
-            atIndex:(NSUInteger)index
-     onClipWithID:(NSString *)clipID
-        toProducer:(mlt_producer)producer
-{
-  NSString *eid = effect.effectID;
-  mlt_filter filter = NULL;
-  const char *filterService = NULL;
-  const char *paramName = NULL;
-  NSString *paramValue = nil;
-
-  if ([eid isEqualToString: @"brightness"])
-    {
-      filterService = "brightness";
-      paramName = "level";
-      paramValue = VENum([effect valueForParameterNamed: @"level"]);
-    }
-  else if ([eid isEqualToString: @"contrast"] ||
-           [eid isEqualToString: @"saturation"])
-    {
-      filterService = "avfilter.eq";
-      paramName =
-        [eid isEqualToString: @"contrast"] ? "av.contrast" : "av.saturation";
-      paramValue = VEFraction([effect valueForParameterNamed: @"level"]);
-    }
-  else if ([eid isEqualToString: @"mask"])
-    {
-      filter = mlt_factory_filter(_profile, "frei0r.alphaspot", NULL);
-      if (filter)
-        {
-          [self applyMask: effect toFilter: filter];
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"lut"])
-    {
-      /* A lookup table is a file, and without one there is nothing to
-       * apply; the clip is left as it is rather than guessed at. */
-      if ([effect.filePath length] == 0)
-        {
-          NSLog(@"[VEMediaEngine] WARNING: a lookup table effect without "
-                @"a file is skipped");
-          return;
-        }
-      filter = mlt_factory_filter(_profile, "avfilter.lut3d", NULL);
-      if (filter)
-        {
-          mlt_properties_set(mlt_filter_properties(filter), "av.file",
-                             [effect.filePath UTF8String]);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"grade"])
-    {
-      filter = mlt_factory_filter(_profile, "lift_gamma_gain", NULL);
-      if (filter)
-        {
-          [self applyGrade: effect toFilter: filter];
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"temperature"])
-    {
-      filterService = "avfilter.colortemperature";
-      paramName = "av.temperature";
-      paramValue = VENum([effect valueForParameterNamed: @"kelvin"]);
-    }
-  else if ([eid isEqualToString: @"exposure"])
-    {
-      filterService = "avfilter.exposure";
-      paramName = "av.exposure";
-      paramValue = VENum([effect valueForParameterNamed: @"stops"]);
-    }
-  else if ([eid isEqualToString: @"blur"])
-    {
-      filter = mlt_factory_filter(_profile, "box_blur", NULL);
-      if (filter)
-        {
-          /* box_blur radii are percent of frame size where 100% equals a
-           * blur radius of 10% of the width; convert requested pixels. */
-          double radiusPx = [effect valueForParameterNamed: @"radius"];
-          double percent =
-            _width > 0 ? radiusPx * 1000.0 / (double) _width : 0.0;
-          mlt_properties fp = mlt_filter_properties(filter);
-          mlt_properties_set(fp, "hradius", VENum(percent).UTF8String);
-          mlt_properties_set(fp, "vradius", VENum(percent).UTF8String);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"crop"])
-    {
-      filter = mlt_factory_filter(_profile, "crop", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          mlt_properties_set_int(
-            fp, "left",
-            (int) ([effect valueForParameterNamed: @"left"] * _width / 100.0));
-          mlt_properties_set_int(
-            fp, "right",
-            (int) ([effect valueForParameterNamed: @"right"] * _width /
-                   100.0));
-          mlt_properties_set_int(
-            fp, "top",
-            (int) ([effect valueForParameterNamed: @"top"] * _height / 100.0));
-          mlt_properties_set_int(
-            fp, "bottom",
-            (int) ([effect valueForParameterNamed: @"bottom"] * _height /
-                   100.0));
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"resize"])
-    {
-      /* Scale to the requested size around the frame center via the
-       * qtblend filter's rect (the only reliable scaler in this module
-       * set that composites correctly with our tractor stack). */
-      double tw = MAX([effect valueForParameterNamed: @"width"], 16.0);
-      double th = MAX([effect valueForParameterNamed: @"height"], 16.0);
-      double x = (_width - tw) / 2.0;
-      double y = (_height - th) / 2.0;
-      filter = mlt_factory_filter(_profile, "qtblend", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          NSString *rect =
-            [NSString stringWithFormat: @"0=%@ %@ %@x%@ 100", VENum(x),
-                  VENum(y), VENum(tw), VENum(th)];
-          mlt_properties_set(fp, "rect", rect.UTF8String);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if ([eid isEqualToString: @"opacity"])
-    {
-      filterService = "brightness";
-      paramName = "alpha";
-      paramValue = VENum([effect valueForParameterNamed: @"opacity"]);
-    }
-  else if ([VEEffectCatalog definitionForEffectID: eid].service != nil)
-    {
-      /* An effect from a plugin names its MLT filter and where each of
-       * its numbers goes, so it needs nothing from the engine. */
-      VEEffectDefinition *definition =
-        [VEEffectCatalog definitionForEffectID: eid];
-      filter = mlt_factory_filter(_profile,
-                                  [definition.service UTF8String], NULL);
-      if (filter)
-        {
-          [self applyPluginEffect: effect
-                       definition: definition
-                         toFilter: filter];
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else
-    {
-      /* Unknown effect IDs are skipped loudly instead of guessed at. */
-      NSLog(@"[VEMediaEngine] WARNING: skipping unknown effect id '%@'", eid);
-      return;
-    }
-
-  if (!filter && filterService && paramName && paramValue)
-    {
-      filter = mlt_factory_filter(_profile, filterService, NULL);
-      if (filter)
-        {
-          mlt_properties_set(mlt_filter_properties(filter), paramName,
-                             paramValue.UTF8String);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _effectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _effectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-
-  if (!filter)
-    NSLog(@"[VEMediaEngine] WARNING: MLT service for effect '%@' "
-          @"unavailable; effect skipped",
-          eid);
+  if (!clip.isTitleClip
+      && ![self attachAll: [filters soundFilters] to: service error: error])
+    return NULL;
+  return producer;
 }
 
 /* What the whole track does to its sound: one gain and one place
  * between the speakers for everything on it, on top of what each clip
- * says for itself. Nothing is attached while the track is neutral, so a
- * project that never touched the mixer builds the same graph as before. */
-- (void)applyMixForTrack:(VETrack *)track toPlaylist:(mlt_playlist)playlist
+ * says for itself. */
+- (NSArray<VEFilterSpec *> *)soundFiltersOfTrack:(VETrack *)track
 {
-  mlt_producer producer = mlt_playlist_producer(playlist);
-  if (producer == NULL)
-    return;
-
+  NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
   if (fabs(track.gain - 1.0) > 1e-9)
-    {
-      mlt_filter gain = mlt_factory_filter(_profile, "volume", NULL);
-      if (gain)
-        {
-          mlt_properties_set(mlt_filter_properties(gain), "gain",
-                             [VENum(track.gain) UTF8String]);
-          mlt_service_attach((mlt_service) producer, gain);
-          [_filters addObject: [NSValue valueWithPointer: gain]];
-        }
-    }
-
+    [filters addObject:
+      [VEFilterSpec filterWithService: @"volume"
+                             settings: @{ @"gain": VENum(track.gain) }]];
+  /* The panner counts from the left speaker at 0 to the right at 1, while
+   * a track says -1 left, 0 middle, 1 right. It does nothing with its
+   * split unless it is given a start as well. */
   if (fabs(track.pan) > 1e-9)
-    {
-      mlt_filter pan = mlt_factory_filter(_profile, "panner", NULL);
-      if (pan)
-        {
-          /* The panner counts from the left speaker at 0 to the right
-           * at 1, while a track says -1 left, 0 middle, 1 right. */
-          mlt_properties properties = mlt_filter_properties(pan);
-          mlt_properties_set_int(properties, "channel", -1);
-          mlt_properties_set(properties, "split",
-            [VENum((track.pan + 1.0) / 2.0) UTF8String]);
-          mlt_service_attach((mlt_service) producer, pan);
-          [_filters addObject: [NSValue valueWithPointer: pan]];
-        }
-    }
-}
-
-- (void)applyPluginEffect:(VEEffect *)effect
-               definition:(VEEffectDefinition *)definition
-                 toFilter:(mlt_filter)filter
-{
-  mlt_properties properties = mlt_filter_properties(filter);
-  for (VEEffectParameterSpec *spec in definition.parameters)
-    mlt_properties_set(properties, [spec.property UTF8String],
-      [VENum([effect valueForParameterNamed: spec.name]) UTF8String]);
-}
-
-/* frei0r's alphaspot numbers its parameters; its shapes are picked by a
- * value that it spreads over four kinds (rectangle, ellipse, triangle,
- * diamond), and its size counts from the middle to the edge, so half the
- * width and height the user sets. */
-- (void)applyMask:(VEEffect *)effect toFilter:(mlt_filter)filter
-{
-  mlt_properties p = mlt_filter_properties(filter);
-  BOOL ellipse = [effect valueForParameterNamed: @"ellipse"] >= 0.5;
-  mlt_properties_set(p, "0", ellipse ? "0.3" : "0.0");
-  mlt_properties_set(p, "1",
-    [VENum([effect valueForParameterNamed: @"center-x"]) UTF8String]);
-  mlt_properties_set(p, "2",
-    [VENum([effect valueForParameterNamed: @"center-y"]) UTF8String]);
-  mlt_properties_set(p, "3",
-    [VENum([effect valueForParameterNamed: @"width"] / 2.0) UTF8String]);
-  mlt_properties_set(p, "4",
-    [VENum([effect valueForParameterNamed: @"height"] / 2.0) UTF8String]);
-  mlt_properties_set(p, "6",
-    [VENum([effect valueForParameterNamed: @"softness"]) UTF8String]);
-}
-
-/* The nine numbers of a grade, named the same way in the model and in
- * the filter apart from the separator. */
-- (void)applyGrade:(VEEffect *)effect toFilter:(mlt_filter)filter
-{
-  mlt_properties properties = mlt_filter_properties(filter);
-  for (NSString *band in @[ @"lift", @"gamma", @"gain" ])
-    for (NSString *channel in @[ @"r", @"g", @"b" ])
-      {
-        NSString *name = [NSString stringWithFormat: @"%@-%@", band, channel];
-        NSString *property =
-          [NSString stringWithFormat: @"%@_%@", band, channel];
-        mlt_properties_set(properties, [property UTF8String],
-          [VENum([effect valueForParameterNamed: name]) UTF8String]);
-      }
-}
-
-- (void)applyAudioEffect:(VEAudioEffect *)audioEffect
-                 atIndex:(NSUInteger)index
-          onClipWithID:(NSString *)clipID
-             toProducer:(mlt_producer)producer
-{
-  VEAudioEffectType type = audioEffect.effectType;
-  mlt_filter filter = NULL;
-
-  if (type == VEAudioEffectTypeEQ)
-    {
-      filter = mlt_factory_filter(_profile, "audiolevel", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          double gainDb = [audioEffect valueForParameterNamed: @"gain"];
-          mlt_properties_set(fp, "level", [VENum(pow(10.0, gainDb / 20.0)) UTF8String]);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _audioEffectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if (type == VEAudioEffectTypeCompressor)
-    {
-      /* MLT has no dedicated compressor; sox's compand takes a transfer
-       * curve instead of threshold/ratio, so one is built: unity gain
-       * below the threshold, then the ratio's slope above it, continued
-       * past 0 dB since compand extrapolates a curve's last segment. */
-      filter = mlt_factory_filter(_profile, "sox.compand", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          double threshold = [audioEffect valueForParameterNamed: @"threshold"];
-          double ratio = [audioEffect valueForParameterNamed: @"ratio"];
-          double attack = [audioEffect valueForParameterNamed: @"attack"];
-          double release = [audioEffect valueForParameterNamed: @"release"];
-          double outAtZero = threshold + (0.0 - threshold) / MAX(ratio, 0.01);
-          NSString *curve = [NSString stringWithFormat:
-            @"%@,%@ -70,-70,%@,%@,0,%@",
-            VENum(attack / 1000.0), VENum(release / 1000.0),
-            VENum(threshold), VENum(threshold), VENum(outAtZero)];
-          mlt_properties_set(fp, "effect", curve.UTF8String);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _audioEffectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if (type == VEAudioEffectTypeReverb)
-    {
-      /* sox's reverb takes its own six numbers, in percent/ms/dB rather
-       * than the model's 0..1 knobs; wetDry has no direct sox equivalent
-       * (the filter always keeps the dry signal unless run wet-only), so
-       * it becomes how loud the reverb tail is added on top of it. */
-      filter = mlt_factory_filter(_profile, "sox.reverb", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          double roomSize = [audioEffect valueForParameterNamed: @"roomSize"];
-          double damping = [audioEffect valueForParameterNamed: @"damping"];
-          double wetDry = [audioEffect valueForParameterNamed: @"wetDry"];
-          double wetGainDb = -20.0 + wetDry * 20.0;
-          NSString *args = [NSString stringWithFormat: @"%@ %@ %@ 100 0 %@",
-            VENum(roomSize * 100.0), VENum(damping * 100.0),
-            VENum(roomSize * 100.0), VENum(wetGainDb)];
-          mlt_properties_set(fp, "effect", args.UTF8String);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _audioEffectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if (type == VEAudioEffectTypeNormalize)
-    {
-      /* Single pass, so it needs no analysis run before playback. */
-      filter = mlt_factory_filter(_profile, "dynamic_loudness", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          double target = [audioEffect valueForParameterNamed: @"target"];
-          mlt_properties_set(fp, "target_loudness",
-                             [VENum(target) UTF8String]);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _audioEffectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-  else if (type == VEAudioEffectTypeNoiseReduction)
-    {
-      /* sox's own noisered needs a profile of the noise sampled from a
-       * quiet stretch of the SAME clip, a step this effect does not ask
-       * the user for; FFmpeg's afftdn needs no such profile, only a
-       * reduction amount, so strength maps onto that directly - up to
-       * 30 dB, well short of the filter's own 97 dB ceiling, since more
-       * starts to eat the wanted sound along with the noise. */
-      filter = mlt_factory_filter(_profile, "avfilter.afftdn", NULL);
-      if (filter)
-        {
-          mlt_properties fp = mlt_filter_properties(filter);
-          double strength = [audioEffect valueForParameterNamed: @"strength"];
-          mlt_properties_set(fp, "av.noise_reduction",
-                             [VENum(strength * 30.0) UTF8String]);
-          mlt_service_attach((mlt_service) producer, filter);
-          [_filters addObject: [NSValue valueWithPointer: filter]];
-          NSMutableArray *arr = _audioEffectFiltersByClipID[clipID];
-          if (arr == nil)
-            {
-              arr = [NSMutableArray array];
-              _audioEffectFiltersByClipID[clipID] = arr;
-            }
-          while ([arr count] <= index)
-            [arr addObject: [NSNull null]];
-          arr[index] = [NSValue valueWithPointer: filter];
-        }
-    }
-
-  if (!filter)
-    NSLog(@"[VEMediaEngine] WARNING: MLT service for audio effect '%@' "
-          @"unavailable; effect skipped",
-          [VEAudioEffect effectIDForType: type]);
-}
-
-- (void)applyTransformToProducer:(mlt_producer)producer forClip:(VEClip *)clip
-{
-  mlt_filter transform = mlt_factory_filter(_profile, "affine", NULL);
-  if (!transform)
-    {
-      NSLog(@"[VEMediaEngine] WARNING: MLT filter 'affine' unavailable; "
-            @"transform skipped for clip %@",
-            clip.uniqueID);
-      return;
-    }
-
-  mlt_properties fp = mlt_filter_properties(transform);
-
-  double radians = clip.rotationDegrees * M_PI / 180.0;
-  mlt_properties_set(fp, "rotate", VENum(radians).UTF8String);
-
-  if (clip.flipHorizontal)
-    mlt_properties_set(fp, "flip", "horizontal");
-  if (clip.flipVertical)
-    mlt_properties_set(fp, "flop", "vertical");
-
-  mlt_service_attach((mlt_service) producer, transform);
-  [_filters addObject: [NSValue valueWithPointer: transform]];
-  _transformFilterByClipID[clip.uniqueID] = [NSValue valueWithPointer: transform];
-}
-
-- (void)attachClipFadesToProducer:(mlt_producer)producer
-                           forClip:(VEClip *)clip
-                            inFrame:(int)inFrame
-                       lengthFrames:(int)lengthFrames
-{
-  if (clip.fadeInSeconds > 0.0)
-    {
-      mlt_filter fadeIn = mlt_factory_filter(_profile, "brightness", NULL);
-      if (fadeIn)
-        {
-          int fadeFrames = MAX(2, VEFrameForSeconds(clip.fadeInSeconds, _fps));
-          mlt_properties fp = mlt_filter_properties(fadeIn);
-          mlt_properties_set(fp, "level",
-              [[NSString stringWithFormat: @"0=0;%@=1",
-                    VENum((double) (fadeFrames - 1))] UTF8String]);
-          mlt_service_attach((mlt_service) producer, fadeIn);
-          mlt_filter_set_in_and_out(fadeIn, 0, fadeFrames - 1);
-          [_filters addObject: [NSValue valueWithPointer: fadeIn]];
-          _fadeInFilterByClipID[clip.uniqueID] =
-            [NSValue valueWithPointer: fadeIn];
-        }
-    }
-
-  if (clip.fadeOutSeconds > 0.0)
-    {
-      mlt_filter fadeOut = mlt_factory_filter(_profile, "brightness", NULL);
-      if (fadeOut)
-        {
-          int fadeFrames = MAX(2, VEFrameForSeconds(clip.fadeOutSeconds, _fps));
-          int fadeStart = lengthFrames - fadeFrames;
-          mlt_properties fp = mlt_filter_properties(fadeOut);
-          mlt_properties_set(fp, "level",
-              [[NSString stringWithFormat: @"0=1;%@=0",
-                    VENum((double) (fadeFrames - 1))] UTF8String]);
-          mlt_service_attach((mlt_service) producer, fadeOut);
-          mlt_filter_set_in_and_out(fadeOut, fadeStart, lengthFrames - 1);
-          [_filters addObject: [NSValue valueWithPointer: fadeOut]];
-           _fadeOutFilterByClipID[clip.uniqueID] =
-             [NSValue valueWithPointer: fadeOut];
-         }
-     }
+    [filters addObject:
+      [VEFilterSpec filterWithService: @"panner" settings: @{
+        @"channel": @"-1",
+        @"start": @"0.5",
+        @"split": VENum((track.pan + 1.0) / 2.0) }]];
+  return filters;
 }
 
 #pragma mark - Playlists and compositing
 
-/* One playlist per model track; blanks fill secondary-track gaps so clip
- * timeline positions map 1:1 onto playlist time. */
 #pragma mark - Storyline transitions (SPEC 16)
-
-static NSError *VETransitionServiceError(NSString *service)
-{
-  return [NSError errorWithDomain: VEMediaEngineErrorDomain
-                             code: VEMediaEngineErrorServiceUnavailable
-                         userInfo:
-                           @{ NSLocalizedDescriptionKey:
-                                [NSString stringWithFormat:
-                                  _(@"The MLT service '%@' needed for "
-                                    @"transitions is unavailable."), service] }];
-}
 
 /* Dips and the fades at either end of the storyline go through white only
  * for the white fades; everything else, including a dissolve at an end of
@@ -1629,6 +734,8 @@ static const char *VETransitionColour(VETransitionModel *model)
   BOOL random = [tid isEqualToString: VETransitionRandomDissolve];
   if (!rightwards && !leftwards && !random)
     return nil;
+  if (_lumaMaps[tid] != nil)
+    return _lumaMaps[tid];
 
   const int width = 320;
   const int height = 180;
@@ -1658,21 +765,12 @@ static const char *VETransitionColour(VETransitionModel *model)
       }
   [pgm appendData: pixels];
 
-  NSString *dir =
-    [NSTemporaryDirectory() stringByAppendingPathComponent:
-           [NSString stringWithFormat: @"VideoEdit-lumas-%ld",
-                 (long) getpid()]];
-  [[NSFileManager defaultManager] createDirectoryAtPath: dir
-                            withIntermediateDirectories: YES
-                                                 attributes: nil
-                                                      error: nil];
   NSString *path =
-    [dir stringByAppendingPathComponent:
-           [NSString stringWithFormat: @"%@-%@.pgm", tid,
-                 [NSUUID UUID].UUIDString]];
+    [self pathForNewFile: [tid stringByAppendingPathExtension: @"pgm"]];
   if (![pgm writeToFile: path atomically: YES])
-    return nil;
-  [_tempFiles addObject: path];
+    [NSException raise: NSGenericException
+                format: @"The wipe map %@ cannot be written", path];
+  _lumaMaps[tid] = path;
   return path;
 }
 
@@ -1776,21 +874,6 @@ static NSArray<NSValue *> *VEMoveStepsForStart(VEMoveStart start, int w,
   mlt_properties_set_int(p, "compositing", 0);   // over
 }
 
-/* The two pictures of a mix live on the tracks of a tractor of their own;
- * filters that belong to only one of them go there. */
-static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
-{
-  mlt_producer entry = mlt_playlist_get_clip(playlist, index);
-  if (entry == NULL)
-    return NULL;
-  mlt_producer parent = mlt_producer_cut_parent(entry);
-  mlt_tractor tractor = (mlt_tractor)parent;
-  mlt_multitrack tracks = mlt_tractor_multitrack(tractor);
-  if (tracks == NULL || track >= mlt_multitrack_count(tracks))
-    return NULL;
-  return mlt_multitrack_track(tracks, track);
-}
-
 /* The border traces the same eased path as the picture, but attaching a
  * pixel filter to the picture itself does not work: inside the move,
  * qtblend asks for that picture pre-scaled to its own animated size, so
@@ -1802,21 +885,17 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
  * frame; only the box it draws moves. A rotated picture's border is not
  * drawn tilted - drawbox cannot do that - so it is inflated to the
  * rotated picture's bounding box instead of hugging its edges. */
-- (void)attachBorderWidth:(double)borderWidth
+- (BOOL)attachBorderWidth:(double)borderWidth
                     hex:(NSString *)borderHex
                   toMix:(int)mixIndex
                   start:(VEMoveStart)start
                  frames:(int)frames
              inPlaylist:(mlt_playlist)playlist
+                  error:(NSError **)error
 {
   if (borderWidth <= 0.0)
-    return;
+    return YES;
   mlt_producer mix = mlt_playlist_get_clip(playlist, mixIndex);
-  if (mix == NULL)
-    return;
-  mlt_filter border = mlt_factory_filter(_profile, "avfilter.drawbox", NULL);
-  if (border == NULL)
-    return;
 
   double borderPixels = borderWidth * _profile->height;
   double radians = start.rotationDegrees * M_PI / 180.0;
@@ -1848,48 +927,32 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
         (int)lround(boundH)]];
     }
 
-  mlt_properties bp = mlt_filter_properties(border);
-  mlt_properties_set(bp, "av.x", [[xs componentsJoinedByString: @";"] UTF8String]);
-  mlt_properties_set(bp, "av.y", [[ys componentsJoinedByString: @";"] UTF8String]);
-  mlt_properties_set(bp, "av.w", [[ws componentsJoinedByString: @";"] UTF8String]);
-  mlt_properties_set(bp, "av.h", [[hs componentsJoinedByString: @";"] UTF8String]);
   /* drawbox wants 0xRRGGBB or a name, the model keeps #RRGGBB. */
   NSString *colour = [borderHex hasPrefix: @"#"]
     ? [@"0x" stringByAppendingString: [borderHex substringFromIndex: 1]]
     : (borderHex ?: @"white");
-  mlt_properties_set(bp, "av.color", colour.UTF8String);
-  mlt_properties_set_int(bp, "av.thickness", MAX(2, (int)lround(borderPixels)));
-  mlt_service_attach(MLT_PRODUCER_SERVICE(mix), border);
-  [_filters addObject: [NSValue valueWithPointer: border]];
-}
-
-/* The outgoing picture stands still while the move runs, the way an
- * effects machine froze it in its frame store before flying the new
- * picture in. */
-- (void)holdOutgoingOfMixAt:(int)mixIndex inPlaylist:(mlt_playlist)playlist
-{
-  mlt_producer outgoing = VEMixTrack(playlist, mixIndex, 0);
-  if (outgoing == NULL)
-    return;
-  mlt_filter hold = mlt_factory_filter(_profile, "freeze", NULL);
-  if (hold == NULL)
-    return;
-  mlt_properties_set_position(mlt_filter_properties(hold), "frame",
-                              mlt_producer_get_in(outgoing));
-  mlt_service_attach(MLT_PRODUCER_SERVICE(outgoing), hold);
-  [_filters addObject: [NSValue valueWithPointer: hold]];
+  VEFilterSpec *border =
+    [VEFilterSpec filterWithService: @"avfilter.drawbox" settings: @{
+      @"av.x": [xs componentsJoinedByString: @";"],
+      @"av.y": [ys componentsJoinedByString: @";"],
+      @"av.w": [ws componentsJoinedByString: @";"],
+      @"av.h": [hs componentsJoinedByString: @";"],
+      @"av.color": colour,
+      @"av.thickness": [NSString stringWithFormat: @"%d",
+                                 MAX(2, (int)lround(borderPixels))] }];
+  return [self attach: border to: MLT_PRODUCER_SERVICE(mix)
+                error: error] != NULL;
 }
 
 /* Overlaps playlist entry index with the next one by blending the
  * pictures with luma (and its map for wipes) and the sound with mix, so
  * both crossfade. A move puts the arriving picture over the outgoing one
- * instead, and holds the outgoing one still while it travels. */
+ * instead, which its clip holds still while it travels. */
 - (BOOL)mixEntry:(int)index
       withNextFor:(int)frames
        transition:(VETransitionModel *)model
       colourFirst:(BOOL)colourFirst
        inPlaylist:(mlt_playlist)playlist
-          profile:(mlt_profile)profile
             error:(NSError **)error
 {
   VEMoveStart move;
@@ -1897,11 +960,11 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
                 && VEMoveStartForTransition(model.transitionID, &move);
   NSString *service = isMove ? @"qtblend" : @"luma";
   mlt_transition picture =
-    mlt_factory_transition(profile, service.UTF8String, NULL);
+    mlt_factory_transition(_profile, service.UTF8String, NULL);
   if (!picture)
     {
       if (error)
-        *error = VETransitionServiceError(service);
+        *error = VEMissingServiceError(service);
       return NO;
     }
   if (isMove)
@@ -1916,23 +979,25 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
       if (![model.transitionID isEqualToString: VETransitionRandomDissolve])
         mlt_properties_set(lp, "softness", "0.05");
     }
-  if (mlt_playlist_mix(playlist, index, frames, picture) != 0)
+  BOOL mixed = mlt_playlist_mix(playlist, index, frames, picture) == 0;
+  mlt_transition_close(picture);   // the mix keeps its own reference
+  if (!mixed)
     {
       if (error)
-        *error = VETransitionServiceError(@"playlist mix");
+        *error = VEMissingServiceError(@"playlist mix");
       return NO;
     }
-  [_transitions addObject: [NSValue valueWithPointer: picture]];
   if (isMove)
     {
       int mixIndex = mlt_playlist_clip_is_mix(playlist, index) ? index : index + 1;
-      [self holdOutgoingOfMixAt: mixIndex inPlaylist: playlist];
-      [self attachBorderWidth: model.borderWidth
-                          hex: model.borderColorHex
-                        toMix: mixIndex
-                        start: move
-                       frames: frames
-                   inPlaylist: playlist];
+      if (![self attachBorderWidth: model.borderWidth
+                               hex: model.borderColorHex
+                             toMix: mixIndex
+                             start: move
+                            frames: frames
+                        inPlaylist: playlist
+                             error: error])
+        return NO;
     }
   if (colourFirst)
     {
@@ -1945,11 +1010,11 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
       mlt_properties_set_int(lp, "reverse", 1);
     }
 
-  mlt_transition sound = mlt_factory_transition(profile, "mix", NULL);
+  mlt_transition sound = mlt_factory_transition(_profile, "mix", NULL);
   if (!sound)
     {
       if (error)
-        *error = VETransitionServiceError(@"mix");
+        *error = VEMissingServiceError(@"mix");
       return NO;
     }
   mlt_properties mp = mlt_transition_properties(sound);
@@ -1958,14 +1023,15 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   /* the mix follows the shortened first entry, or replaces it when the
    * mix used all of it (a colour clip at the start of the storyline) */
   int mixIndex = mlt_playlist_clip_is_mix(playlist, index) ? index : index + 1;
-  if (!mlt_playlist_clip_is_mix(playlist, mixIndex)
-      || mlt_playlist_mix_add(playlist, mixIndex, sound) != 0)
+  mixed = mlt_playlist_clip_is_mix(playlist, mixIndex)
+          && mlt_playlist_mix_add(playlist, mixIndex, sound) == 0;
+  mlt_transition_close(sound);
+  if (!mixed)
     {
       if (error)
-        *error = VETransitionServiceError(@"playlist mix");
+        *error = VEMissingServiceError(@"playlist mix");
       return NO;
     }
-  [_transitions addObject: [NSValue valueWithPointer: sound]];
   return YES;
 }
 
@@ -1973,20 +1039,20 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
               frames:(int)frames
              atEntry:(int)index
           inPlaylist:(mlt_playlist)playlist
-             profile:(mlt_profile)profile
                error:(NSError **)error
 {
   mlt_producer colour =
-    mlt_factory_producer(profile, "color", (char *) VETransitionColour(model));
+    mlt_factory_producer(_profile, "color", (char *) VETransitionColour(model));
   if (!colour)
     {
       if (error)
-        *error = VETransitionServiceError(@"color");
+        *error = VEMissingServiceError(@"color");
       return NO;
     }
   mlt_properties_set_int(mlt_producer_properties(colour), "length", frames);
   mlt_producer_set_in_and_out(colour, 0, frames - 1);
   mlt_playlist_insert(playlist, colour, index, 0, frames - 1);
+  [self notePlaylist: playlist plays: colour];
   [_clipProducers addObject: [NSValue valueWithPointer: colour]];
   return YES;
 }
@@ -2000,7 +1066,6 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
  * clip renumbers the entries after it. */
 - (BOOL)applyStorylineTransitionsOfClips:(NSArray<VEClip *> *)clips
                               toPlaylist:(mlt_playlist)playlist
-                                 profile:(mlt_profile)profile
                                    error:(NSError **)error
 {
   VETimeline *timeline = _project.timeline;
@@ -2016,7 +1081,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
             VEFrameForSeconds([timeline overlapAfterClip: clip], _fps);
           if (frames > 0
               && ![self mixEntry: i withNextFor: frames transition: out
-                     colourFirst: NO inPlaylist: playlist profile: profile error: error])
+                     colourFirst: NO inPlaylist: playlist error: error])
             return NO;
         }
       else if (out != nil && i + 1 < count)
@@ -2027,11 +1092,11 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
                          MIN(length, nextLength) / 2);
           if (half > 0
               && (![self insertColour: out frames: 2 * half atEntry: i + 1
-                           inPlaylist: playlist profile: profile error: error]
+                           inPlaylist: playlist error: error]
                   || ![self mixEntry: i + 1 withNextFor: half transition: nil
-                         colourFirst: YES inPlaylist: playlist profile: profile error: error]
+                         colourFirst: YES inPlaylist: playlist error: error]
                   || ![self mixEntry: i withNextFor: half transition: nil
-                         colourFirst: NO inPlaylist: playlist profile: profile error: error]))
+                         colourFirst: NO inPlaylist: playlist error: error]))
             return NO;
         }
       else if (out != nil)
@@ -2040,9 +1105,9 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
                            length / 2);
           if (frames > 0
               && (![self insertColour: out frames: frames atEntry: i + 1
-                           inPlaylist: playlist profile: profile error: error]
+                           inPlaylist: playlist error: error]
                   || ![self mixEntry: i withNextFor: frames transition: nil
-                         colourFirst: NO inPlaylist: playlist profile: profile error: error]))
+                         colourFirst: NO inPlaylist: playlist error: error]))
             return NO;
         }
 
@@ -2053,370 +1118,176 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
                            length / 2);
           if (frames > 0
               && (![self insertColour: in frames: frames atEntry: 0
-                           inPlaylist: playlist profile: profile error: error]
+                           inPlaylist: playlist error: error]
                   || ![self mixEntry: 0 withNextFor: frames transition: nil
-                         colourFirst: YES inPlaylist: playlist profile: profile error: error]))
+                         colourFirst: YES inPlaylist: playlist error: error]))
             return NO;
         }
     }
   return YES;
 }
 
-- (mlt_playlist)playlistForTrack:(VETrack *)track
-                          isMain:(BOOL)isMain
+/* How many frames of a clip's end lie under a picture that moves in. */
+- (int)heldFramesOfClip:(VEClip *)clip
+{
+  if (![VETransitionModel isMoveTransitionID: clip.transitionOut.transitionID])
+    return 0;
+  return VEFrameForSeconds([_project.timeline overlapAfterClip: clip], _fps);
+}
+
+- (BOOL)append:(VEClip *)clip
+       onTrack:(VETrack *)track
+            to:(mlt_playlist)playlist
+         error:(NSError **)error
+{
+  BOOL storyline = track.kind == VETrackKindMain;
+  mlt_producer producer =
+    [self producerForClip: clip
+                  onTrack: track
+               heldFrames: storyline ? [self heldFramesOfClip: clip] : 0
+                    error: error];
+  if (producer == NULL)
+    return NO;
+  mlt_playlist_append(playlist, producer);
+  [self notePlaylist: playlist plays: producer];
+  return YES;
+}
+
+/* The storyline is gapless and its clips are laid out by the model with
+ * their transition overlaps, so the clips go in at full length and the
+ * boundaries then become mixes. */
+- (mlt_playlist)playlistForStoryline:(VETrack *)track error:(NSError **)error
+{
+  mlt_playlist playlist = [self playlist: error];
+  if (playlist == NULL)
+    return NULL;
+  for (VEClip *clip in track.clips)
+    if (![self append: clip onTrack: track to: playlist error: error])
+      return NULL;
+  if (![self applyStorylineTransitionsOfClips: track.clips
+                                   toPlaylist: playlist
+                                        error: error])
+    return NULL;
+  return playlist;
+}
+
+/* On any other track a clip is where its start says. Blanks fill the
+ * gaps, so playlist time is timeline time. */
+- (mlt_playlist)playlistForClips:(NSArray<VEClip *> *)clips
+                         onTrack:(VETrack *)track
                            error:(NSError **)error
 {
-  mlt_playlist playlist = mlt_playlist_new(_profile);
-  if (!playlist)
+  mlt_playlist playlist = [self playlist: error];
+  if (playlist == NULL)
+    return NULL;
+  for (VEClip *clip in clips)
     {
-      if (error)
-        *error =
-          [NSError errorWithDomain: VEMediaEngineErrorDomain
-                              code: VEMediaEngineErrorServiceUnavailable
-                          userInfo:
-                            @{ NSLocalizedDescriptionKey:
-                                 _(@"The MLT playlist service is "
-                                   @"unavailable.") }];
-      return NULL;
-    }
-  [_playlists addObject: [NSValue valueWithPointer: playlist]];
-
-  if (isMain)
-    {
-      /* The storyline is gapless and its clips are laid out by the model
-       * with their transition overlaps, so the clips go in at full length
-       * and the boundaries then become mixes. */
-      for (VEClip *clip in track.clips)
-        {
-          mlt_producer producer =
-            [self producerForClip: clip inProject: _project error: error];
-          if (!producer)
-            return NULL;
-          mlt_playlist_append(playlist, producer);
-        }
-      if (![self applyStorylineTransitionsOfClips: track.clips
-                                       toPlaylist: playlist
-                                          profile: _profile
-                                            error: error])
-        return NULL;
-      return playlist;
-    }
-
-  int cursorFrames = 0;
-  for (VEClip *clip in track.clips)
-    {
-      int startFrame = VEFrameForSeconds(clip.timelineStart, _fps);
-      int lengthFrames =
-        MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-      if (startFrame < cursorFrames)
-        {
-          /* Overlapping secondary clips would need sub-track routing;
-           * skip visibly instead of producing a wrong composite. */
-          if (!isMain)
-            {
-              NSLog(@"[VEMediaEngine] WARNING: skipping overlapping clip "
-                    @"%@ on secondary track",
-                    clip.uniqueID);
-              continue;
-            }
-          startFrame = cursorFrames; /* main storyline never overlaps */
-        }
-      int gap = startFrame - cursorFrames;
+      int start = VEFrameForSeconds(clip.timelineStart, _fps);
+      int gap = start - mlt_producer_get_playtime(
+                          mlt_playlist_producer(playlist));
       if (gap > 0)
         mlt_playlist_blank(playlist, gap - 1);
-
-      mlt_producer producer =
-        [self producerForClip: clip inProject: _project error: error];
-      if (!producer)
+      if (![self append: clip onTrack: track to: playlist error: error])
         return NULL;
-      mlt_playlist_append(playlist, producer);
-      cursorFrames = startFrame + lengthFrames;
     }
   return playlist;
 }
 
-/* Generates animated start/end geometries for auto-motion presets (SPEC 22).
- * outStartGeo and outEndGeo are in the MLT rect format: "x y widthxheight". */
-- (void)autoMotionGeometryForClip:(VEClip *)clip
-                        startFrame:(int)startF
-                          endFrame:(int)endF
-                       outStartGeo:(NSString **)outStartGeo
-                         outEndGeo:(NSString **)outEndGeo
+/* A playlist plays one clip at a time, so clips of a track that overlap
+ * go into as many layers as it takes, the later ones above. */
+- (NSArray<NSArray<VEClip *> *> *)layersOfTrack:(VETrack *)track
 {
-  (void)startF;
-
-  if (clip.autoMotionPreset == VEAutoMotionPresetNone)
-    return;
-
-  /* Auto-motion parameters: 10% shift, 20% zoom */
-  const double kShiftFraction = 0.1;
-  const double kZoomAmount = 0.2;
-
-  double startScale, endScale;
-  double startDx, endDx;
-  double startDy, endDy;
-
-  switch (clip.autoMotionPreset)
+  NSArray<VEClip *> *order =
+    [track.clips sortedArrayUsingComparator: ^NSComparisonResult(VEClip *a,
+                                                                 VEClip *b) {
+      return [@(a.timelineStart) compare: @(b.timelineStart)];
+    }];
+  NSMutableArray<NSMutableArray<VEClip *> *> *layers = [NSMutableArray array];
+  for (VEClip *clip in order)
     {
-      case VEAutoMotionPresetSlowZoomIn:
-        startScale = 1.0;
-        endScale = 1.0 + kZoomAmount;
-        startDx = 0.0;
-        endDx = 0.0;
-        startDy = 0.0;
-        endDy = 0.0;
-        break;
-
-      case VEAutoMotionPresetSlowZoomOut:
-        startScale = 1.0 + kZoomAmount;
-        endScale = 1.0;
-        startDx = 0.0;
-        endDx = 0.0;
-        startDy = 0.0;
-        endDy = 0.0;
-        break;
-
-      case VEAutoMotionPresetPanLeft:
-        startScale = 1.0;
-        endScale = 1.0;
-        startDx = kShiftFraction * _width;
-        endDx = -kShiftFraction * _width;
-        startDy = 0.0;
-        endDy = 0.0;
-        break;
-
-      case VEAutoMotionPresetPanRight:
-        startScale = 1.0;
-        endScale = 1.0;
-        startDx = -kShiftFraction * _width;
-        endDx = kShiftFraction * _width;
-        startDy = 0.0;
-        endDy = 0.0;
-        break;
-
-      case VEAutoMotionPresetPanAndZoom:
-        startScale = 1.0;
-        endScale = 1.0 + kZoomAmount;
-        startDx = kShiftFraction * _width;
-        endDx = -kShiftFraction * _width;
-        startDy = 0.0;
-        endDy = 0.0;
-        break;
-
-      default:
-        return;
+      NSMutableArray<VEClip *> *room = nil;
+      for (NSMutableArray<VEClip *> *layer in layers)
+        if (VEFrameForSeconds([[layer lastObject] timelineEnd], _fps)
+            <= VEFrameForSeconds(clip.timelineStart, _fps))
+          {
+            room = layer;
+            break;
+          }
+      if (room == nil)
+        {
+          room = [NSMutableArray array];
+          [layers addObject: room];
+        }
+      [room addObject: clip];
     }
-
-  double startRw = _width * startScale;
-  double startRh = _height * startScale;
-  double startRx = (_width - startRw) / 2.0 + startDx;
-  double startRy = (_height - startRh) / 2.0 + startDy;
-  if (outStartGeo)
-    *outStartGeo = [NSString stringWithFormat: @"%@ %@ %@x%@",
-                     VENum(startRx), VENum(startRy),
-                     VENum(startRw), VENum(startRh)];
-
-  double endRw = _width * endScale;
-  double endRh = _height * endScale;
-  double endRx = (_width - endRw) / 2.0 + endDx;
-  double endRy = (_height - endRh) / 2.0 + endDy;
-  if (outEndGeo)
-    *outEndGeo = [NSString stringWithFormat: @"%@ %@ %@x%@",
-                    VENum(endRx), VENum(endRy),
-                    VENum(endRw), VENum(endRh)];
+  return layers;
 }
 
-- (NSString *)blendModeStringForTrack:(VETrack *)track
+/* QPainter's composition modes, by which the compositor names them. */
+static int VECompositingOfBlendMode(VEBlendMode mode)
 {
-  if (track.clips.count == 0)
-    return nil;
-
-  VEClip *firstClip = track.clips[0];
-  if (firstClip.blendMode == VEBlendModeNormal)
-    return nil;
-
-  switch (firstClip.blendMode)
+  switch (mode)
     {
-      case VEBlendModeMultiply:
-        return @"multiply";
-      case VEBlendModeScreen:
-        return @"screen";
-      case VEBlendModeOverlay:
-        return @"overlay";
-      case VEBlendModeSoftLight:
-        return @"softlight";
-      case VEBlendModeHardLight:
-        return @"hardlight";
-      case VEBlendModeDifference:
-        return @"difference";
-      case VEBlendModeExclusion:
-        return @"exclusion";
-      default:
-        return nil;
+      case VEBlendModeNormal: return 0;
+      case VEBlendModeMultiply: return 13;
+      case VEBlendModeScreen: return 14;
+      case VEBlendModeOverlay: return 15;
+      case VEBlendModeHardLight: return 20;
+      case VEBlendModeSoftLight: return 21;
+      case VEBlendModeDifference: return 22;
+      case VEBlendModeExclusion: return 23;
     }
+  return 0;
 }
 
-/* Builds the animated qtblend rect compositing a whole video track onto
- * the background: opacity carries clip opacity, title fades and dissolve
- * fades; motion keyframes become rect geometry. Outside its clips a track
- * is fully transparent. Also emits the parallel rotation animation. */
-- (NSString *)rectAnimationForTrack:(VETrack *)track
-                  rotationAnimation:(NSString **)outRotation
+- (BOOL)plantCompositorAtSlot:(int)slot
+                    blendMode:(VEBlendMode)mode
+                         from:(int)first
+                           to:(int)last
+                        error:(NSError **)error
 {
-  NSMutableString *rect = [NSMutableString string];
-  NSMutableString *rotationAnim = [NSMutableString string];
-  VETimeline *timeline = _project.timeline;
-  BOOL storyline = track.kind == VETrackKindMain;
-
-  for (VEClip *clip in track.clips)
+  mlt_transition composite =
+    mlt_factory_transition(_profile, "qtblend", NULL);
+  if (!composite)
     {
-      int startF = VEFrameForSeconds(clip.timelineStart, _fps);
-      int endF = startF +
-                 MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-      if (storyline)
-        {
-          /* During a dissolve both clips are in the mixed picture, so each
-           * keeps its geometry up to the middle of the overlap; otherwise
-           * the keyframes of neighbouring clips would interleave. */
-          VEClip *previous = [timeline clipBefore: clip];
-          if (previous != nil)
-            startF += VEFrameForSeconds(
-              [timeline overlapAfterClip: previous] / 2.0, _fps);
-          endF -= VEFrameForSeconds([timeline overlapAfterClip: clip] / 2.0,
-                                    _fps);
-        }
-      double opacity = (_opacityFilterByClipID[clip.uniqueID] != nil)
-                        ? 100.0
-                        : VEClamp(clip.opacity * 100.0, 0.0, 100.0);
-
-      /* Motion keyframes sampled at clip start (constant per clip); the
-       * inspector UI subset treats them as constants anyway (SPEC 24).
-       * Auto-motion presets override this with animated geometry (SPEC 22). */
-      double scale;
-      double dx;
-      double dy;
-
-      if (clip.autoMotionPreset != VEAutoMotionPresetNone)
-        {
-          /* Auto-motion uses its own animated geometry; scale/dx/dy are not used */
-          scale = 1.0;
-          dx = 0.0;
-          dy = 0.0;
-        }
-      else
-        {
-          scale = clip.scaleKeyframes.isEmpty ? 1.0 : [clip.scaleKeyframes valueAtTime: 0];
-          dx = clip.positionXKeyframes.isEmpty ? 0.0 : [clip.positionXKeyframes valueAtTime: 0];
-          dy = clip.positionYKeyframes.isEmpty ? 0.0 : [clip.positionYKeyframes valueAtTime: 0];
-        }
-
-      double rotation =
-        clip.rotationKeyframes.isEmpty ? 0.0 : [clip.rotationKeyframes valueAtTime: 0];
-
-      double rw = _width * scale;
-      double rh = _height * scale;
-      double rx = (_width - rw) / 2.0 + dx;
-      double ry = (_height - rh) / 2.0 + dy;
-      NSString *geometry =
-        [NSString stringWithFormat: @"%@ %@ %@x%@", VENum(rx), VENum(ry),
-              VENum(rw), VENum(rh)];
-
-      double fadeInSeconds =
-        [clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
-      double fadeOutSeconds =
-        [clip.titlePayload[VETitleFadeOutSecondsKey] doubleValue];
-      /* Overlay and title clips have no neighbour to mix with; their
-       * transitions fade the layer itself. The storyline mixes instead. */
-      if (!storyline && clip.transitionIn != nil
-          && ![clip.transitionIn.transitionID isEqualToString: VETransitionCut])
-        fadeInSeconds = MAX(fadeInSeconds, clip.transitionIn.durationSeconds);
-      if (!storyline && clip.transitionOut != nil
-          && ![clip.transitionOut.transitionID isEqualToString: VETransitionCut])
-        fadeOutSeconds =
-          MAX(fadeOutSeconds, clip.transitionOut.durationSeconds);
-
-      if (rect.length > 0)
-        [rect appendString: @";"];
-      if (startF > 0)
-        [rect appendFormat: @"%@=0 0 0x0 0;", VENum((double) startF)];
-
-      /* For auto-motion presets, generate animated geometry */
-      if (clip.autoMotionPreset != VEAutoMotionPresetNone)
-        {
-          NSString *startGeo = nil;
-          NSString *endGeo = nil;
-          [self autoMotionGeometryForClip: clip
-                                startFrame: startF
-                                  endFrame: endF
-                               outStartGeo: &startGeo
-                                 outEndGeo: &endGeo];
-          if (startGeo && endGeo)
-            {
-              /* Fade in from transparent, hold start geometry, animate to end, fade out */
-              int fi = VEFrameForSeconds(
-                VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
-              int foStart = endF - VEFrameForSeconds(
-                VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
-
-              if (fi > 1)
-                [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
-                     VENum((double) startF), startGeo, VENum(0.0),
-                     VENum((double) (startF + fi)), startGeo, VENum(opacity)];
-              else
-                [rect appendFormat: @"%@=%@ %@",
-                     VENum((double) startF), startGeo, VENum(opacity)];
-
-              int holdEnd = foStart > startF + fi + 1 ? foStart : startF + fi + 1;
-              if (holdEnd > startF + fi)
-                [rect appendFormat: @"%@=%@ %@;", VENum((double) holdEnd), startGeo, VENum(opacity)];
-
-              if (holdEnd < endF - 1)
-                [rect appendFormat: @"%@=%@ %@;", VENum((double) (endF - 1)), endGeo, VENum(opacity)];
-
-              [rect appendFormat: @"%@=0 0 0x0 0", VENum((double) endF)];
-            }
-        }
-      else
-        {
-          /* Standard clip with constant geometry and fade handling */
-          int fi = VEFrameForSeconds(
-            VEClamp(fadeInSeconds, 0.0, clip.timelineDuration), _fps);
-          if (fi > 1)
-            [rect appendFormat: @"%@=%@ %@;%@=%@ %@",
-                  VENum((double) startF), geometry, VENum(0.0),
-                  VENum((double) (startF + fi)), geometry, VENum(opacity)];
-          else
-            [rect appendFormat: @"%@=%@ %@", VENum((double) startF), geometry,
-                  VENum(opacity)];
-
-          int foStart =
-            endF -
-            VEFrameForSeconds(
-              VEClamp(fadeOutSeconds, 0.0, clip.timelineDuration), _fps);
-          if (foStart > startF + fi + 1)
-            {
-              [rect appendFormat: @";%@=%@ %@", VENum((double) foStart),
-                    geometry, VENum(opacity)];
-            }
-          [rect appendFormat: @";%@=%@ %@", VENum((double) (endF - 1)),
-                geometry, VENum(opacity)];
-          [rect appendFormat: @";%@=0 0 0x0 0", VENum((double) endF)];
-        }
-
-      if (fabs(rotation) > 1e-9)
-        {
-          if (rotationAnim.length)
-            [rotationAnim appendString: @";"];
-          [rotationAnim appendFormat: @"%@=%@", VENum((double) startF),
-                VENum(rotation)];
-        }
+      if (error)
+        *error = VEMissingServiceError(@"qtblend");
+      return NO;
     }
+  mlt_properties_set_int(MLT_TRANSITION_PROPERTIES(composite), "compositing",
+                         VECompositingOfBlendMode(mode));
+  mlt_transition_set_in_and_out(composite, first, last);
+  mlt_field_plant_transition(mlt_tractor_field(_tractor), composite, 0, slot);
+  mlt_transition_close(composite);
+  return YES;
+}
 
-  if (!rect.length)
-    [rect appendString: @"0=0 0 0x0 0"];
-  if (outRotation)
-    *outRotation = rotationAnim.length ? rotationAnim : nil;
-  return rect;
+/* Lays the clips over everything below them. They do the rest themselves:
+ * where they are, how large and how transparent is in their own filters.
+ * One compositor serves them all unless they blend in different ways. The
+ * storyline has nothing below it that it could blend with. */
+- (BOOL)compositeClips:(NSArray<VEClip *> *)clips
+               onTrack:(VETrack *)track
+                atSlot:(int)slot
+                 error:(NSError **)error
+{
+  BOOL blends = NO;
+  if (track.kind != VETrackKindMain)
+    for (VEClip *clip in clips)
+      blends = blends || clip.blendMode != VEBlendModeNormal;
+  if (!blends)
+    return [self plantCompositorAtSlot: slot blendMode: VEBlendModeNormal
+                                  from: 0 to: 0 error: error];
+  for (VEClip *clip in clips)
+    {
+      int first = VEFrameForSeconds(clip.timelineStart, _fps);
+      int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      if (![self plantCompositorAtSlot: slot blendMode: clip.blendMode
+                                  from: first to: first + length - 1
+                                 error: error])
+        return NO;
+    }
+  return YES;
 }
 
 #pragma mark - Synchronization
@@ -2442,12 +1313,40 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return order;
 }
 
+- (void)projectDidChange
+{
+  _graphIsStale = YES;
+  [self invalidateFrameCache];
+}
+
+/* Whether there is a graph that shows the project as it is now. */
+- (BOOL)graphIsReady
+{
+  if (_graphIsStale && _project != nil)
+    [self synchronizeWithProject: _project error: NULL];
+  return _tractor != NULL;
+}
+
 - (BOOL)synchronizeWithProject:(VEProject *)project
                     error:(NSError **)error
 {
-
+  _graphIsStale = NO;
+  NSError *problem = nil;
+  BOOL built = [self buildGraphForProject: project error: &problem];
+  /* Half a graph would show half a film. */
+  if (!built)
+    {
+      [self destroyGraph];
+      NSLog(@"[VEMediaEngine] the film cannot be shown: %@",
+            problem.localizedDescription);
+    }
   if (error)
-    *error = nil;
+    *error = problem;
+  return built;
+}
+
+- (BOOL)buildGraphForProject:(VEProject *)project error:(NSError **)error
+{
   /* Module lazy-loading can reset the process locale behind our back;
    * re-pin the numeric locale before anything parses numbers. */
   setlocale(LC_NUMERIC, "C");
@@ -2466,13 +1365,11 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   if (![self ensureProfileWithSettings: project.settings error: error])
     return NO;
 
+  [project retain];
   [_project release];
-  _project = [project retain];
+  _project = project;
 
   [self destroyGraph];
-
-  [self clearTempFiles];
-  [_rotationAnimations removeAllObjects];
 
   double totalSeconds = project.timeline.totalDuration;
   if (totalSeconds <= 0.0)
@@ -2540,284 +1437,88 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   int slot = 1;
   for (VETrack *track in orderedTracks)
     {
-      if (track.clips.count == 0)
+      if (track.clips.count == 0 || track.muted
+          || (anyTrackSoloed && !track.soloed))
         continue;
 
-      BOOL trackMuted = track.muted;
-      BOOL trackShouldPlay = !trackMuted && (!anyTrackSoloed || track.soloed);
-      if (!trackShouldPlay)
-        continue;
-
-      mlt_playlist playlist =
-        [self playlistForTrack: track
-                        isMain: track.kind == VETrackKindMain
-                         error: error];
-      if (!playlist)
-        return NO;
-      [self applyMixForTrack: track
-                 toPlaylist: playlist];
-      mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
-                             slot);
-      if (track.mediaType != VETrackMediaTypeVideo)
+      BOOL storyline = track.kind == VETrackKindMain;
+      NSArray<NSArray<VEClip *> *> *layers =
+        storyline ? @[ track.clips ] : [self layersOfTrack: track];
+      for (NSArray<VEClip *> *clips in layers)
         {
+          mlt_playlist playlist = storyline
+            ? [self playlistForStoryline: track error: error]
+            : [self playlistForClips: clips onTrack: track error: error];
+          if (playlist == NULL
+              || ![self attachAll: [self soundFiltersOfTrack: track]
+                               to: MLT_PLAYLIST_SERVICE(playlist)
+                            error: error])
+            return NO;
+          mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
+                                 slot);
+          if (track.mediaType == VETrackMediaTypeVideo
+              && ![self compositeClips: clips onTrack: track atSlot: slot
+                                 error: error])
+            return NO;
           slot++;
-          continue;
         }
-
-      mlt_transition composite =
-        mlt_factory_transition(_profile, "qtblend", NULL);
-      if (!composite)
-        {
-          if (error)
-            *error =
-              [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                  code: VEMediaEngineErrorServiceUnavailable
-                              userInfo:
-                                @{ NSLocalizedDescriptionKey:
-                                     _(@"The qtblend compositor is required "
-                                       @"but unavailable.") }];
-          return NO;
-        }
-      NSString *rotationAnim = nil;
-      mlt_properties cp = mlt_transition_properties(composite);
-      mlt_properties_set(cp, "rect",
-          [[self rectAnimationForTrack: track
-                     rotationAnimation: &rotationAnim] UTF8String]);
-      if (rotationAnim)
-        mlt_properties_set(cp, "rotation", rotationAnim.UTF8String);
-
-      NSString *blendStr = [self blendModeStringForTrack: track];
-      if (blendStr != nil)
-        mlt_properties_set(cp, "blend", [blendStr UTF8String]);
-
-      mlt_field_plant_transition(field, composite, 0, slot);
-      [_transitions addObject: [NSValue valueWithPointer: composite]];
-      slot++;
     }
 
-  [self attachSubtitlesForProject: project];
-
-  _pipTotalFrames = totalFrames;
-  _pipStale = YES;
-
+  if (![self attachSubtitles: error])
+    return NO;
   [self closeSourcesBeyondUse];
+  [self removeUnusedTitles];
   _durationSeconds = (double) totalFrames / _fps;
   return YES;
 }
 
 /* Subtitles are burned into the finished picture, so the filter sits on
  * the tractor rather than on a clip. FFmpeg's subtitle filter reads a
- * file, so the project's lines are written next to the graph; the file
- * lives as long as this graph does, because the export reads it again
- * when melt runs. */
-- (void)attachSubtitlesForProject:(VEProject *)project
+ * file, so the project's lines are written next to the graph. */
+- (BOOL)attachSubtitles:(NSError **)error
 {
-  [self removeSubtitleFile];
-  if ([project.subtitles count] == 0 || _tractor == NULL)
-    return;
-
-  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
-    [NSString stringWithFormat: @"VideoEdit-subtitles-%@.srt",
-              [[NSUUID UUID] UUIDString]]];
-  NSError *error = nil;
-  if (![VESubtitleFile writeSubtitles: project.subtitles
-                                toURL: [NSURL fileURLWithPath: path]
-                                error: &error])
-    {
-      NSLog(@"[VEMediaEngine] WARNING: the subtitles could not be written "
-            @"(%@); the film is rendered without them",
-            [error localizedDescription]);
-      return;
-    }
-
-  mlt_filter filter =
-    mlt_factory_filter(_profile, "avfilter.subtitles", NULL);
-  if (!filter)
-    {
-      NSLog(@"[VEMediaEngine] WARNING: the subtitle filter is unavailable; "
-            @"the film is rendered without subtitles");
-      [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
-      return;
-    }
-
-  mlt_properties properties = mlt_filter_properties(filter);
-  mlt_properties_set(properties, "av.filename", [path UTF8String]);
-  mlt_service_attach((mlt_service) _tractor, filter);
-  [_filters addObject: [NSValue valueWithPointer: filter]];
-  _subtitleFilePath = [path copy];
-}
-
-- (void)removeSubtitleFile
-{
-  if (_subtitleFilePath == nil)
-    return;
-  [[NSFileManager defaultManager] removeItemAtPath: _subtitleFilePath
-                                             error: NULL];
+  if (_subtitleFilePath != nil)
+    [[NSFileManager defaultManager] removeItemAtPath: _subtitleFilePath
+                                               error: NULL];
   [_subtitleFilePath release];
   _subtitleFilePath = nil;
+  if ([_project.subtitles count] == 0)
+    return YES;
+
+  /* A new name for every graph: the filter reads its file only once. */
+  _subtitleFilePath = [[self pathForNewFile:
+    [NSString stringWithFormat: @"subtitles-%@.srt",
+              [[NSUUID UUID] UUIDString]]] copy];
+  if (![VESubtitleFile writeSubtitles: _project.subtitles
+                                toURL: [NSURL fileURLWithPath: _subtitleFilePath]
+                                error: error])
+    return NO;
+  VEFilterSpec *filter =
+    [VEFilterSpec filterWithService: @"avfilter.subtitles"
+                           settings: @{ @"av.filename": _subtitleFilePath }];
+  return [self attach: filter to: MLT_TRACTOR_SERVICE(_tractor)
+                error: error] != NULL;
 }
 
-#pragma mark - Picture-in-Picture
+#pragma mark - Pulling frames
 
-- (void)buildPiPTractorForProject:(VEProject *)project totalFrames:(int)totalFrames
+/* The film's frame at a time, clamped to the film. */
+- (int)frameNumberAtTime:(double)seconds
 {
-  if (_pipTractor)
-    {
-      mlt_tractor_close(_pipTractor);
-      _pipTractor = NULL;
-    }
-  if (_pipProfile)
-    {
-      mlt_profile_close(_pipProfile);
-      _pipProfile = NULL;
-    }
-
-  /* Create a separate profile for PiP to allow independent seeking. */
-  _pipProfile = mlt_profile_init(NULL);
-  if (!_pipProfile)
-    return;
-  memcpy(_pipProfile, _profile, sizeof(*_profile));
-
-  _pipTractor = mlt_tractor_new();
-  if (!_pipTractor)
-    {
-      mlt_profile_close(_pipProfile);
-      _pipProfile = NULL;
-      return;
-    }
-
-  mlt_field pipField = mlt_tractor_field(_pipTractor);
-  mlt_multitrack pipMultitrack = mlt_field_multitrack(pipField);
-
-  /* Background for PiP. */
-  mlt_producer pipBg =
-    mlt_factory_producer(_pipProfile, "color", (char *) "#000000");
-  if (!pipBg)
-    {
-      mlt_tractor_close(_pipTractor);
-      _pipTractor = NULL;
-      mlt_profile_close(_pipProfile);
-      _pipProfile = NULL;
-      return;
-    }
-  mlt_properties pipBgProps = mlt_producer_properties(pipBg);
-  mlt_properties_set_int(pipBgProps, "length", totalFrames);
-  mlt_producer_set_in_and_out(pipBg, 0, totalFrames - 1);
-  mlt_multitrack_connect(pipMultitrack, pipBg, 0);
-  /* The multitrack holds its own reference from here on. */
-  mlt_producer_close(pipBg);
-
-  /* Mirror the main storyline for PiP. */
-  VETrack *mainTrack = project.timeline.mainTrack;
-  if (mainTrack && mainTrack.clips.count > 0)
-    {
-      mlt_playlist pipPlaylist = [self pipPlaylistForTrack: mainTrack
-                                             withProfile: _pipProfile];
-      if (pipPlaylist)
-        {
-          mlt_multitrack_connect(pipMultitrack,
-                                 mlt_playlist_producer(pipPlaylist), 1);
-          mlt_playlist_close(pipPlaylist);
-        }
-    }
-
-  (void)pipField;
+  double duration = [self duration];
+  if (duration > 0.0 && seconds >= duration)
+    seconds = duration - 0.5 / _fps;
+  return VEFrameForSeconds(MAX(0.0, seconds), _fps);
 }
 
-- (mlt_playlist)pipPlaylistForTrack:(VETrack *)track withProfile:(mlt_profile)profile
+- (mlt_frame)newFrame:(int)number
 {
-  mlt_playlist playlist = mlt_playlist_init();
-  if (!playlist)
+  setlocale(LC_NUMERIC, "C");
+  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor), number);
+  mlt_frame frame = NULL;
+  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &frame, 0) != 0)
     return NULL;
-
-  for (VEClip *clip in track.clips)
-    {
-      mlt_producer clipProducer = [self pipProducerForClip: clip
-                                                inProject: _project
-                                                 profile: profile];
-      if (clipProducer)
-        {
-          /* The playlist keeps its own reference to what it plays. */
-          mlt_playlist_append(playlist, clipProducer);
-          mlt_producer_close(clipProducer);
-        }
-    }
-  /* Without the same mixes the mirrored storyline would run longer than
-   * the real one as soon as a dissolve overlaps two clips. */
-  if (![self applyStorylineTransitionsOfClips: track.clips
-                                   toPlaylist: playlist
-                                      profile: profile
-                                        error: NULL])
-    NSLog(@"[VEMediaEngine] WARNING: picture in picture shows the "
-          @"storyline without its transitions");
-
-  mlt_producer playlistProducer = mlt_playlist_producer(playlist);
-  int length = mlt_producer_get_length(playlistProducer);
-  if (length > 0)
-    {
-      mlt_producer_set_in_and_out(playlistProducer, 0, length - 1);
-    }
-  return playlist;
-}
-
-- (mlt_producer)pipProducerForClip:(VEClip *)clip
-                         inProject:(VEProject *)project
-                          profile:(mlt_profile)profile
-{
-  NSString *resource = nil;
-  double speed = fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
-
-  if (clip.isTitleClip)
-    {
-      NSError *error = nil;
-      NSString *png = [self renderTitlePNG: clip.titlePayload error: &error];
-      if (!png)
-        return NULL;
-      resource = png;
-    }
-  else
-    {
-      VEMediaAsset *asset = [project assetWithID: clip.assetID];
-      if (!asset || !asset.fileURL)
-        return NULL;
-      if (_useProxies)
-        {
-          NSString *proxyPath = [[VEProxyManager sharedManager]
-                                  proxyPathForAsset: asset];
-          resource = proxyPath ?: asset.fileURL.path;
-        }
-      else
-        {
-          resource = asset.fileURL.path;
-        }
-    }
-
-  mlt_producer producer =
-    mlt_factory_producer(profile, NULL, resource.fileSystemRepresentation);
-  if (!producer)
-    return NULL;
-
-  int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
-  int lengthFrames = VEFrameForSeconds(clip.timelineDuration, _fps);
-  if (lengthFrames < 1)
-    lengthFrames = 1;
-
-  if (speed != 1.0)
-    {
-      NSString *warpResource =
-        [NSString stringWithFormat: @"%@:%@", VENum(speed), resource];
-      mlt_producer speedProducer =
-        mlt_factory_producer(profile, "timewarp",
-                             warpResource.fileSystemRepresentation);
-      if (speedProducer)
-        {
-          mlt_producer_close(producer);
-          producer = speedProducer;
-        }
-    }
-
-  mlt_producer_set_in_and_out(producer, inFrame, inFrame + lengthFrames - 1);
-  return producer;
+  return frame;
 }
 
 /* What the sound of a moment looks like, as sixteen bands from low to
@@ -2825,21 +1526,10 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
  * from the frame's own audio, so what is drawn is what is heard. */
 - (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
-  setlocale(LC_NUMERIC, "C");
-
-  double dur = [self duration];
-  if (seconds < 0.0)
-    seconds = 0.0;
-  if (dur > 0.0 && seconds >= dur)
-    seconds = MAX(0.0, dur - 0.5 / _fps);
-  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor),
-                    VEFrameForSeconds(seconds, _fps));
-
-  mlt_frame frame = NULL;
-  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &frame, 0) != 0
-      || frame == NULL)
+  mlt_frame frame = [self newFrame: [self frameNumberAtTime: seconds]];
+  if (frame == NULL)
     return nil;
 
   mlt_audio_format format = mlt_audio_float;
@@ -2931,10 +1621,15 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return bands;
 }
 
-/* The picture of an MLT frame, scaled by MLT to the given size; the
- * frame is closed either way. */
-- (NSImage *)imageOfFrame:(mlt_frame)mltFrame width:(int)outW height:(int)outH
+/* A picture of the film, as large as fits into the given size. */
+- (NSImage *)imageOfFrame:(int)number fitting:(NSSize)size
 {
+  mlt_frame mltFrame = [self newFrame: number];
+  if (mltFrame == NULL)
+    return nil;
+  double fit = MIN(size.width / _width, size.height / _height);
+  int outW = MAX(16, (int)(_width * fit));
+  int outH = MAX(16, (int)(_height * fit));
   uint8_t *buffer = NULL;
   mlt_image_format format = mlt_image_rgba;
   int result =
@@ -2975,45 +1670,22 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return [image autorelease];
 }
 
+/* The picture on the viewer is good enough when there is one. */
 - (NSImage *)renderPiPFrameAtTime:(double)seconds
 {
-  if (_pipStale)
-    {
-      [self buildPiPTractorForProject: _project
-                          totalFrames: _pipTotalFrames];
-      _pipStale = NO;
-    }
-  if (!_pipTractor)
+  if (![self graphIsReady])
     return nil;
-  setlocale(LC_NUMERIC, "C");
-
-  double dur = [self duration];
-  if (seconds < 0.0)
-    seconds = 0.0;
-  if (dur > 0.0 && seconds >= dur)
-    seconds = MAX(0.0, dur - 0.5 / _fps);
-  int frame = VEFrameForSeconds(seconds, _fps);
-
-  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_pipTractor), frame);
-
-  mlt_frame mltFrame = NULL;
-  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_pipTractor), &mltFrame, 0) !=
-        0 ||
-      !mltFrame)
-    return nil;
-
-  /* Fixed small size for PiP preview. */
-  int outW = 320;
-  int outH = 180;
-
-  return [self imageOfFrame: mltFrame width: outW height: outH];
+  int frame = [self frameNumberAtTime: seconds];
+  NSImage *shown = _frameCache[@(frame)];
+  return shown != nil ? [[shown retain] autorelease]
+    : [self imageOfFrame: frame fitting: NSMakeSize(320, 180)];
 }
 
 #pragma mark - Preview
 
 - (double)duration
 {
-  if (_tractor)
+  if ([self graphIsReady])
     {
       int frames =
         (int) mlt_producer_get_length(MLT_TRACTOR_PRODUCER(_tractor));
@@ -3073,15 +1745,9 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (NSImage *)renderFrameAtTime:(double)seconds
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
-  setlocale(LC_NUMERIC, "C");
-  double dur = self.duration;
-  if (seconds < 0.0)
-    seconds = 0.0;
-  if (dur > 0.0 && seconds >= dur)
-    seconds = MAX(0.0, dur - 0.5 / _fps);
-  int frame = VEFrameForSeconds(seconds, _fps);
+  int frame = [self frameNumberAtTime: seconds];
 
   NSNumber *key = @(frame);
   NSImage *cached = _frameCache[key];
@@ -3092,23 +1758,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
       return [[cached retain] autorelease];
     }
 
-  mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor), frame);
-  mlt_frame mltFrame = NULL;
-  if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &mltFrame, 0) !=
-        0 ||
-      !mltFrame)
-    return nil;
-
-  /* Fit the profile aspect into the preview size; passing the desired
-   * dimensions into get_image makes MLT scale the RGBA buffer. */
-  double fit = MIN((double) _previewSize.width / (double) _width,
-                   (double) _previewSize.height / (double) _height);
-  if (!(fit > 0.0))
-    fit = 1.0;
-  int outW = MAX(16, (int) ((double) _width * fit));
-  int outH = MAX(16, (int) ((double) _height * fit));
-
-  NSImage *image = [self imageOfFrame: mltFrame width: outW height: outH];
+  NSImage *image = [self imageOfFrame: frame fitting: _previewSize];
   if (image != nil)
     [self cacheFrame: image atFrame: frame];
   return image;
@@ -3118,7 +1768,7 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
 - (NSString *)mltXMLString
 {
-  if (!_tractor)
+  if (![self graphIsReady])
     return nil;
   setlocale(LC_NUMERIC, "C");
 
@@ -3178,6 +1828,8 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
 
   VEMLTEngine *engine = [VEMLTEngine new];
   engine.useProxies = NO;
+  engine->_pixelScale = MIN((double)width / project.settings.width,
+                            (double)height / project.settings.height);
   NSString *xml = nil;
   if ([engine synchronizeWithProject: copy error: error])
     xml = [[[engine mltXMLString] retain] autorelease];
@@ -3193,631 +1845,86 @@ static mlt_producer VEMixTrack(mlt_playlist playlist, int index, int track)
   return xml;
 }
 
-#pragma mark - Filter updates for live editing
+#pragma mark - What the inspector says it changed
 
+/* The project already has the new value when one of these is sent, and
+ * building the graph again takes no time that a slider would notice. */
 - (void)updateVolume:(double)volume onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _volumeFilterByClipID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_filter volumeFilter;
-  [boxed getValue: &volumeFilter];
-  if (volumeFilter == NULL)
-    return;
-  mlt_properties vp = mlt_filter_properties(volumeFilter);
-  mlt_properties_set(vp, "level", [VENum(volume) UTF8String]);
+  [self projectDidChange];
 }
 
 - (void)updateOpacity:(double)opacity onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _opacityFilterByClipID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_filter opacityFilter;
-  [boxed getValue: &opacityFilter];
-  if (opacityFilter == NULL)
-    return;
-
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  /* Keyframes and fades are an animation that one value cannot replace,
-   * so the filter is made again from the clip. */
-  if (!clip.opacityKeyframes.isEmpty || clip.opacityFadeInDuration > 0.0
-      || clip.opacityFadeOutDuration > 0.0)
-    {
-      [self rebuildOpacityFilterForClip: clip];
-      return;
-    }
-  mlt_properties_set(mlt_filter_properties(opacityFilter), "alpha",
-                     [VENum(opacity) UTF8String]);
-}
-
-- (mlt_filter)newOpacityFilterForClip:(VEClip *)clip
-                              inFrame:(int)inFrame
-                         lengthFrames:(int)lengthFrames
-{
-  mlt_filter opacityFilter =
-    mlt_factory_filter(_profile, "brightness", NULL);
-  if (opacityFilter)
-    {
-      mlt_properties bp = mlt_filter_properties(opacityFilter);
-      mlt_properties_set(bp, "level", "1");
-
-      double clipDuration = clip.timelineDuration;
-      int fadeInFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeInDuration, _fps));
-      int fadeOutFrames = MAX(0, VEFrameForSeconds(clip.opacityFadeOutDuration, _fps));
-      int totalFrames = lengthFrames;
-
-      NSMutableString *animStr = [NSMutableString string];
-
-      if (!clip.opacityKeyframes.isEmpty)
-        {
-          NSString *kfAnim = [self animationStringForKeyframes: clip.opacityKeyframes
-                                                  defaultValue: clip.opacity
-                                                   clipSeconds: clipDuration
-                                                  offsetFrames: inFrame];
-
-          if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-            {
-              [animStr appendFormat: @"0=0;%@=", VENum((double)(fadeInFrames - 1))];
-            }
-          [animStr appendString: kfAnim];
-          if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-            {
-              int fadeOutStart = totalFrames - fadeOutFrames;
-              [animStr appendFormat: @";%@=%@", VENum((double)fadeOutStart), VENum(clip.opacity)];
-            }
-        }
-      else
-        {
-          if (clip.opacityFadeInDuration > 0.0 && fadeInFrames > 0)
-            {
-              [animStr appendFormat: @"0=0;%@=%@",
-               VENum((double)(fadeInFrames - 1)), VENum(clip.opacity)];
-            }
-          else
-            {
-              [animStr appendFormat: @"0=%@", VENum(clip.opacity)];
-            }
-
-          if (clip.opacityFadeOutDuration > 0.0 && fadeOutFrames > 0)
-            {
-              int fadeOutStart = totalFrames - fadeOutFrames;
-              [animStr appendFormat: @";%@=%@;%@=0",
-               VENum((double)fadeOutStart), VENum(clip.opacity),
-               VENum((double)(totalFrames - 1))];
-            }
-        }
-
-      mlt_properties_set(bp, "alpha", [animStr UTF8String]);
-    }
-  return opacityFilter;
-}
-
-- (void)rebuildOpacityFilterForClip:(VEClip *)clip
-{
-  if (clip == nil)
-    return;
-
-  NSValue *boxed = _opacityFilterByClipID[clip.uniqueID];
-  if (boxed == nil)
-    return;
-  mlt_filter oldFilter;
-  [boxed getValue: &oldFilter];
-  if (oldFilter == NULL)
-    return;
-
-  mlt_producer producer = NULL;
-  NSValue *producerBoxed = _clipProducersByID[clip.uniqueID];
-  if (producerBoxed != nil)
-    [producerBoxed getValue: &producer];
-  if (producer == NULL)
-    return;
-
-  /* Detach the old filter. */
-  mlt_service_detach((mlt_service) producer, oldFilter);
-  mlt_filter_close(oldFilter);
-
-  int inFrame = VEFrameForSeconds(clip.sourceIn, _fps);
-  int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-  mlt_filter newFilter = [self newOpacityFilterForClip: clip
-                                               inFrame: inFrame
-                                          lengthFrames: lengthFrames];
-  if (newFilter)
-    {
-      mlt_service_attach((mlt_service) producer, newFilter);
-      _opacityFilterByClipID[clip.uniqueID] = [NSValue valueWithPointer: newFilter];
-    }
-  else
-    {
-      [_opacityFilterByClipID removeObjectForKey: clip.uniqueID];
-    }
-}
-
-- (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
-{
-  [self invalidateFrameCache];
-  NSMutableArray *effectFilters = _effectFiltersByClipID[clipID];
-  if (effectFilters == nil || index >= [effectFilters count])
-    return;
-  NSValue *boxed = effectFilters[index];
-  if ([boxed isKindOfClass: [NSNull class]])
-    return;
-  mlt_filter filter;
-  [boxed getValue: &filter];
-  if (filter == NULL)
-    return;
-
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil || index >= [clip.effects count])
-    return;
-  VEEffect *effect = clip.effects[index];
-
-  NSString *eid = effect.effectID;
-  if ([eid isEqualToString: @"brightness"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "level",
-          [VENum([effect valueForParameterNamed: @"level"]) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"contrast"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "av.contrast",
-          [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"saturation"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "av.saturation",
-          [VEFraction([effect valueForParameterNamed: @"level"]) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"grade"])
-    {
-      [self applyGrade: effect toFilter: filter];
-    }
-  else if ([eid isEqualToString: @"mask"])
-    {
-      [self applyMask: effect toFilter: filter];
-    }
-  else if ([VEEffectCatalog definitionForEffectID: eid].service != nil)
-    {
-      [self applyPluginEffect: effect
-                   definition: [VEEffectCatalog definitionForEffectID: eid]
-                     toFilter: filter];
-    }
-  else if ([eid isEqualToString: @"temperature"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "av.temperature",
-          [VENum([effect valueForParameterNamed: @"kelvin"]) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"exposure"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "av.exposure",
-          [VENum([effect valueForParameterNamed: @"stops"]) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"blur"])
-    {
-      double radiusPx = [effect valueForParameterNamed: @"radius"];
-      double percent =
-        _width > 0 ? radiusPx * 1000.0 / (double) _width : 0.0;
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "hradius", [VENum(percent) UTF8String]);
-      mlt_properties_set(fp, "vradius", [VENum(percent) UTF8String]);
-    }
-  else if ([eid isEqualToString: @"crop"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set_int(
-        fp, "left",
-        (int) ([effect valueForParameterNamed: @"left"] * _width / 100.0));
-      mlt_properties_set_int(
-        fp, "right",
-        (int) ([effect valueForParameterNamed: @"right"] * _width / 100.0));
-      mlt_properties_set_int(
-        fp, "top",
-        (int) ([effect valueForParameterNamed: @"top"] * _height / 100.0));
-      mlt_properties_set_int(
-        fp, "bottom",
-        (int) ([effect valueForParameterNamed: @"bottom"] * _height / 100.0));
-    }
-  else if ([eid isEqualToString: @"resize"])
-    {
-      double tw = MAX([effect valueForParameterNamed: @"width"], 16.0);
-      double th = MAX([effect valueForParameterNamed: @"height"], 16.0);
-      double x = (_width - tw) / 2.0;
-      double y = (_height - th) / 2.0;
-      mlt_properties fp = mlt_filter_properties(filter);
-      NSString *rect =
-        [NSString stringWithFormat: @"0=%@ %@ %@x%@ 100", VENum(x),
-              VENum(y), VENum(tw), VENum(th)];
-      mlt_properties_set(fp, "rect", [rect UTF8String]);
-    }
-  else if ([eid isEqualToString: @"opacity"])
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      mlt_properties_set(fp, "alpha",
-          [VENum([effect valueForParameterNamed: @"opacity"]) UTF8String]);
-    }
-}
-
-- (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
-{
-  [self invalidateFrameCache];
-  NSMutableArray *effectFilters = _audioEffectFiltersByClipID[clipID];
-  if (effectFilters == nil || index >= [effectFilters count])
-    return;
-  NSValue *boxed = effectFilters[index];
-  if ([boxed isKindOfClass: [NSNull class]])
-    return;
-  mlt_filter filter;
-  [boxed getValue: &filter];
-  if (filter == NULL)
-    return;
-
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil || index >= [clip.audioEffects count])
-    return;
-  VEAudioEffect *audioEffect = clip.audioEffects[index];
-
-  VEAudioEffectType type = audioEffect.effectType;
-  if (type == VEAudioEffectTypeEQ)
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      double gainDb = [audioEffect valueForParameterNamed: @"gain"];
-      mlt_properties_set(fp, "level", [VENum(pow(10.0, gainDb / 20.0)) UTF8String]);
-    }
-  else if (type == VEAudioEffectTypeCompressor)
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      double threshold = [audioEffect valueForParameterNamed: @"threshold"];
-      double ratio = [audioEffect valueForParameterNamed: @"ratio"];
-      double attack = [audioEffect valueForParameterNamed: @"attack"];
-      double release = [audioEffect valueForParameterNamed: @"release"];
-      mlt_properties_set(fp, "thresh", [VENum(threshold) UTF8String]);
-      mlt_properties_set(fp, "ratio", [VENum(ratio) UTF8String]);
-      mlt_properties_set(fp, "attack", [VENum(attack) UTF8String]);
-      mlt_properties_set(fp, "decay", [VENum(release) UTF8String]);
-    }
-  else if (type == VEAudioEffectTypeReverb)
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      double wetDry = [audioEffect valueForParameterNamed: @"wetDry"];
-      mlt_properties_set(fp, "wet_level", [VENum(wetDry) UTF8String]);
-      mlt_properties_set(fp, "dry_level", [VENum(1.0 - wetDry) UTF8String]);
-    }
-  else if (type == VEAudioEffectTypeNoiseReduction)
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      double strength = [audioEffect valueForParameterNamed: @"strength"];
-      mlt_properties_set(fp, "d", [VENum(strength) UTF8String]);
-    }
-  else if (type == VEAudioEffectTypeNormalize)
-    {
-      mlt_properties fp = mlt_filter_properties(filter);
-      double target = [audioEffect valueForParameterNamed: @"target"];
-      mlt_properties_set(fp, "target_loudness", [VENum(target) UTF8String]);
-    }
+  [self projectDidChange];
 }
 
 - (void)updateSpeed:(double)speed onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _clipProducersByID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_producer producer;
-  [boxed getValue: &producer];
-  if (producer == NULL)
-    return;
-
-  mlt_properties p = mlt_producer_properties(producer);
-  if (speed <= 0.0)
-    speed = 1.0;
-  mlt_properties_set(p, "speed", [VENum(speed) UTF8String]);
+  [self projectDidChange];
 }
 
 - (void)updateFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _fadeInFilterByClipID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_filter fadeFilter;
-  [boxed getValue: &fadeFilter];
-  if (fadeFilter == NULL)
-    return;
-
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  mlt_properties fp = mlt_filter_properties(fadeFilter);
-  if (fadeIn > 0.0)
-    {
-      int fadeFrames = MAX(2, VEFrameForSeconds(fadeIn, _fps));
-      mlt_properties_set(fp, "level",
-          [[NSString stringWithFormat: @"0=0;%@=1",
-                VENum((double) (fadeFrames - 1))] UTF8String]);
-      mlt_filter_set_in_and_out(fadeFilter, 0, fadeFrames - 1);
-    }
-  else
-    {
-      mlt_filter_set_in_and_out(fadeFilter, 0, 0);
-    }
+  [self projectDidChange];
 }
 
 - (void)updateFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _fadeOutFilterByClipID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_filter fadeFilter;
-  [boxed getValue: &fadeFilter];
-  if (fadeFilter == NULL)
-    return;
-
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  int totalFrames =
-    MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
-  mlt_properties fp = mlt_filter_properties(fadeFilter);
-  if (fadeOut > 0.0)
-    {
-      int fadeFrames = MAX(2, VEFrameForSeconds(fadeOut, _fps));
-      int fadeStart = totalFrames - fadeFrames;
-      mlt_properties_set(fp, "level",
-          [[NSString stringWithFormat: @"0=1;%@=0",
-                VENum((double) (fadeFrames - 1))] UTF8String]);
-      mlt_filter_set_in_and_out(fadeFilter, fadeStart, totalFrames - 1);
-    }
-  else
-    {
-      mlt_filter_set_in_and_out(fadeFilter, 0, 0);
-    }
+  [self projectDidChange];
 }
 
 - (void)updateOpacityFadeIn:(double)fadeIn onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.opacityFadeInDuration = fadeIn;
-  [self rebuildOpacityFilterForClip: clip];
+  [self projectDidChange];
 }
 
 - (void)updateOpacityFadeOut:(double)fadeOut onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.opacityFadeOutDuration = fadeOut;
-  [self rebuildOpacityFilterForClip: clip];
+  [self projectDidChange];
 }
 
-- (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset
-                   onClipWithID:(NSString *)clipID
+- (void)updateAutoMotionPreset:(VEAutoMotionPreset)preset onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.autoMotionPreset = preset;
-
-  if (preset == VEAutoMotionPresetNone)
-    {
-      /* Clear motion keyframes when preset is cleared */
-      [clip.positionXKeyframes removeValueAtTime: 0];
-      [clip.positionYKeyframes removeValueAtTime: 0];
-      [clip.scaleKeyframes removeValueAtTime: 0];
-    }
-  else
-    {
-      /* Generate keyframes for the preset */
-      const double kShiftFraction = 0.1;
-      const double kZoomAmount = 0.2;
-      double duration = clip.timelineDuration;
-
-      double startScale, endScale;
-      double startDx, endDx;
-      double startDy, endDy;
-
-      switch (preset)
-        {
-          case VEAutoMotionPresetSlowZoomIn:
-            startScale = 1.0;
-            endScale = 1.0 + kZoomAmount;
-            startDx = 0.0;
-            endDx = 0.0;
-            startDy = 0.0;
-            endDy = 0.0;
-            break;
-
-          case VEAutoMotionPresetSlowZoomOut:
-            startScale = 1.0 + kZoomAmount;
-            endScale = 1.0;
-            startDx = 0.0;
-            endDx = 0.0;
-            startDy = 0.0;
-            endDy = 0.0;
-            break;
-
-          case VEAutoMotionPresetPanLeft:
-            startScale = 1.0;
-            endScale = 1.0;
-            startDx = kShiftFraction * _width;
-            endDx = -kShiftFraction * _width;
-            startDy = 0.0;
-            endDy = 0.0;
-            break;
-
-          case VEAutoMotionPresetPanRight:
-            startScale = 1.0;
-            endScale = 1.0;
-            startDx = -kShiftFraction * _width;
-            endDx = kShiftFraction * _width;
-            startDy = 0.0;
-            endDy = 0.0;
-            break;
-
-          case VEAutoMotionPresetPanAndZoom:
-            startScale = 1.0;
-            endScale = 1.0 + kZoomAmount;
-            startDx = kShiftFraction * _width;
-            endDx = -kShiftFraction * _width;
-            startDy = 0.0;
-            endDy = 0.0;
-            break;
-
-          default:
-            return;
-        }
-
-      /* Set keyframes at start and end of clip duration */
-      [clip.positionXKeyframes setValue: startDx atTime: 0.0];
-      [clip.positionYKeyframes setValue: startDy atTime: 0.0];
-      [clip.scaleKeyframes setValue: startScale atTime: 0.0];
-
-      /* Use timelineDuration - epsilon to set end keyframe, avoiding clamp
-       * at exactly timelineDuration which would blend to first value. */
-      double endTime = duration > 0.01 ? duration - 0.01 : duration;
-      [clip.positionXKeyframes setValue: endDx atTime: endTime];
-      [clip.positionYKeyframes setValue: endDy atTime: endTime];
-      [clip.scaleKeyframes setValue: endScale atTime: endTime];
-    }
-
-  /* Note: caller (InspectorController) triggers re-sync by calling
-   * renderAtPosition: on the viewer controller, which re-builds the
-   * graph via synchronizeWithProject:. */
-}
-
-- (void)updateDuckingOnClipWithID:(NSString *)clipID
-{
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  /* Ducking volume filters are built during graph construction in
-   * -attachFiltersToProducer: via -duckingVolumeAnimationForBackgroundClip:.
-   * When ducking changes, the inspector calls renderAtPosition: which
-   * triggers synchronizeWithProject: to rebuild the graph with updated
-   * ducking animations. No filter update needed here. */
-  (void)clip;
+  [self projectDidChange];
 }
 
 - (void)updateFlipHorizontal:(BOOL)flip onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.flipHorizontal = flip;
-
-  NSValue *boxed = _transformFilterByClipID[clipID];
-  if (boxed != nil)
-    {
-      mlt_filter transform;
-      [boxed getValue: &transform];
-      if (transform != NULL)
-        {
-          mlt_properties fp = mlt_filter_properties(transform);
-          if (flip)
-            mlt_properties_set(fp, "flip", "horizontal");
-          else
-            mlt_properties_set(fp, "flip", "");
-        }
-    }
+  [self projectDidChange];
 }
 
 - (void)updateFlipVertical:(BOOL)flip onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.flipVertical = flip;
-
-  NSValue *boxed = _transformFilterByClipID[clipID];
-  if (boxed != nil)
-    {
-      mlt_filter transform;
-      [boxed getValue: &transform];
-      if (transform != NULL)
-        {
-          mlt_properties fp = mlt_filter_properties(transform);
-          if (flip)
-            mlt_properties_set(fp, "flop", "vertical");
-          else
-            mlt_properties_set(fp, "flop", "");
-        }
-    }
-}
-
-- (void)updateRotationDegrees:(double)degrees onClipWithID:(NSString *)clipID
-{
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.rotationDegrees = degrees;
-
-  NSValue *boxed = _transformFilterByClipID[clipID];
-  if (boxed != nil)
-    {
-      mlt_filter transform;
-      [boxed getValue: &transform];
-      if (transform != NULL)
-        {
-          mlt_properties fp = mlt_filter_properties(transform);
-          double radians = degrees * M_PI / 180.0;
-          mlt_properties_set(fp, "rotate", VENum(radians).UTF8String);
-        }
-    }
+  [self projectDidChange];
 }
 
 - (void)updateBlendMode:(VEBlendMode)blendMode onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  VEClip *clip = [_project.timeline clipWithID: clipID];
-  if (clip == nil)
-    return;
-
-  clip.blendMode = blendMode;
+  [self projectDidChange];
 }
 
 - (void)updateAudioGain:(double)gain onClipWithID:(NSString *)clipID
 {
-  [self invalidateFrameCache];
-  NSValue *boxed = _gainFilterByClipID[clipID];
-  if (boxed == nil)
-    return;
-  mlt_filter gainFilter;
-  [boxed getValue: &gainFilter];
-  if (gainFilter == NULL)
-    return;
-  mlt_properties gp = mlt_filter_properties(gainFilter);
-  mlt_properties_set(gp, "gain", [VENum(gain) UTF8String]);
+  [self projectDidChange];
 }
 
-#pragma mark - Audio playback
+- (void)updateEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
+{
+  [self projectDidChange];
+}
+
+- (void)updateAudioEffectAtIndex:(NSUInteger)index onClipWithID:(NSString *)clipID
+{
+  [self projectDidChange];
+}
+
+- (void)updateDuckingOnClipWithID:(NSString *)clipID
+{
+  [self projectDidChange];
+}
+
+#pragma mark - Playing sound
 
 /* SDL2 resolves to the platform's own native audio system (ALSA or
  * PulseAudio on Linux, sndio or OSS on the BSDs) without us naming any of
