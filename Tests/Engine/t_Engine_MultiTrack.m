@@ -90,16 +90,16 @@ int main(void)
          "the added overlay composites above the older overlay", r, g, b);
   }
 
-  /* --- muting the added track leaves it out --- */
+  /* --- without the added track the older one is seen --- */
   {
-    added.muted = YES;
+    [added removeAllClips];
     synced = [engine synchronizeWithProject: project error: &error];
     NSImage *frame = [engine renderFrameAtTime: 1.0];
     double r = 0, g = 0, b = 0;
     BOOL got = frame ? centerPixel(frame, &r, &g, &b) : NO;
     PASS(synced && got && r > 0.55 && r > g + 0.25 && r > b + 0.25,
          "%s (r=%.2f g=%.2f b=%.2f)",
-         "a muted added overlay is left out", r, g, b);
+         "an emptied overlay shows the one below it", r, g, b);
   }
 
   VETestCleanupFixtures();

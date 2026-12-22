@@ -47,7 +47,7 @@
   return @[ @"producer:loader", @"producer:color", @"transition:qtblend",
             @"transition:luma", @"transition:mix", @"filter:qtblend",
             @"filter:volume", @"filter:panner", @"filter:freeze",
-            @"producer:hold" ];
+            @"filter:avfilter.alimiter", @"producer:hold" ];
 }
 
 + (NSArray<NSString *> *)servicesOfTransition:(NSString *)transitionID

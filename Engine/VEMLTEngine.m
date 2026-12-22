@@ -1340,6 +1340,38 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   return YES;
 }
 
+/* The sound of a layer is added to that of the layers below it at its own
+ * level. A field without this passes on the topmost sound only. */
+- (BOOL)plantSoundMixAtSlot:(int)slot error:(NSError **)error
+{
+  mlt_transition mix = mlt_factory_transition(_profile, "mix", NULL);
+  if (!mix)
+    {
+      if (error)
+        *error = VEMissingServiceError(@"mix");
+      return NO;
+    }
+  mlt_properties p = MLT_TRANSITION_PROPERTIES(mix);
+  mlt_properties_set_int(p, "always_active", 1);
+  mlt_properties_set_int(p, "sum", 1);
+  mlt_field_plant_transition(mlt_tractor_field(_tractor), mix, 0, slot);
+  mlt_transition_close(mix);
+  return YES;
+}
+
+/* Sounds that are added up can be louder than a file or a loudspeaker can
+ * hold. The whole mix is then turned down for that moment; whatever fits
+ * passes through unchanged. */
+- (BOOL)limitSound:(NSError **)error
+{
+  VEFilterSpec *limiter =
+    [VEFilterSpec filterWithService: @"avfilter.alimiter" settings: @{
+      @"av.limit": @"1", @"av.level": @"0",
+      @"av.attack": @"5", @"av.release": @"100" }];
+  return [self attach: limiter to: MLT_TRACTOR_SERVICE(_tractor)
+                error: error] != NULL;
+}
+
 #pragma mark - Synchronization
 
 /* Bottom to top: the storyline, overlays from the lowest row upwards (the
@@ -1463,7 +1495,10 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
   /* Track order matters: lower multitrack indices composite first, so the
    * background sits at 0 and every track after it lands above the ones
-   * before. Audio tracks get no compositor. */
+   * before. Audio tracks get no compositor.
+   *
+   * Muting a track and playing another one alone are about sound: the
+   * pictures stay in the film. */
   NSArray<VETrack *> *orderedTracks =
     [self compositeOrderForTimeline: project.timeline];
 
@@ -1484,8 +1519,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   int slot = 1;
   for (VETrack *track in orderedTracks)
     {
-      if (track.clips.count == 0 || track.muted
-          || (anyTrackSoloed && !track.soloed))
+      BOOL silent = track.muted || (anyTrackSoloed && !track.soloed);
+      if (track.clips.count == 0
+          || (silent && track.mediaType != VETrackMediaTypeVideo))
         continue;
 
       BOOL storyline = track.kind == VETrackKindMain;
@@ -1503,6 +1539,11 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
             return NO;
           mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
                                  slot);
+          if (silent)
+            mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist),
+                                   "hide", 2);
+          else if (![self plantSoundMixAtSlot: slot error: error])
+            return NO;
           if (track.mediaType == VETrackMediaTypeVideo
               && ![self compositeClips: clips onTrack: track atSlot: slot
                                  error: error])
@@ -1511,7 +1552,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
         }
     }
 
-  if (![self attachSubtitles: error])
+  if (![self limitSound: error] || ![self attachSubtitles: error])
     return NO;
   [self closeSourcesBeyondUse];
   [self removeUnusedTitles];
