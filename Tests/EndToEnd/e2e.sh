@@ -97,6 +97,20 @@ CACHES_AFTER=$(cache_windows)
   fail "playing left $((CACHES_AFTER - CACHES_BEFORE)) image cache windows"
 pass "playing left $((CACHES_AFTER - CACHES_BEFORE)) image cache windows"
 
+# Tooltips explain what the technical terms mean, so they have to show up.
+tip_windows() {
+  DISPLAY=$DISPLAY_NAME xwininfo -root -tree |
+    awk '/"Window"/ { split($(NF-1), s, /[x+]/); if (s[1] > 40 && s[2] < 60 && s[4] > 0 && s[3] > 0) n++ }
+         END { print n + 0 }'
+}
+set -- $(center_of "$PLAY")
+DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" $(($2 - 150)) sleep 0.8
+TIPS_BEFORE=$(tip_windows)
+DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" sleep 0.1 mousemove $(($1 + 2)) "$2" sleep 1.5
+[ "$(tip_windows)" -gt "$TIPS_BEFORE" ] || fail "no tooltip appears over Play"
+DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" $(($2 - 150)) sleep 0.3
+pass "a tooltip appears over Play"
+
 # Export: File > Export..., output path, Export, wait for the result.
 drive menu_invoke 1 10 >/dev/null
 drive wait_until --class NSButton --text Export --window "Export Movie" \
