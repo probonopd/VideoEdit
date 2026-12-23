@@ -310,3 +310,47 @@ Edit and export:
 - Waiting is found by itself (no input and no change in the picture) and offered to be cut or
   sped up; the voice can be recorded later over the finished picture (Voice-Over).
 - Something private is covered with Blur or a mask on a part of the picture.
+
+## 14. Enhance Voice
+
+One switch that makes a spoken recording sound right: a checkbox "Enhance Voice" on the clip with the presets Light,
+Medium and Strong. The stages behind it are named and explained in its tooltip and under Details, where each can be
+switched off: High-Pass Filter, Noise Reduction, Leveler, Compressor, De-Esser, Loudness, Limiter.
+
+Measured on 2026-12-23 with three synthetic sentences 17 dB apart in level, under pink noise and hum, FFmpeg 7.1, one
+2.1 GHz server core:
+
+| | Before | Medium |
+| --- | --- | --- |
+| Difference between the loudest and the quietest sentence | 17.4 dB | 5.2 dB |
+| Loudness | -25.3 LUFS | -16.0 LUFS |
+| Highest peak | -8.7 dB | -1.5 dB |
+| Noise reduction alone, noise in the pauses | -43 dB | -66 to -69 dB |
+| Processor time for 10 minutes of sound, without the last two stages | | 12 s, 2 percent of the core |
+
+The starting point, in this order; the noise goes first, because every later stage would raise it:
+
+`highpass=f=80, arnndn (RNNoise), dynaudnorm=f=300:g=15:m=6:t=0.02, acompressor=threshold=-20dB:ratio=3:attack=8:
+release=180:knee=6, deesser=i=0.3`, then the loudness is measured, a fixed gain brings it to -16 LUFS, and `alimiter`
+keeps the peaks at -1.5 dB. A fixed gain, because single-pass `loudnorm` raises the pauses. Light mixes some of the
+original back in and levels less, Strong levels and compresses more.
+
+Decisions:
+
+- Noise reduction is RNNoise through FFmpeg's `arnndn`. DeepFilterNet cleans better, above all keyboard noise, but
+  needs about ten times the processor time in a published comparison and is another program to install.
+- The sound is processed once, in the background, into a cache file that playback and export use; the original is never
+  changed. MLT discards sound from FFmpeg filters that deliver blocks of their own length, so the denoiser cannot
+  run inside of playback, and like this playback costs nothing, seeking is exact and slow computers can keep up.
+- Until the file is ready the original is heard and the clip says so. Export waits for it, and a failure is an error, never
+  a film with unprocessed sound.
+- Fast: at least 20 times real time on the machine above, and the part being listened to is processed first if that is not
+  enough to feel immediate.
+- While recording (a plus, not a must): the same chain without the measured gain can run in the recording's FFmpeg. The
+  untouched microphone sound is always kept as well.
+- Reuse: everything that is not about VideoEdit lives in `Voice/`, a folder that another application can copy: settings,
+  presets, the stages, the FFmpeg arguments, the two passes, progress and cancelling, the model file with its licence, its
+  own tests and a README. It uses Foundation and the `ffmpeg` program, and no class of VideoEdit and nothing of MLT. The
+  clip setting, the cache, the inspector and the engine are connected to it from outside.
+
+Still to be judged with real voices: the settings above come from a synthetic voice, and nobody has listened yet.
