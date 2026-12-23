@@ -78,6 +78,24 @@ VEEffectHelpTexts(void)
       @"softness":
         @"How gradually the edge of the mask fades out. A little feather "
         @"hides the edge." },
+    @"mosaic": @{
+      @"":
+        @"Hides a part of the picture behind large squares, for example a "
+        @"name or a password. Make the squares larger than the letters. To "
+        @"hide something only for a while, split the clip.",
+      @"center-x":
+        @"Where the center of the hidden area is from left (0) to right (1).",
+      @"center-y":
+        @"Where the center of the hidden area is from top (0) to bottom (1).",
+      @"width":
+        @"The width of the hidden area as a part of the width of the "
+        @"picture.",
+      @"height":
+        @"The height of the hidden area as a part of the height of the "
+        @"picture.",
+      @"block":
+        @"The size of the squares in percent of the height of the picture. "
+        @"The larger they are, the less can be guessed." },
     @"clicks": @{
       @"":
         @"Draws a ring around the pointer where the mouse was clicked in a "
@@ -486,6 +504,21 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                          label: @"Opacity"
                                        category: VEEffectCategoryColor
                                     parameters: @[ opacityLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"mosaic"
+                                         label: @"Mosaic"
+                                       category: VEEffectCategoryBlur
+                                    parameters: @[
+          [[VEEffectParameterSpec alloc] initWithName: @"center-x"
+                                              default: 0.5 min: 0.0 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"center-y"
+                                              default: 0.5 min: 0.0 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"width"
+                                              default: 0.25 min: 0.01 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"height"
+                                              default: 0.25 min: 0.01 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"block"
+                                              default: 5.0 min: 2.0 max: 20.0]
+        ]],
         [[VEEffectDefinition alloc] initWithID: @"clicks"
                                          label: @"Click Highlights"
                                        category: VEEffectCategoryOther

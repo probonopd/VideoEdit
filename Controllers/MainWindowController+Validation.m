@@ -180,6 +180,13 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(addFreezeFrame:)))
     return [controller canAddFreezeFrameAtPlayhead] ? nil
       : _(@"Put the playhead over a clip on the storyline.");
+  if (sel_isEqual(action, @selector(zoomToArea:)))
+    return [controller clipToZoom] != nil ? nil
+      : _(@"Put the playhead over a clip, at least a second before its "
+          @"end.");
+  if (sel_isEqual(action, @selector(hideArea:)))
+    return [controller clipToHideIn] != nil ? nil
+      : _(@"Put the playhead over a clip with a picture.");
   if (sel_isEqual(action, @selector(addKeystrokeCaptions:)))
     return [controller reasonAgainstKeystrokeCaptions];
   if (sel_isEqual(action, @selector(editClipTitle:)))
