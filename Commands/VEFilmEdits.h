@@ -35,6 +35,9 @@
                         inProject:(VEProject *)project
                             error:(NSError **)error;
 
+/* Where clips go that a person puts in at about this time: there, or at the
+ * nearer end of the clip that plays there when that is too close to cut. */
++ (double)placeForClipsNearTime:(double)time inProject:(VEProject *)project;
 /* Puts clips into the storyline at exactly a time, cutting the clip that
  * plays there in two. At a cut, or in a transition, nothing is cut. */
 + (VECommand *)commandToInsertClips:(NSArray<VEClip *> *)clips

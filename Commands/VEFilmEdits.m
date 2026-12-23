@@ -98,10 +98,20 @@ static NSError *Problem(NSString *format, ...)
   if (time > clip.timelineStart + kSmallestPiece + kSame
       && time < clip.timelineEnd - kSmallestPiece - kSame)
     return YES;
-  *error = Problem(_(@"%.2f s is nearer than 0.1 s to an end of the clip "
-                     @"from %.2f s to %.2f s. Use that end instead."),
-                   time, clip.timelineStart, clip.timelineEnd);
+  if (error != NULL)
+    *error = Problem(_(@"%.2f s is nearer than 0.1 s to an end of the clip "
+                       @"from %.2f s to %.2f s. Use that end instead."),
+                     time, clip.timelineStart, clip.timelineEnd);
   return NO;
+}
+
++ (double)placeForClipsNearTime:(double)time inProject:(VEProject *)project
+{
+  VEClip *open = [self clipOpenAtTime: time inProject: project];
+  if (open == nil || [self canCut: open atTime: time error: NULL])
+    return time;
+  return time - open.timelineStart < open.timelineEnd - time
+    ? open.timelineStart : open.timelineEnd;
 }
 
 + (VECommand *)commandToInsertClips:(NSArray<VEClip *> *)clips
