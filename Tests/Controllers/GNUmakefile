@@ -97,5 +97,13 @@ t_Controllers_ArchivePanel_OBJC_FILES = t_Controllers_ArchivePanel.m
 t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m
 t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m
 
+# Only in a build with the upload (see GNUmakefile.options).
+include ../../GNUmakefile.options.tests
+ifneq ($(youtube),no)
+TEST_TOOL_NAME += t_Controllers_UploadPanel
+t_Controllers_UploadPanel_OBJC_FILES = t_Controllers_UploadPanel.m \
+	../Upload/VEUploadTestServer.m
+endif
+
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

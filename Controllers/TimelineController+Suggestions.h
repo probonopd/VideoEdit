@@ -24,11 +24,10 @@
 - (void)removeZoom;
 
 - (void)suggestShorterWaiting;
-/* The sounds that were recorded together with a clip, and lie under it as
- * they were recorded. */
-- (NSArray<VEClip *> *)soundsRecordedWithClip:(VEClip *)clip;
 /* Each place is a clip, and the begin and end in the seconds of its
- * recording; they are in the order of the film. A speed of 0 cuts them. */
+ * recording; they are in the order of the film. A speed of 0 cuts them.
+ * A clip that is too fast or too short for it is shown as a problem, and
+ * nothing is changed. */
 - (void)shortenWaiting:(NSArray<NSArray *> *)places speed:(double)speed;
 
 @end

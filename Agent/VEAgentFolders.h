@@ -8,8 +8,8 @@
 
 @class VEProject;
 
-/* From which folders an assistant may import: from those that the film uses
- * anyway, and from those the user has allowed to it. What the user answered
+/* From which folders an assistant may import media and open projects: from
+ * those that are known anyway, and from those the user has allowed to it. What the user answered
  * is kept for each client until it is gone or AI Agent Control is turned
  * off, never in a file. Main thread. */
 @interface VEAgentFolders : NSObject
@@ -27,5 +27,19 @@
          forFolder:(NSString *)folder
             client:(NSString *)client;
 - (void)forgetAnswers;
+
+/* Asks whether files of the folder of this one may be used, in the line of
+ * the main windows, and keeps the answer before the block is called. In the
+ * explanation %@ stands for the folder. */
+- (void)askAboutFile:(NSString *)file
+               inJob:(NSString *)job
+              client:(NSString *)client
+         explanation:(NSString *)explanation
+              answer:(void (^)(void))answer;
+
+/* The folder of a project that is open is known, but not when an assistant
+ * has saved it there: it could make any folder a known one. */
+- (void)assistantSavedFile:(NSString *)path;
+- (BOOL)folder:(NSString *)folder isThatOfProjectFile:(NSString *)path;
 
 @end

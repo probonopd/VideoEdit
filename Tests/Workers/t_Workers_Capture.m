@@ -16,9 +16,13 @@
 #import "VECaptureProcess.h"
 #import "VECaptureTools.h"
 #import "VEInputEvents.h"
+#import "VEJackLink.h"
 #import "VEMediaAsset.h"
 #import "VEProbeWorker.h"
+#import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 #import "VEXConnection.h"
+#import "VEScreenPixels.h"
 #include <signal.h>
 #include <X11/Xlib.h>
 
@@ -48,28 +52,171 @@ static VECaptureSetup *Setup(VECaptureSource *source)
 
 static VESoundInput *Microphone(void)
 {
-  return [VESoundInput inputWithSystem: @"pulse" device: @"headset"
+  return [VESoundInput inputWithSystem: @"alsa" device: @"headset"
                                   name: @"Headset" isDefault: YES];
 }
 
 static void CheckListing(void)
 {
-  NSArray<VESoundInput *> *inputs = [VESoundInput inputsFromListing:
-    @"Auto-detected sources for pulse:\n"
-    @"  speakers.monitor [Monitor of Built-in [HDMI]] (none)\n"
-    @"* alsa_input.usb-1 [USB Headset] (none)\n"
-    @"  nothing here\n"                         system: @"pulse"];
-  PASS([inputs count] == 2, "every device of the list");
-  PASS_EQUAL(inputs[1].name, @"USB Headset", "by the name people know");
-  PASS_EQUAL(inputs[1].device, @"alsa_input.usb-1",
-             "and the one the system uses");
-  PASS(inputs[1].isDefault && !inputs[0].isDefault, "the default is marked");
-  PASS_EQUAL(inputs[0].name, @"Monitor of Built-in [HDMI]",
-             "brackets in a name do no harm");
+  NSArray<VESoundInput *> *inputs = [VESoundInput inputsFromPCMTable:
+    @"00-00: HDA Analog (*) :  : playback 1 : capture 1\n"
+    @"00-03: HDMI1 (*) :  : playback 1\n"
+    @"02-06: USB Headset : USB Headset : capture 1\n"
+    @"nothing here\n"                      cards: @{ @(0): @"sofhdadsp" }];
+  PASS([inputs count] == 2, "every device that records, no loudspeaker");
+  PASS_EQUAL(inputs[0].name, @"HDA Analog (sofhdadsp)",
+             "by the name people know");
+  PASS_EQUAL(inputs[0].device, @"plughw:CARD=sofhdadsp,DEV=0",
+             "and the one ALSA uses, which stays when cards change places");
+  PASS_EQUAL(inputs[1].device, @"plughw:CARD=2,DEV=6",
+             "a card without an id is known by its number");
+  PASS([[VESoundInput inputsFromPCMTable: nil cards: nil] count] == 0,
+       "a system without this table has none of them");
+}
+
+static NSDictionary *Port(NSString *client, NSString *port, BOOL input,
+                          BOOL physical, NSArray *connections)
+{
+  return @{ @"name": [NSString stringWithFormat: @"%@:%@", client, port],
+            @"client": client, @"isInput": @(input), @"isOutput": @(!input),
+            @"isPhysical": @(physical), @"connections": connections };
+}
+
+static void CheckJackConnections(void)
+{
+  NSArray *own = @[ Port(@"me", @"input_1", YES, NO, @[]),
+                    Port(@"me", @"input_2", YES, NO, @[]) ];
+  NSArray *ports = [own arrayByAddingObjectsFromArray: @[
+    Port(@"system", @"capture_1", NO, YES, @[]),
+    Port(@"system", @"playback_1", YES, YES, @[ @"song:left", @"game:l" ]),
+    Port(@"system", @"playback_2", YES, YES, @[ @"song:right" ]) ]];
+  NSArray *microphone = @[ @[ @"system:capture_1", @"me:input_1" ],
+                           @[ @"system:capture_1", @"me:input_2" ] ];
+  PASS_EQUAL([VEJackLink connectionsForClient: @"me" role: VEJackMicrophone
+                                        ports: ports], microphone,
+             "a single microphone is heard on both sides");
+  NSArray *speakers = @[ @[ @"song:left", @"me:input_1" ],
+                         @[ @"game:l", @"me:input_1" ],
+                         @[ @"song:right", @"me:input_2" ] ];
+  PASS_EQUAL([VEJackLink connectionsForClient: @"me" role: VEJackSpeakers
+                                        ports: ports], speakers,
+             "the computer's sound is what goes to the speakers");
+  PASS([[VEJackLink connectionsForClient: @"other" role: VEJackSpeakers
+                                   ports: ports] count] == 0,
+       "nothing before FFmpeg has its ports");
+}
+
+static NSTask *Launch(NSString *tool, NSArray *arguments)
+{
+  NSTask *task = [[NSTask new] autorelease];
+  [task setLaunchPath: [VEToolLocator pathOfExecutable: tool]];
+  [task setArguments: arguments];
+  /* melt listens to the keys of a terminal and stops without its input. */
+  [task setStandardInput: [NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardOutput: [NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardError: [NSFileHandle fileHandleWithNullDevice]];
+  [task launchRegistered];
+  return task;
+}
+
+/* A server of this test's own, with devices that do not exist. */
+static void CheckJack(void)
+{
+  PASS(![VEJackLink canPlay] && ![VEJackLink canRecord],
+       "without a server JACK is not used");
+  PASS([VESoundInput computerSound] == nil,
+       "and the computer's sound is not offered");
   for (VESoundInput *input in [VESoundInput microphones])
-    PASS(![input.device hasSuffix: @".monitor"],
-         "a speaker is not offered as a microphone (%s)",
-         [input.name UTF8String]);
+    PASS(![input.system isEqualToString: @"jack"],
+         "nor is a JACK microphone (%s)", [input.device UTF8String]);
+  if ([VEToolLocator pathOfExecutable: @"jackd"] == nil)
+    {
+      printf("jackd is not installed, JACK itself is not tested\n");
+      return;
+    }
+  NSString *own = [[[NSProcessInfo processInfo] environment]
+                    objectForKey: @"JACK_DEFAULT_SERVER"];
+  PASS([own hasPrefix: @"ve-test-"], "the programs started here get a server"
+       " of their own (%s)", [own UTF8String]);
+  if (![own hasPrefix: @"ve-test-"])
+    return;
+  NSTask *server = Launch(@"jackd", @[ @"--no-realtime",
+    @"-n", [NSString stringWithUTF8String: getenv("JACK_DEFAULT_SERVER")],
+    @"-d", @"dummy", @"-r", @"44100", @"-p", @"1024" ]);
+  for (int i = 0; i < 50 && ![VEJackLink canPlay]; i++)
+    usleep(100000);
+  PASS([VEJackLink canPlay] && [VEJackLink canRecord],
+       "a server that was started meanwhile is found");
+  PASS_EQUAL([[[VESoundInput microphones] firstObject] system], @"jack",
+             "its microphone comes first");
+  VESoundInput *computer = [VESoundInput computerSound];
+  PASS(computer != nil, "and the computer's sound is offered");
+
+  VECaptureProcess *process = [[VECaptureProcess new] autorelease];
+  [process launch:
+    [[@[ @"-hide_banner", @"-loglevel", @"quiet", @"-nostats" ]
+      arrayByAddingObjectsFromArray: [computer inputArguments]]
+      arrayByAddingObjectsFromArray:
+        @[ @"-af", [VECaptureProcess levelFilter], @"-f", @"null", @"-" ]]
+              log: nil];
+  for (int i = 0; i < 50 && [process soundTime] == 0.0; i++)
+    usleep(100000);
+  PASS([process soundTime] > 0.0 && [process level] < -60.0,
+       "silence is recorded while nothing plays (%g dB)", [process level]);
+  NSTask *player = Launch(@"melt", @[ @"tone:", @"out=500",
+                                      @"-consumer", @"jack" ]);
+  for (int i = 0; i < 80 && [process level] < -20.0; i++)
+    usleep(100000);
+  PASS([process level] > -20.0,
+       "a program that starts to play later is recorded (%g dB)",
+       [process level]);
+  [player terminate];
+  [player waitUntilExit];
+  [process killNow];
+  [server terminate];
+  [server waitUntilExit];
+  PASS(![VEJackLink canPlay], "a server that ended is not used any more");
+}
+
+/* A bar of a color for each row, with columns of another color. */
+static VEScreenPixels *Bar(int width, NSRange first, NSRange second, int noise)
+{
+  NSMutableData *data = [NSMutableData dataWithLength: width * 4 * 4];
+  uint32_t *pixels = [data mutableBytes];
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < width; x++)
+      pixels[y * width + x] = NSLocationInRange(x, first)
+        || NSLocationInRange(x, second)
+        ? (x % 3 == 0 ? 0x101010 : 0xf0f0f0)
+        : 0x010101u * (uint32_t)(180 + 10 * y + (x % 2 ? noise : 0));
+  return [[[VEScreenPixels alloc] initWithPixels: data width: width height: 4]
+           autorelease];
+}
+
+static void CheckFreePlaces(void)
+{
+  VEScreenPixels *bar = Bar(1000, NSMakeRange(0, 300), NSMakeRange(800, 200),
+                            3);
+  PASS([bar freePlaceOfWidth: 100 distance: 10] == 690,
+       "a place in the menu bar is left of the status items (%ld)",
+       (long)[bar freePlaceOfWidth: 100 distance: 10]);
+  PASS([bar freePlaceOfWidth: 480 distance: 10] == 310,
+       "as wide as all that is free");
+  PASS([bar freePlaceOfWidth: 481 distance: 10] == NSNotFound,
+       "and no wider");
+  bar = Bar(1000, NSMakeRange(0, 300), NSMakeRange(700, 100), 0);
+  PASS([bar freePlaceOfWidth: 100 distance: 10] == 890,
+       "the right end is taken when it is free");
+  PASS([bar freePlaceOfWidth: 200 distance: 10] == 490,
+       "the next one to the left when it is too narrow");
+  bar = Bar(1000, NSMakeRange(0, 0), NSMakeRange(0, 0), 30);
+  PASS([bar freePlaceOfWidth: 100 distance: 10] == NSNotFound,
+       "a bar with a picture in it has no place");
+  NSData *file = [Bar(2, NSMakeRange(0, 0), NSMakeRange(0, 0), 0)
+                   portablePixmap];
+  PASS([file length] == 11 + 2 * 4 * 3
+       && memcmp([file bytes], "P6\n2 4\n255\n\xb4\xb4\xb4", 14) == 0,
+       "it becomes a picture file");
 }
 
 static void CheckArguments(void)
@@ -78,14 +225,14 @@ static void CheckArguments(void)
     sourceWithKind: VECaptureKindCamera device: @"/dev/video0"
               name: @"Camera"]);
   setup.microphone = Microphone();
-  setup.computerSound = [VESoundInput inputWithSystem: @"pulse"
-    device: @"speakers.monitor" name: @"Speakers" isDefault: YES];
+  setup.computerSound = [VESoundInput inputWithSystem: @"alsa"
+    device: @"speakers" name: @"Speakers" isDefault: YES];
   NSArray *camera = Arguments(setup);
   PASS([camera containsObject: @"v4l2"]
        && Contains(camera, @[ @"-i", @"/dev/video0" ]),
        "a camera is read through video4linux");
   PASS(Contains(camera, @[ @"-i", @"headset" ])
-       && Contains(camera, @[ @"-i", @"speakers.monitor" ]),
+       && Contains(camera, @[ @"-i", @"speakers" ]),
        "with the microphone and the sound of the computer");
   PASS(Contains(camera, @[ @"-map", @"1:a" ])
        && Contains(camera, @[ @"-map", @"2:a" ])
@@ -104,7 +251,7 @@ static void CheckArguments(void)
   setup = Setup([VECaptureSource sourceWithKind: VECaptureKindScreen
                                          device: @":0" name: @"Screen"]);
   NSArray *silent = Arguments(setup);
-  PASS([silent containsObject: @"x11grab"] && ![silent containsObject: @"pulse"]
+  PASS([silent containsObject: @"x11grab"] && ![silent containsObject: @"alsa"]
        && Contains(silent, @[ @"-framerate", @"30" ])
        && Contains(silent, @[ @"-draw_mouse", @"1" ]),
        "the screen without sound when none is wanted, 30 frames, a pointer");
@@ -127,6 +274,24 @@ static void CheckArguments(void)
        && [[window componentsJoinedByString: @" "]
             rangeOfString: @"crop=400:300:10.00021:"].length > 0,
        "a window is cut out of the screen, so that it can be followed");
+
+  setup = Setup([VECaptureSource sourceWithKind: VECaptureKindScreen
+                                         device: @":0" name: @"Screen"]);
+  setup.microphone = Microphone();
+  setup.cover = [[[VEScreenPixels alloc]
+    initWithPixels: [NSMutableData dataWithLength: 4 * 4 * 2] width: 4
+            height: 2] autorelease];
+  setup.coverOrigin = NSMakePoint(120.0, 0.0);
+  NSArray *covered = Arguments(setup);
+  NSString *graph = [covered objectAtIndex:
+    [covered indexOfObject: @"-filter_complex"] + 1];
+  PASS([graph hasPrefix: @"[0:v]"]
+       && [graph rangeOfString: @"[2:v]"].length > 0
+       && [graph hasSuffix: @"overlay=120:0:format=yuv420[film]"]
+       && Contains(covered, @[ @"-map", @"[film]" ])
+       && Contains(covered, @[ @"-map", @"1:a" ]),
+       "the bare menu bar is laid over the control that stands in it (%s)",
+       [graph UTF8String]);
 
   setup = Setup([VECaptureSource sourceWithKind: VECaptureKindAudio
                                          device: @"" name: @"Audio Only"]);
@@ -413,8 +578,20 @@ static void CheckLostSound(void)
        "also when 40 ms before it were lost (%.4f)", after);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+  /* Never the server the user listens to. NSTask gives its programs the
+   * environment this one was started with, so it is started once more. */
+  if (getenv("VE_TEST_JACK") == NULL)
+    {
+      char name[40];
+      snprintf(name, sizeof(name), "ve-test-%d", (int)getpid());
+      setenv("JACK_DEFAULT_SERVER", name, 1);
+      setenv("VE_TEST_JACK", name, 1);
+      execv(argv[0], argv);
+      perror(argv[0]);
+      return 1;
+    }
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   CheckLostSound();
   folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
@@ -428,6 +605,9 @@ int main(void)
        "the screen is offered first, sound alone last (%lu sources)",
        (unsigned long)[sources count]);
   CheckListing();
+  CheckJackConnections();
+  CheckJack();
+  CheckFreePlaces();
   CheckArguments();
   CheckRefusals();
   CheckRecording();

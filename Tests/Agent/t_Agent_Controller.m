@@ -32,6 +32,7 @@
 #import "VEPreferencesPanel.h"
 #import "VEToolLocator.h"
 #import "VEProject.h"
+#import "VEExportSettings.h"
 #import "VEProjectSettings.h"
 #import "VERecoveryStore.h"
 #import "VETimeline.h"
@@ -303,9 +304,18 @@ TestChanges (VideoDocument *film)
   [[film.project.timeline trackForKind: VETrackKindTitles] removeClip: title];
 }
 
+static id
+Movies (id self, SEL _cmd)
+{
+  return base;
+}
+
 static void
 TestSaving (VideoDocument *film)
 {
+  /* Projects from there are opened without a question. */
+  IMP movies = Replace ([VEExportSettings class], @selector (moviesFolder),
+                        (IMP) Movies);
   NSString *name = film.identifier;
   NSFileManager *files = [NSFileManager defaultManager];
   Call (@"saveDocument", @{ @"document": name });
@@ -362,6 +372,7 @@ TestSaving (VideoDocument *film)
         [lastMessage UTF8String]);
   Call (@"openDocument", @{ @"path": @"/etc/passwd" });
   PASS (lastError == VEAgentErrorParameters, "nor any other file");
+  Replace ([VEExportSettings class], @selector (moviesFolder), movies);
 }
 
 static void

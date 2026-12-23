@@ -115,15 +115,12 @@
 {
   /* stable insertion: equal starts keep insertion order so newly added
    * clips land after pre-existing ones at the same position */
+  /* From the end, where most of them go: the storyline is put together
+   * clip by clip after every edit. */
+  double start = clip.timelineStart;
   NSUInteger insert = [_clips count];
-  for (NSUInteger i = 0; i < [_clips count]; i++)
-    {
-      if (_clips[i].timelineStart > clip.timelineStart)
-        {
-          insert = i;
-          break;
-        }
-    }
+  while (insert > 0 && _clips[insert - 1].timelineStart > start)
+    insert--;
   [_clips insertObject: clip atIndex: insert];
   [self clipsDidChange];
 }

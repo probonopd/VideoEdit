@@ -114,6 +114,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 @synthesize removeButton = _removeButton;
 @synthesize toolTip = _toolTip, undoName = _undoName, enabled = _enabled;
 @synthesize sharable = _sharable, value = _value, change = _change;
+@synthesize clipsCommand = _clipsCommand;
 @synthesize command = _command, perform = _perform, intercept = _intercept;
 @synthesize defaultValue = _defaultValue, reset = _reset;
 @synthesize minimum = _minimum, maximum = _maximum, lowest = _lowest;
@@ -190,6 +191,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [_value release];
   [_change release];
   [_command release];
+  [_clipsCommand release];
   [_perform release];
   [_intercept release];
   [_defaultValue release];

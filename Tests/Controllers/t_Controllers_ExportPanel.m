@@ -95,8 +95,14 @@ int main(void)
   PASS(![tabs isHidden] && NSHeight([window frame]) > closed + 100,
        "a button opens them");
   [NSApp sendAction: [more action] to: [more target] from: more];
-  PASS([tabs isHidden] && NSHeight([window frame]) == closed,
+  /* On a scaled screen it became a little smaller each time. */
+  PASS([tabs isHidden] && fabs(NSHeight([window frame]) - closed) < 1.0,
        "and closes them again");
+  for (int i = 0; i < 20; i++)
+    [NSApp sendAction: [more action] to: [more target] from: more];
+  PASS([tabs isHidden] && fabs(NSHeight([window frame]) - closed) < 1.0,
+       "at the same height however often (%.2f, %.2f)",
+       NSHeight([window frame]), closed);
   NSUInteger silent = ControlsWithoutToolTip([window contentView]);
   PASS(silent == 0, "every control has a tooltip (%lu have none)",
        (unsigned long)silent);

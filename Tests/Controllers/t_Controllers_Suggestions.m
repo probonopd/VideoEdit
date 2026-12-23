@@ -21,6 +21,7 @@
 #import "VEEffect.h"
 #import "VEMediaAsset.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VERecoveryStore.h"
 #import "VETimeline.h"
@@ -172,8 +173,8 @@ int main(void)
   [controller refreshAfterModelChange: nil];
 
   PASS([[controller recordingsMeant] isEqualToArray: @[ clip ]]
-       && [[controller soundsRecordedWithClip: clip] count] == 1
-       && [[controller soundsRecordedWithClip: clip] firstObject] == heard,
+       && [[document.project soundsRecordedWithClip: clip] count] == 1
+       && [[document.project soundsRecordedWithClip: clip] firstObject] == heard,
        "a recording and the sound that belongs to it are known");
 
   Presser *presser = Press(1);
@@ -204,6 +205,17 @@ int main(void)
   PASS(fabs(music.timelineDuration - 20.0) < 1e-6, "but not of other music");
   [document.commandStack undo];
   PASS_EQUAL(Lengths(timeline.mainTrack), @"20.0", "in one undo step");
+
+  /* The voice belongs to the recording at any speed. */
+  clip.speed = heard.speed = 2.0;
+  clip.timelineStart = heard.timelineStart = 0.0;
+  [controller shortenWaiting: @[ @[ clip, @4.0, @8.0 ] ] speed: 8.0];
+  PASS_EQUAL(Lengths(timeline.mainTrack), @"2.0 0.2 6.0",
+             "waiting in a faster recording passes more quickly still");
+  PASS_EQUAL(Lengths(sounds), @"2.0 6.0", "and its sound falls silent there");
+  [document.commandStack undo];
+  clip.speed = heard.speed = 1.0;
+  clip.timelineStart = heard.timelineStart = 0.0;
 
   /* By hand. */
   [controller setPlayheadTime: 2.0];

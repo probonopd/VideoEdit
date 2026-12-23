@@ -79,13 +79,16 @@ int main(void)
   /* --- the device list, real use only (VE_AUDIO_OUTPUT_DEVICE unset) --- */
   unsetenv("VE_AUDIO_OUTPUT_DEVICE");
   NSArray<NSString *> *real = [engine audioConsumerCandidateNames];
-  PASS([real containsObject: @"sdl2_audio"]
-       && [real containsObject: @"rtaudio"],
-       "SDL2 and RtAudio are both offered (%s)",
-       [[real componentsJoinedByString: @", "] UTF8String]);
-  PASS([real indexOfObject: @"sdl2_audio"] < [real indexOfObject: @"rtaudio"],
-       "SDL2 comes first: it resolves to ALSA or sndio on its own, so no"
-       " platform-specific choice is made here");
+  PASS_EQUAL([real firstObject], @"sdl2_audio",
+             "SDL2 plays (%s)",
+             [[real componentsJoinedByString: @", "] UTF8String]);
+  PASS(![real containsObject: @"rtaudio"] && ![real containsObject: @"jack"],
+       "neither RtAudio, which chooses a sound system by itself, nor MLT's"
+       " JACK output, which can crash");
+  const char *driver = getenv("SDL_AUDIODRIVER");
+  PASS(driver != NULL && strcmp(driver, "pulseaudio") != 0
+       && strcmp(driver, "pipewire") != 0,
+       "SDL is told to use the system's own sound (%s)", driver ?: "-");
 
   /* --- forced off again, the setting a test run and an unattended */
   /* script actually rely on --- */

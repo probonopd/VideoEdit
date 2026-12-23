@@ -158,16 +158,8 @@ VEWriteLine (int fd, id answer)
 static NSDictionary *
 VEErrorAnswer (id identifier, NSError *error)
 {
-  NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:
-    @{ @"code": @([error code]),
-       @"message": [error localizedDescription] }];
-  NSMutableDictionary *data =
-    [NSMutableDictionary dictionaryWithDictionary: [error userInfo]];
-  [data removeObjectForKey: NSLocalizedDescriptionKey];
-  if ([data count] > 0)
-    answer[@"data"] = data;
   return @{ @"jsonrpc": @"2.0", @"id": identifier ?: [NSNull null],
-            @"error": answer };
+            @"error": VEAgentErrorObject (error) };
 }
 
 static NSTimeInterval

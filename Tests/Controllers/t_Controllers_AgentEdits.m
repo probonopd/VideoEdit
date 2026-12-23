@@ -439,14 +439,11 @@ static void testSpeedAndSound(void)
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @4 },
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @1 } ]);
   PASS_EQUAL(Places(VETrackKindMusic), @"0-20 22-28 30-40", "and back again");
-  NSDictionary *part = Alone(@"Speed of a part", @[
+  Alone(@"Speed of a part", @[
     @{ @"op": @"splitClip", @"clip": @"rec", @"at": @10 },
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @2 } ]);
-  PASS_EQUAL([part[@"warnings"] lastObject],
-    @"The sound on A1 that was recorded with the clip at 0 s on V1 lasts "
-    @"from 0 s to 20 s, longer than the clip, and keeps its speed: it does "
-    @"not fit the picture any more. Cut it with splitClip at both ends of the "
-    @"clip first.", "a voice that is longer than the clip is not");
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-5 5-15 17-23 25-35",
+             "a voice that is longer than the clip is cut");
   Alone(@"Speed of parts", @[
     @{ @"op": @"splitClip", @"clip": @"rec", @"at": @10, @"as": @"r" },
     @{ @"op": @"splitClip", @"clip": @"said", @"at": @10 },
@@ -1147,8 +1144,8 @@ static void testSpeed(void)
   NSDictionary *seen = [VEAgentEditor dryRun: ops project: project
                                        error: &error];
   double dry = (clock() - start) / (double)CLOCKS_PER_SEC;
-  PASS(answer != nil && seen != nil && done < 0.5 && dry < 0.5
-       && undone < 0.5, "200 operations on 80 clips take no time to notice "
+  PASS(answer != nil && seen != nil && done < 0.25 && dry < 0.25
+       && undone < 0.25, "200 operations on 80 clips take no time to notice "
        "(%.0f ms, dry run %.0f ms, undo %.0f ms) %s", done * 1000.0,
        dry * 1000.0, undone * 1000.0,
        [[error localizedDescription] UTF8String] ?: "");

@@ -15,6 +15,10 @@
 #import "VEUtilityPanel.h"
 #import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadPreferences.h"
+#endif
 
 static const CGFloat kPanelWidth = 470.0;
 
@@ -178,6 +182,9 @@ static const NSUInteger kTextSizeCount = 4;
     _(@"Shows step by step what your AI application needs to find "
          @"VideoEdit, and tests the connection")];
   [layout addRowWithLabel: @"" controls: @[ _agentConnectButton ]];
+#if VE_UPLOAD
+  [[VEUploadPreferences sharedPreferences] addRowsToLayout: layout];
+#endif
 
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
@@ -234,6 +241,9 @@ static const NSUInteger kTextSizeCount = 4;
   [_agentPicturesCheckbox setState: preferences.agentPicturesAllowed
                                       ? NSOnState : NSOffState];
   [_agentPicturesCheckbox setEnabled: preferences.agentControlAllowed];
+#if VE_UPLOAD
+  [[VEUploadPreferences sharedPreferences] load];
+#endif
 }
 
 - (void)allowAgent:(id)sender

@@ -55,8 +55,10 @@ t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
+	../../Workers/VEScreenPixels.m \
 	../../Workers/VECaptureProcess.m \
 	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
+	../../Workers/VEJackLink.m \
 	../../Workers/VEXConnection.m
 
 t_Workers_PictureScan_OBJC_FILES = t_Workers_PictureScan.m \

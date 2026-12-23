@@ -193,16 +193,35 @@ File > Record offers in one panel:
   camera or only sound
 * a microphone, named as people know it, with a level meter before and
   during the recording, or none
-* the computer's own sound
+* the computer's own sound, when a JACK server runs
 * whether the pointer, clicks and keys are shown
 * 30 or 60 pictures a second and a countdown
 
 A window or an area is chosen on the screen. A window is followed when it is
 moved. VideoEdit's own windows are hidden meanwhile and never in the picture;
-an outline shows what is recorded, and a small control with time, level, Pause
-and Stop stands where it is not in the way. Shortcuts that work in every
-application pause and stop; they can be changed in the Preferences. Pauses
-are cut out without a jump.
+an outline shows what is recorded. Pauses are cut out without a jump.
+
+**Stopping.** As long as something of the screen is recorded, a red button
+with the time stops it, with Pause beside it. It is always in sight:
+
+* beside the window or area, or on a monitor that is not recorded
+* else in a free part of the desktop's menu bar, left of the status items.
+  The film shows the bare bar at that place, whatever is there: a menu that is
+  opened over it, or an application that fills the whole screen, is covered by
+  that piece of the bar
+* else, without a menu bar or without room in it, in the upper right corner of
+  the screen. There it is in the film, and the recording panel says so before
+
+During the countdown the same button stands large in the middle of what is
+recorded and names the shortcut; it then shrinks into its place, without the
+movement where the desktop is set to reduced motion. The flight is over before
+the film begins. In a pause the button is yellow and says so. Shortcuts that
+work in every application stop and pause as well; they can be changed in the
+Preferences. File > Record... is Stop Recording meanwhile.
+
+Clicks on the control are no clicks of the film. When Stop was clicked, the
+film ends where the pointer went into the control, two seconds earlier at the
+most and never shorter than a second; the file keeps all of it.
 
 The recording lands in the media library and in the film as one undo step. An
 empty film takes its size and frame rate. Voice and computer sound are files,
@@ -787,6 +806,45 @@ Advanced users may configure:
 * container
 
 The default export dialog should not expose technical settings unnecessarily.
+
+---
+
+# 28a. Uploading to YouTube
+
+A build option (`make youtube=no` leaves all of it out). The rules of Google
+that it follows, with their dates, and the design are in `Upload/DESIGN.md`.
+
+* File > Upload to YouTube... sends the film in front: it is exported for the
+  web into a private temporary file, uploaded, and the file removed. The
+  export window offers "Then Upload to YouTube..." beside the file and
+  "Upload to YouTube..." after an export; these upload the file that was
+  exported.
+* VideoEdit carries no client ID. The user enters the one of their own Google
+  Cloud project in Preferences or reads it from the file of the console;
+  without it the menu item answers with a sentence that says what is missing
+  and where the steps are (Help > How Do I...).
+* Signing in happens in the user's browser. VideoEdit listens on 127.0.0.1 on
+  a random port only while it waits, with PKCE and a checked state. The
+  window shows the channel; Sign Out revokes the permission at Google. The
+  refresh token is in a file that only the user can read, never in the
+  defaults, a project, a log or the arguments of a program.
+* The window asks for title, description (chapters from the named markers can
+  be inserted and seen), tags, category, visibility, whether the video is
+  made for children, a thumbnail from the picture at the playhead and the
+  subtitles as captions. Private is the preset. Made for children has no
+  preset and must be answered. Limits are checked before the upload, each
+  with a sentence that says what to change.
+* Nothing is sent before the click on Upload in that window. Public asks once
+  more and names the channel; Return does not publish.
+* The upload is resumable and reads the file in pieces. It shows progress
+  and the time left, can be cancelled, goes on by itself after a lost
+  connection, and is offered again after the application was quit. At the
+  end: the link, Copy Link, Open in Browser, and what YouTube makes of the
+  video.
+* Errors are sentences: quota used up, no channel, permission withdrawn,
+  clock wrong, no network, file too large.
+* An AI assistant is offered neither the upload nor the sign-in
+  (`Agent/DESIGN.md`).
 
 ---
 

@@ -7,7 +7,7 @@
 #import <Foundation/Foundation.h>
 
 /* A microphone, or the sound that the computer itself plays: the sound
- * system FFmpeg reads it through ("pulse", "alsa", "oss", "sndio"), the
+ * system FFmpeg reads it through ("alsa", "oss", "sndio", "jack"), the
  * name the system has for it, and the one people know it by. */
 @interface VESoundInput : NSObject
 
@@ -26,14 +26,14 @@
  * plays is no microphone and not in here. */
 + (NSArray<VESoundInput *> *)microphones;
 
-/* The sound that comes out of the speakers, nil when the sound system
- * cannot hand it over. */
+/* The sound that comes out of the speakers. Only JACK can hand it over, so
+ * this is nil when no JACK server runs. */
 + (VESoundInput *)computerSound;
 
-/* What "ffmpeg -sources" (or -sinks) prints: each line one device, its name
- * and in brackets a description, the default one marked with a star. */
-+ (NSArray<VESoundInput *> *)inputsFromListing:(NSString *)listing
-                                        system:(NSString *)system;
+/* The devices that can record in the text of /proc/asound/pcm. cards has the
+ * id of each card by its number. */
++ (NSArray<VESoundInput *> *)inputsFromPCMTable:(NSString *)table
+                                         cards:(NSDictionary *)cards;
 
 /* The arguments that make FFmpeg read it. */
 - (NSArray<NSString *> *)inputArguments;

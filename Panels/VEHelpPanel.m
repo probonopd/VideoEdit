@@ -5,6 +5,10 @@
  */
 
 #import "VEHelpPanel.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadPreferences.h"
+#endif
 #import "VEGlossary.h"
 #import "AppearanceMetrics.h"
 
@@ -169,14 +173,17 @@ static const NSUInteger kFewestContents = 5;
          @"type is in the picture. The captions are on a title track of "
          @"their own."),
        @[ @[ _(@"Clicks") ], @[ _(@"Keys") ] ] ],
-    @[ _(@"4. Record: Click %@. After the countdown show what you want "
-         @"to show. The line above the button names the two shortcuts: "
-         @"one stops the recording, the other pauses it, for what should "
-         @"not be in the film. Beside a window or an area there are also "
-         @"%@ and %@ to click. Other shortcuts can be set in %@, beside "
-         @"%@ and %@. The recording then is in the film and can be "
-         @"played."),
-       @[ @[ _(@"Start Recording") ], @[ _(@"Pause") ], @[ _(@"Stop") ],
+    @[ _(@"4. Record: Click %@. During the countdown a large red "
+         @"button names the shortcut that stops the recording. It "
+         @"then moves into the menu bar, or beside the window or "
+         @"area, and stays there. Show what you want to show and "
+         @"click %@ in it at the end. %@ beside it leaves out what "
+         @"should not be in the film. The film shows neither the "
+         @"buttons nor the way of the mouse to them at the end. "
+         @"Without a menu bar they are at the top right and in the "
+         @"film. Other shortcuts can be set in %@, beside %@ and %@. "
+         @"The recording then is in the film and can be played."),
+       @[ @[ _(@"Start Recording") ], @[ _(@"Stop") ], @[ _(@"Pause") ],
           @[ @"VideoEdit", _(@"Preferences...") ],
           @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
     @[ _(@"5. Voice-Over: You can also speak afterwards. Choose %@ and "
@@ -241,7 +248,8 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Test Connection") ] ] ],
     @[ _(@"4. What leaves the computer: When the AI is a service on "
          @"the Internet, its provider receives what the assistant "
-         @"reads: names of files and where they are, titles, "
+         @"reads: names of files and where they are, also those of "
+         @"other projects that are open, titles, "
          @"subtitles, the times of all clips, and a description in "
          @"words of what happens in the pictures and the sound, such "
          @"as cuts, silence, windows that open, that something is "
@@ -265,8 +273,9 @@ static const NSUInteger kFewestContents = 5;
     @[ _(@"7. Limits: Undo does not take back files. An assistant can "
          @"save the project to its file, write new files and import "
          @"media, but not replace or delete other files, start a "
-         @"recording or quit. Before it imports from a folder that the "
-         @"film does not use yet, you are asked below the picture. "
+         @"recording or quit. Before it uses files from a folder that is "
+         @"new to it, to import them or to open a project, you are asked "
+         @"below the picture. "
          @"Switch off %@ to end the connection at once."),
        @[ @[ _(@"Allow AI Agent Control") ] ] ]
   ];
@@ -520,6 +529,9 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
+#if VE_UPLOAD
+  [topics addObject: [VEUploadPreferences helpTopic]];
+#endif
   [topics addObject: [self assistant]];
   return topics;
 }

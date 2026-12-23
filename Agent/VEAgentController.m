@@ -13,11 +13,13 @@
 #import "VEAgentImport.h"
 #import "VEAgentJobs.h"
 #import "VEAgentMethods.h"
+#import "VEAgentOpening.h"
 #import "VEAgentReader.h"
 #import "VEAgentServer.h"
 #import "VEAgentSupport.h"
 #import "VECapturePanel.h"
 #import "VECommandStack.h"
+#import "VEExportSettings.h"
 #import "VEMediaAsset.h"
 #import "VEPreferences.h"
 #import "VEProject.h"
@@ -558,6 +560,44 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
     return VERefuse (error, VEAgentErrorParameters,
       @"path has to be the absolute path of a .veproject file.");
   path = [path stringByStandardizingPath];
+  if ([controller documentForURL: [NSURL fileURLWithPath: path]] == nil)
+    {
+      if ([VEAgentFolders folderOfFile: path] == nil)
+        return VERefuse (error, VEAgentErrorParameters,
+          @"There is no file %@.", path);
+      NSNumber *allowed = [self mayOpenFile: path
+                                     client: [self currentClient]];
+      if (allowed == nil)
+        return [self answerForJob: [VEAgentOpening startWithPath: path
+                                                           error: error]];
+      if (![allowed boolValue])
+        {
+          if (error != NULL)
+            *error = [VEAgentOpening refusalOfFile: path];
+          return nil;
+        }
+    }
+  return [self readFilmAtPath: path error: error];
+}
+
+- (NSNumber *)mayOpenFile:(NSString *)path client:(NSString *)client
+{
+  VEAgentFolders *folders = [VEAgentFolders sharedFolders];
+  NSString *folder = [VEAgentFolders folderOfFile: path];
+  if (folder == nil
+      || [folder isEqual: [[VEExportSettings moviesFolder]
+                            stringByResolvingSymlinksInPath]])
+    return @YES;
+  for (VideoDocument *film in [self films])
+    if ([folders folder: folder isThatOfProjectFile: [[film fileURL] path]])
+      return @YES;
+  return [folders answerForFolder: folder client: client];
+}
+
+- (id)readFilmAtPath:(NSString *)path error:(NSError **)error
+{
+  NSDocumentController *controller =
+    [NSDocumentController sharedDocumentController];
   NSURL *url = [NSURL fileURLWithPath: path];
   VideoDocument *film = (VideoDocument *) [controller documentForURL: url];
   if (film == nil)
@@ -643,6 +683,8 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
                  error: &problem])
     return VERefuse (error, VEAgentErrorOperation,
       @"The film could not be saved: %@", [problem localizedDescription]);
+  if (!toOwnFile)
+    [[VEAgentFolders sharedFolders] assistantSavedFile: path];
   return [self answer: [self entryForFilm: film] forFilm: film];
 }
 

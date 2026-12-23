@@ -7,17 +7,17 @@
 # End-to-end test of the screen recording: records the test display while
 # keys and mouse are used, looks into the files, checks that typed text is
 # written nowhere, takes the recording out of the film and back again, and
-# exports it.
+# exports it. Another recording is stopped with the mouse, in a menu bar.
 #
 # Usage: Tests/EndToEnd/record.sh <display number> <test user>
 #
-# Also needs ffmpeg, ffprobe, xterm and pulseaudio, which runs only for this
-# test with devices that do not exist: no real microphone is opened.
+# Also needs ffmpeg, ffprobe, xterm, xprop, ImageMagick and jackd, which runs only for this test
+# with devices that do not exist: no real microphone is opened.
 
 TEST_NAME=record
 . "$(dirname "$0")/common.sh"
 
-for tool in ffmpeg ffprobe xterm pulseaudio pactl; do
+for tool in ffmpeg ffprobe xterm xprop convert jackd jack_lsp; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -38,34 +38,23 @@ finish() {
 trap finish EXIT INT TERM
 
 start_display
-as_user mkdir -m 700 "$WORK/run"
-as_user sh -c 'cat > "$0/sound.pa"' "$WORK" <<EOF
-load-module module-native-protocol-unix socket=$WORK/run/native auth-anonymous=1
-load-module module-null-sink sink_name=speakers
-load-module module-null-sink sink_name=room
-load-module module-remap-source source_name=headset master=room.monitor source_properties=device.description="Test-Headset"
-set-default-sink speakers
-set-default-source headset
-EOF
-(as_user env XDG_RUNTIME_DIR="$WORK/run" PULSE_RUNTIME_PATH="$WORK/run" \
-  pulseaudio -n -F "$WORK/sound.pa" --exit-idle-time=-1 --daemonize=no \
-  --use-pid-file=no >/dev/null 2>&1; :) &
+JACK=JACK_DEFAULT_SERVER=ve-record-$1
+(as_user jackd --no-realtime -n "ve-record-$1" -d dummy -r 48000 -p 1024 \
+  >/dev/null 2>&1; :) &
 i=0
-until [ -S "$WORK/run/native" ]; do
-  i=$((i + 1)); [ $i -lt 50 ] || fail "pulseaudio did not start"; sleep 0.1
+until as_user env "$JACK" JACK_NO_START_SERVER=1 jack_lsp >/dev/null 2>&1; do
+  i=$((i + 1)); [ $i -lt 50 ] || fail "jackd did not start"; sleep 0.1
 done
-SOUND_PID=$(pgrep -n -u "$U" -f "$WORK/sound.pa")
-PULSE_SERVER=unix:$WORK/run/native
-export PULSE_SERVER
+SOUND_PID=$(pgrep -n -u "$U" -x jackd)
 
 # The program that is shown: white, the size of the screen, without a shell
 # that would keep a history.
 as_user xterm -bg white -fg black -b 0 -geometry 266x76+0+0 -e cat &
 sleep 1
 
-E2E_ENV="PULSE_SERVER=$PULSE_SERVER" \
+E2E_ENV="$JACK" \
 launch_app -VECaptureSource "screen Entire Screen" \
-  -VECaptureMicrophone headset -VECaptureComputerSound YES \
+  -VECaptureMicrophone microphone -VECaptureComputerSound YES \
   -VECaptureShowsKeys YES -VECaptureCountdown 0 \
   -VECaptureFramesPerSecond 30 -VECaptureStopShortcut control+command+Escape
 
@@ -109,7 +98,9 @@ pass "the shortcut stopped it, the film is $FILM s"
 PICTURE=$(as_user find "$FOLDER" -name 'Screen Recording*.mkv' -newer "$MARK")
 VOICE=$(as_user find "$FOLDER" -name 'Voice*.mka' -newer "$MARK")
 COMPUTER=$(as_user find "$FOLDER" -name 'Computer Sound*.mka' -newer "$MARK")
-[ -f "$PICTURE" ] && [ -f "$VOICE" ] && [ -f "$COMPUTER" ] ||
+# The home folder may be closed to others.
+as_user test -f "$PICTURE" && as_user test -f "$VOICE" &&
+  as_user test -f "$COMPUTER" ||
   fail "picture, voice and computer sound are not all there"
 as_user find "$FOLDER" -name '*.recording' -newer "$MARK" | grep -q . &&
   fail "parts of the recording were left behind"
@@ -189,6 +180,58 @@ until [ "$(film_seconds)" -eq "$FILM" ]; do
   sleep 0.5
 done
 pass "one undo takes the recording out and redo brings it back"
+
+# Once more with a menu bar as a desktop has it, stopped by a click on the
+# red button that is seen in it.
+as_user touch "$WORK/second"
+choose_item 1 "Record..."
+drive wait_until --class NSButton --text "Start Recording" --timeout 10 \
+  >/dev/null || fail "the recording panel did not open again"
+sleep 1
+START=$(drive get_full_tree | awk -F'\t' \
+  '$2 == "NSButton" && $3 == "Start Recording" { print $9; exit }')
+as_user xterm -T "VideoEdit test bar" -bg gray70 -fg gray20 -b 5 \
+  -geometry 266x1+0+0 -e sh -c 'printf "  File  Edit  View"; cat' &
+BAR=$(x search --sync --name "VideoEdit test bar" | head -1)
+sleep 0.5
+as_user xprop -id "$BAR" -f _NET_WM_WINDOW_TYPE 32a \
+  -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DOCK
+click_widget "$START"
+sleep 4
+x mousemove 400 300 sleep 0.2 click 1
+sleep 1
+as_user import -window root "$WORK/bar.png"
+# The first red point: the left end of the button.
+RED=$(as_user convert "$WORK/bar.png" -crop "${SCREEN_W}x16+0+0" +repage txt:- |
+  awk -F'[,: ()]+' '$3 > 200 && $4 < 60 && $5 < 60 { print $1; exit }')
+[ -n "$RED" ] || fail "there is no red button in the menu bar"
+x mousemove $((RED + 40)) 11 sleep 0.7 click 1
+i=0
+until [ "$(film_seconds)" -gt "$((FILM + 2))" ]; do
+  i=$((i + 1)); [ $i -lt 40 ] || fail "the click on Stop did not end it"
+  sleep 0.5
+done
+SECOND=$(as_user find "$FOLDER" -name 'Screen Recording*.mkv' \
+  -newer "$WORK/second")
+CLICKS=$(as_user cat "${SECOND%.mkv}.events" | grep -c click)
+[ "$CLICKS" -eq 1 ] || fail "$CLICKS clicks were written down instead of one"
+A=$(probe format=duration "$SECOND")
+for at in "-ss 0" "-ss 2" "-sseof -0.1"; do
+  COLOR=$(as_user ffmpeg -v error $at -i "$SECOND" -frames:v 1 -vf \
+    "crop=100:8:$((RED + 20)):6,scale=1:1:flags=area,format=rgb24" \
+    -f rawvideo - | od -An -v -tu1)
+  set -- $COLOR
+  [ $(($1 - $2)) -lt 12 ] && [ "$2" -gt 150 ] ||
+    fail "the control is in the film ($at: $COLOR)"
+done
+as_user kill "$(as_user xprop -id "$BAR" _NET_WM_PID | awk '{ print $3 }')"
+drive menu_invoke 2 0 >/dev/null
+i=0
+until [ "$(film_seconds)" -eq "$FILM" ]; do
+  i=$((i + 1)); [ $i -lt 20 ] || fail "undo left the second recording"
+  sleep 0.5
+done
+pass "a click on Stop in the menu bar ended $A s, neither is in the film"
 
 choose_item 1 Export...
 drive wait_until --class NSButton --text Export --window "Export Movie" \

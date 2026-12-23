@@ -28,13 +28,22 @@ nothing refers to another project when it is built or runs.
   `requestId`; the same one twice is carried out once and answered twice.
 - An import from a folder that the film does not use yet waits until the user
   has allowed it in the main window, once for each folder and client. No
-  dialog, and nothing of it is kept in a file.
+  dialog, and nothing of it is kept in a file. So does opening a project,
+  which is not even parsed before; known are the Movies folder and the folders
+  of open projects, but not where an assistant has saved one itself. One
+  answer holds for both.
 - `undo` takes back the assistant's own last step only: compared by command
   object, never by its name.
 - An assistant cannot start a recording, reach a microphone, quit, delete or
   overwrite a file, run a program, or pass text on to ffmpeg or MLT as
   arguments. New files (save as, export, pictures) go to a path that does not
   exist yet. A project that has a file may be saved to that file.
+- An assistant cannot upload a film to YouTube, sign in or out, or read the
+  client ID or a token: no method, tool or answer of this interface names
+  them, and nothing of `Upload/` is linked into the server's own parts.
+  Publishing is the user's click in the upload window and nothing else.
+  `t_Upload_Texts` reads the sources of this directory and fails when one of
+  them mentions the upload.
 - Values out of range and unknown names are refused with a sentence that
   says what would be right. Nothing is guessed, clamped or silently skipped.
 - Answers say what has changed, not "success". Names, titles and subtitles
@@ -120,9 +129,12 @@ A dry run runs the same builders on `projectWithPlist:` of the project's
 plist (it returns +1) and touches neither the film nor its stack, library or
 files. Not `-[VEProject copy]`, which drops subtitles.
 
-What so far takes the selection or the playhead becomes a function that takes
-clips and times, in Commands/ or Model/, tested there. The menus change over
-to it when the other work on the controllers is merged, not before.
+An edit is a function that takes clips and times, in Commands/ or Model/, and
+is tested there. The menus, the inspector and the panels find out which clips
+and times the user means and call the same function, so that an edit does the
+same whoever asks for it. The largest request that is measured, 200 operations
+on 80 clips, takes 0.16 s, its dry run the same and its undo 0.03 s
+(`t_Controllers_AgentEdits` fails above 0.25 s of processor time).
 
 The times of one request mean the film as it was read, its revision, before
 the first operation. `VEAgentRun` keeps a `VETimeMap` of the storyline and one
@@ -137,9 +149,9 @@ The schema of `apply_changes` is read in every conversation and is held below
 editing in short and names the others with a sentence; `list_choices` with
 `operations` gives all parameters of an operation.
 
-`setSpeed` takes the sound along that was recorded with a clip
-(`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
-warning says what to cut first. `cutPauses` for a clip of the storyline cuts
+`setSpeed` is `VESpeedCommand`, the same as in the menu and the inspector: the
+sound that was recorded with a clip (`-[VEProject soundsRecordedWithClip:]`)
+plays as fast, cut at the ends of the clip where it is longer. `cutPauses` for a clip of the storyline cuts
 that clip and the sounds recorded with it, and music goes on under the cuts.
 For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
 because the pictures were put to its words.

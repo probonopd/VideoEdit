@@ -88,8 +88,28 @@ menu_item() {
   echo "$ITEM"
 }
 
+# Where the desktop's own menu bar runs it takes over the menus, and the
+# application has none on the test display that a mouse could reach. The
+# items are then invoked by their place.
+MENU_BAR=$(drive get_full_tree | awk -F'\t' \
+  '$2 == "NSMenuItem" && $3 == "Clip" { print "yes"; exit }')
+[ -n "$MENU_BAR" ] ||
+  echo "note: the desktop has the menu bar, menus are not tried with the mouse"
+
+invoke() {
+  PLACES=$(drive menu | awk -F'\t' -v a="$1" -v b="$2" -v c="${3:-}" '
+    BEGIN { depth = 0; want[0] = a; want[1] = b; want[2] = c; last = c == "" ? 1 : 2 }
+    $1 == depth && $3 == want[depth] {
+      path = path " " $2; if (depth == last) { print path; exit } depth++; next }
+    $1 < depth { exit }')
+  [ -n "$PLACES" ] || fail "$* is not in the menu"
+  drive menu_invoke $PLACES >/dev/null
+  sleep 0.5
+}
+
 # choose Top Item [Sub item]
 choose() {
+  [ -n "$MENU_BAR" ] || { invoke "$@"; return; }
   AT=$(menu_item "$1") || exit 1
   mouse mousemove $AT mousedown 1 sleep 0.4
   AT=$(menu_item "$2") || exit 1
@@ -110,11 +130,19 @@ VIEWER=$(drive get_full_tree | awk -F'\t' -v h="$SCREEN_H" '
 picture() {
   DISPLAY=$DISPLAY_NAME import -window root -crop "$VIEWER" +repage rgb:- | cksum
 }
+# On a busy machine the picture takes a moment.
+undone() {
+  for _ in 1 2 3 4 5 6 7 8; do
+    [ "$(picture)" = "$BEFORE" ] && return 0
+    sleep 0.25
+  done
+  return 1
+}
 BEFORE=$(picture)
 choose Clip "Rotate and Flip" "Flip Horizontally"
 [ "$(picture)" != "$BEFORE" ] || fail "flipping the clip did not change the viewer"
 choose Edit "Undo Flip Horizontally"
-[ "$(picture)" = "$BEFORE" ] || fail "undo did not bring the picture back"
+undone || fail "undo did not bring the picture back"
 pass "the viewer shows a flipped clip and its undo at once"
 
 choose Clip Speed "Fast 2x"

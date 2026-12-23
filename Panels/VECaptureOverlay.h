@@ -18,39 +18,11 @@
 - (void)show;
 @end
 
-/* A message in the middle of a part of the screen: the countdown, or what
- * to do with the mouse. */
+/* A message at the top of a part of the screen: what to do with the mouse. */
 @interface VECaptureMessage : NSObject
 
-/* The big line may be nil. The frame is in pixels from the top left of the
- * screen; atTop puts the message to its upper edge. */
-- (void)showBig:(NSString *)big
-           text:(NSString *)text
-         within:(NSRect)frame
-          atTop:(BOOL)atTop;
+/* The frame is in pixels from the top left of the screen. */
+- (void)showText:(NSString *)text within:(NSRect)frame;
 - (void)hide;
-- (BOOL)isVisible;
-
-@end
-
-/* The time, the level of the microphone, Pause and Stop, beside what is
- * recorded. */
-@interface VECaptureControl : NSObject
-
-- (instancetype)initWithTarget:(id)target
-                   pauseAction:(SEL)pauseAction
-                    stopAction:(SEL)stopAction;
-
-/* Outside of the frame, below, above or beside it, where one of the
- * monitors has room. NO, and nothing shown, when there is none. */
-- (BOOL)showBeside:(NSRect)frame;
-- (void)showTime:(NSString *)time level:(double)level paused:(BOOL)paused;
-- (void)hide;
-- (NSWindow *)window;
-
-/* The place for something of a size beside a frame, NSZeroRect for none. */
-+ (NSRect)placeForSize:(NSSize)size
-                beside:(NSRect)frame
-              monitors:(NSArray<NSValue *> *)monitors;
 
 @end

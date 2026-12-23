@@ -5,7 +5,9 @@
  */
 
 #import "VEXConnection.h"
+#import "VEScreenPixels.h"
 
+#include <stdint.h>
 #include <unistd.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -262,6 +264,79 @@ NSRect VEEvenFrame(NSRect frame, NSRect screen)
     }
   [self endCatchingErrors];
   return found;
+}
+
+/* A menu bar tells the window manager that it is a dock; so do other
+ * things at the edges, which are not as low and wide. */
+- (NSRect)menuBarIn:(NSRect)monitor
+{
+  Window root, parent, *children = NULL;
+  unsigned int count = 0;
+  NSRect found = NSZeroRect;
+  [self beginCatchingErrors];
+  Atom dock = XInternAtom(_connection, "_NET_WM_WINDOW_TYPE_DOCK", False);
+  if (XQueryTree(_connection, [self root], &root, &parent, &children,
+                 &count))
+    for (unsigned int i = count; i > 0 && NSIsEmptyRect(found); i--)
+      {
+        XWindowAttributes a;
+        if (!XGetWindowAttributes(_connection, children[i - 1], &a)
+            || a.map_state != IsViewable || a.class == InputOnly)
+          continue;
+        NSRect frame = NSMakeRect(a.x, a.y, a.width, a.height);
+        if (NSMinY(frame) != NSMinY(monitor)
+            || NSMinX(frame) > NSMinX(monitor)
+            || NSMaxX(frame) < NSMaxX(monitor)
+            || [self isOwnWindow: children[i - 1]])
+          continue;
+        NSData *type = [self property: "_NET_WM_WINDOW_TYPE"
+                             ofWindow: [self clientOfWindow: children[i - 1]
+                                                      depth: 3]
+                                         ?: children[i - 1]];
+        BOOL isDock = [type length] >= sizeof(long)
+          && *(const Atom *)[type bytes] == dock;
+        /* A film or a slide show over all of the screen. */
+        if (!isDock)
+          break;
+        if (a.height >= 12 && a.height <= 80)
+          found = NSIntersectionRect(frame, monitor);
+      }
+  if (children != NULL)
+    XFree(children);
+  [self endCatchingErrors];
+  return found;
+}
+
+- (VEScreenPixels *)pixelsIn:(NSRect)rect
+{
+  int width = (int)NSWidth(rect), height = (int)NSHeight(rect);
+  if (!NSContainsRect([self screenFrame], rect) || width < 1 || height < 1)
+    return nil;
+  [self beginCatchingErrors];
+  XImage *image = XGetImage(_connection, [self root], (int)NSMinX(rect),
+                            (int)NSMinY(rect), width, height, AllPlanes,
+                            ZPixmap);
+  if ([self endCatchingErrors] != 0 || image == NULL)
+    {
+      if (image != NULL)
+        XDestroyImage(image);
+      return nil;
+    }
+  VEScreenPixels *pixels = nil;
+  if (image->red_mask == 0xff0000 && image->green_mask == 0xff00
+      && image->blue_mask == 0xff)
+    {
+      NSMutableData *data =
+        [NSMutableData dataWithLength: (NSUInteger)width * height * 4];
+      uint32_t *into = [data mutableBytes];
+      for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+          into[y * width + x] = XGetPixel(image, x, y) & 0xffffff;
+      pixels = [[[VEScreenPixels alloc] initWithPixels: data width: width
+                                                height: height] autorelease];
+    }
+  XDestroyImage(image);
+  return pixels;
 }
 
 - (NSPoint)pointerPosition

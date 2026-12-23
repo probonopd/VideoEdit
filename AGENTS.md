@@ -17,8 +17,19 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
 - The application and document icons are drawn in `Resources/VideoEdit.svg`
-  and `VideoEditProject.svg`; make turns them into PNGs with `rsvg-convert`.
+  and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
+  from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
+- `make youtube=no` leaves out the upload to YouTube (`Upload/`,
+  `Panels/VEUpload*`, `Upload.strings`, libcurl); the default is yes. The
+  choice is written to `VEBuildOptions.h` only when it changes, so switching
+  rebuilds what looks at it without `make clean`. The test tools read that
+  file: build the application first, then the tests, with the same choice.
+  Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
+  `Upload.strings`, never `_()`, or a build without it carries them.
+  Check both builds after a change near it:
+  `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
+  with `youtube=no`.
 
 ## Tests
 
@@ -34,6 +45,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Workers` | | |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
+| `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh
@@ -119,10 +131,20 @@ types a word that stands for a password and searches every file for it.
   never get there, nor into a log; `t_Model_InputEvents` and `record.sh` check.
 - While recording, everything is in `<time>.recording`; a folder of that name
   that is left over is offered at the next start.
+- The control in the menu bar is hidden from the film by an overlay in
+  FFmpeg: the bar's own pixels, grabbed just before it starts. What must not
+  be seen at the start has to be off the screen 0.2 s before the film begins;
+  `VECaptureController` cuts the beginning when a busy machine is later.
 - End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
   meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
-- For sound in tests start a pulseaudio of your own with null sinks and set
-  `PULSE_SERVER`; a null sink that slept sends its first sound after 2 to 4 s.
+- Sound is ALSA on Linux, OSS on the BSDs (sndio on OpenBSD), and nothing
+  else has to be installed. The Sound preferences lead ALSA's default device
+  to JACK while JACK runs. A recording uses JACK itself when a server answers
+  at that moment (`VEJackLink`, with `JackSupport` of gershwin-components);
+  without one the computer's own sound cannot be recorded.
+- For sound in tests start a `jackd -d dummy` of your own and set
+  `JACK_DEFAULT_SERVER`, so that the user's server is left alone. `setenv`
+  does not reach the programs an `NSTask` starts; see `t_Workers_Capture`.
 - A popup on the test display opens with press, drag and release; a click
   only opens it.
 - `+[VEEffectCatalog freshEffectWithID:]` returns an owned object.
@@ -136,9 +158,10 @@ and install:
 
 ```sh
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
-  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins librsvg2-bin \
+  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
-  fonts-dejavu-core
+  fonts-dejavu-core jackd2 jack-example-tools locales
+gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
 gershwin useradd -m -s /bin/bash uitest81
 ```
 
@@ -225,6 +248,14 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   Its `waitUntilExit` then never returns (an export hung like this).
 - `-[NSApplication stopModal]` from a timer ends the modal loop only with
   the next event; post one in a test (`t_Controllers_ErrorPanel`).
+
+- Programs started by the application get `LC_NUMERIC=C` from
+  `launchRegistered`: with the number rules of a German locale melt lost
+  tracks of the sound. `run-all.sh` repeats four Engine tools with that locale.
+- A desktop whose menu bar runs takes over the menus of the application under
+  test. `E2E_ENV=X=appmenu` does the same on a machine without one.
+- Try window code at `-GSScaleFactor 1.1`: a window has whole sizes, so a
+  height with a fraction is cut off each time it is set.
 
 ## Closing a project
 

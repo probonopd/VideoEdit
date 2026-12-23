@@ -12,6 +12,7 @@
 #import "VEMediaDrop.h"
 #import "ViewerController.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
@@ -22,24 +23,20 @@
 #import "VEAssetCommands.h"
 #import "VEAddSoundCommand.h"
 #import "VEClipStateCommand.h"
-
-/* A clip is not cut nearer to one of its ends than this. */
-static const double kSmallestPiece = 0.11;
+#import "VEFilmEdits.h"
 
 @implementation TimelineController (Adding)
 
 - (VEClip *)clipForAsset:(VEMediaAsset *)asset
 {
-  VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+  VEClip *clip = [self.document.project clipOfAsset: asset];
   VETimeRange *marked = [self.document.viewerController
                           markedRangeForAsset: asset];
-  clip.sourceIn = marked != nil ? marked.startTime : 0.0;
   if (marked != nil)
-    clip.sourceOut = marked.endTime;
-  else if (asset.durationSeconds > 0.0)
-    clip.sourceOut = asset.durationSeconds;
-  else
-    clip.sourceOut = self.document.project.settings.defaultImageDuration;
+    {
+      clip.sourceIn = marked.startTime;
+      clip.sourceOut = marked.endTime;
+    }
   return clip;
 }
 
@@ -61,30 +58,16 @@ static const double kSmallestPiece = 0.11;
     initWithProject: self.document.project assets: added] autorelease] ];
 }
 
-/* The storyline clip a new one would have to go into the middle of. In a
- * transition there are two, and the cut between them serves. */
-- (VEClip *)storylineClipToOpenAtTime:(double)time
+/* Puts the clips into the storyline. A clip that is opened for them is not
+ * cut close to one of its ends; they go to that end. */
+- (VECommand *)commandForPictures:(NSArray<VEClip *> *)clips
+                        placement:(VEAddPlacement)placement
 {
-  VEClip *found = nil;
-  for (VEClip *clip in self.document.project.timeline.mainTrack.clips)
-    if (time > clip.timelineStart && time < clip.timelineEnd)
-      {
-        if (found != nil)
-          return nil;
-        found = clip;
-      }
-  return found;
-}
-
-/* The commands that put the clips into the storyline. */
-- (NSArray<VECommand *> *)commandsForPictures:(NSArray<VEClip *> *)clips
-                                    placement:(VEAddPlacement)placement
-{
-  VETimeline *timeline = self.document.project.timeline;
+  VEProject *project = self.document.project;
+  VETimeline *timeline = project.timeline;
   double playhead = [self playheadTime];
   double end = [[[timeline mainTrack].clips valueForKeyPath:
                   @"@max.timelineEnd"] doubleValue];
-  NSMutableArray<VECommand *> *commands = [NSMutableArray array];
   double time = end;
   if (((placement == VEAddAtNearestCut && playhead > 0.0)
        || placement == VEAddWhereDropped) && playhead < end)
@@ -92,31 +75,13 @@ static const double kSmallestPiece = 0.11;
              [timeline storylineIndexNearestTime: playhead withoutClips: nil]
                               withoutClips: nil];
   if (placement == VEAddAtPlayhead && playhead < end)
-    {
-      time = playhead;
-      VEClip *open = [self storylineClipToOpenAtTime: playhead];
-      double before = playhead - open.timelineStart;
-      double behind = open.timelineEnd - playhead;
-      if (open != nil && MIN(before, behind) > kSmallestPiece)
-        {
-          VESplitClipCommand *split =
-            [[VESplitClipCommand alloc] initWithTimeline: timeline
-                                                  clipID: open.uniqueID
-                                                  atTime: playhead];
-          [commands addObject: split];
-          [split release];
-        }
-      else if (open != nil)
-        time = before < behind ? open.timelineStart : open.timelineEnd;
-    }
-  VEAddClipsCommand *add = time < end
-    ? [[VEAddClipsCommand alloc] initWithTimeline: timeline
-                                            clips: clips
-                                     insertAtTime: time]
-    : [[VEAddClipsCommand alloc] initWithTimeline: timeline clips: clips];
-  [commands addObject: add];
-  [add release];
-  return commands;
+    time = [VEFilmEdits placeForClipsNearTime: playhead inProject: project];
+  if (time >= end)
+    return [[[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                                  clips: clips] autorelease];
+  return [VEFilmEdits commandToInsertClips: clips atTime: time
+                                 inProject: project name: _(@"Add to Film")
+                                     error: NULL];
 }
 
 - (void)addAssets:(NSArray<VEMediaAsset *> *)assets
@@ -139,8 +104,8 @@ static const double kSmallestPiece = 0.11;
   /* Before the sound: opening the storyline would push that away from the
    * pictures it came with. */
   if ([pictures count] > 0)
-    [parts addObjectsFromArray: [self commandsForPictures: pictures
-                                                placement: placement]];
+    [parts addObject: [self commandForPictures: pictures
+                                     placement: placement]];
   if ([sounds count] > 0)
     {
       double time = playhead;

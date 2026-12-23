@@ -52,6 +52,12 @@ static NSString *MomentOfRecording(NSString *path)
   return [self isStill: clip] ? 0.0 : [self assetOfClip: clip].durationSeconds;
 }
 
+- (double)endOfClip:(VEClip *)clip withDuration:(double)seconds
+{
+  return MIN(clip.timelineStart + seconds,
+    [clip latestEndWithMediaLength: [self mediaLengthOfClip: clip]]);
+}
+
 - (NSSize)pictureSizeOfClip:(VEClip *)clip
 {
   VEMediaAsset *asset = [self assetOfClip: clip];

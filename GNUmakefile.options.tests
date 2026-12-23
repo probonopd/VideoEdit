@@ -1,0 +1,4 @@
+# For the makefiles of test tools that must know the options before their
+# preamble is read.
+APP_ROOT = ../..
+include $(APP_ROOT)/GNUmakefile.options

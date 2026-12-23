@@ -1,0 +1,59 @@
+# Build options, shared by the application and the test tools (which set
+# APP_ROOT before including this).
+#
+#   make youtube=no      VideoEdit without uploading to YouTube: no Upload/,
+#                        none of its panels, texts or menu items, no libcurl.
+#   make youtube_standin=yes
+#                        For trying the upload by hand against
+#                        Tests/Upload/standin.py. NEVER for a build that
+#                        anybody else gets: see Upload/DESIGN.md.
+#
+# The choice is written to VEBuildOptions.h, but only when it has changed;
+# the sources that look at it include that file, so switching an option
+# rebuilds them and nothing else, without `make clean`.
+
+OPTIONS_ROOT ?= $(if $(APP_ROOT),$(APP_ROOT),.)
+# Empty for the application, so that the names are those of its own lists.
+OPTIONS_PREFIX = $(if $(APP_ROOT),$(APP_ROOT)/,)
+
+youtube ?= yes
+youtube_standin ?= no
+
+ifeq ($(youtube),no)
+  VE_OPTION_LINES = /* youtube=no */\n\#define VE_UPLOAD 0
+else
+  ifeq ($(youtube_standin),yes)
+    VE_OPTION_LINES = /* youtube=yes youtube_standin=yes */\n\#define VE_UPLOAD 1\n\#define VE_UPLOAD_TEST_HOOK 1
+  else
+    VE_OPTION_LINES = /* youtube=yes */\n\#define VE_UPLOAD 1
+  endif
+endif
+
+# A build of the test tools must not change what the application was built
+# with: they read the file and write it only when there is none.
+ifeq ($(APP_ROOT),)
+  VE_OPTIONS_DUMMY := $(shell printf '$(VE_OPTION_LINES)\n' > $(OPTIONS_ROOT)/VEBuildOptions.h.new; \
+    if cmp -s $(OPTIONS_ROOT)/VEBuildOptions.h.new $(OPTIONS_ROOT)/VEBuildOptions.h; \
+    then rm -f $(OPTIONS_ROOT)/VEBuildOptions.h.new; \
+    else mv -f $(OPTIONS_ROOT)/VEBuildOptions.h.new $(OPTIONS_ROOT)/VEBuildOptions.h; fi)
+else
+  VE_OPTIONS_DUMMY := $(shell test -f $(OPTIONS_ROOT)/VEBuildOptions.h || \
+    printf '$(VE_OPTION_LINES)\n' > $(OPTIONS_ROOT)/VEBuildOptions.h)
+  ifneq ($(shell grep -c 'define VE_UPLOAD 0' $(OPTIONS_ROOT)/VEBuildOptions.h),0)
+    youtube = no
+  else
+    youtube = yes
+  endif
+endif
+
+ifeq ($(youtube),no)
+  UPLOAD_SOURCES =
+  UPLOAD_LIBS =
+else
+  UPLOAD_SOURCES = $(wildcard $(OPTIONS_PREFIX)Upload/*.m)
+  UPLOAD_LIBS = $(shell pkg-config --libs libcurl)
+  UPLOAD_CPPFLAGS = $(shell pkg-config --cflags libcurl)
+endif
+
+# The panels of the upload are in Panels/ like all others.
+UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m)
