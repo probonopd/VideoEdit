@@ -259,7 +259,7 @@ static BOOL HasBrackets(NSString *text)
   if ([chapters count] < 3)
     {
       *reason = UL(@"YouTube shows chapters from three on. Give at least "
-                   @"two markers of the film a name (Mark > Add Marker), "
+                   @"two markers of the film a name (Timeline > Add Marker), "
                    @"apart from its beginning.");
       return nil;
     }

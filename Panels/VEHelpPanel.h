@@ -24,6 +24,11 @@
  * the title of a button, a label or a choice in a window. */
 @property (nonatomic, readonly) NSArray<NSArray<NSString *> *> *menuPaths;
 
+/* The text names each place with %@, in the order of the paths. */
+- (instancetype)initWithQuestion:(NSString *)question
+                            text:(NSString *)text
+                       menuPaths:(NSArray<NSArray<NSString *> *> *)paths;
+
 @end
 
 /* The Help menu's window: the guide, the glossary or the list of keys, each

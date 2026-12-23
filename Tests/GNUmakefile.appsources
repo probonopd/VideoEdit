@@ -36,5 +36,9 @@ APP_INCLUDE_DIRS += -I$(APP_ROOT)/Upload
 endif
 
 APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
+ifneq ($(youtube),no)
+# The tests lead the upload to their stand-in server.
+APP_CPPFLAGS += $(UPLOAD_CPPFLAGS) -DVE_UPLOAD_TEST_HOOK=1
+endif
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base $(UPLOAD_LIBS)

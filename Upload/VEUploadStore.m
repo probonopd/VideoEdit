@@ -48,6 +48,22 @@ static NSString * const kSecretFile = @"client.plist";
   return [_directory stringByAppendingPathComponent: name];
 }
 
+- (BOOL)prepare:(NSError **)error
+{
+  if (![[NSFileManager defaultManager]
+         createDirectoryAtPath: _directory
+   withIntermediateDirectories: YES
+                    attributes: nil
+                         error: NULL]
+      || chmod([_directory fileSystemRepresentation], 0700) != 0)
+    {
+      if (error != NULL)
+        *error = VEUploadMakeError(VEUploadErrorStorage, _directory);
+      return NO;
+    }
+  return YES;
+}
+
 - (NSDictionary *)plistNamed:(NSString *)name
 {
   NSData *data = [NSData dataWithContentsOfFile: [self pathOfFileNamed: name]];
@@ -76,16 +92,8 @@ static NSString * const kSecretFile = @"client.plist";
     [NSException raise: NSInvalidArgumentException
                 format: @"%@ is no property list", name];
 
-  if (![[NSFileManager defaultManager]
-         createDirectoryAtPath: _directory
-   withIntermediateDirectories: YES
-                    attributes: nil
-                         error: NULL]
-      || chmod([_directory fileSystemRepresentation], 0700) != 0)
-    {
-      *error = VEUploadMakeError(VEUploadErrorStorage, _directory);
-      return NO;
-    }
+  if (![self prepare: error])
+    return NO;
 
   /* Created 0600 and only then filled, so that nobody else can ever open
    * it, and renamed, so that the old one is whole until the new one is. */

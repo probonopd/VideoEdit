@@ -23,7 +23,10 @@
   _input = [[NSPipe pipe] retain];
   NSPipe *output = [NSPipe pipe];
   [_task setLaunchPath: @"/usr/bin/env"];
-  [_task setArguments: [@[ @"python3", @"standin.py" ] arrayByAddingObjectsFromArray: getenv("STANDIN_TRACE") ? @[ @"--trace" ] : @[]]];
+  /* Also for the tests of the panels, one directory further. */
+  NSString *script = [[NSFileManager defaultManager]
+    fileExistsAtPath: @"standin.py"] ? @"standin.py" : @"../Upload/standin.py";
+  [_task setArguments: [@[ @"python3", script ] arrayByAddingObjectsFromArray: getenv("STANDIN_TRACE") ? @[ @"--trace" ] : @[]]];
   [_task setStandardInput: _input];
   [_task setStandardOutput: output];
   [_task launchRegistered];

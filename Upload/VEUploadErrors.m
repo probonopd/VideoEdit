@@ -53,7 +53,7 @@ static void Texts(VEUploadErrorCode code, NSString **what, NSString **todo)
         *todo = UL(@"YouTube lets an application upload only with a "
                    @"client ID from Google, and this copy of VideoEdit "
                    @"has none. Getting one is free and takes about ten "
-                   @"minutes: Help > VideoEdit Help shows the steps "
+                   @"minutes: Help > How Do I... shows the steps "
                    @"under \"How do I set up uploading to YouTube?\". "
                    @"Then enter it in Preferences, under YouTube.");
         break;

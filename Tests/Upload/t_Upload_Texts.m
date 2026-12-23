@@ -42,8 +42,14 @@ static NSSet *Keys(void)
   NSRegularExpression *piece = [NSRegularExpression
     regularExpressionWithPattern: @"\"((?:[^\"\\\\]|\\\\.)*)\""
                          options: 0 error: NULL];
-  for (NSString *path in Sources(@[ @"../../Upload", @"../../Panels" ],
-                                 @"VEUpload"))
+  /* And the few in the shared windows and the menu. */
+  NSArray *shared = @[ @"../../Panels/ExportPanel.m",
+                       @"../../Panels/VEPreferencesPanel.m",
+                       @"../../Panels/VEHelpPanel.m",
+                       @"../../Controllers/AppDelegate.m" ];
+  for (NSString *path in [Sources(@[ @"../../Upload", @"../../Panels" ],
+                                  @"VEUpload")
+         arrayByAddingObjectsFromArray: shared])
     {
       NSString *source = [NSString stringWithContentsOfFile: path
         encoding: NSUTF8StringEncoding error: NULL];
@@ -119,7 +125,9 @@ int main(void)
           different++;
           NSLog(@"placeholders differ: %@", key);
         }
-      if ([translation isEqual: key] && [key length] > 12)
+      /* YouTube's own German name of this category. */
+      if ([translation isEqual: key] && [key length] > 12
+          && ![key isEqual: @"Film & Animation"])
         same++;
     }
   PASS(stale == 0, "the tables hold no text that nothing shows");
@@ -138,7 +146,11 @@ int main(void)
       NSString *text = [NSString stringWithContentsOfFile:
         [NSString stringWithFormat: @"../../%@.lproj/Localizable.strings",
                   language] encoding: NSUTF8StringEncoding error: NULL];
-      if ([text rangeOfString: @"YouTube"].location != NSNotFound)
+      /* "YouTube Intro" is a title style and was there before. */
+      text = [text stringByReplacingOccurrencesOfString: @"YouTube Intro"
+                                             withString: @""];
+      if ([text rangeOfString: @"YouTube"].location != NSNotFound
+          || [text rangeOfString: @"Google"].location != NSNotFound)
         leaked++;
     }
   PASS(leaked == 0, "the main tables do not mention YouTube");

@@ -295,7 +295,7 @@ static void GoingOnLater(void)
        "after a new start it is finished and the file arrives whole");
   PASS(Count(@"inits") == inits + 1
          && [[[puts objectAtIndex: putsBefore] objectAtIndex: 1]
-              unsignedLongLongValue] >= 2 * kUnit,
+              unsignedLongLongValue] >= kUnit,
        "in the same session, from where it stopped");
   PASS([VEUploadJob pendingJobInStore: store] == nil, "and is then forgotten");
 

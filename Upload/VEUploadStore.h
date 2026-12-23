@@ -17,6 +17,8 @@
 
 @property (nonatomic, readonly) NSString *directory;
 
+/* Makes the folder, for the user alone. */
+- (BOOL)prepare:(NSError **)error;
 - (NSString *)pathOfFileNamed:(NSString *)name;
 - (NSDictionary *)plistNamed:(NSString *)name;
 - (BOOL)writePlist:(NSDictionary *)plist

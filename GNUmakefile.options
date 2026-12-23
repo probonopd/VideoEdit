@@ -13,6 +13,8 @@
 # rebuilds them and nothing else, without `make clean`.
 
 OPTIONS_ROOT ?= $(if $(APP_ROOT),$(APP_ROOT),.)
+# Empty for the application, so that the names are those of its own lists.
+OPTIONS_PREFIX = $(if $(APP_ROOT),$(APP_ROOT)/,)
 
 youtube ?= yes
 youtube_standin ?= no
@@ -48,10 +50,10 @@ ifeq ($(youtube),no)
   UPLOAD_SOURCES =
   UPLOAD_LIBS =
 else
-  UPLOAD_SOURCES = $(wildcard $(OPTIONS_ROOT)/Upload/*.m)
+  UPLOAD_SOURCES = $(wildcard $(OPTIONS_PREFIX)Upload/*.m)
   UPLOAD_LIBS = $(shell pkg-config --libs libcurl)
   UPLOAD_CPPFLAGS = $(shell pkg-config --cflags libcurl)
 endif
 
 # The panels of the upload are in Panels/ like all others.
-UPLOAD_PANELS = $(wildcard $(OPTIONS_ROOT)/Panels/VEUpload*.m)
+UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m)

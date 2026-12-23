@@ -21,6 +21,11 @@
 #import "VEClipMenu.h"
 #import "VEHelpPanel.h"
 #import "VECapturePanel.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadCoordinator.h"
+#import "VEUploadErrors.h"
+#endif
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "TimelineController.h"
@@ -171,6 +176,11 @@ static NSString *KeyFromCharacter(unichar character)
   [fileMenu addItemWithTitle: _(@"Export...")
                       action: @selector(showExportPanel:)
                keyEquivalent: @"e"];
+#if VE_UPLOAD
+  [[fileMenu addItemWithTitle: UL(@"Upload to YouTube...")
+                       action: @selector(uploadToYouTube:)
+                keyEquivalent: @""] setTarget: self];
+#endif
   /* Project and media in one file, for moving a film to another
    * machine without its clips going missing. */
   [fileMenu addItemWithTitle: _(@"Archive Project...")
@@ -600,6 +610,25 @@ static NSString *KeyFromCharacter(unichar character)
     [VEErrorPanel presentError: error];
 }
 
+#if VE_UPLOAD
+/* The film in front, exported for the web and sent to the user's channel;
+ * see Upload/DESIGN.md. Nothing is sent before Upload is clicked in the
+ * window that this opens. */
+- (void)uploadToYouTube:(id)sender
+{
+  (void)sender;
+  VideoDocument *document = [self currentVideoDocument];
+  if (document == nil)
+    return;
+  [[VEUploadCoordinator sharedCoordinator]
+    showForProject: document.project
+            engine: (id<VEMediaEngine>)document.engine
+              name: [[document displayName] stringByDeletingPathExtension]
+          playhead: [document.timelineController playheadTime]
+              file: nil];
+}
+#endif
+
 - (void)showSubtitles:(id)sender
 {
   (void)sender;
@@ -866,6 +895,10 @@ TO_TIMELINE(goToNextMarker:)
   if (sel_isEqual(action, @selector(saveDocument:))
       || sel_isEqual(action, @selector(saveDocumentAs:)))
     return [document validateMenuItem: item];
+#if VE_UPLOAD
+  if (sel_isEqual(action, @selector(uploadToYouTube:)))
+    return YES;
+#endif
   return [document.mainWindowController validateMenuItem: item];
 }
 
@@ -891,6 +924,11 @@ TO_TIMELINE(goToNextMarker:)
   [[VECapturePanel sharedPanel]
     performSelector: @selector(offerUnfinishedRecordings)
          withObject: nil afterDelay: 1.0];
+#if VE_UPLOAD
+  [[VEUploadCoordinator sharedCoordinator]
+    performSelector: @selector(offerUnfinishedUpload)
+         withObject: nil afterDelay: 1.5];
+#endif
 }
 
 #pragma mark - Recent projects
