@@ -72,6 +72,15 @@ static NSString *KeyFromCharacter(unichar character)
     }
 }
 
+/* The property list has one description, in English. */
+- (void)showAboutPanel:(id)sender
+{
+  (void)sender;
+  [NSApp orderFrontStandardAboutPanelWithOptions: @{
+    @"ApplicationDescription":
+      _(@"Cut films from your videos, photos and music") }];
+}
+
 - (void)buildMenu
 {
   NSMenu *mainMenu = [[NSMenu alloc] init];
@@ -86,7 +95,7 @@ static NSString *KeyFromCharacter(unichar character)
   [appMenu release];
 
   [appMenu addItemWithTitle: _(@"About VideoEdit")
-                     action: @selector(orderFrontStandardAboutPanel:)
+                     action: @selector(showAboutPanel:)
               keyEquivalent: @""];
   [appMenu addItem: [NSMenuItem separatorItem]];
   [appMenu addItemWithTitle: _(@"Preferences...")

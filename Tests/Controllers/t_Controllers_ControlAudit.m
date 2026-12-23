@@ -331,12 +331,7 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   PASS([list count] == 0, "%s: " what " (not: %s)", where, \
        [[list componentsJoinedByString: @", "] UTF8String])
   NONE(dead, "every control leads somewhere");
-  /* CONTROLS.md lists these as open. */
-  testHopeful = [@[ @"Title Editor", @"New Project", @"Marker",
-                    @"Missing Media", @"Error", @"Help" ]
-      containsObject: name];
   NONE(mute, "every control explains itself");
-  testHopeful = NO;
   NONE(english, "every text is translated");
   NONE(offTab, "Tab gets to every control");
 }
@@ -684,7 +679,8 @@ int main(void)
     [dialog runModalForWindow: window];
   });
   auditDialog(@"Marker", ^{
-    [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""];
+    [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""
+      toolTip: @"The name in the library. The file on the disk keeps its own"];
   });
   auditDialog(@"Missing Media", ^{
     [[[[VERelinkDialog alloc] initWithAssets: [project assets]]

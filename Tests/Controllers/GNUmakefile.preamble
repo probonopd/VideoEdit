@@ -225,3 +225,9 @@ t_Controllers_HelpGuide_RESOURCE_FILES = ../../Resources/Icons \
 	../../Resources/TitleTemplates \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
 t_Controllers_HelpGuide_INCLUDE_DIRS += -I../Engine
+
+t_Controllers_EscapeKey_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_EscapeKey_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_EscapeKey_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_EscapeKey_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/Info-gnustep.plist

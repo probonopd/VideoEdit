@@ -18,4 +18,8 @@
 /* The motions a still can have, with the VEAutoMotionPreset as tag. */
 + (void)addMotionPresetsToMenu:(NSMenu *)menu;
 
+/* What a title does by itself, before any motion is chosen for it: None,
+ * Slide In or Roll. It stands in the place of None. */
++ (NSString *)ownMotionOfTitlePayload:(NSDictionary *)payload;
+
 @end

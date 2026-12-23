@@ -81,6 +81,8 @@ static const double kSameLength = 0.5;
   self.tableView = tv;
   [tv release];
   [self showResults];
+  [scroll setToolTip:
+    _(@"Choose the file that Locate File is to look for")];
   [layout addFullWidthView: scroll];
   [scroll release];
 
@@ -98,6 +100,9 @@ static const double kSameLength = 0.5;
                                                       target: self
                                                       action: @selector(locateFile:)];
 
+  [doneButton setToolTip:
+    _(@"Close this list. Files that are still missing can be located later: "
+      @"choose Locate Missing Media in the Clip menu")];
   [relinkMatching setToolTip:
     _(@"Look for all missing files in a folder and in what is inside it")];
   [locateFile setToolTip: _(@"Show where the chosen file is now")];
@@ -366,6 +371,16 @@ static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
         [self.relinkDelegate relinkDialogDidIgnoreAsset: self asset: asset];
     }
   [self close];
+}
+
+/* Escape leaves the list as Done does, wherever the keyboard focus is. */
+- (void)sendEvent:(NSEvent *)event
+{
+  if ([event type] == NSKeyDown
+      && [[event charactersIgnoringModifiers] isEqualToString: @"\033"])
+    [self done: nil];
+  else
+    [super sendEvent: event];
 }
 
 - (void)done:(id)sender

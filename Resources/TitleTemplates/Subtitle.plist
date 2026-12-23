@@ -7,7 +7,7 @@
     <key>name</key>
     <string>Subtitle</string>
     <key>description</key>
-    <string>Bottom center</string>
+    <string>Bottom center on a plate</string>
     <key>fontName</key>
     <string>Helvetica</string>
     <key>fontSize</key>
@@ -21,7 +21,9 @@
     <key>alignment</key>
     <string>center</string>
     <key>hasBackground</key>
-    <false/>
+    <true/>
+    <key>plate</key>
+    <true/>
     <key>positionX</key>
     <real>0.5</real>
     <key>positionY</key>

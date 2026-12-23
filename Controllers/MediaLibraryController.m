@@ -451,7 +451,9 @@ static const NSUInteger kManyFiles = 20;
 {
   NSString *name = [VETextPrompt runWithTitle: _(@"Rename Media")
                                         label: _(@"Name:")
-                                         text: asset.name];
+                                         text: asset.name
+                                      toolTip:
+    _(@"The name in the library. The file on the disk keeps its own")];
   if (name != nil)
     [self renameAsset: asset to: name];
 }

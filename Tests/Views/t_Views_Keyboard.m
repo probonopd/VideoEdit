@@ -24,6 +24,7 @@
 @public
   NSUInteger nextEdits;
   NSUInteger previousEdits;
+  NSMutableArray *pressed;
 }
 @end
 
@@ -37,6 +38,16 @@
 {
   (void)view;
   previousEdits++;
+}
+- (void)timelineView:(id)view requestMute:(BOOL)on ofTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [pressed addObject: @[ @"M", trackID, @(on) ]];
+}
+- (void)timelineView:(id)view requestSolo:(BOOL)on ofTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [pressed addObject: @[ @"S", trackID, @(on) ]];
 }
 @end
 
@@ -114,6 +125,27 @@ int main(void)
                           NSAlternateKeyMask)];
   PASS([view.selectedClipIDs count] == 1,
        "alt and the right arrow select a clip");
+
+  /* --- Tab goes through M and S of the tracks --- */
+  delegate->pressed = [NSMutableArray array];
+  [window makeFirstResponder: view];
+  NSString *top = [[[view.layout tracksTopToBottom] firstObject] uniqueID];
+  [view keyDown: keyEvent(view, NSTabCharacter, 0)];
+  [view keyDown: keyEvent(view, ' ', 0)];
+  [view keyDown: keyEvent(view, NSTabCharacter, 0)];
+  [view keyDown: keyEvent(view, NSCarriageReturnCharacter, 0)];
+  [view keyDown: keyEvent(view, NSBackTabCharacter, NSShiftKeyMask)];
+  [view keyDown: keyEvent(view, ' ', 0)];
+  NSArray *wanted = @[ @[ @"M", top, @YES ], @[ @"S", top, @YES ],
+                       @[ @"M", top, @YES ] ];
+  PASS_EQUAL(delegate->pressed, wanted,
+             "Tab reaches M and S, Space and Return press them");
+  [view keyDown: keyEvent(view, NSBackTabCharacter, NSShiftKeyMask)];
+  [view keyDown: keyEvent(view, ' ', 0)];
+  PASS([delegate->pressed count] == 3, "before them Space is for the film");
+  for (int i = 0; i < 20 && [window firstResponder] == view; i++)
+    [view keyDown: keyEvent(view, NSTabCharacter, 0)];
+  PASS([window firstResponder] != view, "and after the last Tab goes on");
 
   [view release];
   [window release];

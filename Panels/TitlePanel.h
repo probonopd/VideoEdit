@@ -7,6 +7,7 @@
 #import <AppKit/AppKit.h>
 #import "VEAutoMotionPreset.h"
 
+@class TitlePanel;
 @class VEClip;
 @class VEViewerFrameView;
 
@@ -18,6 +19,9 @@
 - (void)titlePanelDidUpdateTitleClip:(VEClip *)clip
                          withPayload:(NSDictionary *)payload
                               motion:(VEAutoMotionPreset)motion;
+/* The picture of the film where the title is or, with a nil clip, where a
+ * new one will be, but without that title. */
+- (NSImage *)titlePanel:(TitlePanel *)panel filmWithoutTitleClip:(VEClip *)clip;
 @end
 
 @interface TitlePanel : NSObject <NSWindowDelegate>

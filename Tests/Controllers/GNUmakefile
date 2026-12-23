@@ -10,6 +10,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_PasteAcross \
 	t_Controllers_ArchivePanel \
 	t_Controllers_HelpGuide \
+	t_Controllers_EscapeKey \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
 	t_Controllers_RecentProjects t_Controllers_Relink \
@@ -79,6 +80,7 @@ t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
+t_Controllers_EscapeKey_OBJC_FILES = t_Controllers_EscapeKey.m
 t_Controllers_HelpGuide_OBJC_FILES = t_Controllers_HelpGuide.m ../Engine/VETestFixtures.m
 t_Controllers_ArchivePanel_OBJC_FILES = t_Controllers_ArchivePanel.m
 t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m

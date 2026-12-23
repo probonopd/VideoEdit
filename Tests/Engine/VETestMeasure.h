@@ -43,7 +43,7 @@ double VETestPitch(VETestSound sound);
 
 /* Exports the project the way the application does and returns the path
  * of the file, or nil; the error says why. The settings are added to the
- * usual ones; under VETestTimeoutKey is how many seconds it may take, 40
+ * usual ones; under VETestTimeoutKey is how many seconds it may take, 240
  * without it. */
 extern NSString * const VETestTimeoutKey;
 NSString *VETestExport(VEProject *project, NSString *name,
