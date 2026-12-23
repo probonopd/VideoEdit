@@ -13,7 +13,7 @@
 #import "VEBackgroundTask.h"
 #import "VEPreferences.h"
 #import "VESoundLevels.h"
-#import "VESpeechFramework.h"
+#import "VESpeechEngine.h"
 #import "VESpeechQueue.h"
 #import "VESpeechStore.h"
 #import "VETestSpeech.h"
@@ -245,12 +245,11 @@ int main(void)
   first = sound(folder, @"first.wav");
   PASS_EQUAL(text(first), nil, "a new file of the same name is not known");
 
-  /* --- the framework itself, when it is there --- */
-  VESpeechFramework *framework = [[VESpeechFramework new] autorelease];
-  PASS([framework models] != nil && ([framework isAvailable]
-         || [[framework models] count] == 0
-         || [framework recommendedModelID] != nil),
-       "a missing framework is no problem");
+  /* --- the real one, whose models are most likely not there --- */
+  VESpeechEngine *engine = [[VESpeechEngine new] autorelease];
+  PASS([[engine models] count] > 0 && [engine recommendedModelID] != nil
+       && [[engine languages] count] > 0,
+       "the recognizer of VideoEdit names its models");
 
   [[NSNotificationCenter defaultCenter] removeObserver: observer];
   [queue release];

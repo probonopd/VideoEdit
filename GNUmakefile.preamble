@@ -25,3 +25,7 @@ ADDITIONAL_INCLUDE_DIRS += \
 	-IPanels \
 	-IVoice \
 	-IAgent
+
+ifneq ($(speech),no)
+ADDITIONAL_INCLUDE_DIRS += -ITranscript -ISpeech
+endif

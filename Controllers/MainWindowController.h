@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEBuildOptions.h"
 
 @class VEMediaBrowserView;
 @class ViewerController;
@@ -15,6 +16,9 @@
 @class InspectorController;
 @class MediaLibraryController;
 @class TimelineController;
+#if VE_SPEECH
+@class VETranscriptController;
+#endif
 
 @interface MainWindowController : NSWindowController
 
@@ -23,6 +27,9 @@
 @property (nonatomic, readonly) VETimelineView *timelineView;
 @property (nonatomic, readonly) VETimelineLayout *timelineLayout;
 @property (nonatomic, assign) VideoDocument *veDocument;
+#if VE_SPEECH
+@property (nonatomic, readonly) VETranscriptController *transcriptController;
+#endif
 @property (nonatomic, readonly, getter=isInspectorVisible) BOOL inspectorVisible;
 
 - (void)setInspectorController:(InspectorController *)controller;

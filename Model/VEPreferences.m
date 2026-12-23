@@ -16,10 +16,6 @@ static NSString * const kHighContrastKey = @"VEHighContrast";
 static NSString * const kAgentControlKey = @"VEAgentControlAllowed";
 static NSString * const kAgentPicturesKey = @"VEAgentPicturesAllowed";
 
-static NSString * const kRecognizesKey = @"VERecognizesRecordings";
-static NSString * const kSpeechModelKey = @"VESpeechModel";
-static NSString * const kSpeechLanguageKey = @"VESpeechLanguage";
-
 NSString * const VEPreferencesDidChangeNotification =
   @"VEPreferencesDidChangeNotification";
 
@@ -152,45 +148,6 @@ static const double kMaxTextSize = 18.0;
   [[self defaults] setBool: allowed forKey: kAgentPicturesKey];
 }
 
-- (BOOL)recognizesRecordings
-{
-  return [[self defaults] objectForKey: kRecognizesKey] == nil
-    || [[self defaults] boolForKey: kRecognizesKey];
-}
-
-- (void)setRecognizesRecordings:(BOOL)recognizes
-{
-  [[self defaults] setBool: recognizes forKey: kRecognizesKey];
-}
-
-- (void)setText:(NSString *)text forKey:(NSString *)key
-{
-  if ([text length] > 0)
-    [[self defaults] setObject: text forKey: key];
-  else
-    [[self defaults] removeObjectForKey: key];
-}
-
-- (NSString *)speechModelID
-{
-  return [[self defaults] stringForKey: kSpeechModelKey];
-}
-
-- (void)setSpeechModelID:(NSString *)modelID
-{
-  [self setText: modelID forKey: kSpeechModelKey];
-}
-
-- (NSString *)speechLanguage
-{
-  return [[self defaults] stringForKey: kSpeechLanguageKey];
-}
-
-- (void)setSpeechLanguage:(NSString *)language
-{
-  [self setText: language forKey: kSpeechLanguageKey];
-}
-
 - (void)announceChange
 {
   [[NSNotificationCenter defaultCenter]
@@ -208,13 +165,23 @@ static const double kMaxTextSize = 18.0;
   return settings;
 }
 
+static NSMutableSet<NSString *> *furtherKeys = nil;
+
++ (void)addKeysToReset:(NSArray<NSString *> *)keys
+{
+  if (furtherKeys == nil)
+    furtherKeys = [NSMutableSet new];
+  [furtherKeys addObjectsFromArray: keys];
+}
+
 - (void)resetToDefaults
 {
+  for (NSString *key in furtherKeys)
+    [[self defaults] removeObjectForKey: key];
   for (NSString *key in @[ kWidthKey, kHeightKey, kFPSKey, kProxyModeKey,
                            kRecoveryDelayKey, kTimelineTextSizeKey,
                            kHighContrastKey, kAgentControlKey,
-                           kAgentPicturesKey, kRecognizesKey,
-                           kSpeechModelKey, kSpeechLanguageKey ])
+                           kAgentPicturesKey ])
     [[self defaults] removeObjectForKey: key];
   [self announceChange];
 }

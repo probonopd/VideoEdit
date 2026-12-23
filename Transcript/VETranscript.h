@@ -83,7 +83,8 @@ extern const double VEShownPause;
 /* The words of some items as a text to read, with a new line for each
  * paragraph. */
 - (NSString *)textOfItems:(NSRange)range;
-/* Whether a new paragraph begins with an item: after a pause. */
+/* Whether a new paragraph begins with a word: after a pause, unless that is
+ * a short one in the middle of a sentence. */
 - (BOOL)paragraphBeginsAtIndex:(NSUInteger)index;
 
 /* Sentences that are said again shortly after, which are probably attempts at

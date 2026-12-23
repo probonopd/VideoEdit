@@ -18,6 +18,9 @@
 
 const double VEShownPause = 1.0;
 
+/* A shorter one in the middle of a sentence is only a hesitation. */
+static const double kParagraphPause = 2.0;
+
 /* The same word from two microphones is not heard at exactly the same
  * time. */
 static const double kSameMoment = 0.35;
@@ -333,8 +336,11 @@ static const NSUInteger kBrokenOffWords = 3;
 
 - (BOOL)paragraphBeginsAtIndex:(NSUInteger)index
 {
-  return index > 0 && index < [_items count]
-    && ![_items[index] isPause] && [_items[index - 1] isPause];
+  if (index < 2 || index >= [_items count] || [_items[index] isPause]
+      || ![_items[index - 1] isPause])
+    return NO;
+  return [_items[index - 1] duration] >= kParagraphPause
+    || [_items[index - 2] endsSentence];
 }
 
 - (NSArray<NSValue *> *)sentences

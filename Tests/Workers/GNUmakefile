@@ -5,13 +5,8 @@ TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
 	t_Workers_Archive t_Workers_Capture t_Workers_Waiting t_VEProxyManager \
 	t_Workers_ExportFinisher t_Workers_ImportOddFiles \
-	t_Workers_VoiceCache t_Workers_PictureScan t_Workers_SoundScan \
-	t_Workers_Speech
+	t_Workers_VoiceCache t_Workers_PictureScan t_Workers_SoundScan
 
-t_Workers_Speech_OBJC_FILES = t_Workers_Speech.m VETestSpeech.m \
-	$(wildcard ../../Model/*.m) $(wildcard ../../Workers/VESpeech*.m) \
-	../../Workers/VESoundLevels.m ../../Workers/VEBackgroundTask.m \
-	../../Workers/VEProbeWorker.m ../../Workers/VEWaveformStore.m
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m
 t_Workers_Thumbnailer_OBJC_FILES = t_Workers_Thumbnailer.m VETestFixtures.m \

@@ -34,7 +34,7 @@ extern NSString * const VESpeechQueueDidChangeNotification;
 
 + (instancetype)sharedQueue;
 
-/* The framework of the system, unless a test says otherwise. */
+/* The recognizer of VideoEdit, unless a test says otherwise. */
 @property (nonatomic, retain) id<VESpeechService> service;
 
 /* Asked twice a second while there is work: whether the computer is needed

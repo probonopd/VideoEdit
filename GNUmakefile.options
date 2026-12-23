@@ -1,0 +1,45 @@
+# Build options, shared by the application and the test tools (which set
+# APP_ROOT before including this).
+#
+#   make speech=no       VideoEdit without recognizing speech: no Speech/, no
+#                        Transcript/, none of their texts, menu items and
+#                        help, no recognizer in the application. What a
+#                        project knows about its speech stays in it.
+#
+# The choice is written to VEBuildOptions.h, but only when it has changed;
+# the sources that look at it include that file, so switching an option
+# rebuilds them and nothing else, without `make clean`.
+
+OPTIONS_ROOT ?= $(if $(APP_ROOT),$(APP_ROOT),.)
+
+speech ?= yes
+
+VE_OPTION_LINES := \#define VE_SPEECH $(if $(filter no,$(speech)),0,1)\n
+
+# A build of the test tools must not change what the application was built
+# with: they read the file and write it only when there is none.
+ifeq ($(APP_ROOT),)
+  VE_OPTIONS_DUMMY := $(shell printf '$(VE_OPTION_LINES)' > $(OPTIONS_ROOT)/VEBuildOptions.h.new; \
+    if cmp -s $(OPTIONS_ROOT)/VEBuildOptions.h.new $(OPTIONS_ROOT)/VEBuildOptions.h; \
+    then rm -f $(OPTIONS_ROOT)/VEBuildOptions.h.new; \
+    else mv -f $(OPTIONS_ROOT)/VEBuildOptions.h.new $(OPTIONS_ROOT)/VEBuildOptions.h; fi)
+else
+  VE_OPTIONS_DUMMY := $(shell test -f $(OPTIONS_ROOT)/VEBuildOptions.h || \
+    printf '$(VE_OPTION_LINES)' > $(OPTIONS_ROOT)/VEBuildOptions.h)
+  ifneq ($(shell grep -c 'define VE_SPEECH 0' $(OPTIONS_ROOT)/VEBuildOptions.h),0)
+    speech = no
+  else
+    speech = yes
+  endif
+  # The tools of one folder share the objects of the application, and make
+  # does not know for all of them what these were made from.
+  VE_OBJECTS_DUMMY := $(shell test "$$(cat obj/options 2>/dev/null)" = "speech=$(speech)" || \
+    { find . -name '*.m.o' -delete; mkdir -p obj; echo "speech=$(speech)" > obj/options; })
+endif
+
+ifeq ($(speech),no)
+  SPEECH_SOURCES =
+else
+  SPEECH_SOURCES = $(wildcard $(OPTIONS_ROOT)/Transcript/*.m) \
+	$(wildcard $(OPTIONS_ROOT)/Speech/*.m)
+endif

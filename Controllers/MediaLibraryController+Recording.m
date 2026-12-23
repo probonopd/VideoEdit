@@ -13,6 +13,10 @@
 #import "VECaptureSession.h"
 #import "VEClip+Keystrokes.h"
 #import "VEEffect.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VEFilmSpeech.h"
+#endif
 #import "VEEffectCatalog.h"
 #import "VEEditingCommands.h"
 #import "VEImportQueue.h"
@@ -149,6 +153,11 @@
     [[[VEGroupCommand alloc] initWithName: _(@"Add Recording")
                                  commands: parts] autorelease];
   [_document.commandStack executeCommand: command];
+#if VE_SPEECH
+  for (VEMediaAsset *asset in assets)
+    if ([[asset.fileURL path] isEqualToString: recording.voicePath])
+      [_document.speech recordingDidArrive: asset];
+#endif
 
   /* Play shows it, and the Clip menu is about it. */
   VEClip *first = film ?: [sounds firstObject];

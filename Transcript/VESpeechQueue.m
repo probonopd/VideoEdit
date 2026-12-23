@@ -7,10 +7,10 @@
 #import "VESpeechQueue.h"
 
 #import "VEBackgroundTask.h"
-#import "VEPreferences.h"
+#import "VEPreferences+Speech.h"
 #import "VESoundLevels.h"
 #import "VESpeech.h"
-#import "VESpeechFramework.h"
+#import "VESpeechEngine.h"
 #import "VESpeechRecognizer.h"
 #import "VESpeechStore.h"
 
@@ -120,7 +120,7 @@ static const double kSilent = -65.0;
 - (id<VESpeechService>)service
 {
   if (_service == nil)
-    _service = [VESpeechFramework new];
+    _service = [VESpeechEngine new];
   return _service;
 }
 

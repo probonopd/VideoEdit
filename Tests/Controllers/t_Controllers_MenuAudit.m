@@ -60,12 +60,20 @@ static NSString *meaning(NSMenuItem *item)
     [item representedObject]];
 }
 
+/* All of German. A part that can be left out of the build has a table of its
+ * own beside the common one. */
 static NSDictionary *germanTable(void)
 {
-  NSString *text = [NSString stringWithContentsOfFile:
-    @"../../German.lproj/Localizable.strings"
-    encoding: NSUTF8StringEncoding error: NULL];
-  return [text propertyListFromStringsFileFormat];
+  NSMutableDictionary *table = [NSMutableDictionary dictionary];
+  NSString *folder = @"../../German.lproj";
+  for (NSString *file in [[NSFileManager defaultManager]
+         contentsOfDirectoryAtPath: folder error: NULL])
+    if ([[file pathExtension] isEqualToString: @"strings"])
+      [table addEntriesFromDictionary: [[NSString stringWithContentsOfFile:
+          [folder stringByAppendingPathComponent: file]
+          encoding: NSUTF8StringEncoding error: NULL]
+        propertyListFromStringsFileFormat]];
+  return table;
 }
 
 int main(void)

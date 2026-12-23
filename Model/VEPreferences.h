@@ -39,12 +39,9 @@ extern NSString * const VEPreferencesDidChangeNotification;
 @property (nonatomic, assign) BOOL agentControlAllowed;
 @property (nonatomic, assign) BOOL agentPicturesAllowed;
 
-/* Whether the speech of a recording is recognized as soon as it is in the
- * film; YES until the user turns it off. With which model, nil for the one
- * that suits the computer, and in which language, nil to find it out. */
-@property (nonatomic, assign) BOOL recognizesRecordings;
-@property (nonatomic, copy) NSString *speechModelID;
-@property (nonatomic, copy) NSString *speechLanguage;
+/* What a part of the application keeps in the user defaults on its own and
+ * wants reset together with everything here. */
++ (void)addKeysToReset:(NSArray<NSString *> *)keys;
 
 /* Project settings for a film that is just being started. */
 - (VEProjectSettings *)settingsForNewProject;

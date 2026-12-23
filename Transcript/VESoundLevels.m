@@ -10,6 +10,7 @@
 #import "VEBackgroundTask.h"
 #import "VEProbeWorker.h"
 #import "VEToolLocator.h"
+#import "VETranscriptTexts.h"
 
 #include <math.h>
 
@@ -87,7 +88,7 @@ static unsigned char LevelOf(const int16_t *samples, NSUInteger count)
     {
       if (error != NULL)
         *error = [self errorWithText:
-          _(@"ffmpeg was not found. VideoEdit needs FFmpeg to read the "
+          TL(@"ffmpeg was not found. VideoEdit needs FFmpeg to read the "
             @"sound of a clip.")];
       return nil;
     }
@@ -134,7 +135,7 @@ static unsigned char LevelOf(const int16_t *samples, NSUInteger count)
   if ([levels length] == 0)
     {
       if (error != NULL)
-        *error = [self errorWithText: _(@"The audio could not be analyzed.")];
+        *error = [self errorWithText: TL(@"The audio could not be analyzed.")];
       return nil;
     }
   return [[[self alloc] initWithData: levels] autorelease];
