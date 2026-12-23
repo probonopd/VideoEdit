@@ -21,6 +21,7 @@
 #import "VETimeline.h"
 #import "VETrack.h"
 #import "VEWaveformCache.h"
+#import "VEWaveformStore.h"
 
 @implementation InspectorController (ProjectRows)
 
@@ -270,14 +271,20 @@ static BOOL IsSameRate(double a, double b)
   storage.startsOpen = NO;
   [storage.rows addObject: [VEInspectorRow noteWithText:
     _(@"Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed.")]];
-  /* Adding up the files takes a while. */
+  /* Adding up the files takes a while: the caches do it in the background
+   * and say when they know more. */
   if (![self isOpen: storage])
     return storage;
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center removeObserver: self name: VEFolderSizeDidChangeNotification
+                  object: nil];
+  [center addObserver: self selector: @selector(cacheSizeDidChange:)
+                 name: VEFolderSizeDidChangeNotification object: nil];
 
   VEInspectorRow *thumbnails =
     [self cacheRowNamed: @"storage.thumbnails"
                    size: _(@"Thumbnail cache: %@")
-                  bytes: [VEThumbnailCache sharedCache].cacheSize
+                  bytes: [[VEThumbnailCache sharedCache].folderSize bytes]
                   clear: _(@"Clear Thumbnail Cache")
                      to: storage];
   thumbnails.perform = ^(id sender) {
@@ -289,7 +296,7 @@ static BOOL IsSameRate(double a, double b)
   VEInspectorRow *waveforms =
     [self cacheRowNamed: @"storage.waveforms"
                    size: _(@"Waveform cache: %@")
-                  bytes: [VEWaveformCache sharedCache].cacheSize
+                  bytes: [[VEWaveformCache sharedCache].folderSize bytes]
                   clear: _(@"Clear Waveform Cache")
                      to: storage];
   waveforms.perform = ^(id sender) {
@@ -299,6 +306,14 @@ static BOOL IsSameRate(double a, double b)
                     afterDelay: 0.0];
   };
   return storage;
+}
+
+- (void)cacheSizeDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  if ([[self shownClips] count] == 0)
+    [self performSelector: @selector(refresh) withObject: nil
+               afterDelay: 0.0];
 }
 
 - (VEInspectorRow *)cacheRowNamed:(NSString *)identifier

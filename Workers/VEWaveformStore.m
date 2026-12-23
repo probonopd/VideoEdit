@@ -121,6 +121,94 @@ static void WriteLE32(uint8_t *bytes, uint32_t value)
 
 @end
 
+NSString * const VEFolderSizeDidChangeNotification =
+  @"VEFolderSizeDidChangeNotification";
+
+@implementation VEFolderSize
+{
+  NSString *(^_folder)(void);
+  unsigned long long _bytes;
+  /* Main thread only. */
+  BOOL _counting;
+  /* Set from any thread. */
+  volatile BOOL _stale;
+}
+
+- (instancetype)initWithFolder:(NSString *(^)(void))folder
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _folder = [folder copy];
+      _stale = YES;
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_folder release];
+  [super dealloc];
+}
+
+- (unsigned long long)bytes
+{
+  if (_stale && !_counting)
+    {
+      _counting = YES;
+      _stale = NO;
+      [NSThread detachNewThreadSelector: @selector(countFolder:)
+                               toTarget: self
+                             withObject: _folder()];
+    }
+  return _bytes;
+}
+
+- (void)contentsDidChange
+{
+  _stale = YES;
+}
+
+- (void)setEmpty
+{
+  _stale = NO;
+  [self takeCount: @0];
+}
+
+/* Its own thread. */
+- (void)countFolder:(NSString *)folder
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  unsigned long long total = 0;
+  for (NSString *name in [fm contentsOfDirectoryAtPath: folder error: NULL])
+    total += [[fm attributesOfItemAtPath:
+      [folder stringByAppendingPathComponent: name] error: NULL] fileSize];
+  [self performSelectorOnMainThread: @selector(deliverCount:)
+                         withObject: @(total)
+                      waitUntilDone: NO];
+  [pool release];
+}
+
+/* Main thread. */
+- (void)deliverCount:(NSNumber *)total
+{
+  _counting = NO;
+  _countsDone++;
+  [self takeCount: total];
+}
+
+- (void)takeCount:(NSNumber *)total
+{
+  if ([total unsignedLongLongValue] == _bytes)
+    return;
+  _bytes = [total unsignedLongLongValue];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEFolderSizeDidChangeNotification object: self];
+}
+
+@end
+
 @implementation VEWaveformStore
 {
   NSString *_cacheBaseDirectory;

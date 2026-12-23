@@ -223,7 +223,22 @@ static const double VEEps = 1e-9;
  * order is read from the start times once and then carried explicitly. */
 - (NSArray<VEClip *> *)mainClipsInOrder
 {
-  return [[self mainTrack].clips
+  /* Mostly they are in order already, and then sorting gives the same
+   * list. Looking is cheap; sorting a thousand clips for every clip the
+   * inspector or the engine asks about was not. */
+  NSArray<VEClip *> *clips = [self mainTrack].clips;
+  NSUInteger count = [clips count];
+  BOOL inOrder = YES;
+  double before = -HUGE_VAL;
+  for (NSUInteger i = 0; inOrder && i < count; i++)
+    {
+      double start = ((VEClip *)clips[i]).timelineStart;
+      inOrder = start >= before;
+      before = start;
+    }
+  if (inOrder)
+    return clips;
+  return [clips
            sortedArrayWithOptions: NSSortStable
                   usingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
     if (a.timelineStart < b.timelineStart - VEEps)

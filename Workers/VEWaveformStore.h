@@ -34,6 +34,35 @@ extern const int kVEPeaksPerSecond;
 
 @end
 
+/* Posted on the main thread, with the VEFolderSize as object, when a
+ * folder turned out to hold another number of bytes than was known. */
+extern NSString * const VEFolderSizeDidChangeNotification;
+
+/* How many bytes the files of a cache folder take, known without reading
+ * the size of every file each time somebody asks: it is counted on a
+ * thread of its own, kept, and counted again only after the folder was
+ * said to have changed. */
+@interface VEFolderSize : NSObject
+
+/* The block gives the folder, which tests move. */
+- (instancetype)initWithFolder:(NSString *(^)(void))folder;
+
+/* What was counted last, 0 before the first count. Starts a count when the
+ * folder changed since; the notification tells when it is done. Main
+ * thread only. */
+- (unsigned long long)bytes;
+
+/* Any thread. */
+- (void)contentsDidChange;
+
+/* The folder was emptied: known without counting. Main thread only. */
+- (void)setEmpty;
+
+/* How often the files were counted, for tests. */
+@property (readonly) NSUInteger countsDone;
+
+@end
+
 /* Peak data cache for the timeline's audio waveform drawing. One file per
  * asset under the Waveforms cache directory, storing a normalized mono
  * peak envelope at kVEPeaksPerSecond values per second of media.

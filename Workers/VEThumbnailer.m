@@ -137,6 +137,7 @@
       return NO;
     }
 
+  [[VEThumbnailCache sharedCache].folderSize contentsDidChange];
   asset.thumbnailPath = targetPath;
   return YES;
 }

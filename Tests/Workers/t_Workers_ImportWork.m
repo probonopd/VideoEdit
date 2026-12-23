@@ -309,6 +309,55 @@ int main(void)
          "and with none the next time");
   }
 
+  /* --- how much room the caches take --- */
+  {
+    /* Asking read the size of every file in the folder, on the main
+     * thread, whenever the inspector showed the project. */
+    VEWaveformCache *cache = [VEWaveformCache sharedCache];
+    VEFolderSize *size = cache.folderSize;
+    __block NSUInteger notes = 0;
+    id sizeObserver = [[NSNotificationCenter defaultCenter]
+      addObserverForName: VEFolderSizeDidChangeNotification
+                  object: size
+                   queue: nil
+              usingBlock: ^(NSNotification *note) {
+        (void)note;
+        notes++;
+      }];
+    VEMediaAsset *one = [[VEMediaAsset new] autorelease];
+    one.uniqueID = @"size-one";
+    [cache clearCache];
+    [cache cacheWaveformData: [NSMutableData dataWithLength: 1000]
+                    forAsset: one];
+    NSUInteger counts = size.countsDone;
+    notes = 0;
+    [size bytes];
+    Spin(30.0, ^BOOL { return notes > 0; });
+    PASS([size bytes] == 1000 && size.countsDone == counts + 1
+         && notes == 1,
+         "the size of a cache is counted in the background and announced "
+         "(%llu bytes)", [size bytes]);
+    for (int i = 0; i < 20; i++)
+      [size bytes];
+    Spin(0.3, ^BOOL { return NO; });
+    PASS(size.countsDone == counts + 1,
+         "asking again counts nothing while the cache is as it was");
+    VEMediaAsset *two = [[VEMediaAsset new] autorelease];
+    two.uniqueID = @"size-two";
+    [cache cacheWaveformData: [NSMutableData dataWithLength: 500]
+                    forAsset: two];
+    notes = 0;
+    [size bytes];
+    Spin(30.0, ^BOOL { return notes > 0; });
+    PASS([size bytes] == 1500 && size.countsDone == counts + 2,
+         "after a change it is counted once more (%llu bytes)",
+         [size bytes]);
+    [cache clearCache];
+    PASS([size bytes] == 0 && size.countsDone == counts + 2,
+         "an emptied cache is known to be empty without counting");
+    [[NSNotificationCenter defaultCenter] removeObserver: sizeObserver];
+  }
+
   [[NSNotificationCenter defaultCenter] removeObserver: observer];
   [queue release];
   WECleanupFixtures();

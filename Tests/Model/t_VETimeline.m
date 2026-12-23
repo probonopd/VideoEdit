@@ -276,6 +276,18 @@ int main(void)
          && [tl clipWithID: old] == nil,
          "a clip that got another identifier is found by the new one "
          "only");
+    /* The storyline in order, whether the track's list is or not. */
+    VETimeline *film = [[VETimeline new] autorelease];
+    VEClip *x = clipNamed(@"x", 2.0), *y = clipNamed(@"y", 2.0),
+      *z = clipNamed(@"z", 2.0);
+    [film appendClipsToMain: @[ x, y, z ]];
+    PASS([film clipBefore: z] == y && [film clipBefore: x] == nil,
+         "the clip before another is found on a storyline in order");
+    x.timelineStart = 100.0;
+    PASS([film clipBefore: x] == z && [film clipBefore: y] == nil
+         && [film clipBefore: z] == y,
+         "and on one whose clips were moved since they were added");
+
     VETrack *copy = [[music copy] autorelease];
     PASS([copy clipWithID: @"renamed"] != nil
          && [copy clipWithID: @"renamed"] != made[3]
