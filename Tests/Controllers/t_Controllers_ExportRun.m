@@ -70,13 +70,13 @@ static NSString *Export(ExportPanel *panel)
   return [[panel valueForKey: @"progressLabel"] stringValue];
 }
 
-/* "h264 640x360, aac, 3 s" */
+/* "h264 640x360, aac, 8 s" */
 static NSString *Describe(NSString *path)
 {
   NSString *video = Shell(@"ffprobe -v error -select_streams v "
     @"-show_entries stream=codec_name,width,height -of csv=p=0:s=x '%@'", path);
   NSString *audio = Shell(@"ffprobe -v error -select_streams a "
-    @"-show_entries stream=codec_name -of csv=p=0 '%@'", path);
+    @"-show_entries stream=codec_name,sample_rate -of csv=p=0 '%@'", path);
   double seconds = [Shell(@"ffprobe -v error -show_entries format=duration "
     @"-of csv=p=0 '%@'", path) doubleValue];
   return [NSString stringWithFormat: @"%@ %@ %.0f s", video, audio, seconds];
@@ -95,7 +95,7 @@ int main(void)
   /* Noise in the picture, so that the encoder needs what it is given. */
   Shell(@"ffmpeg -nostdin -v error -y -f lavfi -i "
         @"testsrc2=s=640x360:r=25,noise=alls=40:allf=t -f lavfi -i sine=f=440 "
-        @"-t 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p '%@'", source);
+        @"-t 8 -c:v libx264 -preset ultrafast -pix_fmt yuv420p '%@'", source);
 
   VEProject *project = [[VEProject alloc] init];
   project.settings.width = 640;
@@ -105,7 +105,7 @@ int main(void)
   asset.uniqueID = @"asset";
   asset.fileURL = [NSURL fileURLWithPath: source];
   asset.mediaType = VEMediaTypeVideo;
-  asset.durationSeconds = 3.0;
+  asset.durationSeconds = 8.0;
   asset.width = 640;
   asset.height = 360;
   asset.framesPerSecond = 25.0;
@@ -125,7 +125,7 @@ int main(void)
                localizedDescription], @"The film is still empty.",
              "an empty film is not exported");
   VEClip *clip = [VEClip clipWithAssetID: @"asset"];
-  clip.sourceOut = 3.0;
+  clip.sourceOut = 8.0;
   [project.timeline appendClipsToMain: @[ clip ]];
   [clip release];
   PASS([panel problemWithDestination: [panel destinationPath]] == nil,
@@ -144,14 +144,14 @@ int main(void)
 
   /* What each purpose gives. */
   NSArray *purposes = @[
-    @[ @"Best Quality", @"mp4", @"h264x640x360 aac 3 s" ],
-    @[ @"Web", @"mp4", @"h264x640x360 aac 3 s" ],
-    @[ @"Phone Held Upright", @"mp4", @"h264x1080x1920 aac 3 s" ],
-    @[ @"Small Enough to Mail", @"mp4", @"h264x640x360 aac 3 s" ],
-    @[ @"HD 720p", @"mp4", @"h264x1280x720 aac 3 s" ],
-    @[ @"Full HD 1080p", @"mp4", @"h264x1920x1080 aac 3 s" ],
-    @[ @"Sound Only", @"m4a", @" aac 3 s" ],
-    @[ @"One Picture", @"png", @"pngx640x360  0 s" ] ];
+    @[ @"Best Quality", @"mp4", @"h264x640x360 aac,48000 8 s" ],
+    @[ @"Web", @"mp4", @"h264x640x360 aac,48000 8 s" ],
+    @[ @"Vertical Video 9:16", @"mp4", @"h264x1080x1920 aac,48000 8 s" ],
+    @[ @"Small Enough to Mail", @"mp4", @"h264x640x360 aac,48000 8 s" ],
+    @[ @"HD 720p", @"mp4", @"h264x1280x720 aac,48000 8 s" ],
+    @[ @"Full HD 1080p", @"mp4", @"h264x1920x1080 aac,48000 8 s" ],
+    @[ @"Audio Only", @"m4a", @" aac,48000 8 s" ],
+    @[ @"Still Image", @"png", @"pngx640x360  0 s" ] ];
   for (NSArray *purpose in purposes)
     {
       Choose(panel, @"presetPopup", purpose[0]);
@@ -164,14 +164,14 @@ int main(void)
                  [purpose[0] UTF8String]);
       unsigned long long size =
         [[fm attributesOfItemAtPath: file error: NULL] fileSize];
-      /* The encoder keeps its average over a film, not over 3 s. */
+      /* The encoder keeps its average over a film, not over 8 s. */
       PASS(size > 0 && size < estimate * 1.5,
            "and is no larger than announced (%llu of %.0f bytes)",
            size, estimate);
     }
 
   /* The picture is upright in the middle of black, not pulled apart. */
-  NSString *upright = [out stringByAppendingPathComponent: @"Phone Held Upright.mp4"];
+  NSString *upright = [out stringByAppendingPathComponent: @"Vertical Video 9:16.mp4"];
   NSArray *lumas = [Shell(@"ffmpeg -nostdin -v error -ss 1 -i '%@' -frames:v 1 "
     @"-vf scale=1:16:flags=area,format=gray -f rawvideo - | od -An -v -w16 -tu1",
     upright) componentsSeparatedByCharactersInSet:
@@ -188,9 +188,9 @@ int main(void)
   /* Every format the settings offer. */
   Choose(panel, @"presetPopup", @"Custom");
   NSArray *formats = @[
-    @[ @"WebM", @"VP9", @"webm", @"vp9x640x360 opus 3 s" ],
-    @[ @"QuickTime MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac 3 s" ],
-    @[ @"Matroska MKV", @"H.264", @"mkv", @"h264x640x360 aac 3 s" ] ];
+    @[ @"WebM", @"VP9", @"webm", @"vp9x640x360 opus,48000 8 s" ],
+    @[ @"QuickTime MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac,48000 8 s" ],
+    @[ @"Matroska MKV", @"H.264", @"mkv", @"h264x640x360 aac,48000 8 s" ] ];
   VETimelineMarker *marker = [VETimelineMarker markerWithTime: 1.0
                                                         label: @"Am Strand"
                                                         color: nil];

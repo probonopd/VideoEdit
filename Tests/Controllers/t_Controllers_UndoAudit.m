@@ -536,8 +536,7 @@ static void auditTimeline(void)
 
   selectClips(@[ @"dog" ]);
   audit(@"A transition from the picker", ^{
-    /* The picker is told first which cut the transition is for. */
-    [controller chooseTransitionForClipWithID: @"clip-dog"
+    [controller chooseTransitionForClipWithID: @"clip-beach"
                                          edge: VETransitionEdgeOut];
     [controller transitionPickerDidSelectTransition: [[VETransitionModel
       transitionWithID: VETransitionFadeToBlack durationSeconds: 0.5]

@@ -80,7 +80,7 @@ int main(void)
     {
       if ([[tile title] isEqualToString: @"Fly In"])
         flyTile = tile;
-      if ([[tile title] isEqualToString: @"Dissolve"])
+      if ([[tile title] isEqualToString: @"Cross Dissolve"])
         dissolveTile = tile;
     }
   PASS(flyTile != nil && dissolveTile != nil, "Fly In and Dissolve are there");

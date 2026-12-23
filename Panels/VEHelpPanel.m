@@ -158,6 +158,10 @@ static const CGFloat kWindowHeight = 520.0;
        _(@"Click the clip and choose %@. The clip keeps its place and its "
          @"effects."),
        @[ @[ clip, _(@"Replace Media...") ] ] ],
+    @[ _(@"Speak over the film"),
+       _(@"Put the playhead where the voice should begin and choose %@. The "
+         @"recording goes onto a sound track there."),
+       @[ @[ file, _(@"Record Voice-Over...") ] ] ],
     @[ _(@"Record a voice, the screen or a camera"),
        _(@"Choose %@. The recording joins the library."),
        @[ @[ file, _(@"Record...") ] ] ],

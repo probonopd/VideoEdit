@@ -25,6 +25,29 @@
 #import "VEMediaBrowserView.h"
 #import "VEErrorPanel.h"
 
+/* Answers for the user whether a large folder is meant. */
+@interface AskedLibrary : MediaLibraryController
+{
+@public
+  BOOL answer;
+  NSUInteger askedAbout;
+}
+@end
+
+@implementation AskedLibrary
+- (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder
+{
+  askedAbout = count;
+  return answer;
+}
+@end
+
+static void RunFor(double seconds)
+{
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: seconds]];
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -82,7 +105,13 @@ int main(void)
     [document.commandStack undo];
     PASS([document.project.assets count] == before,
          "an import can be undone");
+    [[library browserView] selectAssets: @[ imported ]];
+    PASS([[[library browserView] selectedAssets] count] == 0,
+         "and is gone from the library view as well");
     [document.commandStack redo];
+    [[library browserView] selectAssets: @[ imported ]];
+    PASS([[[library browserView] selectedAssets] count] == 1,
+         "until it is done again");
     PASS([document.project.assets count] == before + 1,
          "and done again");
   }
@@ -172,6 +201,31 @@ int main(void)
        && [[[[browser selectedAssets] firstObject] name]
             isEqual: @"s2.wav"],
        "a file that is there already is shown, not added twice");
+
+  /* A large folder may not be the one that was meant. */
+  system([[NSString stringWithFormat:
+    @"mkdir '%@/many' && cd '%@/many' && for n in $(seq 25); do "
+    @"cp ../s1.wav m$n.wav; done", folder, folder] UTF8String]);
+  AskedLibrary *asked = [[AskedLibrary new] autorelease];
+  asked.document = document;
+  NSURL *many = [NSURL fileURLWithPath:
+    [folder stringByAppendingPathComponent: @"many"]];
+  before = [document.project.assets count];
+  [asked importFiles: @[ many ]];
+  PASS(asked->askedAbout == 0, "nothing is asked while the file dialog may "
+       "still be closing");
+  RunFor(0.5);
+  PASS(asked->askedAbout == 25, "before 25 files are imported the user is "
+       "asked (%lu)", (unsigned long)asked->askedAbout);
+  RunFor(2.0);
+  PASS([document.project.assets count] == before, "and No means no");
+  asked->answer = YES;
+  asked->askedAbout = 0;
+  [asked importFiles: @[ [NSURL fileURLWithPath:
+    [folder stringByAppendingPathComponent: @"s1.wav"]] ]];
+  RunFor(0.5);
+  PASS(asked->askedAbout == 0, "a file chosen by itself is not asked about");
+  asked.document = nil;
 
   /* A project may be closed while files are still being read. */
   system([[NSString stringWithFormat: @"cp '%@/s1.wav' '%@/s4.wav'",

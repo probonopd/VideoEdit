@@ -78,6 +78,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 @interface ViewerController ()
 - (void)playTick:(NSTimer *)timer;
+- (void)adaptPreviewToFrameTime:(double)seconds;
+- (void)showPictureAtPosition:(double)seconds;
 - (void)gotoBeginning:(id)sender;
 - (void)stepBackward:(id)sender;
 - (void)togglePlayPause:(id)sender;
@@ -139,6 +141,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSTimer *_playTimer;
   double _playbackStartPosition;
   NSDate *_playbackStartWall;
+  long _playedFrame;            /* the last one shown, -1 before the first */
+  double _playedFollowers;      /* when the playhead moved along last */
+  double _previewScale;         /* 1 is the full preview; less in playback */
+  double _frameSeconds;         /* what the last frames took at this scale */
+  int _framesTimed;
+  double _fullerSeconds;        /* and what they took one scale before */
+  BOOL _previewScaleSettled;    /* a coarser picture does not help */
 
   NSWindow *_fullscreenWindow;
   NSWindow *_pipWindow;
@@ -155,6 +164,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   if (self)
     {
       _fps = 30.0;
+      _previewScale = 1.0;
       _volume = 1.0;
       _engine = nil;
       _markedRanges = [[NSMutableDictionary alloc] init];
@@ -726,6 +736,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_playbackStartWall release];
   _playbackStartWall = nil;
   _playButton.title = _(@"Play");
+  if (_previewScale < 1.0)
+    {
+      /* A picture that stands still is looked at closely. */
+      _previewScale = 1.0;
+      if ([_rootView window] != nil)
+        [self renderAtPosition: _position];
+    }
   if (wasPlaying)
     [[NSNotificationCenter defaultCenter]
       postNotificationName: VEViewerPlaybackStateDidChangeNotification
@@ -750,9 +767,16 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [self updateProblem];
 
   _playButton.title = _(@"Pause");
-  /* Ten pulls per second keeps the UI responsive; finer smoothness comes
-   * with a push playback pipeline later (SPEC 26). */
-  _playTimer = [[NSTimer timerWithTimeInterval: 0.1
+  _playedFrame = -1;
+  _playedFollowers = 0.0;
+  _previewScale = 1.0;
+  _frameSeconds = 0.0;
+  _framesTimed = 0;
+  _fullerSeconds = 0.0;
+  _previewScaleSettled = NO;
+  /* Twice as often as there are frames, so that none is missed because the
+   * timer and the film are out of step. */
+  _playTimer = [[NSTimer timerWithTimeInterval: 0.5 / [_engine frameRate]
 					target: self
 				      selector: @selector(playTick:)
 				      userInfo: nil
@@ -775,13 +799,58 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       [self pausePlayback];
     }
   _position = newPos;
-  [self renderAtPosition: _position];
+  long frame = (long)floor(newPos * [_engine frameRate] + 0.001);
+  if (frame == _playedFrame && [self isPlaying])
+    return;
+  _playedFrame = frame;
+
+  NSTimeInterval began = [NSDate timeIntervalSinceReferenceDate];
+  [self showPictureAtPosition: _position];
+  [_frameView displayIfNeeded];
+  NSTimeInterval ended = [NSDate timeIntervalSinceReferenceDate];
+  [self adaptPreviewToFrameTime: ended - began];
+
+  /* The clock, the spectrum and the playhead follow ten times a second:
+   * drawing the timeline costs as much as a picture. */
+  if ([self isPlaying] && ended - _playedFollowers < 0.1)
+    return;
+  _playedFollowers = ended;
+  [_frameView updateFrequencyBands:
+    [_engine audioFrequencyBandsAtTime: _position]];
   [self updateTransportRange];
 
   if (_delegate
       && [_delegate respondsToSelector:
             @selector(viewerDidChangePosition:)])
     [_delegate viewerDidChangePosition: _position];
+}
+
+/* Makes the preview coarser when frames take longer than they last, a step
+ * at a time, and takes back a step that was no use, as when it is reading
+ * the file that takes the time. */
+- (void)adaptPreviewToFrameTime:(double)seconds
+{
+  if (![self isPlaying] || _previewScaleSettled)
+    return;
+  _frameSeconds += seconds;
+  if (++_framesTimed < 6)
+    return;
+  double average = _frameSeconds / _framesTimed;
+  _frameSeconds = 0.0;
+  _framesTimed = 0;
+
+  if (_fullerSeconds > 0.0 && average > 0.85 * _fullerSeconds)
+    {
+      _previewScale = MIN(1.0, _previewScale + 0.25);
+      _previewScaleSettled = YES;
+      return;
+    }
+  _fullerSeconds = 0.0;
+  if (average > 0.8 / [_engine frameRate] && _previewScale > 0.25)
+    {
+      _fullerSeconds = average;
+      _previewScale -= 0.25;
+    }
 }
 
 - (void)setPosition:(double)position
@@ -802,10 +871,17 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
 - (void)renderAtPosition:(double)seconds
 {
+  [self showPictureAtPosition: seconds];
+  NSArray<NSNumber *> *bands = [_engine audioFrequencyBandsAtTime: seconds];
+  [_frameView updateFrequencyBands: bands];
+}
+
+- (void)showPictureAtPosition:(double)seconds
+{
   [self ensureEngine];
   NSRect bounds = _frameView.bounds;
-  /* Cap the pull resolution so 10fps previews stay cheap even when the
-   * pane is huge (SPEC 25: reduced preview quality beats a stalled UI). */
+  /* Cap the pull resolution so previews stay cheap even when the pane is
+   * huge (SPEC 25: reduced preview quality beats a stalled UI). */
   CGFloat w = MIN(bounds.size.width, 960);
   CGFloat h = MIN(bounds.size.height, 540);
   if (w < 160 || h < 90)
@@ -813,13 +889,11 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       w = 320;
       h = 180;
     }
-  [_engine setPreviewSize: NSMakeSize(w, h)];
+  [_engine setPreviewSize: NSMakeSize(floor(w * _previewScale),
+                                      floor(h * _previewScale))];
 
   NSImage *frame = [_engine renderFrameAtTime: seconds];
   [_frameView setFrameImage: frame];
-
-  NSArray<NSNumber *> *bands = [_engine audioFrequencyBandsAtTime: seconds];
-  [_frameView updateFrequencyBands: bands];
   [self updateProblem];
 }
 

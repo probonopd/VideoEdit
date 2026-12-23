@@ -32,8 +32,9 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 
 /* Owns the preview pane: frame display, transport controls, seeking,
  * volume, fullscreen toggle and the source-mode in/out range (SPEC 6/8/25).
- * Playback is a frame-pull loop: an NSTimer pulls renderFrameAtTime: about
- * ten times per second instead of running a push pipeline. */
+ * Playback is a frame-pull loop: an NSTimer pulls every frame of the film
+ * through renderFrameAtTime:. When that takes too long the picture gets
+ * coarser, and only then are frames left out. */
 @interface ViewerController : NSObject
 {
 @private

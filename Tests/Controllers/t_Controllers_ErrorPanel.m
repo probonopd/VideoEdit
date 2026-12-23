@@ -11,6 +11,70 @@
 #import "Testing.h"
 #import "VEErrorPanel.h"
 
+/* Runs the panel and presses Escape once it is up, or closes it. */
+@interface Impatient : NSObject
+{
+@public
+  VEErrorPanel *panel;
+  BOOL gaveUp;
+  int shown;
+}
+@end
+
+@implementation Impatient
+- (void)pressEscape
+{
+  [NSApp postEvent: [NSEvent keyEventWithType: NSKeyDown
+                                     location: NSZeroPoint
+                                modifierFlags: 0
+                                    timestamp: 0
+                                 windowNumber: [[panel window] windowNumber]
+                                      context: nil
+                                   characters: @"\033"
+                  charactersIgnoringModifiers: @"\033"
+                                    isARepeat: NO
+                                      keyCode: 9]
+           atStart: NO];
+}
+- (void)closeWindow
+{
+  [[panel window] performClose: nil];
+}
+/* How many are on screen; each is then dismissed. */
+- (void)countPanels
+{
+  int now = 0;
+  /* The list must not keep a panel longer than the application does. */
+  @autoreleasepool
+    {
+      for (NSWindow *window in [NSApp windows])
+        if ([window isVisible])
+          now++;
+    }
+  if (now > shown)
+    shown = now;
+  [self performSelector: @selector(countPanels) withObject: nil
+             afterDelay: 0.3 inModes: @[ NSModalPanelRunLoopMode ]];
+  [[NSApp modalWindow] performClose: nil];
+}
+- (void)giveUp
+{
+  gaveUp = YES;
+  [NSApp stopModal];
+}
+- (BOOL)endsWith:(SEL)action
+{
+  NSArray *modes = @[ NSModalPanelRunLoopMode ];
+  gaveUp = NO;
+  [self performSelector: action withObject: nil afterDelay: 0.3 inModes: modes];
+  [self performSelector: @selector(giveUp) withObject: nil afterDelay: 5.0
+                inModes: modes];
+  [panel runModal];
+  [NSObject cancelPreviousPerformRequestsWithTarget: self];
+  return !gaveUp;
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -115,6 +179,38 @@ int main(void)
       }
     PASS(inside, "long names are broken rather than cut off");
     PASS(listed, "and every file of a list has a line of its own");
+
+    /* The sentence of the engine for a file that is gone, once cut off. */
+    VEErrorPanel *wide = [[[VEErrorPanel alloc]
+      initWithMessage: @"The media service avformat could not open "
+        "/home/someone/Videos/Holiday 2026/Wednesday on the beach.mp4 and "
+        "nothing can be shown."
+          explanation: @"" detail: nil] autorelease];
+    BOOL whole = NO;
+    for (NSView *view in [[[wide window] contentView] subviews])
+      if ([view isKindOfClass: [NSTextField class]])
+        {
+          NSSize needed = [[(NSTextField *)view cell] cellSize];
+          whole = NSWidth([view frame]) >= needed.width
+            && NSHeight([view frame]) >= needed.height;
+        }
+    PASS(whole, "a long first line is shown to its end");
+
+    Impatient *user = [[Impatient new] autorelease];
+    user->panel = wide;
+    PASS([user endsWith: @selector(pressEscape)], "Escape closes the panel");
+    PASS([user endsWith: @selector(closeWindow)],
+         "and so does the button in its title bar");
+    /* Two errors at once come one after the other. */
+    [VEErrorPanel presentMessage: @"One" explanation: nil detail: nil];
+    [VEErrorPanel presentMessage: @"Two" explanation: nil detail: nil];
+    user->shown = 0;
+    [user performSelector: @selector(countPanels) withObject: nil
+               afterDelay: 1.0 inModes: @[ NSModalPanelRunLoopMode ]];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+      [NSDate dateWithTimeIntervalSinceNow: 0.5]];
+    PASS(user->shown == 1,
+         "two errors do not pile up (%d at once)", user->shown);
     [empty release];
   }
 

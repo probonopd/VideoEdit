@@ -113,22 +113,28 @@ static const CGFloat kPanelWidth = 460.0;
       [pan setTag: index];
       [pan setTarget: self];
       [pan setAction: @selector(panChanged:)];
-      [gain setToolTip: _(@"Volume")];
-      [pan setToolTip: _(@"Balance")];
+      [gain setToolTip: 
+        _(@"Track gain: makes everything on the track louder or quieter, on top "
+          @"of the volume of each clip")];
+      [pan setToolTip:
+        _(@"Pan: moves the sound of the track towards the left or the right "
+          @"speaker")];
 
       NSButton *mute = [VEDialogLayout checkboxWithTitle: @"M"
                                                   target: self
                                                   action: @selector(muteChanged:)];
       [mute setState: track.muted ? NSOnState : NSOffState];
       [mute setTag: index];
-      [mute setToolTip: _(@"Mute")];
+      [mute setToolTip:
+        _(@"Mute: silences this track, in the exported film too")];
 
       NSButton *solo = [VEDialogLayout checkboxWithTitle: @"S"
                                                   target: self
                                                   action: @selector(soloChanged:)];
       [solo setState: track.soloed ? NSOnState : NSOffState];
       [solo setTag: index];
-      [solo setToolTip: _(@"Solo")];
+      [solo setToolTip:
+        _(@"Solo: only this track and others set to solo are heard")];
 
       [layout addRowWithLabel:
                 [_document.project.timeline nameForTrack: track]

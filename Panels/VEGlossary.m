@@ -38,15 +38,15 @@
     @[ _(@"Crop"),
        _(@"Cuts off the edges of the picture, for example to leave out "
          @"something at the side.") ],
+    @[ _(@"Cross Dissolve"),
+       _(@"One picture melts into the next. Softens a cut or shows that time "
+         @"has passed.") ],
     @[ _(@"Dip to Black"),
        _(@"The first clip goes to black and the next one comes out of it. "
          @"Usual between two scenes.") ],
     @[ _(@"Dip to White"),
        _(@"The first clip goes to white and the next one comes out of it, "
          @"like a flash or a memory.") ],
-    @[ _(@"Dissolve"),
-       _(@"One picture melts into the next. Softens a cut or shows that time "
-         @"has passed.") ],
     @[ _(@"Ducking"),
        _(@"Music becomes quieter by itself while somebody speaks, so that "
          @"the words can be understood.") ],

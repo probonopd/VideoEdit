@@ -46,6 +46,8 @@ static VETimeline *TimelineWithMainClips(void)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [VETimelinePasteboard setPasteboardName:
+    [NSString stringWithFormat: @"VideoEditTest%d", getpid()]];
 
   /* --- add transition on the incoming edge --- */
   {
@@ -158,7 +160,7 @@ int main(void)
 
   /* --- pasteboard round trip yields independent deep copies --- */
   {
-    NSPasteboard *pb = [NSPasteboard generalPasteboard];
+    NSPasteboard *pb = [VETimelinePasteboard pasteboard];
     [pb declareTypes:@[] owner:nil];
 
     PASS([[VETimelinePasteboard clipsFromPasteboard] count] == 0,

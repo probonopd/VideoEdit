@@ -163,7 +163,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       _waveforms = [[NSMutableDictionary alloc] init];
-      // [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
+      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
       [[NSNotificationCenter defaultCenter]
         addObserver: self
            selector: @selector(preferencesDidChange:)

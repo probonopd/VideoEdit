@@ -65,17 +65,17 @@ static const VEExportPurposeSpec kPurposes[] = {
   { VEExportPurposeWeb, @"Web",
     @"Plays in every browser and is accepted by every video site.",
     1080, NO, 0.12, 1 },
-  { VEExportPurposeUpright, @"Phone Held Upright",
+  { VEExportPurposeUpright, @"Vertical Video 9:16",
     @"Fills the screen of a phone held upright. A film that is wider than "
     @"high gets black bars above and below.", 1080, YES, 0.12, 1 },
   { VEExportPurposeMail, @"Small Enough to Mail",
     @"Stays under the 25 MB most mail services accept. The longer the film, "
     @"the smaller the picture.", 720, NO, 0.10, 0 },
-  { VEExportPurposeSound, @"Sound Only",
+  { VEExportPurposeSound, @"Audio Only",
     @"Only what is heard, as an M4A file for a phone or a music player.",
     0, NO, 0, 2 },
-  { VEExportPurposePicture, @"One Picture",
-    @"The picture at the playhead, as a PNG file.", 0, NO, 0, 0 },
+  { VEExportPurposePicture, @"Still Image",
+    @"The frame at the playhead, as a PNG file.", 0, NO, 0, 0 },
   { VEExportPurpose720, @"HD 720p",
     @"For older televisions and players.", 720, YES, 0.15, 1 },
   { VEExportPurpose1080, @"Full HD 1080p",
@@ -84,12 +84,14 @@ static const VEExportPurposeSpec kPurposes[] = {
     @"For large screens. Only sharper when the shots are 4K as well.",
     2160, YES, 0.12, 1 },
   { VEExportPurposeCustom, @"Custom",
-    @"Size, format and quality as set below.", 0, NO, 0, 1 },
+    @"Container, codec, resolution and bitrate as set below.", 0, NO, 0, 1 },
 };
 static const NSInteger kPurposeCount = sizeof(kPurposes) / sizeof(kPurposes[0]);
 
 /* Mail grows by more than a third on its way, so 18 MB arrive as 25. */
 static const double kMailKilobits = 18.0 * 8000.0;
+/* The rate every export is mixed at. */
+static NSString * const kSampleRate = @"48 kHz";
 static const NSInteger kSoundKbps[] = { 128, 192, 256, 320 };
 static const NSInteger kMinimumVideoKbps = 150;
 static const NSInteger kMaximumVideoKbps = 100000;
@@ -136,6 +138,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, copy) NSString *confirmedPath;
 @property (nonatomic, retain) NSDictionary *exportSettings;
 @property (nonatomic, retain) NSTextField *explanationLabel;
+@property (nonatomic, retain) NSTextField *summaryLabel;
 @property (nonatomic, retain) NSTextField *estimateLabel;
 @property (nonatomic, retain) NSButton *settingsButton;
 @property (nonatomic, retain) NSTabView *settingsTabs;
@@ -180,6 +183,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_confirmedPath release];
   [_exportSettings release];
   [_explanationLabel release];
+  [_summaryLabel release];
   [_estimateLabel release];
   [_settingsButton release];
   [_settingsTabs release];
@@ -507,6 +511,48 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   return kSoundKbps[[_audioBitratePopup indexOfSelectedItem]];
 }
 
+/* In the units the rest of the industry writes them in. */
+static NSString *BitrateText(NSInteger kbps)
+{
+  if (kbps < 1000)
+    return [NSString stringWithFormat: @"%ld kbit/s", (long)kbps];
+  return [NSString stringWithFormat: @"%.3g Mbit/s", kbps / 1000.0];
+}
+
+/* What the purpose means in technical terms; always on screen, so that
+ * nobody has to open the settings to know what comes out. */
+- (void)updateTechnicalSummary
+{
+  VEProjectSettings *project = _project.settings;
+  BOOL isWebM = [[self selectedFormat] isEqualToString: kFormatWebM]
+                && _selectedPreset != VEExportPurposeSound;
+  NSString *sound = [NSString stringWithFormat: @"%@ %ld kbit/s, %@",
+    isWebM ? @"Opus" : @"AAC", (long)[self soundKbps], kSampleRate];
+  NSString *text;
+  if (_selectedPreset == VEExportPurposePicture)
+    text = [NSString stringWithFormat: @"PNG, %d x %d",
+                     project.width, project.height];
+  else if (_selectedPreset == VEExportPurposeSound)
+    text = sound;
+  else
+    text = [NSString stringWithFormat: @"%@, %ld x %ld, %@ fps, %@, %@",
+             [_codecPopup titleOfSelectedItem],
+             (long)[_widthField integerValue],
+             (long)[_heightField integerValue], [_fpsField stringValue],
+             BitrateText([_videoBitrateField integerValue]), sound];
+  [_summaryLabel setStringValue: text];
+}
+
+/* The GOP size counts frames; the slider keeps the seconds, because players
+ * jump by them whatever the frame rate is. */
+- (void)updateGOPSize
+{
+  NSInteger seconds = (NSInteger)[_gopSlider doubleValue];
+  [_gopLabel setStringValue: [NSString stringWithFormat:
+    _(@"%ld frames (%ld s)"),
+    (long)([_fpsField doubleValue] * seconds), (long)seconds]];
+}
+
 /* The largest the file will be. */
 - (double)estimatedBytes
 {
@@ -531,23 +577,20 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 
 - (void)updateEstimate
 {
+  [self updateTechnicalSummary];
+  [self updateGOPSize];
   double seconds = [_project.timeline totalDuration];
   NSString *length = [self formatTime: seconds];
   NSString *size = [self textForBytes: [self estimatedBytes]];
   NSString *text;
   if (_selectedPreset == VEExportPurposePicture)
-    text = [NSString stringWithFormat: _(@"%d x %d pixels"),
-                     _project.settings.width, _project.settings.height];
-  else if (_selectedPreset == VEExportPurposeSound)
-    text = [NSString stringWithFormat: _(@"%@ long, %@"), length, size];
+    text = size;
   else if (_selectedPreset == VEExportPurposeMail
            && [self estimatedBytes] > kMailKilobits * 1000.0 / 8.0 * 1.02)
     text = [NSString stringWithFormat:
       _(@"This film is too long to mail: %@ long, %@"), length, size];
   else
-    text = [NSString stringWithFormat: _(@"%@ long, %ld x %ld pixels, %@"),
-                     length, (long)[_widthField integerValue],
-                     (long)[_heightField integerValue], size];
+    text = [NSString stringWithFormat: _(@"%@ long, %@"), length, size];
   [_estimateLabel setStringValue: text];
 }
 
@@ -1096,7 +1139,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   const CGFloat purposeWidth = 240;
   const CGFloat numberWidth = 80;
   const CGFloat sliderWidth = 200;
-  const CGFloat valueWidth = 80;
+  const CGFloat valueWidth = 150;
 
   _exportWindow = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, 300)
                                              styleMask: (NSTitledWindowMask
@@ -1116,9 +1159,9 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   /* One label column for all panes so that switching tabs does not shift
    * the controls sideways. */
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
-    _(@"Make It For:"), _(@"Save As:"), _(@"Format:"), _(@"Resolution:"), _(@"Frame Rate:"),
+    _(@"Make It For:"), _(@"Save As:"), _(@"Container:"), _(@"Resolution:"), _(@"Frame Rate:"),
     _(@"Text:"), _(@"Position:"), _(@"Opacity:"), _(@"Codec:"), _(@"Video Bitrate:"),
-    _(@"Audio Bitrate:"), _(@"Keyframe Every:"), _(@"GPU Acceleration:")]];
+    _(@"Audio Bitrate:"), _(@"Sample Rate:"), _(@"GOP Size:"), _(@"GPU Acceleration:")]];
 
   VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
                                                             left: METRICS_CONTENT_SIDE_MARGIN
@@ -1137,7 +1180,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_presetPopup setTarget: self];
   [_presetPopup setAction: @selector(presetChanged:)];
   [_presetPopup setToolTip:
-    _(@"What the film is for. Size, format and quality follow from it.")];
+    _(@"What the film is for. Container, codec, resolution and bitrate "
+      @"follow from it and are shown below.")];
   [layout addRowWithLabel: _(@"Make It For:") controls: @[_presetPopup]];
 
   _explanationLabel = [[self noteWithWidth: mainWidth lines: 2] retain];
@@ -1151,6 +1195,13 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
     mainWidth - METRICS_SPACE_12 - NSWidth([browseButton frame])] retain];
   [_outputPathField setToolTip: _(@"Name and place of the exported film")];
   [layout addRowWithLabel: _(@"Save As:") controls: @[_outputPathField, browseButton]];
+
+  _summaryLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
+  [_summaryLabel setToolTip:
+    _(@"What the exported file will be: video codec, resolution, frame rate "
+      @"and video bitrate, then audio codec, audio bitrate and sample rate. "
+      @"More Settings changes them.")];
+  [layout addRowWithLabel: nil controls: @[_summaryLabel]];
 
   _estimateLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
   [_estimateLabel setToolTip:
@@ -1170,19 +1221,26 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_formatPopup selectItemAtIndex: 0];
   [_formatPopup setTarget: self];
   [_formatPopup setAction: @selector(formatChanged:)];
-  [_formatPopup setToolTip: _(@"The kind of file. MP4 plays almost everywhere.")];
-  [general addRowWithLabel: _(@"Format:") controls: @[_formatPopup]];
+  [_formatPopup setToolTip:
+    _(@"The file format that holds picture and sound together. MP4 plays "
+      @"almost everywhere, WebM is for web pages, MOV for other editing "
+      @"programs and MKV for keeping.")];
+  [general addRowWithLabel: _(@"Container:") controls: @[_formatPopup]];
 
   _widthField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
-  [_widthField setToolTip: _(@"Width of the picture in pixels")];
+  [_widthField setToolTip:
+    _(@"Width of the picture in pixels. A higher resolution shows more detail "
+      @"and needs a higher bitrate.")];
   _heightField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
-  [_heightField setToolTip: _(@"Height of the picture in pixels")];
+  [_heightField setToolTip:
+    _(@"Height of the picture in pixels. 1080 is Full HD, 2160 is 4K.")];
   [general addRowWithLabel: _(@"Resolution:")
                   controls: @[_widthField, [VEDialogLayout transparentLabelWithString: @"x"], _heightField]];
 
   _fpsField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_fpsField setToolTip:
-    _(@"Pictures per second. Best left as in the project.")];
+    _(@"Frames per second (fps). Best left as in the project: another frame "
+      @"rate has to drop or repeat frames, which makes movement jerk.")];
   [general addRowWithLabel: _(@"Frame Rate:")
                   controls: @[_fpsField, [VEDialogLayout transparentLabelWithString: @"fps"]]];
 
@@ -1191,7 +1249,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
                                                   target: nil
                                                   action: NULL] retain];
   [_chaptersCheckbox setToolTip:
-    _(@"Players can jump to the markers of the timeline as chapters")];
+    _(@"Writes the markers of the timeline into the file as chapters, which "
+      @"players show as a list to jump to")];
   [general addToggleRowWithLabel: nil controls: @[_chaptersCheckbox]];
 
   NSView *watermarkPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
@@ -1250,16 +1309,17 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_codecPopup setTarget: self];
   [_codecPopup setAction: @selector(codecChanged:)];
   [_codecPopup setToolTip:
-    _(@"How the picture is compressed. H.264 plays everywhere; the others make "
-      @"smaller files and take longer.")];
+    _(@"The method that compresses the picture. H.264 plays everywhere; H.265, "
+      @"VP9 and AV1 make smaller files, take longer and need newer players.")];
   [advanced addRowWithLabel: _(@"Codec:") controls: @[_codecPopup]];
 
   _videoBitrateField = [[VEDialogLayout textFieldWithWidth: numberWidth] retain];
   [_videoBitrateField setToolTip:
-    _(@"Data per second of picture. More looks better and makes a larger file.")];
+    _(@"How much data each second of video gets. More looks better and makes a "
+      @"larger file; 8000 kbit/s (8 Mbit/s) is usual for Full HD on the web.")];
   [advanced addRowWithLabel: _(@"Video Bitrate:")
                    controls: @[_videoBitrateField,
-                               [VEDialogLayout transparentLabelWithString: @"kbps"]]];
+                               [VEDialogLayout transparentLabelWithString: @"kbit/s"]]];
   for (NSTextField *field in @[ _widthField, _heightField, _fpsField,
                                 _videoBitrateField ])
     [[NSNotificationCenter defaultCenter]
@@ -1268,14 +1328,22 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
              name: NSControlTextDidChangeNotification
            object: field];
 
-  _audioBitratePopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"128 kbps"), _(@"192 kbps"), _(@"256 kbps"), _(@"320 kbps")]
+  _audioBitratePopup = [[VEDialogLayout popUpButtonWithItems: @[@"128 kbit/s", @"192 kbit/s", @"256 kbit/s", @"320 kbit/s"]
                                                        width: popupWidth] retain];
   [_audioBitratePopup selectItemAtIndex: 1];
   [_audioBitratePopup setTarget: self];
   [_audioBitratePopup setAction: @selector(audioBitrateChanged:)];
   [_audioBitratePopup setToolTip:
-    _(@"Data per second of sound. 192 is good for most films.")];
+    _(@"How much data each second of sound gets. 192 kbit/s is good for most "
+      @"films, 320 kbit/s for music.")];
   [advanced addRowWithLabel: _(@"Audio Bitrate:") controls: @[_audioBitratePopup]];
+
+  NSTextField *sampleRate =
+    [VEDialogLayout transparentLabelWithString: kSampleRate];
+  [sampleRate setToolTip:
+    _(@"How many times a second the sound is measured. Video uses 48 kHz, so "
+      @"every export does; sound recorded at 44.1 kHz is converted.")];
+  [advanced addRowWithLabel: _(@"Sample Rate:") controls: @[sampleRate]];
 
   _gopSlider = [[VEDialogLayout sliderWithWidth: sliderWidth
                                        minValue: 1
@@ -1284,12 +1352,12 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_gopSlider setTarget: self];
   [_gopSlider setAction: @selector(gopSizeChanged:)];
   [_gopSlider setToolTip:
-    _(@"How often a whole picture is stored. Fewer make a smaller file in "
-      @"which players jump less exactly.")];
+    _(@"GOP means group of pictures: the frames from one keyframe, which is "
+      @"stored whole, to the next. A long GOP makes a smaller file, a short one "
+      @"lets players jump more exactly. 2 seconds suit most video sites.")];
   _gopLabel = [[VEDialogLayout valueLabelWithString: @"" width: valueWidth] retain];
   [_gopLabel setDrawsBackground: NO];
-  [self gopSizeChanged: nil];
-  [advanced addRowWithLabel: _(@"Keyframe Every:") controls: @[_gopSlider, _gopLabel]];
+  [advanced addRowWithLabel: _(@"GOP Size:") controls: @[_gopSlider, _gopLabel]];
 
   [advanced beginGroup];
   /* Known before sizing the radio, since its title decides its width. */
@@ -1299,7 +1367,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
                                                  target: self
                                                  action: @selector(gpuRadioChanged:)] retain];
   [_gpuRadioNone setToolTip:
-    _(@"Compress with the processor: slower, but the best picture")];
+    _(@"Software encoding on the CPU: slower, but the best picture for the "
+      @"bitrate")];
   _gpuRadioAuto = [[VEDialogLayout radioButtonWithTitle: autoTitle
                                                  target: self
                                                  action: @selector(gpuRadioChanged:)] retain];
@@ -1308,11 +1377,15 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   _gpuRadioVAAPI = [[VEDialogLayout radioButtonWithTitle: @"VAAPI"
                                                   target: self
                                                   action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioVAAPI setToolTip: _(@"Intel VAAPI (via iHD driver)")];
+  [_gpuRadioVAAPI setToolTip: 
+    _(@"Hardware encoding through VAAPI, which many graphics chips offer. Much "
+      @"faster, at slightly less quality for the same bitrate.")];
   _gpuRadioNVENC = [[VEDialogLayout radioButtonWithTitle: @"NVENC"
                                                   target: self
                                                   action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioNVENC setToolTip: _(@"NVIDIA NVENC")];
+  [_gpuRadioNVENC setToolTip: 
+    _(@"Hardware encoding through NVENC, the video encoder on some graphics "
+      @"cards. Much faster, at slightly less quality for the same bitrate.")];
   [advanced addToggleRowWithLabel: _(@"GPU Acceleration:")
                          controls: @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC]];
   [self updateGpuRadioStates];
@@ -1380,7 +1453,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_settingsButton setFrameSize:
     NSMakeSize(MAX(buttonWidth, NSWidth([closed frame])), METRICS_BUTTON_HEIGHT)];
   [_settingsButton setToolTip:
-    _(@"Show or hide size, format, quality and watermark")];
+    _(@"Show or hide container, resolution, codec, bitrate and watermark")];
   [VEDialogLayout placeAlternateButton: _settingsButton inView: content];
   [self showSettings: NO];
 }
@@ -1544,8 +1617,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 - (void)gopSizeChanged:(id)sender
 {
   (void)sender;
-  NSInteger value = (NSInteger)_gopSlider.doubleValue;
-  [_gopLabel setStringValue: [NSString stringWithFormat: _(@"%ld sec"), (long)value]];
+  [self updateGOPSize];
 }
 
 @end

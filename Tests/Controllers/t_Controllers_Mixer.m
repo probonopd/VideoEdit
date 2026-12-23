@@ -74,8 +74,8 @@ int main(void)
   PASS(IsCenteredOver(balance, [sliders count] > 1 ? sliders[1] : nil),
        "\"Balance\" heads the second one");
   PASS([sliders count] == 2
-       && [[sliders[0] toolTip] isEqualToString: @"Volume"]
-       && [[sliders[1] toolTip] isEqualToString: @"Balance"],
+       && [[sliders[0] toolTip] hasPrefix: @"Track gain:"]
+       && [[sliders[1] toolTip] hasPrefix: @"Pan:"],
        "and the sliders say what they set when the pointer rests on them");
 
   [[mixer window] orderOut: nil];
