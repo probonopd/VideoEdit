@@ -7,6 +7,9 @@
 #import <Foundation/Foundation.h>
 #import "VEBackgroundTask.h"
 
+/* Posted after a job that is shown to the user began, went on or ended. */
+extern NSString * const VEAgentJobsDidChangeNotification;
+
 /* Work for an assistant that takes longer than a moment. The request that
  * starts it is answered at once with -answerForJob:, and the assistant asks
  * for the rest with the method "job". Main thread only, except where noted.
@@ -34,12 +37,25 @@
 
 - (void)finishJob:(NSString *)jobID result:(id)resultOrError;
 
+/* Lets the user see the job, with a title in their language. Again with
+ * another title when it does something else. */
+- (void)showJob:(NSString *)jobID title:(NSString *)title;
+/* What the main windows show: { "job", "title", "progress", "cancelling",
+ * "more" }, the oldest that is running and how many others there are; nil when
+ * there is none. A job shows after a moment, or short ones would only
+ * flicker. */
+- (NSDictionary *)shownJob;
++ (NSTimeInterval)secondsBeforeShown;
+
 /* { "job", "name", "state": running, cancelling, done, failed or cancelled,
  *   "progress", and at the end "result" or "error" }; nil when there is no
  * such job. The last finished jobs are kept. */
 - (NSDictionary *)answerForJob:(NSString *)jobID;
 /* NO when there is no such job or it is over. */
 - (BOOL)cancelJob:(NSString *)jobID;
+/* The same by the user: the assistant is told so when it asks. */
+- (BOOL)cancelJobByUser:(NSString *)jobID;
+/* By the user, who turned the agent off or quits. */
 - (void)cancelAllJobs;
 
 @end

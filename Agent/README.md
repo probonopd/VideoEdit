@@ -53,6 +53,10 @@ on that begin with `initialize`.
 - It can take files on this computer into the media library, and write the
   film into a new file with the same presets as **File > Export**. Turning
   the preference off stops both at once.
+- What takes longer than a moment is shown beside **AI Agent Control: On**
+  with a bar and **Cancel**. The assistant is told that you stopped it.
+- It can open an empty film in a window of its own, never in the place of
+  one that is open.
 - While you drag something or a dialog is open, it is told that VideoEdit is
   busy, and nothing is done behind the dialog later.
 - Only programs of your own user can connect. Nothing listens on the network.
@@ -85,7 +89,9 @@ with every change, undo and redo. A request that changes something may carry a
 
 Longer work answers with `{"job": ..., "state": "running", "progress": 0.2}`;
 the method `job` says how far it is and has the result at the end, `cancelJob`
-stops it.
+stops it. A job that was `cancelled` has `cancelledBy`: `user` or `assistant`.
+Whoever adds a job tells `VEAgentJobs` with `showJob:title:` what the user
+sees of it; for the methods of `VEAgentReader` the controller does that.
 
 ## Adding a method or an operation
 

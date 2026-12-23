@@ -92,7 +92,7 @@ NSError *VEAgentError(NSInteger code, NSString *format, ...);
 
 Few, because assistants choose badly from long lists: `describe_film
 get_timeline list_choices analyze job get_picture get_contact_sheet
-preview_changes apply_changes undo_change open_project save_project
+preview_changes apply_changes undo_change new_project open_project save_project
 import_media export_film control_playback`. They are made from the tables
 of the application, so that a method exists in one place. It speaks both the
 MCP revision 2026-07-28 (no handshake, `server/discover`) and the older ones

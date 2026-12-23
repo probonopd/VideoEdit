@@ -109,6 +109,16 @@ static const VEExportPurposeSpec *SpecOf(VEExportPurpose purpose)
   return purposes;
 }
 
++ (NSString *)moviesFolder
+{
+  NSArray *movies = NSSearchPathForDirectoriesInDomains(
+    NSMoviesDirectory, NSUserDomainMask, YES);
+  if ([movies count] == 0)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"There is no Movies folder to export to"];
+  return [movies firstObject];
+}
+
 + (NSString *)titleOfPurpose:(VEExportPurpose)purpose
 {
   return SpecOf(purpose)->title;
@@ -377,17 +387,24 @@ static const VEExportPurposeSpec *SpecOf(VEExportPurpose purpose)
                             (long)kMinimumVideoKbps, (long)kMaximumVideoKbps]];
     }
 
-  /* The suggested path lies in the Movies folder, which a fresh account
-   * does not have yet; the encoder would fail on the missing folder. */
   NSString *folder = [path stringByDeletingLastPathComponent];
   BOOL isFolder = NO;
   if ([fm fileExistsAtPath: path isDirectory: &isFolder] && isFolder)
     return [self errorWithMessage: [NSString stringWithFormat:
                  _(@"%@ is a folder."), [path lastPathComponent]]
                       explanation: _(@"Choose another name for the film.")];
-  if (![fm createDirectoryAtPath: folder withIntermediateDirectories: YES
-                      attributes: nil error: NULL]
-      || ![fm isWritableFileAtPath: folder])
+  /* The suggested path lies in the Movies folder, which a fresh account
+   * does not have yet; the encoder would fail on the missing folder. */
+  if ([[folder stringByStandardizingPath] isEqualToString:
+         [[VEExportSettings moviesFolder] stringByStandardizingPath]])
+    [fm createDirectoryAtPath: folder withIntermediateDirectories: YES
+                   attributes: nil error: NULL];
+  if (![fm fileExistsAtPath: folder isDirectory: &isFolder] || !isFolder)
+    return [self errorWithMessage: [NSString stringWithFormat:
+                 _(@"The folder %@ does not exist."), folder]
+                      explanation: _(@"Choose another folder, for example "
+                        @"the one for films in your home folder.")];
+  if (![fm isWritableFileAtPath: folder])
     return [self errorWithMessage: [NSString stringWithFormat:
                  _(@"The folder %@ cannot be written to."), folder]
                       explanation: _(@"Choose another folder, for example "

@@ -17,6 +17,7 @@
 #import "VEErrorPanel.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
+#import "VEExportSettings.h"
 #import "VEMediaAsset.h"
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
@@ -117,6 +118,12 @@ static BOOL StartsAtOnce(NSString *path)
     hasPrefix: @"type:'moov'"];
 }
 
+/* In the place of the Movies folder of the user who runs the test. */
+static NSString *FolderOfNewUser(id self, SEL _cmd)
+{
+  return [dir stringByAppendingPathComponent: @"home/Movies"];
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -163,8 +170,23 @@ int main(void)
   clip.sourceOut = 5.0;
   [project.timeline appendClipsToMain: @[ clip ]];
   [clip release];
+  PASS_EQUAL([[panel problemWithDestination: [panel destinationPath]]
+               localizedDescription],
+             ([NSString stringWithFormat: @"The folder %@ does not exist.",
+                        out]), "a mistyped folder is reported");
+  PASS(![fm fileExistsAtPath: out], "and not made");
+  Method movies = class_getClassMethod([VEExportSettings class],
+                                       @selector(moviesFolder));
+  IMP real = method_setImplementation(movies, (IMP)FolderOfNewUser);
+  PASS([panel problemWithDestination: [FolderOfNewUser(nil, NULL)
+          stringByAppendingPathComponent: @"a.mp4"]] == nil
+       && [fm fileExistsAtPath: FolderOfNewUser(nil, NULL)],
+       "the folder for films is made for a new user");
+  method_setImplementation(movies, real);
+  [fm createDirectoryAtPath: out withIntermediateDirectories: NO
+                 attributes: nil error: NULL];
   PASS([panel problemWithDestination: [panel destinationPath]] == nil,
-       "a film with a clip is, into a folder made for it");
+       "a film with a clip is exported into a folder that is there");
   [path setStringValue: @"  "];
   PASS([panel problemWithDestination: [panel destinationPath]] != nil,
        "a film without a name is not");
@@ -173,7 +195,7 @@ int main(void)
        && [[panel destinationPath] hasSuffix: @"/Urlaub.mp4"],
        "a bare name goes to the Movies folder and gets its extension");
   PASS([panel problemWithDestination: @"/proc/nowhere/a.mp4"] != nil,
-       "a folder that cannot be made is a problem");
+       "a folder that is not there is a problem");
   PASS([panel problemWithDestination: out] != nil,
        "so is a name that is a folder");
 

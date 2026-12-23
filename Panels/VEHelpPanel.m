@@ -221,6 +221,52 @@ static const NSUInteger kFewestContents = 5;
                            steps: steps];
 }
 
+/* What an AI application can do here, and what it learns. */
++ (VEHelpTopic *)assistant
+{
+  NSArray *steps = @[
+    @[ _(@"1. What it is: There is no AI in VideoEdit. An AI "
+         @"application that you use already can read the film that is "
+         @"open and change it, while you watch. It has to be one that "
+         @"works with MCP servers, which is how such applications reach "
+         @"other programs."),
+       @[] ],
+    @[ _(@"2. Switch it on: Choose %@ and switch on %@."),
+       @[ @[ @"VideoEdit", _(@"Preferences...") ],
+          @[ _(@"Allow AI Agent Control") ] ] ],
+    @[ _(@"3. Connect: Click %@ there. In the AI application add an MCP "
+         @"server that runs on this computer and paste the command."),
+       @[ @[ _(@"Copy Connection Command") ] ] ],
+    @[ _(@"4. What leaves the computer: The provider of the AI receives "
+         @"what the assistant reads: names of files and where they are, "
+         @"titles, subtitles, the times of all clips, and the clicks "
+         @"and shortcuts of a screen recording. It gets pictures of the "
+         @"film only if you switch on %@. VideoEdit does not hand out "
+         @"your video and sound files."),
+       @[ @[ _(@"Allow Pictures of the Film") ] ] ],
+    @[ _(@"5. Ask: Say what you want in your own words, for example: "
+         @"Shorten the places in this screen recording where nothing "
+         @"happens. Zoom in where something is clicked. Write a title "
+         @"with my name at the beginning. Make the music quieter while "
+         @"somebody speaks. Export the film for the web. An assistant "
+         @"makes mistakes, so watch the result before you pass it on."),
+       @[] ],
+    @[ _(@"6. Undo: Below the picture you read what was changed. The "
+         @"assistant can carry out several changes in one step, and may "
+         @"need several steps for one wish. %@ takes back one step at a "
+         @"time. What takes longer, such as an export, has a Cancel "
+         @"button there."),
+       @[ @[ _(@"Edit"), _(@"Undo") ] ] ],
+    @[ _(@"7. Limits: VideoEdit lets an assistant save the project and "
+         @"write new files, but not replace or delete other files, "
+         @"start a recording or quit. Switch off %@ to end the "
+         @"connection at once."),
+       @[ @[ _(@"Allow AI Agent Control") ] ] ]
+  ];
+  return [self topicWithQuestion: _(@"Working with an AI assistant")
+                           steps: steps];
+}
+
 + (VEHelpTopic *)topicWithQuestion:(NSString *)question
                              steps:(NSArray *)steps
 {
@@ -446,6 +492,7 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
+  [topics addObject: [self assistant]];
   return topics;
 }
 

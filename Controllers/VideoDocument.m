@@ -48,6 +48,7 @@
 @synthesize recoveryStore = _recoveryStore;
 @synthesize identifier = _identifier;
 @synthesize revision = _revision;
+@synthesize proposedName = _proposedName;
 
 - (instancetype)init
 {
@@ -101,6 +102,7 @@
   [_recoveryStore release];
   [_recoveryIdentifier release];
   [_identifier release];
+  [_proposedName release];
   [_project release];
   [_commandStack release];
   [_engine release];
@@ -322,6 +324,15 @@
   [_recoveryIdentifier release];
   _recoveryIdentifier = [record.identifier copy];
   [self setDirty: YES];
+}
+
+#pragma mark - Name
+
+- (NSString *)displayName
+{
+  if ([self fileURL] == nil && _proposedName != nil)
+    return _proposedName;
+  return [super displayName];
 }
 
 #pragma mark - Project management
