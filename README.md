@@ -38,7 +38,7 @@ The same way in more detail, with everything explained, is in the application: *
 
 1. **File > Record...**, choose the entire screen, a window or an area, and a microphone if you want to speak.
    **Enhance Voice** beside it makes the voice clear.
-2. **Start Recording**, show it, and stop with the shortcut that the window names. The recording is then in the film,
+2. **Start Recording**, show it, and stop with the red Stop button or its shortcut. The recording is then in the film,
    with every sound on a track of its own. Shortcuts become captions; other typing is not recorded as keys, but what a
    program shows of it on the screen is in the picture.
 3. To speak afterwards, **File > Record Voice-Over...** plays the film meanwhile. For any other recording there is
