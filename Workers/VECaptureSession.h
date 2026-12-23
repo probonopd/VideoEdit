@@ -5,56 +5,103 @@
  */
 
 #import <Foundation/Foundation.h>
+#import "VECaptureSource.h"
+#import "VESoundInput.h"
 
 extern NSString * const VECaptureErrorDomain;
 
-typedef NS_ENUM(NSInteger, VECaptureKind)
-{
-  VECaptureKindScreen = 0,
-  VECaptureKindCamera = 1,
-  /* Sound alone, no picture: the device is unused, only the audio input
-   * chosen alongside it captures anything. */
-  VECaptureKindAudio = 2
-};
-
-/* Something that can be recorded: the X11 screen named by a display, a
- * video4linux camera named by its device file, or sound alone. */
-@interface VECaptureSource : NSObject
-
-+ (instancetype)sourceWithKind:(VECaptureKind)kind
-                        device:(NSString *)device
-                          name:(NSString *)name;
-
-@property (nonatomic, readonly) VECaptureKind kind;
-@property (nonatomic, readonly, copy) NSString *device;
-@property (nonatomic, readonly, copy) NSString *name;
-
+/* What a recording left on the disk: the picture and each sound in a file
+ * of its own, all beginning at the same moment. Paths are nil for what was
+ * not recorded. */
+@interface VERecording : NSObject
+@property (nonatomic, copy) NSString *picturePath;
+@property (nonatomic, copy) NSString *voicePath;
+@property (nonatomic, copy) NSString *computerSoundPath;
+/* What was clicked and which shortcuts were used, see VEInputEvents. */
+@property (nonatomic, copy) NSString *eventsPath;
+@property (nonatomic, assign) double duration;
+/* What the user wants to see of the events in the film. */
+@property (nonatomic, assign) BOOL showsKeys;
+@property (nonatomic, assign) BOOL showsClicks;
+/* What is missing in it, as a sentence; nil when all is there. */
+@property (nonatomic, copy) NSString *problem;
+- (NSArray<NSString *> *)mediaPaths;
 @end
 
-/* Records a source, with sound from one of ffmpeg's sound systems or
- * none, into a Matroska file: a recording cut off by a crash can still
- * be read up to where it stopped. */
+/* Records with FFmpeg. While it runs everything goes into a folder beside
+ * the final place, named like the recording with the extension
+ * "recording": one Matroska file for the picture and for each sound, and a
+ * new set of them after each pause. Matroska can be read up to where it
+ * stops, so neither a crash nor a full disk takes a recording away. When it
+ * ends the parts are joined without coding them again.
+ *
+ * Picture and sound carry the time of the machine's clock, counted from the
+ * moment the film begins. The sound card has a clock of its own, which runs
+ * away by some tenths of a second in an hour; the sound is brought back to
+ * the machine's clock while it is recorded. */
 @interface VECaptureSession : NSObject
 
-/* The screen first, then the cameras the system has. */
-+ (NSArray<VECaptureSource *> *)availableSources;
+/* What FFmpeg is asked for: the part with the given number, which begins at
+ * a moment in seconds since 1970, into files in the folder. */
++ (NSArray<NSString *> *)argumentsForSetup:(VECaptureSetup *)setup
+                                startingAt:(double)epoch
+                                    number:(int)number
+                                  inFolder:(NSString *)folder;
 
-/* The sound systems ffmpeg can record from here ("pulse", "alsa",
- * "oss", "sndio"), the one to prefer first. */
-+ (NSArray<NSString *> *)availableAudioInputs;
+/* The path is that of the picture without its extension; the other files
+ * are named after it. */
+- (instancetype)initWithSetup:(VECaptureSetup *)setup
+                         path:(NSString *)path;
 
-+ (NSArray<NSString *> *)argumentsForSource:(VECaptureSource *)source
-                                 audioInput:(NSString *)audioInput
-                                     output:(NSString *)output;
+/* How long before the film begins FFmpeg should be started, so that its
+ * first picture and its first sound are there in time. */
++ (double)leadIn;
 
-- (instancetype)initWithSource:(VECaptureSource *)source
-                    audioInput:(NSString *)audioInput
-                        output:(NSString *)output;
-
+/* Starts now and returns at once; the film begins after the lead-in. */
 - (BOOL)start:(NSError **)error;
-/* Lets ffmpeg finish the file; returns when it is complete. */
-- (BOOL)stop:(NSError **)error;
-- (BOOL)isRecording;
-- (NSString *)output;
+- (void)pause;
+- (BOOL)resume:(NSError **)error;
+/* After a pause: returns when FFmpeg looks at the screen no more. */
+- (void)waitForEnd;
+/* Lets FFmpeg finish and puts the files into their place. Takes time after
+ * pauses, so call it in the background for anything long; nil when nothing
+ * was recorded at all. */
+- (VERecording *)finish:(NSError **)error;
+/* Ends a recording that was never wanted and removes what it wrote. */
+- (void)cancel;
+
+/* From -start: until -pause, -finish: or the moment FFmpeg gave up. */
+@property (nonatomic, readonly) BOOL isRecording;
+@property (nonatomic, readonly) BOOL isPaused;
+/* FFmpeg ended by itself; what it recorded until then is still there. */
+@property (nonatomic, readonly) BOOL hasFailed;
+/* What FFmpeg said last. */
+@property (nonatomic, readonly) NSString *failureReason;
+
+/* Seconds of film so far, below 0 during the lead-in, without the pauses. */
+@property (nonatomic, readonly) double elapsed;
+/* When the present part of the film began, in seconds since 1970, and how
+ * much film came before it. */
+@property (nonatomic, readonly) double partStart;
+@property (nonatomic, readonly) double partOffset;
+
+/* The peak level of the microphone (or else of the computer's sound) in dB,
+ * and how many seconds ago the last sound arrived. */
+@property (nonatomic, readonly) double level;
+@property (nonatomic, readonly) double secondsSinceSound;
+
+/* Moves what is recorded of the screen along with a window. */
+- (void)moveToOrigin:(NSPoint)origin;
+
+/* Where the events are to be written while the recording runs, with times
+ * in seconds since 1970. */
+@property (nonatomic, readonly) NSString *liveEventsPath;
+
+/* Recordings in a folder that no running application is working on: what a
+ * crash left behind. */
++ (NSArray<NSString *> *)unfinishedRecordingsInFolder:(NSString *)folder;
+/* Makes files of such a recording like -finish: does. */
++ (VERecording *)finishRecordingLeftAt:(NSString *)folder
+                                 error:(NSError **)error;
 
 @end

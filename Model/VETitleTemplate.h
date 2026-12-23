@@ -20,6 +20,11 @@
 @property (nonatomic, assign, readonly) CGFloat backgroundAlpha;
 @property (nonatomic, copy, readonly) NSString *alignment;
 @property (nonatomic, assign, readonly) BOOL hasBackground;
+/* The background is a plate behind the text, see VETitlePlateKey. */
+@property (nonatomic, assign, readonly) BOOL hasPlate;
+/* Where the text sits, from the top of the frame as a fraction of its
+ * height. */
+@property (nonatomic, assign, readonly) double positionY;
 @property (nonatomic, assign, readonly) double fadeIn;
 @property (nonatomic, assign, readonly) double fadeOut;
 @property (nonatomic, assign, readonly) double animationDuration;

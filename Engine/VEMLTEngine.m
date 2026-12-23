@@ -739,9 +739,10 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
             lengthFrames:(int)lengthFrames
                    error:(NSError **)error
 {
-  NSColor *colour =
-    [VEColorFromHexString(payload[VETitleBackgroundColorHexKey])
-      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  /* A plate is a part of the text's picture. */
+  NSColor *colour = [payload[VETitlePlateKey] boolValue] ? nil
+    : [VEColorFromHexString(payload[VETitleBackgroundColorHexKey])
+        colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
   NSNumber *alpha = payload[VETitleBackgroundAlphaKey];
   NSString *resource = colour == nil ? @"#00000000"
     : [NSString stringWithFormat: @"#%02x%02x%02x%02x",

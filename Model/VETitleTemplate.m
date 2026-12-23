@@ -24,6 +24,9 @@
       _backgroundAlpha = [dict[@"backgroundAlpha"] doubleValue] ?: 1.0;
       _alignment = [dict[@"alignment"] copy] ?: @"center";
       _hasBackground = [dict[@"hasBackground"] boolValue];
+      _hasPlate = [dict[@"plate"] boolValue];
+      _positionY = dict[@"positionY"] != nil
+        ? [dict[@"positionY"] doubleValue] : 0.5;
       _fadeIn = [dict[@"fadeIn"] doubleValue];
       _fadeOut = [dict[@"fadeOut"] doubleValue];
       _animationDuration = [dict[@"animationDuration"] doubleValue];
