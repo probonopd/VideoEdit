@@ -420,6 +420,12 @@ CopyInto (NSString *folder, NSString *name)
   return path;
 }
 
+static id
+AnotherClient (id self, SEL _cmd)
+{
+  return @"another assistant";
+}
+
 /* Which folders an assistant gets at is up to the user. */
 static void
 TestFolders (void)
@@ -504,6 +510,14 @@ TestFolders (void)
   VideoDocument *empty = NewFilm ();
   PASS (AskToImport (empty, @[ one ])[@"waitingFor"] == nil,
         "what was allowed holds for the connection");
+  Method method = class_getInstanceMethod ([VEAgentController class],
+                                           @selector (currentClient));
+  IMP client = method_setImplementation (method, (IMP) AnotherClient);
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+  VETestRun (0.5);
+  PASS (AskToImport (empty, @[ one ])[@"waitingFor"] != nil,
+        "another one is asked about anew");
+  method_setImplementation (method, client);
   [[VEAgentJobs sharedJobs] cancelAllJobs];
   VETestRun (0.5);
   job = AskToImport (empty, @[ link ]);
