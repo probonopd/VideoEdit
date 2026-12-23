@@ -21,7 +21,7 @@ named in it.
 | Viewer: volume, shown when there is room | ok | ok | n.a. | ok | ok | ok |
 | Viewer, library media: Set In, Set Out, Add | ok | ok | ok | ok | ok | n.a. |
 | Timeline: zoom out, slider, zoom in | ok | ok | n.a. | ok | ok | ok |
-| Timeline: M and S of the tracks | ok | ok | ok | ok | 1 | ok |
+| Timeline: M and S of the tracks | ok | ok | ok | ok | ok | ok |
 | Timeline: row of the subtitles, a click selects, a double click opens | ok | ok | ok | ok | n.a. | n.a. |
 | Timeline: badges for speed and Enhance Voice | ok | ok | n.a. | ok | n.a. | n.a. |
 | Timeline and viewer: media and files dropped on them | ok | n.a. | ok | ok | n.a. | ok |
@@ -43,7 +43,7 @@ named in it.
 | Menu | Does | Tip | Undo | German | Keys | Nothing |
 | --- | --- | --- | --- | --- | --- | --- |
 | VideoEdit, File, Edit, Clip, Playback, View, Window, Help | ok | n.a. | ok | ok | ok | ok |
-| Timeline | ok | n.a. | ok | ok | ok | 2 |
+| Timeline | ok | n.a. | ok | ok | ok | ok |
 | Of a clip, a cut, a subtitle, the ruler, a track, the empty timeline | ok | n.a. | ok | ok | n.a. | ok |
 | Of the library | ok | n.a. | ok | ok | n.a. | ok |
 
