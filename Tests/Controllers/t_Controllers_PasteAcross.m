@@ -60,6 +60,8 @@ static VEClip *Clip(VEMediaAsset *asset)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [VETimelinePasteboard setPasteboardName:
+    [NSString stringWithFormat: @"VideoEditTest%d", getpid()]];
   [NSApplication sharedApplication];
 
   VideoDocument *from = NewDocument();

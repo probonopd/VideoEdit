@@ -178,7 +178,6 @@
 "Import an SRT file first; the subtitles are then written back out from here." = "Zuerst eine SRT-Datei importieren; die Untertitel werden dann von hier wieder geschrieben.";
 "Import media files into the library" = "Mediendateien in die Mediathek importieren";
 "In %@ / Out %@" = "In %@ / Out %@";
-"In:" = "Anfang:";
 "Include Chapter Markers" = "Kapitelmarken einfügen";
 "Inspector" = "Informationen";
 "Intel GPU detected - VAAPI available" = "Intel-GPU gefunden - VAAPI verfügbar";
@@ -440,7 +439,6 @@
 "Trim Clips" = "Clips trimmen";
 "Trim End to Playhead" = "Ende bis zur Abspielposition trimmen";
 "Trim Start to Playhead" = "Anfang bis zur Abspielposition trimmen";
-"Transitions" = "Übergänge";
 "Undo" = "Widerrufen";
 "Unknown" = "Unbekannt";
 "Unmute Track" = "Spur hörbar";

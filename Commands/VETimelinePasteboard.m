@@ -16,6 +16,20 @@ static NSString * const kAssetsKey = @"assets";
 
 @implementation VETimelinePasteboard
 
+static NSString *pasteboardName = nil;
+
++ (void)setPasteboardName:(NSString *)name
+{
+  [pasteboardName autorelease];
+  pasteboardName = [name copy];
+}
+
++ (NSPasteboard *)pasteboard
+{
+  return pasteboardName == nil ? [NSPasteboard generalPasteboard]
+    : [NSPasteboard pasteboardWithName: pasteboardName];
+}
+
 + (void)copyClips:(NSArray<VEClip *> *)clips
 {
   [self copyClips: clips fromProject: nil];
@@ -51,7 +65,7 @@ static NSString * const kAssetsKey = @"assets";
   if (data == nil)
     return;
 
-  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  NSPasteboard *pb = [self pasteboard];
   [pb declareTypes:@[ VETimelinePasteboardType ] owner:nil];
   [pb setData:data forType:VETimelinePasteboardType];
 }
@@ -59,7 +73,7 @@ static NSString * const kAssetsKey = @"assets";
 /* What +copyClips:fromProject: put on the board, or nil. */
 + (NSDictionary *)contents
 {
-  NSData *data = [[NSPasteboard generalPasteboard]
+  NSData *data = [[self pasteboard]
                    dataForType: VETimelinePasteboardType];
   if (data == nil)
     return nil;

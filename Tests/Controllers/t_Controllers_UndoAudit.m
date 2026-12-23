@@ -535,7 +535,9 @@ static void auditTimeline(void)
                       atTime: 9.0 onTrackWithID: overlayTrack]; });
 
   selectClips(@[ @"dog" ]);
-  auditRequest(@"timelineView:requestTransitionPickerForClipWithID:edge:", ^{
+  audit(@"A transition from the picker", ^{
+    [controller chooseTransitionForClipWithID: @"clip-beach"
+                                         edge: VETransitionEdgeOut];
     [controller transitionPickerDidSelectTransition: [[VETransitionModel
       transitionWithID: VETransitionFadeToBlack durationSeconds: 0.5]
       autorelease]]; });

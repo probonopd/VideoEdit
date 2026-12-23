@@ -159,7 +159,8 @@ int main(void)
         SEL action = [item action];
         if (action == NULL)
           continue;
-        if (![delegate respondsToSelector: action]
+        if (![[item target] respondsToSelector: action]
+            && ![delegate respondsToSelector: action]
             && ![NSApp respondsToSelector: action]
             && ![dc respondsToSelector: action]
             && ![MainWindowController instancesRespondToSelector: action]
