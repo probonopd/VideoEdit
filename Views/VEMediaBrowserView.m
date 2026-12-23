@@ -75,10 +75,6 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   BOOL _dragArmed;
   NSPoint _mouseDownPoint;
 
-  /* Drag reorder state */
-  BOOL _reorderDragActive;
-  NSInteger _reorderInsertionIndex;
-  NSInteger _reorderSourceIndex;
 }
 
 @synthesize delegate = _delegate;
@@ -95,7 +91,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       _missingIDs = [[NSMutableSet alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       _soundBars = [[NSMutableDictionary alloc] init];
-      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType, NSFilenamesPboardType, @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
+      [self registerForDraggedTypes: @[ NSFilenamesPboardType, @"public.png", @"public.jpeg", @"public.gif", @"public.tiff", @"public.image" ]];
       [self buildInterface];
     }
   return self;
@@ -606,9 +602,6 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
           [self drawCellAtIndex: index];
         }
     }
-
-  if (_reorderDragActive)
-    [self drawInsertionIndicator];
 }
 
 - (void)drawCellAtIndex:(NSInteger)index
@@ -914,40 +907,6 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   return index < 0 ? nil : [self toolTipForAsset: _displayed[index]];
 }
 
-- (void)drawInsertionIndicator
-{
-  if (_reorderInsertionIndex < 0)
-    return;
-
-  NSInteger columns = [self columnsForWidth: self.bounds.size.width];
-  NSInteger row = _reorderInsertionIndex / columns;
-  NSInteger column = _reorderInsertionIndex % columns;
-
-  CGFloat x;
-  if (column == 0 && row == 0 && _reorderInsertionIndex == 0)
-    {
-      x = kGridMargin + 2;
-    }
-  else if (column == 0)
-    {
-      x = kGridMargin + [self cellWidth] + kCellGap / 2;
-    }
-  else
-    {
-      x = kGridMargin + (column - 1) * ([self cellWidth] + kCellGap)
-          + [self cellWidth] + kCellGap / 2;
-    }
-
-  CGFloat y = [self gridTop]
-              + row * (kThumbHeight + 34 + kCellGap);
-
-  [[NSColor colorWithCalibratedRed: 0.15 green: 0.4 blue: 0.85
-                             alpha: 1.0] setStroke];
-  [NSBezierPath setDefaultLineWidth: 2.0];
-  [NSBezierPath strokeLineFromPoint: NSMakePoint(x, y - 4)
-                             toPoint: NSMakePoint(x, y + kThumbHeight + 30)];
-}
-
 #pragma mark - Mouse handling
 
 - (void)mouseDown:(NSEvent *)event
@@ -1096,7 +1055,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
     [board setPropertyList: filenames forType: NSFilenamesPboardType];
 }
 
-#pragma mark - Drop target (import by drag-and-drop + local reorder)
+#pragma mark - Drop target (import by drag-and-drop)
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
@@ -1104,61 +1063,15 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
    * a second time. */
   if ([sender draggingSource] == self)
     return NSDragOperationNone;
-  if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
-    return NSDragOperationCopy;
-  NSArray *types = sender.draggingPasteboard.types;
-  if ([types containsObject: @"public.png"]
-      || [types containsObject: @"public.jpeg"]
-      || [types containsObject: @"public.gif"]
-      || [types containsObject: @"public.tiff"]
-      || [types containsObject: @"public.image"])
-    return NSDragOperationCopy;
-  if ([sender.draggingPasteboard.types
-        containsObject: VEMediaBrowserAssetsPasteboardType])
-    {
-      _reorderDragActive = YES;
-      _reorderSourceIndex = [self displayIndexAtPoint:
-                              [self convertPoint: sender.draggingLocation
-                                      fromView: nil]];
-      return NSDragOperationMove;
-    }
-  return NSDragOperationNone;
+  NSArray *accepted = @[ NSFilenamesPboardType, @"public.png", @"public.jpeg",
+                         @"public.gif", @"public.tiff", @"public.image" ];
+  return [[sender draggingPasteboard] availableTypeFromArray: accepted] != nil
+    ? NSDragOperationCopy : NSDragOperationNone;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  if ([sender draggingSource] == self)
-    return NSDragOperationNone;
-  if ([sender.draggingPasteboard.types containsObject: NSFilenamesPboardType])
-    return NSDragOperationCopy;
-
-  NSArray *types = sender.draggingPasteboard.types;
-  if ([types containsObject: @"public.png"]
-      || [types containsObject: @"public.jpeg"]
-      || [types containsObject: @"public.gif"]
-      || [types containsObject: @"public.tiff"]
-      || [types containsObject: @"public.image"])
-    return NSDragOperationCopy;
-
-  if (!_reorderDragActive)
-    return NSDragOperationNone;
-
-  NSPoint p = [self convertPoint: sender.draggingLocation fromView: nil];
-  NSInteger index = [self displayIndexAtPoint: p];
-
-  if (index < 0)
-    index = (NSInteger)[_displayed count];
-
-  _reorderInsertionIndex = index;
-  [self setNeedsDisplay: YES];
-  return NSDragOperationMove;
-}
-
-- (void)draggingExited:(id <NSDraggingInfo>)sender
-{
-  (void) sender;
-  _reorderDragActive = NO;
-  [self setNeedsDisplay: YES];
+  return [self draggingEntered: sender];
 }
 
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender
@@ -1244,31 +1157,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       return YES;
     }
 
-  if (_reorderDragActive
-      && [_delegate
-            respondsToSelector:
-              @selector(mediaBrowser:requestReorderOfAsset:fromIndex:toIndex:)])
-    {
-      if (_reorderSourceIndex >= 0
-          && _reorderSourceIndex < (NSInteger)[_displayed count])
-        {
-          VEMediaAsset *asset = _displayed[_reorderSourceIndex];
-          [_delegate mediaBrowser: self
-              requestReorderOfAsset: asset
-                          fromIndex: _reorderSourceIndex
-                            toIndex: _reorderInsertionIndex];
-        }
-      return YES;
-    }
-
   return NO;
-}
-
-- (void)concludeDragOperation:(id <NSDraggingInfo>)sender
-{
-  (void) sender;
-  _reorderDragActive = NO;
-  [self setNeedsDisplay: YES];
 }
 
 #pragma mark - Context menu
