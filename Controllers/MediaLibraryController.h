@@ -19,6 +19,7 @@
   /* What the browser shows, to notice when an edit changed the library. */
   NSArray *_shownNames;
   NSArray *_shownIDs;
+  NSArray *_shownPlaces;
 }
 
 @property (nonatomic, assign) VideoDocument *document;

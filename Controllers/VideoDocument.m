@@ -388,8 +388,9 @@
   return missing;
 }
 
-/* All clips that use the LUT, in one step. */
-- (BOOL)relinkEffectFile:(NSString *)path to:(NSString *)place
+/* A command for each clip that uses the LUT. */
+- (NSArray<VECommand *> *)commandsToRelinkEffectFile:(NSString *)path
+                                                  to:(NSString *)place
 {
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
   for (VEClip *clip in [_project.timeline allClips])
@@ -403,12 +404,7 @@
                     if ([effect.filePath isEqualToString: path])
                       effect.filePath = place;
                 }] autorelease]];
-  if ([parts count] == 0)
-    return NO;
-  VEGroupCommand *cmd =
-    [[[VEGroupCommand alloc] initWithName: _(@"Choose LUT")
-                                 commands: parts] autorelease];
-  return [_commandStack executeCommand: cmd];
+  return parts;
 }
 
 - (void)showRelinkDialog
@@ -421,21 +417,39 @@
 
 #pragma mark - VERelinkDialogDelegate
 
-- (void)relinkDialog:(VERelinkDialog *)dialog didRelinkAsset:(VEMediaAsset *)asset toURL:(NSURL *)url
+/* Everything that was found together is one step to undo. */
+- (void)relinkDialog:(VERelinkDialog *)dialog
+        didFindFiles:(NSDictionary<NSString *, NSURL *> *)places
 {
-  (void)dialog;
-  if ([_project assetWithID: asset.uniqueID] == nil)
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  NSMutableDictionary<NSString *, NSURL *> *media =
+    [NSMutableDictionary dictionary];
+  for (VEMediaAsset *file in dialog.missingAssets)
     {
-      if (![self relinkEffectFile: [asset.fileURL path] to: [url path]])
-        return;
-      asset.fileURL = url;   /* for the list in the dialog */
+      NSURL *place = places[file.uniqueID];
+      if (place == nil)
+        continue;
+      if ([_project assetWithID: file.uniqueID] != nil)
+        media[file.uniqueID] = place;
+      else
+        [parts addObjectsFromArray:
+          [self commandsToRelinkEffectFile: [file.fileURL path]
+                                        to: [place path]]];
     }
-  else if ([_project relinkAsset: asset withURL: url])
-    [self setDirty: YES];
-  else
+  if ([media count] > 0)
+    [parts addObject: [[[VERelinkAssetsCommand alloc]
+      initWithProject: _project places: media] autorelease]];
+  VEGroupCommand *cmd =
+    [[[VEGroupCommand alloc] initWithName: _(@"Locate Missing Media")
+                                 commands: parts] autorelease];
+  if ([parts count] == 0 || ![_commandStack executeCommand: cmd])
     return;
-  /* Once for all files that were found together, and while the dialog is
-   * still up. */
+  /* For the list in the dialog; the project has no asset for a LUT. */
+  for (VEMediaAsset *file in dialog.missingAssets)
+    if (places[file.uniqueID] != nil
+        && [_project assetWithID: file.uniqueID] == nil)
+      file.fileURL = places[file.uniqueID];
+  /* The dialog is still up. */
   [NSObject cancelPreviousPerformRequestsWithTarget: self
                                            selector: @selector(showRelinkedMedia)
                                              object: nil];

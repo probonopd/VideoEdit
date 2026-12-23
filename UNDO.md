@@ -28,4 +28,3 @@ such values calls `-[VECommandStack endCoalescing]` when the mouse is let go.
 | Copy | Changes the pasteboard only. Cut and Paste are undone. |
 | Clearing the thumbnail and waveform caches | Nothing is lost: they are made again when they are needed. |
 | Opening a dialog, a menu or a file chooser | Only what is chosen there is an edit. |
-| Finding missing media again | A repair of where the files are. Undoing it would only lose them again. |

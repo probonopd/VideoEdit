@@ -642,6 +642,10 @@ static void auditLibraryAndPanels(void)
     [library removeAssets: @[ [project assetWithID: @"unused"] ]]; });
   audit(@"Renaming media", ^{
     [library renameAsset: [project assetWithID: @"dog"] to: @"Rex"]; });
+  auditCommand(@"Locating missing media", [[VERelinkAssetsCommand alloc]
+    initWithProject: project
+             places: @{ @"dog": [NSURL fileURLWithPath:
+               [[NSBundle mainBundle] executablePath]] }]);
   audit(@"Adding media to the film", ^{
     [library addAssetsToTimeline: @[ [project assetWithID: @"unused"] ]]; });
 

@@ -20,11 +20,27 @@
 #import "VEEffectCatalog.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#import "VERelinkDialog.h"
+#import "MediaLibraryController.h"
+#import "TimelineController.h"
+#import "VEMediaBrowserView.h"
 
 static NSString *TemporaryPath(NSString *name)
 {
   return [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-relink-%d-%@", (int)getpid(), name]];
+}
+
+/* What the dialog does with the files that were found for all it lists. */
+static void locate(VideoDocument *document,
+                   NSArray<VEMediaAsset *> *files, NSArray<NSString *> *paths)
+{
+  VERelinkDialog *dialog =
+    [[[VERelinkDialog alloc] initWithAssets: files] autorelease];
+  NSMutableDictionary *places = [NSMutableDictionary dictionary];
+  for (NSUInteger i = 0; i < [files count]; i++)
+    places[files[i].uniqueID] = [NSURL fileURLWithPath: paths[i]];
+  [document relinkDialog: dialog didFindFiles: places];
 }
 
 int main(void)
@@ -75,15 +91,25 @@ int main(void)
   VEMediaAsset *missing = [[document.project missingAssets] firstObject];
   PASS(missing != nil, "the missing asset is named");
 
-  [document relinkDialog: nil
-          didRelinkAsset: missing
-                   toURL: [NSURL fileURLWithPath: movedPath]];
+  long long size = missing.fileSizeBytes;
+  locate(document, @[ missing ], @[ @"/gone/too.mp4" ]);
+  PASS([document.project hasMissingAssets]
+       && ![document.commandStack canUndo],
+       "a place without the file is refused");
+  locate(document, @[ missing ], @[ movedPath ]);
   PASS([[missing.fileURL path] isEqualToString: movedPath],
        "relinking points the asset at the file in its new place");
   PASS(![document.project hasMissingAssets],
        "and nothing is missing any more");
   PASS([document isDocumentEdited],
        "the relink counts as a change, so it can be saved");
+  PASS([document.commandStack canUndo], "and can be undone");
+  [document.commandStack undo];
+  PASS_EQUAL([missing.fileURL path], mediaPath,
+             "undo points it back at the old place");
+  PASS(missing.fileSizeBytes == size, "with the size the file had there");
+  [document.commandStack redo];
+  PASS_EQUAL([missing.fileURL path], movedPath, "redo at the new one");
 
   /* --- a LUT --- */
   NSString *lut = TemporaryPath(@"warm.cube");
@@ -97,8 +123,7 @@ int main(void)
   PASS([files count] == 1
        && [[[files firstObject].fileURL path] isEqual: @"/gone/warm.cube"],
        "a missing LUT is asked for like missing media");
-  [document relinkDialog: nil didRelinkAsset: [files firstObject]
-                   toURL: [NSURL fileURLWithPath: lut]];
+  locate(document, files, @[ lut ]);
   film = [document.project.timeline.mainTrack.clips firstObject];
   PASS_EQUAL([[film.effects lastObject] filePath], lut,
              "and the effect reads it from its new place");
@@ -107,6 +132,16 @@ int main(void)
   film = [document.project.timeline.mainTrack.clips firstObject];
   PASS_EQUAL([[film.effects lastObject] filePath], @"/gone/warm.cube",
              "which can be undone");
+
+  /* --- a folder with everything --- */
+  missing.fileURL = [NSURL fileURLWithPath: mediaPath];
+  files = [document missingFiles];
+  PASS([files count] == 2, "a film and a LUT are missing");
+  locate(document, files, @[ movedPath, lut ]);
+  PASS([[document missingFiles] count] == 0, "both are found at once");
+  [document.commandStack undo];
+  PASS([[document missingFiles] count] == 2,
+       "and one Undo takes both back");
   [[NSFileManager defaultManager] removeItemAtPath: lut error: NULL];
 
   [document close];

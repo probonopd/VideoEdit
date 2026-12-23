@@ -63,7 +63,7 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | New Project | ok | ok | n.a. | ok | ok | n.a. |
 | Speed, Duration, Custom Size | ok | ok | ok | ok | ok | n.a. |
 | Marker, Rename Media | ok | ok | ok | ok | ok | n.a. |
-| Locate Missing Media | ok | ok | 2 | ok | ok | n.a. |
+| Locate Missing Media | ok | ok | ok | ok | ok | n.a. |
 | Error message | ok | ok | n.a. | ok | ok | n.a. |
 | Archive Project | - | - | n.a. | - | - | n.a. |
 | Help, Keyboard Shortcuts, Glossary | ok | ok | n.a. | ok | - | n.a. |
@@ -72,8 +72,6 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 
 1. The rectangle of Zoom to Area, Hide Area and White Balance can only be drawn with the mouse; the numbers that it sets
    can be typed in the inspector. Escape leaves it. It is there only while it is drawn, so the audit does not see it.
-2. A file that was found again is not an edit: Undo does not lose it again. The project is marked as changed, so that the
-   new place is saved.
 
 In the timeline Tab goes through the M and S buttons of the tracks, and Space or Return presses them.
 

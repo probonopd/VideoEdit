@@ -143,6 +143,77 @@
 
 @end
 
+#pragma mark - VERelinkAssetsCommand
+
+@implementation VERelinkAssetsCommand
+{
+  VEProject *_project;
+  NSDictionary<NSString *, NSURL *> *_places;
+  NSMutableDictionary<NSString *, NSURL *> *_oldPlaces;
+  NSMutableDictionary<NSString *, NSNumber *> *_oldSizes;
+}
+
+- (instancetype)initWithProject:(VEProject *)project
+                         places:(NSDictionary<NSString *, NSURL *> *)places
+{
+  self = [super initWithName:_(@"Locate Missing Media")];
+  if (self != nil)
+    {
+      _project = project;
+      _places = [places copy];
+      _oldPlaces = [NSMutableDictionary new];
+      _oldSizes = [NSMutableDictionary new];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_places release];
+  [_oldPlaces release];
+  [_oldSizes release];
+  [super dealloc];
+}
+
+- (BOOL)isValid
+{
+  if (_project == nil || [_places count] == 0)
+    return NO;
+  for (NSString *assetID in _places)
+    if ([_project assetWithID:assetID] == nil
+        || ![[NSFileManager defaultManager]
+              fileExistsAtPath:[_places[assetID] path]])
+      return NO;
+  return YES;
+}
+
+- (BOOL)execute
+{
+  if ([self isValid] == NO)
+    return NO;
+  for (NSString *assetID in _places)
+    {
+      VEMediaAsset *asset = [_project assetWithID:assetID];
+      if (asset.fileURL != nil)
+        _oldPlaces[assetID] = asset.fileURL;
+      _oldSizes[assetID] = @(asset.fileSizeBytes);
+      [_project relinkAsset:asset withURL:_places[assetID]];
+    }
+  return YES;
+}
+
+- (void)undo
+{
+  for (NSString *assetID in _places)
+    {
+      VEMediaAsset *asset = [_project assetWithID:assetID];
+      asset.fileURL = _oldPlaces[assetID];
+      asset.fileSizeBytes = [_oldSizes[assetID] longLongValue];
+    }
+}
+
+@end
+
 #pragma mark - VERenameAssetCommand
 
 @implementation VESetSubtitlesCommand
