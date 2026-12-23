@@ -284,8 +284,20 @@ Record:
   that works in every application and a small control stop and pause it; how to stop is said before it starts.
 - Microphones are listed by name, with a level meter before and during the recording. The sound of the computer can be
   recorded too. Each sound is a track of its own, so that the voice can be changed without the rest.
-- The pointer can be left out. Clicks can be shown, and keys that are pressed with a modifier.
+- The pointer can be left out, or shown larger. What was clicked and pressed is recorded beside the picture, not in it,
+  so that it can be shown, changed or left out afterwards.
 - Sound and picture stay together over an hour. A full disk, an unplugged microphone or a crash leaves a file that opens.
+
+Keystroke captions:
+
+- Shortcuts and named keys appear by themselves as captions while they are used, written as the menus of the desktop
+  write them: the symbols of Control, Option, Shift and Command in this order, then the key, as in Shift-Command-S.
+  Return, Tab, Escape, Delete, Space and the arrows have their symbols too; a modifier with a click counts as well.
+- Plain typing is never recorded or shown, not even in the file beside the picture: a password must not get into a film.
+- They are titles on a title track of their own, in a style made for them (keys on a rounded dark plate, lower middle),
+  so each can be moved, reworded, restyled or deleted, and all of them restyled at once. The same key several times in
+  a row is one caption with a count. They follow the picture when it is cut, moved or played faster.
+- Clicks show as a short ring at the pointer, in a color that can be chosen, and follow trims and speed as well.
 
 Edit and export:
 
@@ -293,5 +305,8 @@ Edit and export:
 - Text stays readable: the project takes the frame size and rate of the first recording, and a preset for the export of
   screen recordings keeps small text sharp.
 - Zoom to a part of the screen and back in a few clicks (Transform with keyframes underneath).
-- Waiting is cut or sped up; the voice can be recorded later over the finished picture (Voice-Over).
+- Zooms can be suggested where clicks were, each to be accepted, changed or removed.
+- Spotlight: everything but one part of the picture is darkened. Callouts: text with an arrow, and numbered steps.
+- Waiting is found by itself (no input and no change in the picture) and offered to be cut or
+  sped up; the voice can be recorded later over the finished picture (Voice-Over).
 - Something private is covered with Blur or a mask on a part of the picture.
