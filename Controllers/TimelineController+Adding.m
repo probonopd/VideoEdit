@@ -18,6 +18,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddSoundCommand.h"
 #import "VEClipStateCommand.h"
 
 /* A clip is not cut nearer to one of its ends than this. */
@@ -119,11 +120,12 @@ static const double kSmallestPiece = 0.11;
       if (placement == VEAddAtEnd)
         time = [[[timeline trackForKind: VETrackKindMusic].clips
                   valueForKeyPath: @"@max.timelineEnd"] doubleValue];
-      VEAddClipsCommand *part =
-        [[VEAddClipsCommand alloc] initWithTimeline: timeline
+      VEAddSoundCommand *part =
+        [[VEAddSoundCommand alloc] initWithTimeline: timeline
                                               clips: sounds
-                                            onTrack: VETrackKindMusic
-                                             atTime: time];
+                                   preferredTrackID: nil
+                                             atTime: time
+                                               name: _(@"Add to Film")];
       [parts addObject: part];
       [part release];
     }

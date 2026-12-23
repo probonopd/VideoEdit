@@ -250,6 +250,36 @@ int main(void)
        "and redo brings the same one");
   [stack undo];
   [stack undo];
+
+  /* --- added, dropped on a picture track and pasted sound as well --- */
+  [browser selectAssets: @[ s ]];
+  [controller setPlayheadTime: 1.0];
+  [window mediaBrowserDidRequestAddToTimeline: browser];
+  [controller setPlayheadTime: 2.0];
+  [window mediaBrowserDidRequestAddToTimeline: browser];
+  PASS([music.clips count] == 1 && [timeline.tracks count] == tracks + 1
+       && [[[timeline.tracks lastObject].clips firstObject] timelineStart]
+          == 2.0, "sound added where a sound is gets a track of its own");
+  [VETimelinePasteboard setPasteboardName: @"ve-test-placement"];
+  [controller timelineView].selectedClipIDs =
+    @[ [[music.clips firstObject] uniqueID] ];
+  [controller timelineViewDidRequestCopySelected: nil];
+  [controller timelineViewDidRequestPaste: nil];
+  PASS([music.clips count] == 1 && [timeline.tracks count] == tracks + 2,
+       "and so does pasted sound");
+  [stack undo];
+  [stack undo];
+  PASS([timeline.tracks count] == tracks, "each in one step");
+  VETrack *overlay = [timeline trackForKind: VETrackKindOverlay];
+  [(id <VETimelineViewDelegate>)controller
+                  timelineView: [controller timelineView]
+    requestInsertOfAssetsWithIDs: @[ s.uniqueID, p.uniqueID ]
+                        atTime: 2.0
+                 onTrackWithID: overlay.uniqueID];
+  PASS([overlay.clips count] == 1 && [timeline.tracks count] == tracks + 1,
+       "sound dropped on a picture track is no picture");
+  [stack undo];
+  [stack undo];
   drop(@[ p ], 0.0);
   PASS([music.clips count] == 0 && [timeline.tracks count] == tracks,
        "a photo has no sound to put there");
