@@ -141,13 +141,12 @@ NSString * const VEClipsGaveWayNotification = @"VEClipsGaveWayNotification";
   NSUInteger count = [clips count];
   if (count < 2)
     return;
-  double *begin = malloc(count * sizeof(double));
-  double *end = malloc(count * sizeof(double));
-  double *newEnd = malloc(count * sizeof(double));
-  double *later = malloc(count * sizeof(double));
-  if (begin == NULL || end == NULL || newEnd == NULL || later == NULL)
-    [NSException raise: NSMallocException format: @"No memory for %lu clips",
-                 (unsigned long)count];
+  NSMutableData *room =
+    [NSMutableData dataWithLength: 4 * count * sizeof(double)];
+  double *begin = [room mutableBytes];
+  double *end = begin + count;
+  double *newEnd = end + count;
+  double *later = newEnd + count;
   for (NSUInteger i = 0; i < count; i++)
     {
       VEClip *clip = clips[i];
@@ -173,10 +172,6 @@ NSString * const VEClipsGaveWayNotification = @"VEClipsGaveWayNotification";
         }
       newEnd[i] = clip.timelineEnd;
     }
-  free(begin);
-  free(end);
-  free(newEnd);
-  free(later);
 }
 
 @end
