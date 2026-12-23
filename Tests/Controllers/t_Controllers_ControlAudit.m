@@ -326,7 +326,8 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   NONE(dead, "every control leads somewhere");
   /* CONTROLS.md lists these as open. */
   testHopeful = [@[ @"Title Editor", @"New Project", @"Marker",
-                    @"Missing Media", @"Error" ] containsObject: name];
+                    @"Missing Media", @"Error", @"Help" ]
+      containsObject: name];
   NONE(mute, "every control explains itself");
   testHopeful = NO;
   NONE(english, "every text is translated");

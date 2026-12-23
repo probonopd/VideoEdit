@@ -63,14 +63,14 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Locate Missing Media | ok | 3 | ok | ok | 4 | n.a. |
 | Error message | ok | 3 | n.a. | ok | ok | n.a. |
 | Archive Project | - | - | n.a. | - | - | n.a. |
-| Help, Keyboard Shortcuts, Glossary | ok | n.a. | n.a. | ok | n.a. | n.a. |
+| Help, Keyboard Shortcuts, Glossary | ok | 3 | n.a. | ok | - | n.a. |
 
 ## Open
 
 1. M and S are drawn by the timeline, so Tab does not reach them. The Mixer has the same two, and there it does.
 2. Cut to Angle > Angle 1 and Angle 2 can be chosen in an empty film and then only beep.
 3. No tooltip: the text of the Title Editor, Create, the name field of the marker and rename dialogs, the list and Done
-   of Locate Missing Media, Details of the error message.
+   of Locate Missing Media, Details of the error message, the list of topics in the Help window.
 4. Escape does not close Subtitles and Preferences while a field is being typed in, and Locate Missing Media has no
    key for leaving. The Mixer, which has no field, closes.
 
