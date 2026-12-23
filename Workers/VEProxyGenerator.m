@@ -6,6 +6,7 @@
 
 #import "VEProxyGenerator.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 #import <sys/select.h>
 #import <sys/wait.h>
@@ -124,7 +125,7 @@
 
   @try
     {
-      [task launch];
+      [task launchRegistered];
     }
   @catch (NSException *exception)
     {

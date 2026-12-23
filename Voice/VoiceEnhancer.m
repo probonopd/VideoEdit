@@ -179,9 +179,16 @@ static const NSUInteger kKeptCharacters = 32768;
 {
   NSTask *task = [[NSTask new] autorelease];
   NSPipe *pipe = [NSPipe pipe];
-  [task setLaunchPath: _ffmpegPath];
-  [task setArguments: arguments];
-  [task setStandardInput: [NSFileHandle fileHandleWithNullDevice]];
+  /* GNUstep enters a process into its list after it has started. The run
+   * loop of another thread can collect one that ends at once before that,
+   * and this one would wait for it without end. So a shell waits for a line
+   * and then becomes ffmpeg; the line is written when the list is right. */
+  NSPipe *gate = [NSPipe pipe];
+  [task setLaunchPath: @"/bin/sh"];
+  [task setArguments:
+    [@[ @"-c", @"IFS= read -r go && exec \"$0\" \"$@\"", _ffmpegPath ]
+      arrayByAddingObjectsFromArray: arguments]];
+  [task setStandardInput: gate];
   [task setStandardOutput: [NSFileHandle fileHandleWithNullDevice]];
   [task setStandardError: pipe];
 
@@ -191,8 +198,15 @@ static const NSUInteger kKeptCharacters = 32768;
   if (!cancelled)
     {
       NS_DURING
+        if (![[NSFileManager defaultManager]
+               isExecutableFileAtPath: _ffmpegPath])
+          [NSException raise: NSInvalidArgumentException
+                      format: @"There is no program %@", _ffmpegPath];
         [task launch];
         _task = [task retain];
+        [[gate fileHandleForWriting] writeData:
+          [@"\n" dataUsingEncoding: NSASCIIStringEncoding]];
+        [[gate fileHandleForWriting] closeFile];
       NS_HANDLER
         problem = [localException reason] ?: [localException name];
       NS_ENDHANDLER

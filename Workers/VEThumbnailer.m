@@ -9,6 +9,7 @@
 #import "VEWaveformStore.h"
 #import "VEProbeWorker.h"
 #import "VEThumbnailCache.h"
+#import "NSTask+VELaunch.h"
 
 @implementation VEThumbnailer
 
@@ -79,7 +80,7 @@
   task.arguments = arguments;
   task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
   task.standardError = [NSFileHandle fileHandleWithNullDevice];
-  [task launch];
+  [task launchRegistered];
   [task waitUntilExit];
 
   NSFileManager *fm = [NSFileManager defaultManager];

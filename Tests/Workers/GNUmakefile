@@ -8,44 +8,44 @@ TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_VoiceCache
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m
 t_Workers_Thumbnailer_OBJC_FILES = t_Workers_Thumbnailer.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VEThumbnailer.m ../../Workers/VEThumbnailCache.m \
 	../../Workers/VEWaveformStore.m
 t_Workers_Waveform_OBJC_FILES = t_Workers_Waveform.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VEWaveformStore.m
 t_Workers_ImportQueue_OBJC_FILES = t_Workers_ImportQueue.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
 	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
 
 t_Workers_ImportOddFiles_OBJC_FILES = t_Workers_ImportOddFiles.m \
 	VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
 	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
 
 t_Workers_PrepareAssets_OBJC_FILES = t_Workers_PrepareAssets.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
 	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
 
 t_Workers_ExportFinisher_OBJC_FILES = t_Workers_ExportFinisher.m VETestFixtures.m \
-	../../Model/VEToolLocator.m ../../Workers/VEExportFinisher.m
+	../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEExportFinisher.m
 
 t_Workers_Archive_OBJC_FILES = t_Workers_Archive.m \
 	$(wildcard ../../Model/*.m) ../../Workers/VEArchiveWriter.m
 
 t_Workers_Waiting_OBJC_FILES = t_Workers_Waiting.m \
-	../../Model/VEToolLocator.m ../../Model/VEInputEvents.m \
+	../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Model/VEInputEvents.m \
 	../../Workers/VEBackgroundTask.m ../../Workers/VEWaitingFinder.m
 t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
 	../../Workers/VECaptureProcess.m \
@@ -53,7 +53,7 @@ t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Workers/VEXConnection.m
 
 t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
-	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEWaveformStore.m \
 	../../Workers/VEProxyManager.m ../../Workers/VEProxyGenerator.m
 

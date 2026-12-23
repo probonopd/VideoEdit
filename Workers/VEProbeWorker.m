@@ -6,6 +6,7 @@
 
 #import "VEProbeWorker.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
 
@@ -43,7 +44,7 @@ static NSError *ProbeError(VEImportError code, NSString *message)
   task.standardOutput = stdoutPipe;
   task.standardError = [NSFileHandle fileHandleWithNullDevice];
 
-  [task launch];
+  [task launchRegistered];
   NSData *output = [[stdoutPipe fileHandleForReading] readDataToEndOfFile];
   [task waitUntilExit];
 
@@ -81,7 +82,7 @@ static NSError *ProbeError(VEImportError code, NSString *message)
   NSPipe *pipe = [NSPipe pipe];
   task.standardOutput = pipe;
   task.standardError = pipe;
-  [task launch];
+  [task launchRegistered];
   NSData *output = [[pipe fileHandleForReading] readDataToEndOfFile];
   [task waitUntilExit];
   NSString *text = [[[NSString alloc] initWithData: output

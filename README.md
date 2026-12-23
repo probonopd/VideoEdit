@@ -37,11 +37,12 @@ The same way in more detail, with everything explained, is in the application: *
 ## Show software on the screen
 
 1. **File > Record...**, choose the entire screen, a window or an area, and a microphone if you want to speak.
+   **Enhance Voice** beside it makes the voice clear.
 2. **Start Recording**, show it, and stop with the shortcut that the countdown names. The recording is then in the film,
    with every sound on a track of its own. Shortcuts become captions; other typing is not recorded as keys, but what a
    program shows of it on the screen is in the picture.
-3. To speak afterwards, **File > Record Voice-Over...** plays the film meanwhile. **Clip > Volume > Enhance Voice** makes
-   a voice clear.
+3. To speak afterwards, **File > Record Voice-Over...** plays the film meanwhile. For any other recording there is
+   **Clip > Volume > Enhance Voice**.
 4. **Clip > Zoom to Clicks...** and **Clip > Zoom to Area...** enlarge what is hard to see, **Clip > Shorten Waiting...**
    takes out the places where nothing happens, **Clip > Hide Area...** covers something private.
 5. **File > Export...** with **Screen Recording** keeps small text sharp.

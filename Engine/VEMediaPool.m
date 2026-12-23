@@ -172,12 +172,23 @@ typedef struct
 }
 @end
 
+/* An even number close to a size, not larger than the frame. */
+static int VEEvenSize(int size, int frame)
+{
+  return size % 2 == 0 ? size : size < frame ? size + 1 : size - 1;
+}
+
 /* Asked for a small picture with transparency, FFmpeg's reader first
  * converts the whole picture of the file to RGBA and that is then scaled,
  * which for Full HD takes longer than decoding it. Large video that has no
  * transparency is therefore scaled as it is and converted afterwards, by
  * mlt_frame_get_image, to what was asked for. Small video costs little
- * either way and keeps its full colour resolution. */
+ * either way and keeps its full colour resolution.
+ *
+ * MLT counts too few lines and columns of colour when a size is odd, and
+ * shows strips of cyan and green for the last ones, so all sizes are even
+ * here. This is asked for the size of the clip in the frame, before MLT adds
+ * the black beside it. */
 static int VEGetImageScaledFirst(mlt_frame frame, uint8_t **image,
                                  mlt_image_format *format, int *width,
                                  int *height, int writable)
@@ -187,7 +198,8 @@ static int VEGetImageScaledFirst(mlt_frame frame, uint8_t **image,
   int w = mlt_properties_get_int(media, "meta.media.width");
   int h = mlt_properties_get_int(media, "meta.media.height");
   if (*format == mlt_image_rgba && w * h >= 1280 * 720
-      && *width < w && *height < h)
+      && w % 2 == 0 && h % 2 == 0 && *width < w && *height < h
+      && *width >= 16 && *height >= 16)
     {
       char name[64];
       snprintf(name, sizeof(name), "meta.media.%d.codec.pix_fmt",
@@ -196,7 +208,14 @@ static int VEGetImageScaledFirst(mlt_frame frame, uint8_t **image,
       if (pixels != NULL && (strcmp(pixels, "yuv420p") == 0
                              || strcmp(pixels, "yuvj420p") == 0
                              || strcmp(pixels, "yuv420p10le") == 0))
-        *format = mlt_image_yuv420p;
+        {
+          mlt_properties p = MLT_FRAME_PROPERTIES(frame);
+          *format = mlt_image_yuv420p;
+          *width =
+            VEEvenSize(*width, mlt_properties_get_int(p, "resize_width"));
+          *height =
+            VEEvenSize(*height, mlt_properties_get_int(p, "resize_height"));
+        }
     }
   return mlt_frame_get_image(frame, image, format, width, height, writable);
 }
@@ -218,6 +237,20 @@ static void VEScaleBeforeConverting(mlt_producer producer)
   filter->child = producer;
   mlt_properties_set_int(MLT_FILTER_PROPERTIES(filter), "_loader", 1);
   mlt_producer_attach(producer, filter);
+  /* Right before the filter that adds what is missing to the frame's size;
+   * the loader gives one to every medium. */
+  mlt_service service = MLT_PRODUCER_SERVICE(producer);
+  int count = mlt_service_filter_count(service);
+  for (int i = 0; i < count - 1; i++)
+    {
+      const char *name = mlt_properties_get(
+        MLT_FILTER_PROPERTIES(mlt_service_filter(service, i)), "mlt_service");
+      if (name != NULL && strcmp(name, "resize") == 0)
+        {
+          mlt_service_move_filter(service, count - 1, i);
+          break;
+        }
+    }
   mlt_filter_close(filter);
 }
 
