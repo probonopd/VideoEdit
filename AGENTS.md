@@ -120,10 +120,6 @@ types a word that stands for a password and searches every file for it.
   never get there, nor into a log; `t_Model_InputEvents` and `record.sh` check.
 - While recording, everything is in `<time>.recording`; a folder of that name
   that is left over is offered at the next start.
-- The control in the menu bar is hidden from the film by an overlay in
-  FFmpeg: the bar's own pixels, grabbed just before it starts. What must not
-  be seen at the start has to be off the screen 0.2 s before the film begins;
-  `VECaptureController` cuts the beginning when a busy machine is later.
 - End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
   meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
 - Sound is ALSA on Linux, OSS on the BSDs (sndio on OpenBSD), and nothing

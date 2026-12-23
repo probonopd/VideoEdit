@@ -169,17 +169,14 @@ static const NSUInteger kFewestContents = 5;
          @"type is in the picture. The captions are on a title track of "
          @"their own."),
        @[ @[ _(@"Clicks") ], @[ _(@"Keys") ] ] ],
-    @[ _(@"4. Record: Click %@. During the countdown a large red "
-         @"button names the shortcut that stops the recording. It "
-         @"then moves into the menu bar, or beside the window or "
-         @"area, and stays there. Show what you want to show and "
-         @"click %@ in it at the end. %@ beside it leaves out what "
-         @"should not be in the film. The film shows neither the "
-         @"buttons nor the way of the mouse to them at the end. "
-         @"Without a menu bar they are at the top right and in the "
-         @"film. Other shortcuts can be set in %@, beside %@ and %@. "
-         @"The recording then is in the film and can be played."),
-       @[ @[ _(@"Start Recording") ], @[ _(@"Stop") ], @[ _(@"Pause") ],
+    @[ _(@"4. Record: Click %@. After the countdown show what you want "
+         @"to show. The line above the button names the two shortcuts: "
+         @"one stops the recording, the other pauses it, for what should "
+         @"not be in the film. Beside a window or an area there are also "
+         @"%@ and %@ to click. Other shortcuts can be set in %@, beside "
+         @"%@ and %@. The recording then is in the film and can be "
+         @"played."),
+       @[ @[ _(@"Start Recording") ], @[ _(@"Pause") ], @[ _(@"Stop") ],
           @[ @"VideoEdit", _(@"Preferences...") ],
           @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
     @[ _(@"5. Voice-Over: You can also speak afterwards. Choose %@ and "
