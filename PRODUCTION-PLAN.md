@@ -241,6 +241,9 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 4. Decided on 2026-12-22: technical terms are not hidden or paraphrased. The interface uses the proper names of the
    industry and explains them in tooltips.
 
+5. Decided on 2026-12-23: showing software on the screen, with or without a spoken commentary, is one of the main uses.
+   Section 13 says what that needs.
+
 ## 12. Reports
 
 ### Phase 0, 2026-12-22
@@ -268,3 +271,27 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 - `JOURNEYS.md` holds 33 findings. The menus Clip, Playback and Help, the clip's context menu and Speed are in place;
   the first round is being repeated with the finished parts.
 - Tooltips had been switched off in the application's own code. They work, and explain the terms of the industry.
+
+## 13. Software demonstrations
+
+Somebody records an application while using it, talks about it or not, cuts out the waiting and the mistakes, and
+exports the film. This is a main use, so it is done as well as import and export, in all six steps of section 3.
+
+Record:
+
+- The entire screen, one window or an area drawn with the mouse; what is recorded is outlined, outside of the picture.
+- VideoEdit gets out of the way: its windows hide after a countdown, and they are never in the recording. A shortcut
+  that works in every application and a small control stop and pause it; how to stop is said before it starts.
+- Microphones are listed by name, with a level meter before and during the recording. The sound of the computer can be
+  recorded too. Each sound is a track of its own, so that the voice can be changed without the rest.
+- The pointer can be left out. Clicks can be shown, and keys that are pressed with a modifier.
+- Sound and picture stay together over an hour. A full disk, an unplugged microphone or a crash leaves a file that opens.
+
+Edit and export:
+
+- The recording lands in the film as one step to undo, voice and picture linked in time.
+- Text stays readable: the project takes the frame size and rate of the first recording, and a preset for the export of
+  screen recordings keeps small text sharp.
+- Zoom to a part of the screen and back in a few clicks (Transform with keyframes underneath).
+- Waiting is cut or sped up; the voice can be recorded later over the finished picture (Voice-Over).
+- Something private is covered with Blur or a mask on a part of the picture.
