@@ -383,7 +383,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
         [[_textView textContainer] setWidthTracksTextView: YES];
         [_textView setFont: RowFont()];
         [_textView setRichText: NO];
-        [_textView setToolTip: _toolTip];
+        [_textScroller setToolTip: _toolTip];
         [_textView setDelegate: target];
         [_textScroller setDocumentView: _textView];
         [view addSubview: _textScroller];

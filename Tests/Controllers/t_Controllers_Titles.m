@@ -15,6 +15,7 @@
 #import "TimelineController.h"
 #import "VEProject.h"
 #import "VETimeline.h"
+#import "VETimelineView.h"
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VECommandStack.h"
@@ -153,6 +154,27 @@ int main(void)
     [[NSFileManager defaultManager] removeItemAtPath:
       [file stringByAppendingPathExtension: @"d"] error: NULL];
   }
+  /* --- a second one at the same time, seen as soon as it is there --- */
+  VEClip *over = [VEClip titleClipWithText: @"Anna" durationSeconds: 3.0];
+  over.titlePayload = @{ VETitleTextKey: @"Anna",
+                         VETitleFadeInSecondsKey: @0.5 };
+  NSString *overID = [[over.uniqueID copy] autorelease];
+  NSUInteger tracks = [timeline.tracks count];
+  [controller setPlayheadTime: 5.0];
+  [controller titlePanelDidCreateTitleClip: over];
+  [over release];
+  PASS([[timeline trackForKind: VETrackKindTitles].clips count] == 1
+       && [timeline.tracks count] == tracks + 1
+       && [timeline.tracks lastObject].kind == VETrackKindTitles
+       && [timeline clipWithID: overID].timelineStart == 5.0,
+       "a title over another title gets a track of its own");
+  PASS(fabs([controller playheadTime] - 5.52) < 0.03,
+       "the playhead goes where the title has faded in (%g)",
+       [controller playheadTime]);
+  PASS_EQUAL([controller timelineView].selectedClipIDs, @[ overID ],
+             "and the new title is selected");
+  [document.commandStack undo];
+  PASS([timeline.tracks count] == tracks, "one undo takes both back");
 
   [document close];
   [document release];

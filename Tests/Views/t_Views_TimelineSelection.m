@@ -80,6 +80,29 @@ int main(void)
   PASS(delegate->changes == 1,
        "an empty click without a selection is no change");
 
+  /* One of several selected clips: they stay selected while they could be
+   * dragged together, but a plain click means only the one. */
+  VEClip *other = [VEClip clipWithAssetID: @"asset"];
+  other.sourceOut = 2.0;
+  [project.timeline appendClipsToMain: @[ other ]];
+  [view reloadData];
+  view.selectedClipIDs = @[ clip.uniqueID, other.uniqueID ];
+  NSUInteger before = delegate->changes;
+  NSPoint on = NSMakePoint([view.layout xForTime: 1.0],
+    [view.layout yForTrack: project.timeline.mainTrack] + 30);
+  [view mouseDown: clickInView(view, on)];
+  PASS([view.selectedClipIDs count] == 2, "both can still be dragged");
+  [view mouseUp: clickInView(view, on)];
+  PASS([view.selectedClipIDs isEqual: @[ clip.uniqueID ]]
+       && delegate->changes == before + 1,
+       "a click on one of several selected clips selects only that one");
+  on.x = [view.layout xForTime: other.timelineStart] + 2.0;
+  [view mouseDown: clickInView(view, on)];
+  [view mouseUp: clickInView(view, on)];
+  PASS([view.selectedClipIDs isEqual: @[ other.uniqueID ]],
+       "and so does one on the edge of a clip");
+
+
   view.delegate = nil;
   [delegate release];
   [arp release];

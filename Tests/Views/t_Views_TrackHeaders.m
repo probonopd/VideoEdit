@@ -78,6 +78,7 @@ int main(void)
   [scrollView setDocumentView: view];
   [window setContentView: scrollView];
   view.project = project;
+  [view reloadData];
 
   VETimelineLayout *layout = view.layout;
   VETrack *main = project.timeline.mainTrack;
@@ -150,6 +151,10 @@ int main(void)
   /* --- what a title clip is called --- */
   VEClip *words = [[VEClip titleClipWithText: @"The End"
                              durationSeconds: 3.0] autorelease];
+  VEClip *still = [[VEClip clipWithAssetID: @"beach"] autorelease];
+  still.frozen = YES;
+  PASS([[view labelOfClip: still] hasPrefix: _(@"Freeze Frame")],
+       "a freeze frame is told from the clip it was taken from");
   PASS_EQUAL([view labelOfClip: words], @"T: The End",
              "a title clip shows its text");
   words = [[VEClip titleClipWithText: @"Camera\nAnna\nBen"
@@ -186,6 +191,42 @@ int main(void)
   [view mouseUp: mouseEvent(view, onClip, NSLeftMouseUp)];
   PASS([view.selectedClipIDs count] == 1,
        "and a click beside the header still selects the clip there");
+
+  /* --- more tracks than there is room for --- */
+  PASS([view rulerTop] == [layout trackAreaHeight],
+       "the ruler is right below the tracks (%g, %g, %s)", [view rulerTop],
+       [layout trackAreaHeight],
+       [NSStringFromRect([view visibleRect]) UTF8String]);
+  for (int i = 0; i < 6; i++)
+    [project.timeline addTrackOfKind: VETrackKindMusic
+                           mediaType: VETrackMediaTypeAudio];
+  [view reloadData];
+  NSRect seen = [view visibleRect];
+  PASS([layout trackAreaHeight] > NSMaxY(seen)
+       && NSMaxY(seen) - [view rulerTop] == [layout rulerHeight],
+       "and stays in sight when they do not all fit");
+  NSPoint onRuler = NSMakePoint([layout xForTime: 2.0], [view rulerTop] + 12);
+  [view mouseDown: mouseEvent(view, onRuler, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, onRuler, NSLeftMouseUp)];
+  PASS(fabs(view.playheadTime - 2.0) < 1e-6 && [view.selectedClipIDs count] == 1,
+       "where a click still moves the playhead (%g)", view.playheadTime);
+
+  /* --- a clip on a track that is out of sight --- */
+  VETrack *last = [[project.timeline tracks] lastObject];
+  VEClip *hidden = [VEClip clipWithAssetID: @"none"];
+  hidden.sourceOut = 2.0;
+  [last addClip: hidden];
+  [view reloadData];
+  [view revealTrackOfClipWithID: hidden.uniqueID];
+  seen = [view visibleRect];
+  CGFloat top = [layout yForTrack: last];
+  PASS(top >= NSMinY(seen)
+       && top + [layout rowHeightForTrack: last] <= [view rulerTop] + 0.5,
+       "its track scrolls into sight, above the ruler");
+  [view revealPlayhead];
+  PASS(NSMinY([view visibleRect]) == NSMinY(seen),
+       "and stays there when the film follows the playhead");
+  [hidden release];
 
   view.delegate = nil;
   [switches release];
