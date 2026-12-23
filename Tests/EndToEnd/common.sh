@@ -38,6 +38,10 @@ fail() {
 }
 pass() { echo "PASS: $*"; }
 
+# JACK has places for eight servers, and one that died keeps its place. When
+# they are all taken no server starts, so forget them while none is running.
+pgrep -x jackd >/dev/null || rm -f /dev/shm/jack-shm-registry 2>/dev/null
+
 for tool in Xvfb xdotool sudo; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done

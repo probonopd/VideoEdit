@@ -92,7 +92,8 @@ t_Workers_SoundScan_OBJC_FILES = t_Workers_SoundScan.m \
 t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEWaveformStore.m \
-	../../Workers/VEProxyManager.m ../../Workers/VEProxyGenerator.m
+	../../Workers/VEProxyManager.m ../../Workers/VEProxyGenerator.m \
+	../../Workers/VEDecodeSpeed.m
 
 t_Workers_VoiceCache_OBJC_FILES = t_Workers_VoiceCache.m \
 	$(wildcard ../../Model/*.m) ../../Workers/VEWaveformStore.m \

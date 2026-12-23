@@ -30,6 +30,7 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VEVoicePreparation.h"
+#import "VEProxyPreparation.h"
 #import "VEBuildOptions.h"
 #if VE_SPEECH
 #import "VEFilmSpeech.h"
@@ -58,6 +59,7 @@
 #if VE_SPEECH
 @synthesize speech = _speech;
 #endif
+@synthesize proxyPreparation = _proxyPreparation;
 
 - (instancetype)init
 {
@@ -83,6 +85,8 @@
              object: _commandStack];
       _voicePreparation =
         [[VEVoicePreparation alloc] initWithDocument: self];
+      _proxyPreparation =
+        [[VEProxyPreparation alloc] initWithDocument: self];
 #if VE_SPEECH
       _speech = [[VEFilmSpeech alloc] initWithDocument: self];
 #endif
@@ -102,6 +106,8 @@
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_voicePreparation stop];
   [_voicePreparation release];
+  [_proxyPreparation stop];
+  [_proxyPreparation release];
 #if VE_SPEECH
   [_speech stop];
   [_mainWindowController.transcriptController stop];
@@ -370,6 +376,7 @@
   if (tlView != nil)
     tlView.project = _project;
   [_voicePreparation update];
+  [_proxyPreparation update];
 #if VE_SPEECH
   [_speech update];
 #endif
@@ -504,6 +511,7 @@
 - (void)showRelinkedMedia
 {
   [_voicePreparation update];
+  [_proxyPreparation update];
 #if VE_SPEECH
   [_speech update];
 #endif
@@ -544,39 +552,6 @@
 {
   if (_timelineController && [_timelineController respondsToSelector: @selector(viewerDidChangeRange:)])
     [_timelineController viewerDidChangeRange: viewer];
-}
-
-- (void)viewerWillStartPlayback:(id)viewer
-{
-  (void)viewer;
-  VEProxyMode mode = _project.settings.proxyMode;
-  if (mode == VEProxyModeAsk)
-    {
-      NSAlert *alert = [[NSAlert alloc] init];
-      [alert setMessageText: _(@"Use Proxy for Playback?")];
-      [alert setInformativeText: _(@"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality.")];
-      [alert addButtonWithTitle: _(@"Use Proxy")];
-      [alert addButtonWithTitle: _(@"Use Original")];
-      [alert setAlertStyle: NSInformationalAlertStyle];
-      NSInteger result = [alert runModal];
-      [alert release];
-      if ([_engine respondsToSelector: @selector(setUseProxies:)])
-        [(id)_engine setUseProxies: (result == NSAlertFirstButtonReturn) ? YES : NO];
-    }
-  else
-    {
-      BOOL useProxy = (mode == VEProxyModeAutomatic);
-      if ([_engine respondsToSelector: @selector(setUseProxies:)])
-        [(id)_engine setUseProxies: useProxy];
-    }
-}
-
-- (void)updateEngineProxySetting
-{
-  VEProxyMode mode = _project.settings.proxyMode;
-  BOOL useProxy = (mode == VEProxyModeAutomatic);
-  if ([_engine respondsToSelector: @selector(setUseProxies:)])
-    [(id)_engine setUseProxies: useProxy];
 }
 
 @end

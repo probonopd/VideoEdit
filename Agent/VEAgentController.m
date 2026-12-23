@@ -716,10 +716,6 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
       @"time has to be from 0 to %g seconds, the end of the film.", length);
   if (play && length <= 0.0)
     return VERefuse (error, VEAgentErrorRefused, @"The film is empty.");
-  if (play && film.project.settings.proxyMode == VEProxyModeAsk)
-    return VERefuse (error, VEAgentErrorRefused,
-      @"This project asks the user before it plays whether to use proxies. "
-      @"They have to press Play themselves.");
   if (play && [[VECapturePanel sharedPanel] isRecording])
     return VERefuse (error, VEAgentErrorRefused,
       @"The user is recording, and the film would be heard in it.");

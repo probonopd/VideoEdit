@@ -18,7 +18,6 @@
 
 /* file: a film that is already exported, or nil for the film itself. */
 - (void)showForProject:(VEProject *)project
-                engine:(id<VEMediaEngine>)engine
                   name:(NSString *)name
               playhead:(double)playhead
                   file:(NSString *)file;

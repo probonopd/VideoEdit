@@ -18,7 +18,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_NewProject t_Controllers_Titles \
 	t_Controllers_MenuValidation t_Controllers_AddMedia \
 	t_Controllers_MediaLibrary t_Controllers_BatchEdits \
-	t_Controllers_LargeProject \
+	t_Controllers_LargeProject t_Controllers_Proxies \
 	t_Controllers_ErrorPanel t_Controllers_Subtitles t_Controllers_TitleTemplatePlugins \
 	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing \
 	t_Controllers_Multicam t_Controllers_Capture t_Controllers_Suggestions \
@@ -78,6 +78,7 @@ t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
 t_Controllers_BatchEdits_OBJC_FILES = t_Controllers_BatchEdits.m
 t_Controllers_LargeProject_OBJC_FILES = t_Controllers_LargeProject.m
+t_Controllers_Proxies_OBJC_FILES = t_Controllers_Proxies.m
 t_Controllers_ErrorPanel_OBJC_FILES = t_Controllers_ErrorPanel.m
 t_Controllers_Subtitles_OBJC_FILES = t_Controllers_Subtitles.m
 t_Controllers_TitleTemplatePlugins_OBJC_FILES = t_Controllers_TitleTemplatePlugins.m

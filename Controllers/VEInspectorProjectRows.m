@@ -241,7 +241,7 @@ static BOOL IsSameRate(double a, double b)
                                 label: _(@"Proxies:")];
   proxies.undoName = _(@"Proxies");
   proxies.toolTip =
-    _(@"Proxies are smaller copies of large videos that make editing smoother. The export always uses the original media");
+    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none");
   proxies.choices = @[ @[ _(@"Automatic"), @(VEProxyModeAutomatic) ],
                        @[ _(@"Never"), @(VEProxyModeNever) ],
                        @[ _(@"Ask"), @(VEProxyModeAsk) ] ];
@@ -305,6 +305,28 @@ static BOOL IsSameRate(double a, double b)
     [inspector performSelector: @selector(refresh) withObject: nil
                     afterDelay: 0.0];
   };
+
+  VEProxyManager *manager = [VEProxyManager sharedManager];
+  VEInspectorRow *proxies =
+    [self cacheRowNamed: @"storage.proxies"
+                   size: _(@"Proxies: %@")
+                  bytes: [manager.folderSize bytes]
+                  clear: _(@"Remove Proxies")
+                     to: storage];
+  proxies.toolTip =
+    _(@"Frees the space on the disk. Your videos stay as they are and are shown from their own files again");
+  proxies.perform = ^(id sender) {
+    (void)sender;
+    [[VEProxyManager sharedManager] removeAllProxies];
+    [inspector performSelector: @selector(refresh) withObject: nil
+                    afterDelay: 0.0];
+  };
+  [storage.rows addObject: [VEInspectorRow noteWithText:
+    [NSString stringWithFormat:
+      _(@"Proxies that no project has used for %d days are removed, and the ones longest unused when all take more than %@. Removed proxies are made again when a project that needs them is opened."),
+      manager.daysKept,
+      [NSByteCountFormatter stringFromByteCount: manager.limitBytes
+                      countStyle: NSByteCountFormatterCountStyleFile]]]];
   return storage;
 }
 

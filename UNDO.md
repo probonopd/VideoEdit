@@ -39,4 +39,5 @@ the project after each of them.
 | Recognizing speech | It finds out what is in a file and changes nothing in the film. The words are kept for the file, not in the project. |
 | Copy | Changes the pasteboard only. Cut and Paste are undone. |
 | Clearing the thumbnail and waveform caches | Nothing is lost: they are made again when they are needed. |
+| Removing the proxies | Nothing is lost: the videos are shown from their own files, and proxies are made again when a project that needs them is opened. |
 | Opening a dialog, a menu or a file chooser | Only what is chosen there is an edit. |

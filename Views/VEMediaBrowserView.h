@@ -54,6 +54,8 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
  * between 0 and 1; a nil text takes the line away. */
 - (void)showActivity:(NSString *)text fraction:(double)fraction;
 - (void)setActivityStopTarget:(id)target action:(SEL)action;
+/* What the Stop button beside the work gives up. */
+- (void)setActivityStopToolTip:(NSString *)toolTip;
 @property (nonatomic, readonly) NSString *activityText;
 
 /* What the pointer resting on a file tells about it. */

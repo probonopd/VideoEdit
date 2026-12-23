@@ -38,8 +38,6 @@
 "Archive Project..." = "Archive Project...";
 "Archive cancelled." = "Archive cancelled.";
 "Ask" = "Ask";
-"Asset has no file URL." = "Asset has no file URL.";
-"Asset is nil or has no ID." = "Asset is nil or has no ID.";
 "Audio Bitrate:" = "Audio Bitrate:";
 "Audio Ducking" = "Audio Ducking";
 "Audio Gain" = "Audio Gain";
@@ -131,7 +129,6 @@
 "Fade In:" = "Fade In:";
 "Fade Out:" = "Fade Out:";
 "Faded" = "Faded";
-"Failed to launch ffmpeg: %@" = "Failed to launch ffmpeg: %@";
 "File" = "File";
 "File: %@" = "File: %@";
 "Filter the library by name" = "Filter the library by name";
@@ -256,7 +253,6 @@
 "Project fps and resolution must be positive." = "Project fps and resolution must be positive.";
 "Proxies" = "Proxies";
 "Proxies:" = "Proxies:";
-"Proxy generation was cancelled." = "Proxy generation was cancelled.";
 "Purple" = "Purple";
 "QuickTime MOV" = "QuickTime MOV";
 "Quit VideoEdit" = "Quit VideoEdit";
@@ -407,10 +403,6 @@
 "Unknown" = "Unknown";
 "Unmute Track" = "Unmute Track";
 "Unsolo Track" = "Unsolo Track";
-"Use Original" = "Use Original";
-"Use Proxy" = "Use Proxy";
-"Use Proxy for Playback?" = "Use Proxy for Playback?";
-"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality." = "Using proxy media (lower resolution) makes playback smoother. Use original media for best quality.";
 "VP9" = "VP9";
 "Vertical 1080x1920 timeline for short-form social content" = "Vertical 1080x1920 timeline for short-form social content";
 "Video Bitrate:" = "Video Bitrate:";
@@ -443,8 +435,6 @@
 "center-x" = "Center X";
 "center-y" = "Center Y";
 "ellipse" = "Ellipse";
-"ffmpeg exited with status %d" = "ffmpeg exited with status %d";
-"ffmpeg not found on PATH." = "ffmpeg not found on PATH.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip." = "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to record." = "ffmpeg was not found. VideoEdit needs FFmpeg to record.";
 "ffprobe was not found. VideoEdit needs FFmpeg to read media files." = "ffprobe was not found. VideoEdit needs FFmpeg to read media files.";
@@ -836,7 +826,6 @@
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "A piece of media in the timeline. Cutting or changing it never touches the file it comes from.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12.";
-"A smaller copy of a large video that is easier to play while editing. The exported film uses the original." = "A smaller copy of a large video that is easier to play while editing. The exported film uses the original.";
 "A track above the storyline. A picture on it covers what is below it, or shows in front of it when it is made smaller." = "A track above the storyline. A picture on it covers what is below it, or shows in front of it when it is made smaller.";
 "A value at one moment, such as a volume or a position. Between two keyframes the value changes smoothly from one to the other." = "A value at one moment, such as a volume or a position. Between two keyframes the value changes smoothly from one to the other.";
 "Add the media, from its in point to its out point, at the cut nearest to the playhead (Return in the library)" = "Add the media, from its in point to its out point, at the cut nearest to the playhead (Return in the library)";
@@ -1036,7 +1025,6 @@
 "Still Duration:" = "Still Duration:";
 "Still Duration" = "Still Duration";
 "The duration of still images, such as photos, that are added to the timeline from now on" = "The duration of still images, such as photos, that are added to the timeline from now on";
-"Proxies are smaller copies of large videos that make editing smoother. The export always uses the original media" = "Proxies are smaller copies of large videos that make editing smoother. The export always uses the original media";
 "Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed." = "Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed.";
 "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film" = "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film";
 "Makes the video brighter or darker as a whole. 100 percent changes nothing" = "Makes the video brighter or darker as a whole. 100 percent changes nothing";
@@ -1112,7 +1100,6 @@
 "Autosave After:" = "Autosave After:";
 "Width and height of the picture in new projects, in pixels. 1920 x 1080 is Full HD." = "Width and height of the picture in new projects, in pixels. 1920 x 1080 is Full HD.";
 "Frames per second (fps) in new projects. Choose what the camera records, usually 25 or 30." = "Frames per second (fps) in new projects. Choose what the camera records, usually 25 or 30.";
-"Proxies are small copies of large video files, made so that playback stays smooth while editing. The export always uses the originals." = "Proxies are small copies of large video files, made so that playback stays smooth while editing. The export always uses the originals.";
 "How soon after a change a recovery copy is written, from which the project can be restored after a crash. Your own file changes only when you save." = "How soon after a change a recovery copy is written, from which the project can be restored after a crash. Your own file changes only when you save.";
 "Position X:" = "Position X:";
 "Position Y:" = "Position Y:";
@@ -1584,3 +1571,21 @@
 "There is nothing between the In point and the Out point." = "There is nothing between the In point and the Out point.";
 "Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins." = "Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins.";
 "Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends." = "Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends.";
+"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none" = "A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none";
+"A smaller copy of a video that plays or scrubs badly on this computer: a large picture, a demanding codec such as HEVC, or keyframes far apart. VideoEdit measures that, makes the proxy in the background and shows it while you edit. The exported film always uses the original." = "A smaller copy of a video that plays or scrubs badly on this computer: a large picture, a demanding codec such as HEVC, or keyframes far apart. VideoEdit measures that, makes the proxy in the background and shows it while you edit. The exported film always uses the original.";
+"Proxies: %@" = "Proxies: %@";
+"Remove Proxies" = "Remove Proxies";
+"Frees the space on the disk. Your videos stay as they are and are shown from their own files again" = "Frees the space on the disk. Your videos stay as they are and are shown from their own files again";
+"Proxies that no project has used for %d days are removed, and the ones longest unused when all take more than %@. Removed proxies are made again when a project that needs them is opened." = "Proxies that no project has used for %d days are removed, and the ones longest unused when all take more than %@. Removed proxies are made again when a project that needs them is opened.";
+"Proxies wait while something is played, recorded or exported" = "Proxies wait while a film plays, records or exports";
+"Making proxy: %@" = "Making proxy: %@";
+"Making proxy: %@ (%lu more)" = "Making proxy: %@ (%lu more)";
+"Make Proxies?" = "Make Proxies?";
+"Make Proxies" = "Make Proxies";
+"Use Originals" = "Use Originals";
+"One video of this project plays badly on this computer. Making a proxy for it takes %@ in the background and %@ on the disk." = "One video of this project plays badly on this computer. Making a proxy for it takes %@ in the background and %@ on the disk.";
+"%lu videos of this project play badly on this computer. Making proxies for them takes %@ in the background and %@ on the disk." = "%lu videos of this project play badly on this computer. Making proxies for them takes %@ in the background and %@ on the disk.";
+"about a minute" = "about a minute";
+"about %d minutes" = "about %d minutes";
+"about %.1f hours" = "about %.1f hours";
+"Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use" = "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use";

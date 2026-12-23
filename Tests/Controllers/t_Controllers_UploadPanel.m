@@ -123,7 +123,6 @@ int main(void)
   NSString *film = VEUploadTestFilm([store pathOfFileNamed: @""], 700 * 1024);
   VEUploadPanel *panel = [VEUploadPanel sharedPanel];
   [panel showForProject: project
-                 engine: nil
                    name: @"Holiday"
                playhead: 0.0
                    file: film];
@@ -240,7 +239,7 @@ int main(void)
     label: @"The beach" color: nil]];
   [marked.timeline addMarker: [VETimelineMarker markerWithTime: 45.0
     label: @"The storm" color: nil]];
-  [panel showForProject: marked engine: nil name: @"Sea" playhead: 0.0
+  [panel showForProject: marked name: @"Sea" playhead: 0.0
                    file: film];
   PASS([[panel.visibilityPopup selectedItem] tag] == VEUploadVisibilityPrivate
          && [panel metadata].madeForKids == nil
