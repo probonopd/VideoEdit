@@ -40,9 +40,63 @@ static volatile BOOL sStop = NO;
 }
 @end
 
+/* A worker thread that starts a program, waits for it and is over. */
+@interface Passenger : NSObject
+@end
+
+static volatile int sOver = 0;
+
+@implementation Passenger
+- (void)run
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSTask *task = [[NSTask new] autorelease];
+  [task setLaunchPath: @"/bin/sh"];
+  [task setArguments: @[ @"-c", @"exit 0" ]];
+  [task launchRegistered];
+  while ([task isRunning])
+    ;
+  [pool release];
+  __sync_fetch_and_add(&sOver, 1);
+}
+@end
+
+/* The main thread can be the one that notices the end of a program. When the
+ * thread that started it was over by then, an exception came out of its run
+ * loop, which stops an application with a "Critical error". */
+static void testThreadsThatEnd(void)
+{
+  int raised = 0, count = 0;
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: 12.0];
+  while ([end timeIntervalSinceNow] > 0 && raised == 0)
+    {
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      int before = sOver;
+      for (int i = 0; i < 4; i++, count++)
+        [NSThread detachNewThreadSelector: @selector(run)
+                                 toTarget: [[Passenger new] autorelease]
+                               withObject: nil];
+      while (sOver < before + 4)
+        @try
+          {
+            [[NSRunLoop currentRunLoop]
+                 runMode: NSDefaultRunLoopMode
+              beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.0005]];
+          }
+        @catch (NSException *exception)
+          {
+            raised++;
+          }
+      [pool release];
+    }
+  PASS(raised == 0, "the end of a program disturbs nobody when the thread "
+       "that started it is over (%d exceptions, %d programs)", raised, count);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  testThreadsThatEnd();
   for (int i = 0; i < 4; i++)
     [NSThread detachNewThreadSelector: @selector(run)
                              toTarget: [[Neighbour new] autorelease]

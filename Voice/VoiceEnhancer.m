@@ -5,6 +5,7 @@
  */
 
 #import "VoiceEnhancer.h"
+#import "VoiceLauncher.h"
 
 #import <errno.h>
 #import <stdio.h>
@@ -202,7 +203,7 @@ static const NSUInteger kKeptCharacters = 32768;
                isExecutableFileAtPath: _ffmpegPath])
           [NSException raise: NSInvalidArgumentException
                       format: @"There is no program %@", _ffmpegPath];
-        [task launch];
+        [VoiceLauncher launch: task];
         _task = [task retain];
         [[gate fileHandleForWriting] writeData:
           [@"\n" dataUsingEncoding: NSASCIIStringEncoding]];

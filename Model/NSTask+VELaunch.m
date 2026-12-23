@@ -17,6 +17,84 @@ static NSString * const kScript =
   @"unset LC_ALL; LC_NUMERIC=C; export LC_NUMERIC; "
   @"IFS= read -r go && exec \"$0\" \"$@\"";
 
+/* The toolkit tells the thread that started a program when it has ended. The
+ * run loop of any thread can notice that end; when the starting thread is
+ * over by then, the toolkit raises an exception in the one that noticed,
+ * which can be the main thread. So all programs are started by one thread
+ * that never ends. */
+@interface VELauncher : NSObject
+{
+@public
+  NSTask *task;
+  NSException *problem;
+}
++ (void)launch:(NSTask *)task;
+@end
+
+@implementation VELauncher
+
++ (void)keepRunning:(NSConditionLock *)ready
+{
+  NSAutoreleasePool *outer = [NSAutoreleasePool new];
+  /* Without anything to wait for a run loop returns at once. */
+  [[NSRunLoop currentRunLoop] addPort: [NSPort port]
+                              forMode: NSDefaultRunLoopMode];
+  [ready lock];
+  [ready unlockWithCondition: 1];
+  for (;;)
+    {
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                               beforeDate: [NSDate distantFuture]];
+      [pool release];
+    }
+  [outer release];
+}
+
++ (NSThread *)thread
+{
+  static NSThread *thread = nil;
+  @synchronized (self)
+    {
+      if (thread == nil)
+        {
+          NSConditionLock *ready =
+            [[[NSConditionLock alloc] initWithCondition: 0] autorelease];
+          thread = [[NSThread alloc] initWithTarget: self
+                                           selector: @selector(keepRunning:)
+                                             object: ready];
+          [thread setName: @"VELauncher"];
+          [thread start];
+          [ready lockWhenCondition: 1];
+          [ready unlock];
+        }
+    }
+  return thread;
+}
+
+- (void)launch
+{
+  @try
+    {
+      [task launch];
+    }
+  @catch (NSException *exception)
+    {
+      problem = [exception retain];
+    }
+}
+
++ (void)launch:(NSTask *)task
+{
+  VELauncher *launcher = [[self new] autorelease];
+  launcher->task = task;
+  [launcher performSelector: @selector(launch) onThread: [self thread]
+                 withObject: nil waitUntilDone: YES];
+  [[launcher->problem autorelease] raise];
+}
+
+@end
+
 @implementation NSTask (VELaunch)
 
 + (NSUInteger)registeredLaunchCount
@@ -42,7 +120,7 @@ static NSString * const kScript =
   [self setArguments:
     [@[ @"-c", kScript, program ]
       arrayByAddingObjectsFromArray: [self arguments] ?: @[]]];
-  [self launch];
+  [VELauncher launch: self];
   __sync_fetch_and_add(&launchCount, 1);
   [[input fileHandleForWriting] writeData:
     [@"\n" dataUsingEncoding: NSASCIIStringEncoding]];
@@ -54,10 +132,6 @@ static NSString * const kScript =
 {
   while ([self isRunning])
     usleep(2000);
-  /* The toolkit announces the end through the thread's run loop and holds
-   * the task, with its pipes, until that has run once. */
-  [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
-                           beforeDate: [NSDate date]];
 }
 
 @end

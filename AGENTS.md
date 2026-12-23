@@ -275,6 +275,13 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   GNUstep enters a process into its list only after it has started, and the
   run loop of another thread can collect one that ends at once before that.
   Its `waitUntilExit` then never returns (an export hung like this).
+  `launchRegistered` also starts them from one thread that never ends: the
+  toolkit raises, possibly on the main thread, when the starting thread is
+  over before the end of the program is noticed. `Voice/VoiceLauncher` does
+  the same for `Voice/`.
+- Close a descriptor of an `NSPipe` or `NSFileHandle` with `-closeFile`,
+  never with `close()`: the handle closes the same number again later, which
+  by then can be another file.
 - `-[NSApplication stopModal]` from a timer ends the modal loop only with
   the next event; post one in a test (`t_Controllers_ErrorPanel`).
 
