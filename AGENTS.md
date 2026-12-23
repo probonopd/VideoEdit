@@ -35,11 +35,27 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   choice is written to `VEBuildOptions.h` only when it changes, so switching
   rebuilds what looks at it without `make clean`. The test tools read that
   file: build the application first, then the tests, with the same choice.
+  A test tool does not notice that the choice has changed: after switching,
+  remove `Tests/*/obj` (or `make clean` there) before building the tests.
   Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
   `Upload.strings`, never `_()`, or a build without it carries them.
   Check both builds after a change near it:
   `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
   with `youtube=no`.
+- The live stream (Record and Stream) is part of the same option:
+  `Upload/VELive*`, `Panels/VELive*`, `Workers/VELive*`. The recording
+  knows of it only inside `#if VE_UPLOAD` (`VECaptureSession`,
+  `VECaptureSetup.feed`), and does nothing unless a setup has a `feed`.
+  `strings VideoEdit.app/VideoEdit | grep -ci 'VELive\|Stream Key\|rtmp'`
+  is 0 with `youtube=no`.
+  `t_Workers_CaptureFeed` holds the FFmpeg arguments of a plain recording as
+  they were before the stream existed; a change of the recording has to
+  change them there on purpose. `Upload/DESIGN.md`, "Live streaming", says
+  why the pieces are as they are; read it before touching them.
+- End a stream's feed before its sender (`-[VELiveFeed close]`, then
+  `-[VELiveSender stop]`): an FFmpeg that waits for pictures does not
+  answer `q`, the end of its input does end it, and only then does it close
+  the stream as the server expects.
 
 ## Tests
 

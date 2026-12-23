@@ -5,8 +5,10 @@
  */
 
 #import <Foundation/Foundation.h>
+#import "VEBuildOptions.h"
 
 @class VESoundInput;
+@class VELiveFeed;
 
 typedef NS_ENUM(NSInteger, VECaptureKind)
 {
@@ -59,5 +61,10 @@ typedef NS_ENUM(NSInteger, VECaptureKind)
 @property (nonatomic, assign) BOOL showsPointer;
 /* 30 unless set. */
 @property (nonatomic, assign) int framesPerSecond;
+#if VE_UPLOAD
+/* Nil unless another program gets a copy of what is recorded; the
+ * recording is the same with it and without. */
+@property (nonatomic, strong) VELiveFeed *feed;
+#endif
 
 @end

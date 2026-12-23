@@ -5,8 +5,9 @@
 #                        Transcript/, none of their texts, menu items and
 #                        help, no recognizer in the application. What a
 #                        project knows about its speech stays in it.
-#   make youtube=no      VideoEdit without uploading to YouTube: no Upload/,
-#                        none of its panels, texts or menu items.
+#   make youtube=no      VideoEdit without uploading and streaming to
+#                        YouTube: no Upload/, none of its panels, workers,
+#                        texts or menu items.
 #   make youtube_standin=yes
 #                        For trying the upload by hand against
 #                        Tests/Upload/standin.py. NEVER for a build that
@@ -71,5 +72,9 @@ else
   UPLOAD_CPPFLAGS = $(shell pkg-config --cflags libcurl)
 endif
 
+# What the live stream adds to Workers/.
+UPLOAD_WORKERS = $(wildcard $(OPTIONS_PREFIX)Workers/VELive*.m)
+
 # The panels of the upload are in Panels/ like all others.
-UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m)
+UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m) \
+	$(wildcard $(OPTIONS_PREFIX)Panels/VELive*.m)

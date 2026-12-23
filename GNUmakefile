@@ -15,7 +15,7 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Model/*.m) \
 	$(wildcard Commands/*.m) \
 	$(wildcard Engine/*.m) \
-	$(wildcard Workers/*.m) \
+	$(filter-out $(UPLOAD_WORKERS),$(wildcard Workers/*.m)) \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
 	$(filter-out $(UPLOAD_PANELS),$(wildcard Panels/*.m)) \
@@ -25,7 +25,7 @@ VideoEdit_OBJC_FILES =		main.m \
 
 # Uploading to YouTube, unless built with youtube=no.
 ifneq ($(youtube),no)
-VideoEdit_OBJC_FILES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS)
+VideoEdit_OBJC_FILES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS) $(UPLOAD_WORKERS)
 endif
 
 #

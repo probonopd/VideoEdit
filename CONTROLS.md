@@ -70,6 +70,7 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Speech Recognition: model, its button, language | ok | ok | n.a. | ok | ok | ok |
 | Shorten Pauses, Chapters from Pauses | ok | ok | ok | ok | ok | n.a. |
 | Upload to YouTube, its progress window | ok | ok | n.a. | ok | - | n.a. |
+| Record and Stream: its window, the report | ok | ok | n.a. | ok | - | n.a. |
 | New Project | ok | ok | n.a. | ok | ok | n.a. |
 | Speed, Duration, Custom Size | ok | ok | ok | ok | ok | n.a. |
 | Marker, Rename Media | ok | ok | ok | ok | ok | n.a. |

@@ -46,7 +46,12 @@ static NSSet *Keys(void)
   NSArray *shared = @[ @"../../Panels/ExportPanel.m",
                        @"../../Panels/VEPreferencesPanel.m",
                        @"../../Panels/VEHelpPanel.m",
-                       @"../../Controllers/AppDelegate.m" ];
+                       @"../../Controllers/AppDelegate.m",
+                       /* The live stream. */
+                       @"../../Panels/VECapturePanel.m" ];
+  shared = [shared arrayByAddingObjectsFromArray:
+    Sources(@[ @"../../Upload", @"../../Panels", @"../../Workers" ],
+            @"VELive")];
   for (NSString *path in [Sources(@[ @"../../Upload", @"../../Panels" ],
                                   @"VEUpload")
          arrayByAddingObjectsFromArray: shared])
@@ -168,7 +173,11 @@ int main(void)
       if (source == nil)
         PASS(NO, "%s can be read", [path UTF8String]);
       for (NSString *word in @[ @"youtube", @"veupload", @"refresh_token",
-                                @"refreshtoken", @"account.plist" ])
+                                @"refreshtoken", @"account.plist",
+                                /* The live stream. */
+                                @"velive", @"rtmp", @"stream key",
+                                @"streamkey", @"recordandstream",
+                                @"live-key", @"ffpreset" ])
         if ([source rangeOfString: word].location != NSNotFound)
           {
             offered++;

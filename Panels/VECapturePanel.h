@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEBuildOptions.h"
 
 @class VideoDocument;
 @class VECaptureController;
@@ -58,5 +59,13 @@
 - (NSButton *)recordButton;
 - (NSString *)statusText;
 - (NSWindow *)window;
+
+#if VE_UPLOAD
+/* Record and Stream; the button is nil in the voice-over panel. */
+- (NSButton *)streamButton;
+- (void)recordAndStream:(id)sender;
+/* The server is being asked; nothing is recorded yet. */
+- (BOOL)isConnecting;
+#endif
 
 @end

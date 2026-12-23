@@ -44,6 +44,10 @@ nothing refers to another project when it is built or runs.
   Publishing is the user's click in the upload window and nothing else.
   `t_Upload_Texts` reads the sources of this directory and fails when one of
   them mentions the upload.
+- The same holds for the live stream: an assistant cannot start one, and
+  cannot read the Stream Key or the server address. It cannot start a
+  recording either, and Record and Stream is a button of the Record window
+  and nothing else. The same test looks for its names here.
 - Values out of range and unknown names are refused with a sentence that
   says what would be right. Nothing is guessed, clamped or silently skipped.
 - Answers say what has changed, not "success". Names, titles and subtitles
