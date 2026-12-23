@@ -21,28 +21,175 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
   return @"Other";
 }
 
-/* Filled in only when an effect comes from a plugin. */
+/* Filled in after the object is made. */
 @interface VEEffectParameterSpec (Plugin)
 - (void)assignProperty:(NSString *)property;
+- (void)assignHelpText:(NSString *)text;
 @end
 
 @interface VEEffectDefinition (Plugin)
 - (void)assignService:(NSString *)service;
+- (void)assignHelpText:(NSString *)text;
 @end
+
+/* The help texts of the built-in effects by effect ID, then by the name of
+ * the parameter; the effect itself is under the empty name. */
+static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *
+VEEffectHelpTexts(void)
+{
+  return @{
+    @"brightness": @{
+      @"":
+        @"Multiplies the brightness of every pixel. Use Exposure or Gamma "
+        @"when bright areas must not lose their detail.",
+      @"level":
+        @"The factor for the brightness: 1 leaves the picture as it is, 2 "
+        @"is twice as bright." },
+    @"contrast": @{
+      @"":
+        @"Widens or narrows the distance between dark and bright. More "
+        @"contrast looks crisper, too much of it clips shadows and "
+        @"highlights.",
+      @"level":
+        @"The strength of the contrast: 1 leaves the picture as it is, 0 is "
+        @"flat grey." },
+    @"saturation": @{
+      @"":
+        @"Sets how strong the colors are. Skin shows first when it is too "
+        @"much.",
+      @"level":
+        @"The strength of the colors: 0 is black and white, 1 leaves them "
+        @"as they are." },
+    @"mask": @{
+      @"":
+        @"Keeps the picture inside a rectangle or an ellipse and makes the "
+        @"rest transparent. On an overlay track the track below shows "
+        @"there.",
+      @"ellipse":
+        @"The shape of the mask: 0 is a rectangle, 1 an ellipse.",
+      @"center-x":
+        @"Where the center of the mask is from left (0) to right (1).",
+      @"center-y":
+        @"Where the center of the mask is from top (0) to bottom (1).",
+      @"width":
+        @"The width of the mask as a part of the frame width.",
+      @"height":
+        @"The height of the mask as a part of the frame height.",
+      @"softness":
+        @"How gradually the edge of the mask fades out. A little feather "
+        @"hides the edge." },
+    @"lut": @{
+      @"":
+        @"A LUT (lookup table) from a .cube or .3dl file replaces every "
+        @"color by another one. It gives log footage its normal colors or a "
+        @"film its look." },
+    @"grade": @{
+      @"":
+        @"Primary color grading in three ranges: Lift for the shadows, "
+        @"Gamma for the midtones, Gain for the highlights, each for red, "
+        @"green and blue.",
+      @"lift-r":
+        @"Raises the red in the shadows. 0 leaves it as it is.",
+      @"lift-g":
+        @"Raises the green in the shadows. 0 leaves it as it is.",
+      @"lift-b":
+        @"Raises the blue in the shadows. 0 leaves it as it is.",
+      @"gamma-r":
+        @"Brightens or darkens the red in the midtones; black and white "
+        @"stay. 1 leaves it as it is.",
+      @"gamma-g":
+        @"Brightens or darkens the green in the midtones; black and white "
+        @"stay. 1 leaves it as it is.",
+      @"gamma-b":
+        @"Brightens or darkens the blue in the midtones; black and white "
+        @"stay. 1 leaves it as it is.",
+      @"gain-r":
+        @"Multiplies the red, which changes the highlights most. 1 leaves "
+        @"it as it is.",
+      @"gain-g":
+        @"Multiplies the green, which changes the highlights most. 1 leaves "
+        @"it as it is.",
+      @"gain-b":
+        @"Multiplies the blue, which changes the highlights most. 1 leaves "
+        @"it as it is." },
+    @"temperature": @{
+      @"":
+        @"Corrects the white balance. Use it when white looks blue or "
+        @"orange because the camera was set for another light.",
+      @"kelvin":
+        @"The color temperature in kelvin: 6500 K is neutral, lower values "
+        @"are warmer, higher ones cooler." },
+    @"exposure": @{
+      @"":
+        @"Makes the picture brighter or darker in stops, the way the "
+        @"aperture of a camera does.",
+      @"stops":
+        @"The change in stops (EV): each one doubles or halves the light." },
+    @"blur": @{
+      @"":
+        @"Replaces every pixel by the average of the square around it (box "
+        @"blur). Use it for backgrounds, or to hide a face or a number "
+        @"plate.",
+      @"radius":
+        @"How far the blur reaches, in pixels of the film." },
+    @"crop": @{
+      @"":
+        @"Cuts off the edges of the picture. The rest stays where it is, "
+        @"and what lies below shows at the edges.",
+      @"left":
+        @"How much is cut off at the left, in percent of the width.",
+      @"top":
+        @"How much is cut off at the top, in percent of the height.",
+      @"right":
+        @"How much is cut off at the right, in percent of the width.",
+      @"bottom":
+        @"How much is cut off at the bottom, in percent of the height." },
+    @"resize": @{
+      @"":
+        @"Shows the picture at a given size in pixels of the film, in the "
+        @"middle of the frame.",
+      @"width":
+        @"The width of the picture in pixels of the film.",
+      @"height":
+        @"The height of the picture in pixels of the film." },
+    @"opacity": @{
+      @"":
+        @"Lets the track below shine through the picture.",
+      @"opacity":
+        @"How opaque the picture is: 1 hides what lies below, 0 is "
+        @"invisible." },
+    @"sharpen": @{
+      @"":
+        @"Sharpens by raising the contrast at edges (unsharp mask). It "
+        @"makes soft footage crisper but cannot bring back a missed focus.",
+      @"amount":
+        @"How much the contrast at edges is raised. High values show halos "
+        @"and noise." }
+  };
+}
 
 @implementation VEEffectParameterSpec
 {
   NSString *_name;
   NSString *_property;
+  NSString *_helpText;
 }
 
 @synthesize property = _property;
+@synthesize helpText = _helpText;
 
 - (void)dealloc
 {
   [_name release];
   [_property release];
+  [_helpText release];
   [super dealloc];
+}
+
+- (void)assignHelpText:(NSString *)text
+{
+  [_helpText release];
+  _helpText = [text copy];
 }
 
 - (void)assignProperty:(NSString *)property
@@ -79,9 +226,11 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
   NSDictionary<NSString *, VEEffectParameterSpec *> *_byName;
   BOOL _needsFile;
   NSString *_service;
+  NSString *_helpText;
 }
 
 @synthesize service = _service;
+@synthesize helpText = _helpText;
 
 - (void)dealloc
 {
@@ -90,7 +239,14 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
   [_parameters release];
   [_byName release];
   [_service release];
+  [_helpText release];
   [super dealloc];
+}
+
+- (void)assignHelpText:(NSString *)text
+{
+  [_helpText release];
+  _helpText = [text copy];
 }
 
 - (void)assignService:(NSString *)service
@@ -283,11 +439,11 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                        category: VEEffectCategoryTransform
                                     parameters: maskParameters],
         [[VEEffectDefinition alloc] initWithID: @"lut"
-                                         label: @"Lookup Table"
+                                         label: @"LUT"
                                        category: VEEffectCategoryLook
                                     parameters: @[]],
         [[VEEffectDefinition alloc] initWithID: @"grade"
-                                         label: @"Color Grade"
+                                         label: @"Lift, Gamma, Gain"
                                        category: VEEffectCategoryColor
                                     parameters: gradeParameters],
         [[VEEffectDefinition alloc] initWithID: @"temperature"
@@ -299,7 +455,7 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                        category: VEEffectCategoryColor
                                     parameters: @[ exposureStops ]],
         [[VEEffectDefinition alloc] initWithID: @"blur"
-                                         label: @"Blur"
+                                         label: @"Box Blur"
                                        category: VEEffectCategoryBlur
                                     parameters: @[ blurRadius ]],
         [[VEEffectDefinition alloc] initWithID: @"crop"
@@ -318,10 +474,18 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                        category: VEEffectCategoryColor
                                     parameters: @[ opacityLevel ]],
         [[VEEffectDefinition alloc] initWithID: @"sharpen"
-                                         label: @"Sharpen"
+                                         label: @"Unsharp Mask"
                                        category: VEEffectCategorySharpen
                                     parameters: @[ sharpenAmount ]]
       ] retain];
+      for (VEEffectDefinition *definition in defs)
+        {
+          NSDictionary<NSString *, NSString *> *texts =
+            VEEffectHelpTexts()[definition.effectID];
+          [definition assignHelpText: texts[@""]];
+          for (VEEffectParameterSpec *spec in definition.parameters)
+            [spec assignHelpText: texts[spec.name]];
+        }
     }
   return defs;
 }
@@ -345,10 +509,12 @@ static VEEffectDefinition *VEEffectDefinitionFromPlugin(NSDictionary *plist)
   NSString *label = plist[@"label"];
   NSString *service = plist[@"service"];
   NSArray *parameters = plist[@"parameters"];
+  NSString *help = plist[@"help"];
   if (![identity isKindOfClass: [NSString class]] || [identity length] == 0
       || ![label isKindOfClass: [NSString class]]
       || ![service isKindOfClass: [NSString class]] || [service length] == 0
-      || ![parameters isKindOfClass: [NSArray class]])
+      || ![parameters isKindOfClass: [NSArray class]]
+      || (help != nil && ![help isKindOfClass: [NSString class]]))
     return nil;
 
   NSMutableArray<VEEffectParameterSpec *> *specs = [NSMutableArray array];
@@ -356,7 +522,9 @@ static VEEffectDefinition *VEEffectDefinitionFromPlugin(NSDictionary *plist)
     {
       if (![p isKindOfClass: [NSDictionary class]]
           || ![p[@"name"] isKindOfClass: [NSString class]]
-          || ![p[@"property"] isKindOfClass: [NSString class]])
+          || ![p[@"property"] isKindOfClass: [NSString class]]
+          || (p[@"help"] != nil
+              && ![p[@"help"] isKindOfClass: [NSString class]]))
         return nil;
       double minimum = [p[@"min"] doubleValue];
       double maximum = [p[@"max"] doubleValue];
@@ -369,6 +537,7 @@ static VEEffectDefinition *VEEffectDefinitionFromPlugin(NSDictionary *plist)
                                                 min: minimum
                                                 max: maximum];
       [spec assignProperty: p[@"property"]];
+      [spec assignHelpText: p[@"help"]];
       [specs addObject: spec];
       [spec release];
     }
@@ -380,6 +549,7 @@ static VEEffectDefinition *VEEffectDefinitionFromPlugin(NSDictionary *plist)
           category: VEEffectCategoryFromName(plist[@"category"])
         parameters: specs];
   [definition assignService: service];
+  [definition assignHelpText: help];
   return [definition autorelease];
 }
 

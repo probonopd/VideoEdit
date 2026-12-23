@@ -21,6 +21,7 @@
 #import "VEClip.h"
 #import "VEMediaAsset.h"
 #import "VEEffect.h"
+#import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
 #import "VETrack.h"
 #import "VEKeyframes.h"
@@ -28,6 +29,10 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VERecoveryStore.h"
+
+@interface InspectorController (Testing)
+- (void)addAudioEffectOfType:(NSMenuItem *)sender;
+@end
 
 static NSString * const kOpenSections = @"InspectorOpenSections";
 
@@ -146,7 +151,7 @@ static void checkRows(NSString *what)
           && [[view toolTip] length] == 0)
         {
           silent++;
-          [bad addObject: NSStringFromClass([view class])];
+          [bad addObject: [(NSButton *)view title]];
         }
       for (NSUInteger j = i + 1; j < [views count]; j++)
         {
@@ -413,6 +418,42 @@ static void testEffects(VideoDocument *document, VEClip *clip)
   letItFollow();
 }
 
+/* Every number of every sound effect is there, is called what the model calls
+ * it, and changes itself and nothing else. */
+static void testAudioEffects(VideoDocument *document, VEClip *clip)
+{
+  for (NSInteger type = VEAudioEffectTypeEQ;
+       type <= VEAudioEffectTypeNormalize; type++)
+    {
+      NSMenuItem *item = [[[NSMenuItem alloc] init] autorelease];
+      [item setTag: type];
+      selectClips(document, @[ clip ]);
+      [inspector addAudioEffectOfType: item];
+      letItFollow();
+      for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+        {
+          NSString *row = [NSString stringWithFormat: @"sound-effect.0.%ld.%@",
+                                    (long)type, name];
+          NSMutableDictionary *expected = [NSMutableDictionary
+            dictionaryWithDictionary: [clip.audioEffects[0] params]];
+          drag(row, [[inspector rowNamed: row].slider maxValue]);
+          letItFollow();
+          NSDictionary *now = [clip.audioEffects[0] params];
+          PASS([now[name] doubleValue] != [expected[name] doubleValue],
+               "%s of sound effect %ld can be set (%s)", [name UTF8String],
+               (long)type, [[now description] UTF8String]);
+          expected[name] = now[name];
+          PASS_EQUAL(now, expected, "and nothing else changes with it");
+          PASS([[inspector rowNamed: row].label hasPrefix:
+                 [VEAudioEffect labelForParameter: name ofType: type]],
+               "and it goes by its name");
+        }
+      while ([document.commandStack canUndo])
+        [document.commandStack undo];
+      letItFollow();
+    }
+}
+
 static void testKeyframes(VideoDocument *document, VEClip *clip)
 {
   [clip.opacityKeyframes setValue: 0.0 atTime: 0.0];
@@ -621,6 +662,7 @@ int main(void)
   testPlacing(document);
   testFades(document, clip);
   testEffects(document, clip);
+  testAudioEffects(document, clip);
   testKeyframes(document, clip);
   testSeveral(document, clip, second);
   testProject(document);

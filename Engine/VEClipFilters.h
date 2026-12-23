@@ -82,8 +82,20 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
 @property (nonatomic, copy) NSString *grainMap;
 
 /* What has to be drawn of a title: all of it, or without the background
- * when the text comes in over it, which the filters then add. */
+ * when the text moves over it. */
 + (NSDictionary *)titlePayloadToDraw:(VEClip *)clip;
+
+/* The size of the picture that this is drawn on: the frame, or for a text
+ * that rolls through it as high as the text is. */
++ (NSSize)sizeOfTitlePayload:(NSDictionary *)payload
+                      format:(VEFilmFormat)format;
+
+/* The rectangle of a title's text in the frame while it moves, and nil for
+ * one that stands still. It comes up from below: one line into its place,
+ * in a clip that is too short for it quicker, since it has to arrive;
+ * several lines are credits, which pass through the frame and leave it at
+ * the top while the clip lasts. */
+- (NSString *)pathOfTitle;
 
 /* In the order they are applied. */
 - (NSArray<VEFilterSpec *> *)pictureFilters:(NSError **)error;

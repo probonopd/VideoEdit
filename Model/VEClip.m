@@ -252,6 +252,19 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return [self timelineEnd] + MAX(0.0, left) / [self mediaSecondsPerSecond];
 }
 
+- (void)setAutoMotionPreset:(VEAutoMotionPreset)preset
+{
+  if (preset != _autoMotionPreset)
+    _motionOffset = _motionLength = 0.0;
+  _autoMotionPreset = preset;
+}
+
+- (void)fixMotion
+{
+  if (_motionLength <= 0.0)
+    _motionLength = [self timelineDuration];
+}
+
 - (void)setTimelineStartTime:(double)t
 {
   double removed = t - _timelineStart;
@@ -268,6 +281,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _sourceIn = 0.0;
     }
   _timelineStart = t;
+  if (_motionLength > 0.0)
+    _motionOffset += removed;
   for (VEKeyframes *keys in [self allKeyframeTracks])
     [keys moveStartTo: removed];
 }
@@ -308,6 +323,11 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     d[@"fade-out"] = @(_fadeOutSeconds);
   if (_autoMotionPreset != VEAutoMotionPresetNone)
     d[@"auto-motion-preset"] = @((NSInteger)_autoMotionPreset);
+  if (_motionLength > 0.0)
+    {
+      d[@"motion-offset"] = @(_motionOffset);
+      d[@"motion-length"] = @(_motionLength);
+    }
   if (_flipHorizontal)
     d[@"flip-horizontal"] = @(_flipHorizontal);
   if (_flipVertical)
@@ -419,6 +439,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   NSInteger preset = [dict[@"auto-motion-preset"] integerValue];
   if (preset >= VEAutoMotionPresetNone && preset <= VEAutoMotionPresetPanAndZoom)
     c->_autoMotionPreset = (VEAutoMotionPreset)preset;
+  c->_motionLength = MAX(0.0, [dict[@"motion-length"] doubleValue]);
+  c->_motionOffset = [dict[@"motion-offset"] doubleValue];
   c->_flipHorizontal = [dict[@"flip-horizontal"] boolValue];
   c->_flipVertical = [dict[@"flip-vertical"] boolValue];
   c->_rotationDegrees = [dict[@"rotation-degrees"] doubleValue];
@@ -518,6 +540,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_fadeInSeconds = _fadeInSeconds;
   copy->_fadeOutSeconds = _fadeOutSeconds;
   copy->_autoMotionPreset = _autoMotionPreset;
+  copy->_motionOffset = _motionOffset;
+  copy->_motionLength = _motionLength;
   copy->_flipHorizontal = _flipHorizontal;
   copy->_flipVertical = _flipVertical;
   copy->_rotationDegrees = _rotationDegrees;
@@ -602,6 +626,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _fadeInSeconds = tmp->_fadeInSeconds;
   _fadeOutSeconds = tmp->_fadeOutSeconds;
   _autoMotionPreset = tmp->_autoMotionPreset;
+  _motionOffset = tmp->_motionOffset;
+  _motionLength = tmp->_motionLength;
   _flipHorizontal = tmp->_flipHorizontal;
   _flipVertical = tmp->_flipVertical;
   _rotationDegrees = tmp->_rotationDegrees;

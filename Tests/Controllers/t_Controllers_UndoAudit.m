@@ -18,6 +18,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
 #import "InspectorController.h"
 #import "VEInspectorRow.h"
@@ -108,7 +109,7 @@ static void letTheApplicationFollow(void)
                  afterDelay: 0.0];
       while ([done count] == 0)
         [[NSRunLoop currentRunLoop]
-          runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.005]];
+          runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.001]];
     }
 }
 
@@ -789,12 +790,26 @@ static NSArray *commandsLeftOut(void)
   return missing;
 }
 
+static BOOL leaveTheEngineAlone(id self, SEL _cmd, VEProject *project,
+                                NSError **error)
+{
+  (void)self; (void)_cmd; (void)project; (void)error;
+  return YES;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
   auditedCommands = [NSMutableSet new];
   auditedRequests = [NSMutableSet new];
+
+  /* The media do not exist. Pictures in their place would be drawn after
+   * each of some thousand edits, and say nothing about undo. */
+  method_setImplementation(
+    class_getInstanceMethod([VEMLTEngine class],
+                            @selector(synchronizeWithProject:error:)),
+    (IMP)leaveTheEngineAlone);
 
   document = [VideoDocument new];
   NSString *storeDir = [NSTemporaryDirectory() stringByAppendingPathComponent:

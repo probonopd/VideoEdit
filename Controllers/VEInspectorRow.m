@@ -78,6 +78,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 }
 
 @synthesize identifier = _identifier, kind = _kind, label = _label;
+@synthesize buttonToolTip = _buttonToolTip;
 @synthesize toolTip = _toolTip, undoName = _undoName, enabled = _enabled;
 @synthesize sharable = _sharable, value = _value, change = _change;
 @synthesize command = _command, perform = _perform, intercept = _intercept;
@@ -150,6 +151,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [_identifier release];
   [_label release];
   [_toolTip release];
+  [_buttonToolTip release];
   [_undoName release];
   [_value release];
   [_change release];
@@ -292,6 +294,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
                                       type: NSMomentaryPushButton
                                     toView: view target: target
                                     action: buttonAction];
+        [_button setToolTip: _buttonToolTip];
         break;
 
       case VEInspectorRowNote:

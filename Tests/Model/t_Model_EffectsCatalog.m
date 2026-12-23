@@ -203,6 +203,26 @@ int main(void)
          "Looks category has at least 6 presets");
   }
 
+  /* --- the names are those of the industry, and each is explained --- */
+  {
+    PASS_EQUAL([[VEEffectCatalog definitionForEffectID: @"lut"] label], @"LUT",
+               "a LUT is called a LUT");
+    PASS_EQUAL([[VEEffectCatalog definitionForEffectID: @"grade"] label],
+               @"Lift, Gamma, Gain", "and grading by its three ranges");
+    NSMutableArray *unexplained = [NSMutableArray array];
+    for (VEEffectDefinition *definition in [VEEffectCatalog allEffects])
+      {
+        if ([definition.helpText length] == 0)
+          [unexplained addObject: definition.effectID];
+        for (VEEffectParameterSpec *spec in definition.parameters)
+          if ([spec.helpText length] == 0)
+            [unexplained addObject: spec.name];
+      }
+    PASS([unexplained count] == 0,
+         "every effect and every number has a help text (not: %s)",
+         [[unexplained componentsJoinedByString: @", "] UTF8String]);
+  }
+
   /* --- a lookup table works from a file, not from numbers --- */
   {
     VEEffectDefinition *lut = [VEEffectCatalog definitionForEffectID: @"lut"];
