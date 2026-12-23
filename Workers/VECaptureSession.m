@@ -162,13 +162,25 @@ static NSString * const kToVideoColors =
   return arguments;
 }
 
+/* FFmpeg takes one command from its keyboard in a tenth of a second, and a
+ * window moves in two directions. So the top travels in the fraction of the
+ * left, which is rounded away, and is read from there. */
+static NSString *Place(NSPoint origin)
+{
+  return [NSString stringWithFormat: @"%.0f.%05.0f", origin.x, origin.y];
+}
+static NSString * const kTopFromPlace = @"(x-floor(x))*100000";
+/* More often than this and the commands would queue up, and the picture
+ * would follow seconds later. */
+static const double kBetweenMoves = 0.15;
+
 + (NSString *)pictureFilterForSetup:(VECaptureSetup *)setup
 {
   VECaptureSource *source = setup.source;
   NSString *crop = source.window != 0
-    ? [NSString stringWithFormat: @"crop=%.0f:%.0f:%.0f:%.0f,",
+    ? [NSString stringWithFormat: @"crop=%.0f:%.0f:%@:%@,",
                 NSWidth(source.frame), NSHeight(source.frame),
-                NSMinX(source.frame), NSMinY(source.frame)]
+                Place(source.frame.origin), kTopFromPlace]
     : source.kind == VECaptureKindScreen && NSIsEmptyRect(source.frame)
       ? @"crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0," : @"";
   return [NSString stringWithFormat: @"%@%@,%@", crop,
@@ -491,11 +503,13 @@ static NSString * const kToVideoColors =
   if (NSEqualPoints(origin, _origin)
       && (_movedAt == 0.0 || now - _movedAt < 1.0))
     return;
+  if (now - _movedAt < kBetweenMoves)
+    return;
   _origin = origin;
   _movedAt = now;
   /* What FFmpeg reads from its keyboard: c, then filter, time, command. */
   [_part send: [NSString stringWithFormat:
-    @"ccrop -1 x %.0f\nccrop -1 y %.0f\n", origin.x, origin.y]];
+    @"ccrop -1 x %@\n", Place(origin)]];
 }
 
 - (NSString *)liveEventsPath

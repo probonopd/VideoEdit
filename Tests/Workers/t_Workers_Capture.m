@@ -125,7 +125,7 @@ static void CheckArguments(void)
   NSArray *window = Arguments(setup);
   PASS(![window containsObject: @"-video_size"]
        && [[window componentsJoinedByString: @" "]
-            rangeOfString: @"crop=400:300:10:21"].length > 0,
+            rangeOfString: @"crop=400:300:10.00021:"].length > 0,
        "a window is cut out of the screen, so that it can be followed");
 
   setup = Setup([VECaptureSource sourceWithKind: VECaptureKindAudio
@@ -358,12 +358,14 @@ static void CheckWindows(void)
   PASS([session start: NULL], "a window is recorded");
   while ([session elapsed] < 0.7)
     [NSThread sleepForTimeInterval: 0.01];
-  XMoveWindow(display, window, 640, 480);
-  XSync(display, False);
-  [session moveToOrigin: [x frameOfWindow: window].origin];
-  while ([session elapsed] < 3.0)
+  /* Dragged about for two seconds; the picture must not lag behind. */
+  while ([session elapsed] < 4.0)
     {
-      [NSThread sleepForTimeInterval: 0.1];
+      double way = MIN(1.0, ([session elapsed] - 0.7) / 2.3);
+      XMoveWindow(display, window, (int)(100 + way * 540),
+                  (int)(60 + way * 420));
+      XSync(display, False);
+      [NSThread sleepForTimeInterval: 0.05];
       [session moveToOrigin: [x frameOfWindow: window].origin];
     }
   VERecording *recording = [session finish: NULL];
