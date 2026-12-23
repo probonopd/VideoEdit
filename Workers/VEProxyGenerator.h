@@ -19,8 +19,9 @@
  * proxy, its shape stays, and its sound is copied, not encoded again. */
 @interface VEProxyGenerator : NSObject
 
-/* "mov", or "mkv" for sound that a QuickTime file cannot hold. */
-+ (NSString *)extensionForAudioCodec:(NSString *)codec;
+/* Whether a QuickTime file can hold sound of these codecs as it is; the
+ * proxy is a Matroska file otherwise, whatever its name. */
++ (BOOL)quickTimeHoldsAudioCodecs:(NSArray<NSString *> *)codecs;
 
 /* The colours of a film that does not say how they are meant are read
  * by its size: as BT.709 from 750000 pixels on, as BT.601 below. The
@@ -33,6 +34,7 @@
 + (NSArray<NSString *> *)argumentsForFile:(NSString *)source
                           framesPerSecond:(double)framesPerSecond
                               colorSpace:(NSString *)colorSpace
+                                 matroska:(BOOL)matroska
                                    toPath:(NSString *)proxy;
 
 /* The file is written beside the proxy's place and moved there when it is

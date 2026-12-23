@@ -19,7 +19,7 @@ NSString * const VEProxyManagerFilmsChangedKey = @"films";
 
 /* Raise when proxies are made differently: the old ones are left behind
  * and removed by their age. */
-static NSString * const kRecipe = @"4";
+static NSString * const kRecipe = @"5";
 static NSString * const kSpeedsFile = @"speeds.plist";
 /* What a second of proxy takes on the disk, from films of many kinds. */
 static const double kBytesPerSecond = 400000.0;
@@ -61,6 +61,7 @@ static const long long kSpareBytes = 1024LL * 1024 * 1024;
   double _fraction;
   NSTask *_task;      // under @synchronized (self)
   BOOL _held;         // under @synchronized (self)
+  int _threads;       // under @synchronized (self)
 
   NSTimer *_timer;
   BOOL (^_busyTest)(void);
@@ -96,6 +97,11 @@ static const long long kSpareBytes = 1024LL * 1024 * 1024;
       _folderSize = [[VEFolderSize alloc] initWithFolder: ^NSString *{
         return [[VEProxyManager sharedManager] proxyCacheDirectory];
       }];
+      /* A proxy in work would be written to its end by a program nobody
+       * waits for any more, and lie there half named. */
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self selector: @selector(applicationWillEnd:)
+               name: @"NSApplicationWillTerminateNotification" object: nil];
     }
   return self;
 }
@@ -129,11 +135,11 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 
 - (NSString *)pathForName:(NSString *)name asset:(VEMediaAsset *)asset
 {
+  (void)asset;
+  /* The name says nothing about what is in the file: a film with sound
+   * that a QuickTime file cannot hold has a Matroska file as proxy. */
   return [[[self proxyCacheDirectory] stringByAppendingPathComponent: name]
-    stringByAppendingPathExtension:
-      [VEProxyGenerator extensionForAudioCodec:
-        asset.hasAudio ? asset.metadata[@"audio_codec"] ?: @"unknown"
-                       : nil]];
+    stringByAppendingPathExtension: @"mov"];
 }
 
 - (NSString *)proxyPathForAsset:(VEMediaAsset *)asset
@@ -273,6 +279,13 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 
 #pragma mark - Owners
 
+/* The films of an owner; none for one the manager does not know. */
+- (NSArray<VEMediaAsset *> *)assetsOf:(id)owner
+{
+  VEProxyOwner *entry = [self entryOf: owner];
+  return entry != nil ? entry->assets : @[];
+}
+
 - (VEProxyOwner *)entryOf:(id)owner
 {
   for (VEProxyOwner *entry in _owners)
@@ -298,6 +311,14 @@ static NSString *VEProxyName(VEMediaAsset *asset)
           entry = [[VEProxyOwner new] autorelease];
           entry->owner = owner;
           [_owners addObject: entry];
+          /* A project that is opened gets what it needs, also what was
+           * removed before. */
+          for (VEMediaAsset *asset in assets)
+            {
+              NSString *name = VEProxyName(asset);
+              if (name != nil)
+                [_removed removeObject: name];
+            }
         }
       NSMutableArray *films = [NSMutableArray array];
       for (VEMediaAsset *asset in assets)
@@ -325,7 +346,7 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 - (NSUInteger)countToMeasureForOwner:(id)owner
 {
   NSUInteger count = 0;
-  for (VEMediaAsset *asset in [self entryOf: owner]->assets)
+  for (VEMediaAsset *asset in [self assetsOf: owner])
     if ([self stateOfAsset: asset] == VEProxyStateUnknown)
       count++;
   return count;
@@ -335,7 +356,7 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 {
   NSMutableArray *left = [NSMutableArray array];
   NSMutableSet *names = [NSMutableSet set];
-  for (VEMediaAsset *asset in [self entryOf: owner]->assets)
+  for (VEMediaAsset *asset in [self assetsOf: owner])
     {
       NSString *name = VEProxyName(asset);
       VEProxyState state = [self stateOfAsset: asset name: name];
@@ -553,6 +574,10 @@ static NSString *VEProxyName(VEMediaAsset *asset)
       };
       job[@"generator"] = _generator;
     }
+  @synchronized (self)
+    {
+      _threads++;
+    }
   [NSThread detachNewThreadSelector: @selector(workOn:) toTarget: self
                          withObject: job];
   if (makes)
@@ -600,6 +625,10 @@ static NSString *VEProxyName(VEMediaAsset *asset)
   [self performSelectorOnMainThread: @selector(workDone:) withObject: result
                       waitUntilDone: NO];
   [pool release];
+  @synchronized (self)
+    {
+      _threads--;
+    }
 }
 
 - (void)workDone:(NSDictionary *)result
@@ -650,8 +679,8 @@ static NSString *VEProxyName(VEMediaAsset *asset)
         continue;
       [all addObject: @{ @"path": path, @"bytes": @(status.st_size),
                          @"used": @((long long) status.st_mtim.tv_sec),
-                         @"whole": @([@[ @"mov", @"mkv" ] containsObject:
-                                       [file pathExtension]]) }];
+                         @"whole": @([[file pathExtension]
+                                       isEqualToString: @"mov"]) }];
     }
   return all;
 }
@@ -731,6 +760,23 @@ static NSString *VEProxyName(VEMediaAsset *asset)
       [files removeItemAtPath: proxy[@"path"] error: NULL];
   [_folderSize contentsDidChange];
   [self postChange: YES];
+}
+
+- (void)applicationWillEnd:(NSNotification *)notification
+{
+  (void)notification;
+  [self reset];
+  /* Until the thread has taken away what it wrote, for three seconds at
+   * most. */
+  for (int i = 0; i < 300; i++)
+    {
+      @synchronized (self)
+        {
+          if (_threads == 0)
+            break;
+        }
+      usleep(10000);
+    }
 }
 
 - (void)reset

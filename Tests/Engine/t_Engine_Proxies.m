@@ -13,6 +13,8 @@
 
 #import <AppKit/AppKit.h>
 
+#include <sys/resource.h>
+
 #import "Testing.h"
 #import "../../Engine/VEMLTEngine.h"
 #import "../../Model/VEClip.h"
@@ -181,12 +183,81 @@ static void compare(VEProject *project, double from, double to,
     *moved = hypot(last.x - first.x, last.y - first.y);
 }
 
+static double processorSeconds(void)
+{
+  struct rusage usage;
+  getrusage(RUSAGE_SELF, &usage);
+  return usage.ru_utime.tv_sec + usage.ru_stime.tv_sec
+         + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
+}
+
+/* VE_PROXY_MEASURE="<file> <width> <height> <seconds> <rate>": what
+ * scrubbing and playing that film cost in the viewer, from the file and
+ * from its proxy. Prints; tests nothing. */
+static void measure(NSString *given)
+{
+  setvbuf(stdout, NULL, _IONBF, 0);
+  NSArray *parts = [given componentsSeparatedByString: @" "];
+  VEProject *project = filmOf(parts[0], [parts[1] intValue],
+    [parts[2] intValue], [parts[3] doubleValue], [parts[4] doubleValue],
+    nil, NULL);
+  project.settings.fps = [parts[4] doubleValue];
+  project.settings.width = 1920;
+  project.settings.height = 1080;
+  double length = [parts[3] doubleValue];
+  double start = processorSeconds();
+  NSDate *began = [NSDate date];
+  if (!makeProxy(project))
+    return;
+  printf("%s: proxy made in %.1f s (%.1f s of this program's own time), "
+         "%lld bytes\n", [[parts[0] lastPathComponent] UTF8String],
+         -[began timeIntervalSinceNow], processorSeconds() - start,
+         [[[NSFileManager defaultManager] attributesOfItemAtPath:
+           [[VEProxyManager sharedManager] proxyPathForAsset:
+             [project.assets firstObject]] error: NULL] fileSize]);
+  for (int proxies = 0; proxies < 2; proxies++)
+    {
+      VEMLTEngine *engine = engineOf(project, proxies);
+      [engine setPreviewSize: NSMakeSize(960.0, 540.0)];
+      [engine renderFrameAtTime: 0.0];
+      /* Scrubbing: 24 places all over the film, forwards and back. */
+      start = processorSeconds();
+      began = [NSDate date];
+      for (int i = 0; i < 24; i++)
+        [engine renderFrameAtTime:
+          fmod(0.37 + i * 0.6180339 * length, length - 0.5)];
+      double scrubbed = (processorSeconds() - start) / 24.0;
+      double scrubbedClock = -[began timeIntervalSinceNow] / 24.0;
+      /* Playing: two seconds, picture after picture. */
+      int frames = (int) (2.0 * project.settings.fps);
+      [engine renderFrameAtTime: 1.0];
+      start = processorSeconds();
+      began = [NSDate date];
+      for (int i = 1; i <= frames; i++)
+        [engine renderFrameAtTime: 1.0 + i / project.settings.fps];
+      double played = (processorSeconds() - start) / frames;
+      double playedClock = -[began timeIntervalSinceNow] / frames;
+      printf("  %s: scrub step %.0f ms processor (%.0f ms clock), "
+             "played picture %.1f ms processor (%.1f ms clock; one has "
+             "%.1f ms)\n", proxies ? "proxy   " : "original",
+             scrubbed * 1000.0, scrubbedClock * 1000.0, played * 1000.0,
+             playedClock * 1000.0, 1000.0 / project.settings.fps);
+    }
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
   [VEWaveformStore setCacheBaseDirectory:
     [VETestFixtureDir() stringByAppendingPathComponent: @"Cache"]];
+  const char *given = getenv("VE_PROXY_MEASURE");
+  if (given != NULL)
+    {
+      measure([NSString stringWithUTF8String: given]);
+      VETestCleanupFixtures();
+      _exit(0);
+    }
   double distance, difference, moved;
   VEClip *clip = nil;
 

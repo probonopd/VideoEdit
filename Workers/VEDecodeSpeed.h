@@ -51,8 +51,8 @@
 /* The rule. A film plays badly when its pictures cannot be decoded at
  * least twice as fast as they are shown (the rest of the time is needed
  * to scale, to mix and to draw them), or when getting from a keyframe to
- * the next one takes more than half a second, which is what a step back
- * while scrubbing can cost. */
+ * the next one takes more than a fifth of a second: a step while
+ * scrubbing then takes about half a second. */
 + (BOOL)playsBadlyAtFramesPerSecond:(double)framesPerSecond
                     decodedPerSecond:(double)decoded
                     keyframeDistance:(int)distance;

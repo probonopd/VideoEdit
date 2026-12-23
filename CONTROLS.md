@@ -19,6 +19,7 @@ named in it.
 | Transcript: search, previous and next place, Speech, the button of the notice | ok | ok | ok | ok | ok | ok |
 | Transcript: the words, a click goes there, a double click corrects, Delete cuts | ok | ok | ok | ok | ok | n.a. |
 | Library: search, sorting, Import Media | ok | ok | n.a. | ok | ok | ok |
+| Library: work under way (import, proxies) with Stop | ok | ok | n.a. | ok | n.a. | ok |
 | Viewer: start, back, Play, forward, end, Full Screen | ok | ok | n.a. | ok | ok | ok |
 | Viewer: position slider | ok | ok | n.a. | ok | ok | ok |
 | Viewer: volume, shown when there is room | ok | ok | n.a. | ok | ok | ok |
@@ -35,6 +36,7 @@ named in it.
 | --- | --- | --- | --- | --- | --- | --- |
 | Headings of the sections, Reset | ok | ok | ok | ok | ok | ok |
 | Project with Frame Size and Frame Rate, Notes, Cache | ok | ok | ok | ok | ok | ok |
+| Project: Proxies (Automatic, Never, Ask), Cache: Remove Proxies | ok | ok | ok | ok | n.a. | ok |
 | Title | ok | ok | ok | ok | ok | n.a. |
 | Clip, Speed | ok | ok | ok | ok | ok | n.a. |
 | Video with Spatial Conform, Transform, Keyframes | ok | ok | ok | ok | ok | n.a. |

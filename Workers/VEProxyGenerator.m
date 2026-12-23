@@ -31,13 +31,14 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
 @synthesize started = _started;
 @synthesize progress = _progress;
 
-+ (NSString *)extensionForAudioCodec:(NSString *)codec
++ (BOOL)quickTimeHoldsAudioCodecs:(NSArray<NSString *> *)codecs
 {
-  if ([codec length] == 0 || [codec hasPrefix: @"pcm_"]
-      || [@[ @"aac", @"mp3", @"ac3", @"eac3", @"alac" ]
-           containsObject: codec])
-    return @"mov";
-  return @"mkv";
+  for (NSString *codec in codecs)
+    if (![codec hasPrefix: @"pcm_"]
+        && ![@[ @"aac", @"mp3", @"ac3", @"eac3", @"alac" ]
+              containsObject: codec])
+      return NO;
+  return YES;
 }
 
 + (NSString *)colorSpaceForNamed:(NSString *)named
@@ -53,14 +54,12 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
 + (NSArray<NSString *> *)argumentsForFile:(NSString *)source
                           framesPerSecond:(double)framesPerSecond
                               colorSpace:(NSString *)colorSpace
+                                 matroska:(BOOL)matroska
                                    toPath:(NSString *)proxy
 {
   int keyframes = (int) lrint(framesPerSecond);
   if (keyframes < 1 || keyframes > 120)
     keyframes = 25;
-  BOOL matroska = [[proxy pathExtension] isEqualToString: @"mkv"]
-    || [[[proxy stringByDeletingPathExtension] pathExtension]
-         isEqualToString: @"mkv"];
   return @[
     @"-nostdin", @"-loglevel", @"error", @"-y",
     @"-i", source,
@@ -139,9 +138,15 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
 /* What ffprobe says about the pictures of a file, or nil. */
 - (NSString *)entries:(NSString *)entries ofFile:(NSString *)path
 {
+  return [self entries: entries ofStreams: @"v:0" file: path];
+}
+
+- (NSString *)entries:(NSString *)entries ofStreams:(NSString *)streams
+                 file:(NSString *)path
+{
   NSTask *task = [[NSTask new] autorelease];
   task.launchPath = [VEToolLocator pathOfExecutable: @"ffprobe"];
-  task.arguments = @[ @"-v", @"error", @"-select_streams", @"v:0",
+  task.arguments = @[ @"-v", @"error", @"-select_streams", streams,
                       @"-show_entries", entries,
                       @"-of", @"csv=p=0", path ];
   NSPipe *pipe = [NSPipe pipe];
@@ -154,7 +159,7 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
     encoding: NSUTF8StringEncoding] autorelease];
   text = [text stringByTrimmingCharactersInSet:
     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-  if ([task terminationStatus] != 0 || [text length] == 0)
+  if ([task terminationStatus] != 0)
     return nil;
   return text;
 }
@@ -189,9 +194,18 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
                           [NSCharacterSet whitespaceAndNewlineCharacterSet]]
                  width: [shape[0] intValue]
                 height: [shape[1] intValue]];
+  /* One codec in a line for every sound there is. */
+  NSString *sounds = [self entries: @"stream=codec_name" ofStreams: @"a"
+                              file: _source];
+  NSMutableArray *codecs = [NSMutableArray array];
+  for (NSString *line in [sounds ?: @"" componentsSeparatedByString: @"\n"])
+    if ([line length] > 0)
+      [codecs addObject: line];
+  BOOL quickTime = [VEProxyGenerator quickTimeHoldsAudioCodecs: codecs];
   NSArray *arguments = [VEProxyGenerator argumentsForFile: _source
                                           framesPerSecond: _framesPerSecond
                                                colorSpace: colors
+                                                 matroska: !quickTime
                                                    toPath: part];
   NSTask *task = [[NSTask new] autorelease];
   /* The user's work comes first on every processor. */
@@ -274,7 +288,7 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
       /* An exit code of 0 is no film: it has to be as long as the
        * original. */
       NSString *length = [self entries: @"format=duration" ofFile: part];
-      double made = length != nil ? [length doubleValue] : -1.0;
+      double made = [length length] > 0 ? [length doubleValue] : -1.0;
       if (made < 0.0 || (_duration > 0.0
                          && fabs(made - _duration) > MAX(0.5,
                                                          _duration * 0.01)))

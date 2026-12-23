@@ -394,10 +394,8 @@ TestPlayback (VideoDocument *film)
   Call (@"transport", @{ @"document": name, @"action": @"jump" });
   PASS (lastError == VEAgentErrorParameters && Has (lastMessage, @"seek"),
         "an unknown action names the known ones");
+  /* Proxies set to Ask asks once when a film plays badly, never at Play. */
   film.project.settings.proxyMode = VEProxyModeAsk;
-  Call (@"transport", @{ @"document": name, @"action": @"play" });
-  PASS (lastError == VEAgentErrorRefused, "nothing that asks the user");
-  film.project.settings.proxyMode = VEProxyModeAutomatic;
   answer = Call (@"transport", @{ @"document": name, @"action": @"play" });
   PASS ([answer[@"playing"] boolValue], "it plays");
   answer = Call (@"transport", @{ @"document": name, @"action": @"stop" });

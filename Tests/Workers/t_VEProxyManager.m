@@ -136,9 +136,13 @@ int main(void)
                                  keyframeDistance: 250],
        "keyframes 250 pictures apart scrub badly at 300 a second");
   PASS(![VEDecodeSpeed playsBadlyAtFramesPerSecond: 30.0
-                                  decodedPerSecond: 600.0
+                                  decodedPerSecond: 2000.0
                                   keyframeDistance: 250],
-       "but not at 600 a second");
+       "but not at 2000 a second");
+  PASS(![VEDecodeSpeed playsBadlyAtFramesPerSecond: 30.0
+                                  decodedPerSecond: 300.0
+                                  keyframeDistance: 30],
+       "nor 30 pictures apart at 300 a second");
   PASS([VEDecodeSpeed decodedPerSecondForFrames: 24 processorSeconds: 1.0
                                      processors: 2] == 48.0
        && [VEDecodeSpeed decodedPerSecondForFrames: 24 processorSeconds: 1.0
@@ -352,13 +356,15 @@ int main(void)
   NSString *other = made(@"other.mkv",
     @"-f lavfi -i testsrc2=s=1280x720:r=30:d=2 -f lavfi -i sine=f=440:d=2 "
     @"-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a libvorbis");
-  VEMediaAsset *vorbis = film(other, 1280, 720, 2.0, @"vorbis");
+  VEMediaAsset *vorbis = film(other, 1280, 720, 2.0, nil);
   [manager setSpeed: speed(YES) forAsset: vorbis];
   [manager setAssets: @[ vorbis ] making: YES forOwner: owner];
   PASS(waitUntil(^BOOL { return [manager proxyPathForAsset: vorbis] != nil; },
                  120.0)
-       && [[[manager proxyPathForAsset: vorbis] pathExtension]
-            isEqualToString: @"mkv"],
+       && [said([NSString stringWithFormat:
+            @"ffprobe -v error -show_entries format=format_name "
+            @"-of csv=p=0 '%@'", [manager proxyPathForAsset: vorbis]])
+            rangeOfString: @"matroska"].location != NSNotFound,
        "a film with Vorbis sound gets its proxy in a Matroska file");
   PASS([said([NSString stringWithFormat: sound,
                 [manager proxyPathForAsset: vorbis]]) isEqualToString:

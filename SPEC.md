@@ -749,17 +749,42 @@ The UI must never block waiting for a full render.
 
 For demanding media, the application should optionally create proxy files.
 
-Proxy generation should happen in the background.
+A video needs a proxy when it plays or scrubs badly on this computer. That
+is measured, not guessed from its size: a second of the video is decoded
+and the processor time counted, and the distance of its keyframes is read.
+A video that cannot be decoded at least twice as fast as it is shown, or
+whose keyframes are more than a fifth of a second of decoding apart, gets a
+proxy. Videos of 540 lines or less and videos with transparency never do.
 
-The user should be able to choose:
+Proxy generation happens in the background, one video at a time at low
+priority. It stands still while anything is played, recorded or exported
+and goes on afterwards. The media library shows which proxy is in work
+and how far it is, with a Stop button. An edit never waits for a proxy:
+the video is shown from its own file until its proxy is ready.
 
-* automatic
-* never
-* ask when necessary
+The user chooses per project (Inspector) and for new projects
+(Preferences):
 
-Playback should transparently switch between proxy and original media.
+* Automatic: proxies are made and used
+* Never: none are made or used
+* Ask: once, when a video of the project plays badly, with what the
+  proxies cost in time and disk space; the answer becomes the setting
 
-Final rendering must always be able to use the original source media.
+A proxy shows the same picture at the same moment as its video: the
+times of the pictures are kept one by one (variable frame rate), a video
+that is turned by a note in its file is turned in the proxy, the shape of
+the pixels and the reading of the colours stay, and the sound is that of
+the original.
+
+A proxy belongs to a file as it is (path, size, time of change). A file
+that has changed has no proxy until a new one is made.
+
+Export, still frames and what an assistant looks at always use the
+original source media.
+
+Proxies lie in the cache folder. The Inspector's Cache section tells
+their size and removes them; those unused for 30 days are removed by
+themselves, and the longest unused when all take more than 20 GB.
 
 ---
 

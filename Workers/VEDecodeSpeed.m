@@ -186,7 +186,10 @@ static double VENumberAfter(NSString *text, NSString *word)
     framesPerSecond = 25.0;
   if (decoded < 2.0 * framesPerSecond)
     return YES;
-  return distance / decoded > 0.5;
+  /* Measured in the viewer: a step to any place of a film costs two to
+   * three times what decoding from one keyframe to the next does, and
+   * from half a second on scrubbing is no longer followed by the eye. */
+  return distance / decoded > 0.2;
 }
 
 - (BOOL)playsBadly

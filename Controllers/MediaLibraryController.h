@@ -50,6 +50,11 @@
 - (void)prepareMissingAssetPreviews;
 - (void)refreshBrowserAssets;
 - (void)stopImporting:(id)sender;
+/* The Stop button beside the work the library shows: the import, or the
+ * proxies when nothing is imported. */
+- (void)stopActivity:(id)sender;
+/* Shows what the proxies are doing, unless files are being imported. */
+- (void)proxyActivityDidChange;
 - (void)addImportedAssets:(NSArray<VEMediaAsset *> *)assets;
 /* Says which files could not be read, and why. */
 - (void)tellAboutFailures:(NSDictionary<NSURL *, NSError *> *)errors

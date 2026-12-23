@@ -11,6 +11,7 @@
 #if VE_SPEECH
 #import "VEFilmSpeech.h"
 #endif
+#import "VEProxyPreparation.h"
 #import "VideoDocument.h"
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
@@ -131,7 +132,7 @@ static const NSUInteger kManyFiles = 20;
   [_browserView release];
   _browserView = [view retain];
   [_browserView setActivityStopTarget: self
-                               action: @selector(stopImporting:)];
+                               action: @selector(stopActivity:)];
   [_browserView setAssets: _document.project.assets];
   [self showUsedMedia];
 }
@@ -377,6 +378,8 @@ static const NSUInteger kManyFiles = 20;
   _importQueue.startHandler = ^(NSURL *url, NSInteger number, NSInteger total)
     {
       NSString *name = [[url path] lastPathComponent];
+      [controller->_browserView setActivityStopToolTip:
+        _(@"Leave out the files that have not been imported yet")];
       [controller->_browserView showActivity: total == 1
         ? [NSString stringWithFormat: _(@"Importing %@"), name]
         : [NSString stringWithFormat: _(@"Importing %ld of %ld: %@"),
@@ -389,6 +392,25 @@ static const NSUInteger kManyFiles = 20;
 {
   (void)sender;
   [_importQueue stopImporting];
+}
+
+- (void)stopActivity:(id)sender
+{
+  if ([_importQueue isImporting])
+    [self stopImporting: sender];
+  else
+    [_document.proxyPreparation stopMaking];
+}
+
+- (void)proxyActivityDidChange
+{
+  if ([_importQueue isImporting])
+    return;
+  VEProxyPreparation *proxies = _document.proxyPreparation;
+  [_browserView setActivityStopToolTip:
+    _(@"Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use")];
+  [_browserView showActivity: [proxies activityText]
+                    fraction: [proxies activityFraction]];
 }
 
 - (void)handleImportCompletion:(NSArray<VEMediaAsset *> *)assets
@@ -404,8 +426,7 @@ static const NSUInteger kManyFiles = 20;
 - (void)finishImportOfCount:(NSUInteger)count
                      errors:(NSDictionary<NSURL *, NSError *> *)errors
 {
-  if (![_importQueue isImporting])
-    [_browserView showActivity: nil fraction: 0.0];
+  [self proxyActivityDidChange];
   if ([errors count] > 0)
     [self tellAboutFailures: errors imported: count];
 }

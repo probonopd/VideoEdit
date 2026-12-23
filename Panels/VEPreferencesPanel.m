@@ -208,8 +208,7 @@ static const NSUInteger kTextSizeCount = 4;
     _(@"Frames per second (fps) in new projects. Choose what the camera "
       @"records, usually 25 or 30.")];
   [_proxyPopup setToolTip:
-    _(@"Proxies are small copies of large video files, made so that playback "
-      @"stays smooth while editing. The export always uses the originals.")];
+    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none")];
   [_recoverySlider setToolTip:
     _(@"How soon after a change a recovery copy is written, from which the "
       @"project can be restored after a crash. Your own file changes only when "

@@ -154,8 +154,7 @@
        _(@"The red line in the timeline. The viewer shows the picture under "
          @"it, and many commands work where it stands.") ],
     @[ _(@"Proxy"),
-       _(@"A smaller copy of a large video that is easier to play while "
-         @"editing. The exported film uses the original.") ],
+       _(@"A smaller copy of a video that plays or scrubs badly on this computer: a large picture, a demanding codec such as HEVC, or keyframes far apart. VideoEdit measures that, makes the proxy in the background and shows it while you edit. The exported film always uses the original.") ],
     @[ _(@"Random Dissolve"),
        _(@"The next picture appears in small grains all over the present "
          @"one.") ],

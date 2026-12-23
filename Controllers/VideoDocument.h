@@ -20,6 +20,7 @@
 @class VERecoveryStore;
 @class VERecoveryRecord;
 @class VEVoicePreparation;
+@class VEProxyPreparation;
 #if VE_SPEECH
 @class VEFilmSpeech;
 #endif
@@ -37,6 +38,7 @@
   VERecoveryStore *_recoveryStore;
   NSString *_recoveryIdentifier;
   VEVoicePreparation *_voicePreparation;
+  VEProxyPreparation *_proxyPreparation;
 #if VE_SPEECH
   VEFilmSpeech *_speech;
 #endif
@@ -63,6 +65,8 @@
 @property (nonatomic, strong, readonly) MainWindowController *mainWindowController;
 @property (nonatomic, strong) InspectorController *inspectorController;
 @property (nonatomic, strong) MediaLibraryController *mediaLibraryController;
+/* What the project's Proxies setting does. */
+@property (nonatomic, readonly) VEProxyPreparation *proxyPreparation;
 @property (nonatomic, strong) TimelineController *timelineController;
 @property (nonatomic, strong) ViewerController *viewerController;
 

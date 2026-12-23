@@ -96,7 +96,8 @@ extern NSString * const VEProxyManagerFilmsChangedKey;
 @property (nonatomic, assign) int daysKept;
 - (void)prune;
 /* The proxies of the films of open projects are not made again before
- * -makeAgain: whoever removes them wants the room. */
+ * -makeAgain or before a project with them is opened: whoever removes
+ * them wants the room. */
 - (void)removeAllProxies;
 /* Forgets what failed and what was removed. */
 - (void)makeAgain;
