@@ -37,7 +37,14 @@ typedef NS_ENUM(NSInteger, VEArchiveError)
                       projectURL:(NSURL *)projectURL
                       archiveURL:(NSURL *)archiveURL;
 
+/* What there is to pack, and how much of it is packed (0 to 1). */
+@property (nonatomic, readonly) unsigned long long totalBytes;
+@property (nonatomic, readonly) double progress;
+
 - (BOOL)start;
 - (void)cancel;
+/* Returns when nothing of the work is left but, unless it was cancelled,
+ * the archive; for an application that is about to end. */
+- (void)waitUntilFinished;
 
 @end

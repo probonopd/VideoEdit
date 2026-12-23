@@ -1164,3 +1164,9 @@
 "Pan" = "Pan";
 "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture.";
 "The exporter reported success but wrote no picture and no sound." = "The exporter reported success but wrote no picture and no sound.";
+"Packing the project and its media..." = "Packing the project and its media...";
+"Stop archiving; nothing is left of the unfinished archive" = "Stop archiving; nothing is left of the unfinished archive";
+"Show where the archive is" = "Show where the archive is";
+"Close this window" = "Close this window";
+"%.0f of %.0f MB" = "%.0f of %.0f MB";
+"%.1f of %.1f GB" = "%.1f of %.1f GB";

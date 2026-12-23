@@ -7,7 +7,7 @@
 #import "AppDelegate.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
-#import "VEArchiveWriter.h"
+#import "VEArchivePanel.h"
 #import "VEErrorPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEMixerPanel.h"
@@ -499,6 +499,7 @@ static NSString *KeyFromCharacter(unichar character)
       alert.informativeText =
         _(@"An archive holds the project file and its media, so the "
           @"project has to be saved before it can be archived.");
+      [alert setAlertStyle: NSInformationalAlertStyle];
       [alert runModal];
       [alert release];
       return;
@@ -514,30 +515,9 @@ static NSString *KeyFromCharacter(unichar character)
         != NSOKButton)
     return;
 
-  NSURL *archiveURL = [NSURL fileURLWithPath: [panel filename]];
-  VEArchiveWriter *writer =
-    [VEArchiveWriter writerWithProject: document.project
-                            projectURL: document.fileURL
-                            archiveURL: archiveURL];
-  writer.completionHandler = ^(NSURL *url, NSError *error) {
-    if (error != nil)
-      {
-        [VEErrorPanel presentMessage: _(@"The project could not be archived.")
-                         explanation: [error localizedDescription]
-                              detail: [error localizedRecoverySuggestion]];
-      }
-    else
-      {
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = _(@"The project was archived");
-        alert.informativeText = [url path];
-        [alert runModal];
-        [alert release];
-      }
-    [writer release];
-  };
-  if (![writer start])
-    [writer release];
+  [VEArchivePanel archiveProject: document.project
+                      projectURL: document.fileURL
+                      archiveURL: [NSURL fileURLWithPath: [panel filename]]];
 }
 
 /* Subtitles are written against the finished film, so they belong to

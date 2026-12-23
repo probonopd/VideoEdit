@@ -56,9 +56,6 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 - (VEMediaAsset *)assetWithID:(NSString *)assetID;
 - (BOOL)timelineReferencesAsset:(NSString *)assetID;
 
-/* Reorder an asset to a new index in the library. */
-- (void)reorderAsset:(VEMediaAsset *)asset toIndex:(NSInteger)newIndex;
-
 /* Missing asset tracking (SPEC 31). */
 @property (nonatomic, readonly) BOOL hasMissingAssets;
 @property (nonatomic, readonly) NSArray<VEMediaAsset *> *missingAssets;
