@@ -106,7 +106,10 @@ static NSString * const kWrapper =
     : kWrapper;
   if ([_orphanPipes count] > 0)
     {
-      /* $PPID is this application. While it lives it reads the pipes. */
+      /* As long as this application lives it reads the pipes, and it says
+       * "stop" before it closes the input. Without that word it is gone.
+       * Looking for its process does not tell: one that was killed can
+       * still be there for a moment. */
       NSMutableString *names = [NSMutableString string];
       for (NSString *path in _orphanPipes)
         [names appendFormat: @" '%@'",
@@ -114,8 +117,10 @@ static NSString * const kWrapper =
                                           withString: @"'\\''"]];
       wrapper = [wrapper stringByReplacingOccurrencesOfString:
         @"(cat; printf q)" withString: [NSString stringWithFormat:
-        @"(cat; printf q; kill -0 $PPID 2>/dev/null || { for f in%@; do "
-        @"[ -p \"$f\" ] && timeout 20 cat \"$f\" >/dev/null 2>&1 & done; "
+        @"(s=; while IFS= read -r l; do [ \"$l\" = stop ] && s=1 && break; "
+        @"printf '%%s\\n' \"$l\"; done; printf q; "
+        @"[ -n \"$s\" ] || { for f in%@; do "
+        @"[ -p \"$f\" ] && timeout 10 cat \"$f\" >/dev/null 2>&1 & done; "
         @"wait; })", names]];
     }
   [_task setArguments: [@[ @"-c", wrapper, ffmpeg ]
@@ -258,6 +263,8 @@ static NSString * const kWrapper =
 {
   if (_asked)
     return;
+  if ([_orphanPipes count] > 0)
+    [self send: @"stop\n"];
   _asked = YES;
   [[_input fileHandleForWriting] closeFile];
 }

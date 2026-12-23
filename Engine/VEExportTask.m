@@ -248,6 +248,8 @@ static double VEProcessorTime(int process)
   NSDate *_startedAt;
 
   int _pipeFDs[2];
+  /* They own the descriptors: only they may close them. */
+  NSFileHandle *_pipeHandles[2];
   NSMutableString *_partialLines[2];
   NSMutableString *_stderrTail;
 
@@ -304,6 +306,8 @@ static double VEProcessorTime(int process)
   [_settings release];
   [_progressHandler release];
   [_completionHandler release];
+  [_pipeHandles[0] release];
+  [_pipeHandles[1] release];
   [super dealloc];
 }
 
@@ -894,8 +898,14 @@ static double VEProcessorTime(int process)
       [task release];
       return NO;
     }
-  _pipeFDs[0] = stdoutPipe.fileHandleForReading.fileDescriptor;
-  _pipeFDs[1] = stderrPipe.fileHandleForReading.fileDescriptor;
+  NSFileHandle *handles[2] =
+    { stdoutPipe.fileHandleForReading, stderrPipe.fileHandleForReading };
+  for (int i = 0; i < 2; i++)
+    {
+      [_pipeHandles[i] release];
+      _pipeHandles[i] = [handles[i] retain];
+      _pipeFDs[i] = [handles[i] fileDescriptor];
+    }
   [_partialLines[0] release];
   [_partialLines[1] release];
   [_stderrTail release];
@@ -1032,8 +1042,11 @@ static double VEProcessorTime(int process)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   int fds[2];
+  NSFileHandle *handles[2];
   NSMutableString *buffers[2];
   [_stateLock lock];
+  handles[0] = [_pipeHandles[0] retain];
+  handles[1] = [_pipeHandles[1] retain];
   fds[0] = _pipeFDs[0];
   fds[1] = _pipeFDs[1];
   buffers[0] = [_partialLines[0] retain];
@@ -1075,7 +1088,10 @@ static double VEProcessorTime(int process)
           ssize_t got = read(fds[i], chunk, sizeof(chunk));
           if (got <= 0)
             {
-              close(fds[i]);
+              /* Not close(): the handle would close the same number once
+               * more when it goes, and by then it can be the number of a
+               * file that somebody else has opened. */
+              [handles[i] closeFile];
               fds[i] = -1;
               /* Mirror the close into the shared state so the supervisor
                * can see pipe EOF without waiting out its grace timer. */
@@ -1095,6 +1111,8 @@ static double VEProcessorTime(int process)
 
   [buffers[0] release];
   [buffers[1] release];
+  [handles[0] release];
+  [handles[1] release];
   [pool release];
 }
 
