@@ -74,6 +74,67 @@ static NSData *pictureOf(NSString *path, NSArray<VEEffect *> *effects)
   return VETestEnginePicture(engineOf(project), 0.4, W, H);
 }
 
+static VEEffect *effect(NSString *effectID, NSDictionary *values)
+{
+  VEEffect *made = [VEEffectCatalog freshEffectWithID: effectID];
+  for (NSString *name in values)
+    [made setNumber: [values[name] doubleValue] forParameterNamed: name];
+  return made;
+}
+
+/* The viewer asks for a small picture, the export for the whole frame. The
+ * squares had as many pixels in both, so they were larger in the viewer
+ * than in the film. */
+static void testMosaicInFilm(void)
+{
+  struct { const char *what; int media, w, h; double scale; BOOL flip, proxy; }
+    films[] = {
+      { "as large as the film", 640, 640, 360, 1.0, NO },
+      { "larger than the film", 1280, 640, 360, 1.0, NO },
+      { "in an upright film", 1280, 360, 640, 1.0, NO },
+      { "smaller than the film", 320, 640, 360, 1.0, NO },
+      { "enlarged", 640, 640, 360, 1.5, NO },
+      { "flipped", 1280, 640, 360, 1.0, YES },
+      { "with a proxy", 1280, 640, 360, 1.0, NO, YES },
+      { "flipped, with a proxy", 1280, 640, 360, 1.0, YES, YES } };
+  for (int i = 0; i < 8; i++)
+    {
+      int w = films[i].w, h = films[i].h;
+      VEProject *project = film();
+      project.settings.width = w;
+      project.settings.height = h;
+      VEClip *clip = clipOf(project, VETestRampsMP4(films[i].media,
+                                       films[i].media * 9 / 16), 1.0, 2.0);
+      clip.flipHorizontal = films[i].flip;
+      [clip.scaleKeyframes setValue: films[i].scale atTime: 0.0];
+      /* A place and squares that are on no pixel. */
+      [clip.effects addObject:
+        effect(@"mosaic", @{ @"center-x": @0.503, @"center-y": @0.501,
+                             @"width": @0.571, @"height": @0.905,
+                             @"block": @8.7 })];
+      [project.timeline appendClipsToMain: @[ clip ]];
+      NSString *path = VETestExport(project, @"mosaic.mp4", nil, NULL);
+      if (films[i].proxy)
+        {
+          VEMediaAsset *asset = [project assetWithID: clip.assetID];
+          asset.width = films[i].media;
+          asset.height = films[i].media * 9 / 16;
+          asset.proxyURL = [NSURL fileURLWithPath: VETestRampsMP4(320, 180)];
+        }
+      VEMLTEngine *engine = [[VEMLTEngine new] autorelease];
+      engine.useProxies = films[i].proxy;
+      [engine synchronizeWithProject: project error: NULL];
+      for (int part = 1; part <= 2; part++)
+        {
+          NSData *exported = VETestFilePicture(path, 0.4, w / part, h / part);
+          NSData *shown = VETestEnginePicture(engine, 0.4, w / part, h / part);
+          double difference = VETestPictureDifference(shown, exported);
+          PASS(difference < 3.0, "the mosaic of a clip %s at 1/%d is that of "
+               "the film (%.1f)", films[i].what, part, difference);
+        }
+    }
+}
+
 /* Mean colour of a part of the picture, 0 to 1. */
 static Colour colourIn(NSData *picture, double x0, double y0, double x1,
                        double y1)
@@ -99,13 +160,6 @@ static double light(Colour c)
   return (c.r + c.g + c.b) / 3.0;
 }
 
-static VEEffect *effect(NSString *effectID, NSDictionary *values)
-{
-  VEEffect *made = [VEEffectCatalog freshEffectWithID: effectID];
-  for (NSString *name in values)
-    [made setNumber: [values[name] doubleValue] forParameterNamed: name];
-  return made;
-}
 
 /* A grey that is neither dark nor bright, the red corner and so on. */
 static Colour cornerWith(NSString *effectID, NSDictionary *values)
@@ -249,6 +303,7 @@ static void checkEffects(void)
        "%.2f)", sharp, hidden);
   PASS(is(colourIn(picture, 0.487, 0.4, 0.497, 0.45).r, sharp, 0.1),
        "and nothing else");
+  testMosaicInFilm();
   double plain = 0.0, soft = 0.0;
   for (int i = 0; i < 2; i++)
     {

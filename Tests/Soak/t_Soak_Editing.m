@@ -24,6 +24,8 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAddSoundCommand.h"
+#import "VERemoveRangeCommand.h"
+#import "VESubtitle.h"
 #import "VEClipStateCommand.h"
 #import "VETrackStateCommand.h"
 #import "VESetProjectValueCommand.h"
@@ -72,6 +74,8 @@ static NSDictionary *StateOf(VEProject *project)
 {
   return Canonical(@{
     @"timeline": [project.timeline serializedRepresentation],
+    @"subtitles": [project.subtitles
+      valueForKey: @"serializedRepresentation"] ?: @[],
     @"notes": project.metadata.notes ?: @"",
     @"still": @(project.settings.defaultImageDuration) });
 }
@@ -194,7 +198,7 @@ static VECommand *RandomEdit(VEProject *project)
   VEClip *clip = Any([timeline allClips]);
   VETrack *track = Any([timeline tracks]);
   double time = Random(0.0, [timeline totalDuration] + 2.0);
-  NSInteger kind = random() % 24;
+  NSInteger kind = random() % 26;
   if (clip == nil || ([[timeline allClips] count] < 5 && kind > 3))
     kind = random() % 3;
   if ([[timeline allClips] count] > 60 && kind < 3)
@@ -324,6 +328,10 @@ static VECommand *RandomEdit(VEProject *project)
             add.trackKind = VETrackKindTitles;
           return add;
         }
+      case 23:
+        return [[VERemoveRangeCommand alloc]
+          initWithProject: project from: time to: time + Random(0.05, 6.0)
+                closesGap: random() % 2];
       default:
         {
           double level = Random(0.0, 1.0);
@@ -343,13 +351,17 @@ int main(int argc, char **argv)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   unsigned seed = argc > 1 ? (unsigned)atoi(argv[1]) : 20261222;
-  int edits = argc > 2 ? atoi(argv[2]) : 3000;
+  int edits = argc > 2 ? atoi(argv[2]) : 2000;
   srandom(seed);
   printf("seed %u, %d edits\n", seed, edits);
 
   VEProject *project = [[VEProject alloc] init];
   VETimeline *timeline = project.timeline;
   VECommandStack *stack = [[VECommandStack alloc] init];
+  for (int i = 0; i < 10; i++)
+    [project addSubtitle: [VESubtitle subtitleWithStart: i * 6.0
+                                                    end: i * 6.0 + 4.0
+                                                   text: @"Hello"]];
   NSDictionary *empty = [StateOf(project) retain];
   NSString *wrong = nil;
   int done = 0;

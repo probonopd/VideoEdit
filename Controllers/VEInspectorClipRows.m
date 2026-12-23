@@ -20,6 +20,7 @@
 #import "VEKeyframes.h"
 #import "VEMediaAsset.h"
 #import "VEMenuChoices.h"
+#import "VENumberText.h"
 #import "VEProjectSettings.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
@@ -481,7 +482,9 @@ static const double kCustomSpeed = 0.0;
   preset.undoName = _(@"Change Speed");
   preset.toolTip =
     _(@"How fast the clip plays. Below 1x is slow motion and makes the clip longer, above 1x is fast motion and makes it shorter");
-  NSArray *speeds = @[ @[ @"0.25x", @0.25 ], @[ @"0.5x", @0.5 ],
+  NSArray *speeds = @[ @[ [VENumberText stringWithFormat: @"%gx", 0.25],
+                          @0.25 ],
+                       @[ [VENumberText stringWithFormat: @"%gx", 0.5], @0.5 ],
                        @[ _(@"Normal"), @1.0 ], @[ @"2x", @2.0 ],
                        @[ @"4x", @4.0 ], @[ @"8x", @8.0 ],
                        @[ _(@"Custom"), @(kCustomSpeed) ] ];

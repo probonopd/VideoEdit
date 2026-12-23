@@ -55,19 +55,6 @@
     && [_timeline trackContainingClipID: _clipID] == _timeline.mainTrack;
 }
 
-/* Where something is afterwards that was at a time before. */
-- (double)newTime:(double)time ranges:(NSArray<NSArray<NSNumber *> *> *)ranges
-{
-  double gone = 0.0;
-  for (NSArray<NSNumber *> *range in ranges)
-    {
-      double begin = [range[0] doubleValue], end = [range[1] doubleValue];
-      double part = MAX(0.0, MIN(time, end) - begin);
-      gone += _speed > 0.0 ? part * (1.0 - 1.0 / _speed) : part;
-    }
-  return time - gone;
-}
-
 /* The clip between two times, with the rest of it on both sides. */
 - (NSString *)cutOutOfClip:(NSString *)clipID
                       from:(double)begin to:(double)end
@@ -134,7 +121,6 @@
 - (BOOL)perform
 {
   NSMutableArray<NSString *> *pictures = [NSMutableArray array];
-  NSMutableArray<NSArray<NSNumber *> *> *cut = [NSMutableArray array];
   NSMutableArray<NSString *> *silenced = [NSMutableArray array];
   /* From the end, so that the first part keeps the clip's identity. */
   for (NSArray<NSNumber *> *range in [_ranges reverseObjectEnumerator])
@@ -144,7 +130,6 @@
       if (picture == nil)
         continue;
       [pictures addObject: picture];
-      [cut insertObject: range atIndex: 0];
       for (NSString *soundID in _soundIDs)
         {
           NSString *sound = [self cutOutOfSound: soundID from: begin to: end];
@@ -161,12 +146,8 @@
       [self fadeAround: clipID];
   for (NSString *sound in silenced)
     [_timeline dropClipWithID: sound];
-  VEClipRoom *room =
-    [[[VEClipRoom alloc] initWithTimeline: _timeline] autorelease];
-  for (VETrack *track in _timeline.tracks)
-    if (track != _timeline.mainTrack)
-      for (VEClip *clip in track.clips)
-        clip.timelineStart = [self newTime: clip.timelineStart ranges: cut];
+  VEPictureTies *ties =
+    [[[VEPictureTies alloc] initWithTimeline: _timeline] autorelease];
   if (_speed > 0.0)
     {
       for (NSString *picture in pictures)
@@ -175,7 +156,7 @@
     }
   else
     [_timeline removeClipsClosingGap: pictures];
-  [room makeRoomExceptForClips: nil];
+  [ties followStorylineWithMovedClips: nil];
   return YES;
 }
 

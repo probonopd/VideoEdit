@@ -99,7 +99,16 @@ int main(void)
           else if (!Near(cut[@"time"], 10.0, within))
             others = YES;
         }
-      PASS(first && second && !others, "%s: the cuts and no others: %s", name,
+      PASS(!others, "%s: no other cuts than those there are", name);
+      if (depth == VEScanQuick)
+        {
+          /* Between the keyframes it did not look, and says so. */
+          double unseen = [[found[@"coarse"] lastObject][1] doubleValue];
+          PASS(first && (second || unseen > 7.0),
+               "quick: a cut is found or may be missing");
+          continue;
+        }
+      PASS(first && second, "%s: the cuts: %s", name,
            [[found[@"cuts"] description] UTF8String]);
       PASS([found[@"black"] count] == 1
            && Near(found[@"black"][0][@"from"], 10.0, 0.05)
@@ -112,12 +121,16 @@ int main(void)
        "exact names the frame");
   PASS([exact[@"coarse"] count] == 0, "exact looks at everything");
 
-  /* The camera turns fast and never cuts; one keyframe in ten seconds. */
-  film = Film(@"pan.mp4", @"-f lavfi -i "
-    @"mandelbrot=s=1920x360:r=25:start_scale=0.3:end_scale=0.29 "
-    @"-vf \"crop=640:360:'(iw-ow)*(0.5-0.5*cos(t*0.7))':0,"
-    @"noise=alls=14:allf=t+u\" -t 12 -c:v libx264 -preset veryfast -crf 26 "
-    @"-g 250 -pix_fmt yuv420p");
+  /* The camera turns over a landscape that is made of noise and never cuts;
+   * then the picture trembles. */
+  NSString *land = Film(@"land.png", @"-f lavfi -i "
+    @"nullsrc=s=240x60,geq=lum='random(1)*220':cb=128:cr=128 "
+    @"-vf gblur=sigma=1.2,scale=1920:480:flags=bicubic -frames:v 1");
+  film = Film(@"turn.mp4", [NSString stringWithFormat: @"-loop 1 -r 25 "
+    @"-i '%@' -vf \"crop=640:360:'if(lt(t,6),t*130,780+10*sin(t*23)"
+    @"+7*sin(t*37))':'if(lt(t,6),60,60+8*sin(t*29))',"
+    @"noise=alls=8:allf=t+u\" -t 12 -c:v libx264 -preset veryfast "
+    @"-crf 26 -g 250 -pix_fmt yuv420p", land]);
   for (VEScanDepth depth = VEScanQuick; depth <= VEScanExact; depth++)
     {
       NSDictionary *found = Scan(film, depth);
@@ -125,6 +138,45 @@ int main(void)
            && [found[@"stills"] count] == 0
            && [found[@"dissolves"] count] == 0, "%s: a turn is neither a cut "
            "nor a stand-still", [VEScanDepthName(depth) UTF8String]);
+    }
+
+  /* One film in two encodings gives the same answers: it moves, freezes for
+   * three seconds, moves on, trembles, and dissolves. */
+  for (int encoding = 0; encoding < 2; encoding++)
+    {
+      film = Film([NSString stringWithFormat: @"same%d.mp4", encoding],
+        [NSString stringWithFormat: @"-f lavfi -i testsrc2=s=640x360:r=25 "
+        @"-loop 1 -r 25 -i '%@' -f lavfi -i mandelbrot=s=640x360:r=25 "
+        @"-filter_complex '[0]trim=0:8,setpts=PTS-STARTPTS,"
+        @"hue=h=120,split=3[a][b][c];"
+        @"[a]trim=0:3[a2];[b]trim=3:3.03,loop=74:1:0,setpts=N/25/TB[b2];"
+        @"[c]trim=6:8,setpts=PTS-STARTPTS[c2];"
+        @"[1]trim=0:7,crop=640:360:600+10*sin(t*23)+7*sin(t*37)"
+        @":60+8*sin(t*29),settb=1/25,fps=25[d];"
+        @"[2]trim=0:5,settb=1/25,fps=25[e];"
+        @"[d][e]xfade=duration=1.6:offset=5[f];"
+        @"[a2][b2][c2][f]concat=n=4,format=yuv420p' "
+        @"-c:v libx264 -preset veryfast -crf 23 %@", land,
+        encoding == 0 ? @"" : @"-x264-params scenecut=0:keyint=75"]);
+      NSDictionary *found = Scan(film, VEScanExact);
+      PASS([found[@"stills"] count] == 1
+           && Near(found[@"stills"][0][@"from"], 3.0, 0.09)
+           && Near(found[@"stills"][0][@"to"], 6.0, 0.09),
+           "encoding %d: frozen among movement: %s", encoding,
+           [[found[@"stills"] description] UTF8String]);
+      PASS([found[@"cuts"] count] == 1
+           && Near(found[@"cuts"][0][@"time"], 8.0, 0.09),
+           "encoding %d: the cut and not the dissolve", encoding);
+      PASS([found[@"dissolves"] count] == 1
+           && [found[@"dissolves"][0][@"from"] doubleValue] < 13.8
+           && [found[@"dissolves"][0][@"to"] doubleValue] > 13.8,
+           "encoding %d: the dissolve", encoding);
+      PASS([found[@"camera"] count] == 1
+           && [found[@"camera"][0][@"what"] isEqual: @"shake"]
+           && [found[@"camera"][0][@"from"] doubleValue] < 9.5
+           && [found[@"camera"][0][@"to"] doubleValue] > 11.0,
+           "encoding %d: the trembling: %s", encoding,
+           [[found[@"camera"] description] UTF8String]);
     }
 
   /* The screen: a cursor blinks all the time, a window opens at 4 s and

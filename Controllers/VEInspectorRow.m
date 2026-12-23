@@ -5,6 +5,7 @@
  */
 
 #import "VEInspectorRow.h"
+#import "VENumberText.h"
 
 static const CGFloat kRowHeight = 22.0;
 static const CGFloat kRowGap = 4.0;
@@ -448,9 +449,10 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 {
   if (![value isKindOfClass: [NSNumber class]] || _format == nil)
     return [value description] ?: @"";
-  NSString *text = [NSString stringWithFormat: _format, [value doubleValue]];
+  NSString *text = [VENumberText stringWithFormat: _format, [value doubleValue]];
   /* What rounds to nothing has no sign. */
-  if ([text hasPrefix: @"-"] && [text doubleValue] == 0.0)
+  if ([text hasPrefix: @"-"]
+      && [VENumberText doubleFromString: text] == 0.0)
     text = [text substringFromIndex: 1];
   return text;
 }
@@ -510,13 +512,10 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 - (NSNumber *)numberFromText:(NSString *)text
 {
-  /* A decimal comma is typed in many languages; the unit may stay away. */
-  text = [text stringByReplacingOccurrencesOfString: @"," withString: @"."];
-  NSScanner *scanner = [NSScanner scannerWithString: text];
-  double number = 0.0;
-  if (![scanner scanDouble: &number] || !isfinite(number))
+  NSNumber *number = [VENumberText numberFromString: text];
+  if (number == nil)
     return nil;
-  return @(MAX(_lowest, MIN(_highest, number)));
+  return @(MAX(_lowest, MIN(_highest, [number doubleValue])));
 }
 
 - (NSNumber *)numberFromSlider
@@ -533,7 +532,8 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   /* The number is the one that is shown, not one with digits nobody sees. */
   NSString *text =
     [self textForValue: @([self numberAtPosition: position])];
-  return @(MAX(_minimum, MIN(_maximum, [text doubleValue])));
+  return @(MAX(_minimum,
+               MIN(_maximum, [VENumberText doubleFromString: text])));
 }
 
 - (id)valueFromControl:(id)control

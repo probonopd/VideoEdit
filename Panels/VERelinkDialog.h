@@ -10,9 +10,9 @@
 @class VERelinkDialog;
 
 @protocol VERelinkDialogDelegate <NSObject>
+/* The files that were found together, keyed by the ID of their asset. */
 - (void)relinkDialog:(VERelinkDialog *)dialog
-          didRelinkAsset:(VEMediaAsset *)asset
-                   toURL:(NSURL *)url;
+         didFindFiles:(NSDictionary<NSString *, NSURL *> *)places;
 - (void)relinkDialogDidIgnoreAsset:(VERelinkDialog *)dialog
                              asset:(VEMediaAsset *)asset;
 - (void)relinkDialogDidFinish:(VERelinkDialog *)dialog;

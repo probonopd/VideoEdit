@@ -119,6 +119,37 @@ int main(void)
        "the small viewer shows the second clip blue (%.2f)",
        [d blueComponent]);
 
+  /* A recorded demonstration has a caption for every shortcut. */
+  VEProject *captions = [VEProject new];
+  captions.settings = settings;
+  NSMutableArray<VEClip *> *titles = [NSMutableArray array];
+  for (int i = 0; i < 1200; i++)
+    {
+      VEClip *title = [VEClip titleClipWithText:
+        [NSString stringWithFormat: @"Caption %d", i] durationSeconds: 1.0];
+      [titles addObject: title];
+      [title release];
+    }
+  [captions.timeline appendClipsToMain: titles];
+  [captions.timeline packMainTrack];
+  VEMLTEngine *captionEngine = [VEMLTEngine new];
+  PASS([captionEngine synchronizeWithProject: captions error: &error],
+       "twelve hundred titles build");
+  took = HUGE_VAL;
+  for (int i = 1; i <= 3; i++)
+    {
+      [captions.timeline removeClipsClosingGap:
+        @[ [titles[1200 - i] uniqueID] ]];
+      start = clock();
+      built = [captionEngine synchronizeWithProject: captions error: &error]
+        && built;
+      took = MIN(took, (double)(clock() - start) / CLOCKS_PER_SEC);
+    }
+  PASS(built && took < 0.5,
+       "and after an edit again in a moment (%.3f s)", took);
+  [captionEngine release];
+  [captions release];
+
   [engine release];
   [project release];
   [red release];

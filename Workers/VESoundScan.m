@@ -47,6 +47,9 @@ typedef struct
   float tones, staying;
   /* 0 a tone, 1 even noise. */
   float flat;
+  /* How many tones there are. */
+  int count;
+  BOOL clipped;
 } VESoundTones;
 
 typedef struct
@@ -74,6 +77,7 @@ typedef struct
   size_t _samples;
   double _energy;
   int _run[2];
+  BOOL _clipped;
 
   float _window[SPECTRUM], _wave[SPECTRUM];
   int _waveCount, _thirds;
@@ -181,7 +185,9 @@ static int CompareFloats(const void *a, const void *b)
   /* What is 40 dB below the rest does not count, it may be missing. */
   for (int i = 5; i < BINS; i++)
     logs += log(power[i] + mean * 1e-4);
-  VESoundTones tones = { 0.0, 0.0, exp(logs / (BINS - 5)) / mean };
+  VESoundTones tones = { 0.0, 0.0, exp(logs / (BINS - 5)) / mean, 0,
+    _clipped };
+  _clipped = NO;
   unsigned char *peaks = _peaks[_toneCount % 8];
   const unsigned char *before = _peaks[(_toneCount + 3) % 8];
   memset(peaks, 0, BINS);
@@ -190,13 +196,15 @@ static int CompareFloats(const void *a, const void *b)
       if (power[i] < power[i - 1] || power[i] < power[i + 1]
           || power[i] < mean * 0.5)
         continue;
-      float around = (power[i - 5] + power[i - 4] + power[i + 4]
-                      + power[i + 5]) / 4.0;
+      /* On one side at least; on the other may be the next tone. */
+      float around = MIN(power[i - 5] + power[i - 4],
+                         power[i + 4] + power[i + 5]) / 2.0;
       if (power[i] < around * 20.0)
         continue;
       peaks[i] = 1;
       double part = sqrt(power[i]);
       tones.tones += part;
+      tones.count++;
       if (_toneCount >= 5 && (before[i - 1] | before[i] | before[i + 1]))
         tones.staying += part;
     }
@@ -238,7 +246,10 @@ static int CompareFloats(const void *a, const void *b)
           if (size >= 32766)
             {
               if (++_run[c] == 4)
-                [self addClipAt: _from + _samples / (double)kRate];
+                {
+                  [self addClipAt: _from + _samples / (double)kRate];
+                  _clipped = YES;
+                }
             }
           else
             _run[c] = 0;
@@ -401,34 +412,62 @@ static int CompareFloats(const void *a, const void *b)
   size_t first = MAX(0.0, time - 2.0) / kSpectrumSeconds;
   size_t last = MIN((time + 3.0) / kSpectrumSeconds, _toneCount);
   double sum = 0.0, squares = 0.0, staying = 0.0, tones = 0.0;
-  size_t count = 0, with = 0;
+  double loudness = 0.0, louder = 0.0;
+  size_t count = 0, with = 0, chords = 0, clipped = 0;
   for (size_t i = first; i < last; i++)
     {
       size_t block = MIN((i + 1) * kSpectrumSeconds / kBlockSeconds,
                          _levelCount - 1);
-      if (_levels[block] < silence)
+      double level = _levels[block];
+      if (level < silence)
         continue;
       double even = log(_tones[i].flat);
       sum += even;
       squares += even * even;
+      loudness += level;
+      louder += level * level;
       staying += _tones[i].staying;
       tones += _tones[i].tones;
-      with += _tones[i].tones > 0.0;
+      with += _tones[i].count > 0;
+      chords += _tones[i].count > 1;
+      clipped += _tones[i].clipped;
       count++;
     }
-  if (count < 1.5 / kSpectrumSeconds)
+  /* Distorted sound hisses whatever it was. */
+  if (count < 1.5 / kSpectrumSeconds || clipped * 10 > count)
     return ' ';
   double vary = sqrt(MAX(0.0, squares / count - sum / count * sum / count));
-  if (vary > kVoice && with > count * 0.2)
+  double swell = sqrt(MAX(0.0, louder / count
+                            - loudness / count * loudness / count));
+  /* How often it goes from one to the other: at least once in a second,
+   * where one sound only follows another it is once in all. */
+  size_t turns = 0;
+  int side = 0;
+  for (size_t i = first; i < last; i++)
+    {
+      double off = log(_tones[i].flat) - sum / count;
+      int now = off > 0.5 ? 1 : off < -0.5 ? -1 : side;
+      turns += side != 0 && now != side;
+      side = now;
+    }
+  if (vary > kVoice && with > count * 0.2
+      && turns > (last - first) * kSpectrumSeconds)
     {
       *sure = MIN(0.95, 0.6 + (vary - kVoice));
       return 's';
     }
-  if (vary <= kVoice && vary > 0.25 && with > count * 0.5
+  if (vary > 0.25 && vary <= kVoice && with > count * 0.5
       && staying > tones * 0.03)
     {
       *sure = MIN(0.95, 0.6 + (kVoice - vary) * 0.7);
       return vary > kMusic ? '?' : 'm';
+    }
+  /* Several pure tones that swell; a hum or a test tone does not. */
+  if (vary <= 0.25 && chords > count * 0.8 && staying > tones * 0.6
+      && swell > 1.5)
+    {
+      *sure = 0.7;
+      return 'm';
     }
   return ' ';
 }

@@ -8,6 +8,8 @@
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu clips in this project use this media and will be removed with it. This can be undone.";
 "%lu clips selected" = "%lu clips selected";
 "%lu files could not be imported." = "%lu files could not be imported.";
+/* The decimal separator. */
+"." = ".";
 "0.1 seconds" = "0.1 seconds";
 "0.5 seconds" = "0.5 seconds";
 "1 second" = "1 second";
@@ -1305,6 +1307,7 @@
 "Shorten Waiting" = "Shorten Waiting";
 "Speed Up Waiting" = "Speed Up Waiting";
 "Cut Waiting" = "Cut Waiting";
+"Cut Pauses" = "Cut Pauses";
 "Shorten" = "Shorten";
 "Put the playhead where the picture is enlarged." = "Put the playhead where the picture is enlarged.";
 "Select a line to see that place. Only lines with a check mark are used." = "Select a line to see that place. Only lines with a check mark are used.";

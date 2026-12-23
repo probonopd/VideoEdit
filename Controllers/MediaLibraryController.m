@@ -50,6 +50,7 @@ static const NSUInteger kManyFiles = 20;
   [_importQueue release];
   [_shownNames release];
   [_shownIDs release];
+  [_shownPlaces release];
   [_browserView release];
   [super dealloc];
 }
@@ -86,6 +87,12 @@ static const NSUInteger kManyFiles = 20;
       || ![[_document.project.assets valueForKey: @"uniqueID"]
              isEqual: _shownIDs])
     [self refreshBrowserAssets];
+  else if (![[self places] isEqual: _shownPlaces])
+    {
+      /* Missing media was located, or that was undone. */
+      [self refreshBrowserAssets];
+      [self prepareMissingAssetPreviews];
+    }
   else
     [self showUsedMedia];
 }
@@ -116,6 +123,12 @@ static const NSUInteger kManyFiles = 20;
   return _browserView;
 }
 
+/* Where the files are; NSNull for one without a file. */
+- (NSArray *)places
+{
+  return [_document.project.assets valueForKey: @"fileURL"];
+}
+
 - (void)refreshBrowserAssets
 {
   NSArray<VEMediaAsset *> *assets = _document.project.assets;
@@ -123,6 +136,8 @@ static const NSUInteger kManyFiles = 20;
   _shownNames = [[assets valueForKey: @"name"] copy];
   [_shownIDs release];
   _shownIDs = [[assets valueForKey: @"uniqueID"] copy];
+  [_shownPlaces release];
+  _shownPlaces = [[self places] copy];
   [_browserView setAssets: assets];
   [self showUsedMedia];
 }

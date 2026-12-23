@@ -8,6 +8,8 @@
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu Clips in diesem Projekt verwenden diese Medien und werden mit ihnen entfernt. Das lässt sich rückgängig machen.";
 "%lu clips selected" = "%lu Clips ausgewählt";
 "%lu files could not be imported." = "%lu Dateien konnten nicht importiert werden.";
+/* The decimal separator. */
+"." = ",";
 "0.1 seconds" = "0,1 Sekunden";
 "0.5 seconds" = "0,5 Sekunden";
 "1 second" = "1 Sekunde";
@@ -1305,6 +1307,7 @@
 "Shorten Waiting" = "Wartezeiten kürzen";
 "Speed Up Waiting" = "Wartezeiten beschleunigen";
 "Cut Waiting" = "Wartezeiten herausschneiden";
+"Cut Pauses" = "Pausen herausschneiden";
 "Shorten" = "Kürzen";
 "Put the playhead where the picture is enlarged." = "Setzen Sie die Abspielposition dorthin, wo das Bild vergrößert ist.";
 "Select a line to see that place. Only lines with a check mark are used." = "Wählen Sie eine Zeile, um die Stelle zu sehen. Nur Zeilen mit Häkchen werden verwendet.";

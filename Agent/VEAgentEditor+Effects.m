@@ -112,9 +112,9 @@
       if (value < [range[0] doubleValue] - 1e-9
           || value > [range[1] doubleValue] + 1e-9)
         VERefuse(@"%@ of %@ has to be from %@ to %@, not %@.", name, effectID,
-                 VEAgentRounded([range[0] doubleValue], 4),
-                 VEAgentRounded([range[1] doubleValue], 4),
-                 VEAgentRounded(value, 4));
+                 VEAgentNumberText([range[0] doubleValue], 4),
+                 VEAgentNumberText([range[1] doubleValue], 4),
+                 VEAgentNumberText(value, 4));
     }
   return YES;
 }
@@ -133,7 +133,7 @@ static id EffectOf(VEClip *clip, NSString *effectID, NSUInteger occurrence,
   for (NSString *name in [[values allKeys]
                            sortedArrayUsingSelector: @selector(compare:)])
     [parts addObject: [NSString stringWithFormat: @"%@ %@", name,
-                                VEAgentRounded([values[name] doubleValue], 4)]];
+                                VEAgentNumberText([values[name] doubleValue], 4)]];
   return [parts componentsJoinedByString: @", "];
 }
 

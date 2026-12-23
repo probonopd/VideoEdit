@@ -5,6 +5,7 @@
  */
 
 #import "VEArchiveWriter.h"
+#import "VENumberText.h"
 #import "VEToolLocator.h"
 #import "VEProject.h"
 #import "NSTask+VELaunch.h"
@@ -313,7 +314,7 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
   if (_totalBytes <= free)
     return nil;
   return ArchiveError(VEArchiveErrorDiskFull,
-    [NSString stringWithFormat:
+    [VENumberText stringWithFormat:
       _(@"The archive needs %.1f GB, but only %.1f GB are free on this "
         @"disk."), _totalBytes / 1e9, free / 1e9], nil);
 }

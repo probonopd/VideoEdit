@@ -6,6 +6,7 @@
 
 #import "VECommandStack.h"
 
+@class VENoteTies;
 @class VETimeline;
 
 /* An edit that adds, removes, moves or cuts clips. A subclass only says how
@@ -23,7 +24,9 @@
  * it was. Only for subclasses, called by -execute. */
 - (BOOL)perform;
 
-/* Takes over the outcome of a later command that merges into this one. */
-- (void)adoptOutcomeOfCommand:(VETimelineCommand *)later;
+/* Moves the markers and the subtitles along; called by -execute after
+ * -perform. An edit that knows better than the storyline where they belong
+ * does it here. What it does is undone and repeated with the rest. */
+- (void)moveNotes:(VENoteTies *)ties;
 
 @end

@@ -31,14 +31,21 @@ static const double kLargestZoom = 10.0;
 + (VECommand *)shortenForStep:(VEAgentStep *)step
                        ranges:(NSArray<NSArray<NSNumber *> *> *)ranges
                          clip:(VEClip *)clip speed:(double)speed
-                         fade:(double)fade error:(NSError **)error
+                         fade:(double)fade voices:(BOOL)cutsVoices
+                        error:(NSError **)error
 {
   NSArray *given = [step list: @"ranges"];
   if ([ranges count] == 0)
     VERefuse(@"None of the ranges is longer than what stays of it.");
-  VECommand *command = [VEFilmEdits commandToShortenRanges: ranges
-    ofClip: clip speed: speed soundFade: fade inProject: step.project
-    error: error];
+  VETrack *track = [step.timeline trackContainingClipID: clip.uniqueID];
+  /* A voice that was recorded for itself leads, and all else goes along. */
+  BOOL voice = cutsVoices && track.kind == VETrackKindMusic;
+  VECommand *command = voice
+    ? [VEFilmEdits commandToCutRanges: ranges ofSound: clip soundFade: fade
+                            inProject: step.project error: error]
+    : [VEFilmEdits commandToShortenRanges: ranges ofClip: clip speed: speed
+                                soundFade: fade inProject: step.project
+                                    error: error];
   if (command == nil)
     return nil;
   double length = 0.0;
@@ -47,14 +54,16 @@ static const double kLargestZoom = 10.0;
   NSUInteger kept = [given count] - [ranges count];
   NSUInteger count = [ranges count];
   NSString *place = [step placeOfClip: clip];
-  double before = [step.timeline.mainTrack lastClipEnd];
+  double before = [step.timeline totalDuration];
   step.afterwards = ^BOOL(NSError **problem) {
     (void)problem;
     step.clipsMade = [step clipsSinceThen];
-    double gone = before - [step.timeline.mainTrack lastClipEnd];
+    double gone = before - [step.timeline totalDuration];
     step.text = [NSString stringWithFormat: @"%@ %@ of %@ (%@); the film gets "
-      @"%@ shorter.%@", speed > 0.0 ? @"Speeds up" : @"Cuts",
+      @"%@ shorter.%@%@", speed > 0.0 ? @"Speeds up" : @"Cuts",
       VECount(count, @"range"), place, VESeconds(length), VESeconds(gone),
+      voice ? @" The same is cut out of all other tracks: pictures, music, "
+        @"titles and subtitles." : @"",
       kept == 0 ? @"" : [NSString stringWithFormat: @" %@ not longer than "
         @"what stays, and left alone.", kept == 1 ? @"1 range is"
           : [NSString stringWithFormat: @"%lu ranges are",
@@ -78,7 +87,7 @@ static const double kLargestZoom = 10.0;
     ranges: [VEFilmEdits ranges: [step list: @"ranges"] leavingAtStart: rest
                           atEnd: rest]
     clip: clip speed: quick ? [step number: @"speed"] : 0.0 fade: 0.0
-    error: error];
+    voices: NO error: error];
 }
 
 + (VECommand *)pausesForStep:(VEAgentStep *)step error:(NSError **)error
@@ -92,12 +101,12 @@ static const double kLargestZoom = 10.0;
   double shortest = ceil(2.0 / fps * 1000.0) / 1000.0;
   if (fade > 0.0 && fade < shortest - kSame)
     VERefuse(@"A fade needs two frames, which is %@ s at %g frames per second, "
-             @"or 0 for none.", VEAgentRounded(shortest, 3), fps);
+             @"or 0 for none.", VEAgentNumberText(shortest, 3), fps);
   return [self shortenForStep: step
     ranges: [VEFilmEdits ranges: [step list: @"ranges"]
                  leavingAtStart: [step number: @"after"]
                           atEnd: [step number: @"before"]]
-    clip: clip speed: 0.0 fade: fade error: error];
+    clip: clip speed: 0.0 fade: fade voices: YES error: error];
 }
 
 #pragma mark - Zooms
@@ -138,10 +147,10 @@ static const double kLargestZoom = 10.0;
   if (factor > kLargestZoom + kSame)
     VERefuse(@"The area would be enlarged %@ times, and 10 times is the most: "
              @"its width or its height has to be 0.1 or more.",
-             VEAgentRounded(factor, 1));
+             VEAgentNumberText(factor, 1));
   NSSize frame = step.frameSize;
   step.text = [NSString stringWithFormat: @"Zooms %@ to %@ times its size at "
-    @"%@ for %@.", [step placeOfClip: clip], VEAgentRounded(factor, 2),
+    @"%@ for %@.", [step placeOfClip: clip], VEAgentNumberText(factor, 2),
     VESeconds(at), VESeconds(seconds)];
   return [step changeClips: @[ clip ] name: _(@"Zoom to Area")
                   mutation: ^(VEClip *changed) {
@@ -218,7 +227,7 @@ static const double kLargestZoom = 10.0;
   step.facts[@"zooms"] = list;
   step.text = [NSString stringWithFormat:
     @"Zooms %@ to %@ times its size at %@.", [step placeOfClip: clip],
-    VEAgentRounded(factor, 2), VECount([chosen count], @"click")];
+    VEAgentNumberText(factor, 2), VECount([chosen count], @"click")];
   return [step changeClips: @[ clip ] name: _(@"Zoom to Clicks")
                   mutation: ^(VEClip *changed) {
     for (VEClickZoom *zoom in chosen)
@@ -289,8 +298,10 @@ static const double kLargestZoom = 10.0;
       }),
     VEMakingOperation(@"cutPauses", @"Cuts pauses in speech, or any other "
       @"ranges, out of a clip of the storyline and out of the sounds that "
-      @"were recorded with it. Some room stays around the words, and short "
-      @"fades of the sound keep the cuts from clicking.", @[
+      @"were recorded with it; music goes on under the cuts. Out of a voice "
+      @"on a sound track they are cut together with everything on all other "
+      @"tracks at these times, music too. Some room stays around the words, "
+      @"and short fades of the sound keep the cuts from clicking.", @[
         one(),
         ranges(@"Pairs of times in the film between which nobody speaks, as "
                @"\"analyze\" finds them, in order."),

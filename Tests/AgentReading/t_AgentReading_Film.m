@@ -241,6 +241,24 @@ static void TestTimeline(void)
 
 /* A moment of a subtitle near the bottom, of a caption that is low as well,
  * and of titles that are out of its way. */
+static void TestGap(void)
+{
+  VideoDocument *document = VEReadingDocument();
+  VEProject *project = document.project;
+  VEClip *gap = [[VEClip gapWithDuration: 3.0] autorelease];
+  [project.timeline appendClipsToMain: @[ gap ]];
+  NSError *error = nil;
+  NSString *read = VEAgentJSONString(VEReading(document, @"getTimeline", nil,
+                                              &error));
+  PASS([read rangeOfString: @"\"kind\":\"gap\""].location != NSNotFound
+       && [read rangeOfString: @"\"kind\":\"title\""].location == NSNotFound,
+       "an empty place of the storyline is a gap and no title");
+  PASS([VEAgentJSONString(VEReading(document, @"describe", nil, &error))
+         rangeOfString: gap.uniqueID].location == NSNotFound,
+       "and nothing that is left to do");
+  VEReadingEnd(document);
+}
+
 static void TestTextsAndSound(void)
 {
   START_SET("texts over each other, black and silence")
@@ -362,6 +380,7 @@ int main(void)
   [NSApplication sharedApplication];
   TestDescribe();
   TestTimeline();
+  TestGap();
   TestTextsAndSound();
   TestLists();
   [arp release];

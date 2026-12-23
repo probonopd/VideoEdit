@@ -236,11 +236,8 @@ static NSString *NearestFolder(VEMediaAsset *asset)
             }
           [_results setObject: @(VERelinkResultLocateFile)
                        forKey: asset.uniqueID];
-          if ([self.relinkDelegate respondsToSelector:
-                 @selector(relinkDialog:didRelinkAsset:toURL:)])
-            [self.relinkDelegate relinkDialog: self
-                               didRelinkAsset: asset
-                                        toURL: panel.URL];
+          [self.relinkDelegate relinkDialog: self
+                               didFindFiles: @{ asset.uniqueID: panel.URL }];
           [self showResults];
         }
     }];
@@ -338,17 +335,12 @@ static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
                                 inFolder: panel.URL];
       for (VEMediaAsset *asset in _missingAssets)
         {
-          NSURL *found = matches[asset.uniqueID];
-          if (found == nil)
-            continue;
-          [_results setObject: @(VERelinkResultRelinkMatching)
-                       forKey: asset.uniqueID];
-          if ([self.relinkDelegate respondsToSelector:
-                 @selector(relinkDialog:didRelinkAsset:toURL:)])
-            [self.relinkDelegate relinkDialog: self
-                               didRelinkAsset: asset
-                                        toURL: found];
+          if (matches[asset.uniqueID] != nil)
+            [_results setObject: @(VERelinkResultRelinkMatching)
+                         forKey: asset.uniqueID];
         }
+      if ([matches count] > 0)
+        [self.relinkDelegate relinkDialog: self didFindFiles: matches];
       [self showResults];
       if ([matches count] == 0)
         [VEErrorPanel presentMessage:

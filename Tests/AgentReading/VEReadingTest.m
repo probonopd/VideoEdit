@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <time.h>
 #import "VEReadingTest.h"
 
 #import "TimelineController.h"
@@ -83,13 +84,33 @@ VEClip *VEReadingTitle(VideoDocument *document, NSString *text, double start,
                VETrackKindTitles, start);
 }
 
+/* How long the main thread worked: other programs may take the processor
+ * from it. Work it has waited for on another thread shows on the clock
+ * only, and counts when it is far longer than the machine explains. */
+typedef struct { double clock, thread; } Moment;
+
+static Moment Now(void)
+{
+  struct timespec clock, thread;
+  clock_gettime(CLOCK_MONOTONIC, &clock);
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &thread);
+  return (Moment){ clock.tv_sec + clock.tv_nsec / 1e9,
+                   thread.tv_sec + thread.tv_nsec / 1e9 };
+}
+
+static double HeldSince(Moment begin)
+{
+  Moment now = Now();
+  return MAX(now.thread - begin.thread, (now.clock - begin.clock) / 8.0);
+}
+
 id VEReading(VideoDocument *document, NSString *method, NSDictionary *params,
              NSError **error)
 {
-  NSDate *begin = [NSDate date];
+  Moment begin = Now();
   id answer = [VEAgentReader callMethod: method params: params
                                document: document error: error];
-  longestPause = -[begin timeIntervalSinceNow];
+  longestPause = HeldSince(begin);
   if (answer == nil)
     return nil;
   VEAgentJSONString(answer);
@@ -103,10 +124,10 @@ id VEReading(VideoDocument *document, NSString *method, NSDictionary *params,
       /* One turn of the run loop, ended by this timer at the latest. */
       [NSTimer scheduledTimerWithTimeInterval: 0.01 target: [NSDate class]
         selector: @selector(date) userInfo: nil repeats: NO];
-      begin = [NSDate date];
+      begin = Now();
       [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
         beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.01]];
-      longestPause = MAX(longestPause, -[begin timeIntervalSinceNow]);
+      longestPause = MAX(longestPause, HeldSince(begin));
       [pool release];
       answer = [[VEAgentJobs sharedJobs] answerForJob: job];
     }

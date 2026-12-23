@@ -100,12 +100,14 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
 
 + (NSString *)kindOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
-  return clip.isTitleClip ? @"title"
+  return [clip isGap] ? @"gap" : clip.isTitleClip ? @"title"
     : [self kindOfAsset: [project assetWithID: clip.assetID]];
 }
 
 + (NSDictionary *)wordsOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
+  if ([clip isGap])
+    return @{};
   if (clip.isTitleClip)
     return @{ @"filmText": clip.titlePayload[VETitleTextKey] ?: @"" };
   return @{ @"filmText": [project assetWithID: clip.assetID].name ?: @"" };
@@ -152,7 +154,7 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
   double length = [timeline totalDuration];
   return [NSString stringWithFormat:
     @"A film of %@ seconds (%@), %d x %d pixels at %@ frames a second: %@.",
-    VEAgentRounded (length, 1),
+    VEAgentNumberText (length, 1),
     [VETimecode stringFromSeconds: length fps: settings.fps],
     settings.width, settings.height, VEAgentValue (settings.fps),
     [parts componentsJoinedByString: @", "]];

@@ -8,6 +8,7 @@
 
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
+#import "VENumberText.h"
 #import "VEErrorPanel.h"
 #import "VEExportFinisher.h"
 #import "VEExportSettings.h"
@@ -160,7 +161,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
   settings.codec = [self selectedCodec];
   settings.width = [_widthField integerValue];
   settings.height = [_heightField integerValue];
-  settings.fps = [_fpsField doubleValue];
+  settings.fps = [self frameRate];
   settings.videoKbps = [_videoBitrateField integerValue];
   settings.audioKbps = [self soundKbps];
   settings.gopSeconds = (NSInteger)[_gopSlider doubleValue];
@@ -320,7 +321,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
       [_heightField setStringValue:
         [NSString stringWithFormat: @"%ld", (long)settings.height]];
       [_fpsField setStringValue:
-        [NSString stringWithFormat: @"%g", settings.fps]];
+        [VENumberText stringWithFormat: @"%g", settings.fps]];
       [_formatPopup selectItemAtIndex: 0];
       [_codecPopup selectItemAtIndex: 0];
       [_videoBitrateField setStringValue:
@@ -421,7 +422,7 @@ static NSString *BitrateText(NSInteger kbps)
 {
   if (kbps < 1000)
     return [NSString stringWithFormat: @"%ld kbit/s", (long)kbps];
-  return [NSString stringWithFormat: @"%.3g Mbit/s", kbps / 1000.0];
+  return [VENumberText stringWithFormat: @"%.3g Mbit/s", kbps / 1000.0];
 }
 
 /* What the purpose means in technical terms; always on screen, so that
@@ -449,6 +450,11 @@ static NSString *BitrateText(NSInteger kbps)
   [_summaryLabel setStringValue: text];
 }
 
+- (double)frameRate
+{
+  return [VENumberText doubleFromString: [_fpsField stringValue]];
+}
+
 /* The GOP size counts frames; the slider keeps the seconds, because players
  * jump by them whatever the frame rate is. */
 - (void)updateGOPSize
@@ -456,7 +462,7 @@ static NSString *BitrateText(NSInteger kbps)
   NSInteger seconds = (NSInteger)[_gopSlider doubleValue];
   [_gopLabel setStringValue: [NSString stringWithFormat:
     _(@"%ld frames (%ld s)"),
-    (long)([_fpsField doubleValue] * seconds), (long)seconds]];
+    (long)([self frameRate] * seconds), (long)seconds]];
 }
 
 - (double)estimatedBytes

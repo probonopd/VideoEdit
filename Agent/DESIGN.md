@@ -124,6 +124,26 @@ What so far takes the selection or the playhead becomes a function that takes
 clips and times, in Commands/ or Model/, tested there. The menus change over
 to it when the other work on the controllers is merged, not before.
 
+The times of one request mean the film as it was read, its revision, before
+the first operation. `VEAgentRun` keeps a `VETimeMap` of the storyline and one
+of each clip and looks every time up again for each operation: an operation on
+a `clip` has times within that clip, or in the part of it that has them now;
+all others have places on the storyline. A time that an operation before took
+out is refused, and so is one outside of the clip as it was read. Only a clip
+that the request adds has the times of now.
+
+The schema of `apply_changes` is read in every conversation and is held below
+12 KB by a test. `VEAgentEditor+Brief.m` describes the operations of everyday
+editing in short and names the others with a sentence; `list_choices` with
+`operations` gives all parameters of an operation.
+
+`setSpeed` takes the sound along that was recorded with a clip
+(`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
+warning says what to cut first. `cutPauses` for a clip of the storyline cuts
+that clip and the sounds recorded with it, and music goes on under the cuts.
+For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
+because the pictures were put to its words.
+
 ## Seeing: understanding pictures without an AI model
 
 Runs on a weak computer and gives words and numbers, no pictures. So an

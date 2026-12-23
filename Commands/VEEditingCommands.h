@@ -11,6 +11,8 @@
 #import "VEClip.h"
 #import "VEEffect.h"
 
+@class VETimeMap;
+
 /* Which edge of a clip a trim command moves (SPEC 12). */
 typedef NS_ENUM(NSInteger, VETrimEdge)
 {
@@ -59,6 +61,25 @@ extern NSString * const VEClipsGaveWayNotification;
 /* Call after they moved. Clips that were taken somewhere by hand stay
  * exactly there. */
 - (void)makeRoomExceptForClips:(NSArray<VEClip *> *)moved;
+
+@end
+
+/* Titles, overlays and sounds belong to the picture they were placed over:
+ * each keeps to the moment of the picture that it began with. When that is
+ * taken out, it begins at the cut and keeps its length. Two stay where they
+ * are: what begins with the film and lies under several pictures, such as
+ * music, and what lies under several pictures of which the first is taken
+ * elsewhere. The clips make room for one another as VEClipRoom says. */
+@interface VEPictureTies : NSObject
+
+/* Create it before the storyline changes. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline;
+
+/* The storyline from before. */
+- (VETimeMap *)map;
+
+/* Call after it changed. The clips in moved were taken somewhere by hand. */
+- (void)followStorylineWithMovedClips:(NSArray<VEClip *> *)moved;
 
 @end
 
