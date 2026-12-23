@@ -183,8 +183,12 @@ const NSUInteger VEMostOperations = 500;
   if ([problem code] == VEAgentErrorRefused
       && [[problem domain] isEqualToString: VEAgentErrorDomain])
     return problem;
-  return VEAgentOperationError((NSInteger)batch.failedIndex, @"%@",
-                               [problem localizedDescription]);
+  /* A sentence may begin with a place, "the clip at 3 s"; with the name of a
+   * parameter it stays as it is. */
+  NSString *text = [problem localizedDescription];
+  if ([text hasPrefix: @"the "])
+    text = [@"T" stringByAppendingString: [text substringFromIndex: 1]];
+  return VEAgentOperationError((NSInteger)batch.failedIndex, @"%@", text);
 }
 
 /* Clips that lie over each other on a track other than the storyline: where,
