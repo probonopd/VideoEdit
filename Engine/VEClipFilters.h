@@ -55,6 +55,19 @@ double VEEasedProgress(double part);
 /* NO when the transition is not a move. */
 BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
 
+/* A mosaic as MLT's filter obscure reads it, for the picture of a clip that
+ * the filter is given. The filter fits only the place to that picture, not
+ * the squares, and it leaves a column of the picture between squares with an
+ * odd width, so all are even here. */
+typedef struct
+{
+  double left, top, right, bottom;   // parts of the picture, 0..1
+  double block;                      // pixels of the picture
+} VEMosaicArea;
+
+void VEMosaicGeometry(char *text, size_t length, VEMosaicArea area,
+                      int filmWidth, int filmHeight, int width, int height);
+
 /* What the settings of a clip mean as MLT filters. This is the one place
  * that knows, for the preview and for the export. Positions count from the
  * clip's first frame. */

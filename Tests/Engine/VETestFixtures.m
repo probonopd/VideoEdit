@@ -153,6 +153,18 @@ NSString *VETestShapeMP4(int width, int height)
                     @"-pix_fmt yuv420p -an", width, height]);
 }
 
+NSString *VETestRampsMP4(int width, int height)
+{
+  return generate([NSString stringWithFormat: @"ramps%dx%d.mp4", width,
+                                              height],
+                  [NSString stringWithFormat:
+                    @"-f lavfi -i \"color=black:s=%dx%d:r=5,format=gbrp,"
+                    @"geq=r='255*X/W':g='255*Y/H':b=128\" -t 4 "
+                    @"-vf fps=25,scale=out_color_matrix=bt709 -c:v libx264 "
+                    @"-crf 12 -pix_fmt yuv420p -colorspace bt709 -f mov",
+                    width, height]);
+}
+
 NSString *VETestShakyMP4(void)
 {
   return generate(@"shaky.mp4",
