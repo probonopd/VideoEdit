@@ -20,8 +20,10 @@ static NSString * const kPauseDefault = @"control+command+p";
 /* The message is gone this long before the film begins, so that it is not
  * in the first picture. */
 static const double kMessageLeaves = 0.2;
-/* What was behind it needs a moment to be drawn again. */
+/* What was behind it needs a moment to be drawn again, and a machine that is
+ * late with this is late with the next picture too. */
 static const double kRedraw = 0.1;
+static const double kLatePicture = 0.5;
 static const double kTick = 0.05;
 /* Below this much room the recording ends while there is still enough to
  * complete the files. */
@@ -234,8 +236,8 @@ static const double kSoundNeverCame = 8.0;
         return;
       [_message hide];
       /* On a busy machine the film has begun before that. */
-      _unusableStart =
-        MAX(0.0, kRedraw - [_filmStart timeIntervalSinceNow]);
+      double late = kRedraw - [_filmStart timeIntervalSinceNow];
+      _unusableStart = late > 0.0 ? late + kLatePicture : 0.0;
       return;
     }
   [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]

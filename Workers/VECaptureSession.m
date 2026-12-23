@@ -131,11 +131,14 @@ static NSString * const kToVideoColors =
  * the whole of it is moved onto the grid once instead of rounding every
  * picture, which doubles and drops frames when the beat is half a frame
  * off. Downwards, since a change is half a frame old on average when it is
- * grabbed. */
+ * grabbed.
+ * What was grabbed before the film began is dropped first. On a busy machine
+ * there may be no other picture for a second, and that one would stand in for
+ * them: with the number of the countdown in it. */
 + (NSString *)gridAtRate:(int)rate
 {
   return [NSString stringWithFormat:
-    @"setpts=PTS+(floor(STARTT*%d)/%d-STARTT)/TB,fps=%d:start_time=0",
+    @"select=gte(t\\,0),setpts=PTS+(floor(STARTT*%d)/%d-STARTT)/TB,fps=%d:start_time=0",
     rate, rate, rate];
 }
 
