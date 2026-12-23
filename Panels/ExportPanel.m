@@ -467,7 +467,15 @@ static NSString *BitrateText(NSInteger kbps)
 
 - (double)estimatedBytes
 {
-  return [[self settings] estimatedBytesForProject: _project];
+  return [VEFilmExport estimatedBytesForProject: _project
+                                       settings: [self settings]];
+}
+
+/* The files were looked at: what is copied from them has its own size. */
+- (void)estimateDidChange:(NSNotification *)notification
+{
+  if (_estimateLabel != nil && _project != nil)
+    [self updateEstimate];
 }
 
 /* The encoder uses its bitrate up only when something moves, which is
@@ -930,6 +938,9 @@ static NSString *BitrateText(NSInteger kbps)
   [layout addRowWithLabel: nil controls: @[_summaryLabel]];
 
   _estimateLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self selector: @selector(estimateDidChange:)
+           name: VEFilmExportEstimateDidChangeNotification object: nil];
   [_estimateLabel setToolTip:
     _(@"How long and at most how large the exported film will be. Scaling "
       @"down saves space, but small text, as in a recording of the screen, "

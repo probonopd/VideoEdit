@@ -22,6 +22,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing \
 	t_Controllers_Multicam t_Controllers_Capture t_Controllers_Suggestions \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
+	t_Controllers_SmartCopy \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
 	t_Controllers_ControlAudit \
 	t_Controllers_ToolTips \
@@ -48,6 +49,7 @@ t_Controllers_TransitionPicker_OBJC_FILES = t_Controllers_TransitionPicker.m
 t_Controllers_FreezeFrame_OBJC_FILES = t_Controllers_FreezeFrame.m
 t_Controllers_Mixer_OBJC_FILES = t_Controllers_Mixer.m
 t_Controllers_ExportRun_OBJC_FILES = t_Controllers_ExportRun.m
+t_Controllers_SmartCopy_OBJC_FILES = t_Controllers_SmartCopy.m
 t_Controllers_ExportPanel_OBJC_FILES = t_Controllers_ExportPanel.m
 t_Controllers_FrontDocument_OBJC_FILES = t_Controllers_FrontDocument.m
 t_Controllers_DocumentWindow_OBJC_FILES = t_Controllers_DocumentWindow.m

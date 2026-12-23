@@ -33,6 +33,7 @@ NSString * const VEExportWatermarkPositionKey = @"watermarkPosition";
 NSString * const VEExportWatermarkOpacityKey = @"watermarkOpacity";
 NSString * const VEExportAudioOnlyKey = @"audioOnly";
 NSString * const VEExportIncludeChaptersKey = @"includeChapters";
+NSString * const VEExportConsumerArgumentsKey = @"consumerArguments";
 
 /* FFmpeg name of the codec's encoder for a GPU API; nil where that API
  * has none. */
@@ -755,6 +756,7 @@ static double VEProcessorTime(int process)
     emit(@"ab", [NSString stringWithFormat: @"%ldk",
                           (long) [audioBitrateNum integerValue]]);
 
+  [args addObjectsFromArray: _settings[VEExportConsumerArgumentsKey] ?: @[]];
   return args;
 }
 

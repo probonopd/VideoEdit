@@ -8,7 +8,7 @@ TEST_TOOL_NAME = t_Model_Asset t_Model_Clip t_Model_Keyframes \
 	t_Model_Markers t_Model_AudioEffects t_Model_Ownership \
 	t_Model_Timecode t_Model_ToolLocator t_Model_Subtitles t_Model_Preferences \
 	t_Model_Translations t_Model_FreezeFrame t_Model_SafeFile \
-	t_Model_InputEvents t_Model_Zoom t_Model_TaskLaunch t_Model_ClipEdits t_Model_NumberText
+	t_Model_InputEvents t_Model_CopyPlan t_Model_Zoom t_Model_TaskLaunch t_Model_ClipEdits t_Model_NumberText
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework -I../../Model
 
@@ -18,6 +18,7 @@ t_Model_FreezeFrame_OBJC_FILES = t_Model_FreezeFrame.m
 t_Model_SafeFile_OBJC_FILES = t_Model_SafeFile.m $(MODEL_SOURCES)
 t_Model_InputEvents_OBJC_FILES = t_Model_InputEvents.m $(MODEL_SOURCES)
 t_Model_Zoom_OBJC_FILES = t_Model_Zoom.m $(MODEL_SOURCES)
+t_Model_CopyPlan_OBJC_FILES = t_Model_CopyPlan.m $(MODEL_SOURCES)
 t_Model_ClipEdits_OBJC_FILES = t_Model_ClipEdits.m $(MODEL_SOURCES)
 t_Model_TaskLaunch_OBJC_FILES = t_Model_TaskLaunch.m $(MODEL_SOURCES)
 t_Model_NumberText_OBJC_FILES = t_Model_NumberText.m $(MODEL_SOURCES)
