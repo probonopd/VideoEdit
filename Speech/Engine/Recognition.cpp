@@ -237,6 +237,8 @@ std::string Segment::text() const
 static void trimToSpeech(std::vector<Segment> &segments,
                          const std::vector<float> &probabilities)
 {
+  static const float kQuiet = 0.5f;
+  static const size_t kSoundOfWord = 5;  /* frames that stay at least */
   std::vector<Stretch> speech = speechStretches(probabilities);
   for (Segment &segment : segments)
     for (Word &word : segment.words)
@@ -257,6 +259,18 @@ static void trimToSpeech(std::vector<Segment> &segments,
           continue;
         word.start = std::max(word.start, best->begin * kFrameSeconds);
         word.end = std::min(word.end, best->end * kFrameSeconds);
+
+        /* A pause too short to divide the sound belongs to the word after it
+         * then. The word begins behind the quietest moment of it. */
+        size_t first = (size_t)(word.start / kFrameSeconds + 0.5);
+        size_t last = std::min(probabilities.size(),
+                               (size_t)(word.end / kFrameSeconds + 0.5));
+        size_t quietest = first;
+        for (size_t i = first; i + kSoundOfWord < last; i++)
+          if (probabilities[i] <= probabilities[quietest])
+            quietest = i;
+        if (quietest > first && probabilities[quietest] < kQuiet)
+          word.start = (quietest + 1) * kFrameSeconds;
       }
 }
 
