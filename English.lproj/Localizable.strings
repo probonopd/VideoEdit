@@ -1273,3 +1273,16 @@
 "What the system or a helper program said, for a report or a search" = "What the system or a helper program said, for a report or a search";
 "The name in the timeline; markers with names become chapters of the exported film" = "The name in the timeline; markers with names become chapters of the exported film";
 "The name in the library. The file on the disk keeps its own" = "The name in the library. The file on the disk keeps its own";
+"size" = "Size";
+"hue" = "Hue";
+"Click Highlights" = "Click Highlights";
+"Draws a ring around the pointer where the mouse was clicked in a screen recording. The clicks come from the file that VideoEdit wrote beside the recording." = "Draws a ring around the pointer where the mouse was clicked in a screen recording. The clicks come from the file that VideoEdit wrote beside the recording.";
+"The width of a ring in percent of the height of the recording." = "The width of a ring in percent of the height of the recording.";
+"The color of the rings as an angle on the color wheel: 0 is red, 50 yellow, 120 green, 240 blue." = "The color of the rings as an angle on the color wheel: 0 is red, 50 yellow, 120 green, 240 blue.";
+"How much the rings cover of what is under them: 1 covers it, 0 makes them invisible." = "How much the rings cover of what is under them: 1 covers it, 0 makes them invisible.";
+"Add Keystroke Captions" = "Add Keystroke Captions";
+"Select a screen recording that was made with VideoEdit." = "Select a screen recording that was made with VideoEdit.";
+"There are keystroke captions over this clip already." = "There are keystroke captions over this clip already.";
+"No shortcut was used in this part of the recording." = "No shortcut was used in this part of the recording.";
+"This clip has no clicks to highlight." = "This clip has no clicks to highlight.";
+"Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\"." = "Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\".";

@@ -8,6 +8,7 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Recording.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
 #import "VEMediaBrowserView.h"
@@ -191,6 +192,12 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
   [self.veDocument performSelector: @selector(showRelinkDialog)
                         withObject: nil
                         afterDelay: 0.0];
+}
+
+- (void)addKeystrokeCaptions:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController addKeystrokeCaptionsToSelectedClip];
 }
 
 - (void)endClipsWithFilm:(id)sender

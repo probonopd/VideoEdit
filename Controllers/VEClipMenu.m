@@ -175,6 +175,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Short(@{ kTitle: _(@"Effects"), kItems: [self effectEntries] }),
     Short(@{ kTitle: _(@"Transition"), kItems: [self transitionEntries] }),
     Short(@{}),
+    Item(_(@"Add Keystroke Captions"), @selector(addKeystrokeCaptions:)),
     Short(Item(_(@"Edit Title..."), @selector(editClipTitle:))),
     With(Short(Item(_(@"Replace Media..."), @selector(replaceMedia:))),
          @{ kKey: @"r" }),

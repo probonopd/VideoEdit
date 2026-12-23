@@ -625,11 +625,23 @@ static NSString * const kToVideoColors =
 
 /* A microphone that was gone leaves a file with a header and nothing
  * behind it. */
-static BOOL HasContent(NSString *path)
+/* How long each file in the folder is that has anything in it. Asked once,
+ * since FFprobe has to be started for every file. */
++ (NSDictionary<NSString *, NSNumber *> *)lengthsOfFilesIn:(NSString *)folder
 {
-  return [[[NSFileManager defaultManager]
-            attributesOfItemAtPath: path error: NULL] fileSize] > 0
-    && [VECaptureTools lengthOfFile: path] > 0.0;
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSMutableDictionary *found = [NSMutableDictionary dictionary];
+  for (NSString *name in [fm contentsOfDirectoryAtPath: folder error: NULL])
+    {
+      NSString *path = [folder stringByAppendingPathComponent: name];
+      if (![@[ @"mkv", @"mka" ] containsObject: [name pathExtension]]
+          || [[fm attributesOfItemAtPath: path error: NULL] fileSize] == 0)
+        continue;
+      double length = [VECaptureTools lengthOfFile: path];
+      if (length > 0.0)
+        found[path] = @(length);
+    }
+  return found;
 }
 
 + (VERecording *)finishRecordingLeftAt:(NSString *)folder
@@ -645,13 +657,16 @@ static BOOL HasContent(NSString *path)
   /* All parts were ended by us: their files are complete. */
   BOOL intact = [ends count] == [starts count] && ![state[kBroken] boolValue];
 
+  NSDictionary<NSString *, NSNumber *> *files =
+    [self lengthsOfFilesIn: folder];
+
   /* The picture leads, or for a recording without one the first sound. */
   NSArray<NSString *> *kinds = @[ kPicture, kVoice, kComputerSound ];
   NSMutableDictionary<NSString *, NSMutableArray *> *parts =
     [NSMutableDictionary dictionary];
   for (NSString *what in [kinds reverseObjectEnumerator])
     for (NSUInteger i = 0; i < [starts count]; i++)
-      if (HasContent(PartPath(folder, (int)i + 1, what)))
+      if (files[PartPath(folder, (int)i + 1, what)] != nil)
         parts[what] = [NSMutableArray array];
   NSString *leading = nil;
   for (NSString *what in kinds)
@@ -663,9 +678,8 @@ static BOOL HasContent(NSString *path)
   double duration = 0.0;
   for (NSUInteger i = 0; leading != nil && i < [starts count]; i++)
     {
-      NSString *first = PartPath(folder, (int)i + 1, leading);
-      double length = HasContent(first)
-        ? [VECaptureTools lengthOfFile: first] : 0.0;
+      double length =
+        [files[PartPath(folder, (int)i + 1, leading)] doubleValue];
       if (length <= 0.0)
         continue;
       /* Up to the moment of the pause, in whole frames. */
@@ -679,7 +693,7 @@ static BOOL HasContent(NSString *path)
       for (NSString *what in parts)
         {
           NSString *path = PartPath(folder, (int)i + 1, what);
-          [parts[what] addObject: HasContent(path) ? path : @""];
+          [parts[what] addObject: files[path] != nil ? path : @""];
         }
     }
 

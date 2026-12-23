@@ -246,7 +246,8 @@ typedef struct
       [section.rows addObject: row];
     }
 
-  if (!definition.needsFile)
+  /* Click highlights know their file by themselves. */
+  if (!definition.needsFile || [effect.effectID isEqualToString: @"clicks"])
     return;
   NSString *file = [effect.filePath lastPathComponent];
   VEInspectorRow *choose = [VEInspectorRow

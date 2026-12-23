@@ -217,6 +217,7 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
   [_clip release];
   [_project release];
   [_grainMap release];
+  [_clickRings release];
   [super dealloc];
 }
 
@@ -908,10 +909,21 @@ static BOOL VETitleRolls(NSDictionary *payload)
     [filters addObject: [VEFilterSpec filterWithService: @"deshake"
                                                settings: @{}]];
 
-  for (VEEffect *effect in _clip.effects)
+  for (NSUInteger i = 0; i < [_clip.effects count]; i++)
     {
+      VEEffect *effect = _clip.effects[i];
       if (!effect.enabled || VEEffectLacksItsFile(effect))
         continue;
+      if ([effect.effectID isEqualToString: @"clicks"])
+        {
+          /* Counted from the clip's first frame, as the times in the file. */
+          if (_clickRings[@(i)] != nil)
+            [filters addObject:
+              [VEFilterSpec filterWithService: @"avfilter.subtitles"
+                settings: @{ @"av.filename": _clickRings[@(i)],
+                             @"position": @"filter" }]];
+          continue;
+        }
       VEFilterSpec *filter = [VEClipFilters filterForEffect: effect
                                                      format: _format
                                                       error: error];

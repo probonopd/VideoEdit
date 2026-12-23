@@ -6,6 +6,8 @@
 
 #import "TimelineController+ClipSettings.h"
 
+#import "TimelineController+Recording.h"
+#import "VEErrorPanel.h"
 #import "VideoDocument.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
@@ -493,9 +495,45 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 
 - (void)chooseFileForEffectWithID:(NSString *)effectID
 {
+  if ([effectID isEqualToString: @"clicks"])
+    {
+      [self addClickHighlights];
+      return;
+    }
   [self performSelector: @selector(runFilePanelForEffectWithID:)
              withObject: effectID
              afterDelay: 0.0];
+}
+
+/* The file with the clicks is the one beside the recording; no one has to
+ * look for it. */
+- (void)addClickHighlights
+{
+  NSMutableArray<VEClip *> *recordings = [NSMutableArray array];
+  for (VEClip *clip in [self selectedClipsWithPicture])
+    if ([self eventsFileOfClip: clip] != nil)
+      [recordings addObject: clip];
+  if ([recordings count] == 0)
+    {
+      [VEErrorPanel presentMessage:
+        _(@"This clip has no clicks to highlight.")
+                       explanation:
+        _(@"Clicks are known only for screen recordings that were made with "
+          @"VideoEdit. They are in a file beside the recording whose name "
+          @"ends in \".events\".")
+                            detail: nil];
+      return;
+    }
+  [self changeClips: recordings
+              named: _(@"Add Effect")
+           mutation: ^(VEClip *clip) {
+             if (HasEffect(clip, @"clicks"))
+               return;
+             VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"clicks"];
+             effect.filePath = [self eventsFileOfClip: clip];
+             [clip.effects addObject: effect];
+             [effect release];
+           }];
 }
 
 - (void)runFilePanelForEffectWithID:(NSString *)effectID

@@ -1273,3 +1273,16 @@
 "What the system or a helper program said, for a report or a search" = "Was das System oder ein Hilfsprogramm gemeldet hat, für eine Fehlermeldung oder eine Suche";
 "The name in the timeline; markers with names become chapters of the exported film" = "Der Name in der Zeitleiste; Marker mit Namen werden zu Kapiteln des exportierten Films";
 "The name in the library. The file on the disk keeps its own" = "Der Name in der Mediathek. Die Datei auf der Festplatte behält ihren";
+"size" = "Größe";
+"hue" = "Farbton";
+"Click Highlights" = "Klick-Hervorhebung";
+"Draws a ring around the pointer where the mouse was clicked in a screen recording. The clicks come from the file that VideoEdit wrote beside the recording." = "Zeichnet einen Ring um den Zeiger, wo in einer Bildschirmaufnahme geklickt wurde. Die Klicks stehen in der Datei, die VideoEdit neben der Aufnahme angelegt hat.";
+"The width of a ring in percent of the height of the recording." = "Die Breite eines Rings in Prozent der Höhe der Aufnahme.";
+"The color of the rings as an angle on the color wheel: 0 is red, 50 yellow, 120 green, 240 blue." = "Die Farbe der Ringe als Winkel auf dem Farbkreis: 0 ist Rot, 50 Gelb, 120 Grün, 240 Blau.";
+"How much the rings cover of what is under them: 1 covers it, 0 makes them invisible." = "Wie stark die Ringe verdecken, was darunter liegt: 1 verdeckt es ganz, 0 macht sie unsichtbar.";
+"Add Keystroke Captions" = "Tastenkürzel einblenden";
+"Select a screen recording that was made with VideoEdit." = "Wählen Sie eine Bildschirmaufnahme aus, die mit VideoEdit gemacht wurde.";
+"There are keystroke captions over this clip already." = "Über diesem Clip sind schon Tastenkürzel eingeblendet.";
+"No shortcut was used in this part of the recording." = "In diesem Teil der Aufnahme wurde kein Tastenkürzel benutzt.";
+"This clip has no clicks to highlight." = "Dieser Clip hat keine Klicks, die sich hervorheben ließen.";
+"Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\"." = "Klicks sind nur für Bildschirmaufnahmen bekannt, die mit VideoEdit gemacht wurden. Sie stehen in einer Datei neben der Aufnahme, deren Name auf „.events“ endet.";
