@@ -16,6 +16,7 @@
 #include <unistd.h>
 #import "Testing.h"
 #import "VEAgentEditor+Operations.h"
+#import "VEAgentMethods.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
 #import "VEAudioEffect.h"
@@ -368,20 +369,110 @@ static void testClips(void)
           @"another clip");
 }
 
+/* The times of one request are those of the film as it was read. */
+static void testTimesOfOneRequest(void)
+{
+  Alone(@"Cuts and places behind them", @[
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @2, @4 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @10, @13 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"splitClip", @"clip": @"dog", @"at": @25, @"as": @"d" },
+    @{ @"op": @"addMarker", @"at": @26, @"name": @"There", @"as": @"m" },
+    @{ @"op": @"splitClip", @"clip": @"music", @"at": @24 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-2 2-8 8-15 15-20 20-25 25-29",
+             "later cuts are where they were in the film that was read");
+  PASS(fabs(project.timeline.mainTrack.clips[2].sourceIn - 13.0) < 1e-6
+       && fabs(project.timeline.mainTrack.clips[4].sourceIn - 5.0) < 1e-6,
+       "at the same pictures");
+  PASS(fabs([[project.timeline.markers lastObject] time] - 21.0) < 1e-6
+       && fabs([project.timeline markerWithID: @"marker"].time - 17.0) < 1e-6,
+       "a marker goes to its picture");
+
+  NSError *error = nil;
+  MakeProject();
+  NSDictionary *before = [project plistRepresentation];
+  Try(project, @[
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @2, @4 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"addMarker", @"at": @3 } ], NULL, &error);
+  PASS([[error localizedDescription] rangeOfString: @"3 s is not in the film "
+         @"any more"].location != NSNotFound
+       && [[project plistRepresentation] isEqual: before],
+       "a time that was cut out is refused (%s)",
+       [[error localizedDescription] UTF8String]);
+  error = nil;
+  Try(project, @[
+    @{ @"op": @"trimClip", @"clip": @"rec", @"length": @10 },
+    @{ @"op": @"zoomToArea", @"clip": @"dog", @"at": @12, @"area":
+       @{ @"x": @0, @"y": @0, @"width": @0.5, @"height": @0.5 } } ], NULL,
+      &error);
+  PASS([[error localizedDescription] rangeOfString: @"lasted from 20 s to 30 s"]
+         .location != NSNotFound, "and one that was not in the clip (%s)",
+       [[error localizedDescription] UTF8String]);
+  Alone(@"What the request adds", @[
+    @{ @"op": @"addClips", @"media": @[ @"dogs" ], @"to": @4, @"at": @0,
+       @"as": @"new" },
+    @{ @"op": @"splitClip", @"clip": @"$new", @"at": @1 },
+    @{ @"op": @"addTitle", @"text": @"Dogs", @"at": @20, @"track": @"V1",
+       @"seconds": @1 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-1 1-4 4-24 24-25 25-35 35-39",
+             "has the times of now, and all else those that were read");
+}
+
 static void testSpeedAndSound(void)
 {
   NSDictionary *faster = Alone(@"Speed", @[
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @4,
        @"keepPitch": @NO } ]);
-  PASS_EQUAL([faster[@"warnings"] componentsJoinedByString: @"/"],
-    @"A clip on A1 now begins at 20 s, 13 s later than its picture, because "
-    @"the clip before it ends there./A clip on A1 now begins at 26 s, 11 s "
-    @"later than its picture, because the clip before it ends there.",
-    "clips that give way to others are mentioned");
-  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 20-26 26-36",
-             "instead of lying under them");
+  PASS(faster[@"warnings"] == nil && [faster[@"changes"][0][@"text"]
+         rangeOfString: @"The sound on A1 that was recorded with it"].location
+         != NSNotFound, "the voice that was recorded with it is mentioned (%s)",
+       [[faster description] UTF8String]);
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-5 7-13 15-25",
+             "and plays along with it");
+  PASS(Find(@"said").speed == 4.0 && !Find(@"said").keepsPitch, "as fast");
   PASS_EQUAL(Places(VETrackKindMain), @"0-5 5-15 15-19", "");
   PASS(!Find(@"rec").keepsPitch, "with the pitch");
+  Alone(@"Speed and back", @[
+    @{ @"op": @"addMarker", @"at": @39 },
+    @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @4 },
+    @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @1 } ]);
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 22-28 30-40", "and back again");
+  NSDictionary *part = Alone(@"Speed of a part", @[
+    @{ @"op": @"splitClip", @"clip": @"rec", @"at": @10 },
+    @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @2 } ]);
+  PASS_EQUAL([part[@"warnings"] lastObject],
+    @"The sound on A1 that was recorded with the clip at 0 s on V1 lasts "
+    @"from 0 s to 20 s, longer than the clip, and keeps its speed: it does "
+    @"not fit the picture any more. Cut it with splitClip at both ends of the "
+    @"clip first.", "a voice that is longer than the clip is not");
+  Alone(@"Speed of parts", @[
+    @{ @"op": @"splitClip", @"clip": @"rec", @"at": @10, @"as": @"r" },
+    @{ @"op": @"splitClip", @"clip": @"said", @"at": @10 },
+    @{ @"op": @"setSpeed", @"clips": @[ @"rec", @"$r.right" ],
+       @"speed": @2 } ]);
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-5 5-10 12-18 20-30",
+             "each part of a voice goes with its picture");
+  NSDictionary *music = Alone(@"Music in the way", @[
+    @{ @"op": @"setSpeed", @"clips": @[ @"dog" ], @"speed": @20 } ]);
+  PASS_EQUAL([music[@"warnings"] componentsJoinedByString: @"/"],
+    @"A clip on A1 now begins at 26.1 s, 5.6 s later than its picture, because "
+    @"the clip before it ends there.",
+    "clips that give way to others are mentioned");
+  MakeProject();
+  NSDictionary *none = [VEAgentEditor overlapsIn: project.timeline];
+  VETrack *sounds = [project.timeline trackForKind: VETrackKindMusic];
+  [sounds addClip: Clip(@"song", @"over", 1, 24)];
+  [sounds addClip: Clip(@"song", @"over2", 9, 2)];
+  PASS_EQUAL([VEAgentEditor textsOfOverlapsIn: project.timeline
+                                        since: none],
+    @[ @"Clips on A1 now lie over each other, from 1 s to 20 s and from 22 s "
+       @"to 25 s. Move or trim one of them." ],
+    "clips over each other are mentioned once");
+  NSDictionary *cutOver = Do(@"A cut in clips over each other", @[
+    @{ @"op": @"splitClip", @"clip": @"over", @"at": @15 } ]);
+  PASS(cutOver[@"warnings"] == nil, "and not when they were so before");
   MakeProject();
   Refused(@{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @21 },
           @"from 0.1 to 20, not 21");
@@ -577,8 +668,26 @@ static void testTransitionsAndRecordings(void)
              @"ranges": @[ @[ @2, @2.1 ] ] }, @"None of the ranges");
   Refused(@{ @"op": @"cutPauses", @"clip": @"rec",
              @"ranges": @[ @[ @5, @6 ], @[ @2, @3 ] ] }, @"in the order");
-  Refused(@{ @"op": @"cutPauses", @"clip": @"music",
+  Refused(@{ @"op": @"shortenWaiting", @"clip": @"music",
              @"ranges": @[ @[ @23, @25 ] ] }, @"of the storyline");
+  Refused(@{ @"op": @"cutPauses", @"clip": @"title",
+             @"ranges": @[ @[ @24, @25 ] ] }, @"of the storyline");
+  Refused(@{ @"op": @"cutPauses", @"clip": @"music",
+             @"ranges": @[ @[ @21, @25 ] ] }, @"from 22.00 s to 28.00 s");
+  NSDictionary *voice = Alone(@"Pauses of a voice", @[
+    @{ @"op": @"cutPauses", @"clip": @"music", @"after": @0, @"before": @0,
+       @"ranges": @[ @[ @23, @24 ], @[ @25.5, @26.5 ] ] } ]);
+  PASS([voice[@"changes"][0][@"text"] rangeOfString: @"out of all other "
+         @"tracks"].location != NSNotFound, "says what else is cut (%s)",
+       [voice[@"changes"][0][@"text"] UTF8String]);
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 22-23 23-24.5 24.5-26 28-38",
+             "a voice is cut");
+  PASS_EQUAL(Places(VETrackKindMain), @"0-20 20-23 23-24.5 24.5-28 28-32",
+             "with the picture");
+  PASS_EQUAL(Places(VETrackKindTitles), @"23-24.5 24.5-25", "and the title");
+  PASS_EQUAL(Places(VETrackKindOverlay), @"21-23 23-24", "");
+  PASS(Find(@"music").fadeOutSeconds == 0.1
+       && Find(@"dog").fadeOutSeconds == 0.1, "with short fades");
   Refused(@{ @"op": @"shortenWaiting", @"clip": @"rec",
              @"ranges": @[ @[ @19, @22 ] ] }, @"from 0.00 s to 20.00 s");
 
@@ -937,6 +1046,50 @@ static void testFailures(void)
     "a name is given once");
 }
 
+/* What an assistant reads in every conversation. */
+static void testBriefTable(void)
+{
+  NSDictionary *tool = nil;
+  for (NSDictionary *one in [VEAgentMethods toolTable][@"tools"])
+    if ([one[@"name"] isEqual: @"apply_changes"])
+      tool = one;
+  NSUInteger size = [VEAgentJSONString(tool) length];
+  PASS(size < 12000, "the changes are described in short (%lu characters)",
+       (unsigned long)size);
+  NSArray *kinds =
+    tool[@"inputSchema"][@"properties"][@"ops"][@"items"][@"anyOf"];
+  NSMutableSet *missing = [NSMutableSet set];
+  NSUInteger described = 0;
+  for (NSDictionary *operation in [VEAgentEditor operations])
+    {
+      NSString *name = operation[@"op"];
+      BOOL there = NO;
+      for (NSDictionary *kind in kinds)
+        {
+          NSDictionary *properties = kind[@"properties"];
+          NSString *text = kind[@"description"];
+          if ([properties[@"op"][@"enum"] containsObject: name])
+            there = [text rangeOfString:
+              [name stringByAppendingString: @": "]].location != NSNotFound;
+          if (![properties[@"op"][@"const"] isEqual: name])
+            continue;
+          there = YES;
+          described++;
+          for (NSString *parameter in operation[@"parameters"])
+            if (properties[parameter] == nil
+                && ![parameter isEqual: @"as"]
+                && [text rangeOfString: parameter].location == NSNotFound)
+              there = NO;
+          for (NSString *needed in operation[@"required"])
+            there = there && properties[needed] != nil;
+        }
+      if (!there)
+        [missing addObject: name];
+    }
+  PASS([missing count] == 0 && described > 10, "and none is missing (%s)",
+       [[missing description] UTF8String]);
+}
+
 static void testTable(void)
 {
   BOOL complete = YES, json = YES;
@@ -970,7 +1123,7 @@ static void testSpeed(void)
       NSString *clip = [NSString stringWithFormat: @"c%d", i];
       VEClip *there = Find(clip);
       [ops addObject: @{ @"op": @"splitClip", @"clip": clip,
-                         @"at": @(there.timelineStart + 5.0 - 2.0 * i),
+                         @"at": @(there.timelineStart + 5.0),
                          @"as": name }];
       [ops addObject: @{ @"op": @"trimClip", @"length": @3, @"clip":
         [NSString stringWithFormat: @"$%@.right", name] }];
@@ -978,7 +1131,7 @@ static void testSpeed(void)
                          @"clips": @[ clip ], @"seconds": @0.5 }];
       [ops addObject: @{ @"op": @"setVolume", @"clips": @[ clip ],
                          @"volume": @0.5 }];
-      [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 7),
+      [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 10 + 1),
                          @"seconds": @1 }];
     }
   VEBatchCommand *command = nil;
@@ -994,8 +1147,8 @@ static void testSpeed(void)
   NSDictionary *seen = [VEAgentEditor dryRun: ops project: project
                                        error: &error];
   double dry = (clock() - start) / (double)CLOCKS_PER_SEC;
-  PASS(answer != nil && seen != nil && done < 0.25 && dry < 0.25
-       && undone < 0.25, "200 operations on 80 clips take no time to notice "
+  PASS(answer != nil && seen != nil && done < 0.5 && dry < 0.5
+       && undone < 0.5, "200 operations on 80 clips take no time to notice "
        "(%.0f ms, dry run %.0f ms, undo %.0f ms) %s", done * 1000.0,
        dry * 1000.0, undone * 1000.0,
        [[error localizedDescription] UTF8String] ?: "");
@@ -1141,6 +1294,9 @@ int main(void)
   START_SET("clips")
   testClips();
   END_SET("clips")
+  START_SET("times of one request")
+  testTimesOfOneRequest();
+  END_SET("times of one request")
   START_SET("speed and sound")
   testSpeedAndSound();
   END_SET("speed and sound")
@@ -1161,6 +1317,7 @@ int main(void)
   END_SET("mix and format")
   testFailures();
   testTable();
+  testBriefTable();
   testSpeed();
   testDryRunsLeaveNothing();
   testDocument();

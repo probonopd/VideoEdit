@@ -104,7 +104,7 @@
     return nil;
   double gain = [step number: @"gain"];
   NSString *how = [NSString stringWithFormat: @"a gain of %@ dB.",
-                            VEAgentRounded(20.0 * log10(gain), 1)];
+                            VEAgentNumberText(20.0 * log10(gain), 1)];
   [step sayOfClips: clips one: [@"has " stringByAppendingString: how]
               many: [@"have " stringByAppendingString: how]];
   return [step changeClips: clips name: _(@"Audio Gain")

@@ -103,6 +103,23 @@ int main(void)
   PASS([[VEReadingError(document, @"listChoices", @{ @"kind": @"fonts" })
           localizedDescription] rangeOfString: @"titleStyles"].location
          != NSNotFound, "an unknown kind is answered with the known ones");
+  NSDictionary *described = VEReading(document, @"listChoices",
+    @{ @"operations": @[ @"setKeyframes", @"cropClips" ] }, &error);
+  PASS([described count] == 1 && [described[@"operations"] count] == 2
+       && described[@"operations"][0][@"parameters"][@"keyframes"] != nil
+       && described[@"operations"][1][@"parameters"][@"left"] != nil,
+       "operations are described with all parameters (%s)",
+       [[(described ?: (id)error) description] UTF8String]);
+  PASS([[VEReadingError(document, @"listChoices",
+          @{ @"operations": @[ @"explode" ] }) localizedDescription]
+         rangeOfString: @"one of addClips"].location != NSNotFound
+       && VEReadingError(document, @"listChoices", @{ @"kind": @"looks",
+            @"operations": @[ @"cropClips" ] }) != nil
+       && VEReadingError(document, @"listChoices",
+            @{ @"operations": @"cropClips" }) != nil
+       && VEReadingError(document, @"listChoices",
+            @{ @"operations": @[ @1 ] }) != nil,
+       "an unknown one is refused, and two questions at once");
   VEReadingEnd(document);
   [arp release];
   return 0;

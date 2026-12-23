@@ -5,6 +5,7 @@
  */
 
 #import "VEAgentReaderPrivate.h"
+#import "VEAgentEditor.h"
 
 #import "InspectorController.h"
 #import "VEAudioEffect.h"
@@ -66,10 +67,15 @@ static NSDictionary *Number (double least, double most, double standard,
          @"What can be put on a clip, with the ids that apply_changes takes: "
          @"effects and audio effects with their numbers, looks, transitions, "
          @"title styles and motion. Without \"kind\" everything in short; "
-         @"with it one kind and what each does.",
+         @"with it one kind and what each does. With \"operations\" "
+         @"instead all parameters of these operations of apply_changes.",
        @"inputSchema": VEAgentParameters (@{
          @"kind": VEAgentWordSchema ([self kinds],
-                                     @"The only kind to list.") }, nil) } ];
+                                     @"The only kind to list."),
+         @"operations": @{ @"type": @"array", @"minItems": @1,
+           @"items": @{ @"type": @"string" }, @"description":
+             @"Names of operations, such as setKeyframes. Only they are "
+             @"described." } }, nil) } ];
 }
 
 + (NSArray<NSString *> *)kinds
@@ -282,7 +288,18 @@ static void Mark (NSMutableDictionary *entry, BOOL usable)
             error:(NSError **)error
 {
   (void)document;
-  (void)error;
+  if (params[@"operations"] != nil)
+    {
+      if (params[@"kind"] != nil)
+        {
+          *error = VEAgentError (VEAgentErrorParameters,
+            @"Ask for a \"kind\" or for \"operations\", not for both.");
+          return nil;
+        }
+      NSArray *operations =
+        [VEAgentEditor operationsNamed: params[@"operations"] error: error];
+      return operations == nil ? nil : @{ @"operations": operations };
+    }
   NSString *only = params[@"kind"];
   NSMutableDictionary *answer = [NSMutableDictionary dictionary];
   for (NSString *kind in only != nil ? @[ only ] : [self kinds])

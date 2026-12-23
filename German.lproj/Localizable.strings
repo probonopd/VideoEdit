@@ -1305,6 +1305,7 @@
 "Shorten Waiting" = "Wartezeiten kürzen";
 "Speed Up Waiting" = "Wartezeiten beschleunigen";
 "Cut Waiting" = "Wartezeiten herausschneiden";
+"Cut Pauses" = "Pausen herausschneiden";
 "Shorten" = "Kürzen";
 "Put the playhead where the picture is enlarged." = "Setzen Sie die Abspielposition dorthin, wo das Bild vergrößert ist.";
 "Select a line to see that place. Only lines with a check mark are used." = "Wählen Sie eine Zeile, um die Stelle zu sehen. Nur Zeilen mit Häkchen werden verwendet.";

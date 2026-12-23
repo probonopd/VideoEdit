@@ -52,8 +52,8 @@
     most = 2.0;
   if (value < least - 1e-9 || value > most + 1e-9)
     VERefuse(@"%@ of %@ has to be from %@ to %@, not %@.", property,
-             [step placeOfClip: clip], VEAgentRounded(least, 2),
-             VEAgentRounded(most, 2), VEAgentRounded(value, 4));
+             [step placeOfClip: clip], VEAgentNumberText(least, 2),
+             VEAgentNumberText(most, 2), VEAgentNumberText(value, 4));
   return YES;
 }
 
@@ -80,7 +80,7 @@
         values[property] = @(value);
         [how addObject: [NSString stringWithFormat: words[property],
           [property isEqualToString: @"scale"] ? VEPercent(value)
-                                       : VEAgentRounded(value, 2)]];
+                                       : VEAgentNumberText(value, 2)]];
       }
   if ([values count] == 0)
     VERefuse(@"Say at least one of scale, positionX, positionY and rotation.");
@@ -147,8 +147,8 @@
   NSString *how = left + right + top + bottom <= 0.0 ? @"not cropped."
     : [NSString stringWithFormat: @"cropped by %@ %% at the left, %@ %% at "
         @"the top, %@ %% at the right and %@ %% at the bottom.",
-        VEAgentRounded(left, 1), VEAgentRounded(top, 1),
-        VEAgentRounded(right, 1), VEAgentRounded(bottom, 1)];
+        VEAgentNumberText(left, 1), VEAgentNumberText(top, 1),
+        VEAgentNumberText(right, 1), VEAgentNumberText(bottom, 1)];
   [step sayOfClips: clips one: [@"is " stringByAppendingString: how]
               many: [@"are " stringByAppendingString: how]];
   return [step changeClips: clips name: _(@"Crop") mutation: ^(VEClip *clip) {

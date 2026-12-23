@@ -8,10 +8,15 @@
 #import "VETransitionModel.h"
 #import "VETimelineMarker.h"
 
-/* Who knows the media of the clips. */
-@protocol VETimelineMedia
+@class VESubtitle;
+
+/* The film that a timeline is part of, as far as edits have to know it. */
+@protocol VETimelineOwner
 /* The seconds of a clip's media; 0 for what can last for any time. */
 - (double)mediaLengthOfClip:(VEClip *)clip;
+/* They keep to their pictures like the markers. */
+- (NSArray<VESubtitle *> *)subtitles;
+- (void)setSubtitles:(NSArray<VESubtitle *> *)subtitles;
 @end
 
 /* Multi-track model (SPEC 11): starts with one track of each kind - overlay
@@ -21,7 +26,7 @@
 @interface VETimeline : NSObject <NSCopying>
 
 /* The project that the timeline is part of, which sets it. */
-@property (nonatomic, assign) id<VETimelineMedia> media;
+@property (nonatomic, assign) id<VETimelineOwner> owner;
 /* 0 as well for a timeline that is part of no project. */
 - (double)mediaLengthOfClip:(VEClip *)clip;
 
