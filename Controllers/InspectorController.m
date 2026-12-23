@@ -313,6 +313,34 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   [self refresh];
 }
 
+- (void)revealSection:(NSString *)identifier
+{
+  if (![self isSectionOpen: identifier])
+    [self setSection: identifier open: YES];
+  CGFloat top = 0.0, bottom = 0.0;
+  BOOL found = NO;
+  for (VEInspectorSection *section in _sections)
+    {
+      CGFloat y = NSMaxY([_headers[section.identifier]
+                           [VEInspectorHeaderTriangle] frame]);
+      if (found && section.parentIdentifier == nil)
+        {
+          bottom = y;
+          break;
+        }
+      if ([section.identifier isEqualToString: identifier])
+        {
+          top = y;
+          found = YES;
+        }
+    }
+  if (!found)
+    return;
+  CGFloat height = MIN(top - bottom, NSHeight([_contentView visibleRect]));
+  [_contentView scrollRectToVisible:
+    NSMakeRect(0.0, top - height, NSWidth([_contentView frame]), height)];
+}
+
 - (NSString *)sectionOfHeaderControl:(id)control
 {
   for (NSString *identifier in _headers)

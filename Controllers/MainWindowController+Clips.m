@@ -243,6 +243,7 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     }
   [timeline addEffectWithIDToSelectedClips: effectID file: nil];
   [self showClipInInspector: sender];
+  [self.veDocument.inspectorController revealSection: @"effects"];
 }
 
 - (void)applyClipLook:(id)sender

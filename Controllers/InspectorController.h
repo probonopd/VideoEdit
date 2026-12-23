@@ -51,6 +51,8 @@
 /* Sections stay as they were left, for every clip and project. */
 - (BOOL)isSectionOpen:(NSString *)identifier;
 - (void)setSection:(NSString *)identifier open:(BOOL)open;
+/* Opens a section and scrolls to it, for a command that added to it. */
+- (void)revealSection:(NSString *)identifier;
 
 /* The actions of the controls. */
 - (void)valueChanged:(id)sender;
