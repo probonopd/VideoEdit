@@ -12,6 +12,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VEMediaBrowserView.h"
+#import "VETimelineView.h"
 #import "VEMediaAsset.h"
 
 @interface VEMediaBrowserView (EmptyMessageAccess)
@@ -60,6 +61,29 @@ static NSEvent *keyEvent(NSView *view, unichar key, NSUInteger mods)
                          isARepeat: NO
                            keyCode: 0];
 }
+
+/* As much of a drag as the views ask for. */
+@interface FakeDrag : NSObject
+{
+@public
+  id source;
+}
+@end
+
+@implementation FakeDrag
+- (id)draggingSource
+{
+  return source;
+}
+- (NSPasteboard *)draggingPasteboard
+{
+  return [NSPasteboard pasteboardWithName: @"ve-test-drag"];
+}
+- (NSPoint)draggingLocation
+{
+  return NSMakePoint(10, 10);
+}
+@end
 
 static NSString *selectedName(VEMediaBrowserView *browser)
 {
@@ -173,6 +197,22 @@ int main(void)
          "and wraps onto a second line (%.1f high)", NSHeight(hint));
     [empty release];
   }
+
+  /* --- dragging --- */
+  FakeDrag *drag = [[FakeDrag new] autorelease];
+  [[drag draggingPasteboard] declareTypes: @[ NSFilenamesPboardType ]
+                                    owner: nil];
+  PASS([browser draggingEntered: (id)drag] == NSDragOperationCopy,
+       "files from elsewhere can be dropped on the library");
+  drag->source = browser;
+  PASS([browser draggingEntered: (id)drag] == NSDragOperationNone
+       && [browser draggingUpdated: (id)drag] == NSDragOperationNone,
+       "what was dragged out of it is not imported again");
+  VETimelineView *timelineView = [[[VETimelineView alloc]
+    initWithFrame: NSMakeRect(0, 0, 600, 200)] autorelease];
+  PASS([[timelineView registeredDraggedTypes]
+         containsObject: VEMediaBrowserAssetsPasteboardType],
+       "the timeline takes media from the library");
 
   [browser release];
   [window release];

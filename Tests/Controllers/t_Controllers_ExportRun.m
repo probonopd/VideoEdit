@@ -70,7 +70,7 @@ static NSString *Export(ExportPanel *panel)
   return [[panel valueForKey: @"progressLabel"] stringValue];
 }
 
-/* "h264 640x360, aac, 8 s" */
+/* "h264 640x360, aac, 5 s" */
 static NSString *Describe(NSString *path)
 {
   NSString *video = Shell(@"ffprobe -v error -select_streams v "
@@ -95,7 +95,7 @@ int main(void)
   /* Noise in the picture, so that the encoder needs what it is given. */
   Shell(@"ffmpeg -nostdin -v error -y -f lavfi -i "
         @"testsrc2=s=640x360:r=25,noise=alls=40:allf=t -f lavfi -i sine=f=440 "
-        @"-t 8 -c:v libx264 -preset ultrafast -pix_fmt yuv420p '%@'", source);
+        @"-t 5 -c:v libx264 -preset ultrafast -pix_fmt yuv420p '%@'", source);
 
   VEProject *project = [[VEProject alloc] init];
   project.settings.width = 640;
@@ -105,7 +105,7 @@ int main(void)
   asset.uniqueID = @"asset";
   asset.fileURL = [NSURL fileURLWithPath: source];
   asset.mediaType = VEMediaTypeVideo;
-  asset.durationSeconds = 8.0;
+  asset.durationSeconds = 5.0;
   asset.width = 640;
   asset.height = 360;
   asset.framesPerSecond = 25.0;
@@ -125,7 +125,7 @@ int main(void)
                localizedDescription], @"The film is still empty.",
              "an empty film is not exported");
   VEClip *clip = [VEClip clipWithAssetID: @"asset"];
-  clip.sourceOut = 8.0;
+  clip.sourceOut = 5.0;
   [project.timeline appendClipsToMain: @[ clip ]];
   [clip release];
   PASS([panel problemWithDestination: [panel destinationPath]] == nil,
@@ -144,13 +144,13 @@ int main(void)
 
   /* What each purpose gives. */
   NSArray *purposes = @[
-    @[ @"Best Quality", @"mp4", @"h264x640x360 aac,48000 8 s" ],
-    @[ @"Web", @"mp4", @"h264x640x360 aac,48000 8 s" ],
-    @[ @"Vertical Video 9:16", @"mp4", @"h264x1080x1920 aac,48000 8 s" ],
-    @[ @"Small Enough to Mail", @"mp4", @"h264x640x360 aac,48000 8 s" ],
-    @[ @"HD 720p", @"mp4", @"h264x1280x720 aac,48000 8 s" ],
-    @[ @"Full HD 1080p", @"mp4", @"h264x1920x1080 aac,48000 8 s" ],
-    @[ @"Audio Only", @"m4a", @" aac,48000 8 s" ],
+    @[ @"Best Quality", @"mp4", @"h264x640x360 aac,48000 5 s" ],
+    @[ @"Web", @"mp4", @"h264x640x360 aac,48000 5 s" ],
+    @[ @"Vertical Video 9:16", @"mp4", @"h264x1080x1920 aac,48000 5 s" ],
+    @[ @"Small Enough to Mail", @"mp4", @"h264x640x360 aac,48000 5 s" ],
+    @[ @"HD 720p", @"mp4", @"h264x1280x720 aac,48000 5 s" ],
+    @[ @"Full HD 1080p", @"mp4", @"h264x1920x1080 aac,48000 5 s" ],
+    @[ @"Audio Only", @"m4a", @" aac,48000 5 s" ],
     @[ @"Still Image", @"png", @"pngx640x360  0 s" ] ];
   for (NSArray *purpose in purposes)
     {
@@ -164,7 +164,7 @@ int main(void)
                  [purpose[0] UTF8String]);
       unsigned long long size =
         [[fm attributesOfItemAtPath: file error: NULL] fileSize];
-      /* The encoder keeps its average over a film, not over 8 s. */
+      /* The encoder keeps its average over a film, not over seconds. */
       PASS(size > 0 && size < estimate * 1.5,
            "and is no larger than announced (%llu of %.0f bytes)",
            size, estimate);
@@ -188,9 +188,9 @@ int main(void)
   /* Every format the settings offer. */
   Choose(panel, @"presetPopup", @"Custom");
   NSArray *formats = @[
-    @[ @"WebM", @"VP9", @"webm", @"vp9x640x360 opus,48000 8 s" ],
-    @[ @"QuickTime MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac,48000 8 s" ],
-    @[ @"Matroska MKV", @"H.264", @"mkv", @"h264x640x360 aac,48000 8 s" ] ];
+    @[ @"WebM", @"VP9", @"webm", @"vp9x640x360 opus,48000 5 s" ],
+    @[ @"QuickTime MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac,48000 5 s" ],
+    @[ @"Matroska MKV", @"H.264", @"mkv", @"h264x640x360 aac,48000 5 s" ] ];
   VETimelineMarker *marker = [VETimelineMarker markerWithTime: 1.0
                                                         label: @"Am Strand"
                                                         color: nil];

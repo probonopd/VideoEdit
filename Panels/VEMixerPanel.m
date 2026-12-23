@@ -89,8 +89,8 @@ static const CGFloat kPanelWidth = 460.0;
   NSTextField *balanceHeading = nil;
   if ([tracks count] > 0)
     {
-      volumeHeading = [VEDialogLayout labelWithString: _(@"Volume")];
-      balanceHeading = [VEDialogLayout labelWithString: _(@"Balance")];
+      volumeHeading = [VEDialogLayout labelWithString: _(@"Gain")];
+      balanceHeading = [VEDialogLayout labelWithString: _(@"Pan")];
       [layout addRowWithLabel: nil
                      controls: @[ volumeHeading, balanceHeading ]];
     }

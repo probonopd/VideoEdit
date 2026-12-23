@@ -1174,3 +1174,4 @@
 "How far the gate turns the sound down while it is closed: 100 percent is 30 dB." = "How far the gate turns the sound down while it is closed: 100 percent is 30 dB.";
 "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together." = "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together.";
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video.";
+"Pan" = "Pan";
