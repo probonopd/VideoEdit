@@ -7,6 +7,7 @@
 #import "VEArchiveWriter.h"
 #import "VEToolLocator.h"
 #import "VEProject.h"
+#import "NSTask+VELaunch.h"
 
 NSString * const VEArchiveErrorDomain = @"VEArchiveErrorDomain";
 
@@ -272,7 +273,7 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
       /* One pipe for both, so that neither can fill up unread. */
       [_zipTask setStandardOutput: output];
       [_zipTask setStandardError: output];
-      [_zipTask launch];
+      [_zipTask launchRegistered];
     }
   [_lock unlock];
 

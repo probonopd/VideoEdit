@@ -14,6 +14,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ExportPanel.h"
+#import "VEErrorPanel.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VEMediaAsset.h"
@@ -21,12 +22,15 @@
 #import "VETimelineMarker.h"
 #import "VEClip.h"
 
+#include <objc/runtime.h>
+
 @interface ExportPanel (Testing)
 - (void)startExport:(id)sender;
 - (void)cancelProgress:(id)sender;
 - (BOOL)isExporting;
 - (NSString *)destinationPath;
 - (NSError *)problemWithDestination:(NSString *)path;
+- (void)exportDidFailWithError:(NSError *)error;
 @end
 
 static NSString *dir = nil;
@@ -58,6 +62,28 @@ static void RunLoop(double seconds)
 {
   [[NSRunLoop currentRunLoop]
     runUntilDate: [NSDate dateWithTimeIntervalSinceNow: seconds]];
+}
+
+static NSString *explained = nil;
+
+static void NoteMessage(id self, SEL _cmd, NSString *message,
+                        NSString *explanation, NSString *detail)
+{
+  [explained release];
+  explained = [explanation copy];
+}
+
+/* What the error window says when the renderer gave this reason. */
+static NSString *Explained(ExportPanel *panel, NSString *reason)
+{
+  Method method = class_getClassMethod([VEErrorPanel class],
+    @selector(presentMessage:explanation:detail:));
+  IMP real = method_setImplementation(method, (IMP)NoteMessage);
+  [panel exportDidFailWithError:
+    [NSError errorWithDomain: NSCocoaErrorDomain code: 1
+                    userInfo: @{ NSLocalizedDescriptionKey: reason }]];
+  method_setImplementation(method, real);
+  return explained;
 }
 
 /* Starts and waits; "" or what the window says at the end. */
@@ -261,6 +287,14 @@ int main(void)
   PASS([[panel valueForKey: @"exportWindow"] isVisible]
        && ![[panel valueForKey: @"progressWindow"] isVisible],
        "the export window is back");
+
+  /* --- a reason that ends in a file name is still a sentence --- */
+  PASS_EQUAL(Explained(panel, @"The file is missing: /films/dogx.mp4"),
+             @"The file is missing: /films/dogx.mp4. Nothing was written.",
+             "the reason ends before the next sentence begins");
+  PASS_EQUAL(Explained(panel, @"The exporter exited with status 1."),
+             @"The exporter exited with status 1. Nothing was written.",
+             "and has one full stop, not two");
 
   [fm removeItemAtPath: dir error: NULL];
   [asset release];

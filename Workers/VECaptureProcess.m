@@ -6,6 +6,7 @@
 
 #import "VECaptureProcess.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 #include <errno.h>
 #include <math.h>
@@ -95,7 +96,7 @@ static NSString * const kWrapper =
   [_task setStandardError: log != nil
     ? [NSFileHandle fileHandleForWritingAtPath: log]
     : [NSFileHandle fileHandleWithNullDevice]];
-  [_task launch];
+  [_task launchRegistered];
   [NSThread detachNewThreadSelector: @selector(readOutput)
                            toTarget: self
                          withObject: nil];
