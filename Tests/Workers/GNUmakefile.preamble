@@ -13,3 +13,4 @@ t_VEProxyManager_TOOL_LIBS += -lgnustep-gui
 t_Workers_Capture_TOOL_LIBS += -lX11 -lXi -lXrandr \
 	-lSoundBackend -lgnustep-gui
 t_Workers_VoiceCache_TOOL_LIBS += -lgnustep-gui
+t_Workers_Speech_TOOL_LIBS += -lgnustep-gui
