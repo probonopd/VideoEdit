@@ -329,7 +329,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSMutableArray<VECommand *> *done = [NSMutableArray array];
   for (VECommand *command in _commands)
     {
-      if (![command execute])
+      /* Not before its turn: it can depend on what the others did. */
+      if (![command isValid] || ![command execute])
         {
           for (VECommand *executed in [done reverseObjectEnumerator])
             [executed undo];
