@@ -137,6 +137,86 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Make It For:") ], @[ _(@"Export") ],
           @[ _(@"Edit"), _(@"Undo") ] ] ]
   ];
+  return [self topicWithQuestion: _(@"Your first film in ten minutes")
+                           steps: steps];
+}
+
+/* From the recording to the finished demonstration, step by step. */
++ (VEHelpTopic *)demonstration
+{
+  NSString *file = _(@"File"), *clip = _(@"Clip");
+  NSString *playback = _(@"Playback");
+  NSArray *steps = @[
+    @[ _(@"1. Choose what to show: Choose %@. Beside %@, %@ is "
+         @"everything you see, %@ is a single program and %@ a part of "
+         @"the screen. You click the window or draw the area when the "
+         @"recording starts."),
+       @[ @[ file, _(@"Record...") ], @[ _(@"Record:") ],
+          @[ _(@"Entire Screen") ], @[ _(@"Window") ], @[ _(@"Area") ] ] ],
+    @[ _(@"2. Microphone: If you want to speak while you show it, choose "
+         @"your microphone beside %@ and say something. The bar beside "
+         @"%@ should reach the yellow part and stay out of the red, "
+         @"where the sound is distorted (clipping). %@ also records what "
+         @"the computer plays. Each gets an audio track of its own."),
+       @[ @[ _(@"Microphone:") ], @[ _(@"Level:") ],
+          @[ _(@"Computer Sound") ] ] ],
+    @[ _(@"3. Clicks and keys: %@ draws a ring where the mouse is "
+         @"clicked. %@ shows shortcuts such as Command-S as captions. "
+         @"Other typing is never recorded as keys and gets no caption, "
+         @"but whatever a program shows on the screen while you type is "
+         @"in the picture. The captions are on a title track of their "
+         @"own; in a small window scroll down in the timeline to see it."),
+       @[ @[ _(@"Clicks") ], @[ _(@"Keys") ] ] ],
+    @[ _(@"4. Record: Click %@. After the countdown show what you want "
+         @"to show. The countdown names the shortcut that ends the "
+         @"recording. Beside a window or an area there are also %@, for "
+         @"what should not be in the film, and %@. Both shortcuts are in "
+         @"%@, beside %@ and %@. The recording then lies in the film at "
+         @"the playhead."),
+       @[ @[ _(@"Start Recording") ], @[ _(@"Pause") ], @[ _(@"Stop") ],
+          @[ @"VideoEdit", _(@"Preferences...") ],
+          @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
+    @[ _(@"5. Voice-Over: You can also speak afterwards. Choose %@ and "
+         @"then %@. The film plays while you speak, without its sound; "
+         @"with headphones you can switch on %@. %@ ends it."),
+       @[ @[ playback, _(@"Go to Start") ],
+          @[ file, _(@"Record Voice-Over...") ], @[ _(@"Hear the Film") ],
+          @[ _(@"Stop Recording") ] ] ],
+    @[ _(@"6. Enhance Voice: Click the recorded voice in the timeline "
+         @"and choose %@. It takes out noise and brings quiet and loud "
+         @"words closer together."),
+       @[ @[ clip, _(@"Volume"), _(@"Enhance Voice") ] ] ],
+    @[ _(@"7. Zoom: Small buttons are hard to see in a film. Click the "
+         @"screen recording in the timeline; %@ lists the places where you "
+         @"clicked and enlarges those with a check mark. For any other place "
+         @"put the playhead where the zoom should begin, choose %@ and draw a "
+         @"rectangle in the viewer. %@ takes out the zoom at the playhead."),
+       @[ @[ clip, _(@"Zoom to Clicks...") ], @[ clip, _(@"Zoom to Area...") ],
+          @[ clip, _(@"Remove Zoom") ] ] ],
+    @[ _(@"8. Waiting: Click the screen recording and choose %@. It "
+         @"lists the places where nothing happens and nobody speaks. "
+         @"Click a line to see the place, remove the check mark from "
+         @"what should stay, and choose whether the rest is cut out or "
+         @"played eight times as fast."),
+       @[ @[ clip, _(@"Shorten Waiting...") ] ] ],
+    @[ _(@"9. Something private: Put the playhead where it can be seen, "
+         @"choose %@ and draw a rectangle around it. A mosaic covers it "
+         @"for the whole clip, so split the clip first if it should be "
+         @"hidden only for a time. The recording in your Movies folder "
+         @"is not changed and still shows it."),
+       @[ @[ clip, _(@"Hide Area...") ] ] ],
+    @[ _(@"10. Export: Choose %@ and beside %@ %@. The picture keeps its "
+         @"size, so that small text stays sharp."),
+       @[ @[ file, _(@"Export...") ], @[ _(@"Make It For:") ],
+          @[ _(@"Screen Recording") ] ] ]
+  ];
+  return [self topicWithQuestion: _(@"Show software on the screen")
+                           steps: steps];
+}
+
++ (VEHelpTopic *)topicWithQuestion:(NSString *)question
+                             steps:(NSArray *)steps
+{
   NSMutableArray<NSString *> *texts = [NSMutableArray array];
   NSMutableArray *paths = [NSMutableArray array];
   for (NSArray *step in steps)
@@ -145,7 +225,7 @@ static const NSUInteger kFewestContents = 5;
       [paths addObjectsFromArray: step[1]];
     }
   return [[[VEHelpTopic alloc]
-    initWithQuestion: _(@"Your first film in ten minutes")
+    initWithQuestion: question
                 text: [texts componentsJoinedByString: @"\n"]
            menuPaths: paths] autorelease];
 }
@@ -297,7 +377,8 @@ static const NSUInteger kFewestContents = 5;
          @"recording goes onto a sound track there."),
        @[ @[ file, _(@"Record Voice-Over...") ] ] ],
     @[ _(@"Record a voice, the screen or a camera"),
-       _(@"Choose %@. The recording joins the library."),
+       _(@"Choose %@ and what to record. The recording goes into the film at "
+         @"the playhead and joins the library."),
        @[ @[ file, _(@"Record...") ] ] ],
     @[ _(@"Take a change back"),
        _(@"Choose %@, as often as needed. Every change can be undone."),
@@ -348,7 +429,8 @@ static const NSUInteger kFewestContents = 5;
   ];
 
   NSMutableArray<VEHelpTopic *> *topics =
-    [NSMutableArray arrayWithObject: [self firstFilm]];
+    [NSMutableArray arrayWithObjects: [self firstFilm],
+                                      [self demonstration], nil];
   for (NSArray *entry in table)
     {
       VEHelpTopic *topic = [[VEHelpTopic alloc] initWithQuestion: entry[0]
