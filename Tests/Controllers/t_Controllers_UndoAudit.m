@@ -802,7 +802,10 @@ static void auditDragsOfClips(NSArray *names)
 
 #pragma mark - Nothing left out
 
-/* Requests of the timeline view that are not edits, see UNDO.md. */
+/* Requests of the timeline view that are not edits, see UNDO.md. While an
+ * edge is dragged the viewer shows a copy of the film; the edit comes with
+ * the release. Files that are dropped are read in the background first;
+ * t_Controllers_MediaDrop undoes and redoes that. */
 static NSSet *requestsThatAreNoEdits(void)
 {
   return [NSSet setWithObjects:
@@ -813,7 +816,11 @@ static NSSet *requestsThatAreNoEdits(void)
     @"timelineViewDidRequestRedo:", @"timelineViewDidRequestZoomToFit:",
     @"timelineViewDidRequestNextEdit:", @"timelineViewDidRequestPreviousEdit:",
     @"timelineView:requestResizeTrackWithID:toHeight:",
-    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:", nil];
+    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:",
+    @"timelineView:isTrimmingClipWithID:edge:toTime:",
+    @"timelineViewDidEndTrimming:",
+    @"timelineView:didSelectSubtitleWithID:opens:",
+    @"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", nil];
 }
 
 static NSArray *requestsLeftOut(void)
