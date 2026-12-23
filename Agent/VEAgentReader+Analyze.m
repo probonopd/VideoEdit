@@ -79,6 +79,19 @@ static const double kScanStep = 60.0;
     *to = 0.0;
 }
 
++ (NSDictionary *)keptPictureOfFile:(NSString *)path
+                         inFootage:(NSArray<VEAgentFootage *> *)footage
+{
+  double from = 0.0, to = 0.0;
+  [self partOfFile: path inFootage: footage from: &from to: &to];
+  NSDictionary *scan = nil;
+  for (NSNumber *depth in @[ @(VEScanExact), @(VEScanNormal), @(VEScanQuick) ])
+    if (scan == nil)
+      scan = [VEPictureScan keptScanOfFile: path from: from to: to
+                                     depth: [depth integerValue]];
+  return scan;
+}
+
 /* Files by their path, each once, in the order of the film. */
 + (NSArray<NSString *> *)filesOf:(NSArray<VEAgentFootage *> *)footage
                        forSound:(BOOL)sound
@@ -118,8 +131,9 @@ static const double kScanStep = 60.0;
         }
       if ([task isCancelled])
         return nil;
-      scans[files[i]] = scan ?: @{ @"unreadable":
-        [problem localizedDescription] ?: @"cannot be read" };
+      /* Why is in a sentence with the name of the file, which is no word of
+       * ours. */
+      scans[files[i]] = scan ?: @{ @"unreadable": @YES };
     }
   return scans;
 }
