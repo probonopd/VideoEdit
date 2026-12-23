@@ -34,6 +34,7 @@
 #import "VERecoveryStore.h"
 #import "VEWaveformStore.h"
 #import "VETitleCache.h"
+#include "../VETestShell.h"
 
 static NSString *Scratch(void)
 {
@@ -97,7 +98,7 @@ int main(void)
     @"ffmpeg -nostdin -loglevel error -y -f lavfi "
     @"-i testsrc=s=320x240:r=25:d=20 -f lavfi -i sine=d=20 "
     @"-c:v libx264 -g 25 -pix_fmt yuv420p -c:a aac '%@'", film];
-  if (system([command UTF8String]) != 0)
+  if (VETestShell([command UTF8String]) != 0)
     return 2;
 
   int clipCount = Count("VE_LARGE_CLIPS", 300);

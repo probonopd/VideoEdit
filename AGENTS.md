@@ -110,6 +110,9 @@ test user; `LD_LIBRARY_PATH` loses against the application's RUNPATH).
 Both tests share `Tests/EndToEnd/common.sh`.
 
 - Write the test first (red), then the code (green).
+- `VETestShell()` of `Tests/VETestShell.h` runs a command whose exit code
+  matters. `system()` and `pclose()` lose it now and then: the run loops of
+  the toolkit collect every program that ends.
 - `make` writing `*.m.d` files next to the sources under `Tests/<layer>/`:
   a parallel build can truncate one, and every later build then dies with
   "missing separator". `find Tests -name '*.m.d' -delete` and build again.

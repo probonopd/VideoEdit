@@ -22,6 +22,7 @@
 #import "VEWaveformCache.h"
 #import "NSTask+VELaunch.h"
 #import "VETestFixtures.h"
+#include "../VETestShell.h"
 
 /* Loses its file after it was asked for it a number of times: what undoing
  * "Locate Media" does while a thread still reads the file. */
@@ -55,7 +56,7 @@ static void Make(NSString *arguments, NSString *path)
 {
   NSString *command = [NSString stringWithFormat:
     @"ffmpeg -nostdin -loglevel error -y %@ '%@'", arguments, path];
-  if (system([command UTF8String]) != 0)
+  if (VETestShell([command UTF8String]) != 0)
     {
       fprintf(stderr, "FATAL: %s\n", [command UTF8String]);
       exit(2);
