@@ -209,9 +209,72 @@ NSString * const VEFolderSizeDidChangeNotification =
 
 @end
 
+NSString * const VEWaveformStoreDidReadSoundFileNotification =
+  @"VEWaveformStoreDidReadSoundFileNotification";
+
 @implementation VEWaveformStore
 {
+  /* The files that were asked for: their VEPeaks, or NSNull while they are
+   * read and when they have no sound. Main thread only. */
+  NSMutableDictionary<NSString *, id> *_soundFiles;
   NSString *_cacheBaseDirectory;
+}
+
+- (void)dealloc
+{
+  [_soundFiles release];
+  [super dealloc];
+}
+
+- (NSString *)idOfSoundFile:(NSString *)path
+{
+  return [[path lastPathComponent] stringByDeletingPathExtension];
+}
+
+- (VEPeaks *)peaksOfSoundFile:(NSString *)path
+{
+  id known = _soundFiles[path];
+  if (known == nil)
+    {
+      if (_soundFiles == nil)
+        _soundFiles = [[NSMutableDictionary alloc] init];
+      known = [self peaksOfAssetID: [self idOfSoundFile: path]];
+      _soundFiles[path] = known ?: [NSNull null];
+      if (known == nil)
+        [NSThread detachNewThreadSelector: @selector(readSoundFile:)
+                                 toTarget: self
+                               withObject: path];
+    }
+  return [known isKindOfClass: [VEPeaks class]] ? known : nil;
+}
+
+- (void)readSoundFile:(NSString *)path
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  signal(SIGPIPE, SIG_IGN);
+  VEMediaAsset *file = [[VEMediaAsset new] autorelease];
+  file.uniqueID = [self idOfSoundFile: path];
+  file.fileURL = [NSURL fileURLWithPath: path];
+  file.mediaType = VEMediaTypeAudio;
+  file.hasAudio = YES;
+  VEWaveformStore *reader = [[VEWaveformStore new] autorelease];
+  reader.yieldsToOthers = YES;
+  if ([reader generatePeaksForAsset: file error: NULL])
+    [self performSelectorOnMainThread: @selector(didReadSoundFile:)
+                           withObject: path
+                        waitUntilDone: NO];
+  [pool release];
+}
+
+- (void)didReadSoundFile:(NSString *)path
+{
+  VEPeaks *peaks = [self peaksOfAssetID: [self idOfSoundFile: path]];
+  if (peaks == nil)
+    return;
+  _soundFiles[path] = peaks;
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEWaveformStoreDidReadSoundFileNotification
+                  object: self];
 }
 
 + (instancetype)sharedStore

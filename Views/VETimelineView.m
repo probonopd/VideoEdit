@@ -20,6 +20,8 @@
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
 #import "VEWaveformCache.h"
+#import "VEClipWaveform.h"
+#import "VEVoiceCache.h"
 #import "VEMediaDrop.h"
 #import "VEPreferences.h"
 
@@ -185,6 +187,14 @@ NSString * const VETimelinePlayheadDidMoveNotification =
            selector: @selector(preferencesDidChange:)
                name: VEPreferencesDidChangeNotification
              object: nil];
+      /* Another sound of a clip is there, or its waveform. */
+      for (NSString *name in @[ VEVoiceCacheDidChangeNotification,
+                                VEWaveformStoreDidReadSoundFileNotification ])
+        [[NSNotificationCenter defaultCenter]
+          addObserver: self
+             selector: @selector(preferencesDidChange:)
+                 name: name
+               object: nil];
     }
   return self;
 }
@@ -2941,9 +2951,15 @@ NSString * const VETimelinePlayheadDidMoveNotification =
       if (peaks != nil && file != nil)
         _waveforms[file] = peaks;
     }
-  double rate = peaks.rate;
-  NSUInteger count = peaks.count;
-  if (count == 0 || rate <= 0.0)
+  /* What is heard is the sound that Enhance Voice made of it. */
+  if (clip.enhancesVoice)
+    {
+      NSString *voice = [[VEVoiceCache sharedCache] pathOfRequest:
+        [VEVoiceRequest requestForClip: clip inProject: _project]];
+      if (voice != nil)
+        peaks = [_waveformStore peaksOfSoundFile: voice] ?: peaks;
+    }
+  if (peaks.count == 0 || peaks.rate <= 0.0)
     return nil;
 
   NSRect seen = [self visibleRect];
@@ -2952,23 +2968,25 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   if (x1 <= x0)
     return nil;
 
+  /* From edge to edge, but for the line around it. */
   CGFloat centerY = NSMidY(inner);
-  CGFloat amplitude = inner.size.height * 0.42;
+  CGFloat amplitude = MAX(1.0, inner.size.height / 2.0 - 1.5);
+  VEClipWaveform *sound =
+    [[[VEClipWaveform alloc] initWithClip: clip peaks: peaks] autorelease];
 
-  /* One height for every column of pixels that is in sight. */
+  /* One height for every column of pixels that is in sight: the loudest of
+   * the time that it stands for, or a peak between two columns is lost when
+   * much of the film is shown. */
   NSUInteger columns = (NSUInteger) (x1 - x0 + 2);
   CGFloat *heights = malloc(columns * sizeof(CGFloat));
   NSUInteger found = 0;
   for (CGFloat x = x0; x <= x1 && found < columns; x += 1.0)
     {
-      double t = [clip sourceTimeAtTimelineTime: [_layout timeForX: x]];
-      NSInteger index = (NSInteger) (t * rate);
-      if (index < 0)
-        index = 0;
-      if (index >= (NSInteger) count)
+      double level = [sound levelFrom: [_layout timeForX: x]
+                                   to: [_layout timeForX: x + 1.0]];
+      if (level < 0.0)
         break;
-      heights[found++] = (CGFloat) [peaks valueAtIndex: (NSUInteger) index]
-        * amplitude;
+      heights[found++] = (CGFloat) VEWaveformHeight(level) * amplitude;
     }
   if (found < 2)
     {
