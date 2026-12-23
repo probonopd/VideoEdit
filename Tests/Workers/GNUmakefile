@@ -1,12 +1,19 @@
 # Workers-layer tests: probe, thumbnailer, waveform store, import queue
 include $(GNUSTEP_MAKEFILES)/common.make
 
+# The feed of the live stream exists only in a build with the upload (see
+# GNUmakefile.options).
+include ../../GNUmakefile.options.tests
+ifneq ($(youtube),no)
+WORKERS_FEED = ../../Workers/VELiveFeed.m
+endif
+
 TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
 	t_Workers_Archive t_Workers_Capture t_Workers_Waiting t_VEProxyManager \
 	t_Workers_ExportFinisher t_Workers_ImportOddFiles \
 	t_Workers_VoiceCache t_Workers_PictureScan t_Workers_SoundScan \
-	t_Workers_ImportWork
+	t_Workers_ImportWork t_Workers_CaptureFeed
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m
@@ -55,7 +62,16 @@ t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
-	../../Workers/VECaptureProcess.m \
+	../../Workers/VECaptureProcess.m $(WORKERS_FEED) \
+	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
+	../../Workers/VEJackLink.m \
+	../../Workers/VEXConnection.m
+
+t_Workers_CaptureFeed_OBJC_FILES = t_Workers_CaptureFeed.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
+	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
+	../../Workers/VECaptureProcess.m $(WORKERS_FEED) \
 	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
 	../../Workers/VEJackLink.m \
 	../../Workers/VEXConnection.m

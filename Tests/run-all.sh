@@ -13,7 +13,15 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading Upload)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading Upload Transcript Speech)
+# A build with speech=no has neither.
+if grep -q 'define VE_SPEECH 0' VEBuildOptions.h; then
+  known=()
+  for layer in "${layers[@]}"; do
+    case "$layer" in Transcript|Speech) ;; *) known+=("$layer");; esac
+  done
+  layers=("${known[@]}")
+fi
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
@@ -42,8 +50,11 @@ for ((slot = 0; slot < jobs; slot++)); do
   DISPLAYS+="$(tr -d '\n' <"$TEMP/display") "
 done
 
-# Voice/ can be copied to other applications, so its tests are inside it.
-folder() { [ "$1" = Voice ] && echo Voice/Tests || echo "Tests/$1"; }
+# Voice/ and Speech/ can be copied to other applications, so their tests are
+# inside them.
+folder() {
+  case "$1" in Voice|Speech) echo "$1/Tests";; *) echo "Tests/$1";; esac
+}
 export -f folder
 
 run_tool() {
@@ -73,12 +84,14 @@ for layer in "${layers[@]}"; do
       || { find . -name '*.m.d' -delete; make; }; }) \
     >"$LOGS/build-$layer.log" 2>&1 \
     || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
-  for source in "$(folder "$layer")"/t_*.m; do
-    # A build with youtube=no has no tools of the upload.
-    case "$source" in *Upload*)
+  for source in "$(folder "$layer")"/t_*.m "$(folder "$layer")"/t_*.mm; do
+    [ -e "$source" ] || continue
+    # A build with youtube=no has no tools of the upload and the stream.
+    case "$source" in *Upload*|*t_Controllers_Live*)
       grep -q 'define VE_UPLOAD 0' VEBuildOptions.h && continue;;
     esac
-    echo "$layer $(basename "$source" .m)"
+    name=$(basename "$source")
+    echo "$layer ${name%%.*}"
   done
 done >"$LOGS/list"
 # Where 1.5 is written 1,5 exports lost their sound. German number rules are

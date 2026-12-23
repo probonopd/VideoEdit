@@ -103,6 +103,139 @@
 
 @end
 
+@implementation VELiveTestGate
+
++ (instancetype)gateWithKey:(NSString *)key
+                  directory:(NSString *)directory
+                        tls:(BOOL)tls
+{
+  VELiveTestGate *gate = [[[self alloc] init] autorelease];
+  [gate startWithKey: key directory: directory tls: tls];
+  return gate;
+}
+
+- (void)startWithKey:(NSString *)key
+           directory:(NSString *)directory
+                 tls:(BOOL)tls
+{
+  _directory = [directory copy];
+  [[NSFileManager defaultManager] createDirectoryAtPath: directory
+    withIntermediateDirectories: YES attributes: nil error: NULL];
+  NSString *script = [[NSFileManager defaultManager]
+    fileExistsAtPath: @"rtmpgate.py"] ? @"rtmpgate.py"
+                                      : @"../Upload/rtmpgate.py";
+  NSMutableArray *arguments = [NSMutableArray arrayWithObjects:
+    @"python3", script, @"--dir", directory, @"--key", key, nil];
+  if (tls)
+    {
+      _certificate = [[directory stringByAppendingPathComponent:
+                                   @"gate-cert.pem"] retain];
+      NSString *secret =
+        [directory stringByAppendingPathComponent: @"gate-key.pem"];
+      NSTask *openssl = [[[NSTask alloc] init] autorelease];
+      [openssl setLaunchPath: @"/usr/bin/env"];
+      [openssl setArguments: @[ @"openssl", @"req", @"-x509", @"-newkey",
+        @"rsa:2048", @"-nodes", @"-days", @"2", @"-subj", @"/CN=localhost",
+        @"-addext", @"subjectAltName=DNS:localhost",
+        @"-keyout", secret, @"-out", _certificate ]];
+      [openssl setStandardError: [NSFileHandle fileHandleWithNullDevice]];
+      [openssl launchRegistered];
+      [openssl waitUntilExit];
+      if ([openssl terminationStatus] != 0)
+        [NSException raise: NSInternalInconsistencyException
+                    format: @"openssl made no certificate"];
+      [arguments addObjectsFromArray: @[ @"--cert", _certificate,
+                                         @"--certkey", secret ]];
+    }
+  _task = [[NSTask alloc] init];
+  _input = [[NSPipe pipe] retain];
+  NSPipe *output = [NSPipe pipe];
+  [_task setLaunchPath: @"/usr/bin/env"];
+  [_task setArguments: arguments];
+  [_task setStandardInput: _input];
+  [_task setStandardOutput: output];
+  [_task launchRegistered];
+  NSMutableString *line = [NSMutableString string];
+  while ([line rangeOfString: @"\n"].location == NSNotFound)
+    {
+      NSData *data = [[output fileHandleForReading] availableData];
+      if ([data length] == 0)
+        [NSException raise: NSInternalInconsistencyException
+                    format: @"rtmpgate.py did not start"];
+      [line appendString: [[[NSString alloc] initWithData: data
+        encoding: NSUTF8StringEncoding] autorelease]];
+    }
+  _port = [[line substringFromIndex: 5] intValue];
+}
+
+- (void)dealloc
+{
+  [self stop];
+  [_directory release];
+  [_certificate release];
+  [super dealloc];
+}
+
+- (int)port
+{
+  return _port;
+}
+
+- (NSString *)certificate
+{
+  return _certificate;
+}
+
+- (NSString *)server
+{
+  return _certificate != nil
+    ? [NSString stringWithFormat: @"rtmps://localhost:%d/live2", _port]
+    : [NSString stringWithFormat: @"rtmp://127.0.0.1:%d/live2", _port];
+}
+
+- (void)command:(NSString *)word
+{
+  [[_input fileHandleForWriting] writeData:
+    [[word stringByAppendingString: @"\n"]
+      dataUsingEncoding: NSUTF8StringEncoding]];
+}
+
+- (NSArray<NSDictionary *> *)connections
+{
+  NSData *data = [NSData dataWithContentsOfFile:
+    [_directory stringByAppendingPathComponent: @"gate.json"]];
+  if (data == nil)
+    return @[];
+  NSDictionary *state = [NSJSONSerialization JSONObjectWithData: data
+                                                        options: 0
+                                                          error: NULL];
+  return [state objectForKey: @"connections"] ?: @[];
+}
+
+- (NSArray<NSString *> *)files
+{
+  NSMutableArray *files = [NSMutableArray array];
+  for (NSDictionary *connection in [self connections])
+    if ([[connection objectForKey: @"file"] isKindOfClass: [NSString class]])
+      [files addObject: [connection objectForKey: @"file"]];
+  return files;
+}
+
+- (void)stop
+{
+  if (_task == nil)
+    return;
+  [[_input fileHandleForWriting] closeFile];
+  [_task terminate];
+  [_task waitUntilExit];
+  [_task release];
+  _task = nil;
+  [_input release];
+  _input = nil;
+}
+
+@end
+
 BOOL VEUploadTestWait(NSTimeInterval seconds, BOOL (^condition)(void))
 {
   NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];

@@ -13,6 +13,15 @@ make clean && make   # before finishing work
 sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
 ```
 
+- `make speech=no` leaves out `Speech/`, `Transcript/` and all they show; the
+  default is on. The choice is written to `VEBuildOptions.h`, so switching
+  needs no `make clean`; the test tools follow what the application was built
+  with. Everything about speech lies in `Transcript/`; the few places in the
+  shared sources are in `#if VE_SPEECH` after `#import "VEBuildOptions.h"`
+  (without the import the condition is silently false).
+- `Speech/Engine` builds the helper program of the recognition from the
+  sources in `Speech/ThirdParty` with plain make: about four minutes of
+  processor time, once. `make clean` leaves it, `make distclean` does not.
 - `VideoEditInfo.plist` (XML) is merged by gnustep-make into
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
@@ -21,15 +30,32 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
 - `make youtube=no` leaves out the upload to YouTube (`Upload/`,
-  `Panels/VEUpload*`, `Upload.strings`, libcurl); the default is yes. The
+  `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes
+  only when speech is left out as well, whose models are fetched with it. The
   choice is written to `VEBuildOptions.h` only when it changes, so switching
   rebuilds what looks at it without `make clean`. The test tools read that
   file: build the application first, then the tests, with the same choice.
+  A test tool does not notice that the choice has changed: after switching,
+  remove `Tests/*/obj` (or `make clean` there) before building the tests.
   Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
   `Upload.strings`, never `_()`, or a build without it carries them.
   Check both builds after a change near it:
   `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
   with `youtube=no`.
+- The live stream (Record and Stream) is part of the same option:
+  `Upload/VELive*`, `Panels/VELive*`, `Workers/VELive*`. The recording
+  knows of it only inside `#if VE_UPLOAD` (`VECaptureSession`,
+  `VECaptureSetup.feed`), and does nothing unless a setup has a `feed`.
+  `strings VideoEdit.app/VideoEdit | grep -ci 'VELive\|Stream Key\|rtmp'`
+  is 0 with `youtube=no`.
+  `t_Workers_CaptureFeed` holds the FFmpeg arguments of a plain recording as
+  they were before the stream existed; a change of the recording has to
+  change them there on purpose. `Upload/DESIGN.md`, "Live streaming", says
+  why the pieces are as they are; read it before touching them.
+- End a stream's feed before its sender (`-[VELiveFeed close]`, then
+  `-[VELiveSender stop]`): an FFmpeg that waits for pictures does not
+  answer `q`, the end of its input does end it, and only then does it close
+  the stream as the server expects.
 
 ## Tests
 
@@ -43,8 +69,10 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
 | `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
 | `Tests/Workers` | | |
+| `Tests/Transcript` | Model or the whole app | speech: transcript, queue, pane; `VETestSpeech` stands in for the recognizer, `VETestFilm` makes a film with a narrated recording; empty with `speech=no` |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
+| `Speech/Tests` | `Speech/*.m` | Foundation, libcurl and ffmpeg only, to be copied like `Voice/`; `SPEECH_MODELS=<folder with ggml-base-q8_0.bin>` lets `t_SpeechReal` really recognize something, otherwise it only says that there is no model. `measure.py` makes the numbers of `Speech/README.md` |
 | `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
@@ -121,6 +149,11 @@ test display (a window that is typed into, clicks, shortcuts), stops it with
 the global shortcut and measures the files, the captions and the export. It
 types a word that stands for a password and searches every file for it.
 
+`Tests/EndToEnd/speech.sh 77 uitest87 <model> <sound> <word> ...` plays a
+voice into the microphone of a recording and waits for the words in the
+transcript. It needs a speech model and is therefore not in `check.sh`; run
+it after changes to the recording, the queue or the recognizer.
+
 ## Recording
 
 - One ffmpeg writes picture, voice and computer sound into separate files
@@ -154,7 +187,7 @@ and install:
 
 ```sh
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
-  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
+  melt libmlt-data ffmpeg libfftw3-dev libcurl4-openssl-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
   fonts-dejavu-core jackd2 jack-example-tools locales
 gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
@@ -345,6 +378,9 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `German.lproj/Localizable.strings` (UTF-8); `t_Model_Translations`
   fails on a missing text or a translation that changes the placeholders.
   English gives the effect parameter keys (`gain-b`) their words.
+- Texts about speech use `TL(@"...")` and the table `Transcript.strings`, so
+  that a build with `speech=no` carries none of them
+  (`t_Transcript_Texts`).
 - Never decide what a menu or popup item means by its title: give it a
   tag or represented object, the title changes with the language.
 - Titles in `@{ @"title": ... }` tables and similar literals are easy to

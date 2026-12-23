@@ -53,6 +53,13 @@ S = {
     'captions': [],
     'authorization_seen': [],  # paths that came with a bearer token
     'counter': 0,
+    # live streaming
+    'ingest': {'address': 'rtmp://127.0.0.1:1/live2', 'key': 'standin-key'},
+    'stream_status': 'ready',  # what liveStreams.list says
+    'life_cycle': None,        # None: what happened; else forced
+    'live_streams': {},        # id -> what was inserted
+    'live_broadcasts': {},     # id -> what was inserted, 'life', 'stream'
+    'live_calls': [],          # 'POST liveStreams', ...
 }
 
 
@@ -157,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         query = dict(urllib.parse.parse_qsl(url.query))
         if url.path == '/o/oauth2/v2/auth':
             return self.authorize(query)
+        if self.live('GET', url, query):
+            return
         if url.path == '/_state':
             with LOCK:
                 return self.answer(200, json.loads(json.dumps(S, default=str)))
@@ -295,10 +304,100 @@ class Handler(BaseHTTPRequestHandler):
                 S['access_tokens'].clear()
         self.answer(200 if known is not None else 400, {})
 
+    # -- live streaming -----------------------------------------------------
+    def live(self, method, url, query):
+        """Answers a request of the Live API; False when it is none."""
+        name = url.path[len('/youtube/v3/'):]
+        if not name.startswith(('liveStreams', 'liveBroadcasts')):
+            return False
+        with LOCK:
+            S['live_calls'].append('%s %s' % (method, name))
+        if self.fault('live ' + method + ' ' + name) or self.fault('live'):
+            return True
+        body = self.body()
+        if not self.need(FORCE):
+            return True
+        with LOCK:
+            if name == 'liveStreams' and method == 'POST':
+                stream = json.loads(body.decode())
+                ident = new_id('stream')
+                S['live_streams'][ident] = stream
+                stream = dict(stream, id=ident)
+                stream['cdn'] = dict(stream.get('cdn', {}), ingestionInfo={
+                    'streamName': S['ingest']['key'],
+                    'ingestionAddress': 'rtmp://unused.invalid/live2',
+                    'rtmpsIngestionAddress': S['ingest']['address']})
+                return self.answer(200, stream) or True
+            if name == 'liveStreams' and method == 'GET':
+                known = query.get('id') in S['live_streams']
+                items = [{'id': query.get('id'), 'status': {
+                    'streamStatus': S['stream_status'],
+                    'healthStatus': {'status': 'good'}}}] if known else []
+                return self.answer(200, {'items': items}) or True
+            if name == 'liveStreams' and method == 'DELETE':
+                gone = S['live_streams'].pop(query.get('id'), None)
+                if gone is None:
+                    return self.answer(*api_error(404, 'liveStreamNotFound')) or True
+                return self.answer(204) or True
+            if name == 'liveBroadcasts' and method == 'POST':
+                broadcast = json.loads(body.decode())
+                status = broadcast.get('status') or {}
+                if 'privacyStatus' not in status:
+                    return self.answer(*api_error(400, 'privacyStatusRequired')) or True
+                if 'scheduledStartTime' not in (broadcast.get('snippet') or {}):
+                    return self.answer(*api_error(400, 'scheduledStartTimeRequired')) or True
+                ident = new_id('broadcast')
+                broadcast['life'] = 'created'
+                broadcast['stream'] = None
+                S['live_broadcasts'][ident] = broadcast
+                answer = json.loads(json.dumps(broadcast))
+                answer['id'] = ident
+                if S['privacy_override']:
+                    answer['status']['privacyStatus'] = S['privacy_override']
+                return self.answer(200, answer) or True
+            broadcast = S['live_broadcasts'].get(query.get('id'))
+            if name == 'liveBroadcasts' and method == 'GET':
+                items = []
+                if broadcast is not None:
+                    life = S['life_cycle'] or broadcast['life']
+                    items = [{'id': query.get('id'), 'status': {
+                        'lifeCycleStatus': life, 'recordingStatus': 'recording'}}]
+                return self.answer(200, {'items': items}) or True
+            if broadcast is None:
+                return self.answer(*api_error(404, 'liveBroadcastNotFound')) or True
+            if name == 'liveBroadcasts' and method == 'DELETE':
+                del S['live_broadcasts'][query.get('id')]
+                return self.answer(204) or True
+            if name == 'liveBroadcasts/bind' and method == 'POST':
+                if query.get('streamId') not in S['live_streams']:
+                    return self.answer(*api_error(404, 'liveStreamNotFound')) or True
+                broadcast['stream'] = query.get('streamId')
+                broadcast['life'] = 'ready'
+                return self.answer(200, {'id': query.get('id')}) or True
+            if name == 'liveBroadcasts/transition' and method == 'POST':
+                life = S['life_cycle'] or broadcast['life']
+                if query.get('broadcastStatus') != 'complete' or life != 'live':
+                    return self.answer(*api_error(403, 'invalidTransition')) or True
+                broadcast['life'] = 'complete'
+                S['life_cycle'] = None
+                return self.answer(200, {'id': query.get('id'), 'status': {
+                    'lifeCycleStatus': 'complete'}}) or True
+        self.answer(*api_error(404, 'notFound'))
+        return True
+
+    def do_DELETE(self):
+        url = urllib.parse.urlsplit(self.path)
+        query = dict(urllib.parse.parse_qsl(url.query))
+        if self.live('DELETE', url, query):
+            return
+        self.answer(*api_error(404, 'notFound'))
+
     # -- upload -------------------------------------------------------------
     def do_POST(self):
         url = urllib.parse.urlsplit(self.path)
         query = dict(urllib.parse.parse_qsl(url.query))
+        if self.live('POST', url, query):
+            return
         if url.path == '/token':
             return self.token()
         if url.path == '/revoke':

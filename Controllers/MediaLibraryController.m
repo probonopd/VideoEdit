@@ -7,6 +7,10 @@
 #import "MediaLibraryController.h"
 
 #import "VEVoiceCache.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VEFilmSpeech.h"
+#endif
 #import "VideoDocument.h"
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
@@ -330,6 +334,9 @@ static const NSUInteger kManyFiles = 20;
                                     commands: @[ import, place ]];
       [_document.commandStack executeCommand: cmd];
       [cmd release];
+#if VE_SPEECH
+      [_document.speech recordingDidArrive: recording];
+#endif
       [self handleImportCompletion: @[] errors: errors];
       TimelineController *controller = _document.timelineController;
       [controller timelineView].selectedClipIDs = @[ clip.uniqueID ];

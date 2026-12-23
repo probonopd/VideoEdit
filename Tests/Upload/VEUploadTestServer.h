@@ -33,6 +33,35 @@
 
 @end
 
+/* rtmpgate.py as a child of the test: the server that takes a live stream,
+ * on 127.0.0.1, with TLS and a certificate of its own when asked. */
+@interface VELiveTestGate : NSObject
+{
+  NSTask *_task;
+  NSPipe *_input;
+  int _port;
+  NSString *_directory;
+  NSString *_certificate;
+}
+
++ (instancetype)gateWithKey:(NSString *)key
+                  directory:(NSString *)directory
+                        tls:(BOOL)tls;
+@property (nonatomic, readonly) int port;
+/* rtmp://127.0.0.1:<port>/live2, or rtmps://localhost:... with TLS. */
+@property (nonatomic, readonly) NSString *server;
+/* The certificate it shows, which nobody but a test believes. */
+@property (nonatomic, readonly) NSString *certificate;
+/* stall, resume, cut, refuse, accept. */
+- (void)command:(NSString *)word;
+/* What it wrote into gate.json: the connections. */
+- (NSArray<NSDictionary *> *)connections;
+/* The files it received, in their order. */
+- (NSArray<NSString *> *)files;
+- (void)stop;
+
+@end
+
 /* Runs the main run loop until the condition holds; NO after the time. */
 BOOL VEUploadTestWait(NSTimeInterval seconds, BOOL (^condition)(void));
 

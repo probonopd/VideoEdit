@@ -13,8 +13,9 @@
 
 @implementation VEThumbnailer
 
-/* One run of ffmpeg. NO when it left no picture. */
+/* One run of ffmpeg on that file. NO when it left no picture. */
 - (BOOL)writePictureOfAsset:(VEMediaAsset *)asset
+                     inFile:(NSString *)file
                      toPath:(NSString *)path
                keyframeOnly:(BOOL)keyframeOnly
 {
@@ -30,7 +31,7 @@
   /* The picture keeps its shape within a square, upright ones are no
    * larger than wide ones. */
   [arguments addObjectsFromArray:
-                  @[ @"-i", asset.fileURL.path,
+                  @[ @"-i", file,
                      @"-an", @"-sn", @"-dn",
                      @"-frames:v", @"1",
                      @"-vf", @"scale=320:320:force_original_aspect_ratio=decrease",
@@ -56,7 +57,10 @@
 - (BOOL)generateThumbnailForAsset:(VEMediaAsset *)asset
                             error:(NSError **)error
 {
-  if (!asset.fileURL || !asset.uniqueID)
+  /* Looked up once: undoing "Locate Media" takes the file from the asset
+   * while this is at work. */
+  NSString *file = [asset.fileURL path];
+  if (file == nil || !asset.uniqueID)
     {
       if (error)
         *error = [NSError errorWithDomain: VEImportErrorDomain
@@ -105,10 +109,10 @@
     && asset.durationSeconds >= 4.0;
   BOOL made = NO;
   if (isFilm)
-    made = [self writePictureOfAsset: asset toPath: tmpPath
+    made = [self writePictureOfAsset: asset inFile: file toPath: tmpPath
                         keyframeOnly: YES];
   if (!made)
-    made = [self writePictureOfAsset: asset toPath: tmpPath
+    made = [self writePictureOfAsset: asset inFile: file toPath: tmpPath
                         keyframeOnly: NO];
 
   NSFileManager *fm = [NSFileManager defaultManager];

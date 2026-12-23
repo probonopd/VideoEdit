@@ -827,6 +827,96 @@ that it follows, with their dates, and the design are in `Upload/DESIGN.md`.
 * An AI assistant is offered neither the upload nor the sign-in
   (`Agent/DESIGN.md`).
 
+# 28b. Live streaming to YouTube
+
+Part of the same build option; `Upload/DESIGN.md` has the rules and the
+design.
+
+* The Record window has a second button, Record and Stream..., for
+  everything with a picture. Start Recording alone starts nothing of the
+  stream: the same FFmpeg arguments, files and windows as before.
+* A window asks for the way (My YouTube Channel, or a Stream Key with its
+  server address), the title, the visibility (Private is chosen; Public asks
+  once more and names the channel), whether the stream is made for children
+  (no preset) and the quality, which is suggested with its reason. It names
+  the shortcuts that stop and pause and says that everything on the screen
+  is seen at once.
+* The Stream Key is a secret: typed hidden, kept only on request in a file
+  for the user alone, never in a log, the defaults, a project or the
+  arguments of a program. Only rtmps:// addresses are accepted, and the
+  server's certificate is always checked.
+* Go Live connects before the countdown: the broadcast is made on YouTube
+  (always with its visibility, bound to a stream of its own, starting and
+  stopping with the stream), the stream is sent, and with the channel
+  YouTube has to report it as arriving. What fails is a sentence with its
+  reason, nothing is recorded, and nothing is left on YouTube.
+* The recording comes first. The stream is a second encoding in a process
+  of its own behind a buffer that is never waited for: a slow, lost or
+  refused connection loses parts of the stream and is made again, and
+  the recording has every frame and ends as fast as always.
+* While the whole screen is streamed nothing of VideoEdit is on it. Beside
+  a window or an area the small control is as it is for a recording.
+* Stop ends both. Pause sends the last picture with silence, so that the
+  stream does not end.
+* Afterwards a report: duration, quality, interruptions with their reason,
+  pictures left out, whether YouTube keeps a video, the link. A broadcast
+  that a crash left live is ended at the next start; YouTube ends it by
+  itself about a minute after the stream stops.
+* Captions of shortcuts and click rings are not in the live stream; they
+  are added to the recording as before.
+* Not offered to an AI assistant.
+
+---
+
+# 28b. Speech and Transcript
+
+A build option (`make speech=no` leaves all of it out; a project keeps the
+corrected words when such a build saves it). Speech is recognized on the
+computer itself. Neither sound nor text is sent anywhere; the network is used
+only for downloading a model, after a click on a button that names its size.
+
+* A recording is recognized by itself once it has ended and is in the film,
+  if it has a microphone; Preferences can turn that off. Other media only on
+  request: Timeline > Speech > Recognize Speech, for the selected clips, the
+  selected media or all of the film.
+* It runs in the background at low priority, never during a recording, and
+  pauses while a film plays or is exported. The words appear bit by bit and
+  can be used at once. After quitting it goes on where it stopped. A file is
+  recognized once for each model and language, however it is cut.
+* The transcript takes turns with the media library in the left pane (View >
+  Transcript), because the picture and the timeline have to be seen while one
+  works with the words. It shows the words in the order of the film and the
+  pauses between them. A click goes there, the word that is said is marked, a
+  search finds words, a double click corrects one. Words that the recognizer
+  was not sure of are gray. A word that is corrected to nothing stays there
+  struck through and can be brought back. Typing goes on undisturbed while
+  more words arrive.
+* Delete takes the selected words out of the film: Ripple Delete on all
+  tracks, as with a range from In to Out, one undo step. The times of words
+  are approximate, so a cut goes to the quietest picture border within a
+  quarter of a second, never beyond the middle of a word that stays. The
+  sound fades out and in for 0.03 s; it does not overlap.
+* Shorten Pauses takes the middle out of pauses, one or all, and says before
+  how much shorter the film gets. Pauses of more than 5 seconds are listed
+  without a check mark, because something is often shown there.
+* Where a clip is heard whose speech was not recognized there is no pause.
+  Nothing is offered for cutting there; the dialogs name these clips and can
+  have them recognized.
+* Recognize Again replaces the words of a file with the model and language
+  that are chosen now. It asks first; the old words stay until the new ones
+  are complete, and the corrections go to the words nearest in time.
+* Sentences that are said again soon after are marked as retakes. Keep Only
+  This Take cuts the others. Nothing is ever cut unasked.
+* Subtitles from Speech: at most two lines of 42 characters, one to seven
+  seconds, breaks at sentences, commas and pauses. Chapters from Pauses
+  suggests markers.
+* The words are written on the clips when the timeline is zoomed in far
+  enough, and the search of the library finds media by them.
+* An assistant reads the transcript (`get_transcript`), with the times at
+  which it may cut. It cannot start a recognition.
+* Not promised: finding "um" and the like, which the recognizer mostly leaves
+  out; moving sentences by cutting and pasting text.
+
 ---
 
 # 29. Background Rendering

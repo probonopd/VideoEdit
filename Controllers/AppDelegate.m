@@ -23,11 +23,17 @@
 #import "VECapturePanel.h"
 #import "VEBuildOptions.h"
 #if VE_UPLOAD
+#import "VELiveCoordinator.h"
 #import "VEUploadCoordinator.h"
 #import "VEUploadErrors.h"
 #endif
 #import "ViewerController.h"
 #import "VETimelineView.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "AppDelegate+Speech.h"
+#import "VETranscriptTexts.h"
+#endif
 #import "TimelineController.h"
 #import "TimelineController+Range.h"
 
@@ -306,6 +312,13 @@ static NSString *KeyFromCharacter(unichar character)
                      action: @selector(cutToAngle:)
                     choices: angles
                          to: timelineMenu];
+#if VE_SPEECH
+  NSMenu *speechMenu = [self addMenuWithTitle: TL(@"Speech")
+                                           to: timelineMenu];
+  [AppDelegate addSpeechItemsToMenu: speechMenu];
+  [speechMenu addItem: [NSMenuItem separatorItem]];
+  [AppDelegate addWordItemsToMenu: speechMenu];
+#endif
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* The bare N other editors use cannot be a menu equivalent: GNUstep
      consults the main menu before the first responder, so it would fire
@@ -376,6 +389,12 @@ static NSString *KeyFromCharacter(unichar character)
                          action: @selector(toggleInspector:)
                             key: @"I"
                              to: viewMenu];
+#if VE_SPEECH
+  [self addShiftedItemWithTitle: TL(@"Transcript")
+                         action: @selector(showTranscript:)
+                            key: @"E"
+                             to: viewMenu];
+#endif
   [viewMenu addItem: [NSMenuItem separatorItem]];
   [self addSubmenuWithTitle: _(@"Safe Areas")
                      action: @selector(setSafeAreaMode:)
@@ -928,6 +947,11 @@ TO_TIMELINE(goToNextMarker:)
   [[VEUploadCoordinator sharedCoordinator]
     performSelector: @selector(offerUnfinishedUpload)
          withObject: nil afterDelay: 1.5];
+  /* Not behind a question that the start may ask first. */
+  [[VELiveCoordinator sharedCoordinator] clearLeftovers];
+  [[VELiveCoordinator sharedCoordinator]
+    performSelector: @selector(endBroadcastLeftBehind)
+         withObject: nil afterDelay: 2.0];
 #endif
 }
 

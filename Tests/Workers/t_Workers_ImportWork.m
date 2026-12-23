@@ -23,6 +23,22 @@
 #import "NSTask+VELaunch.h"
 #import "VETestFixtures.h"
 
+/* Loses its file after it was asked for it a number of times: what undoing
+ * "Locate Media" does while a thread still reads the file. */
+@interface WELosesItsFile : VEMediaAsset
+{
+@public
+  int readsLeft;
+}
+@end
+
+@implementation WELosesItsFile
+- (NSURL *)fileURL
+{
+  return readsLeft-- > 0 ? [super fileURL] : nil;
+}
+@end
+
 static void Spin(double seconds, BOOL (^until)(void))
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: seconds];
@@ -356,6 +372,37 @@ int main(void)
     PASS([size bytes] == 0 && size.countsDone == counts + 2,
          "an emptied cache is known to be empty without counting");
     [[NSNotificationCenter defaultCenter] removeObserver: sizeObserver];
+  }
+
+  /* The file may go away between any two looks at it. */
+  {
+    NSString *film = [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-loses-%d.mp4", (int)getpid()]];
+    Make(@"-f lavfi -i testsrc2=s=64x36:r=10:d=5 -f lavfi -i sine=d=5 "
+         @"-shortest", film);
+    int raised = 0;
+    for (int reads = 0; reads < 6; reads++)
+      {
+        WELosesItsFile *asset = [[WELosesItsFile new] autorelease];
+        asset.uniqueID = [NSString stringWithFormat: @"loses-%d", reads];
+        asset.fileURL = [NSURL fileURLWithPath: film];
+        asset.mediaType = VEMediaTypeVideo;
+        asset.durationSeconds = 5.0;
+        asset.hasAudio = YES;
+        NS_DURING
+          asset->readsLeft = reads;
+          [[[VEThumbnailer new] autorelease]
+            generateThumbnailForAsset: asset error: NULL];
+          asset->readsLeft = reads;
+          [[[VEWaveformStore new] autorelease]
+            generatePeaksForAsset: asset error: NULL];
+        NS_HANDLER
+          raised++;
+        NS_ENDHANDLER
+      }
+    PASS(raised == 0, "a file that goes away while it is read is no "
+         "programming error (%d raised)", raised);
+    [[NSFileManager defaultManager] removeItemAtPath: film error: NULL];
   }
 
   [[NSNotificationCenter defaultCenter] removeObserver: observer];

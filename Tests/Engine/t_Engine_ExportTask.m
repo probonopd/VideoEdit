@@ -10,6 +10,9 @@
  * without melt on PATH still completes once with
  * VEMediaEngineErrorServiceUnavailable. */
 
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 
@@ -91,15 +94,25 @@ static NSString *ffprobeDurationSeconds(NSString *path)
           @"-of default=noprint_wrappers=1:nokey=1 \"%@\"", path];
   FILE *pipe = popen(command.UTF8String, "r");
   if (!pipe)
-    return nil;
+    {
+      fprintf(stderr, "ffprobe was not started: %s\n", strerror(errno));
+      return nil;
+    }
   char buf[128] = {0};
-  fgets(buf, sizeof(buf), pipe);
+  while (fgets(buf, sizeof(buf), pipe) == NULL && ferror(pipe)
+         && errno == EINTR)
+    clearerr(pipe);
+  int readError = ferror(pipe) ? errno : 0;
   int status = pclose(pipe);
   /* NSTask collects every child that ends, so the status of this one can be
    * gone (-1); what it printed tells whether it worked. */
   if (buf[0] == '\0'
       || (status != -1 && (!WIFEXITED(status) || WEXITSTATUS(status) != 0)))
-    return nil;
+    {
+      fprintf(stderr, "ffprobe said \"%s\", status 0x%x, read error %d\n",
+              buf, status, readError);
+      return nil;
+    }
   NSString *raw = @(buf);
   return [raw stringByTrimmingCharactersInSet:
                      [NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -138,6 +151,59 @@ static NSError *runExport(NSString *xml, NSString *outPath,
  * and rewrites or rejects hardware encoder arguments per caseBody (a
  * shell case body matched against each argument) before running the
  * real melt. Returns the previous PATH for restoring. */
+/* An export must leave alone what others open: it closed its pipes twice, and
+ * the second time the number could belong to a project that was being saved.
+ * Somebody opens files here all the time while films are exported. */
+@interface VEFileOpener : NSObject
+{
+@public
+  int files[600];
+  volatile int count;
+  volatile BOOL stop;
+  volatile BOOL ended;
+}
+@end
+
+@implementation VEFileOpener
+- (void)run
+{
+  while (!stop && count < 600)
+    {
+      files[count] = open("/dev/null", O_RDONLY | O_CLOEXEC);
+      count++;
+      usleep(5000);
+    }
+  ended = YES;
+}
+@end
+
+static NSError *exportWhileFilesOpen(NSString *xml, NSString *outPath,
+                                     NSDictionary *settings, BOOL *completed)
+{
+  VEFileOpener *opener = [[VEFileOpener new] autorelease];
+  [NSThread detachNewThreadSelector: @selector(run) toTarget: opener
+                         withObject: nil];
+  NSError *error = runExport(xml, outPath, settings, completed);
+  pumpUntil(^{ return NO; }, 0.3);
+  opener->stop = YES;
+  pumpUntil(^{ return (BOOL)opener->ended; }, 5.0);
+  /* A number that comes twice was closed in between by somebody else. */
+  int lost = 0;
+  NSMutableSet *numbers = [NSMutableSet set];
+  for (int i = 0; i < opener->count; i++)
+    if ([numbers containsObject: @(opener->files[i])]
+        || fcntl(opener->files[i], F_GETFD) == -1)
+      lost++;
+    else
+      [numbers addObject: @(opener->files[i])];
+  for (NSNumber *number in numbers)
+    close([number intValue]);
+  PASS(opener->count > 10 && lost == 0,
+       "an export closes no file that others opened (%d of %d lost)", lost,
+       opener->count);
+  return error;
+}
+
 static NSString *installFakeTools(NSString *dir, NSString *realMelt,
                                   NSString *logPath, NSString *caseBody)
 {
@@ -452,16 +518,19 @@ int main(void)
             @"avformat:*again.mp4) echo >> '%@'; "
             @"if [ $(wc -l < '%@') -le %@ ]; then : > \"${a#avformat:}\"; "
             @"exit 0; fi ;;", count, count, empty]);
-        NSError *error = runExport(xml, outPath, settings, &completed);
+        NSError *error = [empty intValue] == 2
+          ? exportWhileFilesOpen(xml, outPath, settings, &completed)
+          : runExport(xml, outPath, settings, &completed);
         setenv("PATH", oldPath.UTF8String, 1);
         if ([empty intValue] == 2)
           {
+          NSString *length = ffprobeDurationSeconds(outPath);
           PASS(completed && error == nil
-               && fabs([ffprobeDurationSeconds(outPath) doubleValue] - 2.0)
-                    < 0.2,
-               "an export that wrote nothing is started again (%s, %s s)",
+               && fabs([length doubleValue] - 2.0) < 0.2,
+               "an export that wrote nothing is started again "
+               "(completed %d, %s, %s s)", completed,
                error ? error.localizedDescription.UTF8String : "-",
-               ffprobeDurationSeconds(outPath).UTF8String);
+               length.UTF8String ?: "no length");
           }
         else
           {
