@@ -816,9 +816,15 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     [_engine audioFrequencyBandsAtTime: _position]];
   [self updateTransportRange];
 
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(viewerDidChangePosition:)])
+  [self tellPosition];
+}
+
+/* The playhead of the timeline goes along. Media from the library has a time
+ * of its own, which says nothing about the film. */
+- (void)tellPosition
+{
+  if (!_sourceMode
+      && [_delegate respondsToSelector: @selector(viewerDidChangePosition:)])
     [_delegate viewerDidChangePosition: _position];
 }
 
@@ -855,6 +861,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _position = MAX(0.0, MIN(position, _duration));
   [self updateTransportRange];
   [self renderAtPosition: _position];
+  [self tellPosition];
 }
 
 - (void)ensureEngine

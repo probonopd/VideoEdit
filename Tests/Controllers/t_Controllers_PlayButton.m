@@ -18,7 +18,14 @@
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEClip.h"
+#import "VEMediaAsset.h"
+#import "TimelineController.h"
 #import "VERecoveryStore.h"
+
+@interface ViewerController (PlayButtonTestAccess)
+- (void)setPosition:(double)position;
+- (void)gotoEnd:(id)sender;
+@end
 
 @interface MainWindowController (PlayButtonTestAccess)
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
@@ -60,6 +67,29 @@ int main(void)
   [viewer togglePlayPause: nil];
   PASS(![viewer isPlaying], "the viewer's own button stops it again");
   PASS_EQUAL(play.label, @"Play", "and the toolbar item says Play again");
+
+  /* The playhead of the timeline and the viewer are the same moment. */
+  [document.timelineController refreshAfterModelChange: nil];
+  [viewer showTimelineAtTime: 0.0];
+  [viewer setPosition: 2.0];
+  PASS(fabs([document.timelineController playheadTime] - 2.0) < 1e-6,
+       "moving the viewer's slider moves the playhead (%g)",
+       [document.timelineController playheadTime]);
+  [viewer gotoEnd: nil];
+  PASS(fabs([document.timelineController playheadTime] - 4.0) < 1e-6,
+       "and so does its button for the end");
+
+  /* Media from the library has a time of its own. */
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+  asset.name = @"missing.mp4";
+  asset.mediaType = VEMediaTypeVideo;
+  asset.durationSeconds = 9.0;
+  [document.project addAsset: asset];
+  [document.timelineController setPlayheadTime: 1.0];
+  [viewer showAsset: asset];
+  [viewer setPosition: 3.0];
+  PASS(fabs([document.timelineController playheadTime] - 1.0) < 1e-6,
+       "looking through media of the library leaves it alone");
 
   [viewer shutdown];
   [document close];
