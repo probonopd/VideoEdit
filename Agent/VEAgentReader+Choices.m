@@ -8,6 +8,7 @@
 
 #import "InspectorController.h"
 #import "VEAudioEffect.h"
+#import "VEClip+Effects.h"
 #import "VEEffectCatalog.h"
 #import "VEMediaFeatures.h"
 #import "VETitleTemplate.h"
@@ -183,24 +184,20 @@ static void Mark (NSMutableDictionary *entry, BOOL usable)
   return all;
 }
 
+/* What applyLook takes. */
 + (NSArray *)looksExplained:(BOOL)explain
 {
   NSMutableArray *all = [NSMutableArray array];
-  for (VEEffectPreset *look in [VEEffectCatalog allPresets])
-    {
-      NSMutableDictionary *entry = [NSMutableDictionary
-        dictionaryWithDictionary: @{ @"id": look.presetID,
-                                     @"label": look.label }];
-      if (explain)
-        {
-          NSMutableArray *effects = [NSMutableArray array];
-          for (NSDictionary *spec in look.effectSpecs)
-            [effects addObject: @{ @"id": spec[@"effectID"],
-                                   @"values": spec[@"params"] ?: @{} }];
-          entry[@"effects"] = effects;
-        }
-      [all addObject: entry];
-    }
+  for (VEEffectDefinition *look in [VEEffectCatalog allEffects])
+    if ([VEClip isLook: look.effectID])
+      {
+        NSMutableDictionary *entry = [NSMutableDictionary
+          dictionaryWithDictionary: @{ @"id": look.effectID,
+                                       @"label": look.label }];
+        Explain (entry, look.helpText, explain);
+        Mark (entry, [VEMediaFeatures canUseEffect: look.effectID]);
+        [all addObject: entry];
+      }
   return all;
 }
 

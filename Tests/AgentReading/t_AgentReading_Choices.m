@@ -10,6 +10,7 @@
 #import "VEReadingTest.h"
 #import "Testing.h"
 
+#import "VEAgentEditor.h"
 #import "VEAgentNames.h"
 #import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
@@ -59,9 +60,28 @@ int main(void)
          isEqual: [VETransitionModel offeredTransitionIDs]],
        "the transitions are those offered");
   PASS([all[@"titleStyles"] count] == [[VETitleTemplate allTemplates] count]
-       && [all[@"titleStyles"] count] > 0
-       && [all[@"looks"] count] == [[VEEffectCatalog allPresets] count],
-       "title styles and looks are complete");
+       && [all[@"titleStyles"] count] > 0, "title styles are complete");
+  NSArray *looks = nil;
+  for (NSDictionary *operation in [VEAgentEditor operations])
+    if ([operation[@"op"] isEqual: @"applyLook"])
+      looks = operation[@"parameters"][@"look"][@"enum"];
+  PASS([looks count] > 1
+       && [[@[ @"none" ] arrayByAddingObjectsFromArray:
+             [all[@"looks"] valueForKey: @"id"]] isEqual: looks],
+       "the looks are those that applyLook takes");
+  BOOL same = YES;
+  for (NSDictionary *effect in all[@"audioEffects"])
+    for (NSDictionary *number in effect[@"parameters"])
+      {
+        NSArray<NSNumber *> *range = [VEAudioEffect
+          rangeOfParameter: number[@"name"]
+                    ofType: [VEAudioEffect typeForEffectID: effect[@"id"]]];
+        same = same
+          && [number[@"min"] doubleValue] == [range[0] doubleValue]
+          && [number[@"max"] doubleValue] == [range[1] doubleValue]
+          && [number[@"default"] doubleValue] == [range[2] doubleValue];
+      }
+  PASS(same, "the ranges of the sound are those that a change is held to");
   VEAutoMotionPreset preset = VEAutoMotionPresetNone;
   PASS([all[@"motion"] count] == 6
        && VEAgentMotionFromName(all[@"motion"][5][@"id"], &preset)

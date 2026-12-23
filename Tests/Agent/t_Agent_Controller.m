@@ -22,6 +22,7 @@
 #import "VEAgentSupport.h"
 #import "VEAgentTestClient.h"
 #import "VEDocumentController.h"
+#import "VEClip.h"
 #import "VEEditingCommands.h"
 #import "VEMediaAsset.h"
 #import "VEPreferences.h"
@@ -31,6 +32,7 @@
 #import "VERecoveryStore.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
+#import "VETrack.h"
 #import "MainWindowController.h"
 #import "TimelineController.h"
 #import "VideoDocument.h"
@@ -41,42 +43,6 @@
 
 static NSString *base;
 static VEAgentController *agent;
-
-/* In the place of the operations: each adds a marker at its time, and a
- * negative time cannot be. */
-static id
-Apply (id self, SEL _cmd, NSArray *ops, NSString *label,
-       VideoDocument *document, VECommand **command, NSError **error)
-{
-  NSMutableArray *parts = [NSMutableArray array];
-  for (NSDictionary *op in ops)
-    {
-      if ([op[@"time"] doubleValue] < 0)
-        {
-          *error = VEAgentOperationError ([ops indexOfObject: op],
-                                          @"time is before the film.");
-          return nil;
-        }
-      [parts addObject: [[[VEAddMarkerCommand alloc]
-        initWithTimeline: document.project.timeline
-                    time: [op[@"time"] doubleValue]
-                   label: @"here"] autorelease]];
-    }
-  VEGroupCommand *group =
-    [[[VEGroupCommand alloc] initWithName: label
-                                 commands: parts] autorelease];
-  [document.commandStack executeCommand: group];
-  [document.timelineController refreshAfterModelChange: nil];
-  *command = group;
-  return @{ @"changed": @([ops count]) };
-}
-
-static id
-DryRun (id self, SEL _cmd, NSArray *ops, VideoDocument *document,
-        NSError **error)
-{
-  return @{ @"wouldChange": @([ops count]) };
-}
 
 static id
 Methods (id self, SEL _cmd)
@@ -211,8 +177,12 @@ static void
 TestChanges (VideoDocument *film)
 {
   NSString *name = film.identifier;
-  NSArray *ops = @[ @{ @"op": @"addMarker", @"time": @1 },
-                    @{ @"op": @"addMarker", @"time": @2 } ];
+  /* A film without a length has no place for a marker. */
+  VEClip *title = [[VEClip titleClipWithText: @"Hello"
+                             durationSeconds: 5] autorelease];
+  [[film.project.timeline trackForKind: VETrackKindTitles] addClip: title];
+  NSArray *ops = @[ @{ @"op": @"addMarker", @"at": @1 },
+                    @{ @"op": @"addMarker", @"at": @2 } ];
   NSUInteger before = film.revision;
   NSDictionary *answer = Call (@"dryRun", @{ @"document": name,
                                              @"ops": ops });
@@ -249,7 +219,7 @@ TestChanges (VideoDocument *film)
   [agent callMethod: @"apply"
              params: @{ @"document": name, @"revision": @(film.revision),
                         @"label": @"Bad", @"ops": @[ ops[0],
-                          @{ @"op": @"addMarker", @"time": @-1 } ] }
+                          @{ @"op": @"addMarker", @"at": @-1 } ] }
               error: &error];
   PASS ([[error userInfo][VEAgentErrorOperationKey] isEqual: @1],
         "a refused operation is named by its number");
@@ -291,6 +261,7 @@ TestChanges (VideoDocument *film)
   [timeline mouseUp: press];
   PASS (Call (@"apply", @{ @"document": name, @"revision": @(film.revision),
               @"label": @"Now", @"ops": ops }) != nil, "but after it");
+  [[film.project.timeline trackForKind: VETrackKindTitles] removeClip: title];
 }
 
 static void
@@ -602,10 +573,6 @@ main (void)
   mkdir ([base fileSystemRepresentation], 0700);
   setenv ("VIDEOEDIT_AGENT_SOCKET", [[base stringByAppendingPathComponent:
     @"agent.sock"] fileSystemRepresentation], 1);
-  Replace ([VEAgentEditor class],
-           @selector (apply:label:document:command:error:), (IMP) Apply);
-  Replace ([VEAgentEditor class], @selector (dryRun:document:error:),
-           (IMP) DryRun);
   Replace ([VEAgentReader class], @selector (methods), (IMP) Methods);
   Replace ([VEAgentReader class],
            @selector (callMethod:params:document:error:), (IMP) CallMethod);

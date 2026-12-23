@@ -6,7 +6,7 @@
 
 #import "VEAgentEditor+Operations.h"
 
-#import "TimelineController.h"
+#import "VEAgentControllerPrivate.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
 #import "VEProject.h"
@@ -100,12 +100,11 @@ const NSUInteger VEMostOperations = 500;
       return nil;
     }
   NSError *problem = nil;
-  VECommandStack *stack = document.commandStack;
-  [stack endCoalescing];
   NSMutableDictionary *answer = (id)[self answerForOperations: ops
     label: label project: document.project command: command
     execute: ^BOOL(VECommand *batch) {
-      return [stack executeCommand: batch];
+      return [[VEAgentController sharedController] executeCommand: batch
+                                                           inFilm: document];
     } error: &problem];
   if (answer == nil)
     {
@@ -114,7 +113,6 @@ const NSUInteger VEMostOperations = 500;
       return nil;
     }
   answer[@"dryRun"] = @NO;
-  [document.timelineController refreshAfterModelChange: self];
   return answer;
 }
 

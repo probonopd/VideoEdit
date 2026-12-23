@@ -23,8 +23,10 @@
 /* NO with an error while the user is dragging something. */
 - (BOOL)filmCanChange:(VideoDocument *)film error:(NSError **)error;
 /* Carries out a command as a step of its own that the assistant can take
- * back, and shows it to the user. */
-- (void)executeCommand:(VECommand *)command inFilm:(VideoDocument *)film;
+ * back, and shows it to the user. The only way for a change of an assistant
+ * to get on the stack. NO when the command could not be carried out; then
+ * nothing has changed. */
+- (BOOL)executeCommand:(VECommand *)command inFilm:(VideoDocument *)film;
 - (void)showChange:(NSString *)label ofFilm:(VideoDocument *)film;
 - (NSNumber *)timeFromValue:(id)value film:(VideoDocument *)film;
 /* Why no new file with this extension can be made at the path, or nil. */

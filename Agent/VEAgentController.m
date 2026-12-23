@@ -674,34 +674,28 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
       || ![self filmCanChange: film error: error])
     return nil;
 
-  /* A step of its own, that neither joins the one before it nor takes in a
-   * change that the user makes next. */
-  [film.commandStack endCoalescing];
   VECommand *command = nil;
   NSDictionary *answer = [VEAgentEditor apply: params[@"ops"]
                                         label: label
                                      document: film
                                       command: &command
                                         error: error];
-  [film.commandStack endCoalescing];
-  if (answer == nil)
-    return nil;
-  if (command != nil)
-    {
-      [[self stepsOfFilm: film] addObject: command];
-      [self showChange: label ofFilm: film];
-    }
-  return [self answer: answer forFilm: film];
+  return answer == nil ? nil : [self answer: answer forFilm: film];
 }
 
-- (void)executeCommand:(VECommand *)command inFilm:(VideoDocument *)film
+- (BOOL)executeCommand:(VECommand *)command inFilm:(VideoDocument *)film
 {
+  /* It neither joins the step before it nor takes in a change that the user
+   * makes next. */
   [film.commandStack endCoalescing];
-  [film.commandStack executeCommand: command];
+  BOOL done = [film.commandStack executeCommand: command];
   [film.commandStack endCoalescing];
+  if (!done)
+    return NO;
   [[self stepsOfFilm: film] addObject: command];
   [film.timelineController refreshAfterModelChange: self];
   [self showChange: command.name ofFilm: film];
+  return YES;
 }
 
 - (id)undo:(VideoDocument *)film error:(NSError **)error
