@@ -5,6 +5,7 @@
  */
 
 #import "InspectorControllerPrivate.h"
+#import "VELook.h"
 
 #import "TimelineController.h"
 #import "ViewerController.h"
@@ -713,7 +714,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
       {
         NSButton *reset = [self addHeaderButtonWithTitle: _(@"Reset")
                                       action: @selector(resetSection:)];
-        [reset setBezelStyle: NSRoundedBezelStyle];
+        [reset setBezelStyle: [VELook pushButtonBezelStyle]];
         [reset setFont: [NSFont systemFontOfSize: 10]];
         [reset setToolTip:
           _(@"Set everything in this section back to how it was at first")];

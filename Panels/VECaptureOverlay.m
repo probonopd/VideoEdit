@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureOverlay.h"
+#import "VELook.h"
 #import "VEDialogLayout.h"
 #import "VELevelMeterView.h"
 #import "VEXConnection.h"
@@ -301,7 +302,7 @@ static void MoveTo(NSWindow *window, NSPoint pixel, VEXConnection *x)
   VEOverlayButton *button = [[[VEOverlayButton alloc] initWithFrame:
     NSMakeRect(0, 0, width, METRICS_BUTTON_HEIGHT)] autorelease];
   [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setTitle: title];
   [button setTarget: target];
   [button setAction: action];

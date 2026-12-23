@@ -25,7 +25,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
 	t_Controllers_SmartCopy \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
-	t_Controllers_ControlAudit \
+	t_Controllers_ControlAudit t_Controllers_ControlAuditPlain \
 	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
@@ -92,6 +92,7 @@ t_Controllers_AgentEdits_OBJC_FILES = t_Controllers_AgentEdits.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m
+t_Controllers_ControlAuditPlain_OBJC_FILES = t_Controllers_ControlAuditPlain.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
 t_Controllers_EscapeKey_OBJC_FILES = t_Controllers_EscapeKey.m

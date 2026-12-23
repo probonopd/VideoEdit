@@ -5,6 +5,7 @@
  */
 
 #import "VEPreferencesPanel.h"
+#import "VELook.h"
 #import "VEAgentController.h"
 #import "VEErrorPanel.h"
 #import "VENumberText.h"
@@ -59,7 +60,7 @@ static const NSUInteger kTextSizeCount = 4;
   VEShortcutButton *button = [[[VEShortcutButton alloc] initWithFrame:
     NSMakeRect(0, 0, 180, METRICS_BUTTON_HEIGHT)] autorelease];
   [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setTarget: self];
   [button setAction: @selector(changeShortcut:)];
   [button setToolTip: toolTip];

@@ -9,7 +9,12 @@
  * lead somewhere, explain itself in a tooltip, be translated and be
  * reachable with Tab. The menu bar has a test of its own, MenuAudit.
  * With VE_LEDGER=<file> the list of all controls is written there.
- * Needs DISPLAY. */
+ * Needs DISPLAY.
+ *
+ * The desktop's theme gives some of the look without being asked: labels
+ * without a frame, rounded buttons. t_Controllers_ControlAuditPlain is this
+ * file once more with GNUstep's own theme, where VideoEdit has to see to
+ * these itself; the two checks on the look are made under either theme. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -56,6 +61,7 @@
 #import "VETrack.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
+#import <GNUstepGUI/GSTheme.h>
 #include <unistd.h>
 
 @interface AppDelegate (Tested)
@@ -266,6 +272,9 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   NSMutableArray *mute = [NSMutableArray array];
   NSMutableArray *english = [NSMutableArray array];
   NSMutableArray *offTab = [NSMutableArray array];
+  NSMutableArray *boxed = [NSMutableArray array];
+  NSMutableArray *thin = [NSMutableArray array];
+  BOOL ownTheme = [[GSTheme theme] isMemberOfClass: [GSTheme class]];
   NSMutableArray *found = [NSMutableArray array];
   collect(root, found);
   NSSet *loop = reachable(window);
@@ -293,8 +302,20 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
         {
           if (!isTranslated([control stringValue]))
             add(english, [control stringValue]);
+          /* A text that is only read is part of the window; a frame makes
+           * it look like a field to type into. A field that is switched
+           * off keeps its frame and is grey. */
+          if ([control isEnabled]
+              && ([control isBezeled] || [control isBordered]))
+            add(boxed, [control stringValue]);
           continue;
         }
+      /* GNUstep's own theme draws the rounded bezel as a thin capsule
+       * below the title. */
+      if (ownTheme && [control isKindOfClass: [NSButton class]]
+          && [[control cell] isBordered]
+          && [[control cell] bezelStyle] == NSRoundedBezelStyle)
+        add(thin, [control title]);
       count++;
       NSString *title = titleOf(control);
       NSTextField *label = labelOf(control);
@@ -357,6 +378,8 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   NONE(mute, "every control explains itself");
   NONE(english, "every text is translated");
   NONE(offTab, "Tab gets to every control");
+  NONE(boxed, "no text that is only read has a frame");
+  NONE(thin, "no button has a bezel that the theme cannot draw");
 }
 
 static void auditMenu(NSString *name, NSMenu *menu)
@@ -519,7 +542,21 @@ static NSDictionary *germanTable(void)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+#ifdef VE_PLAIN_THEME
+  /* As if started with -GSTheme GNUstep: the theme GNUstep has built in. */
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableDictionary *arguments = [NSMutableDictionary dictionaryWithDictionary:
+    [defaults volatileDomainForName: NSArgumentDomain]];
+  arguments[@"GSTheme"] = @"GNUstep";
+  [defaults removeVolatileDomainForName: NSArgumentDomain];
+  [defaults setVolatileDomain: arguments forName: NSArgumentDomain];
+#endif
   [VEApplication sharedApplication];
+#ifdef VE_PLAIN_THEME
+  PASS([[GSTheme theme] isMemberOfClass: [GSTheme class]],
+       "this run has GNUstep's own theme (%s)",
+       [[[GSTheme theme] name] UTF8String]);
+#endif
   german = [germanTable() retain];
   ledger = [NSMutableString new];
 

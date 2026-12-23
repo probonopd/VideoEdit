@@ -5,6 +5,7 @@
  */
 
 #import "VEDialogLayout.h"
+#import "VELook.h"
 #import "AppearanceMetrics.h"
 
 /* Regular-size progress bars are drawn 20px high; the theme metrics do
@@ -117,7 +118,7 @@ static BOOL VEIsPlainLabel(NSView *view)
 {
   NSButton *button = [[NSButton alloc] initWithFrame: NSZeroRect];
   [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setTitle: title];
   [button setTarget: target];
   [button setAction: action];

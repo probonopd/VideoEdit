@@ -5,6 +5,7 @@
  */
 
 #import "ViewerController.h"
+#import "VELook.h"
 #import "VETimecode.h"
 
 #import "VEMediaEngine.h"
@@ -408,7 +409,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, width, kButtonHeight)];
   [button setTitle: title];
   [button setButtonType: NSMomentaryLightButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setFont: [NSFont systemFontOfSize: 11]];
   /* Widths are planned for English; a longer translation must not be cut. */
   if ([[button cell] cellSize].width > width)
@@ -425,6 +426,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSTextField *field = [[NSTextField alloc] initWithFrame: frame];
   [field setEditable: NO];
   [field setSelectable: NO];
+  [field setBezeled: NO];
   [field setBordered: NO];
   [field setDrawsBackground: NO];
   [field setAlignment: NSTextAlignmentCenter];

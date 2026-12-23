@@ -5,6 +5,7 @@
  */
 
 #import "VEInspectorRow.h"
+#import "VELook.h"
 #import "VENumberText.h"
 
 static const CGFloat kRowHeight = 22.0;
@@ -256,7 +257,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   NSButton *button = [[NSButton alloc] initWithFrame: NSZeroRect];
   [button setButtonType: type];
   if (type == NSMomentaryPushButton)
-    [button setBezelStyle: NSRoundedBezelStyle];
+    [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setTitle: title];
   [button setFont: RowFont()];
   [button setEnabled: _enabled];

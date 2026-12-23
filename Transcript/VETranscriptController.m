@@ -5,6 +5,7 @@
  */
 
 #import "VETranscriptController.h"
+#import "VELook.h"
 #import "VETranscriptController+Edits.h"
 
 #import "AppDelegate+Speech.h"
@@ -135,7 +136,7 @@ static const CGFloat kHintHeight = 16.0;
   NSButton *button = [[NSButton alloc] initWithFrame: NSZeroRect];
   [button setTitle: title];
   [button setButtonType: NSPushOnPushOffButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setFont: [NSFont systemFontOfSize: 11]];
   [button setToolTip: toolTip];
   [button setTarget: self];

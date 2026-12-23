@@ -5,6 +5,7 @@
  */
 
 #import "VEMediaBrowserView.h"
+#import "VELook.h"
 #import "VEMediaDrop.h"
 
 #import <Foundation/Foundation.h>
@@ -162,6 +163,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
     initWithFrame: NSMakeRect(kGridMargin, kTopBarHeight + 4, 100, 14)];
   [_activityLabel setEditable: NO];
   [_activityLabel setSelectable: NO];
+  [_activityLabel setBezeled: NO];
   [_activityLabel setBordered: NO];
   [_activityLabel setDrawsBackground: NO];
   [_activityLabel setFont: [NSFont systemFontOfSize: 10]];
@@ -203,7 +205,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 {
   NSButton *button = [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, 60, 20)];
   [button setTitle: title];
-  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setBezelStyle: [VELook pushButtonBezelStyle]];
   [button setFont: [NSFont systemFontOfSize: 11]];
   NSRect frame = [button frame];
   frame.size.width = ceil([title sizeWithAttributes:
