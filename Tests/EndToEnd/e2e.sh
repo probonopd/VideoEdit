@@ -43,9 +43,14 @@ drive wait_until --class NSTableViewRow --text clip.mp4 --window "Import Media" 
 click_widget "$(widget_id NSTableViewRow clip.mp4 "Import Media")"
 sleep 0.5
 click_widget "$(widget_id NSButton Open "Import Media")"
-# The panel is kept for reuse and stays in the widget tree after it closed;
-# the next step shows whether the media arrived.
-sleep 1
+# The panel is kept for reuse and stays in the widget tree after it closed.
+# The media have arrived when the media browser hides both the button that an
+# empty library shows and the one that stops the reading of files.
+i=0
+until [ "$(hidden_flag "Import Media...")$(hidden_flag Stop)" = 11 ]; do
+  i=$((i + 1)); [ $i -lt 120 ] || fail "the media did not arrive"
+  sleep 0.5
+done
 
 # Put it into the film from the media browser with the keyboard: click the
 # first item (drawn by the view itself, so not in the widget tree), Return.

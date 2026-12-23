@@ -8,6 +8,7 @@
  * the asset ID, loads as an NSImage, no temporary files are left behind and
  * rerunning regenerates the file. */
 
+#include <fcntl.h>
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -17,6 +18,14 @@
 #import "VEThumbnailer.h"
 #import "VEWaveformStore.h"
 #import "VETestFixtures.h"
+
+static int openFiles(void)
+{
+  int count = 0;
+  for (int file = 0; file < 1024; file++)
+    count += fcntl(file, F_GETFD) != -1;
+  return count;
+}
 
 int main(void)
 {
@@ -118,6 +127,26 @@ int main(void)
     PASS(asset.thumbnailPath != nil
          && [NSData dataWithContentsOfFile: asset.thumbnailPath].length > 0,
          "%s", "image thumbnail exists with content");
+  }
+
+  /* A project has hundreds of files, and a process may open 1024. */
+  {
+    VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+    asset.fileURL = [NSURL fileURLWithPath: WEVideoWithSine()];
+    [[[VEProbeWorker new] autorelease] probeAsset: asset error: NULL];
+    int before = openFiles();
+    for (int i = 0; i < 5; i++)
+      {
+        NSAutoreleasePool *pool = [NSAutoreleasePool new];
+        [[[VEThumbnailer new] autorelease] generateThumbnailForAsset: asset
+                                                               error: NULL];
+        [[[VEWaveformStore new] autorelease] generatePeaksForAsset: asset
+                                                             error: NULL];
+        [pool release];
+      }
+    int after = openFiles();
+    PASS(after <= before + 2, "previews and waveforms leave no files open "
+         "(%d before, %d after)", before, after);
   }
 
   WECleanupFixtures();

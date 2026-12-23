@@ -88,6 +88,12 @@ widget_id() {
     '$2 == c && $3 == t && $10 == w { print $9; exit }'
 }
 
+# 1 when the button with this title is hidden, 0 when it can be seen.
+hidden_flag() {
+  drive get_full_tree | awk -F'\t' -v t="$1" \
+    '$2 == "NSButton" && $3 == t { print $7; exit }'
+}
+
 # Chooses an item of a top level menu by its place in the menu bar and its
 # title; the place of an item changes with every new command.
 choose_item() {
