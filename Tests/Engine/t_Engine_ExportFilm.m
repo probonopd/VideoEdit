@@ -312,7 +312,7 @@ static void checkFormat(void)
   [project.timeline appendClipsToMain:
     @[ clipOf(project, VETestToneMP4(), 2.0) ]];
   double rates[] = { 25.0, 30.0, 29.97 };
-  NSString *shown[] = { @"25/1", @"30/1", @"2997/100" };
+  NSString *shown[] = { @"25/1", @"30/1", @"30000/1001" };
   for (int i = 0; i < 3; i++)
     {
       NSString *path = exported(project, 640, 360,

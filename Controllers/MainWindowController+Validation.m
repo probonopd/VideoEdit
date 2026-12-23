@@ -64,6 +64,7 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
 
   NSArray<VEClip *> *withPicture = [timeline selectedClipsWithPicture];
   if (IS_ONE_OF(action, @selector(rotateClip:), @selector(flipClip:),
+                @selector(setClipFillsFrame:),
                 @selector(resetClipRotation:), @selector(toggleClipEffect:),
                 @selector(applyClipLook:), @selector(removeClipEffects:),
                 @selector(toggleClipPictureFadeIn:),
@@ -78,6 +79,16 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
             || clip.flipVertical)
           return nil;
       return _(@"The picture is neither rotated nor flipped.");
+    }
+  if (sel_isEqual(action, @selector(setClipFillsFrame:)))
+    {
+      NSArray<VEClip *> *clips = [timeline selectedClipsOfOtherShape];
+      for (VEClip *clip in clips)
+        if (clip.autoMotionPreset == VEAutoMotionPresetNone)
+          return nil;
+      return [clips count] > 0
+        ? _(@"A picture with a Motion always fills the frame.")
+        : _(@"The picture has the same proportions as the film.");
     }
   if (sel_isEqual(action, @selector(removeClipEffects:)))
     {

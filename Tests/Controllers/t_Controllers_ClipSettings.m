@@ -127,6 +127,8 @@ int main(void)
 
   VEMediaAsset *video = addAsset(document, @"beach", VEMediaTypeVideo, YES);
   VEMediaAsset *photo = addAsset(document, @"photo", VEMediaTypeImage, NO);
+  photo.width = 400;
+  photo.height = 300;
   VEMediaAsset *song = addAsset(document, @"song", VEMediaTypeAudio, YES);
   VEClip *a = newClip(video, 4.0), *b = newClip(video, 6.0);
   VEClip *c = newClip(photo, 5.0);

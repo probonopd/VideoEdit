@@ -68,6 +68,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _autoMotionPreset = VEAutoMotionPresetNone;
       _flipHorizontal = NO;
       _flipVertical = NO;
+      _fillsFrame = NO;
       _rotationDegrees = 0.0;
       /* defaults chosen so a fresh clip is neutral in every dimension:
        * full speed, full loudness, fully opaque, no transitions */
@@ -340,6 +341,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     d[@"flip-horizontal"] = @(_flipHorizontal);
   if (_flipVertical)
     d[@"flip-vertical"] = @(_flipVertical);
+  if (_fillsFrame)
+    d[@"fills-frame"] = @(_fillsFrame);
   if (_rotationDegrees != 0.0)
     d[@"rotation-degrees"] = @(_rotationDegrees);
   if (_blendMode != VEBlendModeNormal)
@@ -453,6 +456,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   c->_motionOffset = [dict[@"motion-offset"] doubleValue];
   c->_flipHorizontal = [dict[@"flip-horizontal"] boolValue];
   c->_flipVertical = [dict[@"flip-vertical"] boolValue];
+  c->_fillsFrame = [dict[@"fills-frame"] boolValue];
   c->_rotationDegrees = [dict[@"rotation-degrees"] doubleValue];
   NSInteger blendMode = [dict[@"blend-mode"] integerValue];
   if (blendMode >= VEBlendModeNormal && blendMode <= VEBlendModeExclusion)
@@ -556,6 +560,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_motionLength = _motionLength;
   copy->_flipHorizontal = _flipHorizontal;
   copy->_flipVertical = _flipVertical;
+  copy->_fillsFrame = _fillsFrame;
   copy->_rotationDegrees = _rotationDegrees;
   copy->_stabilizationEnabled = _stabilizationEnabled;
   copy->_blendMode = _blendMode;
@@ -644,6 +649,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _motionLength = tmp->_motionLength;
   _flipHorizontal = tmp->_flipHorizontal;
   _flipVertical = tmp->_flipVertical;
+  _fillsFrame = tmp->_fillsFrame;
   _rotationDegrees = tmp->_rotationDegrees;
   _stabilizationEnabled = tmp->_stabilizationEnabled;
   _blendMode = tmp->_blendMode;

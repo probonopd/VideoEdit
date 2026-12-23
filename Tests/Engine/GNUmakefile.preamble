@@ -53,6 +53,7 @@ t_Engine_PlaybackCost_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_LongFilm_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_MediaSet_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Credits_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_Frame_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_OverlayTransitions_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_MissingMedia_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_SoundMix_OBJC_FILES += $(ALL_SOURCES)
@@ -125,6 +126,8 @@ t_Engine_LongFilm_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 z
 t_Engine_MediaSet_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_Credits_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_Frame_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_OverlayTransitions_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base

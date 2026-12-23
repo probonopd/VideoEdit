@@ -44,6 +44,8 @@ enum
 
 - (void)rotateClip:(id)sender;
 - (void)flipClip:(id)sender;
+/* The tag is whether the picture fills the frame. */
+- (void)setClipFillsFrame:(id)sender;
 - (void)resetClipRotation:(id)sender;
 
 - (void)toggleClipEffect:(id)sender;

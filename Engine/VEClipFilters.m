@@ -9,7 +9,7 @@
 #import <math.h>
 
 #import "VEAudioEffect.h"
-#import "VEClip.h"
+#import "VEClip+Frame.h"
 #import "VEDuckingEffect.h"
 #import "VEEffectCatalog.h"
 #import "VEMediaAsset.h"
@@ -662,21 +662,23 @@ static double VESecondsOfKind(VEEdge edge, VEEdgeKind kind)
   return m;
 }
 
-/* The size of the picture when it fills the frame as far as its shape
- * allows, as parts of the frame. */
+/* The size of the picture when it is fitted into the frame or covers it, as
+ * parts of the frame. */
 - (NSSize)shapeInFrame
 {
   VEMediaAsset *asset = [_project assetWithID: _clip.assetID];
   if (_clip.isTitleClip || asset.width <= 0 || asset.height <= 0)
     return NSMakeSize(1.0, 1.0);
-  double fit = MIN(_format.width / (double)asset.width,
-                   _format.height / (double)asset.height);
+  double fit = [VEClip scaleOfPictureOfSize:
+                         NSMakeSize(asset.width, asset.height)
+                       inFrame: NSMakeSize(_format.width, _format.height)
+                      covering: [_clip coversFrame]];
   return NSMakeSize(asset.width * fit / _format.width,
                     asset.height * fit / _format.height);
 }
 
 /* How much smaller a turned picture has to be so that all of it is still
- * in the frame. */
+ * in the frame, or how much larger so that it covers the frame. */
 - (double)scaleToFitWhenTurned
 {
   double radians = _clip.rotationDegrees * M_PI / 180.0;
@@ -687,6 +689,9 @@ static double VESecondsOfKind(VEEdge edge, VEEdgeKind kind)
   NSSize shape = [self shapeInFrame];
   double width = frameWidth * shape.width;
   double height = frameHeight * shape.height;
+  if ([_clip coversFrame])
+    return MAX((frameWidth * c + frameHeight * s) / width,
+               (frameWidth * s + frameHeight * c) / height);
   return MIN(frameWidth / (width * c + height * s),
              frameHeight / (width * s + height * c));
 }
@@ -757,10 +762,13 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
                      out: VESecondsOfKind(leaving, VEEdgeMove) to: bends];
   /* A squeeze changes the shape of the picture. The compositor would keep
    * it, so it is told the exact rectangle of the picture instead of one
-   * that the picture is fitted into. */
+   * that the picture is fitted into. One that covers the frame is larger
+   * than that, and fitting it would leave a row empty where the numbers do
+   * not come out even. */
   BOOL squeezed = arriving.move.width != arriving.move.height
                   || leaving.move.width != leaving.move.height;
-  NSSize shape = squeezed ? [self shapeInFrame] : NSMakeSize(1.0, 1.0);
+  BOOL exact = squeezed || [_clip coversFrame];
+  NSSize shape = exact ? [self shapeInFrame] : NSMakeSize(1.0, 1.0);
   double opacityIn = _clip.opacityFadeInDuration;
   double opacityOut = _clip.opacityFadeOutDuration;
   [self addBendsOfFadeIn: titleIn out: titleOut to: bends];
@@ -828,7 +836,7 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
     return nil;
   NSMutableDictionary *settings =
     [NSMutableDictionary dictionaryWithDictionary: @{ @"rect": rect }];
-  if (squeezed)
+  if (exact)
     settings[@"distort"] = @"1";
   if (turned)
     {

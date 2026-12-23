@@ -163,6 +163,9 @@
     @[ _(@"Solo"),
        _(@"Plays only this track and silences the others, to listen to it "
          @"alone.") ],
+    @[ _(@"Spatial Conform"),
+       _(@"How a clip of another shape stands in the frame: whole, with "
+         @"black bars, or filling it, with its edges cut off.") ],
     @[ _(@"Speed"),
        _(@"Plays the selected clips slower or faster. Slow motion shows what "
          @"was too quick to see, time-lapse shortens a long wait.") ],
