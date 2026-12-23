@@ -1,0 +1,5 @@
+include ../GNUmakefile.appsources
+
+ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS) \
+	-I$(GNUSTEP_MAKEFILES)/TestFramework
+ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
