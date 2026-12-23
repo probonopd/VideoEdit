@@ -365,10 +365,49 @@ contract between the parts is in `Agent/DESIGN.md`.
    captions, chapters, loudness.
 4. The rest: effects, keyframes, Hide Area, Audio Ducking, Enhance Voice,
    frame size and rate, import, export.
-5. Speech to text on the user's computer: not decided yet.
+5. Speech to text on the user's computer: decided, see section 16.
 
 What can be recognized in the pictures and the sound without an AI model is
 recognized by VideoEdit itself, on weak computers too: first the keyframes in
 the file, then small pictures every half second where they differ, then the
 frames at a cut. The assistant gets words instead of pictures of the user's
 screen, and the interface can offer the same without an assistant.
+
+## 16. Speech recognition and editing by text
+
+What was said in a recording is shown as text beside the film, and the film
+can be edited in that text. Everything happens on the user's computer.
+
+- Never while recording. It starts when a recording has stopped, for its own
+  microphone file, in the background at low priority, and waits during
+  playback and export. Imported media only on request.
+- In this order: transcript with jump to a word and search, subtitles from
+  it, editing by text, words on the clips and marked retakes.
+- The recognizer is part of VideoEdit, in `Speech/`, a folder that another
+  application can copy like `Voice/`, with the source of whisper.cpp. No
+  other application is needed. Models and vocabulary of the application
+  Whisper are used where it is installed.
+- `make speech=no` leaves the feature out; it is on by default. The upload
+  to a video service is an option in the same way.
+
+## 17. Other systems
+
+VideoEdit is also to be built and used on systems with GNUstep that are not
+Gershwin. After the features that are being built now:
+
+1. `libSoundBackend` becomes optional: found when building, or left out with
+   a build option. Without it a recording cannot take the computer's own
+   sound through JACK, and the interface says so. Playback, microphone and
+   everything else work the same.
+2. The icons can be drawn with another SVG converter where `svgconvert` is
+   not installed, with a check that they look the same.
+3. No fixed paths of one system in the program, the makefiles and the tests.
+4. The interface is tried without the theme of the desktop and without its
+   menu bar: every dialog, the inspector, the timeline and the menus, in
+   English and German, at scale 1.0 and 1.1. What only the theme provides
+   gets a remedy in VideoEdit.
+5. Built, tested and used on a plain system with only the packages of the
+   distribution; the README lists them. If the packaged GNUstep is too old
+   or built for another Objective-C runtime, the README says what is needed.
+
+Done when all test tools and end-to-end scripts pass on such a system too.
