@@ -42,19 +42,25 @@ extern NSString *VEScanDepthName(VEScanDepth depth);
  *   coarse     [ [from, to], ... ]
  *              where only the first and the last picture were looked at,
  *              because more is too much work for this depth: cuts, fades,
- *              typing and the like may be missing from there
+ *              typing and the like may be missing from there, which is
+ *              common for "quick", and for "normal" in films of many bits
+ *              or with keyframes far apart. "exact" has none.
  *   cuts       [ { time; within; frame; sure } ]
  *              time is that of the first picture after the cut, which may be
  *              earlier by up to "within" seconds; 0 when it is exact, and
  *              only then "frame" counts the pictures of the file from 0
  *              (missing when the scan did not begin with the file).
- *   dissolves  [ { from; to; sure } ]
- *   fades      [ { from; to; through = black | white; sure } ]
+ *              Up to 0.8 only the encoder and the pictures around it tell.
+ *   dissolves  [ { from; to; sure } ], from normal on; the least certain
+ *              list: with much movement some are missing
+ *   fades      [ { from; to; through = black | white; sure } ],
+ *              from normal on
  *   black, white  [ { from; to; sure } ]
- *   dark, bright  [ { from; to; brightness; sure } ], 0 to 1
+ *   dark, bright  [ { from; to; brightness; sure } ], 0 to 1; of a camera
  *   stills     [ { from; to; frozen; sure } ]
  *              nothing happens but noise, a blinking cursor or a moving
- *              mouse pointer; frozen when not even noise is left.
+ *              mouse pointer; frozen when not even noise is left. A
+ *              camera is only ever frozen, otherwise its picture moves.
  *   activity   [ { from; to; area; sure } ]
  *              where on the screen something happens: areas worth a zoom.
  *              Missing for a camera picture.
@@ -62,10 +68,12 @@ extern NSString *VEScanDepthName(VEScanDepth depth);
  *              a window, dialog or menu
  *   scrolling  [ { from; to; area; direction = up | down; sure } ]
  *              down when later text comes into sight
- *   typing     [ { from; to; area; sure } ]
- *              that something is written there, never what
+ *   typing     [ { from; to; area; sure } ], of a screen, from normal on:
+ *              that letters are added there one after another, by a person
+ *              or a program, never what
  *   camera     [ { from; to; what = pan | shake; direction = left | right |
- *                  up | down; sure } ], a pan names where the camera turns
+ *                  up | down; sure } ], from normal on; a pan names where
+ *              the camera turns, a shake is trembling that is easily seen
  *   views      [ { ranges = [ [from, to], ... ]; sure } ]
  *              the same view more than once: a retake, or back to a scene
  */

@@ -35,7 +35,7 @@ static const double kClearlyOther = 0.7;
 
 /* How far the middle of a dissolve may be from a mixture; without a dissolve
  * it is hardly ever below this, but it is above when much moves. */
-static const double kMixture = 0.25;
+static const double kMixture = 0.235;
 
 static const double kShortestStill = 1.5;
 static const double kShortestLight = 1.0;
@@ -560,10 +560,11 @@ static double Overlap(VEScanBox a, VEScanBox b)
       for (NSUInteger j = i > 5 ? i - 5 : 1; j <= i + 5 && j < _runCount; j++)
         if (j <= a || j > b)
           around = MAX(around, steps[j]);
-      if (steps[i] < around * 2.5)
-        continue;
       double tones = VEScanToneLikeness(_run + a, _run + b);
       double forms = VEScanFormLikeness(_run + a, _run + b);
+      /* With nothing in common it needs to stand out less. */
+      if (steps[i] < around * (tones < 0.6 && forms < 0.4 ? 1.8 : 2.5))
+        continue;
       if (forms > 0.9 || (tones > 0.88 && forms > 0.5)
           || (tones > kOtherView && forms > 0.7))
         continue;
@@ -596,7 +597,9 @@ static double Overlap(VEScanBox a, VEScanBox b)
           double far = VEScanDifference(_run + a, _run + b);
           if (far < 12.0 || far < best * 1.15
               || _run[a].black > 0.97 || _run[b].black > 0.97
-              || _run[a].white > 0.97 || _run[b].white > 0.97)
+              || _run[a].white > 0.97 || _run[b].white > 0.97
+              /* From or to the dark is a fade. */
+              || _run[a].high < 40.0 || _run[b].high < 40.0)
             continue;
           double error = VEScanMixtureError(_run + a, _run + i, _run + b);
           BOOL jump = NO;
@@ -1626,6 +1629,10 @@ static int CompareLights(const void *a, const void *b)
       double least = 1.0;
       for (NSUInteger j = i + 1; j < count; j++)
         {
+          /* Before and after a dissolve lies the same view when it was none. */
+          if (j == i + 1 && ![[cuts valueForKey: @"time"]
+                               containsObject: borders[i]])
+            continue;
           double best = 0.0;
           for (int a = 0; a < shots[i].count; a++)
             for (int b = 0; b < shots[j].count; b++)
