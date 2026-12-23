@@ -96,7 +96,7 @@
 /* Multicam: puts the selected cameras' clips in step by their sound, and
  * cuts to the camera on track V<angle> at the playhead. */
 - (BOOL)synchronizeSelectedClipsByAudio:(NSError **)error;
-- (BOOL)canCutToAngle:(NSInteger)angle;
+- (NSString *)reasonAgainstCutToAngle:(NSInteger)angle;
 - (void)cutToAngle:(NSInteger)angle;
 /* Makes the selected clips as long as the first of them, or as long as
  * their media lasts. */

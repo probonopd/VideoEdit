@@ -15,6 +15,7 @@
 #import "Testing.h"
 #import "VideoDocument.h"
 #import "TimelineController.h"
+#import "MainWindowController+Validation.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
 #import "VETimeline.h"
@@ -64,6 +65,10 @@ int main(void)
   TimelineController *controller = document.timelineController;
   VETimeline *timeline = document.project.timeline;
   VETimelineView *view = [controller timelineView];
+  MainWindowController *window = document.mainWindowController;
+  PASS([window reasonAgainstAction: @selector(cutToAngle:) tag: 1] != nil
+       && [window reasonAgainstAction: @selector(cutToAngle:) tag: 2] != nil,
+       "an empty film has no angle to cut to");
   double frame = 1.0 / document.project.settings.fps;
 
   /* Camera 1 on the storyline heard the room 0.7 s into its recording,
@@ -140,6 +145,10 @@ int main(void)
        (unsigned long)[v2 count]);
   PASS([v3 count] == 2 && [[v3 lastObject] opacity] == 0.0,
        "and keeps the third hidden");
+  PASS([window reasonAgainstAction: @selector(cutToAngle:) tag: 2] != nil
+       && [window reasonAgainstAction: @selector(cutToAngle:) tag: 1] == nil
+       && [window reasonAgainstAction: @selector(cutToAngle:) tag: 3] == nil,
+       "the angle that is shown is not offered again, the others are");
 
   /* A cut made before an earlier one lasts only until that one. */
   [controller setPlayheadTime: 2.0];

@@ -70,10 +70,10 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 
 ## Open
 
-1. M and S are drawn by the timeline, so Tab does not reach them. The Mixer has the same two, and there it does.
-2. Cut to Angle > Angle 1 and Angle 2 can be chosen in an empty film and then only beep.
-3. The rectangle of Zoom to Area and Hide Area can only be drawn with the mouse; the numbers that it sets can be typed in
+1. The rectangle of Zoom to Area and Hide Area can only be drawn with the mouse; the numbers that it sets can be typed in
    the inspector. Escape leaves it. It is there only while it is drawn, so the audit does not see it.
+
+In the timeline Tab goes through the M and S buttons of the tracks, and Space or Return presses them.
 
 "Does" rests on the audits and on the tests of each panel; the viewer, the effects and the opening, Tab and Escape of
 Speed, Mixer, Subtitles, Preferences, Title Editor, Export, Transition and New Project were also tried with the mouse and

@@ -134,6 +134,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   double _dragMarkerTime;
   double _rulerMenuTime;
 
+  /* The M or S button that the keyboard is on, as [track ID, is solo]. */
+  NSArray *_focusedButton;
+
   VETrack *_resizeTrack;
   VETrack *_currentTrack;
   CGFloat _resizeStartY;
@@ -200,6 +203,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_dragMarkerID release];
   [_currentTrack release];
   [_thumbnailCache release];
+  [_focusedButton release];
   [_waveforms release];
   [_missingFiles release];
   [super dealloc];
@@ -659,7 +663,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)revealTrackOfClipWithID:(NSString *)clipID
 {
-  VETrack *track = [[self timeline] trackContainingClipID: clipID];
+  [self revealTrack: [[self timeline] trackContainingClipID: clipID]];
+}
+
+- (void)revealTrack:(VETrack *)track
+{
   NSClipView *clipView = [[self enclosingScrollView] contentView];
   if (track == nil || clipView == nil)
     return;
@@ -912,6 +920,70 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return NSOffsetRect(mute, kMuteSoloButtonSize + 5, 0);
 }
 
+/* The M and S buttons from top to bottom, in the order that Tab takes. */
+- (NSArray<NSArray *> *)trackButtons
+{
+  NSMutableArray *buttons = [NSMutableArray array];
+  for (VETrack *track in [_layout tracksTopToBottom])
+    if (track.kind != VETrackKindTitles)
+      {
+        [buttons addObject: @[ track.uniqueID, @NO ]];
+        [buttons addObject: @[ track.uniqueID, @YES ]];
+      }
+  return buttons;
+}
+
+- (void)focusTrackButton:(NSArray *)button
+{
+  if (button == _focusedButton || [button isEqual: _focusedButton])
+    return;
+  [_focusedButton release];
+  _focusedButton = [button copy];
+  if (button != nil)
+    [self revealTrack: [[self timeline] trackWithID: button[0]]];
+  [self setNeedsDisplay: YES];
+}
+
+/* Tab goes from the film to the buttons of the tracks one after the other,
+ * then on to the next view; back is the same the other way round. */
+- (void)moveFocusBack:(BOOL)back
+{
+  NSArray *buttons = [self trackButtons];
+  NSInteger count = [buttons count];
+  NSInteger index = _focusedButton == nil ? -1
+    : (NSInteger)[buttons indexOfObject: _focusedButton];
+  index = back ? index - 1 : index + 1;
+  if (index >= 0 && index < count)
+    [self focusTrackButton: buttons[index]];
+  else if (index == -1)
+    [self focusTrackButton: nil];
+  else
+    [self leaveForNextView: !back];
+}
+
+- (void)leaveForNextView:(BOOL)next
+{
+  NSWindow *window = [self window];
+  NSView *other = next ? [self nextValidKeyView] : [self previousValidKeyView];
+  [self focusTrackButton: nil];
+  [window makeFirstResponder: other == self ? nil : other];
+}
+
+- (void)pressFocusedTrackButton
+{
+  VETrack *track = [[self timeline] trackWithID: _focusedButton[0]];
+  if ([_focusedButton[1] boolValue])
+    [self toggleSoloForTrack: track];
+  else
+    [self toggleMuteForTrack: track];
+}
+
+- (BOOL)resignFirstResponder
+{
+  [self focusTrackButton: nil];
+  return [super resignFirstResponder];
+}
+
 - (BOOL)isPointInHeaderColumn:(NSPoint)p
 {
   CGFloat left = NSMinX([self visibleRect]);
@@ -970,6 +1042,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)mouseDown:(NSEvent *)event
 {
   [[self window] makeFirstResponder: self];
+  [self focusTrackButton: nil];
 
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
   _dragStartPoint = p;
@@ -1578,6 +1651,23 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_project != nil && _project.settings.fps > 0.0)
     frame = 1.0 / _project.settings.fps;
 
+  if (!cmd && (key == NSTabCharacter || key == NSBackTabCharacter))
+    {
+      [self moveFocusBack: shift || key == NSBackTabCharacter];
+      return;
+    }
+  if (_focusedButton != nil && !cmd)
+    {
+      if (key == ' ' || key == NSCarriageReturnCharacter)
+        {
+          [self pressFocusedTrackButton];
+          return;
+        }
+      [self focusTrackButton: nil];
+      if (key == '\e')
+        return;
+    }
+
   if (cmd)
     {
       switch (key)
@@ -1720,9 +1810,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
             return;
           case '-':
             [self zoomOut];
-            return;
-          case '\t':
-            [[self window] makeFirstResponder: nil];
             return;
           case '\r':
           case '\n':
@@ -2213,6 +2300,20 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                                        green: 0.7
                                                         blue: 0.15
                                                        alpha: 1.0]];
+    }
+  if (_focusedButton != nil)
+    {
+      VETrack *track = [timeline trackWithID: _focusedButton[0]];
+      NSRect button = [_focusedButton[1] boolValue]
+        ? [self soloButtonRectForTrack: track]
+        : [self muteButtonRectForTrack: track];
+      NSBezierPath *ring = [NSBezierPath
+        bezierPathWithRoundedRect: NSInsetRect(button, -2.0, -2.0)
+                          xRadius: 5
+                          yRadius: 5];
+      [[NSColor keyboardFocusIndicatorColor] setStroke];
+      [ring setLineWidth: 2.0];
+      [ring stroke];
     }
 
   /* The strip beside the ruler belongs to the headers too, so that no

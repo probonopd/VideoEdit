@@ -102,6 +102,11 @@
 
 - (void)syncEngineWithTimeline
 {
+  /* A film that got shorter takes the playhead along to its new end; the
+   * timeline view allows none beyond it. */
+  double before = [self playheadTime];
+  [self setPlayheadTime: before];
+  BOOL moved = [self playheadTime] < before;
   VEMediaEngine *engine = _document.engine;
   if (engine == nil)
     return;
@@ -112,7 +117,7 @@
   /* The engine holds the film now and no longer the media the viewer was
    * showing, so the viewer goes along. */
   ViewerController *viewer = _document.viewerController;
-  if ([viewer showsAsset])
+  if (moved || [viewer showsAsset])
     [viewer showTimelineAtTime: [self playheadTime]];
   else
     [viewer timelineDidChange];
@@ -1548,16 +1553,17 @@ static const double kSyncMinimumConfidence = 0.3;
   return done;
 }
 
-- (BOOL)canCutToAngle:(NSInteger)angle
+/* nil when the cut can be made. */
+- (NSString *)reasonAgainstCutToAngle:(NSInteger)angle
 {
   VECutToAngleCommand *cmd =
-    [[VECutToAngleCommand alloc]
+    [[[VECutToAngleCommand alloc]
         initWithTimeline: _document.project.timeline
                    angle: angle
-                  atTime: [self timelineView].playheadTime];
-  BOOL possible = [cmd isValid];
-  [cmd release];
-  return possible;
+                  atTime: [self timelineView].playheadTime] autorelease];
+  if (![cmd hasCamera])
+    return _(@"There is no camera on a track of that number.");
+  return [cmd isValid] ? nil : _(@"This angle is shown already.");
 }
 
 - (void)cutToAngle:(NSInteger)angle
