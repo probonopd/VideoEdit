@@ -351,3 +351,24 @@ Decisions:
   clip setting, the cache, the inspector and the engine are connected to it from outside.
 
 Still to be judged by ear: everything above is measured, and nobody has listened yet.
+
+## 15. AI interface
+
+An assistant that the user already has (through MCP) reads the open film and
+changes it in steps that can be undone. No chat window, no AI inside. The
+contract between the parts is in `Agent/DESIGN.md`.
+
+1. Look: read the film, see frames, suggest. Changes nothing.
+2. Edit: trim, split, move, speed, volume, titles, subtitles, transitions,
+   markers.
+3. Demonstrations: shorten waiting and pauses, zoom to clicks, keystroke
+   captions, chapters, loudness.
+4. The rest: effects, keyframes, Hide Area, Audio Ducking, Enhance Voice,
+   frame size and rate, import, export.
+5. Speech to text on the user's computer: not decided yet.
+
+What can be recognized in the pictures and the sound without an AI model is
+recognized by VideoEdit itself, on weak computers too: first the keyframes in
+the file, then small pictures every half second where they differ, then the
+frames at a cut. The assistant gets words instead of pictures of the user's
+screen, and the interface can offer the same without an assistant.
