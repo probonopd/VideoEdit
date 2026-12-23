@@ -20,8 +20,10 @@ static NSString * const kPauseDefault = @"control+command+p";
 /* The message is gone this long before the film begins, so that it is not
  * in the first picture. */
 static const double kMessageLeaves = 0.2;
-/* What was behind it needs a moment to be drawn again. */
+/* What was behind it needs a moment to be drawn again, and a machine that is
+ * late with this is late with the next picture too. */
 static const double kRedraw = 0.1;
+static const double kLatePicture = 0.5;
 static const double kTick = 0.05;
 /* Below this much room the recording ends while there is still enough to
  * complete the files. */
@@ -51,6 +53,7 @@ static const double kSoundNeverCame = 8.0;
   VEScreenOutline *_outline;
   VECaptureMessage *_message;
   VECaptureControl *_control;
+  BOOL _controlIsShown;
   NSRect _frame;
   VEHiddenWindows *_hidden;
   NSString *_problem;
@@ -234,13 +237,14 @@ static const double kSoundNeverCame = 8.0;
         return;
       [_message hide];
       /* On a busy machine the film has begun before that. */
-      _unusableStart =
-        MAX(0.0, kRedraw - [_filmStart timeIntervalSinceNow]);
+      double late = kRedraw - [_filmStart timeIntervalSinceNow];
+      _unusableStart = late > 0.0 ? late + kLatePicture : 0.0;
       return;
     }
   [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]
-               text: [NSString stringWithFormat: _(@"%@ stops the recording"),
-                       [[VECaptureController stopShortcut] notation]]
+               text: [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
+                       [[VECaptureController stopShortcut] notation],
+                       [[VECaptureController pauseShortcut] notation]]
              within: _frame atTop: NO];
 }
 
@@ -273,7 +277,7 @@ static const double kSoundNeverCame = 8.0;
   _frame = frame;
   _input.origin = frame.origin;
   [_outline showAround: frame];
-  [_control showBeside: frame];
+  _controlIsShown = [_control showBeside: frame];
 }
 
 - (BOOL)hasRoom
@@ -365,12 +369,29 @@ static const double kSoundNeverCame = 8.0;
       if (_state == VECaptureStateRecording)
         [self watchForTrouble];
     }
+  else if (_state == VECaptureStatePaused)
+    [self showPause];
   if (_ticks % 2 == 0)
     {
       [_control showTime: [self timeText] level: _session.level
                   paused: _state == VECaptureStatePaused];
       [_delegate captureDidChange: self];
     }
+}
+
+/* Where no control says it one would go on talking to nobody. */
+- (void)showPause
+{
+  if (_message == nil || _controlIsShown || [_message isVisible]
+      || ![_session hasEndedPart])
+    return;
+  [_message showBig: nil
+               text: [NSString stringWithFormat:
+                       _(@"Paused at %1$@. %2$@ continues, %3$@ stops"),
+                       [self timeText],
+                       [[VECaptureController pauseShortcut] notation],
+                       [[VECaptureController stopShortcut] notation]]
+             within: _frame atTop: YES];
 }
 
 - (void)beginFilm
@@ -381,7 +402,7 @@ static const double kSoundNeverCame = 8.0;
   _control = [[VECaptureControl alloc]
                initWithTarget: self pauseAction: @selector(togglePause:)
                    stopAction: @selector(stop:)];
-  [_control showBeside: _frame];
+  _controlIsShown = [_control showBeside: _frame];
 }
 
 - (NSString *)timeText
@@ -403,6 +424,7 @@ static const double kSoundNeverCame = 8.0;
   else if (_state == VECaptureStatePaused)
     {
       NSError *error = nil;
+      [_message hide];
       if (![_session resume: &error])
         {
           [self noteProblem: [error localizedDescription]];

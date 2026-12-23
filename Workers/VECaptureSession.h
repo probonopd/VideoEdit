@@ -61,11 +61,16 @@ extern NSString * const VECaptureErrorDomain;
 /* How long before the film begins FFmpeg should be started, so that its
  * first picture and its first sound are there in time. */
 + (double)leadIn;
+/* What FFmpeg does with each sound, to keep it with the picture. */
++ (NSString *)soundFilter;
 
 /* Starts now and returns at once; the film begins after the lead-in. */
 - (BOOL)start:(NSError **)error;
 - (void)pause;
 - (BOOL)resume:(NSError **)error;
+/* Whether FFmpeg has really ended, so that nothing more gets into the
+ * picture. */
+- (BOOL)hasEndedPart;
 /* After a pause: returns when FFmpeg looks at the screen no more. */
 - (void)waitForEnd;
 /* Lets FFmpeg finish and puts the files into their place. Takes time after

@@ -8,6 +8,7 @@
 #import "VECaptureController.h"
 #import "VECaptureOverlay.h"
 #import "VEDialogLayout.h"
+#import "VEUtilityPanel.h"
 #import "VEErrorPanel.h"
 #import "VELevelMeterView.h"
 #import "VEScreenChooser.h"
@@ -19,8 +20,13 @@
 #import "ViewerController.h"
 #import "MediaLibraryController+Recording.h"
 #import "TimelineController.h"
+#import "TimelineController+Recording.h"
+#import "VEClip.h"
+#import "VETimelineView.h"
 #import "AppDelegate.h"
 #import "AppearanceMetrics.h"
+
+#include <math.h>
 
 static NSString * const kSourceKey = @"VECaptureSource";
 static NSString * const kAreaKey = @"VECaptureLastArea";
@@ -145,11 +151,12 @@ static const CGFloat kControlWidth = 280.0;
 
 - (void)build
 {
-  _window = [[NSWindow alloc]
+  _window = [[VEUtilityPanel alloc]
     initWithContentRect: NSMakeRect(0, 0, 420, 160)
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
                   defer: YES];
+  [_window setHidesOnDeactivate: NO];
   [_window setTitle: _(@"Record")];
   [_window setReleasedWhenClosed: NO];
   [_window setDelegate: (id)self];
@@ -177,7 +184,7 @@ static const CGFloat kControlWidth = 280.0;
                @"picture.")];
   [layout addRowWithLabel: labels[1] controls: @[ _microphonePopup ]];
   _levelMeter = [[VELevelMeterView alloc]
-                  initWithFrame: NSMakeRect(0, 0, kControlWidth, 12)];
+                  initWithFrame: NSMakeRect(0, 0, kControlWidth, 16)];
   [_levelMeter setToolTip:
     _(@"How loud the microphone is. Speak as you will in the recording: the "
       @"bar should reach the yellow part and stay out of the red, where the "
@@ -249,7 +256,8 @@ static const CGFloat kControlWidth = 280.0;
   [_recordButton setKeyEquivalent: @"\r"];
   [_recordButton setToolTip:
     _(@"Start or end the recording. It is then added to the film at the "
-      @"playhead, and to the media library.")];
+      @"playhead, or behind the recording that was made just before, and to "
+      @"the media library.")];
   [layout finishInWindow: _window buttons: @[ _recordButton ]];
   [layout release];
 }
@@ -388,8 +396,9 @@ static const CGFloat kControlWidth = 280.0;
     return [[_microphonePopup selectedItem] representedObject] == nil
       ? _(@"No microphone was found.") : _(@"Goes to the playhead");
   if (source.isOnScreen)
-    return [NSString stringWithFormat: _(@"%@ stops the recording"),
-                     [[VECaptureController stopShortcut] notation]];
+    return [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
+                     [[VECaptureController stopShortcut] notation],
+                     [[VECaptureController pauseShortcut] notation]];
   return @"";
 }
 
@@ -421,6 +430,9 @@ static const CGFloat kControlWidth = 280.0;
 {
   _meter.input = listen
     ? [[_microphonePopup selectedItem] representedObject] : nil;
+  _levelMeter.message = _meter.input != nil || !listen ? nil
+    : [_microphonePopup numberOfItems] > 1 ? _(@"Choose a microphone")
+    : _(@"No microphone was found.");
   if (_meter.input == nil)
     {
       [_meterTimer invalidate];
@@ -535,6 +547,15 @@ static const CGFloat kControlWidth = 280.0;
     [_microphonePopup selectItemAtIndex: 1];
 }
 
+/* Neither Escape nor the close button may hide a recording that runs. */
+- (BOOL)windowShouldClose:(id)sender
+{
+  (void)sender;
+  if ([self isRecording])
+    NSBeep();
+  return ![self isRecording];
+}
+
 /* The project is held only while the panel is open or recording for it,
  * so a project closed in the meantime does not live on in here. */
 - (void)windowWillClose:(NSNotification *)notification
@@ -609,6 +630,19 @@ static const CGFloat kControlWidth = 280.0;
   return chosen;
 }
 
+/* The playhead. A recording that was just made is selected with the playhead
+ * at its beginning, and the next one follows it. */
+- (double)placeInFilm
+{
+  TimelineController *controller = _document.timelineController;
+  double now = [controller playheadTime];
+  NSArray<VEClip *> *selected = [[controller timelineView] selectedClips];
+  VEClip *clip = [selected firstObject];
+  return !_voiceOver && [selected count] == 1
+    && fabs(clip.timelineStart - now) < 1e-3
+    && [controller eventsFileOfClip: clip] != nil ? clip.timelineEnd : now;
+}
+
 - (void)startRecording
 {
   VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
@@ -646,7 +680,7 @@ static const CGFloat kControlWidth = 280.0;
   setup.framesPerSecond = (int)[[_ratePopup selectedItem] tag];
   /* A microphone may allow only one listener. */
   [self listenToMicrophone: NO];
-  _startTime = [_document.timelineController playheadTime];
+  _startTime = [self placeInFilm];
   _capture = [[VECaptureController alloc]
     initWithSetup: setup path: [self newRecordingPath]
         countdown: (int)[[_countdownPopup selectedItem] tag] delegate: self];
