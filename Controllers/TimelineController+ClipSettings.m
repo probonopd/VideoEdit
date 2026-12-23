@@ -6,12 +6,11 @@
 
 #import "TimelineController+ClipSettings.h"
 
-#import "TimelineController+Recording.h"
-#import "VEClip+Frame.h"
 #import "VEErrorPanel.h"
 #import "VideoDocument.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VEMediaAsset.h"
@@ -20,8 +19,9 @@
 #import "VEKeyframes.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
-#import "VEClipStateCommand.h"
 #import "VEClip+Edits.h"
+#import "VEClip+Effects.h"
+#import "VEFilmEdits.h"
 #import "VESpeedCommand.h"
 #import "VESpeedDialog.h"
 #import "VEDurationDialog.h"
@@ -29,9 +29,6 @@
 
 const double VEMenuFadeSeconds = 1.0;
 
-/* Shortest and longest for a photo, a title or a freeze frame. */
-static const double kMinimumDuration = 0.1;
-static const double kMaximumDuration = 3600.0;
 /* How long the music takes to go away at the end of the film. */
 static const double kEndFadeSeconds = 2.0;
 /* Lengths nearer than this are the same. */
@@ -40,12 +37,6 @@ static const double kSameLength = 1e-6;
 /* The loudness clips are evened out to, the one broadcasts are mixed to. */
 static const double kNormalLoudness = -23.0;
 
-static void RemoveKeys(VEKeyframes *keys)
-{
-  for (NSNumber *time in [keys keyTimes])
-    [keys removeValueAtTime: [time doubleValue]];
-}
-
 static void RemoveNormalize(VEClip *clip)
 {
   for (NSUInteger i = [clip.audioEffects count]; i > 0; i--)
@@ -53,79 +44,38 @@ static void RemoveNormalize(VEClip *clip)
       [clip.audioEffects removeObjectAtIndex: i - 1];
 }
 
-/* What an effect chosen in the menu starts with. The defaults of the
- * catalog leave the picture as it is, which would look as if nothing had
- * happened. A shape mask shows with its defaults already, and what a
- * plugin starts with is its own affair. */
-static NSDictionary *StartingValues(NSString *effectID, VEProjectSettings *film)
-{
-  NSDictionary *values = @{
-    @"brightness": @{ @"level": @1.2 },
-    @"contrast": @{ @"level": @1.2 },
-    @"saturation": @{ @"level": @1.4 },
-    @"exposure": @{ @"stops": @0.5 },
-    @"temperature": @{ @"kelvin": @5000.0 },
-    @"grade": @{ @"gain-r": @1.15, @"gain-g": @1.15, @"gain-b": @1.15 },
-    @"opacity": @{ @"opacity": @0.7 },
-    @"blur": @{ @"radius": @8.0 },
-    @"sharpen": @{ @"amount": @1.5 },
-    @"crop": @{ @"left": @10.0, @"top": @10.0,
-                @"right": @10.0, @"bottom": @10.0 },
-    @"resize": @{ @"width": @(film.width / 2.0),
-                  @"height": @(film.height / 2.0) }
-  };
-  return values[effectID];
-}
-
-/* A look that is made of colors; a LUT is a file that can go with it. */
-static BOOL IsLook(NSString *effectID)
-{
-  VEEffectDefinition *definition =
-    [VEEffectCatalog definitionForEffectID: effectID];
-  return definition.category == VEEffectCategoryLook && !definition.needsFile;
-}
-
-static BOOL HasEffect(VEClip *clip, NSString *effectID)
-{
-  for (VEEffect *effect in clip.effects)
-    if ([effect.effectID isEqualToString: effectID])
-      return YES;
-  return NO;
-}
-
 @implementation TimelineController (ClipSettings)
 
 #pragma mark - Which clips
 
-- (NSArray<VEClip *> *)selectedClipsPassing:(BOOL (^)(VEClip *clip,
-                                                      VEMediaAsset *asset))test
+- (NSArray<VEClip *> *)selectedClipsPassing:(BOOL (^)(VEProject *project,
+                                                      VEClip *clip))test
 {
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
   for (VEClip *clip in [[self timelineView] selectedClips])
-    if (test(clip, [self.document.project assetWithID: clip.assetID]))
+    if (test(self.document.project, clip))
       [clips addObject: clip];
   return clips;
 }
 
 - (NSArray<VEClip *> *)selectedClipsWithSpeed
 {
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return !clip.isTitleClip && !clip.isFrozen
-           && asset.mediaType != VEMediaTypeImage;
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return ![project isStill: clip];
   }];
 }
 
 - (NSArray<VEClip *> *)selectedClipsWithSound
 {
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return !clip.isTitleClip && !clip.isFrozen && asset.hasAudio;
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return [project hasSound: clip];
   }];
 }
 
 - (NSArray<VEClip *> *)selectedClipsWithPicture
 {
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return clip.isTitleClip || asset.mediaType != VEMediaTypeAudio;
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return [project hasPicture: clip];
   }];
 }
 
@@ -135,22 +85,11 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 {
   if ([clips count] == 0)
     return;
-  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
-  for (VEClip *clip in clips)
-    {
-      VEClipStateCommand *part =
-        [[VEClipStateCommand alloc]
-            initWithTimeline: self.document.project.timeline
-                      clipID: clip.uniqueID
-                        name: name
-                    mutation: mutation];
-      [parts addObject: part];
-      [part release];
-    }
-  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: name
-                                                    commands: parts];
-  [self.document.commandStack executeCommand: cmd];
-  [cmd release];
+  [self.document.commandStack executeCommand:
+    [VEFilmEdits commandToChangeClips: clips
+                            inProject: self.document.project
+                                 name: name
+                             mutation: mutation]];
   [self refreshAfterModelChange: self];
 }
 
@@ -227,16 +166,14 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 
 - (NSArray<VEClip *> *)selectedClipsWithoutSpeed
 {
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return clip.isTitleClip || clip.isFrozen
-           || asset.mediaType == VEMediaTypeImage;
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return [project isStill: clip];
   }];
 }
 
 - (double)endOfClip:(VEClip *)clip withDuration:(double)seconds
 {
-  double media = [self.document.project
-                   assetWithID: clip.assetID].durationSeconds;
+  double media = [self.document.project mediaLengthOfClip: clip];
   return MIN(clip.timelineStart + seconds,
              [clip latestEndWithMediaLength: media]);
 }
@@ -279,8 +216,8 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   VEDurationDialog *dialog =
     [[VEDurationDialog alloc] initWithSeconds: [clips[0] timelineDuration]
                                     clipCount: [clips count]
-                                      minimum: kMinimumDuration
-                                      maximum: kMaximumDuration
+                                      minimum: VEShortestClip
+                                      maximum: VELongestStill
                                           fps: self.document.project.settings.fps];
   if ([dialog runModal])
     [self setDuration: dialog.seconds
@@ -299,11 +236,11 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 {
   VETimeline *timeline = self.document.project.timeline;
   double end = [self endOfStoryline];
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return asset.mediaType == VEMediaTypeAudio
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return ![project hasPicture: clip]
            && [timeline trackContainingClipID: clip.uniqueID].kind
                 != VETrackKindMain
-           && clip.timelineStart < end - kMinimumDuration
+           && clip.timelineStart < end - VEShortestClip
            && clip.timelineEnd > end + kSameLength;
   }];
 }
@@ -334,10 +271,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [self changeClips: [self selectedClipsWithSound]
               named: _(@"Set Volume")
            mutation: ^(VEClip *clip) {
-             clip.volume = volume;
-             clip.muted = NO;
-             /* Volumes keyed over time would win over this one. */
-             RemoveKeys(clip.volumeKeyframes);
+             [clip playAtVolume: volume];
            }];
 }
 
@@ -384,12 +318,9 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
              RemoveNormalize(clip);
              if (!normalized)
                return;
-             VEAudioEffect *effect =
-               [VEAudioEffect audioEffectWithType: VEAudioEffectTypeNormalize
-                                           params: @{ @"target":
-                                                        @(kNormalLoudness) }];
-             [clip.audioEffects addObject: effect];
-             [effect release];
+             [clip addAudioEffectWithID:
+                     [VEAudioEffect effectIDForType: VEAudioEffectTypeNormalize]
+                                 values: @{ @"target": @(kNormalLoudness) }];
            }];
 }
 
@@ -405,12 +336,10 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [self changeClips: [self selectedClipsWithSound]
               named: _(@"Reset Volume")
            mutation: ^(VEClip *clip) {
-             clip.volume = 1.0;
+             [clip playAtVolume: 1.0];
              clip.audioGain = 1.0;
-             clip.muted = NO;
              clip.fadeInSeconds = 0.0;
              clip.fadeOutSeconds = 0.0;
-             RemoveKeys(clip.volumeKeyframes);
              RemoveNormalize(clip);
            }];
 }
@@ -422,25 +351,14 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [self changeClips: [self selectedClipsWithPicture]
               named: _(@"Rotate")
            mutation: ^(VEClip *clip) {
-             double turned = fmod(clip.rotationDegrees + degrees, 360.0);
-             clip.rotationDegrees = turned < 0.0 ? turned + 360.0 : turned;
+             [clip rotateBy: degrees];
            }];
-}
-
-- (BOOL)clipHasOtherShape:(VEClip *)clip
-{
-  VEProject *project = self.document.project;
-  VEMediaAsset *asset = [project assetWithID: clip.assetID];
-  return asset.width > 0 && asset.height > 0
-    && ![VEClip pictureOfSize: NSMakeSize(asset.width, asset.height)
-              hasShapeOfFrame: NSMakeSize(project.settings.width,
-                                          project.settings.height)];
 }
 
 - (NSArray<VEClip *> *)selectedClipsOfOtherShape
 {
-  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
-    return [self clipHasOtherShape: clip];
+  return [self selectedClipsPassing: ^BOOL(VEProject *project, VEClip *clip) {
+    return [project hasOtherShape: clip];
   }];
 }
 
@@ -500,7 +418,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 
 - (BOOL)clip:(VEClip *)clip hasEffectWithID:(NSString *)effectID
 {
-  return HasEffect(clip, effectID);
+  return [clip effectWithID: effectID occurrence: 1] != nil;
 }
 
 - (void)addEffectWithIDToSelectedClips:(NSString *)effectID
@@ -509,35 +427,17 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   if (![VEEffectCatalog containsEffectWithID: effectID])
     [NSException raise: NSInvalidArgumentException
                 format: @"There is no effect %@", effectID];
-  NSDictionary *values = StartingValues(effectID,
-                                        self.document.project.settings);
+  /* The defaults of the catalog leave the picture as it is, which would
+   * look as if nothing had happened. */
+  VEProjectSettings *film = self.document.project.settings;
+  NSDictionary *values =
+    [VEClip startingValuesOfEffect: effectID
+                           inFrame: NSMakeSize(film.width, film.height)];
   [self changeClips: [self selectedClipsWithPicture]
               named: _(@"Add Effect")
            mutation: ^(VEClip *clip) {
-             if (HasEffect(clip, effectID))
-               return;
-             VEEffect *effect = [VEEffectCatalog freshEffectWithID: effectID];
-             if (values != nil)
-               {
-                 NSMutableDictionary *params =
-                   [NSMutableDictionary dictionaryWithDictionary: effect.params];
-                 [params addEntriesFromDictionary: values];
-                 effect.params = params;
-               }
-             if (path != nil)
-               effect.filePath = path;
-             /* One look takes the place of another. */
-             if (IsLook(effectID))
-               for (NSUInteger i = 0; i < [clip.effects count]; i++)
-                 if (IsLook(clip.effects[i].effectID))
-                   {
-                     [clip.effects replaceObjectAtIndex: i
-                                             withObject: effect];
-                     [effect release];
-                     return;
-                   }
-             [clip.effects addObject: effect];
-             [effect release];
+             if (![self clip: clip hasEffectWithID: effectID])
+               [clip addEffectWithID: effectID values: values file: path];
            }];
 }
 
@@ -557,9 +457,10 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
  * look for it. */
 - (void)addClickHighlights
 {
+  VEProject *project = self.document.project;
   NSMutableArray<VEClip *> *recordings = [NSMutableArray array];
   for (VEClip *clip in [self selectedClipsWithPicture])
-    if ([self eventsFileOfClip: clip] != nil)
+    if ([project eventsFileOfClip: clip] != nil)
       [recordings addObject: clip];
   if ([recordings count] == 0)
     {
@@ -575,12 +476,9 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [self changeClips: recordings
               named: _(@"Add Effect")
            mutation: ^(VEClip *clip) {
-             if (HasEffect(clip, @"clicks"))
-               return;
-             VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"clicks"];
-             effect.filePath = [self eventsFileOfClip: clip];
-             [clip.effects addObject: effect];
-             [effect release];
+             if (![self clip: clip hasEffectWithID: @"clicks"])
+               [clip addEffectWithID: @"clicks" values: nil
+                                file: [project eventsFileOfClip: clip]];
            }];
 }
 

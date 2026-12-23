@@ -22,6 +22,7 @@
 #import "VEMediaAsset.h"
 #import "VEMenuChoices.h"
 #import "VENumberText.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VESpeedCommand.h"
 #import "VETimecode.h"
@@ -714,7 +715,7 @@ static const double kCustomSpeed = 0.0;
                     toolTip: _(@"How long the video takes to disappear at the end of the clip, to black or to the track below")]];
 
   if (clip.fillsFrame
-      || [_document.timelineController clipHasOtherShape: clip])
+      || [_document.project hasOtherShape: clip])
     [section.rows addObject: [self conformRowForClip: clip]];
 
   BOOL overlay = [self kindOfTrackWithClip: clip] == VETrackKindOverlay;
