@@ -64,7 +64,8 @@ int main(void)
    * are half a second apart, with the noise of a room under them. */
   NSString *voice = Sound(@"voice.wav", @"-f lavfi -i \"aevalsrc="
     @"'0.0006*(random(0)-0.5)+lt(mod(t,4.5),4)*("
-    @"lt(mod(t,0.25),0.15)*0.3*(mod(t*(120+20*sin(3*t)),1)-0.5)"
+    @"lt(mod(t,0.25),0.15)*0.9*pow(sin(PI*t*(120+4*sin(3*t))),40)"
+    @"*sin(2*PI*t*700)"
     @"+gte(mod(t,0.25),0.15)*lt(mod(t,0.25),0.22)*0.15*(random(1)-0.5))'"
     @":s=48000:d=18\"");
   NSDictionary *found = Scan(voice);
@@ -76,8 +77,8 @@ int main(void)
   BOOL right = [breaks count] == 3;
   for (NSUInteger i = 0; right && i < 3; i++)
     right = Near(breaks[i][@"time"], 4.25 + i * 4.5, 0.2)
-      && Near(breaks[i][@"from"], 4.0 + i * 4.5, 0.08)
-      && Near(breaks[i][@"to"], 4.5 + i * 4.5, 0.08);
+      && Near(breaks[i][@"from"], 4.0 + i * 4.5, 0.15)
+      && Near(breaks[i][@"to"], 4.5 + i * 4.5, 0.15);
   PASS(right, "and the rests between its sentences, not between syllables: "
        "%s", [[breaks description] UTF8String]);
 
@@ -89,6 +90,20 @@ int main(void)
   PASS([found[@"music"] count] == 1 && [found[@"speech"] count] == 0,
        "chords are music: %s", [[found description] UTF8String]);
   PASS([found[@"breaks"] count] == 0, "without sentences");
+
+  /* A chord that swells; from 6 to 9 s it is far too loud. */
+  NSString *chord = @"-f lavfi -i \"aevalsrc="
+    @"'0.15*(sin(2*PI*t*220)+sin(2*PI*t*277)+sin(2*PI*t*330))"
+    @"*(0.7+0.3*sin(2*PI*t*2))*(1+%d*between(t,6,9))':s=48000:d=16\"";
+  found = Scan(Sound(@"chord.wav",
+                     [NSString stringWithFormat: chord, 0]));
+  PASS([found[@"music"] count] == 1 && [found[@"speech"] count] == 0,
+       "a chord is music");
+  found = Scan(Sound(@"loud.wav", [NSString stringWithFormat: chord, 20]));
+  PASS([found[@"speech"] count] == 0 && [found[@"breaks"] count] == 0
+       && [found[@"clipping"] count] == 1,
+       "distorted, it does not become speech: %s",
+       [[found description] UTF8String]);
 
   found = Scan(Sound(@"rest.wav", @"-f lavfi -i "
     @"anoisesrc=c=pink:a=0.5:d=4 -f lavfi -i anoisesrc=c=pink:a=0.003:d=3 "

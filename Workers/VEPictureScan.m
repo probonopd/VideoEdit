@@ -88,11 +88,11 @@ typedef struct
 
 enum { kMostSteps = 24 };
 
-/* How the picture moved in the moments after a keyframe, from one to the
- * next, in parts of its size. */
+/* How the picture moved for a moment, from one to the next, in parts of its
+ * size. */
 typedef struct
 {
-  NSUInteger part;
+  double from;
   int count, lost;
   double seconds;
   double right[kMostSteps], down[kMostSteps];
@@ -173,6 +173,10 @@ static NSNumber *Rounded(double value)
   NSMutableArray *_fades;
   VEScanMove *_moves;
   NSUInteger _moveCount;
+  NSUInteger _followPart;
+  /* Of each packet of a camera: 0 not looked at, 1 as before, 2 changed. */
+  char *_calm;
+  VEScanLook _calmLook;
   VEScanLight *_lights;
   NSUInteger _lightCount;
   NSMutableData *_colorBins;
@@ -192,6 +196,7 @@ static NSNumber *Rounded(double value)
   free(_dissolves);
   free(_run);
   free(_moves);
+  free(_calm);
   free(_lights);
   [_colorBins release];
   [_fades release];
@@ -448,10 +453,12 @@ static double Overlap(VEScanBox a, VEScanBox b)
             / ((double)width * picture->height);
           int gone = 0, new = 0;
           VEScanBorders(&_lastPicture, picture, boxes[i], &gone, &new);
-          if (part > 0.004 && part < 0.85)
+          if (part > 0.004 && part < 0.85
+              && boxes[i].bottom - boxes[i].top >= picture->height * 0.035)
             event.windows = new >= 3 && gone <= 1 ? 1
               : gone >= 3 && new <= 1 ? -1 : 0;
-          if (boxes[i].bottom - boxes[i].top >= picture->height * 0.15
+          if (event.windows == 0
+              && boxes[i].bottom - boxes[i].top >= picture->height * 0.15
               && boxes[i].right - boxes[i].left >= width * 0.08)
             event.scrolled = VEScanScrolled(&_lastPicture, picture,
                                             boxes[i]);
@@ -693,6 +700,17 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
   if (!next)
     [self endRun];
   VEScanAppend(_run, _runCount, *look);
+  if (next)
+    {
+      /* Frozen is what neither changes from one to the next nor little by
+       * little. A keyframe draws the same picture anew. */
+      BOOL key = _reader.packets[packet].key && !_allKeys;
+      _calm[packet] = VEScanDifference(_run + _runCount - 2, look)
+        < (key ? 0.3 : 0.02) && VEScanDifference(&_calmLook, look) < 0.3
+          ? 1 : 2;
+    }
+  if (_calm[packet] != 1)
+    _calmLook = *look;
   if (_runCount >= 900)
     {
       [self judgeRun];
@@ -708,45 +726,49 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
       _run = room;
     }
 
-  NSUInteger part = 0;
-  if (_moveCount > 0)
-    part = _moves[_moveCount - 1].part;
-  while (part + 1 < _partCount
-         && _reader.packets[_parts[part + 1].packet].time
+  while (_followPart + 1 < _partCount
+         && _reader.packets[_parts[_followPart + 1].packet].time
               <= picture->time + 0.0005)
-    part++;
-  double since = picture->time - _reader.packets[_parts[part].packet].time;
+    _followPart++;
+  /* The movement is measured for a moment after a keyframe, and each second
+   * where everything is looked at. */
+  const VEScanPart *part = _parts + _followPart;
+  VEScanMove *move = _moveCount > 0 ? _moves + _moveCount - 1 : NULL;
+  double since = move != NULL ? picture->time - move->from : HUGE_VAL;
+  BOOL begins = part->followed || (part->seen > 0 && _reader.packets
+                                     [part->packet + part->seen].time
+                                       > picture->time)
+    ? since > 0.999 || !next
+    : picture->time - _reader.packets[part->packet].time < 0.0005;
+  if (begins)
+    {
+      VEScanMove first;
+      memset(&first, 0, sizeof first);
+      first.from = picture->time;
+      VEScanAppend(_moves, _moveCount, first);
+      since = 0.0;
+    }
+  BOOL burst = since <= kBurst + 0.001 && (begins || next);
   double right = 0.0, down = 0.0;
-  BOOL burst = since <= kBurst + 0.001, moved = NO;
-  if (next && (burst || _depth == VEScanExact))
+  BOOL moved = NO;
+  if (next && ((burst && !begins) || _depth == VEScanExact))
     {
       moved = VEScanMotion(&_lastPicture, picture, &right, &down);
       _run[_runCount - 1].right = right;
       _run[_runCount - 1].down = down;
     }
-  if (burst)
+  if (burst && !begins && move->count < kMostSteps)
     {
-      if (_moveCount == 0 || _moves[_moveCount - 1].part != part)
-        {
-          VEScanMove move;
-          memset(&move, 0, sizeof move);
-          move.part = part;
-          VEScanAppend(_moves, _moveCount, move);
-        }
-      else if (next && _moves[_moveCount - 1].count < kMostSteps)
-        {
-          VEScanMove *move = _moves + _moveCount - 1;
-          /* A flash is no motion. */
-          if (_runCount > 1
-              && fabs(look->mean - _run[_runCount - 2].mean) > 10.0)
-            move->lost += kMostSteps;
-          else
-            move->lost += !moved;
-          move->right[move->count] = right / picture->width;
-          move->down[move->count] = down / picture->height;
-          move->count++;
-          move->seconds = since;
-        }
+      /* A flash is no motion. */
+      if (_runCount > 1
+          && fabs(look->mean - _run[_runCount - 2].mean) > 10.0)
+        move->lost += kMostSteps;
+      else
+        move->lost += !moved;
+      move->right[move->count] = right / picture->width;
+      move->down[move->count] = down / picture->height;
+      move->count++;
+      move->seconds = since;
     }
   if (burst || _last == NULL || _depth == VEScanExact)
     [self rememberPicture: picture];
@@ -1270,7 +1292,9 @@ static int CompareLights(const void *a, const void *b)
           all = count > 1 ? Union(all, box) : box;
           last = j;
         }
-      double from = _events[i].first, to = _events[last].last;
+      /* A cursor that blinked before the first letter is no typing. */
+      double from = MAX(_events[i].first, _events[i].after - 0.5);
+      double to = _events[last].last;
       if (count < 3 || to - from < 1.0)
         continue;
       for (int j = 0; j < count; j++)
@@ -1324,7 +1348,7 @@ static int CompareLights(const void *a, const void *b)
   for (NSUInteger i = 0; i < _eventCount; i++)
     {
       VEScanEvent *event = _events + i;
-      if (event->windows == 0 || event->scrolled != 0.0)
+      if (event->windows == 0)
         continue;
       /* A film that plays there changes before and after as well. */
       BOOL moving = NO;
@@ -1425,10 +1449,12 @@ static int CompareLights(const void *a, const void *b)
       while (part + 1 < _partCount && _parts[part + 1].packet <= i)
         part++;
       double time = packets[i].time;
-      if (![self isLoud: i])
+      BOOL loud = _calm[i] == 0 ? [self isLoud: i] : _calm[i] == 2;
+      if (!loud)
         {
           /* A keyframe can bring another picture without being loud. */
-          if (i == _parts[part].packet && part > 0 && !_allKeys
+          if (_calm[i] == 0
+              && i == _parts[part].packet && part > 0 && !_allKeys
               && _parts[part].changed > 0.0005 && bySize)
             {
               BOOL louder = NO;
@@ -1510,7 +1536,7 @@ static int CompareLights(const void *a, const void *b)
         what = @"shake";
       if (what == nil)
         continue;
-      double from = _reader.packets[_parts[move->part].packet].time;
+      double from = move->from;
       double to = from + move->seconds;
       NSMutableDictionary *before = [found lastObject];
       if (before != nil && [before[@"what"] isEqual: what]
@@ -1692,7 +1718,7 @@ static int CompareLights(const void *a, const void *b)
       answer[@"camera"] = [self movesForAnswer];
       answer[@"fades"] = _fades;
     }
-  if (_depth == VEScanExact)
+  if (_depth > VEScanQuick)
     {
       NSMutableArray *dissolves = [NSMutableArray array];
       for (NSUInteger i = 0; i < _dissolveCount; i++)
@@ -1817,6 +1843,7 @@ static int CompareDoubles(const void *a, const void *b)
   _to = _to > _from ? MIN(_to, end) : end;
   _fades = [NSMutableArray new];
   _colorBins = [[NSMutableData alloc] initWithLength: 4096 * sizeof(Bin)];
+  _calm = calloc(count, 1);
   [self divide];
 
   /* As if it were a screen, until its pictures tell. */
