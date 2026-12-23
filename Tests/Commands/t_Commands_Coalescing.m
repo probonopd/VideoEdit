@@ -104,6 +104,18 @@ int main(void)
   [stack undo];
   [stack removeAllCommands];
 
+  VEClip *third = [[VEClip clipWithAssetID: @"c"] autorelease];
+  third.sourceOut = 6.0;
+  [project.timeline appendClipsToMain: @[ third ]];
+  first.volume = second.volume = third.volume = 1.0;
+  [stack executeCommand: both(first, second, 0.7)];
+  [stack executeCommand: both(first, third, 0.5)];
+  [stack undo];
+  PASS(first.volume == 0.7 && second.volume == 0.7 && third.volume == 1.0,
+       "so is a selection that only begins with the same clip");
+  [stack undo];
+  [stack removeAllCommands];
+
   [stack executeCommand: dissolve(first, 1.0)];
   [stack executeCommand: dissolve(first, 2.0)];
   [stack executeCommand: dissolve(first, 1.5)];
