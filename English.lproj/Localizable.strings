@@ -1203,7 +1203,6 @@
 "The parts of the recording could not be joined. They are in %@." = "The parts of the recording could not be joined. They are in %@.";
 "Entire Screen %lu (%@, %.0f x %.0f)" = "Entire Screen %lu (%@, %.0f x %.0f)";
 "The shortcut %@, which stops a recording, is taken by another application. Choose another one in the Preferences." = "The shortcut %@, which stops a recording, is taken by another application. Choose another one in the Preferences.";
-"%@ stops the recording" = "%@ stops the recording";
 "The recording ended by itself after %@. What was recorded until then is kept. FFmpeg said: %@" = "The recording ended by itself after %@. What was recorded until then is kept. FFmpeg said: %@";
 "The disk is almost full, so the recording was ended after %@. It is complete up to there." = "The disk is almost full, so the recording was ended after %@. It is complete up to there.";
 "The microphone \"%@\" sent no more sound after %@. The recording went on without it." = "The microphone \"%@\" sent no more sound after %@. The recording went on without it.";
@@ -1231,7 +1230,6 @@
 "5 seconds" = "5 seconds";
 "10 seconds" = "10 seconds";
 "The time to get ready before the recording begins" = "The time to get ready before the recording begins";
-"Start or end the recording. It is then added to the film at the playhead, and to the media library." = "Start or end the recording. It is then added to the film at the playhead, and to the media library.";
 "Same Area as Before (%.0f x %.0f)" = "Same Area as Before (%.0f x %.0f)";
 "No Microphone" = "No Microphone";
 "No microphone was found." = "No microphone was found.";
@@ -1287,13 +1285,11 @@
 "Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\"." = "Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\".";
 "Zoom to Area..." = "Zoom to Area...";
 "Zoom to Area" = "Zoom to Area";
-"Put the playhead over a clip, at least a second before its end." = "Put the playhead over a clip, at least a second before its end.";
 "Draw a rectangle around what to enlarge. Escape cancels." = "Draw a rectangle around what to enlarge. Escape cancels.";
 "Hide Area..." = "Hide Area...";
 "Hide Area" = "Hide Area";
 "Mosaic" = "Mosaic";
 "block" = "Squares";
-"Put the playhead over a clip with a picture." = "Put the playhead over a clip with a picture.";
 "Draw a rectangle around what to hide. Escape cancels." = "Draw a rectangle around what to hide. Escape cancels.";
 "Keeps every pixel of the project, so that text stays sharp, in a small file." = "Keeps every pixel of the project, so that text stays sharp, in a small file.";
 "Hides a part of the picture behind large squares, for example a name or a password. Make the squares larger than the letters. To hide something only for a while, split the clip." = "Hides a part of the picture behind large squares, for example a name or a password. Make the squares larger than the letters. To hide something only for a while, split the clip.";
@@ -1395,3 +1391,9 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Neither picture nor sound arrived, so the recording could not begin.";
 "This angle is shown already." = "This angle is shown already.";
+"Select a clip, or put the playhead over one, at least a second before its end." = "Select a clip, or put the playhead over one, at least a second before its end.";
+"Select a clip with a picture, or put the playhead over one." = "Select a clip with a picture, or put the playhead over one.";
+"Hide Area from Playhead..." = "Hide Area from Playhead...";
+"%1$@ stops, %2$@ pauses" = "%1$@ stops, %2$@ pauses";
+"Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library.";
+"Choose a microphone" = "Choose a microphone";

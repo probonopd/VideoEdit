@@ -21,6 +21,16 @@
     [super sendEvent: event];
 }
 
+/* NSPanel closes without asking the delegate, which may have a reason to
+ * stay open. */
+- (void)keyDown:(NSEvent *)event
+{
+  if ([[event charactersIgnoringModifiers] isEqualToString: @"\033"])
+    [self performClose: nil];
+  else
+    [super keyDown: event];
+}
+
 /* Closing goes through here too. */
 - (void)orderOut:(id)sender
 {

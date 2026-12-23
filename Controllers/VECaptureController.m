@@ -241,8 +241,9 @@ static const double kSoundNeverCame = 8.0;
       return;
     }
   [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]
-               text: [NSString stringWithFormat: _(@"%@ stops the recording"),
-                       [[VECaptureController stopShortcut] notation]]
+               text: [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
+                       [[VECaptureController stopShortcut] notation],
+                       [[VECaptureController pauseShortcut] notation]]
              within: _frame atTop: NO];
 }
 
