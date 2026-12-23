@@ -40,6 +40,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 #import "VEAddSoundCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
@@ -655,6 +656,16 @@ static void auditLibraryAndPanels(void)
   /* Beside the music, so that it needs a track of its own. */
   VEClip *voice = [[VEClip clipWithAssetID: @"dog"] autorelease];
   voice.sourceOut = 2.0;
+  VEClip *caption = [[VEClip titleClipWithText: @"X" durationSeconds: 1.0]
+                       autorelease];
+  caption.timelineStart = 1.0;
+  auditCommand(@"Keystroke captions", [[VEAddCaptionsCommand alloc]
+    initWithTimeline: project.timeline captions: @[ caption ]]);
+  VEClip *recording = [[VEClip clipWithAssetID: @"beach"] autorelease];
+  recording.sourceOut = 2.0;
+  auditCommand(@"A recording in the film", [[VEAddRecordingCommand alloc]
+    initWithTimeline: project.timeline picture: recording
+              sounds: @[ voice ] captions: @[ caption ] atTime: 3.0]);
   auditCommand(@"Sound under the film", [[VEAddSoundCommand alloc]
     initWithTimeline: project.timeline clips: @[ voice ]
     preferredTrackID: nil atTime: 1.0 name: @"Voice-Over"]);

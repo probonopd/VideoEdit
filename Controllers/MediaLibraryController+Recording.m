@@ -11,6 +11,8 @@
 #import "VEAssetCommands.h"
 #import "VECaptureSession.h"
 #import "VEClip+Keystrokes.h"
+#import "VEEffect.h"
+#import "VEEffectCatalog.h"
 #import "VEEditingCommands.h"
 #import "VEImportQueue.h"
 #import "VEInputEvents.h"
@@ -99,6 +101,15 @@
 
   VEClip *film = picture != nil ? [self clipForAsset: picture ofLength: 0.0]
                                 : nil;
+  if (film != nil && recording.showsClicks
+      && [[[VEInputEvents eventsWithContentsOfFile: recording.eventsPath]
+            clicks] count] > 0)
+    {
+      VEEffect *rings = [VEEffectCatalog freshEffectWithID: @"clicks"];
+      rings.filePath = recording.eventsPath;
+      [film.effects addObject: rings];
+      [rings release];
+    }
   NSArray<VECommand *> *format = [self commandsForFormatOf: picture];
   double height = [format count] > 0 ? picture.height
                                      : project.settings.height;

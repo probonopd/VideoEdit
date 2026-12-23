@@ -9,6 +9,7 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Recording.h"
 #import "VECommandStack.h"
 #import "VEMediaBrowserView.h"
 #import "VEMulticamCommands.h"
@@ -179,6 +180,8 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(addFreezeFrame:)))
     return [controller canAddFreezeFrameAtPlayhead] ? nil
       : _(@"Put the playhead over a clip on the storyline.");
+  if (sel_isEqual(action, @selector(addKeystrokeCaptions:)))
+    return [controller reasonAgainstKeystrokeCaptions];
   if (sel_isEqual(action, @selector(editClipTitle:)))
     return [selected count] == 1 && first.isTitleClip ? nil
       : _(@"Select one title.");

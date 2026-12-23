@@ -148,9 +148,31 @@ sleep 3
 as_user sh -c '. "$0/GNUstep.sh"; find "$(gnustep-config \
     --variable=GNUSTEP_USER_LIBRARY)/ApplicationSupport/VideoEdit/Recovery" \
     -type f' "$MAKEFILES" | grep -q . || fail "there is no recovery record"
-FOUND=$(as_user find "$HOME_DIR" /tmp -user "$U" -type f -newer "$MARK" \
-  -exec grep -lai "$SECRET" {} + 2>/dev/null || :)
-[ -z "$FOUND" ] || fail "the typed text is in $FOUND"
+files_with_secret() {
+  as_user find "$HOME_DIR" /tmp -user "$U" -type f -newer "$MARK" \
+    -exec grep -lai "$SECRET" {} + 2>/dev/null || :
+}
+look_for_secret() {
+  FOUND=$(files_with_secret)
+  [ -z "$FOUND" ] || fail "the typed text is in $FOUND"
+}
+look_for_secret
+# The search would find it.
+echo "$SECRET" | as_user tee "$WORK/planted" >/dev/null
+[ "$(files_with_secret)" = "$WORK/planted" ] || fail "the search finds nothing"
+as_user rm "$WORK/planted"
+# The project as the user saves it.
+x mousemove 700 60 click 1 sleep 0.3 key alt+s
+drive wait_until --class NSButton --text Save --window "Save" --timeout 10 \
+  >/dev/null || fail "the save panel did not open"
+sleep 0.5
+x key ctrl+a type --delay 30 "$WORK/film.veproject"
+x key Return
+i=0
+until as_user find "$WORK" -maxdepth 1 -name 'film*' | grep -q .; do
+  i=$((i + 1)); [ $i -lt 20 ] || fail "the project was not saved"; sleep 0.5
+done
+look_for_secret
 pass "the typed text is in no file, the three shortcuts are"
 
 # All of it is one step.
@@ -190,8 +212,12 @@ PLATE=$(brightness "$OUTPUT_FILE" "-ss $AT" "60:30:$((SCREEN_W / 2 - 30)):$((SCR
 [ "$PLATE" -lt 200 ] || fail "the caption is not in the film ($PLATE)"
 BEFORE=$(brightness "$OUTPUT_FILE" "-ss 0.2" "60:30:$((SCREEN_W / 2 - 30)):$((SCREEN_H * 86 / 100 - 15))")
 [ "$BEFORE" -gt 245 ] || fail "a caption shows before the key ($BEFORE)"
+# A ring lies around the click, at 400, 300, where the picture is white.
+CLICK=$(as_user cat "$EVENTS" | awk '$2 == "click" { print $1 + 0.25; exit }')
+RING=$(brightness "$OUTPUT_FILE" "-ss $CLICK" "4:4:$((400 + 25)):298")
+[ "$RING" -lt 230 ] || fail "there is no ring around the click ($RING)"
 EDGE=$(brightness "$OUTPUT_FILE" "-ss 1" "1200:4:200:0")
 [ "$EDGE" -gt 200 ] || fail "there is a bar at the top of the film ($EDGE)"
-pass "exported at $SIZE with the caption (brightness $BEFORE, then $PLATE)"
+pass "exported at $SIZE with the caption and the ring (brightness $BEFORE, then $PLATE, $RING)"
 
 echo "All recording checks passed."

@@ -9,7 +9,9 @@
 #import <fftw3.h>
 #import <math.h>
 #import "VESubtitleFile.h"
+#import "VEClickRings.h"
 #import "VEClipFilters.h"
+#import "VEInputEvents.h"
 #import "VEHexColor.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
@@ -276,6 +278,35 @@ static NSError *VEMissingServiceError(NSString *service)
   [fm createDirectoryAtPath: _filesDirectory
       withIntermediateDirectories: YES attributes: nil error: NULL];
   return [_filesDirectory stringByAppendingPathComponent: name];
+}
+
+/* Named after what is in them: the filter reads a file only once, and an
+ * edit that changes no ring needs no new one. */
+- (NSDictionary<NSNumber *, NSString *> *)clickRingsOfClip:(VEClip *)clip
+{
+  NSMutableDictionary *paths = [NSMutableDictionary dictionary];
+  for (NSUInteger i = 0; i < [clip.effects count]; i++)
+    {
+      VEEffect *effect = clip.effects[i];
+      if (![effect.effectID isEqualToString: @"clicks"])
+        continue;
+      NSString *script = [VEClickRings scriptForClip: clip
+        events: [VEInputEvents eventsWithContentsOfFile: effect.filePath]
+        effect: effect];
+      if (script == nil)
+        continue;
+      NSString *path = [self pathForNewFile: [NSString stringWithFormat:
+        @"clicks-%@.ass", [[[script dataUsingEncoding:
+                                        NSUTF8StringEncoding] md5Digest]
+                                        hexadecimalRepresentation]]];
+      if (![[NSFileManager defaultManager] fileExistsAtPath: path]
+          && ![script writeToFile: path atomically: YES
+                         encoding: NSUTF8StringEncoding error: NULL])
+        [NSException raise: NSGenericException
+                    format: @"Cannot write %@", path];
+      paths[@(i)] = path;
+    }
+  return paths;
 }
 
 - (void)removeUnusedTitles
@@ -860,6 +891,7 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
           filters.grainMap = [self lumaMapForID: VETransitionRandomDissolve];
       for (NSString *name in [VEClipFilters unreadableEffectFilesOfClip: clip])
         [self noteClip: clip withoutFile: name];
+      filters.clickRings = [self clickRingsOfClip: clip];
       NSArray<VEFilterSpec *> *picture = [filters pictureFilters: error];
       if (picture == nil
           || ![self attachAll: picture to: service error: error])

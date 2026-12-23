@@ -10,7 +10,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_EffectPlugins t_Engine_LargeProject t_Engine_FrameCache \
 	t_Engine_AudioSync t_Engine_RenderCheck t_Engine_ExportFilm \
 	t_Engine_Features t_Engine_EffectCheck t_Engine_SplitClips t_Engine_Credits t_Engine_OverlayTransitions t_Engine_MissingMedia \
-	t_Engine_SoundMix
+	t_Engine_SoundMix t_Engine_ClickRings
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands -I../../Engine
@@ -28,6 +28,7 @@ t_Engine_AudioPlayback_OBJC_FILES = t_Engine_AudioPlayback.m VETestFixtures.m
 t_Engine_ExportProfile_OBJC_FILES = t_Engine_ExportProfile.m VETestFixtures.m
 t_Engine_ColorEffects_OBJC_FILES = t_Engine_ColorEffects.m VETestFixtures.m
 t_Engine_Speed_OBJC_FILES = t_Engine_Speed.m VETestFixtures.m VETestMeasure.m
+t_Engine_ClickRings_OBJC_FILES = t_Engine_ClickRings.m VETestFixtures.m
 t_Engine_TitlePosition_OBJC_FILES = t_Engine_TitlePosition.m VETestFixtures.m
 t_Engine_Subtitles_OBJC_FILES = t_Engine_Subtitles.m VETestFixtures.m
 t_Engine_TrackMix_OBJC_FILES = t_Engine_TrackMix.m VETestFixtures.m

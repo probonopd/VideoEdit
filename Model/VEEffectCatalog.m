@@ -78,6 +78,19 @@ VEEffectHelpTexts(void)
       @"softness":
         @"How gradually the edge of the mask fades out. A little feather "
         @"hides the edge." },
+    @"clicks": @{
+      @"":
+        @"Draws a ring around the pointer where the mouse was clicked in a "
+        @"screen recording. The clicks come from the file that VideoEdit "
+        @"wrote beside the recording.",
+      @"size":
+        @"The width of a ring in percent of the height of the recording.",
+      @"hue":
+        @"The color of the rings as an angle on the color wheel: 0 is red, "
+        @"50 yellow, 120 green, 240 blue.",
+      @"opacity":
+        @"How much the rings cover of what is under them: 1 covers it, 0 "
+        @"makes them invisible." },
     @"lut": @{
       @"":
         @"A LUT (lookup table) from a .cube or .3dl file replaces every "
@@ -278,7 +291,7 @@ VEEffectHelpTexts(void)
         byName[p.name] = p;
       _byName = [byName retain];
       /* Only the lookup table works from a file so far. */
-      _needsFile = [effectID isEqualToString: @"lut"];
+      _needsFile = [@[ @"lut", @"clicks" ] containsObject: effectID];
     }
   return self;
 }
@@ -473,6 +486,18 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                          label: @"Opacity"
                                        category: VEEffectCategoryColor
                                     parameters: @[ opacityLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"clicks"
+                                         label: @"Click Highlights"
+                                       category: VEEffectCategoryOther
+                                    parameters: @[
+          [[VEEffectParameterSpec alloc] initWithName: @"size"
+                                              default: 6.0 min: 2.0 max: 25.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"hue"
+                                              default: 50.0 min: 0.0
+                                                  max: 360.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"opacity"
+                                              default: 0.9 min: 0.0 max: 1.0]
+                                    ]],
         [[VEEffectDefinition alloc] initWithID: @"sharpen"
                                          label: @"Unsharp Mask"
                                        category: VEEffectCategorySharpen
