@@ -10,7 +10,9 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#import "InspectorController.h"
 #import "MainWindowController+Clips.h"
+#import "VEInspectorRow.h"
 #import "MainWindowController+Validation.h"
 #import "TimelineController+ClipSettings.h"
 #import "VEClipMenu.h"
@@ -82,9 +84,11 @@ static BOOL possible(MainWindowController *window, SEL action, NSInteger tag)
 static void type(NSTextField *field, NSString *text)
 {
   [field setStringValue: text];
-  [[field delegate] controlTextDidChange:
-    [NSNotification notificationWithName: NSControlTextDidChangeNotification
-                                  object: field]];
+  [(NSObject *)[field delegate]
+    performSelector: @selector(controlTextDidChange:)
+         withObject:
+      [NSNotification notificationWithName: NSControlTextDidChangeNotification
+                                    object: field]];
 }
 
 int main(void)
@@ -415,6 +419,23 @@ int main(void)
   PASS(view.gridInterval == 1.0 && [second state] == NSOnState,
        "a grid of one second is one second wide, and checked");
   [second release];
+
+  /* --- an effect from the menu is where one can see it --- */
+  NSArray *selection = [[view.selectedClipIDs copy] autorelease];
+  view.selectedClipIDs = @[ idA ];
+  [controller timelineViewDidChangeSelection: view];
+  NSMenuItem *crop = [[NSMenuItem alloc]
+    initWithTitle: @"" action: @selector(toggleClipEffect:) keyEquivalent: @""];
+  [crop setRepresentedObject: @"crop"];
+  [window toggleClipEffect: crop];
+  [crop release];
+  NSView *add =
+    [document.inspectorController rowNamed: @"effects.add"].button;
+  PASS(add != nil && !NSIsEmptyRect([add visibleRect]),
+       "the inspector shows the settings of a new effect (%s)",
+       [NSStringFromRect([add visibleRect]) UTF8String]);
+  view.selectedClipIDs = selection;
+  [controller timelineViewDidChangeSelection: view];
 
   /* --- a closed project --- */
   [controller retain];

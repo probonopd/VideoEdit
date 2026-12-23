@@ -15,6 +15,7 @@
 #import "TimelineController.h"
 #import "VETimelineView.h"
 #import "VEInspectorRow.h"
+#import "VEApplication.h"
 #import "VideoDocument.h"
 #import "VEProject.h"
 #import "VETimeline.h"
@@ -617,6 +618,49 @@ static void click(NSView *view)
   [window sendEvent: events[0]];
 }
 
+static id focus(NSWindow *window)
+{
+  id first = [window firstResponder];
+  return [first isKindOfClass: [NSTextView class]] ? [first delegate] : first;
+}
+
+static void testKeyboard(VideoDocument *document, NSWindow *window,
+                         VEClip *clip)
+{
+  selectClips(document, @[ clip ]);
+  letItFollow();
+  [window makeFirstResponder: [inspector rowNamed: @"speed"].popup];
+  NSPoint top = [[(NSScrollView *)[inspector panel] contentView] bounds].origin;
+  NSUInteger steps = 0;
+  BOOL seen = YES;
+  while (steps++ < 60 && focus(window) != [inspector rowNamed: @"volume"].field)
+    {
+      [NSApp sendEvent: [NSEvent keyEventWithType: NSKeyDown
+          location: NSZeroPoint modifierFlags: 0 timestamp: 0
+          windowNumber: [window windowNumber]
+          context: [window graphicsContext] characters: @"\t"
+          charactersIgnoringModifiers: @"\t" isARepeat: NO keyCode: 23]];
+      seen = seen && [focus(window) isKindOfClass: [NSControl class]]
+        && NSHeight([focus(window) visibleRect])
+           >= NSHeight([focus(window) bounds]);
+    }
+  PASS(steps < 60, "Tab goes from row to row");
+  PASS(seen && !NSEqualPoints(top,
+         [[(NSScrollView *)[inspector panel] contentView] bounds].origin),
+       "and scrolls to where it is");
+
+  [inspector addEffectWithID: @"grade"];
+  [inspector addEffectWithID: @"blur"];
+  letItFollow();
+  [window makeFirstResponder: [inspector rowNamed: @"effect.1.blur"].upButton];
+  [[inspector rowNamed: @"effect.1.blur"].upButton performClick: nil];
+  letItFollow();
+  PASS(focus(window) == [inspector rowNamed: @"effect.0.blur"].button,
+       "the keyboard stays with an effect that was moved");
+  while ([document.commandStack canUndo])
+    [document.commandStack undo];
+}
+
 static void testLayout(VideoDocument *document, NSArray *clips)
 {
   NSWindow *window = [[NSWindow alloc]
@@ -679,6 +723,8 @@ static void testLayout(VideoDocument *document, NSArray *clips)
     }
   PASS(((VEClip *)clips[0]).volume == volume
        && ![document.commandStack canUndo], "and changes nothing");
+
+  testKeyboard(document, window, clips[0]);
   [panel removeFromSuperview];
   [window release];
 }
@@ -717,7 +763,7 @@ static void testOwnership(VideoDocument *document, VEClip *first,
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
-  [NSApplication sharedApplication];
+  [VEApplication sharedApplication];
   [[NSUserDefaults standardUserDefaults] removeObjectForKey: kOpenSections];
 
   VideoDocument *document = [VideoDocument new];

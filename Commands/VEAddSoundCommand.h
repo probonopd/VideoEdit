@@ -5,8 +5,8 @@
  */
 
 #import "VECommandStack.h"
+#import "VETimeline.h"
 
-@class VETimeline;
 @class VEClip;
 
 /* Puts clips under the film as sound, one after the other from a time on:
@@ -20,5 +20,9 @@
                 preferredTrackID:(NSString *)trackID
                           atTime:(double)time
                             name:(NSString *)name;
+
+/* The kind of track to use when the given one is not free: the sound tracks
+ * unless told otherwise. Titles over each other cannot be read either. */
+@property (nonatomic, assign) VETrackKind trackKind;
 
 @end

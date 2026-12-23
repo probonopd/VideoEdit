@@ -36,6 +36,33 @@
 - (NSArray<NSString *> *)audioConsumerCandidateNames;
 @end
 
+/* Plays into a file, which SDL can do instead of a sound card, and says how
+ * loud that was. The volume is set before, and once more while it plays. */
+static double loudnessPlayed(VEMLTEngine *engine, double before, double during)
+{
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-played-%d.raw", (int)getpid()]];
+  setenv("SDL_AUDIODRIVER", "disk", 1);
+  setenv("SDL_DISKAUDIOFILE", [path fileSystemRepresentation], 1);
+  unsetenv("VE_AUDIO_OUTPUT_DEVICE");
+  [engine setPlaybackVolume: before];
+  BOOL started = [engine startAudioPlaybackAtTime: 0.0];
+  [engine setPlaybackVolume: during];
+  usleep(1200000);
+  [engine stopAudioPlayback];
+  setenv("VE_AUDIO_OUTPUT_DEVICE", "none", 1);
+  NSData *data = [NSData dataWithContentsOfFile: path];
+  [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
+  const int16_t *samples = [data bytes];
+  NSUInteger count = [data length] / sizeof(int16_t);
+  if (!started || count < 20000)
+    return -1.0;
+  double sum = 0.0;
+  for (NSUInteger i = count / 2; i < count; i++)
+    sum += (double)samples[i] * samples[i];
+  return sqrt(sum / (count - count / 2)) / 32768.0;
+}
+
 int main(void)
 {
   setenv("VE_AUDIO_OUTPUT_DEVICE", "none", 1);
@@ -75,7 +102,7 @@ int main(void)
   VEProject *project = [[VEProject new] autorelease];
   project.settings = settings;
   VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
-  asset.fileURL = [NSURL fileURLWithPath: VETestRedMP4()];
+  asset.fileURL = [NSURL fileURLWithPath: VETestToneMP4()];
   [project addAsset: asset];
   VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
   clip.sourceOut = 2.0;
@@ -104,6 +131,15 @@ int main(void)
       [engine stopAudioPlayback];
     },
     "starting twice in a row, then stopping once, is harmless too");
+
+  double full = loudnessPlayed(engine, 1.0, 1.0);
+  double quarter = loudnessPlayed(engine, 0.25, 0.25);
+  double turnedDown = loudnessPlayed(engine, 1.0, 0.0);
+  PASS(full > 0.01, "the film is heard (%g)", full);
+  PASS(fabs(quarter - full / 4.0) < full / 20.0,
+       "at a quarter of the volume a quarter as loud (%g)", quarter);
+  PASS(turnedDown >= 0.0 && turnedDown < full / 100.0,
+       "and it can be turned down while it plays (%g)", turnedDown);
 
   VETestCleanupFixtures();
   [arp release];
