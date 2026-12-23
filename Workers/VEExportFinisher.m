@@ -171,15 +171,16 @@ static NSError *FinisherError(VEExportFinisherError code, NSString *message,
       *complaint = [writeError localizedDescription];
       return nil;
     }
-  NSData *output =
-    [self outputOfTool: @"ffmpeg"
-             arguments: @[ @"-nostdin", @"-v", @"error", @"-y",
-                           @"-i", workingPath,
-                           @"-f", @"ffmetadata", @"-i", list,
-                           @"-map", @"0", @"-map_metadata", @"0",
-                           @"-map_chapters", @"1", @"-c", @"copy",
-                           @"-f", container, result ]
-             complaint: complaint];
+  NSMutableArray<NSString *> *arguments = [NSMutableArray arrayWithArray:
+    @[ @"-nostdin", @"-v", @"error", @"-y", @"-i", workingPath,
+       @"-f", @"ffmetadata", @"-i", list, @"-map", @"0",
+       @"-map_metadata", @"0", @"-map_chapters", @"1", @"-c", @"copy" ]];
+  /* As the exporter does, for web pages. */
+  if ([@[ @"mp4", @"mov" ] containsObject: container])
+    [arguments addObjectsFromArray: @[ @"-movflags", @"+faststart" ]];
+  [arguments addObjectsFromArray: @[ @"-f", container, result ]];
+  NSData *output = [self outputOfTool: @"ffmpeg" arguments: arguments
+                            complaint: complaint];
   [fm removeItemAtPath: list error: NULL];
   if (output != nil
       && [self secondsOfFile: result complaint: complaint] >= seconds - 1.0)

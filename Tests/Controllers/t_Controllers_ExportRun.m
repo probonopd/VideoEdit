@@ -82,6 +82,15 @@ static NSString *Describe(NSString *path)
   return [NSString stringWithFormat: @"%@ %@ %.0f s", video, audio, seconds];
 }
 
+/* Whether a player can start before it has the whole file: the index (moov)
+ * stands before the pictures (mdat). */
+static BOOL StartsAtOnce(NSString *path)
+{
+  return [Shell(@"ffprobe -v trace '%@' 2>&1 | grep -oE "
+    @"\"type:'(moov|mdat)' parent:'root'\" | head -1", path)
+    hasPrefix: @"type:'moov'"];
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -168,6 +177,8 @@ int main(void)
       PASS(size > 0 && size < estimate * 1.5,
            "and is no larger than announced (%llu of %.0f bytes)",
            size, estimate);
+      PASS([purpose[1] isEqual: @"png"] || StartsAtOnce(file),
+           "and plays from a web page before all of it is there");
     }
 
   /* The picture is upright in the middle of black, not pulled apart. */
@@ -217,6 +228,8 @@ int main(void)
       PASS_EQUAL(Shell(@"ffprobe -v error -show_entries chapter_tags=title "
                        @"-of csv=p=0 '%@'", file), @"Beginning\nAm Strand",
                  "with the marker as a chapter");
+      PASS(![format[2] isEqual: @"mov"] || StartsAtOnce(file),
+           "chapters leave the index at the beginning");
     }
 
   /* Canceling leaves the film that was there, and nothing else. */

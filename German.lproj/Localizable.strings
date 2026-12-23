@@ -520,7 +520,6 @@
 "%@ long, %@" = "Länge %@, %@";
 "The file that is there now will be gone." = "Die Datei, die jetzt dort liegt, geht dabei verloren.";
 "Choose the folder and the name of the film" = "Ordner und Namen des Films wählen";
-"How long and at most how large the exported film will be" = "Wie lang und höchstens wie groß der exportierte Film wird";
 "Make It For:" = "Gedacht für:";
 "What has been exported so far will be thrown away." = "Was bisher exportiert wurde, wird verworfen.";
 "The film was exported, but without its chapters." = "Der Film wurde exportiert, aber ohne seine Kapitel.";
@@ -1264,3 +1263,5 @@
 "Full Frame" = "Ganzes Bild";
 "Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film" = "„Hinter dem Text“ ist eine Fläche, auf der die Wörter vor jedem Bild lesbar bleiben, wie bei einer Bauchbinde. „Ganzes Bild“ verdeckt den ganzen Film";
 "Cut films from your videos, photos and music" = "Filme aus Ihren Videos, Fotos und Ihrer Musik schneiden";
+"How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project" = "Wie lang und höchstens wie groß der exportierte Film wird. Verkleinern spart Platz, aber kleine Schrift, etwa in einer Bildschirmaufnahme, ist schlechter zu lesen; „Beste Qualität“ behält die Größe des Projekts";
+"%@, scaled down from %d x %d" = "%@, verkleinert von %d x %d";

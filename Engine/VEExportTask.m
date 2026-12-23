@@ -562,7 +562,12 @@ static NSString *VEPercentageInLine(NSString *line)
             [NSString stringWithFormat: @"%@=%@", key, text]];
     };
 
-  emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
+  NSString *container = _settings[VEExportFormatKey] ?: @"mp4";
+  emit(@"f", container);
+  /* The index goes to the beginning, or a web page shows nothing before the
+   * whole file is there. */
+  if ([@[ @"mp4", @"mov", @"ipod" ] containsObject: container])
+    emit(@"movflags", @"+faststart");
 
   if ([_settings[VEExportAudioOnlyKey] boolValue])
     {

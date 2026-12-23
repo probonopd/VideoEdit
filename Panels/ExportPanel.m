@@ -616,6 +616,13 @@ static NSString *BitrateText(NSInteger kbps)
       _(@"This film is too long to mail: %@ long, %@"), length, size];
   else
     text = [NSString stringWithFormat: _(@"%@ long, %@"), length, size];
+  VEProjectSettings *project = _project.settings;
+  if (_selectedPreset != VEExportPurposePicture
+      && _selectedPreset != VEExportPurposeSound
+      && MIN([_widthField integerValue], [_heightField integerValue])
+           < MIN(project.width, project.height))
+    text = [NSString stringWithFormat: _(@"%@, scaled down from %d x %d"),
+             text, project.width, project.height];
   [_estimateLabel setStringValue: text];
 }
 
@@ -1230,7 +1237,9 @@ static NSString *BitrateText(NSInteger kbps)
 
   _estimateLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
   [_estimateLabel setToolTip:
-    _(@"How long and at most how large the exported film will be")];
+    _(@"How long and at most how large the exported film will be. Scaling "
+      @"down saves space, but small text, as in a recording of the screen, "
+      @"gets harder to read; Best Quality keeps the size of the project")];
   [layout addRowWithLabel: nil controls: @[_estimateLabel]];
 
   NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];

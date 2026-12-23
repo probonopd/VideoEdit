@@ -520,7 +520,6 @@
 "%@ long, %@" = "%@ long, %@";
 "The file that is there now will be gone." = "The file that is there now will be gone.";
 "Choose the folder and the name of the film" = "Choose the folder and the name of the film";
-"How long and at most how large the exported film will be" = "How long and at most how large the exported film will be";
 "Make It For:" = "Make It For:";
 "What has been exported so far will be thrown away." = "What has been exported so far will be thrown away.";
 "The film was exported, but without its chapters." = "The film was exported, but without its chapters.";
@@ -1264,3 +1263,5 @@
 "Full Frame" = "Full Frame";
 "Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film" = "Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film";
 "Cut films from your videos, photos and music" = "Cut films from your videos, photos and music";
+"How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project" = "How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project";
+"%@, scaled down from %d x %d" = "%@, scaled down from %d x %d";
