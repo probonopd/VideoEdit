@@ -142,6 +142,18 @@ static NSString * const kToVideoColors =
     rate, rate, rate];
 }
 
+/* The first times that a sound server gives are off by some hundredths of a
+ * second, so what comes before the film is mostly left out.
+ * A busy machine loses pieces of sound, often of 20 or 50 ms. Silence takes
+ * the place of one that long at once; by speeding up and slowing down alone
+ * the voice would be off for ten seconds and more after each. What is left,
+ * and the clock of the sound card, is corrected by at most one percent. */
++ (NSString *)soundFilter
+{
+  return @"aselect=gte(t\\,-0.3),"
+         @"aresample=async=480:min_hard_comp=0.03:first_pts=0";
+}
+
 + (NSArray<NSString *> *)pictureInputForSetup:(VECaptureSetup *)setup
 {
   VECaptureSource *source = setup.source;
@@ -244,10 +256,7 @@ static const double kBetweenMoves = 0.15;
   BOOL measured = NO;
   for (NSArray *sound in sounds)
     {
-      /* The first times that a sound server gives are off by some tenths
-       * of a second, so what comes before the film is mostly left out. */
-      NSString *filter = @"aselect=gte(t\\,-0.3),"
-        @"aresample=async=200:first_pts=0";
+      NSString *filter = [self soundFilter];
       if (!measured)
         filter = [NSString stringWithFormat: @"%@,%@", filter,
                            [VECaptureProcess levelFilter]];
