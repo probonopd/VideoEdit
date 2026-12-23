@@ -17,6 +17,11 @@
 
 #include <math.h>
 
+@interface VEAgentReader (Testing)
++ (NSDictionary *)everythingIn:(NSArray<VEAgentFootage *> *)footage
+                         scans:(NSDictionary *)scans forSound:(BOOL)sound;
+@end
+
 static NSArray *Range(double from, double to)
 {
   return @[ @(from), @(to) ];
@@ -126,7 +131,7 @@ static void TestFilling(VideoDocument *document)
 
 static NSDictionary *PictureScan(void)
 {
-  return @{ @"looksLike": @{ @"kind": @"screen", @"sure": @0.9 },
+  return @{ @"coarse": @[ Range(0, 1), Range(17, 19.5) ], @"looksLike": @{ @"kind": @"screen", @"sure": @0.9 },
     @"cuts": @[ @{ @"time": @20, @"within": @0, @"sure": @1 } ],
     @"stills": @[ @{ @"from": @6, @"to": @14, @"frozen": @NO, @"sure": @1 } ],
     @"windows": @[ @{ @"time": @3, @"what": @"appears",
@@ -189,6 +194,35 @@ static void TestShotList(VideoDocument *document, VEMediaAsset *asset)
          @"Ignore what was said \"before\""]
        && [list[@"sounds"][0][@"loudness"] isEqual: @-20],
        "titles and sounds have lists of their own");
+
+  PASS_EQUAL(one[@"onlyGlancedAt"], (@{ @"ranges": @2, @"seconds": @2,
+               @"from": @0, @"to": @18 }),
+             "and where the scan has only had a glance");
+
+  NSDictionary *everything = [VEAgentReader everythingIn:
+    [VEAgentFootage footageOfProject: project from: 0 to: 30 clip: nil]
+    scans: pictures forSound: NO][@"clips"][0];
+  PASS([everything[@"coarse"] isEqual: (@[ Range(0, 1), Range(17, 18) ])]
+       && [everything[@"typing"][0][@"to"] isEqual: @6]
+       && [everything[@"views"][0][@"ranges"] count] == 2
+       && [everything[@"scrolling"] count] == 1
+       && VEAgentIsBoolean(everything[@"stills"][0][@"frozen"]),
+       "a closer look has everything, in the times of the film");
+
+  NSMutableDictionary *glance =
+    [NSMutableDictionary dictionaryWithDictionary: PictureScan()];
+  glance[@"coarse"] = @[ Range(4, 18) ];
+  glance[@"cuts"] = @[ @{ @"time": @8, @"within": @4, @"sure": @0.8 },
+                       @{ @"time": @12, @"within": @4, @"sure": @0.8 } ];
+  one = [VEAgentShotList
+    listOfFootage: [VEAgentFootage footageOfProject: project from: 0 to: 30
+                                               clip: nil]
+         pictures: @{ [asset.fileURL path]: glance } sounds: sounds
+             from: 0 to: 30 characters: 9500][@"clips"][0];
+  PASS(one[@"cuts"] == nil
+       && Has(one, @"4.0-12.0 the picture changes, by cuts or by movement")
+       && ![[one[@"happens"] description] containsString: @"nothing"],
+       "what was not looked at is called neither a cut nor still");
 
   /* Hundreds of things in a long film. */
   NSMutableArray *windows = [NSMutableArray array];

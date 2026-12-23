@@ -126,6 +126,13 @@ static const double kScanStep = 60.0;
 
 #pragma mark - One kind in full
 
+/* Of an entry or a range; nil for a view, which has several. */
+static NSNumber *StartOf (id found)
+{
+  return [found isKindOfClass: [NSArray class]] ? [found firstObject]
+    : found[@"from"] ?: found[@"time"];
+}
+
 /* Everything a scan has found in the clips, in the times of the film. */
 + (NSDictionary *)everythingIn:(NSArray<VEAgentFootage *> *)footage
                          scans:(NSDictionary *)scans forSound:(BOOL)sound
@@ -170,13 +177,14 @@ static const double kScanStep = 60.0;
                 }
               found = views;
             }
+          else if ([key isEqualToString: @"coarse"])
+            found = [item filmRanges: value];
           else
             found = [item filmEntries: value];
           if ([found count] > room)
             {
               leftOut[key] = @{ @"count": @([found count] - room),
-                @"from": found[room][@"from"] ?: found[room][@"time"]
-                           ?: VEAgentTime (item.from) };
+                @"from": StartOf (found[room]) ?: VEAgentTime (item.from) };
               found = [found subarrayWithRange: NSMakeRange (0, room)];
             }
           room -= [found count];

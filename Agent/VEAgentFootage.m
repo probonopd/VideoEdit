@@ -207,7 +207,11 @@ NSArray<NSArray<NSNumber *> *> *VEAgentComplement (
         [found addObject: shown];
     }
   /* The media may run backwards. */
-  return VEAgentUnion (found, 0.0);
+  NSMutableArray *rounded = [NSMutableArray array];
+  for (NSArray<NSNumber *> *range in VEAgentUnion (found, 0.0))
+    [rounded addObject: @[ VEAgentTime ([range[0] doubleValue]),
+                           VEAgentTime ([range[1] doubleValue]) ]];
+  return rounded;
 }
 
 /* What goes the other way in a clip that is played backwards. */
@@ -258,6 +262,9 @@ static id Turned (NSString *key, id value)
             continue;
           if ([key isEqualToString: @"within"])
             value = VEAgentTime ([value doubleValue] / speed);
+          /* A scan that was kept in a file has numbers for yes and no. */
+          else if ([key isEqualToString: @"frozen"])
+            value = [value boolValue] ? @YES : @NO;
           else if (_clip.isReversed)
             value = Turned (key, value);
           shown[key] = value;

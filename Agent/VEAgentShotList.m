@@ -16,6 +16,9 @@ typedef NSArray<NSArray<NSNumber *> *> Ranges;
 
 /* Less than this is not worth a line. */
 static const double kLeastSure = 0.5;
+/* A change that is only known to be within more seconds than this may be
+ * movement as well as a cut. */
+static const double kLeastExact = 1.0;
 static const double kLeastIdle = 1.5;
 static const double kLeastStill = 3.0;
 static const double kLeastSilentPicture = 5.0;
@@ -115,6 +118,19 @@ static Ranges *PairsOf (NSArray<NSDictionary *> *entries)
   return pairs;
 }
 
+/* The scan with only what it has really seen: where it had just a glance, two
+ * pictures that are alike do not mean that nothing moved between them. */
+static NSArray<NSDictionary *> *StillsOf (NSDictionary *scan)
+{
+  Ranges *coarse = VEAgentUnion (scan[@"coarse"] ?: @[], 0.0);
+  NSMutableArray *stills = [NSMutableArray array];
+  for (NSDictionary *still in scan[@"stills"])
+    if (Length (VEAgentIntersection (coarse,
+          @[ @[ still[@"from"], still[@"to"] ] ])) < 0.01)
+      [stills addObject: still];
+  return stills;
+}
+
 @implementation VEAgentShotList
 
 + (NSString *)wordsForArea:(NSArray<NSNumber *> *)area
@@ -189,10 +205,32 @@ static NSString *SpanOf (NSDictionary *entry)
   if ([scan[@"looksLike"][@"sure"] doubleValue] >= kLeastSure)
     shot->entry[@"looksLike"] = scan[@"looksLike"][@"kind"];
 
+  /* Where the scan itself has not looked closely. */
+  Ranges *coarse = [footage filmRanges: scan[@"coarse"]];
+  if ([coarse count] > 0)
+    shot->entry[@"onlyGlancedAt"] = @{ @"ranges": @([coarse count]),
+      @"seconds": VEAgentRounded (Length (coarse), 1),
+      @"from": coarse[0][0], @"to": [coarse lastObject][1] };
+
   NSMutableArray *cuts = [NSMutableArray array];
+  NSMutableArray *changes = [NSMutableArray array];
   for (NSDictionary *cut in [footage filmEntries: scan[@"cuts"]])
-    if ([cut[@"sure"] doubleValue] >= kLeastSure)
-      [cuts addObject: VEAgentRounded ([cut[@"time"] doubleValue], 1)];
+    {
+      double time = [cut[@"time"] doubleValue];
+      double within = [cut[@"within"] doubleValue];
+      if ([cut[@"sure"] doubleValue] < kLeastSure)
+        continue;
+      if (within <= kLeastExact)
+        [cuts addObject: VEAgentRounded (time, 1)];
+      else
+        [changes addObject:
+          @[ @(MAX (footage.from, time - within)), @(time) ]];
+    }
+  for (NSArray<NSNumber *> *range in VEAgentUnion (changes, 0.05))
+    Add (shot, [range[0] doubleValue], 2.0, nil,
+      [Span ([range[0] doubleValue], [range[1] doubleValue])
+        stringByAppendingString: @" the picture changes, by cuts or by "
+                                 @"movement"]);
   if ([cuts count] > 0)
     shot->entry[@"cuts"] = cuts;
 
@@ -209,12 +247,12 @@ static NSString *SpanOf (NSDictionary *entry)
     AddList (shot, footage, scan, light, 3.0, ^(NSDictionary *entry) {
       return [NSString stringWithFormat: @"%@ too %@", SpanOf (entry),
                        light]; });
-  AddList (shot, footage, scan, @"stills", 1.5, ^(NSDictionary *entry) {
+  AddList (shot, footage, @{ @"stills": StillsOf (scan) }, @"stills", 1.5, ^(NSDictionary *entry) {
     BOOL frozen = [entry[@"frozen"] boolValue];
     double length = [entry[@"to"] doubleValue] - [entry[@"from"] doubleValue];
     return length < kLeastStill ? (NSString *)nil
       : [NSString stringWithFormat: @"%@ %@", SpanOf (entry),
-                  frozen ? @"frozen" : @"nothing moves"]; });
+                  frozen ? @"the picture is frozen" : @"nothing moves"]; });
   AddList (shot, footage, scan, @"activity", 1.5, ^(NSDictionary *entry) {
     return [NSString stringWithFormat: @"%@ activity%@", SpanOf (entry),
                      Place (entry)]; });
@@ -262,7 +300,7 @@ static NSString *SpanOf (NSDictionary *entry)
       Ranges *still = @[];
       if (item.hasMovingPicture)
         still = VEAgentUnion (PairsOf ([item filmEntries:
-          pictures[item.path][@"stills"]]), 0.0);
+          StillsOf (pictures[item.path])]), 0.0);
       else if (item.clip.autoMotionPreset == VEAutoMotionPresetNone)
         continue;
       [moving addObjectsFromArray:
