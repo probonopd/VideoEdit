@@ -216,9 +216,6 @@ static NSString * const kDefaultStyleID = @"centered-title";
                     format: @"Title style %@ is missing", kDefaultStyleID];
       [_stylePopup selectItemWithTitle: _(style.name)];
       [self applyStyle: style];
-      [_positionXSlider setDoubleValue: 0.5];
-      [_positionYSlider setDoubleValue: 0.5];
-      [self updatePositionLabel];
       _selectedMotionPreset = VEAutoMotionPresetNone;
     }
 
@@ -527,6 +524,10 @@ static NSString * const kDefaultStyleID = @"centered-title";
   self.selectedAlignment = tmpl.alignment ?: @"center";
 
   [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
+
+  [_positionXSlider setDoubleValue: tmpl.positionX];
+  [_positionYSlider setDoubleValue: tmpl.positionY];
+  [self updatePositionLabel];
 
   [_fadeInSlider setDoubleValue: tmpl.fadeIn];
   [_fadeOutSlider setDoubleValue: tmpl.fadeOut];

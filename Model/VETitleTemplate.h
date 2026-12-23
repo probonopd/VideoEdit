@@ -20,6 +20,10 @@
 @property (nonatomic, assign, readonly) CGFloat backgroundAlpha;
 @property (nonatomic, copy, readonly) NSString *alignment;
 @property (nonatomic, assign, readonly) BOOL hasBackground;
+/* Where the middle of the text goes, as fractions from the left and from
+ * the top; the middle of the frame when the style does not say. */
+@property (nonatomic, assign, readonly) CGFloat positionX;
+@property (nonatomic, assign, readonly) CGFloat positionY;
 @property (nonatomic, assign, readonly) double fadeIn;
 @property (nonatomic, assign, readonly) double fadeOut;
 @property (nonatomic, assign, readonly) double animationDuration;

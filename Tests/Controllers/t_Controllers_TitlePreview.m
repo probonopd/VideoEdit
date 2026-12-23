@@ -271,6 +271,35 @@ int main(void)
        "the preview shows both lines (%lu -> %lu rows)",
        (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
+  /* A style knows its place. */
+  {
+    NSString *words = [[[textView string] copy] autorelease];
+    [textView setString: @"Ada Lovelace"];
+    NSPopUpButton *styles = [panel valueForKey: @"stylePopup"];
+    for (NSString *style in @[ @"Lower Third", @"Subtitle" ])
+      {
+        [styles selectItemWithTitle: style];
+        [styles sendAction: [styles action] to: [styles target]];
+        NSBitmapImageRep *drawn = BitmapOf([panel renderTitlePreview]);
+        NSRange rows = TextRows(drawn);
+        PASS(rows.location != NSNotFound
+             && rows.location > [drawn pixelsHigh] * 0.7,
+             "%s is at the lower edge (row %lu of %ld)", [style UTF8String],
+             (unsigned long)rows.location, (long)[drawn pixelsHigh]);
+        PASS([style isEqual: @"Subtitle"]
+             || [[panel createOrUpdateClip].titlePayload[VETitlePositionXKey]
+                  doubleValue] < 0.3, "a Lower Third is at the left");
+        PASS([[drawn colorAtX: 5 y: 5] alphaComponent] < 0.01,
+             "and does not darken the picture");
+      }
+    [styles selectItemWithTitle: @"Centered Title"];
+    [styles sendAction: [styles action] to: [styles target]];
+    PASS([[panel createOrUpdateClip].titlePayload[VETitlePositionYKey]
+           doubleValue] == 0.5, "another style takes it back to the middle");
+    [textView setString: words];
+    [panel textDidChange: nil];
+  }
+
   /* What a title does by itself is said where its motion is chosen. */
   {
     NSPopUpButton *motion = [panel valueForKey: @"motionPopup"];

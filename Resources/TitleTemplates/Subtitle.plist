@@ -7,7 +7,7 @@
     <key>name</key>
     <string>Subtitle</string>
     <key>description</key>
-    <string>Bottom center, semi-transparent background</string>
+    <string>Bottom center</string>
     <key>fontName</key>
     <string>Helvetica</string>
     <key>fontSize</key>
@@ -21,7 +21,11 @@
     <key>alignment</key>
     <string>center</string>
     <key>hasBackground</key>
-    <true/>
+    <false/>
+    <key>positionX</key>
+    <real>0.5</real>
+    <key>positionY</key>
+    <real>0.9</real>
     <key>fadeIn</key>
     <real>0.2</real>
     <key>fadeOut</key>
