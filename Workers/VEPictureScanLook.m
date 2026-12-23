@@ -16,6 +16,7 @@ static const int kCell = 8;
 
 void VEScanLookAt(const VEScanPicture *picture, VEScanLook *look)
 {
+  look->right = look->down = 0.0;
   int width = picture->width, height = picture->height;
   size_t points = (size_t)width * height;
   const unsigned char *y = picture->y;
