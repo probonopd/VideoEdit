@@ -17,6 +17,7 @@
 #import "VEAgentController.h"
 #import "VEAgentEditor.h"
 #import "VEAgentMethods.h"
+#import "VEAgentJobs.h"
 #import "VEAgentReader.h"
 #import "VEAgentServer.h"
 #import "VEAgentStatusView.h"
@@ -60,12 +61,25 @@ Methods (id self, SEL _cmd)
                  @"required": @[ @"time" ] } } ];
 }
 
+/* While it is set, reading the film is a job that ends only when it is
+ * cancelled. */
+static NSString *longJob;
+
 static id
 CallMethod (id self, SEL _cmd, NSString *method, NSDictionary *params,
             VideoDocument *document, NSError **error)
 {
   if ([method isEqualToString: @"describe"])
-    return @{ @"length": @0 };
+    {
+      if (longJob == nil)
+        return @{ @"length": @0 };
+      [longJob release];
+      longJob = [[[VEAgentJobs sharedJobs] startJobNamed: @"long" cancel:
+        ^{
+          [[VEAgentJobs sharedJobs] finishJob: longJob result: nil];
+        }] retain];
+      return [[VEAgentJobs sharedJobs] answerForJob: longJob];
+    }
   return @{ @"time": params[@"time"],
             @"picture": @{ @"mimeType": @"image/png", @"path":
               [base stringByAppendingPathComponent: @"picture.png"] } };
@@ -515,6 +529,59 @@ TestScripts (VideoDocument *film)
               (@[ @-32600, @-32600, @-32600 ]), "requests that are none");
 }
 
+/* The client gives up while videoedit-mcp waits for the job of its request. */
+static void
+TestCancelledRequest (void)
+{
+  NSTask *task = [[NSTask new] autorelease];
+  NSPipe *input = [NSPipe pipe], *output = [NSPipe pipe];
+  [task setLaunchPath: @"/bin/sh"];
+  [task setArguments: @[ @"-c",
+    @"VIDEOEDIT_AGENT_SOCKET=$1; export VIDEOEDIT_AGENT_SOCKET; exec \"$0\"",
+    [[[[NSFileManager defaultManager] currentDirectoryPath]
+      stringByAppendingPathComponent: @"../../VideoEdit.app/Resources"]
+      stringByAppendingPathComponent: @"videoedit-mcp"],
+    [VEAgentServer defaultSocketPath] ]];
+  [task setStandardInput: input];
+  [task setStandardOutput: output];
+  [task launchRegistered];
+  longJob = [@"" retain];
+  NSString *(^line)(NSString *) = ^(NSString *text)
+    { return [text stringByAppendingString: @"\n"]; };
+  NSFileHandle *to = [input fileHandleForWriting];
+  [to writeData: [line (Modern (1, @"tools/call",
+    @{ @"name": @"describe_film", @"arguments": @{} }, @"2026-07-28"))
+    dataUsingEncoding: NSUTF8StringEncoding]];
+  for (int i = 0; i < 500 && [longJob length] == 0; i++)
+    VETestRun (0.02);
+  NSString *job = [[longJob copy] autorelease];
+  VETestRun (0.5);
+  PASS ([[[VEAgentJobs sharedJobs] answerForJob: job][@"state"]
+          isEqual: @"running"], "a request waits for its job");
+  [to writeData: [[line (@"{\"jsonrpc\":\"2.0\",\"method\":"
+      @"\"notifications/cancelled\",\"params\":{\"requestId\":1}}")
+    stringByAppendingString: line (Modern (2, @"tools/list", @{},
+                                           @"2026-07-28"))]
+    dataUsingEncoding: NSUTF8StringEncoding]];
+  for (int i = 0; i < 250 && [[[VEAgentJobs sharedJobs]
+         answerForJob: job][@"state"] isEqual: @"running"]; i++)
+    VETestRun (0.02);
+  PASS ([[[VEAgentJobs sharedJobs] answerForJob: job][@"state"]
+          isEqual: @"cancelled"], "a cancelled request stops it");
+  [to closeFile];
+  for (int i = 0; i < 1000 && [task isRunning]; i++)
+    VETestRun (0.01);
+  PASS (![task isRunning] && [task terminationStatus] == 0, "and ends well");
+  if ([task isRunning])
+    [task terminate];
+  NSString *said = [[[NSString alloc] initWithData:
+    [[output fileHandleForReading] readDataToEndOfFile]
+    encoding: NSUTF8StringEncoding] autorelease];
+  PASS (!Has (said, @"\"id\": 1,") && Has (said, @"\"id\": 2,"),
+        "it is not answered, the next one is");
+  DESTROY (longJob);
+}
+
 static void
 TestPicture (void)
 {
@@ -745,6 +812,7 @@ main (void)
   TestSaving (film);
   TestPlayback (film);
   TestScripts (film);
+  TestCancelledRequest ();
   TestPicture ();
 
   [agent setAllowed: NO error: NULL];
