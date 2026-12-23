@@ -238,6 +238,10 @@ static void testPauses(void)
   PASS_EQUAL(saved(), before, "one step takes all of them back");
 
   /* --- only the selected one --- */
+  /* The text follows the undo a moment later, on a busy machine much later. */
+  for (int i = 0; i < 100 && ([film.text.transcript.items count] < 7
+                       || ![film.text.transcript.items[6] isPause]); i++)
+    [VETestFilm run: 0.1];
   [film clickItem: 6 times: 1 shift: NO];
   [Answer with: ^(NSWindow *window) {
     NSTableView *table =
