@@ -12,12 +12,20 @@
 # Usage: Tests/EndToEnd/record.sh <display number> <test user>
 #
 # Also needs ffmpeg, ffprobe, xterm and jackd, which runs only for this test
-# with devices that do not exist: no real microphone is opened.
+# with devices that do not exist: no real microphone is opened. A build
+# without JACK records the picture alone here.
 
 TEST_NAME=record
 . "$(dirname "$0")/common.sh"
 
-for tool in ffmpeg ffprobe xterm jackd jack_lsp; do
+# A build without JACK (make jack=no) has no sound that is not a real
+# microphone: there the picture alone is recorded.
+WITH_JACK=$(awk '$2 == "VE_JACK" { print $3 }' \
+  "$(dirname "$0")/../../VEBuildOptions.h")
+[ -n "$WITH_JACK" ] || fail "build the application first (no VEBuildOptions.h)"
+SOUND_TOOLS="jackd jack_lsp"
+[ "$WITH_JACK" = 1 ] || SOUND_TOOLS=
+for tool in ffmpeg ffprobe xterm $SOUND_TOOLS; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -38,14 +46,21 @@ finish() {
 trap finish EXIT INT TERM
 
 start_display
-JACK=JACK_DEFAULT_SERVER=ve-record-$1
-(as_user jackd --no-realtime -n "ve-record-$1" -d dummy -r 48000 -p 1024 \
-  >/dev/null 2>&1; :) &
-i=0
-until as_user env "$JACK" JACK_NO_START_SERVER=1 jack_lsp >/dev/null 2>&1; do
-  i=$((i + 1)); [ $i -lt 50 ] || fail "jackd did not start"; sleep 0.1
-done
-SOUND_PID=$(pgrep -n -u "$U" -x jackd)
+JACK=
+SOUND_ARGUMENTS=
+if [ "$WITH_JACK" = 1 ]; then
+  JACK=JACK_DEFAULT_SERVER=ve-record-$1
+  (as_user jackd --no-realtime -n "ve-record-$1" -d dummy -r 48000 -p 1024 \
+    >/dev/null 2>&1; :) &
+  i=0
+  until as_user env "$JACK" JACK_NO_START_SERVER=1 jack_lsp >/dev/null 2>&1; do
+    i=$((i + 1)); [ $i -lt 50 ] || fail "jackd did not start"; sleep 0.1
+  done
+  SOUND_PID=$(pgrep -n -u "$U" -x jackd)
+  SOUND_ARGUMENTS="-VECaptureMicrophone microphone -VECaptureComputerSound YES"
+else
+  echo "This build has no JACK: recording the picture without sound."
+fi
 
 # The program that is shown: white, the size of the screen, without a shell
 # that would keep a history.
@@ -53,8 +68,7 @@ as_user xterm -bg white -fg black -b 0 -geometry 266x76+0+0 -e cat &
 sleep 1
 
 E2E_ENV="$JACK" \
-launch_app -VECaptureSource "screen Entire Screen" \
-  -VECaptureMicrophone microphone -VECaptureComputerSound YES \
+launch_app -VECaptureSource "screen Entire Screen" $SOUND_ARGUMENTS \
   -VECaptureShowsKeys YES -VECaptureCountdown 0 \
   -VECaptureFramesPerSecond 30 -VECaptureStopShortcut control+command+Escape
 
@@ -99,9 +113,15 @@ PICTURE=$(as_user find "$FOLDER" -name 'Screen Recording*.mkv' -newer "$MARK")
 VOICE=$(as_user find "$FOLDER" -name 'Voice*.mka' -newer "$MARK")
 COMPUTER=$(as_user find "$FOLDER" -name 'Computer Sound*.mka' -newer "$MARK")
 # The home folder may be closed to others.
-as_user test -f "$PICTURE" && as_user test -f "$VOICE" &&
-  as_user test -f "$COMPUTER" ||
-  fail "picture, voice and computer sound are not all there"
+as_user test -f "$PICTURE" || fail "the picture is not there"
+if [ "$WITH_JACK" = 1 ]; then
+  as_user test -f "$VOICE" && as_user test -f "$COMPUTER" ||
+    fail "voice and computer sound are not both there"
+  SOUNDS="two sounds of the same length"
+else
+  [ -z "$VOICE$COMPUTER" ] || fail "a build without JACK recorded a sound"
+  SOUNDS="no sound"
+fi
 as_user find "$FOLDER" -name '*.recording' -newer "$MARK" | grep -q . &&
   fail "parts of the recording were left behind"
 probe() { as_user ffprobe -v error -show_entries "$1" -of csv=p=0 "$2"; }
@@ -111,12 +131,12 @@ GAPS=$(probe packet=pts_time "$PICTURE" | sort -n |
   awk 'NR > 1 && $1 - p > 0.05 { n++ } { p = $1 } END { print n + 0 }')
 [ "$GAPS" -eq 0 ] || fail "$GAPS frames are missing"
 A=$(probe format=duration "$PICTURE")
-for sound in "$VOICE" "$COMPUTER"; do
+for sound in ${VOICE:+"$VOICE"} ${COMPUTER:+"$COMPUTER"}; do
   B=$(probe format=duration "$sound")
   awk -v a="$A" -v b="$B" 'BEGIN { exit !(b - a < 0.05 && a - b < 0.05) }' ||
     fail "$sound is $B s long, the picture $A s"
 done
-pass "picture $SIZE, $A s without a gap, two sounds of the same length"
+pass "picture $SIZE, $A s without a gap, $SOUNDS"
 
 # VideoEdit is dark or grey where the shown program is white.
 brightness() {
@@ -154,9 +174,21 @@ echo "$SECRET" | as_user tee "$WORK/planted" >/dev/null
 as_user rm "$WORK/planted"
 # The project as the user saves it.
 x mousemove 700 60 click 1 sleep 0.3 key alt+s
-drive wait_until --class NSButton --text Save --window "Save" --timeout 10 \
-  >/dev/null || fail "the save panel did not open"
+# The desktop's panel saves with "Save" and has the name ready to be typed
+# over; GNUstep's own says "OK" and its field for the name is clicked first.
+i=0
+until BUTTON=$(drive get_full_tree | awk -F'\t' '$10 == "Save" &&
+    $2 == "NSButton" && ($3 == "Save" || $3 == "OK") { print $3; exit }') &&
+    [ -n "$BUTTON" ]; do
+  i=$((i + 1)); [ $i -lt 40 ] || fail "the save panel did not open"
+  sleep 0.25
+done
 sleep 0.5
+if [ "$BUTTON" = OK ]; then
+  NAME=$(drive get_full_tree | awk -F'\t' \
+    '$10 == "Save" && $2 == "NSForm" { print $9; exit }')
+  click_widget "$NAME"; sleep 0.3; click_widget "$NAME"; sleep 0.3
+fi
 x key ctrl+a type --delay 30 "$WORK/film.veproject"
 x key Return
 i=0

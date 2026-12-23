@@ -35,5 +35,10 @@ if [ -z "${E2E_THEME+set}" ]; then
   E2E_THEME=
   [ ! -d "$SYSTEM_LIBRARY/Themes/Eau.theme" ] || E2E_THEME=Eau
 fi
-# Passed on to the application as they are.
+# Passed on to the application as they are. With GNUstep's own theme the
+# title bars are left to a window manager, and the test display has none: no
+# window is then the main one and a menu command finds no project. So there
+# GNUstep is told to see to its windows itself.
 THEME_ARGUMENTS=${E2E_THEME:+-GSTheme $E2E_THEME}
+[ "$E2E_THEME" = Eau ] ||
+  THEME_ARGUMENTS="$THEME_ARGUMENTS -GSBackHandlesWindowDecorations NO"

@@ -38,11 +38,7 @@ launch_app -NSDefaultOpenDirectory "$WORK/media"
 
 # Import: File > Import Media..., choose the fixture, Open.
 choose_item File "Import Media..."
-drive wait_until --class NSTableViewRow --text clip.mp4 --window "Import Media" \
-  --timeout 10 >/dev/null || fail "Import Media panel did not open"
-click_widget "$(widget_id NSTableViewRow clip.mp4 "Import Media")"
-sleep 0.5
-click_widget "$(widget_id NSButton Open "Import Media")"
+choose_file "Import Media" clip.mp4
 # The panel is kept for reuse and stays in the widget tree after it closed.
 # The media have arrived when the media browser hides both the button that an
 # empty library shows and the one that stops the reading of files.

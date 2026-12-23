@@ -95,13 +95,24 @@ hidden_flag() {
     '$2 == "NSButton" && $3 == t { print $7; exit }'
 }
 
-# Chooses an item of a top level menu by the titles of both. Their places
+# Chooses an item of a top level menu by the titles of both; Undo and Redo
+# are found with the name of the step after them as well. Their places
 # differ: every new command moves the items, and where the menu is not a bar
 # GNUstep takes the application's own menu apart, so that File comes first.
+# Where the menus are windows of the application and not a bar of the
+# desktop, an item learns whether it can be chosen when its menu is opened:
+# the menu is opened and closed with the mouse first.
 choose_item() {
+  top=$(drive get_full_tree | awk -F'\t' -v m="$1" \
+    '$2 == "NSMenuItem" && $3 == m && $7 == 0 { print $9; exit }')
+  if [ -n "$top" ]; then
+    click_widget "$top"; sleep 0.5
+    click_widget "$top"; sleep 0.3
+  fi
   places=$(drive menu | awk -F'\t' -v m="$1" -v t="$2" \
     '$1 == 0 { top = $3; place = $2 }
-     $1 == 1 && top == m && $3 == t { print place, $2; exit }')
+     $1 == 1 && top == m && ($3 == t || index($3, t " ") == 1) {
+       print place, $2; exit }')
   [ -n "$places" ] || fail "no menu item \"$2\" in \"$1\""
   drive menu_invoke $places >/dev/null
 }
@@ -119,6 +130,35 @@ click_widget() {
   set -- $(center_of "$1")
   [ $# -eq 2 ] || fail "widget to click not found"
   DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" mousedown 1 sleep 0.2 mouseup 1
+}
+
+# Chooses a file in an open panel by the panel's title and the file's name.
+# The desktop's panel lists the files in a table and opens with "Open";
+# GNUstep's own has a browser, whose cells are not widgets, and a field for
+# the name that it types into, and opens with "OK".
+choose_file() {
+  i=0
+  until kind=$(drive get_full_tree | awk -F'\t' -v w="$1" -v t="$2" '
+      $10 == w && $2 == "NSTableViewRow" && $3 == t { print "table"; exit }
+      $10 == w && $2 == "NSBrowser" { print "browser"; exit }') &&
+      [ -n "$kind" ]; do
+    i=$((i + 1)); [ $i -lt 40 ] || fail "the panel \"$1\" did not open"
+    sleep 0.25
+  done
+  if [ "$kind" = table ]; then
+    click_widget "$(widget_id NSTableViewRow "$2" "$1")"
+    sleep 0.5
+    click_widget "$(widget_id NSButton Open "$1")"
+  else
+    name=$(drive get_full_tree | awk -F'\t' -v w="$1" \
+      '$10 == w && $2 == "NSForm" { print $9; exit }')
+    # The first click into a new panel only makes it the one that is typed
+    # into where no window manager does that.
+    click_widget "$name"; sleep 0.3; click_widget "$name"; sleep 0.3
+    DISPLAY=$DISPLAY_NAME xdotool type --delay 40 "$2"
+    sleep 0.3
+    click_widget "$(widget_id NSButton OK "$1")"
+  fi
 }
 
 start_display() {
