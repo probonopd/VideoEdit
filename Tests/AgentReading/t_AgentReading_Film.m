@@ -174,6 +174,19 @@ static void TestTimeline(void)
        && all[@"transitions"][@"out"] == nil,
        "a transition is told at the edge where it is seen");
 
+  PASS_EQUAL(VEReading(document, @"getTimeline", @{ @"clip": clip.uniqueID },
+                       &error), all,
+             "the timeline gives the same for an assistant with few tools");
+  PASS([VEReading(document, @"getTimeline", @{ @"what": @"media" }, &error)
+          [@"media"] count] == 1
+       && [VEReading(document, @"getTimeline", @{ @"what": @"subtitles",
+            @"from": @1 }, &error)[@"subtitles"] count] == 0
+       && [VEReading(document, @"getTimeline", @{ @"what": @"clips" },
+            &error)[@"tracks"] count] > 0, "and the other lists");
+  PASS([VEReadingError(document, @"getTimeline", @{ @"what": @"media",
+         @"from": @1 }) code] == VEAgentErrorParameters,
+       "with nothing ignored");
+
   /* What is wrong is said. */
   PASS([VEReadingError(document, @"getClip", @{ @"clip": @"x" }) code]
          == VEAgentErrorParameters
@@ -182,7 +195,7 @@ static void TestTimeline(void)
   PASS([VEReadingError(document, @"getTimeline", @{ @"form": @1 }) code]
          == VEAgentErrorParameters
        && [[VEReadingError(document, @"getTimeline", @{ @"form": @1 })
-            localizedDescription] rangeOfString: @"from, limit, to"].location
+            localizedDescription] rangeOfString: @"clip, from, limit, to"].location
          != NSNotFound, "an unknown parameter is refused with the known ones");
   for (NSDictionary *wrong in @[ @{ @"limit": @0 }, @{ @"limit": @1.5 },
          @{ @"from": @"soon" }, @{ @"from": @-1 }, @{ @"to": @99 },

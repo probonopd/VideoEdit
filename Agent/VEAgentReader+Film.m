@@ -57,8 +57,15 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
          @"The clips of the film by track, with their ids, their times in the "
          @"film (start, end) and in their media (in, out), and what is set on "
          @"them. Without \"from\" and \"to\" all of it; \"leftOut\" says "
-         @"where to go on.",
+         @"where to go on. With \"clip\" everything about that one: effects "
+         @"with values and ranges, keyframes, transitions, sound. With "
+         @"\"what\" the files of the media library, the markers or the "
+         @"subtitles instead.",
        @"inputSchema": VEAgentParameters (@{
+         @"clip": VEAgentTextSchema (@"The id of a clip, and nothing else."),
+         @"what": VEAgentWordSchema (
+           @[ @"clips", @"media", @"markers", @"subtitles" ],
+           @"What to list; clips without it."),
          @"from": from, @"to": to,
          @"limit": VEAgentNumberSchema (@"integer", 1, kMostClips,
            @"The most clips to list; 100 without it.") }, nil) },
@@ -304,10 +311,22 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
 + (id)getTimeline:(NSDictionary *)params document:(VideoDocument *)document
             error:(NSError **)error
 {
+  /* The other lists are here, too, because an assistant is offered few
+   * tools. Their own methods refuse what does not fit them. */
+  NSDictionary *others = @{ @"media": @"listMedia",
+    @"markers": @"listMarkers", @"subtitles": @"getSubtitles" };
+  NSString *other = params[@"what"] == nil ? nil : others[params[@"what"]];
+  NSMutableDictionary *rest =
+    [NSMutableDictionary dictionaryWithDictionary: params];
+  [rest removeObjectForKey: @"what"];
+  if (other != nil || rest[@"clip"] != nil)
+    return [self callMethod: other ?: @"getClip" params: rest
+                   document: document error: error];
+
   VEProject *project = document.project;
   VETimeline *timeline = project.timeline;
   double from = 0.0, to = 0.0;
-  if (([timeline totalDuration] > 0.0 || [params count] > 0)
+  if (([timeline totalDuration] > 0.0 || [rest count] > 0)
       && ![self range: &from to: &to ofParams: params document: document
                 error: error])
     return nil;

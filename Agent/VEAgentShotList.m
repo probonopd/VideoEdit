@@ -292,6 +292,19 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
                    [spans componentsJoinedByString: @", "]];
 }
 
+/* Whether sound is heard there that nobody could look at. */
++ (BOOL)isSoundUnknownIn:(NSArray<VEAgentFootage *> *)footage
+                  sounds:(NSDictionary *)sounds
+                    from:(double)from to:(double)to
+{
+  for (VEAgentFootage *item in footage)
+    if (item.isHeard && item.from < to && item.to > from
+        && (item.path == nil || sounds[item.path] == nil
+            || sounds[item.path][@"unreadable"] != nil))
+      return YES;
+  return NO;
+}
+
 /* The ranges of a list of the sound scans over all clips that are heard. */
 + (Ranges *)rangesOf:(NSString *)list
            inFootage:(NSArray<VEAgentFootage *> *)footage
@@ -563,6 +576,9 @@ static NSArray *Before (NSArray<NSDictionary *> *entries, double time)
              Heard (@"silence", silence, shot->from, shot->to) ?: @"" ])
         if ([text length] > 0)
           [heard addObject: text];
+      if ([self isSoundUnknownIn: footage sounds: sounds from: shot->from
+                              to: shot->to])
+        [heard addObject: @"sound that cannot be read"];
       shot->entry[@"heard"] = [heard count] == 0 ? @"other sound"
         : [heard componentsJoinedByString: @"; "];
     }
