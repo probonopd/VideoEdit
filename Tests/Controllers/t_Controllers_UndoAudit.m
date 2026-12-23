@@ -28,6 +28,7 @@
 #import "MediaLibraryController.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VEFilmEdits.h"
 #import "VERemoveRangeCommand.h"
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
@@ -710,6 +711,9 @@ static void auditLibraryAndPanels(void)
     initWithProject: project subtitles: @[ hello ] name: @"Subtitles"]);
   auditCommand(@"Ripple Delete Range", [[VERemoveRangeCommand alloc]
     initWithProject: project from: 1.0 to: 2.0 closesGap: YES]);
+  auditCommand(@"Cutting several ranges at once",
+    [[VEFilmEdits commandToCutRanges: @[ @[ @1.0, @2.0 ], @[ @5.0, @5.4 ] ]
+      soundFade: 0.03 name: @"Cut" inProject: project] retain]);
   auditCommand(@"Lift Range", [[VERemoveRangeCommand alloc]
     initWithProject: project from: 1.0 to: 2.0 closesGap: NO]);
   auditCommand(@"The mixer", [[VETrackStateCommand alloc]

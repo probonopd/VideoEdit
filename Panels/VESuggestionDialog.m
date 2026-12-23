@@ -68,6 +68,7 @@ static const CGFloat kListHeight = 110.0;
   [_text release];
   [_lines release];
   [_show release];
+  [_summary release];
   [super dealloc];
 }
 
@@ -177,6 +178,8 @@ static const CGFloat kListHeight = 110.0;
 - (void)updateConfirm
 {
   [_confirm setEnabled: [_wanted count] > 0];
+  if (_summary != nil)
+    self.text = _summary(_wanted);
 }
 
 - (void)changeChoice:(id)sender

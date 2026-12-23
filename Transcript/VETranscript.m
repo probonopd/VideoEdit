@@ -296,6 +296,13 @@ static const NSUInteger kBrokenOffWords = 3;
   return plain;
 }
 
++ (BOOL)words:(NSArray<VESpokenWord *> *)words containText:(NSString *)text
+{
+  VETranscript *heard = [[VETranscript new] autorelease];
+  heard->_items = [words copy];
+  return [[heard rangesOfText: text] count] > 0;
+}
+
 - (NSArray<NSValue *> *)rangesOfText:(NSString *)text
 {
   NSArray<NSString *> *wanted = [VETranscript plainWordsOf: text];

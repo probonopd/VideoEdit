@@ -261,19 +261,18 @@ static NSError *Problem(NSString *format, ...)
 
 /* The sound on both sides of a cut that has just been made. */
 + (VECommand *)commandToFade:(double)fade aroundCutAt:(double)time
-                   inProject:(VEProject *)project
+                        name:(NSString *)name inProject:(VEProject *)project
 {
   NSMutableArray<VEClip *> *touched = [NSMutableArray array];
   for (VETrack *track in project.timeline.tracks)
     for (VEClip *left in track.clips)
       for (VEClip *right in track.clips)
         if (left != right && [project hasSound: left]
-            && [left.assetID isEqualToString: right.assetID]
+            && [project hasSound: right]
             && fabs(left.timelineEnd - time) < kSame
             && fabs(right.timelineStart - time) < kSame)
           [touched addObjectsFromArray: @[ left, right ]];
-  return [self commandToChangeClips: touched inProject: project
-                               name: _(@"Cut Pauses")
+  return [self commandToChangeClips: touched inProject: project name: name
                            mutation: ^(VEClip *clip) {
     double most = MIN(fade, clip.timelineDuration / 2.0);
     if (fabs(clip.timelineEnd - time) < kSame)
@@ -291,6 +290,15 @@ static NSError *Problem(NSString *format, ...)
 {
   if (![self checkRanges: ranges ofClip: clip error: error])
     return nil;
+  return [self commandToCutRanges: ranges soundFade: fade
+                             name: _(@"Cut Pauses") inProject: project];
+}
+
++ (VECommand *)commandToCutRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+                        soundFade:(double)fade
+                             name:(NSString *)name
+                        inProject:(VEProject *)project
+{
   NSMutableArray<VECommandBuilder> *steps = [NSMutableArray array];
   /* From the end, so that the times of the others stay right. */
   for (NSArray<NSNumber *> *range in [ranges reverseObjectEnumerator])
@@ -304,12 +312,12 @@ static NSError *Problem(NSString *format, ...)
       if (fade > 0.0)
         [steps addObject: [[^VECommand *(NSError **problem) {
           (void)problem;
-          return [self commandToFade: fade aroundCutAt: from
+          return [self commandToFade: fade aroundCutAt: from name: name
                            inProject: project];
         } copy] autorelease]];
     }
-  return [[[VEBatchCommand alloc] initWithName: _(@"Cut Pauses")
-                                      builders: steps] autorelease];
+  return [[[VEBatchCommand alloc] initWithName: name builders: steps]
+           autorelease];
 }
 
 + (VECommand *)commandToShortenRanges:(NSArray<NSArray<NSNumber *> *> *)ranges

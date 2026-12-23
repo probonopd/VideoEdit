@@ -107,6 +107,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_missingIDs release];
   [_thumbnailCache release];
   [_soundBars release];
+  [_alsoFinds release];
   [super dealloc];
 }
 
@@ -372,6 +373,11 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 #pragma mark - Filter and sort
 
+- (NSSearchField *)searchField
+{
+  return _searchField;
+}
+
 - (void)filterChanged:(id)sender
 {
   (void) sender;
@@ -402,7 +408,8 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   for (VEMediaAsset *asset in _assets)
     {
       if (needle.length == 0
-          || [[asset.name lowercaseString] containsString: needle])
+          || [[asset.name lowercaseString] containsString: needle]
+          || (_alsoFinds != nil && _alsoFinds(asset, needle)))
         [filtered addObject: asset];
     }
 

@@ -139,6 +139,28 @@ NSString * const VEFilmSpeechDidChangeNotification =
         language: [VEPreferences sharedPreferences].speechLanguage];
 }
 
+- (BOOL)isText:(NSString *)text saidInAsset:(VEMediaAsset *)asset
+{
+  NSArray<VESpokenWord *> *words = [self speechOfAsset: asset].words;
+  if ([words count] == 0)
+    return NO;
+  NSDictionary<NSString *, NSString *> *corrections =
+    _document.project.spokenCorrections[asset.uniqueID];
+  if ([corrections count] > 0)
+    {
+      NSMutableArray<VESpokenWord *> *corrected = [NSMutableArray array];
+      for (VESpokenWord *word in words)
+        {
+          NSString *right = corrections[[word key]];
+          [corrected addObject: right == nil ? word
+            : [VESpokenWord wordWithText: right start: word.start
+                                     end: word.end confidence: 1.0]];
+        }
+      words = corrected;
+    }
+  return [VETranscript words: words containText: text];
+}
+
 - (VETranscript *)transcript
 {
   if (_document == nil)

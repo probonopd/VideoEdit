@@ -23,7 +23,7 @@
 #import "ViewerController.h"
 #import "VEBuildOptions.h"
 #if VE_SPEECH
-#import "VETranscriptController.h"
+#import "VETranscriptController+Edits.h"
 #endif
 
 /* A selector made from a string can be another pointer than the same one
