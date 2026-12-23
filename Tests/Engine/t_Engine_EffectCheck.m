@@ -160,6 +160,39 @@ static void checkEffects(void)
   c = greyWith(@"opacity", @{ @"opacity": @0.5 });
   PASS(is(light(c), 0.2, 0.03), "half the opacity over black (%.2f)", light(c));
 
+  /* Looks: what they do to red and to grey, all of it and half. */
+  c = cornerWith(@"black-white", @{});
+  PASS(is(c.r, c.g, 0.02) && is(c.g, c.b, 0.02) && is(c.r, 0.21, 0.06),
+       "red in black and white is a dark grey (%.2f %.2f %.2f)",
+       c.r, c.g, c.b);
+  c = cornerWith(@"black-white", @{ @"amount": @0.5 });
+  PASS(is(c.r, 0.6, 0.06) && is(c.g, 0.1, 0.05),
+       "half of it is half as red (%.2f %.2f %.2f)", c.r, c.g, c.b);
+  c = greyWith(@"sepia", @{});
+  PASS(c.r > c.g + 0.02 && c.g > c.b + 0.05, "sepia is brown "
+       "(%.2f %.2f %.2f)", c.r, c.g, c.b);
+  c = greyWith(@"warm", @{});
+  PASS(c.r > 0.41 && c.b < 0.35, "warm has more red than blue (%.2f %.2f "
+       "%.2f)", c.r, c.g, c.b);
+  c = greyWith(@"cool", @{});
+  PASS(c.b > 0.41 && c.r < 0.37, "cool the other way round (%.2f %.2f %.2f)",
+       c.r, c.g, c.b);
+  c = greyWith(@"vintage", @{});
+  PASS(c.r > c.b + 0.03, "vintage is yellowish (%.2f %.2f %.2f)",
+       c.r, c.g, c.b);
+  Colour full = cornerWith(@"saturation", @{ @"level": @1.0 });
+  c = cornerWith(@"faded", @{});
+  PASS(c.g > full.g + 0.1 && c.r < full.r, "faded colors are pale "
+       "(%.2f %.2f %.2f)", c.r, c.g, c.b);
+  for (NSString *look in @[ @"black-white", @"sepia", @"warm", @"cool",
+                            @"faded", @"vintage", @"dramatic", @"vivid" ])
+    {
+      c = greyWith(look, @{ @"amount": @0.0 });
+      PASS(is(c.r, grey.r, 0.02) && is(c.g, grey.g, 0.02)
+           && is(c.b, grey.b, 0.02), "none of %s changes nothing",
+           look.UTF8String);
+    }
+
   NSData *picture = pictureOf(VETestCornersMP4(),
                               @[ effect(@"crop", @{ @"left": @25.0,
                                                     @"top": @10.0 }) ]);

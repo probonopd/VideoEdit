@@ -52,8 +52,8 @@ below.
 | Straighten a sideways clip | n.a. | pass | pass | n.a. | pass | pass | A phone video with a rotation mark is upright by itself |
 | Keep the sound and show other pictures | pass | pass | pass | pass | pass | - | Drag the picture to V2, the storyline closes up |
 | Crop | pass | pass | pass | pass | pass | pass | Clip > Effects > Transform; leaves a black border |
-| Brighten, match the look of two shots | - | - | - | - | - | - | Not tried in the second round |
-| Black and white | part | pass | pass | pass | pass | pass | Saturation at 0; no style of that name in Looks, J37 |
+| Brighten, match the look of two shots | pass | pass | pass | pass | - | - | Clip > Effects > Match Color to Previous Clip and White Balance |
+| Black and white | pass | pass | pass | pass | pass | - | Clip > Effects > Looks > Black and White, with an amount |
 | Picture in picture | part | pass | pass | pass | pass | pass | Drag to V2, then Scale and Position, which are typed as numbers |
 | Blur | pass | pass | pass | pass | pass | pass | |
 | Steady a shaky shot | pass | pass | - | - | pass | - | Stabilization is stored; the test shots do not shake, so the result was not judged |
@@ -95,7 +95,7 @@ below.
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Slide show with music | pass | pass | pass | pass | pass | pass | Shift click and Return adds all photos in order |
-| Pan and zoom | pass | pass | part | pass | pass | part | For several photos at once; J36 |
+| Pan and zoom | pass | pass | pass | pass | pass | pass | For several photos at once; the picture covers the frame, measured in the film |
 | Change how long every photo stays | pass | pass | pass | pass | pass | pass | Clip > Duration for all selected photos |
 
 ## Finish
@@ -328,7 +328,8 @@ Status 2026-12-23: fixed, tried.
 **J28. The shape of the film cannot be seen or changed.** Owner: inspector, model/document.
 An upright film is only possible by choosing the template when the project is made; the viewer shows no frame around an
 empty one, and there is no setting later. Fix: frame size and rate in the project's inspector page.
-Status 2026-12-23: open.
+Status 2026-12-23: fixed. Frame Size and Frame Rate in the project's inspector page; Clip > Spatial Conform fills the
+frame with a clip of another shape.
 
 ## Awkward
 
@@ -361,9 +362,11 @@ Steps: 10 s of film, one marker "The Dog" at 4 s, export with Include Chapter Ma
 chapter at 0 when the first marker is later (`Workers/VEExportFinisher.m` `+chapterMetadataForMarkers:duration:`). The
 option is off, and behind More Settings, even when the film has markers with names.
 
-**J36. Pan and Zoom shows a black edge** for a photo of 4:3 in a film of 16:9. Owner: engine. Status 2026-12-23: open.
+**J36. Pan and Zoom shows a black edge** for a photo of 4:3 in a film of 16:9. Owner: engine.
+Status 2026-12-23: fixed.
 
-**J37. Looks have no Black and White.** Owner: inspector. Status 2026-12-23: open. Saturation at 0 does it.
+**J37. Looks have no Black and White.** Owner: inspector.
+Status 2026-12-23: fixed. Eight looks, each with an amount; a new one takes the place of the old.
 
 **J38. Found and fixed in the second round.** Owner: menus/timeline.
 

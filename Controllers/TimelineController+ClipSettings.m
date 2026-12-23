@@ -77,6 +77,14 @@ static NSDictionary *StartingValues(NSString *effectID, VEProjectSettings *film)
   return values[effectID];
 }
 
+/* A look that is made of colors; a LUT is a file that can go with it. */
+static BOOL IsLook(NSString *effectID)
+{
+  VEEffectDefinition *definition =
+    [VEEffectCatalog definitionForEffectID: effectID];
+  return definition.category == VEEffectCategoryLook && !definition.needsFile;
+}
+
 static BOOL HasEffect(VEClip *clip, NSString *effectID)
 {
   for (VEEffect *effect in clip.effects)
@@ -524,6 +532,16 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
                }
              if (path != nil)
                effect.filePath = path;
+             /* One look takes the place of another. */
+             if (IsLook(effectID))
+               for (NSUInteger i = 0; i < [clip.effects count]; i++)
+                 if (IsLook(clip.effects[i].effectID))
+                   {
+                     [clip.effects replaceObjectAtIndex: i
+                                             withObject: effect];
+                     [effect release];
+                     return;
+                   }
              [clip.effects addObject: effect];
              [effect release];
            }];

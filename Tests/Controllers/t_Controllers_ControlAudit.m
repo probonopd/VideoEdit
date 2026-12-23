@@ -19,6 +19,7 @@
 #import "MainWindowController.h"
 #import "NewProjectDialogController.h"
 #import "TimelineController.h"
+#import "TimelineController+Color.h"
 #import "TimelineController+Recording.h"
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
@@ -603,6 +604,8 @@ int main(void)
   pick(@"Zoom to Area", ^{
     [document.timelineController chooseAreaToZoomTo]; });
   pick(@"Hide Area", ^{ [document.timelineController chooseAreaToHide]; });
+  pick(@"White Balance", ^{
+    [document.timelineController chooseAreaToBalance]; });
 
   /* --- panels --- */
 #define PANEL(name, panel) do { NSWindow *w = (panel); waitABit(); \

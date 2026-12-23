@@ -8,6 +8,7 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Color.h"
 #import "TimelineController+Recording.h"
 #import "TimelineController+Suggestions.h"
 #import "InspectorController.h"
@@ -310,6 +311,18 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
 {
   [self.veDocument.timelineController
     addLookWithIDToSelectedClips: [sender representedObject]];
+}
+
+- (void)matchColor:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController matchColorToPreviousClip];
+}
+
+- (void)setWhiteBalance:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToBalance];
 }
 
 - (void)removeClipEffects:(id)sender

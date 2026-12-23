@@ -177,6 +177,73 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
   return YES;
 }
 
+#pragma mark - Looks
+
+/* A look mixes each of red, green and blue anew from all three. */
+typedef struct
+{
+  NSString *effectID;
+  double mix[9];
+} VELookMix;
+
+static const VELookMix kLookMixes[] = {
+  { @"black-white", { 0.2126, 0.7152, 0.0722,
+                      0.2126, 0.7152, 0.0722,
+                      0.2126, 0.7152, 0.0722 } },
+  /* The usual numbers for sepia, darker so that white does not clip. */
+  { @"sepia", { 0.291, 0.569, 0.140,
+                0.258, 0.508, 0.124,
+                0.201, 0.395, 0.097 } },
+  { @"warm", { 1.08, 0.0, 0.0,  0.0, 1.01, 0.0,  0.0, 0.0, 0.83 } },
+  { @"cool", { 0.84, 0.0, 0.0,  0.0, 0.99, 0.0,  0.0, 0.0, 1.10 } }
+};
+
+/* Or it changes contrast, saturation, brightness and the middle of red and
+ * blue: what is added to each when all of the look is there. */
+typedef struct
+{
+  NSString *effectID;
+  double contrast, saturation, brightness, red, blue;
+} VELookTone;
+
+static const VELookTone kLookTones[] = {
+  { @"faded", -0.30, -0.45, 0.04, 0.0, 0.0 },
+  { @"vintage", -0.12, -0.35, 0.0, 0.12, -0.18 },
+  { @"dramatic", 0.30, 0.30, -0.04, 0.0, 0.0 },
+  { @"vivid", 0.12, 0.45, 0.0, 0.0, 0.0 }
+};
+
+static VEFilterSpec *VEFilterForLook(NSString *effectID, double amount)
+{
+  for (size_t i = 0; i < sizeof(kLookMixes) / sizeof(kLookMixes[0]); i++)
+    if ([effectID isEqualToString: kLookMixes[i].effectID])
+      {
+        NSMutableDictionary *settings = [NSMutableDictionary dictionary];
+        const char *channels = "rgb";
+        for (int j = 0; j < 9; j++)
+          {
+            double plain = j / 3 == j % 3 ? 1.0 : 0.0;
+            settings[[NSString stringWithFormat: @"av.%c%c", channels[j / 3],
+                               channels[j % 3]]] =
+              VEFraction(plain + (kLookMixes[i].mix[j] - plain) * amount);
+          }
+        return [VEFilterSpec filterWithService: @"avfilter.colorchannelmixer"
+                                      settings: settings];
+      }
+  for (size_t i = 0; i < sizeof(kLookTones) / sizeof(kLookTones[0]); i++)
+    if ([effectID isEqualToString: kLookTones[i].effectID])
+      {
+        VELookTone tone = kLookTones[i];
+        return [VEFilterSpec filterWithService: @"avfilter.eq" settings: @{
+          @"av.contrast": VEFraction(1.0 + tone.contrast * amount),
+          @"av.saturation": VEFraction(1.0 + tone.saturation * amount),
+          @"av.brightness": VEFraction(tone.brightness * amount),
+          @"av.gamma_r": VEFraction(1.0 + tone.red * amount),
+          @"av.gamma_b": VEFraction(1.0 + tone.blue * amount) }];
+      }
+  return nil;
+}
+
 @implementation VEClipFilters
 {
   VEClip *_clip;
@@ -234,6 +301,10 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
   NSString *service = nil;
   NSDictionary<NSString *, NSString *> *settings = nil;
 
+  VEFilterSpec *look =
+    VEFilterForLook(eid, [effect valueForParameterNamed: @"amount"]);
+  if (look != nil)
+    return look;
   if ([eid isEqualToString: @"brightness"])
     {
       service = @"brightness";

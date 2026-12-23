@@ -146,6 +146,11 @@ static NSDictionary *Short(NSDictionary *entry)
                                kItems: items }];
     }
   [entries addObject: @{}];
+  [entries addObject: Item(_(@"Match Color to Previous Clip"),
+                           @selector(matchColor:))];
+  [entries addObject: Item(_(@"White Balance..."),
+                           @selector(setWhiteBalance:))];
+  [entries addObject: @{}];
   [entries addObject: Item(_(@"Remove All Effects"),
                            @selector(removeClipEffects:))];
   return entries;
