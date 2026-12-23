@@ -50,6 +50,7 @@
 #import "VEClipStateCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 @interface TimelineController (Testing) <VETimelineViewDelegate>
 @end

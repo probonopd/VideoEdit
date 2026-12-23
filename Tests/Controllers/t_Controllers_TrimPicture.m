@@ -23,6 +23,7 @@
 #import "VETimelineView.h"
 #import "VETrack.h"
 #import "VEViewerFrameView.h"
+#include <unistd.h>
 
 @interface VETimelineView (UnderTest)
 - (NSString *)trimReadout;

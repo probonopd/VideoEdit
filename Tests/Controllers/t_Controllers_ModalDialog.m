@@ -27,6 +27,7 @@
 #import "VETimeline.h"
 #import "VETimelineView.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 @interface ExportPanel (Tested)
 - (BOOL)mayReplaceFileAtPath:(NSString *)path;

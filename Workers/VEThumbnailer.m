@@ -10,6 +10,7 @@
 #import "VEProbeWorker.h"
 #import "VEThumbnailCache.h"
 #import "NSTask+VELaunch.h"
+#include <unistd.h>
 
 @implementation VEThumbnailer
 

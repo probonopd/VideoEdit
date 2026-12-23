@@ -28,6 +28,7 @@
 #import "../../Workers/VEWaveformStore.h"
 #import "VETestFixtures.h"
 #import "VETestMeasure.h"
+#include <unistd.h>
 
 static NSString *made(NSString *name, NSString *arguments)
 {

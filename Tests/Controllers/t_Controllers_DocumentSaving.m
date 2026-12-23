@@ -19,6 +19,7 @@
 
 #include <signal.h>
 #include <sys/resource.h>
+#include <unistd.h>
 
 static NSMutableArray<NSString *> *messages;
 

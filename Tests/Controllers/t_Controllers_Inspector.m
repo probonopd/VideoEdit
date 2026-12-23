@@ -34,6 +34,7 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 @interface InspectorController (Testing)
 - (void)addAudioEffectOfType:(NSMenuItem *)sender;

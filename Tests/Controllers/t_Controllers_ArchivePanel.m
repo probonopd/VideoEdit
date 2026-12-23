@@ -13,6 +13,7 @@
 #import "VEArchivePanel.h"
 #import "VEMediaAsset.h"
 #import "VEProject.h"
+#include <unistd.h>
 
 static const unsigned long long kFilmBytes = 1500000000ULL;
 

@@ -19,6 +19,7 @@
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
 #import "VETimelinePasteboard.h"
+#include <unistd.h>
 
 static VEClip *addClip(VETimeline *timeline, VETrackKind kind, double start,
                        double length)

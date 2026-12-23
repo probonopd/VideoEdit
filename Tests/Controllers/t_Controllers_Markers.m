@@ -22,6 +22,7 @@
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
 #import "VETextPrompt.h"
+#include <unistd.h>
 
 #define PASS_NEAR(v, want, desc) \
   do { double v_ = (v), w_ = (want); \

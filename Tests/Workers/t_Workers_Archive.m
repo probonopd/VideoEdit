@@ -16,6 +16,7 @@
 #import "VETimeline.h"
 #import "VEClip.h"
 #import "VEEffect.h"
+#include <unistd.h>
 
 static NSString *base;
 

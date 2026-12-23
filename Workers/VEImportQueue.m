@@ -5,6 +5,7 @@
  */
 
 #import "VEImportQueue.h"
+#import "NSString+VEOrder.h"
 #import "VEBackgroundTask.h"
 #import "VEProbeWorker.h"
 #import "VEThumbnailer.h"
@@ -198,7 +199,7 @@ NSString * const VEImportQueueAssetKey = @"asset";
         if ([extensions containsObject:
                [[entry pathExtension] lowercaseString]])
           [inside addObject: entry];
-      [inside sortUsingSelector: @selector(localizedStandardCompare:)];
+      [inside sortUsingSelector: @selector(ve_compareAsName:)];
       for (NSString *entry in inside)
         [found addObject: [NSURL fileURLWithPath:
           [path stringByAppendingPathComponent: entry]]];

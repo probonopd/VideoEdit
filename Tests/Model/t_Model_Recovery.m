@@ -12,6 +12,7 @@
 #import "Testing.h"
 #import "VERecoveryStore.h"
 #import "VEProject.h"
+#include <unistd.h>
 
 static NSString *TemporaryDirectory(void)
 {

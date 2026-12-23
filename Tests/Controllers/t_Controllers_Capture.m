@@ -36,6 +36,7 @@
 #import <objc/runtime.h>
 #import "VERecoveryStore.h"
 #import "VEJackLink.h"
+#include <unistd.h>
 
 @interface VECapturePanel (CaptureTestAccess)
 @end

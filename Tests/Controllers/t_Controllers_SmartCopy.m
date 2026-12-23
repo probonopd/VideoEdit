@@ -37,6 +37,7 @@
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
 #import "VETrack.h"
+#include <unistd.h>
 
 static NSString *dir = nil;
 static NSString *fixtures = nil;

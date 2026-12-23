@@ -7,6 +7,7 @@
 #import "VEThumbnailCache.h"
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
+#include <unistd.h>
 
 static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 

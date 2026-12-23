@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureSource.h"
+#import "NSString+VEOrder.h"
 #if VE_UPLOAD
 #import "VELiveFeed.h"
 #endif
@@ -97,7 +98,7 @@
     return sources;
   NSArray *entries = [[[NSFileManager defaultManager]
     contentsOfDirectoryAtPath: @"/dev" error: NULL]
-    sortedArrayUsingSelector: @selector(localizedStandardCompare:)];
+    sortedArrayUsingSelector: @selector(ve_compareAsName:)];
   for (NSString *entry in entries)
     {
       if (![entry hasPrefix: @"video"])

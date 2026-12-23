@@ -22,6 +22,7 @@
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
 #import "MainWindowController.h"
+#include <unistd.h>
 
 @interface AppDelegate (Testing)
 - (void)buildMenu;

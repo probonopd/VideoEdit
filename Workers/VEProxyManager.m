@@ -12,6 +12,7 @@
 
 #import <sys/stat.h>
 #import <sys/time.h>
+#include <unistd.h>
 
 NSString * const VEProxyManagerDidChangeNotification =
   @"VEProxyManagerDidChangeNotification";

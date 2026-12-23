@@ -9,6 +9,7 @@
 #import "VEProbeWorker.h"
 #import "VEMediaAsset.h"
 #import "NSTask+VELaunch.h"
+#include <unistd.h>
 
 const int kVEPeaksPerSecond = 100;
 

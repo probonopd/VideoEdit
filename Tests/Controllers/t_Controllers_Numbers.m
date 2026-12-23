@@ -22,6 +22,7 @@
 #import "VESpeedDialog.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
+#include <unistd.h>
 
 @interface VETimelineView (Tested)
 - (NSString *)speedBadgeForClip:(VEClip *)clip;

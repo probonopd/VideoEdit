@@ -35,6 +35,7 @@
 #import "VEUploadStore.h"
 #import "VEUploadTestServer.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 static VEUploadTestServer *server;
 static VEUploadStore *store;

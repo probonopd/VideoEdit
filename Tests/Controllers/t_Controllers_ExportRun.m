@@ -24,6 +24,7 @@
 #import "VEClip.h"
 
 #include <objc/runtime.h>
+#include <unistd.h>
 
 @interface ExportPanel (Testing)
 - (void)startExport:(id)sender;

@@ -15,6 +15,7 @@
 #import "VESubtitleFile.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 static NSString *TemporaryPath(NSString *name)
 {

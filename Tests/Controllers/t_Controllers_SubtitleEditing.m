@@ -16,6 +16,7 @@
 #import "VESubtitle.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 #define PASS_NEAR(v, want, desc) \
   do { double v_ = (v), w_ = (want); \

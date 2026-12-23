@@ -24,6 +24,7 @@
 #import "MediaLibraryController.h"
 #import "TimelineController.h"
 #import "VEMediaBrowserView.h"
+#include <unistd.h>
 
 static NSString *TemporaryPath(NSString *name)
 {

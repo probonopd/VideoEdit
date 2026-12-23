@@ -25,6 +25,7 @@
 #import "VETimelineView.h"
 #import "VETrack.h"
 #import "VEViewerFrameView.h"
+#include <unistd.h>
 
 @interface VEMediaBrowserView (UnderTest)
 - (void)writeAssets:(NSArray<VEMediaAsset *> *)assets

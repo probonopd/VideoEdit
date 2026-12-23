@@ -29,6 +29,7 @@
 #import "VETimelineView.h"
 #import "VETransitionModel.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 static VEMediaAsset *addAsset(VideoDocument *document, NSString *name,
                               VEMediaType type, BOOL sound)

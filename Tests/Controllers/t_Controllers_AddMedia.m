@@ -21,6 +21,7 @@
 #import "VEMediaAsset.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 int main(void)
 {

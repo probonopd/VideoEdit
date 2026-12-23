@@ -19,6 +19,7 @@
 #import "VETestSpeech.h"
 #import "VEToolLocator.h"
 #import "VEWaveformStore.h"
+#include <unistd.h>
 
 static VETestSpeechService *service;
 static VESpeechQueue *queue;

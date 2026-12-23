@@ -19,6 +19,7 @@
 #import "../../Model/VEProject.h"
 #import "../../Model/VETrack.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 /* Single red clip covering the whole timeline. */
 static VEProject *makeRedProject(BOOL withBrightnessBoost)

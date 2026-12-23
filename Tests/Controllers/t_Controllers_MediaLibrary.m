@@ -24,6 +24,7 @@
 #import "VERecoveryStore.h"
 #import "VEMediaBrowserView.h"
 #import "VEErrorPanel.h"
+#include <unistd.h>
 
 /* Answers for the user whether a large folder is meant. */
 @interface AskedLibrary : MediaLibraryController

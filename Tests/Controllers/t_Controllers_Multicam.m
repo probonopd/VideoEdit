@@ -25,6 +25,7 @@
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 static VEMediaAsset *soundAsset(VEProject *project, NSString *path)
 {

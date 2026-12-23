@@ -16,6 +16,7 @@
 #import "VERecentProjectsController.h"
 #import "VERecoveryStore.h"
 #import "VEProject.h"
+#include <unistd.h>
 
 @interface AppDelegate (Testing)
 - (void)buildMenu;

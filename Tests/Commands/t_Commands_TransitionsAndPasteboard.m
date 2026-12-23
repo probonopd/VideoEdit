@@ -21,6 +21,7 @@
 #import "VEKeyframes.h"
 #import "VEEditingCommands.h"
 #import "VETimelinePasteboard.h"
+#include <unistd.h>
 
 #define PASS_NEAR(v, want, desc) \
   do { double v_ = (v), w_ = (want); \

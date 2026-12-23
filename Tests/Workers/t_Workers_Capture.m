@@ -24,6 +24,7 @@
 #import "VEXConnection.h"
 #include <signal.h>
 #include <X11/Xlib.h>
+#include <unistd.h>
 
 static NSString *folder;
 

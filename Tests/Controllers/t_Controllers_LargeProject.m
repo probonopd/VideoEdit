@@ -35,6 +35,7 @@
 #import "VEWaveformStore.h"
 #import "VETitleCache.h"
 #include "../VETestShell.h"
+#include <unistd.h>
 
 static NSString *Scratch(void)
 {

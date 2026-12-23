@@ -23,6 +23,7 @@
 #import "VETrack.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
+#include <unistd.h>
 
 static VETimelineView *view;
 

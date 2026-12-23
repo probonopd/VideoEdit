@@ -22,6 +22,7 @@
 #import "VEMediaAsset.h"
 #import "TimelineController.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 @interface ViewerController (PlayButtonTestAccess)
 - (void)setPosition:(double)position;

@@ -7,6 +7,7 @@
 #import "VEUploadTestServer.h"
 #import "NSTask+VELaunch.h"
 #include <sys/stat.h>
+#include <unistd.h>
 
 @implementation VEUploadTestServer
 

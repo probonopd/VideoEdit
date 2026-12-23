@@ -78,6 +78,14 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   return path;
 }
 
+/* In the headers of GNUstep after its release 1.31.1 only; asked for when
+ * the project is read. */
+@interface NSData (VEReadWithError)
++ (id)dataWithContentsOfURL:(NSURL *)url
+                    options:(NSUInteger)options
+                      error:(NSError **)error;
+@end
+
 @implementation VEProject
 {
   NSMutableArray<VESubtitle *> *_subtitles;
@@ -423,9 +431,23 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 
 + (instancetype)projectWithURL:(NSURL *)url error:(NSError **)error
 {
-  NSData *data = [NSData dataWithContentsOfURL: url
-                                       options: 0
-                                         error: error];
+  NSData *data = nil;
+  if ([NSData respondsToSelector:
+                @selector(dataWithContentsOfURL:options:error:)])
+    data = [NSData dataWithContentsOfURL: url options: 0 error: error];
+  else
+    {
+      /* The released GNUstep reads a file without giving a reason. */
+      data = [NSData dataWithContentsOfFile: [url path]];
+      if (data == nil && error != NULL)
+        {
+          BOOL exists = [[NSFileManager defaultManager]
+                          fileExistsAtPath: [url path]];
+          *error = [NSError errorWithDomain: NSCocoaErrorDomain
+            code: exists ? NSFileReadUnknownError : NSFileReadNoSuchFileError
+            userInfo: @{ NSFilePathErrorKey: [url path] }];
+        }
+    }
   if (data == nil)
     return nil;
 

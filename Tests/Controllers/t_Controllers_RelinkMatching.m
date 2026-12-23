@@ -17,6 +17,7 @@
 #import "VEImportQueue.h"
 #import "VEWaveformStore.h"
 #import "VEToolLocator.h"
+#include <unistd.h>
 
 static NSString *TemporaryPath(NSString *name)
 {

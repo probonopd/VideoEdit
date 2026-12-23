@@ -15,6 +15,7 @@
 #import "VEImportQueue.h"
 #import "VEWaveformStore.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 static NSMutableArray *orderLog = nil;
 static NSInteger completionCalls = 0;

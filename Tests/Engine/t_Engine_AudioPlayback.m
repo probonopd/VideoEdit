@@ -31,6 +31,7 @@
 #import "../../Model/VEMediaAsset.h"
 #import "../../Model/VETimeline.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 @interface VEMLTEngine (AudioPlaybackTestAccess)
 - (NSArray<NSString *> *)audioConsumerCandidateNames;

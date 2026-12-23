@@ -19,6 +19,7 @@
 #import "VERelinkDialog.h"
 #import "VESubtitle.h"
 #import "VESubtitlePanel.h"
+#include <unistd.h>
 
 @interface VESubtitlePanel (Tested)
 - (void)close:(id)sender;

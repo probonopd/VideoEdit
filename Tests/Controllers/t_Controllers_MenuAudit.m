@@ -20,6 +20,7 @@
 #import "VETransitionModel.h"
 #import "VERecoveryStore.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 @interface AppDelegate (Tested)
 - (void)buildMenu;

@@ -23,6 +23,7 @@
 #import "VEMediaAsset.h"
 #import "TitlePanel.h"
 #import "VEViewerFrameView.h"
+#include <unistd.h>
 
 int main(void)
 {

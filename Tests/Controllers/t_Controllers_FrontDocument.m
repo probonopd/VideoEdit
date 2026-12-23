@@ -15,6 +15,7 @@
 #import "AppDelegate.h"
 #import "VideoDocument.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 int main(void)
 {

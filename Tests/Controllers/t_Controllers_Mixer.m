@@ -13,6 +13,7 @@
 #import "VideoDocument.h"
 #import "VEMixerPanel.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 static NSTextField *LabelWithText(NSView *view, NSString *text)
 {

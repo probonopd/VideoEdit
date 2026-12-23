@@ -5,6 +5,7 @@
  */
 
 #import "MediaLibraryController.h"
+#import "NSString+VEOrder.h"
 
 #import "VEVoiceCache.h"
 #import "VEBuildOptions.h"
@@ -442,7 +443,7 @@ static const NSUInteger kManyFiles = 20;
   NSArray<NSURL *> *urls = [[errors allKeys] sortedArrayUsingComparator:
     ^NSComparisonResult(NSURL *a, NSURL *b)
     {
-      return [[a path] localizedStandardCompare: [b path]];
+      return [[a path] ve_compareAsName: [b path]];
     }];
   for (NSURL *url in urls)
     {

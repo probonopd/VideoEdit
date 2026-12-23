@@ -22,6 +22,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 int main(void)
 {

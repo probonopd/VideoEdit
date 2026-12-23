@@ -10,6 +10,8 @@
 #import "VEProject.h"
 #import "NSTask+VELaunch.h"
 
+#include <unistd.h>
+
 NSString * const VEArchiveErrorDomain = @"VEArchiveErrorDomain";
 
 /* The names of so many missing files fit into a message. */

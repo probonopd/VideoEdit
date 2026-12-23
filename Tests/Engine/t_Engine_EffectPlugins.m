@@ -25,6 +25,7 @@
 #import "../../Model/VETimeline.h"
 #import "../../Model/VETrack.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 static NSString *PluginDirectory(void)
 {

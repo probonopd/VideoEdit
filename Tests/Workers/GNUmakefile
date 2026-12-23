@@ -28,26 +28,30 @@ t_Workers_ImportQueue_OBJC_FILES = t_Workers_ImportQueue.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
-	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
+	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m \
+	../../Model/NSString+VEOrder.m
 
 t_Workers_ImportOddFiles_OBJC_FILES = t_Workers_ImportOddFiles.m \
 	VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
-	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
+	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m \
+	../../Model/NSString+VEOrder.m
 
 t_Workers_ImportWork_OBJC_FILES = t_Workers_ImportWork.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
-	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
+	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m \
+	../../Model/NSString+VEOrder.m
 
 t_Workers_PrepareAssets_OBJC_FILES = t_Workers_PrepareAssets.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEThumbnailer.m \
 	../../Workers/VEThumbnailCache.m ../../Workers/VEWaveformStore.m \
-	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m
+	../../Workers/VEWaveformCache.m ../../Workers/VEImportQueue.m \
+	../../Model/NSString+VEOrder.m
 
 t_Workers_ExportFinisher_OBJC_FILES = t_Workers_ExportFinisher.m VETestFixtures.m \
 	../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEExportFinisher.m
@@ -62,6 +66,7 @@ t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
+	../../Model/NSString+VEOrder.m \
 	../../Workers/VECaptureProcess.m $(WORKERS_FEED) \
 	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
 	../../Workers/VEJackLink.m \
@@ -71,6 +76,7 @@ t_Workers_CaptureFeed_OBJC_FILES = t_Workers_CaptureFeed.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
 	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
+	../../Model/NSString+VEOrder.m \
 	../../Workers/VECaptureProcess.m $(WORKERS_FEED) \
 	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
 	../../Workers/VEJackLink.m \

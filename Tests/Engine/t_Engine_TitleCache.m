@@ -23,6 +23,7 @@
 #import "../../Workers/VEWaveformStore.h"
 #import "VETestFixtures.h"
 #import "VETestMeasure.h"
+#include <unistd.h>
 
 enum { W = 320, H = 180 };
 

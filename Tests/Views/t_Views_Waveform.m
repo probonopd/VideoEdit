@@ -22,6 +22,7 @@
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VEMediaAsset.h"
+#include <unistd.h>
 
 static NSString *TemporaryPath(NSString *name)
 {

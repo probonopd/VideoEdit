@@ -32,6 +32,7 @@
 #import "VETransportBar.h"
 #import "VETestFixtures.h"
 #import "VETimelinePasteboard.h"
+#include <unistd.h>
 
 /* What the views and buttons call. */
 @interface MainWindowController (UnderTest)

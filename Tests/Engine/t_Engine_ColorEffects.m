@@ -25,6 +25,7 @@
 #import "../../Model/VETimeline.h"
 #import "../../Model/VETrack.h"
 #import "VETestFixtures.h"
+#include <unistd.h>
 
 /* A two second red clip, with one effect on it when an ID is given. */
 static VEProject *redProject(NSString *effectID, NSString *parameter,

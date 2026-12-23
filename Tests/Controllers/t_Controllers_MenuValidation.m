@@ -19,6 +19,7 @@
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 static NSMenuItem *itemFor(SEL action)
 {

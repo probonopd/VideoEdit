@@ -26,6 +26,7 @@
 #import "VETranscriptView.h"
 #import "VEWaveformStore.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 @implementation VETestFilm
 {

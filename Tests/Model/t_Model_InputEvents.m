@@ -10,6 +10,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "VEInputEvents.h"
+#include <unistd.h>
 
 static VEInputEvent *Key(double time, NSString *key, VEKeyModifiers modifiers)
 {

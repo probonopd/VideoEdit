@@ -6,6 +6,8 @@
 
 #import "NSTask+VELaunch.h"
 
+#include <unistd.h>
+
 static NSUInteger launchCount = 0;
 
 /* Numbers are written with a point in every file and argument these programs

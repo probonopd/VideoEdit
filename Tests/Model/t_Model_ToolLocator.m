@@ -12,6 +12,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "VEToolLocator.h"
+#include <unistd.h>
 
 int main(void)
 {

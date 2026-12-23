@@ -17,6 +17,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 static void RunFor(NSTimeInterval seconds)
 {

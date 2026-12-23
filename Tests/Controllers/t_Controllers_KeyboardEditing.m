@@ -25,6 +25,7 @@
 #import "VERecoveryStore.h"
 #import "MainWindowController.h"
 #import "ViewerController.h"
+#include <unistd.h>
 
 @interface AppDelegate (Testing)
 - (void)buildMenu;

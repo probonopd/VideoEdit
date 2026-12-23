@@ -11,6 +11,7 @@
 
 #import "Testing.h"
 #import "VEUploadTestServer.h"
+#include <unistd.h>
 
 static VEUploadMetadata *Good(void)
 {

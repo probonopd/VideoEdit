@@ -56,6 +56,7 @@
 #import "VETrack.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
+#include <unistd.h>
 
 @interface AppDelegate (Tested)
 - (void)buildMenu;

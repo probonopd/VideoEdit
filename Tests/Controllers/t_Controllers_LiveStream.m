@@ -27,6 +27,7 @@
 #import "VEUploadTestServer.h"
 #include <signal.h>
 #include <X11/Xlib.h>
+#include <unistd.h>
 
 static NSString *folder;
 static NSString * const kKey = @"k3y-of-the-test-7f3a-91c2";

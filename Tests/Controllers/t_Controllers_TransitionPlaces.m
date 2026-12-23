@@ -23,6 +23,7 @@
 #import "VETimeline.h"
 #import "VETimelineView.h"
 #import "VETransitionModel.h"
+#include <unistd.h>
 
 /* The clips with a transition behind them, by name. */
 static NSString *joints(VideoDocument *document)

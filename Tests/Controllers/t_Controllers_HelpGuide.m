@@ -33,6 +33,7 @@
 #import "ViewerController.h"
 
 #include <objc/runtime.h>
+#include <unistd.h>
 
 @interface AppDelegate (UnderTest)
 - (void)buildMenu;

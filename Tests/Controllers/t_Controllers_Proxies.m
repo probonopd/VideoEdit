@@ -41,6 +41,7 @@
 #import "VEWaveformStore.h"
 #import "ViewerController.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 static NSString *Scratch(void)
 {

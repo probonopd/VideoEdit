@@ -20,6 +20,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VERecoveryStore.h"
+#include <unistd.h>
 
 @interface AppDelegate (Testing)
 - (void)buildMenu;

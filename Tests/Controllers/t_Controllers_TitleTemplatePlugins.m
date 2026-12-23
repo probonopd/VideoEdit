@@ -12,6 +12,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VETitleTemplate.h"
+#include <unistd.h>
 
 static NSString *Directory(void)
 {

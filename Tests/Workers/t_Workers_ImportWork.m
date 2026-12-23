@@ -23,6 +23,7 @@
 #import "NSTask+VELaunch.h"
 #import "VETestFixtures.h"
 #include "../VETestShell.h"
+#include <unistd.h>
 
 /* Loses its file after it was asked for it a number of times: what undoing
  * "Locate Media" does while a thread still reads the file. */

@@ -23,6 +23,7 @@
 #import "VETimelineView.h"
 #import "VETrack.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 static NSEvent *mouse(VETimelineView *view, NSPoint p, NSInteger clicks)
 {

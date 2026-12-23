@@ -9,6 +9,7 @@
 #import "VECopyPlan.h"
 #import "VECopySource.h"
 #import "VEToolLocator.h"
+#include <unistd.h>
 
 @implementation VEExportSettings (Copying)
 

@@ -26,6 +26,7 @@
 #import "VETimelineView.h"
 #import "VETrack.h"
 #import "VideoDocument.h"
+#include <unistd.h>
 
 static VideoDocument *document;
 static NSString *directory;
