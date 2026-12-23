@@ -188,6 +188,14 @@ int main(int count, char **arguments)
   setenv("PATH", (std::string(path ? path : "")
     + ":/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin").c_str(), 1);
 
+  if (count > 1 && std::string(arguments[1]) == "--libraries")
+    {
+      std::vector<std::string> broken = brokenLibraries(folder);
+      for (const std::string &name : broken)
+        sendLine({ "broken", name });
+      return broken.empty() ? 0 : 1;
+    }
+
   std::string processor = prepareProcessor(folder);
   if (processor.empty())
     fail("notavailable", "There is no library for this processor");

@@ -31,6 +31,10 @@ struct Segment
  * there is none that works. */
 std::string prepareProcessor(const std::string &folder);
 
+/* The libraries that cannot be loaded. One with a mistake in it would only
+ * be passed over, and the work take ten times as long. */
+std::vector<std::string> brokenLibraries(const std::string &folder);
+
 /* Speech or not, one number from 0 to 1 for every 512 samples. */
 class SpeechDetector
 {

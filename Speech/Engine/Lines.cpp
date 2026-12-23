@@ -64,7 +64,7 @@ std::string secondsText(double seconds)
 
 double secondsFromText(const std::string &text)
 {
-  double value = 0, step = 1;
+  double value = 0, parts = 1;
   bool point = false, digit = false;
   for (char c : text)
     {
@@ -72,12 +72,15 @@ double secondsFromText(const std::string &text)
         point = true;
       else if (c < '0' || c > '9')
         return -1;
-      else if (point)
-        value += (c - '0') * (step /= 10), digit = true;
       else
-        value = value * 10 + (c - '0'), digit = true;
+        {
+          digit = true;
+          value = value * 10 + (c - '0');
+          if (point)
+            parts *= 10;
+        }
     }
-  return digit ? value : -1;
+  return digit ? value / parts : -1;
 }
 
 void sendLine(const Fields &fields)

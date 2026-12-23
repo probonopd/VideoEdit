@@ -30,9 +30,9 @@ static const NSTimeInterval kSecondsBetweenReports = 0.2;
 @private
   SRModel *_model;
   NSThread *_owner;
-  NSString *_path, *_part;
+  NSString *_address, *_path, *_part;
   int _file;
-  unsigned long long _have;
+  unsigned long long _have, _told;
   NSTimeInterval _reported;
   volatile BOOL _cancelled;
 }
@@ -57,6 +57,7 @@ static void SRStartCurl(void)
       pthread_once(&once, SRStartCurl);
       _model = [model retain];
       _owner = [[NSThread currentThread] retain];
+      _address = [[model.address absoluteString] copy];
       _path = [model.destination copy];
       _part = [[_path stringByAppendingPathExtension: @"part"] copy];
       _file = -1;
@@ -68,6 +69,7 @@ static void SRStartCurl(void)
 {
   [_model release];
   [_owner release];
+  [_address release];
   [_path release];
   [_part release];
   [super dealloc];
@@ -105,6 +107,7 @@ static void SRStartCurl(void)
   if (_have < _model.size && now - _reported < kSecondsBetweenReports)
     return;
   _reported = now;
+  _told = _have;
   [self performSelector: @selector(tellProgress:) onThread: _owner
              withObject: @(_have) waitUntilDone: NO modes: SRRunLoopModes()];
 }
@@ -134,7 +137,11 @@ static int SRLook(void *context, curl_off_t all, curl_off_t now,
                   curl_off_t up, curl_off_t upNow)
 {
   (void)all; (void)now; (void)up; (void)upNow;
-  return ((SRTransfer *)context)->_cancelled;
+  SRTransfer *self = context;
+  /* What came right after the last report, when nothing follows it. */
+  if (self->_told != self->_have)
+    @autoreleasepool { [self report]; }
+  return self->_cancelled;
 }
 
 - (NSError *)downloadError:(NSString *)detail
@@ -171,8 +178,7 @@ static int SRLook(void *context, curl_off_t all, curl_off_t now,
   if (curl == NULL)
     return [self downloadError: @"libcurl does not start"];
   char message[CURL_ERROR_SIZE] = "";
-  NSString *address = [_model.address absoluteString];
-  curl_easy_setopt(curl, CURLOPT_URL, [address UTF8String]);
+  curl_easy_setopt(curl, CURLOPT_URL, [_address UTF8String]);
   curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
   curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
   curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);

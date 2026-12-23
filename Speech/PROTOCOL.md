@@ -40,4 +40,5 @@ Kinds of errors: `notavailable` (no library for this processor), `nomodel` (the 
 `unreadable` (the file has no sound or ffmpeg cannot read it), `failed`. An output that ends without `done` or `error`
 means that the helper has crashed or was killed.
 
-`speech-helper --check` only says `hello`, or `error notavailable`.
+`speech-helper --check` only says `hello`, or `error notavailable`. `speech-helper --libraries` is for the tests: it names
+the libraries that cannot be loaded, one `broken` line for each.
