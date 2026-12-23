@@ -106,6 +106,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return @"";
 }
 
+NSString * const VETimelinePlayheadDidMoveNotification =
+  @"VETimelinePlayheadDidMoveNotification";
+
 @implementation VETimelineView
 {
   VEDragMode _dragMode;
@@ -298,6 +301,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self setNeedsDisplayInRect: [self playheadStrip]];
   _playheadTime = MAX(0.0, MIN(playheadTime, [self displayedDuration]));
   [self setNeedsDisplayInRect: [self playheadStrip]];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VETimelinePlayheadDidMoveNotification object: self];
 }
 
 - (double)inPoint

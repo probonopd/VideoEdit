@@ -13,3 +13,5 @@ Resources/Icons/*.png
 Resources/*.png
 Tests/*/Resources/
 *.o.tmp
+VEBuildOptions.h
+VEBuildOptions.h.new

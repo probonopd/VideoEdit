@@ -88,6 +88,9 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applicatio
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
 
+VideoEdit writes down what is said in a film, on the computer itself, so that the film can be searched and cut like a
+text. `make speech=no` builds it without that. Pass the same option to every `make`; switching needs no `make clean`.
+
 ## Testing
 
 ```sh

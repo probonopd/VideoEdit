@@ -16,6 +16,10 @@
 @class VESubtitle;
 @class VEWaveformStore;
 
+/* Whoever moved the playhead, the film that plays included. The object is the
+ * timeline view. */
+extern NSString * const VETimelinePlayheadDidMoveNotification;
+
 /* The timeline asks its delegate to perform every model change so all
  * edits flow through the command stack (SPEC 14) and the view itself
  * stays stateless about the edit. Drag previews are drawn locally but

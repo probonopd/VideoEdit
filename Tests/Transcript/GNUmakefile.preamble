@@ -1,0 +1,14 @@
+ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS) \
+	-I$(GNUSTEP_MAKEFILES)/TestFramework
+ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
+
+t_Transcript_Speech_TOOL_LIBS += -lgnustep-gui
+t_Transcript_Film_TOOL_LIBS += -lgnustep-gui
+t_Transcript_Made_TOOL_LIBS += -lgnustep-gui
+t_Transcript_Queue_TOOL_LIBS += $(APP_LIBS)
+
+# The windows need the icons of the toolbar and the templates.
+t_Transcript_Pane_TOOL_LIBS += $(APP_LIBS)
+t_Transcript_Pane_HAS_RESOURCE_BUNDLE = yes
+t_Transcript_Pane_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/Templates

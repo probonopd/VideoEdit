@@ -1,4 +1,5 @@
 include $(GNUSTEP_MAKEFILES)/common.make
+include GNUmakefile.options
 
 GNUSTEP_INSTALLATION_DOMAIN =	SYSTEM
 
@@ -19,7 +20,8 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Controllers/*.m) \
 	$(wildcard Panels/*.m) \
 	$(wildcard Voice/*.m) \
-	$(wildcard Agent/*.m)
+	$(wildcard Agent/*.m) \
+	$(SPEECH_SOURCES)
 
 #
 # The application and document icons are drawn in Resources/*.svg; the
@@ -42,6 +44,9 @@ VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
 #
 VideoEdit_LANGUAGES =		English German
 VideoEdit_LOCALIZED_RESOURCE_FILES =	Localizable.strings
+ifneq ($(speech),no)
+VideoEdit_LOCALIZED_RESOURCE_FILES += Transcript.strings
+endif
 
 #
 # Debug: uncomment next line to auto-import test video on launch
@@ -73,3 +78,12 @@ Resources/Icons/%.png: Resources/Icons/src/%.svg
 Resources/%.png: Resources/%.svg
 	$(REQUIRE_SVGCONVERT)
 	$(SVGCONVERT) -background none $< -resize 256x256! $@
+
+#
+# What a build with speech left in the application goes when it is switched
+# off; the texts are copied again when it is switched on.
+#
+ifeq ($(speech),no)
+after-all::
+	rm -f VideoEdit.app/Resources/*.lproj/Transcript.strings
+endif

@@ -2,6 +2,7 @@
 # layers, so each tool links the whole app (minus main.m) as separate
 # objects and only #imports headers.
 APP_ROOT = ../..
+include $(APP_ROOT)/GNUmakefile.options
 
 APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Model/*.m) \
@@ -12,7 +13,8 @@ APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Controllers/*.m) \
 	$(wildcard $(APP_ROOT)/Panels/*.m) \
 	$(wildcard $(APP_ROOT)/Voice/*.m) \
-	$(wildcard $(APP_ROOT)/Agent/*.m)
+	$(wildcard $(APP_ROOT)/Agent/*.m) \
+	$(SPEECH_SOURCES)
 
 APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT) \
@@ -25,6 +27,10 @@ APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT)/Panels \
 	-I$(APP_ROOT)/Voice \
 	-I$(APP_ROOT)/Agent
+
+ifneq ($(speech),no)
+APP_INCLUDE_DIRS += -I$(APP_ROOT)/Transcript -I$(APP_ROOT)/Speech
+endif
 
 APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
