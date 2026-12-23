@@ -77,6 +77,10 @@ below.
 | Show an application without talking | pass | pass | pass | pass | pass | pass | Entire screen, window and area; typed text is in no file (`Tests/EndToEnd/record.sh`) |
 | Show an application and talk | pass | pass | pass | pass | pass | pass | Voice and computer sound have tracks of their own; J39 |
 | Record silently, speak the commentary afterwards | pass | pass | pass | pass | pass | - | The film plays while one speaks |
+| Cut a slip of the tongue out of the commentary | pass | pass | pass | pass | pass | - | View > Transcript: select the words, Delete; picture and all sounds go along |
+| Shorten all pauses, keep the best of several attempts | pass | pass | pass | pass | pass | - | Speech menu; the dialog says how much shorter the film gets. Attempts are only marked, never cut unasked |
+| Find the place where something is said | pass | pass | pass | n.a. | n.a. | n.a. | Search field of the transcript; in the library media is found by its words |
+| Subtitles for a spoken film | pass | pass | pass | pass | pass | - | Subtitles from Speech; the words are a machine's and need reading |
 | Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; by hand I, O and Timeline > Ripple Delete Range |
 
 ## Titles and transitions

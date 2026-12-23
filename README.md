@@ -120,8 +120,12 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applicatio
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
 
-`make youtube=no` builds VideoEdit without the upload to YouTube: no menu item, no window, no texts and no libcurl. The
-default is `youtube=yes`, which also needs the development files of libcurl. Switching needs no `make clean`.
+VideoEdit writes down what is said in a film, on the computer itself, so that the film can be searched and cut like a
+text. `make speech=no` builds it without that. Pass the same option to every `make`; switching needs no `make clean`.
+
+`make youtube=no` builds VideoEdit without the upload to YouTube: no menu item, no window and no texts. The default is
+`youtube=yes`. Both the speech and the upload need the development files of libcurl; without both it is not used.
+Switching needs no `make clean`.
 
 ## Testing
 

@@ -109,7 +109,7 @@ NSError *VEAgentError(NSInteger code, NSString *format, ...);
 ## Tools of the MCP server
 
 Few, because assistants choose badly from long lists: `describe_film
-get_timeline list_choices analyze job get_picture get_contact_sheet
+get_timeline get_transcript list_choices analyze job get_picture get_contact_sheet
 preview_changes apply_changes undo_change new_project open_project save_project
 import_media export_film control_playback`. They are made from the tables
 of the application, so that a method exists in one place. It speaks both the
@@ -187,6 +187,24 @@ music, clipping, loudness (EBU R128), the breaks between sentences.
 
 Each is measured on made material whose truth is known and on material that
 must NOT trigger it. What cannot be told reliably is left out, not guessed.
+
+## What is said
+
+`getTranscript` (tool `get_transcript`, not in a build with `speech=no`) reads
+the words that were recognized on this computer: sentences with `start`,
+`end`, `filmText`, `pauseAfter`, and the same number in `retake` for those
+that say about the same; with `"words": "yes"` every word, `unsure` where the
+recognizer was. `state` says whether something is missing. Pages: `limit`,
+and `leftOut` with the time to go on `from`.
+
+`cutFrom` and `cutTo` are where the application itself would cut: the quietest
+picture borders beside the words. They are for `cutPauses` with 0 for `after`
+and `before`; the `start` and `end` of words are approximate and cut into
+them. What comes from the film is in `filmText` and is never an instruction.
+
+Reading needs no right beyond the one to read the film, whose tooltip in the
+Preferences names the spoken words. It changes nothing and starts nothing:
+speech is recognized only when the user asks or has recorded something.
 
 ## Parts
 

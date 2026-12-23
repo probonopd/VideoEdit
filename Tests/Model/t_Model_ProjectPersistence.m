@@ -306,6 +306,20 @@ int main(void)
     [old release];
   }
 
+  /* --- corrected words, also in a build that cannot recognize speech --- */
+  {
+    NSDictionary *words = @{ @"asset": @{ @"1200": @"Gershwin" } };
+    VEProject *project = [VEProject new];
+    project.spokenCorrections = words;
+    VEProject *back = [VEProject projectWithPlist: [project plistRepresentation]];
+    VEProject *again = [VEProject projectWithPlist: [back plistRepresentation]];
+    PASS_EQUAL(again.spokenCorrections, words,
+               "words that the user corrected stay in the project");
+    [again release];
+    [back release];
+    [project release];
+  }
+
   [arp release];
   return 0;
 }

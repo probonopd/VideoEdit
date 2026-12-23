@@ -35,6 +35,13 @@
                         inProject:(VEProject *)project
                             error:(NSError **)error;
 
+/* The same for any ranges of the film, in order and apart from each other:
+ * everything on all tracks goes, and what comes later moves up. */
++ (VECommand *)commandToCutRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+                        soundFade:(double)fade
+                             name:(NSString *)name
+                        inProject:(VEProject *)project;
+
 /* Where clips go that a person puts in at about this time: there, or at the
  * nearer end of the clip that plays there when that is too close to cut. */
 + (double)placeForClipsNearTime:(double)time inProject:(VEProject *)project;

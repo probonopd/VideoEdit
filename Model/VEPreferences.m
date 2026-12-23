@@ -165,8 +165,19 @@ static const double kMaxTextSize = 18.0;
   return settings;
 }
 
+static NSMutableSet<NSString *> *furtherKeys = nil;
+
++ (void)addKeysToReset:(NSArray<NSString *> *)keys
+{
+  if (furtherKeys == nil)
+    furtherKeys = [NSMutableSet new];
+  [furtherKeys addObjectsFromArray: keys];
+}
+
 - (void)resetToDefaults
 {
+  for (NSString *key in furtherKeys)
+    [[self defaults] removeObjectForKey: key];
   for (NSString *key in @[ kWidthKey, kHeightKey, kFPSKey, kProxyModeKey,
                            kRecoveryDelayKey, kTimelineTextSizeKey,
                            kHighContrastKey, kAgentControlKey,

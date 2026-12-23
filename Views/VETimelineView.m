@@ -6,6 +6,9 @@
 
 #import "VETimelineView.h"
 
+#if VE_SPEECH
+#import "VETimelineView+Words.h"
+#endif
 #import "VETimeline.h"
 #import "VENumberText.h"
 #import "VETrack.h"
@@ -105,6 +108,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
   return @"";
 }
+
+NSString * const VETimelinePlayheadDidMoveNotification =
+  @"VETimelinePlayheadDidMoveNotification";
 
 @implementation VETimelineView
 {
@@ -213,6 +219,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_focusedButton release];
   [_waveforms release];
   [_missingFiles release];
+#if VE_SPEECH
+  [_speech release];
+#endif
   [super dealloc];
 }
 
@@ -298,6 +307,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self setNeedsDisplayInRect: [self playheadStrip]];
   _playheadTime = MAX(0.0, MIN(playheadTime, [self displayedDuration]));
   [self setNeedsDisplayInRect: [self playheadStrip]];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VETimelinePlayheadDidMoveNotification object: self];
 }
 
 - (double)inPoint
@@ -2828,6 +2839,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           below.origin.y += nameHeight;
           below.size.height -= nameHeight;
         }
+#if VE_SPEECH
+      below.size.height -= [self drawWordsOfClip: clip inRect: inner];
+#endif
       [self drawWaveformForClip: clip inRect: below atX: textLeft];
     }
 

@@ -20,7 +20,8 @@ APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Controllers/*.m) \
 	$(filter-out $(UPLOAD_PANELS),$(wildcard $(APP_ROOT)/Panels/*.m)) \
 	$(wildcard $(APP_ROOT)/Voice/*.m) \
-	$(wildcard $(APP_ROOT)/Agent/*.m)
+	$(wildcard $(APP_ROOT)/Agent/*.m) \
+	$(SPEECH_SOURCES)
 
 ifneq ($(youtube),no)
 APP_SOURCES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS)
@@ -38,6 +39,9 @@ APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT)/Voice \
 	-I$(APP_ROOT)/Agent
 
+ifneq ($(speech),no)
+APP_INCLUDE_DIRS += -I$(APP_ROOT)/Transcript -I$(APP_ROOT)/Speech
+endif
 ifneq ($(youtube),no)
 APP_INCLUDE_DIRS += -I$(APP_ROOT)/Upload
 endif
@@ -48,4 +52,5 @@ ifneq ($(youtube),no)
 APP_CPPFLAGS += $(UPLOAD_CPPFLAGS) -DVE_UPLOAD_TEST_HOOK=1
 endif
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
-	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base $(UPLOAD_LIBS)
+	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base \
+	$(UPLOAD_LIBS) $(SPEECH_LIBS)

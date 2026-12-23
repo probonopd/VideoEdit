@@ -16,6 +16,10 @@
 #import "VEMediaBrowserView.h"
 #import "VEMediaAsset.h"
 #import "ViewerController.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VETranscriptController.h"
+#endif
 #import "VETimelineView.h"
 #import "VETimelineLayout.h"
 #import "VETimeline.h"
@@ -78,6 +82,10 @@ static const CGFloat kCascade = 22.0;
 
 @implementation MainWindowController
 
+#if VE_SPEECH
+@synthesize transcriptController = _transcriptController;
+#endif
+
 - (instancetype)init
 {
   self = [super init];
@@ -130,6 +138,10 @@ static const CGFloat kCascade = 22.0;
    * while the window is still alive keeps that out of the window's dealloc. */
   [_mainWindow setToolbar: nil];
 
+#if VE_SPEECH
+  [_transcriptController stop];
+  [_transcriptController release];
+#endif
   [_mediaBrowser release];
   [_viewerController release];
   [_timelineView release];
@@ -392,7 +404,14 @@ static const CGFloat kCascade = 22.0;
   [inspector setFrame: [_inspectorPanel bounds]];
   [_inspectorPanel addSubview: inspector];
 
+#if VE_SPEECH
+  _transcriptController =
+    [[VETranscriptController alloc] initWithDocument: _veDocument];
+  [_contentSplitView addSubview:
+    [_transcriptController paneWithLibrary: browser]];
+#else
   [_contentSplitView addSubview: browser];
+#endif
   [_contentSplitView addSubview: viewer];
   [_contentSplitView addSubview: _inspectorPanel];
 

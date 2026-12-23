@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEBuildOptions.h"
 #import "VERelinkDialog.h"
 
 @class VEProject;
@@ -19,6 +20,9 @@
 @class VERecoveryStore;
 @class VERecoveryRecord;
 @class VEVoicePreparation;
+#if VE_SPEECH
+@class VEFilmSpeech;
+#endif
 
 @interface VideoDocument : NSDocument <VERelinkDialogDelegate>
 {
@@ -33,6 +37,9 @@
   VERecoveryStore *_recoveryStore;
   NSString *_recoveryIdentifier;
   VEVoicePreparation *_voicePreparation;
+#if VE_SPEECH
+  VEFilmSpeech *_speech;
+#endif
   BOOL _isDirty;
   BOOL _needsRelinkPrompt;
   BOOL _savePanelIsUp;
@@ -58,6 +65,11 @@
 @property (nonatomic, strong) MediaLibraryController *mediaLibraryController;
 @property (nonatomic, strong) TimelineController *timelineController;
 @property (nonatomic, strong) ViewerController *viewerController;
+
+#if VE_SPEECH
+/* What is said in the film. */
+@property (nonatomic, readonly) VEFilmSpeech *speech;
+#endif
 
 /* Where unsaved changes are kept until they are saved or discarded;
  * defaults to the user's store. */

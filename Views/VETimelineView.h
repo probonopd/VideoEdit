@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEBuildOptions.h"
 
 #import "VETimelineLayout.h"
 #import "VETimeRange.h"
@@ -15,6 +16,10 @@
 @class VETimeline;
 @class VESubtitle;
 @class VEWaveformStore;
+
+/* Whoever moved the playhead, the film that plays included. The object is the
+ * timeline view. */
+extern NSString * const VETimelinePlayheadDidMoveNotification;
 
 /* The timeline asks its delegate to perform every model change so all
  * edits flow through the command stack (SPEC 14) and the view itself
@@ -100,6 +105,10 @@
                      toTime:(double)time;
 @end
 
+#if VE_SPEECH
+@class VEFilmSpeech;
+#endif
+
 /* Single custom timeline surface (PLAN decision 9): one view draws one
  * row per track and their clips straight from layout queries over the
  * model - no per-clip GUI objects (SPEC 33). Handles selection, trim,
@@ -113,6 +122,11 @@
 @property (nonatomic, retain) VEProject *project;
 
 @property (nonatomic, retain) VETimelineLayout *layout;
+
+#if VE_SPEECH
+/* The words that are written on the clips when there is room. */
+@property (nonatomic, retain) VEFilmSpeech *speech;
+#endif
 
 /* What is written on a clip: the name of its media or the first line of
  * its title. */

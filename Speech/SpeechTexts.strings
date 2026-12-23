@@ -1,0 +1,14 @@
+/* The sentences of the errors, for the strings file of the application. */
+"Speech recognition does not work on this computer." = "Speech recognition does not work on this computer.";
+"The speech model is not installed." = "The speech model is not installed.";
+"The speech model could not be read." = "The speech model could not be read.";
+"The sound of the file could not be read." = "The sound of the file could not be read.";
+"The speech recognition ended unexpectedly." = "The speech recognition ended unexpectedly.";
+"The speech recognition was cancelled." = "The speech recognition was cancelled.";
+"The speech model could not be downloaded." = "The speech model could not be downloaded.";
+"The speech model is already being downloaded." = "The speech model is already being downloaded.";
+"The speech model arrived damaged. Please download it again." = "The speech model arrived damaged. Please download it again.";
+"There is not enough space for the speech model." = "There is not enough space for the speech model.";
+"The download was cancelled." = "The download was cancelled.";
+"The speech model belongs to the system or to another application." = "The speech model belongs to the system or to another application.";
+"The speech model could not be removed." = "The speech model could not be removed.";

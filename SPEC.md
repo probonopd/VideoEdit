@@ -829,6 +829,48 @@ that it follows, with their dates, and the design are in `Upload/DESIGN.md`.
 
 ---
 
+# 28b. Speech and Transcript
+
+A build option (`make speech=no` leaves all of it out; a project keeps the
+corrected words when such a build saves it). Speech is recognized on the
+computer itself. Neither sound nor text is sent anywhere; the network is used
+only for downloading a model, after a click on a button that names its size.
+
+* A recording is recognized by itself once it has ended and is in the film,
+  if it has a microphone; Preferences can turn that off. Other media only on
+  request: Timeline > Speech > Recognize Speech, for the selected clips, the
+  selected media or all of the film.
+* It runs in the background at low priority, never during a recording, and
+  pauses while a film plays or is exported. The words appear bit by bit and
+  can be used at once. After quitting it goes on where it stopped. A file is
+  recognized once for each model and language, however it is cut.
+* The transcript takes turns with the media library in the left pane (View >
+  Transcript), because the picture and the timeline have to be seen while one
+  works with the words. It shows the words in the order of the film and the
+  pauses between them. A click goes there, the word that is said is marked, a
+  search finds words, a double click corrects one. Words that the recognizer
+  was not sure of are gray.
+* Delete takes the selected words out of the film: Ripple Delete on all
+  tracks, as with a range from In to Out, one undo step. The times of words
+  are approximate, so a cut goes to the quietest picture border within a
+  quarter of a second, never beyond the middle of a word that stays. The
+  sound fades out and in for 0.03 s; it does not overlap.
+* Shorten Pauses takes the middle out of pauses, one or all, and says before
+  how much shorter the film gets.
+* Sentences that are said again soon after are marked as retakes. Keep Only
+  This Take cuts the others. Nothing is ever cut unasked.
+* Subtitles from Speech: at most two lines of 42 characters, one to seven
+  seconds, breaks at sentences, commas and pauses. Chapters from Pauses
+  suggests markers.
+* The words are written on the clips when the timeline is zoomed in far
+  enough, and the search of the library finds media by them.
+* An assistant reads the transcript (`get_transcript`), with the times at
+  which it may cut. It cannot start a recognition.
+* Not promised: finding "um" and the like, which the recognizer mostly leaves
+  out; moving sentences by cutting and pasting text.
+
+---
+
 # 29. Background Rendering
 
 Long exports must run asynchronously.

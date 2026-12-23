@@ -6,6 +6,9 @@
 
 #import "VEHelpPanel.h"
 #import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VESpeechPreferences.h"
+#endif
 #if VE_UPLOAD
 #import "VEUploadPreferences.h"
 #endif
@@ -526,6 +529,9 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
+#if VE_SPEECH
+  [topics addObject: [VESpeechPreferences helpTopic]];
+#endif
 #if VE_UPLOAD
   [topics addObject: [VEUploadPreferences helpTopic]];
 #endif

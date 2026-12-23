@@ -13,6 +13,12 @@ make clean && make   # before finishing work
 sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
 ```
 
+- `make speech=no` leaves out `Speech/`, `Transcript/` and all they show; the
+  default is on. The choice is written to `VEBuildOptions.h`, so switching
+  needs no `make clean`; the test tools follow what the application was built
+  with. Everything about speech lies in `Transcript/`; the few places in the
+  shared sources are in `#if VE_SPEECH` after `#import "VEBuildOptions.h"`
+  (without the import the condition is silently false).
 - `VideoEditInfo.plist` (XML) is merged by gnustep-make into
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
@@ -21,7 +27,8 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
 - `make youtube=no` leaves out the upload to YouTube (`Upload/`,
-  `Panels/VEUpload*`, `Upload.strings`, libcurl); the default is yes. The
+  `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes
+  only when speech is left out as well, whose models are fetched with it. The
   choice is written to `VEBuildOptions.h` only when it changes, so switching
   rebuilds what looks at it without `make clean`. The test tools read that
   file: build the application first, then the tests, with the same choice.
@@ -43,6 +50,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
 | `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
 | `Tests/Workers` | | |
+| `Tests/Transcript` | Model or the whole app | speech: transcript, queue, pane; `VETestSpeech` stands in for the recognizer, `VETestFilm` makes a film with a narrated recording; empty with `speech=no` |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
 | `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
@@ -345,6 +353,9 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `German.lproj/Localizable.strings` (UTF-8); `t_Model_Translations`
   fails on a missing text or a translation that changes the placeholders.
   English gives the effect parameter keys (`gain-b`) their words.
+- Texts about speech use `TL(@"...")` and the table `Transcript.strings`, so
+  that a build with `speech=no` carries none of them
+  (`t_Transcript_Texts`).
 - Never decide what a menu or popup item means by its title: give it a
   tag or represented object, the title changes with the language.
 - Titles in `@{ @"title": ... }` tables and similar literals are easy to
