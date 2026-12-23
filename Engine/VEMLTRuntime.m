@@ -16,11 +16,13 @@
  * next to nothing. glibc gives such blocks from its heap once a few have
  * been freed, and then has to clear them, so that a film with fifty
  * dissolves held 600 MB and cleared them at every edit. Told a limit, it
- * takes large blocks from the system, which are empty until used. */
+ * takes large blocks from the system, which are empty until used, and gives
+ * them back when they are freed. Pictures are such blocks too: in the heap
+ * the holes they left behind made up a quarter of its memory. */
 static void VEKeepLargeBlocksOutOfHeap(void)
 {
 #ifdef __GLIBC__
-  mallopt(M_MMAP_THRESHOLD, 4 * 1024 * 1024);
+  mallopt(M_MMAP_THRESHOLD, 1024 * 1024);
 #endif
 }
 

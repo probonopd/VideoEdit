@@ -12,6 +12,7 @@
 
 #import <AppKit/AppKit.h>
 
+#import <GNUstepBase/NSString+GNUstepBase.h>
 #import "Testing.h"
 #import "../../Engine/VEExportTask.h"
 #import "../../Engine/VEMLTEngine.h"
@@ -198,6 +199,8 @@ static void check(NSString *name, double low, double high)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  /* As the application does. */
+  GSPathHandling("unix");
   [NSApplication sharedApplication];
   NSFileManager *fm = [NSFileManager defaultManager];
   [fm createDirectoryAtPath: path(@"") withIntermediateDirectories: YES
@@ -267,9 +270,18 @@ int main(void)
 
   /* --- names --- */
   NSArray *names = @[ @"Größe Übung é.mp4",
-    @"100% & <more>; a|b, 'c' \"d\"=e?.mp4", @"-3:20 pm #1 [take].mp4" ];
+    @"100% & <more>; a|b, 'c' \"d\"=e?.mp4", @"-3:20 pm #1 [take].mp4",
+    @"A:intro.mp4", @"back\\slash\\.mp4" ];
   for (NSString *name in names)
     {
+      VEMediaAsset *named = [[VEMediaAsset new] autorelease];
+      named.fileURL = [NSURL fileURLWithPath: path(name)];
+      VEMediaAsset *saved =
+        [[VEMediaAsset assetWithSerializedRepresentation:
+           [named serializedRepresentation]] autorelease];
+      PASS([[saved.fileURL path] isEqualToString: path(name)]
+           && [[[saved.fileURL path] lastPathComponent] isEqualToString: name],
+           "%s keeps its name in a project", [name UTF8String]);
       [fm copyItemAtPath: path(@"wide.mp4") toPath: path(name) error: NULL];
       check(name, tone, 0.0);
     }

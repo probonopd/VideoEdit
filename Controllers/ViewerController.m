@@ -755,14 +755,15 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     _position = _inPoint;
   [self ensureEngine];
 
+  /* The first time this opens the files. The film begins after it, or its
+   * first pictures would be left out and its sound come late. A failure (no
+   * audio device, e.g. in a headless test) leaves the picture playing
+   * silently rather than stopping playback altogether. */
+  [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
+  [_engine startAudioPlaybackAtTime: _position];
   _playbackStartPosition = _position;
   [_playbackStartWall release];
   _playbackStartWall = [[NSDate alloc] init];
-  /* Started at the same moment the picture's own clock is; a failure
-   * here (no audio device, e.g. in a headless test) leaves the picture
-   * playing silently rather than stopping playback altogether. */
-  [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
-  [_engine startAudioPlaybackAtTime: _position];
   [self updateProblem];
 
   _playButton.title = _(@"Pause");

@@ -91,6 +91,25 @@ int main(void)
     VETestEnginePicture(engine, 3.0, 640, 360), expected);
   PASS(difference < 1.0, "and show the same (%.2f)", difference);
 
+  /* Play where the film stood still. The picture there is in the cache, the
+   * decoder is somewhere else. */
+  [engine release];
+  engine = newEngine(project);
+  timeOf(engine, 2.0);
+  timeOf(engine, 2.04);
+  timeOf(engine, 2.9);
+  timeOf(engine, 2.0);
+  [engine startAudioPlaybackAtTime: 2.0];
+  longest = 0.0;
+  for (int frame = 50; frame < 60; frame++)
+    {
+      double took = timeOf(engine, frame / 25.0);
+      longest = MAX(longest, took);
+    }
+  [engine stopAudioPlayback];
+  PASS(longest < jump / 2.0, "the first pictures after Play take %.0f ms at "
+       "most", longest);
+
   /* A change of the film, or its end, while something is being made
    * ready. */
   for (int i = 0; i < 6; i++)

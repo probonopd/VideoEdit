@@ -352,6 +352,20 @@ static NSString *said(NSString *path, NSString *entries)
            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
+/* Recorded windows have any even height. Interlaced H.264 needs one that can
+ * be divided by four; the film is progressive, and so is its trial. */
+static void checkWindowSize(void)
+{
+  VEProject *project = film(780, 338);
+  [project.timeline appendClipsToMain:
+    @[ clipOf(project, VETestToneMP4(), 1.0) ]];
+  NSString *path = exported(project, 780, 338, nil);
+  NSString *format = path == nil ? @"no file"
+    : said(path, @"codec_name,width,height,field_order");
+  PASS_EQUAL(format, @"h264,780,338,progressive",
+             "a film of the size of a window can be exported");
+}
+
 /* Many players open H.265 in MP4 and MOV only under the name hvc1. */
 static void checkHEVCTag(void)
 {
@@ -413,6 +427,7 @@ int main(void)
   VETestFixtureDir();
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   checkFormat();
+  checkWindowSize();
   checkTitles();
   checkSettings();
   checkMoreSettings();

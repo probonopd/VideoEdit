@@ -25,6 +25,7 @@
   NSSize smallest;
   double volume;
   NSMutableArray<NSNumber *> *frames;
+  double soundSeconds;   /* what opening the sound takes */
 }
 @end
 
@@ -51,7 +52,8 @@
 {
   double pixels = size.width * size.height / (640.0 * 360.0);
   usleep((useconds_t)((fixedSeconds + fullSeconds * pixels) * 1e6));
-  [frames addObject: @(lround(floor(seconds * 25.0 + 0.001)))];
+  long frame = lround(floor(seconds * 25.0 + 0.001));
+  [frames addObject: @(frame)];
   return [[[NSImage alloc] initWithSize: size] autorelease];
 }
 - (double)duration { return 60.0; }
@@ -75,6 +77,7 @@
 - (BOOL)startAudioPlaybackAtTime:(double)seconds
 {
   (void)seconds;
+  usleep((useconds_t)(soundSeconds * 1e6));
   return NO;
 }
 - (void)setPlaybackVolume:(double)newVolume { volume = newVolume; }
@@ -144,6 +147,16 @@ int main(void)
   PASS(engine->smallest.width >= floor(width * 0.75) && shown >= 25,
        "a smaller picture that is no faster is given up (%.0f, %lu frames)",
        engine->smallest.width, (unsigned long)shown);
+
+  /* The film begins when its sound is ready, with its first pictures. */
+  engine->fixedSeconds = 0.005;
+  engine->soundSeconds = 0.4;
+  play(engine, viewer, 1.8);
+  NSUInteger first = 0;
+  while (first < 15 && [engine->frames containsObject: @(first)])
+    first++;
+  PASS(first == 15, "after Play no picture is left out while files are opened "
+       "(%lu of the first 15)", (unsigned long)first);
 
   [viewer shutdown];
   [[viewer view] removeFromSuperview];

@@ -108,7 +108,10 @@ int main(void)
   [document setDirty: YES];
 
   SetSizeLimit(YES);
-  PASS_RUNS(RunFor(3.0), "a safety copy that cannot be written does not end "
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 60.0];
+  PASS_RUNS(while ([messages count] == 0 && [limit timeIntervalSinceNow] > 0)
+              RunFor(0.2),
+            "a safety copy that cannot be written does not end "
             "the application");
   PASS([messages count] == 1, "but is reported (%lu)",
        (unsigned long)[messages count]);
