@@ -7,6 +7,13 @@ t_Controllers_SnappingIndicator_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_SnappingIndicator_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_DocumentWindow_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_DocumentWindow_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_ModalDialog_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_ModalDialog_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_ModalDialog_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_ModalDialog_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/Templates \
+	../../VideoEdit.app/Resources/Info-gnustep.plist
+
 t_Controllers_Numbers_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_Numbers_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_Numbers_HAS_RESOURCE_BUNDLE = yes

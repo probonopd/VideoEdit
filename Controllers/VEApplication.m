@@ -38,6 +38,37 @@
     [focus scrollRectToVisible: NSInsetRect([focus bounds], -4.0, -4.0)];
 }
 
+- (BOOL)isInMenuBar:(NSMenuItem *)item
+{
+  NSMenu *menu = [item menu];
+  while ([menu supermenu] != nil)
+    menu = [menu supermenu];
+  return menu != nil && menu == [self mainMenu];
+}
+
+/* Both the validation of a menu item and its action ask here who answers,
+ * so one that nobody answers is grey, and does nothing if it is chosen or
+ * its keys are pressed all the same. */
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender
+{
+  id found = [super targetForAction: action to: target from: sender];
+  if ([self modalWindow] == nil || found == nil || found == self
+      || ![sender isKindOfClass: [NSMenuItem class]]
+      || ![self isInMenuBar: sender])
+    return found;
+  NSWindow *window = nil;
+  if ([found isKindOfClass: [NSView class]])
+    window = [(NSView *)found window];
+  /* A dialog is not zoomed or minimized out of the way. */
+  else if ([found isKindOfClass: [NSWindow class]]
+           && (sel_isEqual(action, @selector(undo:))
+               || sel_isEqual(action, @selector(redo:))
+               || sel_isEqual(action, @selector(performClose:))))
+    window = found;
+  return window != nil
+    && (window == [self modalWindow] || [window worksWhenModal]) ? found : nil;
+}
+
 - (void)selectWholeNumberIn:(NSWindow *)window
 {
   id editor = [window firstResponder];
