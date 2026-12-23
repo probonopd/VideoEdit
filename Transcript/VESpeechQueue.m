@@ -71,6 +71,7 @@ static const double kSilent = -65.0;
   NSString *_modelID;
   NSString *_language;
   VESpeech *_speech;
+  BOOL _again;
   VESoundLevels *_levels;
   NSArray<NSArray<NSNumber *> *> *_ranges;
   /* The range that is being recognized, and how far. */
@@ -203,7 +204,9 @@ static const double kSilent = -65.0;
 - (void)recognizeFile:(NSString *)path length:(double)seconds
            vocabulary:(NSArray<NSString *> *)vocabulary forOwner:(id)owner
 {
-  if (path == nil || seconds <= 0.0 || [self knownOfFile: path].isComplete)
+  if (path == nil || seconds <= 0.0
+      || ([self knownOfFile: path].isComplete
+          && ![[VESpeechStore sharedStore] isWantedAgain: path]))
     return;
   [_errors removeObjectForKey: path];
   [[VESpeechStore sharedStore] setWanted: YES file: path];
@@ -220,6 +223,19 @@ static const double kSilent = -65.0;
   [job->_owners addObject: [NSValue valueWithNonretainedObject: owner]];
   [self work];
   [self didChangeFile: path];
+}
+
+- (void)recognizeFileAgain:(NSString *)path length:(double)seconds
+                vocabulary:(NSArray<NSString *> *)vocabulary
+                  forOwner:(id)owner
+{
+  if (path == nil || [self jobForFile: path] != nil)
+    return;
+  VESpeechStore *store = [VESpeechStore sharedStore];
+  [store forgetNewSpeechOfFile: path];
+  [store setWantedAgain: YES file: path];
+  [self recognizeFile: path length: seconds vocabulary: vocabulary
+             forOwner: owner];
 }
 
 - (void)resumeFile:(NSString *)path length:(double)seconds
@@ -254,6 +270,7 @@ static const double kSilent = -65.0;
 {
   VESpeechJob *job = [[[self jobForFile: path] retain] autorelease];
   [[VESpeechStore sharedStore] setWanted: NO file: path];
+  [[VESpeechStore sharedStore] setWantedAgain: NO file: path];
   [_errors removeObjectForKey: path];
   if (job == nil)
     return;
@@ -261,6 +278,7 @@ static const double kSilent = -65.0;
     [self stopCurrent];
   else
     [_waiting removeObject: job];
+  [[VESpeechStore sharedStore] forgetNewSpeechOfFile: path];
   [self work];
   [self didChangeFile: path];
 }
@@ -373,9 +391,13 @@ static const double kSilent = -65.0;
   VESpeechStore *store = [VESpeechStore sharedStore];
   ASSIGNCOPY(_modelID, [self modelID]);
   ASSIGNCOPY(_language, [VEPreferences sharedPreferences].speechLanguage);
-  ASSIGN(_speech, [store ownSpeechOfFile: [_current path] model: _modelID
-                                language: _language]
-         ?: [[VESpeech new] autorelease]);
+  _again = [store isWantedAgain: [_current path]];
+  VESpeech *begun = _again
+    ? [store newSpeechOfFile: [_current path] model: _modelID
+                    language: _language]
+    : [store ownSpeechOfFile: [_current path] model: _modelID
+                    language: _language];
+  ASSIGN(_speech, begun ?: [[VESpeech new] autorelease]);
   _paused = NO;
   _progress = 0.0;
   ASSIGN(_levels, [store levelsOfFile: [_current path]]);
@@ -443,9 +465,15 @@ static const double kSilent = -65.0;
 - (BOOL)save:(NSError **)error
 {
   ASSIGN(_saved, [NSDate date]);
-  return [[VESpeechStore sharedStore]
-    setSpeech: _speech ofFile: [_current path] model: _modelID
-     language: _language error: error];
+  VESpeechStore *store = [VESpeechStore sharedStore];
+  if (!_again)
+    return [store setSpeech: _speech ofFile: [_current path] model: _modelID
+                   language: _language error: error];
+  return _speech.isComplete
+    ? [store useNewSpeech: _speech ofFile: [_current path] model: _modelID
+                 language: _language error: error]
+    : [store setNewSpeech: _speech ofFile: [_current path] model: _modelID
+                 language: _language error: error];
 }
 
 /* Leaves the current one as it is; nothing is told about it any more. */
@@ -479,7 +507,8 @@ static const double kSilent = -65.0;
   if (error == nil)
     {
       ASSIGN(_speech, [_speech completeSpeech]);
-      [self save: &error];
+      if ([self save: &error])
+        [[VESpeechStore sharedStore] setWantedAgain: NO file: path];
     }
   if (error != nil)
     {
@@ -541,7 +570,7 @@ static const double kSilent = -65.0;
   _reached = end;
   if (-[_saved timeIntervalSinceNow] >= kSaveEvery)
     [self save: NULL];
-  else
+  else if (!_again)
     [[VESpeechStore sharedStore] keepInMemory: _speech ofFile: [_current path]
                                         model: _modelID language: _language];
   [self didChangeFile: [_current path]];

@@ -37,4 +37,7 @@
 /* Whether an action is about speech. */
 + (BOOL)handlesAction:(SEL)action;
 
+/* Asks first. */
+- (void)recognizeAgain;
+
 @end

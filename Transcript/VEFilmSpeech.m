@@ -31,6 +31,8 @@ NSString * const VEFilmSpeechDidChangeNotification =
 {
   VideoDocument *_document;   // not retained
   VETranscript *_transcript;
+  /* What it was made of, by the ID of the media. */
+  NSDictionary<NSString *, VESpeech *> *_known;
 }
 
 + (void)initialize
@@ -75,6 +77,7 @@ NSString * const VEFilmSpeechDidChangeNotification =
 {
   [self stop];
   [_transcript release];
+  [_known release];
   [super dealloc];
 }
 
@@ -148,10 +151,13 @@ NSString * const VEFilmSpeechDidChangeNotification =
     _document.project.spokenCorrections[asset.uniqueID];
   if ([corrections count] > 0)
     {
+      NSDictionary<NSString *, NSArray<NSString *> *> *placed =
+        [VETranscript corrections: corrections
+                         inSpeech: [self speechOfAsset: asset]];
       NSMutableArray<VESpokenWord *> *corrected = [NSMutableArray array];
       for (VESpokenWord *word in words)
         {
-          NSString *right = corrections[[word key]];
+          NSString *right = placed[[word key]][1];
           [corrected addObject: right == nil ? word
             : [VESpokenWord wordWithText: right start: word.start
                                      end: word.end confidence: 1.0]];
@@ -161,31 +167,54 @@ NSString * const VEFilmSpeechDidChangeNotification =
   return [VETranscript words: words containText: text];
 }
 
+- (NSDictionary<NSString *, VESpeech *> *)knownSpeech
+{
+  /* So that it can be seen where words will come. Always the same one, for
+   * what is the same is not made again. */
+  static VESpeech *nothing = nil;
+  if (nothing == nil)
+    nothing = [VESpeech new];
+  NSMutableDictionary<NSString *, VESpeech *> *known =
+    [NSMutableDictionary dictionary];
+  NSArray<VEMediaAsset *> *atWork = [self assetsAtWork];
+  for (VEClip *clip in [_document.project clipsHeard])
+    {
+      if (known[clip.assetID] != nil)
+        continue;
+      VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+      VESpeech *speech = [self speechOfAsset: asset];
+      if (speech == nil && [atWork containsObject: asset])
+        speech = nothing;
+      if (speech != nil)
+        known[clip.assetID] = speech;
+    }
+  return known;
+}
+
 - (VETranscript *)transcript
 {
   if (_document == nil)
     return nil;
   if (_transcript == nil)
     {
-      NSMutableDictionary<NSString *, VESpeech *> *known =
-        [NSMutableDictionary dictionary];
-      NSArray<VEMediaAsset *> *atWork = [self assetsAtWork];
-      for (VEClip *clip in [_document.project clipsHeard])
-        {
-          if (known[clip.assetID] != nil)
-            continue;
-          VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-          VESpeech *speech = [self speechOfAsset: asset];
-          /* So that it can be seen where words will come. */
-          if (speech == nil && [atWork containsObject: asset])
-            speech = [[VESpeech new] autorelease];
-          if (speech != nil)
-            known[clip.assetID] = speech;
-        }
+      ASSIGN(_known, [self knownSpeech]);
       _transcript = [[VETranscript alloc] initWithProject: _document.project
-                                                   speech: known];
+                                                   speech: _known];
     }
   return _transcript;
+}
+
+- (NSArray<VEMediaAsset *> *)assetsNotKnown
+{
+  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
+  for (VEClip *clip in [_document.project clipsHeard])
+    {
+      VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+      if (asset != nil && ![assets containsObject: asset]
+          && ![self speechOfAsset: asset].isComplete)
+        [assets addObject: asset];
+    }
+  return assets;
 }
 
 - (void)commandStackDidChange:(NSNotification *)notification
@@ -203,7 +232,9 @@ NSString * const VEFilmSpeechDidChangeNotification =
       ours = YES;
   if (!ours)
     return;
-  [self transcriptIsOld];
+  /* Most of the time only the progress is another one. */
+  if (_transcript == nil || ![[self knownSpeech] isEqual: _known])
+    [self transcriptIsOld];
   [[NSNotificationCenter defaultCenter]
     postNotificationName: VEFilmSpeechDidChangeNotification
                   object: _document];
@@ -226,6 +257,19 @@ NSString * const VEFilmSpeechDidChangeNotification =
         [[VESpeechQueue sharedQueue]
           recognizeFile: path length: asset.durationSeconds
              vocabulary: [_document.project correctedWords] forOwner: self];
+    }
+}
+
+- (void)recognizeAssetsAgain:(NSArray<VEMediaAsset *> *)assets
+{
+  for (VEMediaAsset *asset in assets)
+    {
+      NSString *path = [self pathOfAsset: asset];
+      if (path != nil)
+        [[VESpeechQueue sharedQueue]
+          recognizeFileAgain: path length: asset.durationSeconds
+                  vocabulary: [_document.project correctedWords]
+                    forOwner: self];
     }
 }
 

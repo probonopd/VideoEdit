@@ -10,6 +10,8 @@
 #import "VETranscript.h"
 #import "VETranscriptTexts.h"
 
+#include <math.h>
+
 static const CGFloat kMargin = 12.0;
 static const CGFloat kFontSize = 13.0;
 static const CGFloat kPauseFontSize = 11.0;
@@ -153,7 +155,8 @@ typedef struct
 
 - (NSDictionary *)attributesOfItem:(VETranscriptItem *)item
 {
-  static NSDictionary *sure = nil, *unsure = nil, *pause = nil;
+  static NSDictionary *sure = nil, *unsure = nil, *pause = nil,
+    *removed = nil;
   if (sure == nil)
     {
       NSFont *font = [NSFont systemFontOfSize: kFontSize];
@@ -165,6 +168,10 @@ typedef struct
                    NSForegroundColorAttributeName:
                      [NSColor colorWithCalibratedWhite: 0.52 alpha: 1.0] }
                  retain];
+      removed = [@{ NSFontAttributeName: font,
+                    NSForegroundColorAttributeName:
+                      [NSColor colorWithCalibratedWhite: 0.62 alpha: 1.0] }
+                  retain];
       pause = [@{ NSFontAttributeName: [NSFont systemFontOfSize:
                                                  kPauseFontSize],
                   NSForegroundColorAttributeName:
@@ -174,6 +181,8 @@ typedef struct
     }
   if (item.isPause)
     return pause;
+  if (item.isRemoved)
+    return removed;
   return item.confidence < kUnsure ? unsure : sure;
 }
 
@@ -368,11 +377,35 @@ typedef struct
   return YES;
 }
 
+/* The same word, or the one at its place when it was recognized anew. */
+- (NSUInteger)placeOfItem:(VETranscriptItem *)item in:(VETranscript *)transcript
+{
+  NSUInteger found = NSNotFound;
+  double least = 0.5;
+  for (NSUInteger i = 0; i < [transcript.items count]; i++)
+    {
+      VETranscriptItem *other = transcript.items[i];
+      if (other.isPause || ![other.assetID isEqualToString: item.assetID]
+          || ![other.clipID isEqualToString: item.clipID])
+        continue;
+      double apart = fabs(other.sourceStart - item.sourceStart);
+      if (apart < least)
+        {
+          least = apart;
+          found = i;
+        }
+    }
+  return found;
+}
+
 - (void)setTranscript:(VETranscript *)transcript
 {
   if (transcript == _transcript)
     return;
-  [self endCorrection];
+  NSUInteger corrected = _field == nil ? NSNotFound
+    : [self placeOfItem: _transcript.items[_fieldItem] in: transcript];
+  if (corrected == NSNotFound)
+    [self endCorrection];
   BOOL stays = [self selectionStaysIn: transcript];
   ASSIGN(_transcript, transcript);
   DESTROY(_matches);
@@ -380,7 +413,14 @@ typedef struct
   _currentMatch = NSNotFound;
   _currentIndex = NSNotFound;
   [self layOut];
-  if (!stays)
+  if (_field != nil)
+    {
+      /* What is being typed goes on where the word is now. */
+      _fieldItem = corrected;
+      [_field setFrame: [self frameOfCorrection]];
+      [self selectFrom: corrected to: corrected];
+    }
+  else if (!stays)
     self.selection = NSMakeRange(0, 0);
   [self renewToolTips];
   [self setNeedsDisplay: YES];
@@ -536,6 +576,14 @@ typedef struct
                                  + (item.isPause ? down : 0.0),
                                NSWidth(rect) + _space, _lineHeight)
         withAttributes: [self attributesOfItem: item]];
+      if (item.isRemoved)
+        {
+          /* The toolkit does not draw text that is struck through. */
+          [[NSColor colorWithCalibratedWhite: 0.45 alpha: 1.0] setFill];
+          NSRectFill(NSMakeRect(NSMinX(rect),
+            floor(NSMinY(rect) + 2.0 + [font ascender] * 0.68),
+            NSWidth(rect), 1.0));
+        }
     }
 }
 
@@ -559,11 +607,14 @@ typedef struct
     return nil;
   VETranscriptItem *item = _transcript.items[index];
   if (item.isUnknown)
-    return TL(@"This part has not been recognized yet. Its words appear here "
-              @"bit by bit.");
+    return TL(@"The sound here was not recognized, or not yet, so words are "
+              @"missing. Such a part is never cut as a pause.");
   if (item.isPause)
     return TL(@"A pause: nobody speaks here. Click it and press Delete to take "
               @"it out of the film.");
+  if (item.isRemoved)
+    return TL(@"This word was taken out of the text. To bring it back, "
+              @"double-click it and press Return.");
   if (item.confidence < kUnsure)
     return TL(@"The recognition is not sure about this word. Double-click it "
               @"to write the right one.");
@@ -729,6 +780,15 @@ typedef struct
   return _field;
 }
 
+- (NSRect)frameOfCorrection
+{
+  NSRect rect = NSInsetRect([self rectOfItem: _fieldItem], -4.0, -1.0);
+  rect.size.width = MAX(NSWidth(rect) + 40.0, 110.0);
+  if (NSMaxX(rect) > NSWidth([self bounds]) - 2.0)
+    rect.origin.x = MAX(2.0, NSWidth([self bounds]) - 2.0 - NSWidth(rect));
+  return NSIntegralRect(rect);
+}
+
 - (void)correctItem:(NSUInteger)index
 {
   if (index >= _count || [_transcript.items[index] isPause])
@@ -736,12 +796,8 @@ typedef struct
   [self endCorrection];
   [self selectFrom: index to: index];
   [self revealItem: index];
-  NSRect rect = NSInsetRect([self rectOfItem: index], -4.0, -1.0);
-  rect.size.width = MAX(NSWidth(rect) + 40.0, 110.0);
-  if (NSMaxX(rect) > NSWidth([self bounds]) - 2.0)
-    rect.origin.x = MAX(2.0, NSWidth([self bounds]) - 2.0 - NSWidth(rect));
   _fieldItem = index;
-  _field = [[NSTextField alloc] initWithFrame: NSIntegralRect(rect)];
+  _field = [[NSTextField alloc] initWithFrame: [self frameOfCorrection]];
   [_field setFont: [NSFont systemFontOfSize: kFontSize]];
   [_field setStringValue: [_transcript.items[index] text]];
   [_field setToolTip: TL(@"The word as it is meant. Return takes it over, "
@@ -769,6 +825,16 @@ typedef struct
 
 - (void)takeOverCorrection
 {
+  [self takeOverCorrectionByReturn: NO];
+}
+
+- (void)returnWasPressed
+{
+  [self takeOverCorrectionByReturn: YES];
+}
+
+- (void)takeOverCorrectionByReturn:(BOOL)isReturn
+{
   if (_field == nil)
     return;
   /* What is typed is in the editor until the field ends. */
@@ -780,7 +846,8 @@ typedef struct
   VETranscriptItem *item =
     [[_transcript.items[_fieldItem] retain] autorelease];
   [self endCorrection];
-  if (![text isEqualToString: item.text])
+  /* Return brings a word back as it was; going elsewhere does not. */
+  if (![text isEqualToString: item.text] || (item.isRemoved && isReturn))
     [_delegate transcriptView: self didCorrectItem: item to: text];
 }
 
@@ -791,7 +858,7 @@ typedef struct
   (void)editor;
   if (sel_isEqual(command, @selector(insertNewline:)))
     {
-      [self performSelector: @selector(takeOverCorrection) withObject: nil
+      [self performSelector: @selector(returnWasPressed) withObject: nil
                  afterDelay: 0.0];
       return YES;
     }

@@ -222,13 +222,52 @@ int main(void)
              (@[ @[ @(3.2 + 0.35), @10.0 ] ]),
              "words of the second range say that the first is done");
 
-  /* --- nothing to recognize with --- */
+  /* --- once more --- */
   [queue cancelFile: second];
+  VESpeechStore *store = [VESpeechStore sharedStore];
+  [queue recognizeFileAgain: first length: 10.0 vocabulary: nil
+                   forOwner: film];
+  NSArray *all = @[ @[ @0.0, @10.0 ] ];
+  PASS(asked(7) && [[service last].modelID isEqualToString: @"tiny"]
+       && [[service last].ranges isEqual: all],
+       "a complete one can be recognized again, from the beginning");
+  [[service last] say: @"Other words." at: 0.5];
+  PASS_EQUAL(text(first), @"Hello there. We begin. The end.",
+             "until that is done its words stay");
+  [queue cancelFile: first];
+  PASS_EQUAL(text(first), @"Hello there. We begin. The end.",
+             "and when it is cancelled");
+  [queue recognizeFileAgain: first length: 10.0 vocabulary: nil
+                   forOwner: film];
+  asked(8);
+  [[service last] say: @"Other" at: 0.5];
+  [queue removeOwner: film];
+  [queue resumeFile: first length: 10.0 vocabulary: nil forOwner: film];
+  PASS(asked(9) && [[[service last].ranges firstObject][0] doubleValue] > 0.5,
+       "it goes on after the project was closed");
+  [[service last] say: @"words." at: 1.0];
+  [[service last] endWithError: nil];
+  PASS_EQUAL(text(first), @"Other words.", "then the new ones take over");
+  PASS([store ownSpeechOfFile: first model: @"small" language: nil] == nil
+       && ![store isWantedAgain: first], "and the old ones are gone");
+  [queue recognizeFileAgain: first length: 10.0 vocabulary: nil
+                   forOwner: film];
+  asked(10);
+  [[service last] endWithError: [NSError errorWithDomain: @"Test" code: 1
+                                                userInfo: @{}]];
+  PASS([queue stateOfFile: first] == VESpeechStateFailed
+       && [text(first) isEqualToString: @"Other words."],
+       "a failure loses nothing");
+  [queue recognizeFile: first length: 10.0 vocabulary: nil forOwner: film];
+  PASS(asked(11), "and it can be tried again");
+  [queue cancelFile: first];
+
+  /* --- nothing to recognize with --- */
   service.installed = nil;
   [queue recognizeFile: second length: 10.0 vocabulary: nil forOwner: film];
   run(0.8);
   PASS([queue stateOfFile: second] == VESpeechStateNoModel
-       && [service.recognizers count] == 6 && [service.downloads count] == 0,
+       && [service.recognizers count] == 11 && [service.downloads count] == 0,
        "without a model it waits, and nothing is downloaded unasked");
   PASS_EQUAL([queue modelIDToFetch], @"small", "it knows which would suit");
   service.available = NO;
@@ -237,7 +276,7 @@ int main(void)
   service.available = YES;
   service.installed = @"small";
   [queue lookAgain];
-  PASS(asked(7), "it begins when the model is there");
+  PASS(asked(12), "it begins when the model is there");
   [queue removeOwner: film];
 
   /* --- a file that was written anew is another one --- */

@@ -34,6 +34,18 @@
 - (void)keepInMemory:(VESpeech *)speech ofFile:(NSString *)path
                model:(NSString *)modelID language:(NSString *)language;
 
+/* A file that is recognized again, with the words so far apart from the ones
+ * that are used. They take the place of all others of this file at the end. */
+- (VESpeech *)newSpeechOfFile:(NSString *)path model:(NSString *)modelID
+                     language:(NSString *)language;
+- (BOOL)setNewSpeech:(VESpeech *)speech ofFile:(NSString *)path
+               model:(NSString *)modelID language:(NSString *)language
+               error:(NSError **)error;
+- (BOOL)useNewSpeech:(VESpeech *)speech ofFile:(NSString *)path
+               model:(NSString *)modelID language:(NSString *)language
+               error:(NSError **)error;
+- (void)forgetNewSpeechOfFile:(NSString *)path;
+
 /* How loud the file is; nil until it was stored. */
 - (VESoundLevels *)levelsOfFile:(NSString *)path;
 - (void)setLevels:(VESoundLevels *)levels ofFile:(NSString *)path;
@@ -42,5 +54,8 @@
  * outlasts the end of the application. */
 - (BOOL)isWanted:(NSString *)path;
 - (void)setWanted:(BOOL)wanted file:(NSString *)path;
+/* The same for one that is to be recognized again. */
+- (BOOL)isWantedAgain:(NSString *)path;
+- (void)setWantedAgain:(BOOL)wanted file:(NSString *)path;
 
 @end

@@ -195,16 +195,15 @@ int main(void)
 
         [SRModel setBaseAddress: Address(port, @"slow")];
         listener = [[Listener new] autorelease];
-        listener->onProgress = [^(SRDownload *download) {
-          if ([[listener->progress lastObject] doubleValue] > 0.0)
-            [download cancel];
-        } copy];
         SRDownload *download = [model downloadWithDelegate: listener];
         Listener *second = [[Listener new] autorelease];
         WaitUntil(^{ return (BOOL)([Files() fileExistsAtPath: part]); });
         SRDownload *twice = [model downloadWithDelegate: second];
+        WaitUntil(^{ return (BOOL)(second->ends > 0
+          && [[listener->progress lastObject] doubleValue] > 0.0); });
         NSDate *begin = [NSDate date];
-        WaitUntil(^{ return (BOOL)(listener->ends > 0 && second->ends > 0); });
+        [download cancel];
+        WaitUntil(^{ return (BOOL)(listener->ends > 0); });
         PASS([second->error code] == SRErrorDownload,
              "it is not fetched twice at the same time")
         PASS([listener->error code] == SRErrorCancelled
@@ -213,6 +212,19 @@ int main(void)
         PASS([[Files() attributesOfItemAtPath: part error: NULL] fileSize]
              == 50000, "what has arrived stays")
         PASS([download.model isEqual: twice.model], "of the same model")
+
+        Listener *stopped = [[Listener new] autorelease];
+        download = [model downloadWithDelegate: stopped];
+        WaitUntil(^{ return (BOOL)([[stopped->progress lastObject]
+                                     doubleValue] > 0.0); });
+        [download cancel];
+        Listener *anew = [[Listener new] autorelease];
+        twice = [model downloadWithDelegate: anew];
+        WaitSeconds(1.5);
+        PASS(anew->ends == 0,
+             "after Cancel it can be downloaded again at once")
+        [twice cancel];
+        WaitUntil(^{ return (BOOL)(anew->ends > 0 && stopped->ends > 0); });
 
         listener = [[Listener new] autorelease];
         listener->onProgress = nil;

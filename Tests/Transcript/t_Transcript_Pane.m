@@ -164,6 +164,68 @@ int main(void)
   [document.commandStack redo];
   [timeline refreshAfterModelChange: nil];
 
+  /* --- the recognition goes on while a word is being typed --- */
+  [VETestFilm run: 0.1];
+  VETranscript *shown = text.transcript;
+  [film clickItem: 8 times: 2 shift: NO];
+  field = [text correctionField];
+  [[field currentEditor] setString: @"half ty"];
+  void (^goesOn)(void) = ^{
+    [[NSNotificationCenter defaultCenter]
+      postNotificationName: VESpeechQueueDidChangeNotification
+                    object: [VESpeechQueue sharedQueue]
+                  userInfo: @{ @"files": @[ [film.asset.fileURL path] ] }];
+    [VETestFilm run: 0.1];
+  };
+  goesOn();
+  PASS(text.transcript == shown, "progress alone makes no new transcript");
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VECommandStackDidChangeNotification
+                  object: document.commandStack];
+  [VETestFilm run: 0.1];
+  PASS(text.transcript != shown && [text correctionField] == field
+       && [[[field currentEditor] string] isEqualToString: @"half ty"],
+       "and a new one leaves the field and what is typed in it");
+  [[field currentEditor] setString: @""];
+  [[document.mainWindowController window] makeFirstResponder: text];
+  [VETestFilm run: 0.2];
+  PASS([text.transcript.items[8] isRemoved]
+       && control(content, @"A removed word") != nil,
+       "with nothing typed the word is struck through");
+  [film clickItem: 0 times: 1 shift: NO];
+  [film shot: @"removed.png"];
+  [film clickItem: 8 times: 2 shift: NO];
+  field = [text correctionField];
+  PASS_EQUAL([field stringValue], @"setings", "it can be brought back");
+  [(id)text control: field textView: nil
+    doCommandBySelector: @selector(insertNewline:)];
+  [VETestFilm run: 0.2];
+  PASS([document.project.spokenCorrections count] == 0
+       && ![text.transcript.items[8] isRemoved], "with Return");
+  [document.commandStack undo];
+  [document.commandStack undo];
+  [timeline refreshAfterModelChange: nil];
+  [VETestFilm run: 0.1];
+
+  /* --- once more --- */
+  NSUInteger times = [film.service.recognizers count];
+  PASS([[transcript assetsToRecognizeAgain] count] == 1,
+       "what is known can be recognized again");
+  [document.speech recognizeAssetsAgain: @[ film.asset ]];
+  [VETestFilm wait: ^BOOL {
+    return [film.service.recognizers count] > times; }];
+  recognizer = [film.service last];
+  [recognizer say: @"Welcome to Gershwin." at: 0.4];
+  [VETestFilm run: 0.1];
+  PASS([text.transcript.items count] > 10,
+       "the old words are there meanwhile");
+  [recognizer say: @"First we open the seating window." at: 5.7];
+  [recognizer say: @"Then we open a file." at: 12.0];
+  [recognizer endWithError: nil];
+  [VETestFilm run: 0.1];
+  PASS([[film read] rangeOfString: @"open the Settings window."].length > 0,
+       "the correction is at the new word (%s)", [[film read] UTF8String]);
+
   /* --- the film changes --- */
   VEClip *clip = [[document.project.timeline trackForKind: VETrackKindMain]
                    clips][0];

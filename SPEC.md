@@ -849,14 +849,23 @@ only for downloading a model, after a click on a button that names its size.
   works with the words. It shows the words in the order of the film and the
   pauses between them. A click goes there, the word that is said is marked, a
   search finds words, a double click corrects one. Words that the recognizer
-  was not sure of are gray.
+  was not sure of are gray. A word that is corrected to nothing stays there
+  struck through and can be brought back. Typing goes on undisturbed while
+  more words arrive.
 * Delete takes the selected words out of the film: Ripple Delete on all
   tracks, as with a range from In to Out, one undo step. The times of words
   are approximate, so a cut goes to the quietest picture border within a
   quarter of a second, never beyond the middle of a word that stays. The
   sound fades out and in for 0.03 s; it does not overlap.
 * Shorten Pauses takes the middle out of pauses, one or all, and says before
-  how much shorter the film gets.
+  how much shorter the film gets. Pauses of more than 5 seconds are listed
+  without a check mark, because something is often shown there.
+* Where a clip is heard whose speech was not recognized there is no pause.
+  Nothing is offered for cutting there; the dialogs name these clips and can
+  have them recognized.
+* Recognize Again replaces the words of a file with the model and language
+  that are chosen now. It asks first; the old words stay until the new ones
+  are complete, and the corrections go to the words nearest in time.
 * Sentences that are said again soon after are marked as retakes. Keep Only
   This Take cuts the others. Nothing is ever cut unasked.
 * Subtitles from Speech: at most two lines of 42 characters, one to seven

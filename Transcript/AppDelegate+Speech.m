@@ -39,6 +39,8 @@
 {
   [menu addItemWithTitle: TL(@"Recognize Speech")
                   action: @selector(recognizeSpeech:) keyEquivalent: @""];
+  [menu addItemWithTitle: TL(@"Recognize Again...")
+                  action: @selector(recognizeSpeechAgain:) keyEquivalent: @""];
   [menu addItem: [NSMenuItem separatorItem]];
   [menu addItemWithTitle: TL(@"Subtitles from Speech")
                   action: @selector(subtitlesFromSpeech:) keyEquivalent: @""];
@@ -66,6 +68,7 @@
 
 TO_TRANSCRIPT(showTranscript:, showTranscript)
 ASKS_IN_TRANSCRIPT(recognizeSpeech:, recognizeSpeech)
+ASKS_IN_TRANSCRIPT(recognizeSpeechAgain:, recognizeAgain)
 ASKS_IN_TRANSCRIPT(subtitlesFromSpeech:, makeSubtitles)
 ASKS_IN_TRANSCRIPT(chaptersFromPauses:, suggestChapters)
 ASKS_IN_TRANSCRIPT(shortenPauses:, suggestShorterPauses)

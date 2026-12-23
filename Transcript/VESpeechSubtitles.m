@@ -198,6 +198,8 @@ static const NSUInteger kLabelWords = 6;
       VETranscriptItem *item = transcript.items[i];
       if (item.isPause)
         break;
+      if (item.isRemoved)
+        continue;
       [words addObject: item.text];
       if (item.endsSentence)
         break;
@@ -215,10 +217,10 @@ static const NSUInteger kLabelWords = 6;
   double last = -INFINITY;
   for (NSUInteger i = 0; i < [items count]; i++)
     {
-      if (items[i].isPause)
+      if (items[i].isPause || items[i].isRemoved)
         continue;
       BOOL first = [places count] == 0;
-      if (!first && (!items[i - 1].isPause || i < 2
+      if (!first && (!items[i - 1].isPause || items[i - 1].isUnknown || i < 2
                      || items[i - 1].duration < seconds
                      || !items[i - 2].endsSentence
                      || items[i].start - last < kChapterDistance))

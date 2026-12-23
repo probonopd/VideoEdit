@@ -36,6 +36,11 @@ extern const double VEShownPause;
 @property (nonatomic, readonly) double sourceStart;
 @property (nonatomic, readonly) double sourceEnd;
 @property (nonatomic, readonly) BOOL isCorrected;
+/* The user took it out of the text. It is shown struck through, so that it can
+ * be brought back, and counts for nothing else. */
+@property (nonatomic, readonly) BOOL isRemoved;
+/* What was recognized, whatever the user wrote for it. */
+@property (nonatomic, readonly, copy) NSString *recognizedText;
 
 /* A pause in which some sound was not recognized yet: something may be said
  * there. */
@@ -57,12 +62,13 @@ extern const double VEShownPause;
  * microphone beside it, are read once. */
 @interface VETranscript : NSObject
 
-/* What was recognized, by the ID of the media. */
+/* What was recognized, by the ID of the media. Where a clip is heard of which
+ * nothing is in here, everything is unknown, not a pause. */
 - (instancetype)initWithProject:(VEProject *)project
                          speech:(NSDictionary<NSString *, VESpeech *> *)speech;
 
 @property (nonatomic, readonly, copy) NSArray<VETranscriptItem *> *items;
-/* The words without the pauses. */
+/* The words without the pauses and without what was removed. */
 - (NSArray<VETranscriptItem *> *)words;
 /* The language of most of the words, or nil. */
 @property (nonatomic, readonly, copy) NSString *language;
@@ -75,6 +81,13 @@ extern const double VEShownPause;
  * last of which can be the beginning of a word. Without regard to capitals
  * and punctuation; pauses in between do not matter. */
 - (NSArray<NSValue *> *)rangesOfText:(NSString *)text;
+
+/* The words that corrections belong to: the correction as @[ its key, its
+ * text ] by the key of the word. After a file was recognized again its words
+ * have other times; a correction then goes to the nearest one. */
++ (NSDictionary<NSString *, NSArray<NSString *> *> *)
+    corrections:(NSDictionary<NSString *, NSString *> *)corrections
+       inSpeech:(VESpeech *)speech;
 
 /* Whether some words are found in the same way. */
 + (BOOL)words:(NSArray<VESpokenWord *> *)words containText:(NSString *)text;
