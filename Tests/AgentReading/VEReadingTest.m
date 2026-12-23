@@ -29,6 +29,7 @@ VideoDocument *VEReadingDocument(void)
 void VEReadingEnd(VideoDocument *document)
 {
   [document close];
+  [document release];
   VETestCleanupFixtures();
 }
 

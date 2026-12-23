@@ -183,11 +183,24 @@ int main(void)
   PASS(stat([directory fileSystemRepresentation], &status) == 0
        && (status.st_mode & 0777) == 0700,
        "nobody else can look into the folder");
+  job = [VEAgentReader callMethod: @"getContactSheet"
+    params: @{ @"count": @64 } document: document error: &error];
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.3]];
+  PASS_EQUAL(job[@"state"], @"running", "in the middle of a sheet");
   [[NSNotificationCenter defaultCenter]
     postNotificationName: NSApplicationWillTerminateNotification
                   object: NSApp];
   PASS(stat([directory fileSystemRepresentation], &status) != 0,
-       "and it goes when the application ends");
+       "the folder goes when the application ends");
+  late = [NSDate dateWithTimeIntervalSinceNow: 0.5];
+  while ([[[VEAgentJobs sharedJobs] answerForJob: job[@"job"]][@"state"]
+           isEqual: @"running"] && [late timeIntervalSinceNow] > 0.0)
+    [[NSRunLoop currentRunLoop] runUntilDate:
+      [NSDate dateWithTimeIntervalSinceNow: 0.02]];
+  PASS(![[[VEAgentJobs sharedJobs] answerForJob: job[@"job"]][@"state"]
+           isEqual: @"running"],
+       "and nothing is at work any more that would crash it");
   VEReadingEnd(document);
   [arp release];
   return 0;

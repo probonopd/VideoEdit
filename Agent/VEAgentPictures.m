@@ -14,6 +14,8 @@
 #import "VEProjectSettings.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
+#import "VETrack.h"
+#import "VEClip.h"
 
 #include <errno.h>
 #include <math.h>
@@ -169,9 +171,6 @@ static NSMutableArray<NSString *> *files = nil;
                             strerror (errno)];
       directory = [[NSString alloc] initWithUTF8String: path];
       files = [NSMutableArray new];
-      [[NSNotificationCenter defaultCenter]
-        addObserver: self selector: @selector (removeDirectory)
-               name: NSApplicationWillTerminateNotification object: nil];
       return directory;
     }
 }
@@ -182,7 +181,6 @@ static NSMutableArray<NSString *> *files = nil;
     {
       if (directory == nil)
         return;
-      [[NSNotificationCenter defaultCenter] removeObserver: self];
       [[NSFileManager defaultManager] removeItemAtPath: directory error: NULL];
       [directory release];
       directory = nil;
@@ -214,6 +212,49 @@ static NSMutableArray<NSString *> *files = nil;
 
 #pragma mark - The engine
 
+/* Held by who has an engine. */
+static NSLock *turn = nil;
+static volatile BOOL ends = NO;
+
++ (void)initialize
+{
+  if (self != [VEAgentPictures class])
+    return;
+  turn = [NSLock new];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self selector: @selector (applicationEnds)
+           name: NSApplicationWillTerminateNotification object: nil];
+}
+
+static BOOL isOver (VEBackgroundTask *task)
+{
+  return ends || [task isCancelled];
+}
+
+/* The library behind the engine closes itself with the application, and an
+ * engine that is still at work then crashes. It may be waiting for a title
+ * that this thread draws, so the run loop goes on; what takes longer than
+ * these seconds is not waited for. */
++ (void)applicationEnds
+{
+  ends = YES;
+  NSDate *late = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  while (![turn tryLock])
+    {
+      if ([late timeIntervalSinceNow] < 0.0)
+        {
+          NSLog (@"A picture of the film is still being made at the end");
+          break;
+        }
+      [NSTimer scheduledTimerWithTimeInterval: 0.02 target: [NSDate class]
+                                     selector: @selector (date) userInfo: nil
+                                      repeats: NO];
+      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+        beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
+    }
+  [self removeDirectory];
+}
+
 /* Somebody may be watching the film meanwhile. */
 static void StepBack (void)
 {
@@ -224,31 +265,53 @@ static void StepBack (void)
 #endif
 }
 
-/* Calls the block with an engine that shows the film, and with no other
- * call at the same time: one film after the other needs memory once. */
-+ (BOOL)withFilm:(NSDictionary *)plist size:(NSSize)size
+/* Drawing hundreds of titles and opening files for pictures that do not show
+ * them takes longer than the pictures. The storyline stays, as its clips
+ * have their places from each other, and so does what ends the film. */
++ (void)removeFrom:(VEProject *)film
+         unseenAt:(NSArray<NSNumber *> *)times
+{
+  double end = film.timeline.totalDuration;
+  double frame = 1.0 / film.settings.fps;
+  for (VETrack *track in film.timeline.tracks)
+    {
+      if (track.kind == VETrackKindMain)
+        continue;
+      for (VEClip *clip in [NSArray arrayWithArray: track.clips])
+        {
+          BOOL needed = clip.timelineEnd > end - frame;
+          for (NSNumber *time in times)
+            if ([time doubleValue] > clip.timelineStart - frame
+                && [time doubleValue] < clip.timelineEnd + frame)
+              needed = YES;
+          if (!needed)
+            [track removeClip: clip];
+        }
+    }
+}
+
+/* Calls the block with an engine that shows the film at these times, and
+ * with no other call at the same moment: one film after the other needs
+ * memory once. */
++ (BOOL)withFilm:(NSDictionary *)plist at:(NSArray<NSNumber *> *)times
+            size:(NSSize)size
             task:(VEBackgroundTask *)task error:(NSError **)error
              run:(BOOL (^)(VEMLTEngine *engine))run
 {
-  static NSLock *turn = nil;
-  @synchronized (self)
-    {
-      if (turn == nil)
-        turn = [NSLock new];
-    }
   while (![turn tryLock])
     {
-      if ([task isCancelled])
+      if (isOver (task))
         return NO;
       usleep (20000);
     }
   StepBack ();
   BOOL done = NO;
   VEProject *film = [VEProject projectWithPlist: plist];
+  [self removeFrom: film unseenAt: times];
   VEMLTEngine *engine = [VEMLTEngine new];
   engine.useProxies = NO;
   [engine setPreviewSize: size];
-  if (![task isCancelled]
+  if (!isOver (task)
       && [engine synchronizeWithProject: film error: error])
     done = run (engine);
   [engine release];
@@ -284,7 +347,7 @@ static void StepBack (void)
   double scale = width / (NSWidth (area) * settings.width);
   NSSize size = NSMakeSize (ceil (settings.width * scale),
                             ceil (settings.height * scale));
-  [self withFilm: plist size: size task: task error: error
+  [self withFilm: plist at: @[ @(time) ] size: size task: task error: error
              run: ^BOOL (VEMLTEngine *engine) {
     NSBitmapImageRep *rep = [self pictureOfEngine: engine atTime: time
                                             error: error];
@@ -344,8 +407,8 @@ static NSString *Caption (NSUInteger number, double time)
   int columns = (int)ceil (sqrt (count));
   int rows = (count + columns - 1) / columns;
   int stepX = wide + kMargin, stepY = high + kCaptionHeight + kMargin;
-  [self withFilm: plist size: NSMakeSize (wide, high) task: task error: error
-             run: ^BOOL (VEMLTEngine *engine) {
+  [self withFilm: plist at: times size: NSMakeSize (wide, high) task: task
+           error: error run: ^BOOL (VEMLTEngine *engine) {
     VEAgentCanvas *canvas = [VEAgentCanvas
       canvasWithWidth: columns * stepX + kMargin
                height: rows * stepY + kMargin];
@@ -353,7 +416,7 @@ static NSString *Caption (NSUInteger number, double time)
     NSMutableArray *places = [NSMutableArray array];
     for (int i = 0; i < count; i++)
       {
-        if ([task isCancelled])
+        if (isOver (task))
           return NO;
         NSAutoreleasePool *pool = [NSAutoreleasePool new];
         double time = [times[i] doubleValue];

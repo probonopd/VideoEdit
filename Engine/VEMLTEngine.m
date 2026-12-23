@@ -404,51 +404,32 @@ static NSError *VEMissingServiceError(NSString *service)
 
 #pragma mark - Title rendering
 
-/* Offscreen drawing initializes the GUI backend on first use; without an
- * application instance the backend cannot set up and drawing hangs or
- * raises, so make sure one exists before rendering titles. */
-- (BOOL)canRenderTitles:(NSError **)error
+/* Draws a title on the main thread, also for an engine of another thread,
+ * which then does the rest itself: one title for each turn of the main run
+ * loop, so that a film with hundreds of them does not hold it up. The order
+ * has the payload, and gets the picture. */
+- (void)drawOrderedTitle:(NSMutableDictionary *)order
 {
-  if ([NSThread isMainThread] == NO)
+  if (![NSThread isMainThread])
     {
-      if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"Titles can only be rendered on the main thread.")
-                      }];
-      return NO;
+      [self performSelectorOnMainThread: _cmd withObject: order
+                          waitUntilDone: YES];
+      return;
     }
+  /* Without an application the backend cannot set up, and drawing hangs. */
   if (NSApp == nil)
     [NSApplication sharedApplication];
-  return YES;
-}
-
-/* The main thread draws while the thread that owns the engine waits: one
- * title for each turn of its run loop, so that a film with hundreds of them
- * does not hold it up. */
-- (NSString *)renderTitleOnMainThread:(NSDictionary *)payload
-                                error:(NSError **)error
-{
-  NSMutableDictionary *order =
-    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
-  [self performSelectorOnMainThread: @selector(renderOrderedTitle:)
-                         withObject: order
-                      waitUntilDone: YES];
-  if (error)
-    *error = order[@"error"];
-  return order[@"path"];
-}
-
-- (void)renderOrderedTitle:(NSMutableDictionary *)order
-{
-  NSError *problem = nil;
-  NSString *path = [self renderTitlePNG: order[@"payload"] error: &problem];
-  if (path != nil)
-    order[@"path"] = path;
-  else if (problem != nil)
-    order[@"error"] = problem;
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSDictionary *payload = order[@"payload"];
+  NSImage *canvas =
+    [VETitleRenderer imageForTitlePayload: payload
+                                frameSize:
+      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
+                               pixelScale: _pixelScale];
+  NSData *picture = [canvas TIFFRepresentation];
+  if (picture != nil)
+    order[@"picture"] = picture;
+  [pool release];
 }
 
 /* Renders a title payload into a transparent PNG sized to the profile so
@@ -461,18 +442,12 @@ static NSError *VEMissingServiceError(NSString *service)
   [_titlesInUse addObject: payload];
   if (_titlePictures[payload] != nil)
     return _titlePictures[payload];
-  if (![NSThread isMainThread])
-    return [self renderTitleOnMainThread: payload error: error];
-  if (![self canRenderTitles: error])
-    return nil;
 
-  NSImage *canvas =
-    [VETitleRenderer imageForTitlePayload: payload
-                                frameSize:
-      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
-                               pixelScale: _pixelScale];
-  NSBitmapImageRep *rep =
-    [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
+  NSMutableDictionary *order =
+    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
+  [self drawOrderedTitle: order];
+  NSBitmapImageRep *rep = order[@"picture"] == nil ? nil
+    : [NSBitmapImageRep imageRepWithData: order[@"picture"]];
   if (!rep)
     {
       if (error)
