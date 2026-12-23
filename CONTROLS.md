@@ -67,12 +67,12 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 
 ## Open
 
-1. M and S are drawn by the timeline, so Tab does not reach them. The Mixer has the same two, and there it does.
-2. Cut to Angle > Angle 1 and Angle 2 can be chosen in an empty film and then only beep.
-3. No tooltip: the text of the Title Editor, Create, the name field of the marker and rename dialogs, the list and Done
+1. No tooltip: the text of the Title Editor, Create, the name field of the marker and rename dialogs, the list and Done
    of Locate Missing Media, Details of the error message, the list of topics in the Help window.
-4. Escape does not close Subtitles and Preferences while a field is being typed in, and Locate Missing Media has no
+2. Escape does not close Subtitles and Preferences while a field is being typed in, and Locate Missing Media has no
    key for leaving. The Mixer, which has no field, closes.
+
+In the timeline Tab goes through the M and S buttons of the tracks, and Space or Return presses them.
 
 "Does" rests on the audits and on the tests of each panel; the viewer, the effects and the opening, Tab and Escape of
 Speed, Mixer, Subtitles, Preferences, Title Editor, Export, Transition and New Project were also tried with the mouse and
