@@ -137,7 +137,9 @@ editing in short and names the others with a sentence; `list_choices` with
 `setSpeed` takes the sound along that was recorded with a clip
 (`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
 warning says what to cut first. `cutPauses` for a clip of the storyline cuts
-that clip and the sounds recorded with it.
+that clip and the sounds recorded with it, and music goes on under the cuts.
+For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
+because the pictures were put to its words.
 
 ## Seeing: understanding pictures without an AI model
 

@@ -668,8 +668,26 @@ static void testTransitionsAndRecordings(void)
              @"ranges": @[ @[ @2, @2.1 ] ] }, @"None of the ranges");
   Refused(@{ @"op": @"cutPauses", @"clip": @"rec",
              @"ranges": @[ @[ @5, @6 ], @[ @2, @3 ] ] }, @"in the order");
-  Refused(@{ @"op": @"cutPauses", @"clip": @"music",
+  Refused(@{ @"op": @"shortenWaiting", @"clip": @"music",
              @"ranges": @[ @[ @23, @25 ] ] }, @"of the storyline");
+  Refused(@{ @"op": @"cutPauses", @"clip": @"title",
+             @"ranges": @[ @[ @24, @25 ] ] }, @"of the storyline");
+  Refused(@{ @"op": @"cutPauses", @"clip": @"music",
+             @"ranges": @[ @[ @21, @25 ] ] }, @"from 22.00 s to 28.00 s");
+  NSDictionary *voice = Alone(@"Pauses of a voice", @[
+    @{ @"op": @"cutPauses", @"clip": @"music", @"after": @0, @"before": @0,
+       @"ranges": @[ @[ @23, @24 ], @[ @25.5, @26.5 ] ] } ]);
+  PASS([voice[@"changes"][0][@"text"] rangeOfString: @"out of all other "
+         @"tracks"].location != NSNotFound, "says what else is cut (%s)",
+       [voice[@"changes"][0][@"text"] UTF8String]);
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 22-23 23-24.5 24.5-26 28-38",
+             "a voice is cut");
+  PASS_EQUAL(Places(VETrackKindMain), @"0-20 20-23 23-24.5 24.5-28 28-32",
+             "with the picture");
+  PASS_EQUAL(Places(VETrackKindTitles), @"23-24.5 24.5-25", "and the title");
+  PASS_EQUAL(Places(VETrackKindOverlay), @"21-23 23-24", "");
+  PASS(Find(@"music").fadeOutSeconds == 0.1
+       && Find(@"dog").fadeOutSeconds == 0.1, "with short fades");
   Refused(@{ @"op": @"shortenWaiting", @"clip": @"rec",
              @"ranges": @[ @[ @19, @22 ] ] }, @"from 0.00 s to 20.00 s");
 

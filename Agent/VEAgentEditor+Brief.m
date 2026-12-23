@@ -53,8 +53,9 @@ static NSArray *Row(NSString *operation, NSString *words,
     Row(@"addTransition", @"At an end of clips. Those that show two clips at "
        @"once make the film shorter", @{
        @"clips": @"", @"kind": @"", @"edge": @"", @"seconds": @"" }),
-    Row(@"cutPauses", @"Cuts ranges out of a voice and all that was recorded "
-       @"with it, with some room around the words", @{
+    Row(@"cutPauses", @"Cuts ranges out of a storyline clip and the voice "
+       @"recorded with it, or out of a voice on a sound track and all other "
+       @"tracks. Room stays around the words", @{
        @"clip": @"", @"ranges": ranges,
        @"after": @"Stays after the last word",
        @"before": @"Stays before the next word" }),

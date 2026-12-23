@@ -38,6 +38,17 @@
                        thatPlayAlong:(BOOL)along
                            inProject:(VEProject *)project;
 
+/* Cuts ranges out of a clip on a sound track, such as a voice, and with it
+ * out of all tracks, so that everything stays with the words it was put to:
+ * pictures, titles, subtitles and music are cut there too, and what comes
+ * later moves up. The sound of each clip that is cut fades for soundFade
+ * seconds on both sides. */
++ (VECommand *)commandToCutRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+                          ofSound:(VEClip *)clip
+                        soundFade:(double)fade
+                        inProject:(VEProject *)project
+                            error:(NSError **)error;
+
 /* Puts clips into the storyline at exactly a time, cutting the clip that
  * plays there in two. At a cut, or in a transition, nothing is cut. */
 + (VECommand *)commandToInsertClips:(NSArray<VEClip *> *)clips

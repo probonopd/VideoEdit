@@ -193,7 +193,7 @@
        @"effects": [self effectsOfClip: clip],
        @"audioEffects": [self audioEffectsOfClip: clip],
        @"keyframes": [self keyframesOfClip: clip] }];
-  if (clip.isTitleClip)
+  if (clip.isTitleClip && ![clip isGap])
     answer[@"title"] = [self titleOfClip: clip];
   if (asset != nil)
     {

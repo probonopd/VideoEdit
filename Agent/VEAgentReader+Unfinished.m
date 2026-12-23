@@ -78,7 +78,7 @@ static BOOL IsTooShort (NSString *text, double seconds, NSUInteger *letters)
   NSUInteger letters = 0;
   for (VETrack *track in project.timeline.tracks)
     for (VEClip *clip in track.clips)
-      if (clip.isTitleClip && ![clip isKeystrokeCaption]
+      if (clip.isTitleClip && ![clip isKeystrokeCaption] && ![clip isGap]
           && IsTooShort (clip.titlePayload[VETitleTextKey],
                          clip.timelineDuration, &letters))
         [found addObject: @{ @"what": @"titleTooShort",
@@ -179,7 +179,7 @@ static BOOL IsTooShort (NSString *text, double seconds, NSUInteger *letters)
   NSMutableArray<NSDictionary *> *texts = [NSMutableArray array];
   for (VETrack *track in project.timeline.tracks)
     for (VEClip *clip in track.clips)
-      if (clip.isTitleClip
+      if (clip.isTitleClip && ![clip isGap]
           && (clip.opacity > 0.0 || !clip.opacityKeyframes.isEmpty))
         [texts addObject: @{ @"clip": clip, @"from": @(clip.timelineStart),
                              @"to": @(clip.timelineEnd) }];

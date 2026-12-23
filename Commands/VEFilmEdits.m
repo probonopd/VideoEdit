@@ -14,6 +14,7 @@
 #import "VEEffectCatalog.h"
 #import "VEHideAreaCommand.h"
 #import "VEProject+Clips.h"
+#import "VERemoveRangeCommand.h"
 #import "VEShortenWaitingCommand.h"
 
 #include <math.h>
@@ -270,20 +271,9 @@ static BOOL LiesWithin(VEClip *sound, VEClip *clip)
   return left;
 }
 
-+ (VECommand *)commandToShortenRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
-                               ofClip:(VEClip *)clip
-                                speed:(double)speed
-                            soundFade:(double)fade
-                            inProject:(VEProject *)project
-                                error:(NSError **)error
++ (BOOL)checkRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+             ofClip:(VEClip *)clip error:(NSError **)error
 {
-  VETimeline *timeline = project.timeline;
-  if ([timeline trackContainingClipID: clip.uniqueID] != timeline.mainTrack)
-    {
-      *error = Problem(_(@"Only a clip of the storyline can be shortened "
-                         @"inside."));
-      return nil;
-    }
   /* What stays between two cuts has to be a clip of its own. */
   double free = clip.timelineStart;
   NSMutableArray<NSNumber *> *places = [NSMutableArray array];
@@ -305,10 +295,82 @@ static BOOL LiesWithin(VEClip *sound, VEClip *clip)
             : Problem(_(@"From %.2f s to %.2f s is less than the 0.1 s that "
                         @"a piece of a clip needs. Leave the range out, or "
                         @"join it with the one beside it."), free, place);
-          return nil;
+          return NO;
         }
       free = place;
     }
+  return YES;
+}
+
+/* The sound on both sides of a cut that has just been made. */
++ (VECommand *)commandToFade:(double)fade aroundCutAt:(double)time
+                   inProject:(VEProject *)project
+{
+  NSMutableArray<VEClip *> *touched = [NSMutableArray array];
+  for (VETrack *track in project.timeline.tracks)
+    for (VEClip *left in track.clips)
+      for (VEClip *right in track.clips)
+        if (left != right && [project hasSound: left]
+            && [left.assetID isEqualToString: right.assetID]
+            && fabs(left.timelineEnd - time) < kSame
+            && fabs(right.timelineStart - time) < kSame)
+          [touched addObjectsFromArray: @[ left, right ]];
+  return [self commandToChangeClips: touched inProject: project
+                               name: _(@"Cut Pauses")
+                           mutation: ^(VEClip *clip) {
+    double most = MIN(fade, clip.timelineDuration / 2.0);
+    if (fabs(clip.timelineEnd - time) < kSame)
+      clip.fadeOutSeconds = MAX(clip.fadeOutSeconds, most);
+    if (fabs(clip.timelineStart - time) < kSame)
+      clip.fadeInSeconds = MAX(clip.fadeInSeconds, most);
+  }];
+}
+
++ (VECommand *)commandToCutRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+                          ofSound:(VEClip *)clip
+                        soundFade:(double)fade
+                        inProject:(VEProject *)project
+                            error:(NSError **)error
+{
+  if (![self checkRanges: ranges ofClip: clip error: error])
+    return nil;
+  NSMutableArray<VECommandBuilder> *steps = [NSMutableArray array];
+  /* From the end, so that the times of the others stay right. */
+  for (NSArray<NSNumber *> *range in [ranges reverseObjectEnumerator])
+    {
+      double from = [range[0] doubleValue], to = [range[1] doubleValue];
+      [steps addObject: [[^VECommand *(NSError **problem) {
+        (void)problem;
+        return [[[VERemoveRangeCommand alloc] initWithProject: project
+          from: from to: to closesGap: YES] autorelease];
+      } copy] autorelease]];
+      if (fade > 0.0)
+        [steps addObject: [[^VECommand *(NSError **problem) {
+          (void)problem;
+          return [self commandToFade: fade aroundCutAt: from
+                           inProject: project];
+        } copy] autorelease]];
+    }
+  return [[[VEBatchCommand alloc] initWithName: _(@"Cut Pauses")
+                                      builders: steps] autorelease];
+}
+
++ (VECommand *)commandToShortenRanges:(NSArray<NSArray<NSNumber *> *> *)ranges
+                               ofClip:(VEClip *)clip
+                                speed:(double)speed
+                            soundFade:(double)fade
+                            inProject:(VEProject *)project
+                                error:(NSError **)error
+{
+  VETimeline *timeline = project.timeline;
+  if ([timeline trackContainingClipID: clip.uniqueID] != timeline.mainTrack)
+    {
+      *error = Problem(_(@"Only a clip of the storyline can be shortened "
+                         @"inside."));
+      return nil;
+    }
+  if (![self checkRanges: ranges ofClip: clip error: error])
+    return nil;
   if (speed > 0.0 && clip.speed * speed > VEFastestSpeed + kSame)
     {
       *error = Problem(_(@"The clip plays at %gx already, and %gx is the "

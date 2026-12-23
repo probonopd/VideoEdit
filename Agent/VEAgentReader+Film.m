@@ -100,12 +100,14 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
 
 + (NSString *)kindOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
-  return clip.isTitleClip ? @"title"
+  return [clip isGap] ? @"gap" : clip.isTitleClip ? @"title"
     : [self kindOfAsset: [project assetWithID: clip.assetID]];
 }
 
 + (NSDictionary *)wordsOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
+  if ([clip isGap])
+    return @{};
   if (clip.isTitleClip)
     return @{ @"filmText": clip.titlePayload[VETitleTextKey] ?: @"" };
   return @{ @"filmText": [project assetWithID: clip.assetID].name ?: @"" };
