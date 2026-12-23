@@ -9,7 +9,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_TrackMix t_Engine_Spectrum t_Engine_KeyframeStyles \
 	t_Engine_EffectPlugins t_Engine_LargeProject t_Engine_FrameCache \
 	t_Engine_AudioSync t_Engine_RenderCheck t_Engine_ExportFilm \
-	t_Engine_Features t_Engine_EffectCheck t_Engine_SplitClips t_Engine_DiskGone t_Engine_CutsPlay t_Engine_PlaybackCost t_Engine_LongFilm t_Engine_MediaSet t_Engine_Credits t_Engine_OverlayTransitions t_Engine_MissingMedia \
+	t_Engine_Features t_Engine_EffectCheck t_Engine_SplitClips t_Engine_OddSizes t_Engine_DiskGone t_Engine_CutsPlay t_Engine_PlaybackCost t_Engine_LongFilm t_Engine_MediaSet t_Engine_Credits t_Engine_OverlayTransitions t_Engine_MissingMedia \
 	t_Engine_SoundMix t_Engine_EnhanceVoice
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
@@ -47,6 +47,7 @@ t_Engine_EffectCheck_HAS_RESOURCE_BUNDLE = yes
 t_Engine_EffectCheck_RESOURCE_FILES = ../../Resources/TitleTemplates
 t_Engine_EffectCheck_OBJC_FILES = t_Engine_EffectCheck.m VETestFixtures.m VETestMeasure.m
 t_Engine_SplitClips_OBJC_FILES = t_Engine_SplitClips.m VETestFixtures.m VETestMeasure.m
+t_Engine_OddSizes_OBJC_FILES = t_Engine_OddSizes.m VETestFixtures.m VETestMeasure.m
 t_Engine_DiskGone_OBJC_FILES = t_Engine_DiskGone.m VETestFixtures.m VETestMeasure.m
 t_Engine_CutsPlay_OBJC_FILES = t_Engine_CutsPlay.m VETestFixtures.m VETestMeasure.m
 t_Engine_PlaybackCost_OBJC_FILES = t_Engine_PlaybackCost.m VETestFixtures.m VETestMeasure.m
