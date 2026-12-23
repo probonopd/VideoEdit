@@ -350,12 +350,13 @@ Status 2026-12-23: fixed; the picture at the cut is still not shown while trimmi
 (`Controllers/TimelineController.m` `refreshAfterModelChange:` does not tell the library). Owner: model/document.
 Status 2026-12-23: fixed, tried.
 
-**J34. The title style Lower Third is no lower third.** Owner: panels/import. Status 2026-12-23: open.
+**J34. The title style Lower Third is no lower third.** Owner: panels/import. Status 2026-12-23: fixed, tried.
 Steps: Title, style Lower Third, type a name, Done, export. The name stands small in the middle of the picture and its
 background darkens the whole frame. The Title Editor shows its preview on black, so nobody sees it before. Fix: the name
 at the lower left on a band, and the picture under the title in the preview.
 
-**J35. Chapters begin too early.** Owner: panels/import. Status 2026-12-23: open.
+**J35. Chapters begin too early.** Owner: panels/import. Status 2026-12-23: fixed, a chapter "Beginning" goes first and
+the option is on for markers with names (`t_Workers_ExportFinisher`, `t_Controllers_ExportRun`).
 Steps: 10 s of film, one marker "The Dog" at 4 s, export with Include Chapter Markers. The file has one chapter from 0 to
 6 s. The file format lets chapters begin only at 0, so everything moves forward by the time of the first marker. Fix: a
 chapter at 0 when the first marker is later (`Workers/VEExportFinisher.m` `+chapterMetadataForMarkers:duration:`). The

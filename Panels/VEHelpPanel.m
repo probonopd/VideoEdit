@@ -156,11 +156,12 @@ static const NSUInteger kFewestContents = 5;
     @[ _(@"2. Microphone: If you want to speak while you show it, choose "
          @"your microphone beside %@ and say something. The bar beside "
          @"%@ should reach the yellow part and stay out of the red, "
-         @"where the sound is distorted (clipping). Switch on %@ to "
-         @"record what the computer plays as well. Each gets an audio "
-         @"track of its own."),
+         @"where the sound is distorted (clipping). With %@ your voice "
+         @"is made clear after the recording: less noise and an even "
+         @"level. Switch on %@ to record what the computer plays as "
+         @"well. Each gets an audio track of its own."),
        @[ @[ _(@"Microphone:") ], @[ _(@"Level:") ],
-          @[ _(@"Computer Sound") ] ] ],
+          @[ _(@"Enhance Voice") ], @[ _(@"Computer Sound") ] ] ],
     @[ _(@"3. Clicks and keys: With %@ a ring appears where the mouse is "
          @"clicked. With %@ shortcuts such as Command-S appear as "
          @"captions. Other typing is never recorded as keys and gets no "
@@ -180,13 +181,15 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
     @[ _(@"5. Voice-Over: You can also speak afterwards. Choose %@ and "
          @"then %@. The film plays while you speak, without its sound; "
-         @"with headphones you can switch on %@. Click %@ at the end."),
+         @"with headphones you can switch on %@. %@ is offered here, "
+         @"too. Click %@ at the end."),
        @[ @[ playback, _(@"Go to Start") ],
           @[ file, _(@"Record Voice-Over...") ], @[ _(@"Hear the Film") ],
-          @[ _(@"Stop Recording") ] ] ],
-    @[ _(@"6. Enhance Voice: Click the recorded voice in the timeline "
-         @"and choose %@. It takes out noise and brings quiet and loud "
-         @"words closer together."),
+          @[ _(@"Enhance Voice") ], @[ _(@"Stop Recording") ] ] ],
+    @[ _(@"6. Enhance Voice: If you did not switch it on for the "
+         @"recording, click the recorded voice in the timeline and "
+         @"choose %@. It takes out noise and brings quiet and loud words "
+         @"closer together. Choose it again to hear the difference."),
        @[ @[ clip, _(@"Volume"), _(@"Enhance Voice") ] ] ],
     @[ _(@"7. Zoom: Small buttons are hard to see in a film. Click the "
          @"screen recording in the timeline; %@ lists the places where you "
