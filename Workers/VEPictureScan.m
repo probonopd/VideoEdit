@@ -1292,10 +1292,10 @@ static int CompareLights(const void *a, const void *b)
           all = count > 1 ? Union(all, box) : box;
           last = j;
         }
-      /* A cursor that blinked before the first letter is no typing. */
-      double from = MAX(_events[i].first, _events[i].after - 0.5);
-      double to = _events[last].last;
-      if (count < 3 || to - from < 1.0)
+      if (count < 3)
+        continue;
+      double from = _events[chain[0]].first, to = _events[last].last;
+      if (to - from < 1.0)
         continue;
       for (int j = 0; j < count; j++)
         _events[chain[j]].typed = YES;
