@@ -271,6 +271,55 @@ int main(void)
        "the preview shows both lines (%lu -> %lu rows)",
        (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
+  /* What a title does by itself is said where its motion is chosen. */
+  {
+    NSPopUpButton *motion = [panel valueForKey: @"motionPopup"];
+    NSString *words = [[[textView string] copy] autorelease];
+    PASS_EQUAL([motion titleOfSelectedItem], @"None",
+               "a title that stands still has no motion");
+    [panel setValue: @5.0 forKey: @"selectedAnimationDuration"];
+    [panel textDidChange: nil];
+    PASS_EQUAL([motion titleOfSelectedItem], @"Roll",
+               "several lines that move are a roll");
+    [textView setString: @"Somebody"];
+    [panel textDidChange: nil];
+    PASS_EQUAL([motion titleOfSelectedItem], @"Slide In",
+               "a single line slides in");
+    [motion selectItemWithTag: VEAutoMotionPresetSlowZoomIn];
+    [motion sendAction: [motion action] to: [motion target]];
+    [textView setString: @"Somebody\nSomebody"];
+    [panel textDidChange: nil];
+    PASS([motion indexOfSelectedItem] == VEAutoMotionPresetSlowZoomIn
+         && [[motion itemAtIndex: 0] tag] == VEAutoMotionPresetNone
+         && [[motion itemTitleAtIndex: 0] isEqual: @"Roll"],
+         "a zoom that was chosen stays chosen");
+
+    /* Both can be had at once: halfway through the text is larger. */
+    VEClip *roll = [panel createOrUpdateClip];
+    NSUInteger widths[2];
+    for (int zoomed = 0; zoomed < 2; zoomed++)
+      {
+        roll.autoMotionPreset = zoomed ? VEAutoMotionPresetSlowZoomIn
+                                       : VEAutoMotionPresetNone;
+        VEProject *film = [[VEProject alloc] init];
+        [[film.timeline trackForKind: VETrackKindTitles] addClip: roll];
+        [engine synchronizeWithProject: film error: NULL];
+        widths[zoomed] = BrightColumns([engine
+          renderFrameAtTime: [roll timelineDuration] * 0.5]);
+        [[film.timeline trackForKind: VETrackKindTitles] removeClip: roll];
+        [film release];
+      }
+    PASS(widths[0] > 0 && widths[1] > widths[0],
+         "a roll can be zoomed as well (%lu -> %lu bright columns)",
+         (unsigned long)widths[0], (unsigned long)widths[1]);
+    [engine synchronizeWithProject: project error: NULL];
+    [motion selectItemWithTag: VEAutoMotionPresetNone];
+    [motion sendAction: [motion action] to: [motion target]];
+    [panel setValue: @0.0 forKey: @"selectedAnimationDuration"];
+    [textView setString: words];
+    [panel textDidChange: nil];
+  }
+
   /* Credits take the time that it takes to read them. */
   {
     NSString *before = [[[textView string] copy] autorelease];
