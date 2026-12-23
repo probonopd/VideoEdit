@@ -186,13 +186,13 @@ int main(void)
          && [fresh[VETitlePositionYKey] doubleValue] == 0.5,
          "a new title starts in the middle whatever was edited before");
 
-    NSTextField *words = [panel valueForKey: @"textField"];
-    [words setStringValue: @"  "];
-    [panel controlTextDidChange: nil];
+    NSTextView *words = [panel valueForKey: @"textView"];
+    [words setString: @"  "];
+    [panel textDidChange: nil];
     PASS(![[panel valueForKey: @"doneButton"] isEnabled],
          "a title without words cannot be added");
-    [words setStringValue: @"Holidays"];
-    [panel controlTextDidChange: nil];
+    [words setString: @"Holidays"];
+    [panel textDidChange: nil];
     PASS([[panel valueForKey: @"doneButton"] isEnabled],
          "one with words can");
   }
@@ -234,17 +234,42 @@ int main(void)
        (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
   /* Typing updates the preview too. */
-  NSTextField *textField = [panel valueForKey: @"textField"];
+  NSTextView *textView = [panel valueForKey: @"textView"];
   NSUInteger wide = BrightColumns([(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage]);
-  [textField setStringValue: @"I"];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName: NSControlTextDidChangeNotification
-                  object: textField];
+  [textView selectAll: nil];
+  [textView insertText: @"I"];
   NSUInteger narrow =
     BrightColumns([(VEViewerFrameView *)[panel valueForKey: @"previewView"] frameImage]);
   PASS(narrow > 0 && narrow * 4 < wide,
        "the preview shows the typed text (%lu -> %lu bright columns)",
        (unsigned long)wide, (unsigned long)narrow);
+
+  /* Credits need more than one line. */
+  rowsBefore = TextRows(BitmapOf([(VEViewerFrameView *)
+    [panel valueForKey: @"previewView"] frameImage]));
+  [[panel valueForKey: @"panel"] makeFirstResponder: textView];
+  NSEvent *returnKey = [NSEvent keyEventWithType: NSKeyDown
+                                      location: NSZeroPoint
+                                 modifierFlags: 0
+                                     timestamp: 0
+                                  windowNumber: [[textView window] windowNumber]
+                                       context: nil
+                                    characters: @"\r"
+                   charactersIgnoringModifiers: @"\r"
+                                     isARepeat: NO
+                                       keyCode: 36];
+  /* As the application passes it on: first to whatever has it as its key. */
+  if (![[textView window] performKeyEquivalent: returnKey])
+    [textView keyDown: returnKey];
+  [textView insertText: @"I"];
+  PASS_EQUAL([panel createOrUpdateClip].titlePayload[VETitleTextKey], @"I\nI",
+             "Return begins a new line of the title");
+  PASS([[panel valueForKey: @"panel"] isVisible], "and does not close it");
+  rowsAfter = TextRows(BitmapOf([(VEViewerFrameView *)
+    [panel valueForKey: @"previewView"] frameImage]));
+  PASS(rowsAfter.length > rowsBefore.length * 1.8,
+       "the preview shows both lines (%lu -> %lu rows)",
+       (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
   /* The motion popup shows the chosen motion's name, not a check mark in
    * front of it. */

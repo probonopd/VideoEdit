@@ -112,7 +112,7 @@ DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" $(($2 - 150)) sleep 0.3
 pass "a tooltip appears over Play"
 
 # Export: File > Export..., output path, Export, wait for the result.
-drive menu_invoke 1 10 >/dev/null
+drive menu_invoke 1 11 >/dev/null
 drive wait_until --class NSButton --text Export --window "Export Movie" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 # The output path is filled in already: the project's name in the test

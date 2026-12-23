@@ -48,7 +48,6 @@
 "Auto (none)" = "Automatisch (keine)";
 "Automatic" = "Automatisch";
 "Background:" = "Hintergrund:";
-"Balance" = "Balance";
 "Blank Project" = "Leeres Projekt";
 "Blend Mode" = "Füllmethode";
 "Blue" = "Blau";
@@ -112,11 +111,7 @@
 "Elapsed: %@" = "Vergangen: %@";
 "Elapsed: 00:00" = "Vergangen: 00:00";
 "Empty timeline with default tracks" = "Leere Zeitleiste mit den üblichen Spuren";
-"End the part of the media to add here" = "Hier endet der Teil der Medien, der hinzugefügt wird";
-"Enable Ducking" = "Ducking einschalten";
-"Enable Stabilization" = "Stabilisierung einschalten";
 "Enter Full Screen" = "Vollbild";
-"Enter title text" = "Titeltext eingeben";
 "Enter watermark text" = "Text des Wasserzeichens eingeben";
 "Entire Screen" = "Ganzer Bildschirm";
 "Exclusion" = "Ausschluss";
@@ -147,8 +142,6 @@
 "Font:" = "Schrift:";
 "Format:" = "Format:";
 "Frame Rate:" = "Bildrate:";
-"Frame Size:" = "Bildgröße:";
-"From Black:" = "Aus Schwarz:";
 "From:" = "Von:";
 "Full Screen" = "Vollbild";
 "Full Screen (Shift Command F)" = "Vollbild (Umschalt Befehl F)";
@@ -181,11 +174,6 @@
 "Include Chapter Markers" = "Kapitelmarken einfügen";
 "Inspector" = "Informationen";
 "Intel GPU detected - VAAPI available" = "Intel-GPU gefunden - VAAPI verfügbar";
-"Intel VAAPI (via iHD driver)" = "Intel VAAPI (über iHD-Treiber)";
-"Invalid Settings" = "Ungültige Einstellungen";
-"Key the opacity at the playhead" = "Deckkraft an der Abspielposition festhalten";
-"Key the volume at the playhead" = "Lautstärke an der Abspielposition festhalten";
-"Keyframe Style" = "Art der Schlüsselbilder";
 "Keys:" = "Schlüssel:";
 "Kind" = "Art";
 "Label Color" = "Etikettfarbe";
@@ -251,7 +239,6 @@
 "Open Recent" = "Zuletzt benutzt";
 "Open..." = "Öffnen …";
 "Orange" = "Orange";
-"Output Path:" = "Zielort:";
 "Out:" = "Ende:";
 "Overlay" = "Ineinanderkopieren";
 "Pan Left" = "Nach links schwenken";
@@ -262,8 +249,6 @@
 "Pause" = "Pause";
 "Play" = "Start";
 "Play / Pause" = "Abspielen / Pause";
-"Play Backwards" = "Rückwärts abspielen";
-"Play Forwards" = "Vorwärts abspielen";
 "Play or Pause (Space)" = "Abspielen oder anhalten (Leertaste)";
 "Play or pause the timeline" = "Die Zeitleiste abspielen oder anhalten";
 "Play/Pause" = "Abspielen/Pause";
@@ -413,9 +398,6 @@
 "This media is still used on the timeline." = "Diese Medien werden noch in der Zeitleiste verwendet.";
 "This project has no subtitles." = "Dieses Projekt hat keine Untertitel.";
 "This project was made with a newer version of VideoEdit and cannot be opened here." = "Dieses Projekt wurde mit einer neueren Version von VideoEdit erstellt und kann hier nicht geöffnet werden.";
-"Through Black" = "Über Schwarz";
-"Through White" = "Über Weiß";
-"Thresh:" = "Schwelle:";
 "Thumbnail cache: %@" = "Vorschaubilder: %@";
 "Timeline" = "Zeitleiste";
 "Title" = "Titel";
@@ -467,7 +449,6 @@
 "Window" = "Fenster";
 "Wipe Left" = "Nach links wischen";
 "Wipe Right" = "Nach rechts wischen";
-"Write After:" = "Schreiben nach:";
 "X Position" = "X-Position";
 "Y Position" = "Y-Position";
 "Yellow" = "Gelb";
@@ -836,9 +817,7 @@
 "Anything you want to remember about this project" = "Alles, was man sich zu diesem Projekt merken möchte";
 "Frees the space on the disk. Your media and your project stay as they are" = "Gibt den Platz auf der Festplatte frei. Medien und Projekt bleiben, wie sie sind";
 "Keyframes" = "Keyframes";
-"Not Turned" = "Nicht gedreht";
 "Right" = "Nach rechts";
-"Upside Down" = "Auf den Kopf";
 "Left" = "Nach links";
 "%.2f s" = "%.2f s";
 "The hardware encoder %@ cannot encode with these settings on this system." = "Der Hardware-Encoder %@ kann auf diesem System mit diesen Einstellungen nicht kodieren.";
@@ -1175,3 +1154,4 @@
 "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together." = "Bringt den Clip auf eine Ziel-Loudness, gemessen nach EBU R128, damit Musik und Stimmen aus verschiedenen Quellen zusammenpassen.";
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "Die Loudness, die erreicht werden soll, in LUFS: -23 ist der Standard im europäischen Fernsehen, -14 ist für Webvideos üblich.";
 "Pan" = "Pan";
+"The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "Die Wörter des Titels. Die Eingabetaste beginnt eine neue Zeile; mehrere Zeilen im Stil Rolltitel laufen durch das Bild nach oben.";
