@@ -142,12 +142,13 @@ VideoEdit is written in Objective-C for GNUstep and uses MLT 7 to play and rende
 
 ## Building
 
-You need the GNUstep development files with clang and gnustep-make, a C++17 compiler, `pkg-config`, the development
-files of MLT 7, FFTW 3 and libcurl, and `svgconvert` and `libSoundBackend` from gershwin-components.
+You need GNUstep (gnustep-make, base, gui and back) built with clang for the modern Objective-C runtime libobjc2,
+a C++17 compiler, `pkg-config`, the development files of MLT 7, FFTW 3, zlib, libcurl, X11, Xi and Xrandr, and a
+program that turns SVG into PNG: `svgconvert` from gershwin-components, or `rsvg-convert` from librsvg.
 
 ```sh
 make
-sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applications
+sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into the Applications folder of the system
 ```
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
@@ -159,6 +160,83 @@ The recognition is built from included sources (`Speech/README.md`), which takes
 `make youtube=no` builds VideoEdit without the upload and the live stream to YouTube: no menu item, no button, no
 window and no texts. The default is `youtube=yes`. Both the speech and YouTube need the development files of libcurl;
 without both it is not used. Switching needs no `make clean`.
+
+A recording takes the computer's own sound from a JACK server, which VideoEdit finds with `libSoundBackend` from
+gershwin-components. Where that library is not installed the build says so and goes on with `jack=no`: such a build
+cannot record the computer's own sound, reads a microphone without JACK, and says so in the Record window.
+Everything else is the same. `make jack=yes` insists on the library, `make jack=no` leaves it out.
+
+The icons are drawn with `svgconvert` where it is installed and with `rsvg-convert` otherwise; `make svg=rsvg` and
+`make svg=svgconvert` choose. `Tests/Icons/compare.sh` checks that both draw the same pictures.
+
+### On Gershwin
+
+Everything is there once the desktop is built from gershwin-developer; add the packages named in
+[AGENTS.md](AGENTS.md) under "In a cloud session".
+
+### On other systems with GNUstep
+
+VideoEdit is written with blocks, literals, properties and generics, which need clang and libobjc2. GNUstep as most
+distributions package it is built with GCC for GCC's Objective-C runtime (on Debian 13: `gnustep-make` 2.9.3 with
+`-DGNU_RUNTIME=1`); VideoEdit cannot be compiled against that, and no option changes it. Build GNUstep itself from
+its releases first. VideoEdit is built and tested against libobjc2 2.2.1, gnustep-make 2.9.3, gnustep-base 1.31.1,
+gnustep-gui 0.32.0 and gnustep-back 0.32.0 on Debian 13; nothing newer is needed.
+
+On Debian 13, with only packages of the distribution:
+
+```sh
+sudo apt-get install --no-install-recommends \
+  clang lld cmake make patch pkg-config g++ robin-map-dev \
+  libffi-dev libicu-dev libxml2-dev libxslt1-dev libgnutls28-dev zlib1g-dev \
+  libcairo2-dev libxft-dev libxt-dev libxrandr-dev libxcursor-dev libxfixes-dev libxext-dev libxmu-dev \
+  libxi-dev libx11-dev libfreetype-dev libfontconfig-dev libpng-dev libtiff-dev libjpeg-dev libgif-dev \
+  libcups2-dev libao-dev libsndfile1-dev libaspell-dev fonts-dejavu-core \
+  libmlt-dev libmlt++-dev melt libmlt-data frei0r-plugins ffmpeg libfftw3-dev libcurl4-openssl-dev \
+  librsvg2-bin zip unzip curl ca-certificates
+```
+
+Then GNUstep, into `/usr/local`:
+
+```sh
+mkdir gnustep && cd gnustep
+curl -LO https://github.com/gnustep/libobjc2/archive/refs/tags/v2.2.1.tar.gz
+curl -LO https://github.com/gnustep/tools-make/releases/download/make-2_9_3/gnustep-make-2.9.3.tar.gz
+curl -LO https://github.com/gnustep/libs-base/releases/download/base-1_31_1/gnustep-base-1.31.1.tar.gz
+curl -LO https://github.com/gnustep/libs-gui/releases/download/gui-0_32_0/gnustep-gui-0.32.0.tar.gz
+curl -LO https://github.com/gnustep/libs-back/releases/download/back-0_32_0/gnustep-back-0.32.0.tar.gz
+for f in *.tar.gz; do tar xzf "$f"; done
+export CC=clang CXX=clang++ LDFLAGS=-fuse-ld=lld
+
+cmake -S libobjc2-2.2.1 -B libobjc2-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DTESTS=OFF
+make -C libobjc2-build && sudo make -C libobjc2-build install && sudo ldconfig
+
+(cd gnustep-make-2.9.3 && ./configure --with-layout=fhs --prefix=/usr/local \
+   --with-library-combo=ng-gnu-gnu --with-runtime-abi=gnustep-2.2 && sudo make install)
+. /usr/local/share/GNUstep/Makefiles/GNUstep.sh
+for part in gnustep-base-1.31.1 gnustep-gui-0.32.0 gnustep-back-0.32.0; do
+  (cd $part && ./configure && make && sudo -E make install) && sudo ldconfig
+done
+```
+
+After that, in every shell that builds or starts VideoEdit: `. /usr/local/share/GNUstep/Makefiles/GNUstep.sh`, then
+`make` as above. The build says that it goes on with `jack=no`.
+
+What is different there:
+
+- The menu is GNUstep's own: a vertical menu beside the window, or a bar inside each window with
+  `defaults write NSGlobalDomain NSMenuInterfaceStyle NSWindows95InterfaceStyle`. The menu bar at the top of the
+  screen belongs to the desktop.
+- With the theme that GNUstep has built in, push buttons have the ordinary bezel; any other theme is used as it is.
+- The computer's own sound cannot be recorded (see `jack=no` above).
+- At a fractional `GSScaleFactor` (1.1, for example) gnustep-gui 0.32.0 draws text over itself, so that it comes
+  out bold after a while. `Library/Patches/libs-gui/view-redraw-scale-factor.patch` of gershwin-developer applies
+  to 0.32.0 (`patch -p1` in `gnustep-gui-0.32.0` before building it) and cures that; at a scale of 1 nothing is
+  missing without it. `Tests/EndToEnd/overdraw.sh` is the test of it and fails with the unpatched library.
+- The tests need more: `xvfb xauth xdotool xterm imagemagick sudo jackd2 jack-example-tools python3 x11-utils
+  locales gdb`, the locale `de_DE.UTF-8`, a user of their own for the application, and for those of the interface
+  (`Tests/EndToEnd`) DriveUI from gershwin-developer (`DriveUI/` and `DriveUI/drive_ui`, with `libxtst-dev`), built
+  and installed with the system's GNUstep. All test tools and `e2e.sh`, `speed.sh` and `record.sh` pass on such a
+  system; `overdraw.sh` passes with the patch above.
 
 ## Testing
 

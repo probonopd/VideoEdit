@@ -59,6 +59,64 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   answer `q`, the end of its input does end it, and only then does it close
   the stream as the server expects.
 
+- `make jack=no` leaves out `libSoundBackend` of gershwin-components, the
+  only thing `Workers/VEJackLink.m` needs it for being to find a JACK server.
+  Without the library the build chooses that itself and says so. Such a build
+  cannot record the computer's own sound; the Record window says it
+  (`+[VEJackLink isBuiltIn]`, `-[VECapturePanel computerSoundNote]`). Never
+  let it look as if the sound could be chosen. Sources ask `#if VE_JACK`.
+
+## Other systems
+
+VideoEdit also has to build, pass its tests and look right on a system with
+GNUstep that is not Gershwin: the released GNUstep (libobjc2 2.2.1, make
+2.9.3, base 1.31.1, gui and back 0.32.0) in `/usr/local`, GNUstep's own
+theme, its own menus, no `libSoundBackend`, no `svgconvert`. README.md says
+how such a system is made. What that means for a change:
+
+- No folder of one system in a source, makefile or script. Ask gnustep-make
+  (`gnustep-config --variable=GNUSTEP_SYSTEM_TOOLS`), `VEToolLocator` or
+  `NSSearchPathForDirectoriesInDomains`. The end-to-end scripts get theirs
+  from `Tests/EndToEnd/system.sh`.
+- The released GNUstep is older than the desktop's. Its headers do not bring
+  in `unistd.h` (include it for `getpid`, `usleep`, `unlink`), its
+  `+dataWithContentsOfFile:` returns `id` (no `.length` on it), and it has
+  neither `-localizedStandardCompare:` (use `-ve_compareAsName:`) nor
+  `+[NSData dataWithContentsOfURL:options:error:]`. A method that is missing
+  only warns when it is called, and not at all behind `@selector()`: build
+  on such a system, or look the method up in the release, before using one
+  that is new to the sources.
+- What only the desktop's theme gives, VideoEdit sees to itself: a label
+  says `setBezeled: NO` (only that theme leaves the frame away unasked), a
+  push button takes its bezel from `+[VELook pushButtonBezelStyle]`, because
+  GNUstep's own theme draws the rounded bezel as a thin capsule.
+  `t_Controllers_ControlAuditPlain` is the audit of every control with that
+  theme and runs on every system, Gershwin included.
+- Menus are a bar at the top of the screen only on the desktop. Elsewhere
+  they are a vertical menu, in which GNUstep takes the application's menu
+  apart so that File is the first item, or a bar in the window
+  (`-NSMenuInterfaceStyle NSWindows95InterfaceStyle`). Never count on the
+  place of a menu; the scripts use `choose_item File "Export..."`.
+- On a display without a window manager GNUstep draws no title bars and no
+  window becomes the main one unless it is started with
+  `-GSBackHandlesWindowDecorations NO`; `system.sh` passes that where the
+  desktop's theme is not installed.
+- The end-to-end scripts pass on both kinds of system and must go on doing
+  so: `choose_item` opens a menu once with the mouse where menus are
+  windows (an item there is validated only when its menu opens),
+  `choose_file` types the name where the panel has a browser, and
+  `record.sh` records the picture alone in a build without JACK.
+- A modal session that a test stops from a timer: use
+  `VETestWakeModalLoop()` of `Tests/VETestModal.h`. An event alone is not
+  seen by the released GNUstep when that timer was the last.
+- The released GNUstep does not count the objects the compiler makes
+  (`GSDebugAllocationCount`); see `CountsObjects()` in `t_Model_Ownership`.
+- At a fractional scale the released gnustep-gui draws text over itself
+  (`overdraw.sh` fails); `view-redraw-scale-factor.patch` of
+  gershwin-developer applies to 0.32.0 and cures it.
+- Gershwin must look and behave as before: compare screenshots of the main
+  window, the inspector and the dialogs before and after such a change.
+
 ## Tests
 
 ObjectTesting tools, one directory per layer, each with its own

@@ -139,8 +139,10 @@ click_widget() {
 choose_file() {
   i=0
   until kind=$(drive get_full_tree | awk -F'\t' -v w="$1" -v t="$2" '
-      $10 == w && $2 == "NSTableViewRow" && $3 == t { print "table"; exit }
-      $10 == w && $2 == "NSBrowser" { print "browser"; exit }') &&
+      $10 == w && $2 == "NSTableViewRow" && $3 == t { row = 1 }
+      $10 == w && $2 == "NSTableView" { table = 1 }
+      $10 == w && $2 == "NSBrowser" { browser = 1 }
+      END { if (row) print "table"; else if (browser && !table) print "browser" }') &&
       [ -n "$kind" ]; do
     i=$((i + 1)); [ $i -lt 40 ] || fail "the panel \"$1\" did not open"
     sleep 0.25
