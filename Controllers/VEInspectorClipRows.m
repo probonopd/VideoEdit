@@ -695,6 +695,9 @@ static const double kCustomSpeed = 0.0;
         _(@"Slowly pans or zooms over a still image, also known as the Ken Burns effect. Use it to bring life into photos");
       NSMenu *menu = [[NSMenu alloc] init];
       [VEMenuChoices addMotionPresetsToMenu: menu];
+      if (clip.isTitleClip)
+        [[menu itemWithTag: VEAutoMotionPresetNone] setTitle:
+          [VEMenuChoices ownMotionOfTitlePayload: clip.titlePayload]];
       motion.choices = [VEInspectorRow choicesFromMenu: menu];
       [menu release];
       motion.defaultValue = @(VEAutoMotionPresetNone);
