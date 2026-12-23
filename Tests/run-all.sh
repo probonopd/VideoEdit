@@ -74,8 +74,8 @@ for layer in "${layers[@]}"; do
     >"$LOGS/build-$layer.log" 2>&1 \
     || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
   for source in "$(folder "$layer")"/t_*.m; do
-    # A build with youtube=no has no tools of the upload.
-    case "$source" in *Upload*)
+    # A build with youtube=no has no tools of the upload and the stream.
+    case "$source" in *Upload*|*t_Controllers_Live*)
       grep -q 'define VE_UPLOAD 0' VEBuildOptions.h && continue;;
     esac
     echo "$layer $(basename "$source" .m)"
