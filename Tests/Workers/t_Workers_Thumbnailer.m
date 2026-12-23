@@ -125,7 +125,7 @@ int main(void)
          "%s (%s)", "thumbnail of an image works too",
          error ? error.localizedDescription.UTF8String : "-");
     PASS(asset.thumbnailPath != nil
-         && [NSData dataWithContentsOfFile: asset.thumbnailPath].length > 0,
+         && [[NSData dataWithContentsOfFile: asset.thumbnailPath] length] > 0,
          "%s", "image thumbnail exists with content");
   }
 
