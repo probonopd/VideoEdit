@@ -33,6 +33,8 @@
 /* The words as they can be read, pauses as "[4.2 s]". */
 - (NSString *)read;
 
+/* Other words than those that the sound was made for. */
+- (void)setWords:(NSArray<NSArray *> *)words;
 /* Has all words recognized at once. */
 - (void)recognize;
 
@@ -42,5 +44,6 @@
 - (void)pressKey:(unichar)key;
 /* The window as a picture, when VE_SHOTS names a folder for it. */
 - (void)shot:(NSString *)name;
++ (void)shotNamed:(NSString *)name;
 
 @end

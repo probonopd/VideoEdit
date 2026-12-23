@@ -7,17 +7,17 @@
 # End-to-end test of the screen recording: records the test display while
 # keys and mouse are used, looks into the files, checks that typed text is
 # written nowhere, takes the recording out of the film and back again, and
-# exports it.
+# exports it. Another recording is stopped with the mouse, in a menu bar.
 #
 # Usage: Tests/EndToEnd/record.sh <display number> <test user>
 #
-# Also needs ffmpeg, ffprobe, xterm and jackd, which runs only for this test
+# Also needs ffmpeg, ffprobe, xterm, xprop, ImageMagick and jackd, which runs only for this test
 # with devices that do not exist: no real microphone is opened.
 
 TEST_NAME=record
 . "$(dirname "$0")/common.sh"
 
-for tool in ffmpeg ffprobe xterm jackd jack_lsp; do
+for tool in ffmpeg ffprobe xterm xprop convert jackd jack_lsp; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -180,6 +180,58 @@ until [ "$(film_seconds)" -eq "$FILM" ]; do
   sleep 0.5
 done
 pass "one undo takes the recording out and redo brings it back"
+
+# Once more with a menu bar as a desktop has it, stopped by a click on the
+# red button that is seen in it.
+as_user touch "$WORK/second"
+choose_item 1 "Record..."
+drive wait_until --class NSButton --text "Start Recording" --timeout 10 \
+  >/dev/null || fail "the recording panel did not open again"
+sleep 1
+START=$(drive get_full_tree | awk -F'\t' \
+  '$2 == "NSButton" && $3 == "Start Recording" { print $9; exit }')
+as_user xterm -T "VideoEdit test bar" -bg gray70 -fg gray20 -b 5 \
+  -geometry 266x1+0+0 -e sh -c 'printf "  File  Edit  View"; cat' &
+BAR=$(x search --sync --name "VideoEdit test bar" | head -1)
+sleep 0.5
+as_user xprop -id "$BAR" -f _NET_WM_WINDOW_TYPE 32a \
+  -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DOCK
+click_widget "$START"
+sleep 4
+x mousemove 400 300 sleep 0.2 click 1
+sleep 1
+as_user import -window root "$WORK/bar.png"
+# The first red point: the left end of the button.
+RED=$(as_user convert "$WORK/bar.png" -crop "${SCREEN_W}x16+0+0" +repage txt:- |
+  awk -F'[,: ()]+' '$3 > 200 && $4 < 60 && $5 < 60 { print $1; exit }')
+[ -n "$RED" ] || fail "there is no red button in the menu bar"
+x mousemove $((RED + 40)) 11 sleep 0.7 click 1
+i=0
+until [ "$(film_seconds)" -gt "$((FILM + 2))" ]; do
+  i=$((i + 1)); [ $i -lt 40 ] || fail "the click on Stop did not end it"
+  sleep 0.5
+done
+SECOND=$(as_user find "$FOLDER" -name 'Screen Recording*.mkv' \
+  -newer "$WORK/second")
+CLICKS=$(as_user cat "${SECOND%.mkv}.events" | grep -c click)
+[ "$CLICKS" -eq 1 ] || fail "$CLICKS clicks were written down instead of one"
+A=$(probe format=duration "$SECOND")
+for at in "-ss 0" "-ss 2" "-sseof -0.1"; do
+  COLOR=$(as_user ffmpeg -v error $at -i "$SECOND" -frames:v 1 -vf \
+    "crop=100:8:$((RED + 20)):6,scale=1:1:flags=area,format=rgb24" \
+    -f rawvideo - | od -An -v -tu1)
+  set -- $COLOR
+  [ $(($1 - $2)) -lt 12 ] && [ "$2" -gt 150 ] ||
+    fail "the control is in the film ($at: $COLOR)"
+done
+as_user kill "$(as_user xprop -id "$BAR" _NET_WM_PID | awk '{ print $3 }')"
+drive menu_invoke 2 0 >/dev/null
+i=0
+until [ "$(film_seconds)" -eq "$FILM" ]; do
+  i=$((i + 1)); [ $i -lt 20 ] || fail "undo left the second recording"
+  sleep 0.5
+done
+pass "a click on Stop in the menu bar ended $A s, neither is in the film"
 
 choose_item 1 Export...
 drive wait_until --class NSButton --text Export --window "Export Movie" \

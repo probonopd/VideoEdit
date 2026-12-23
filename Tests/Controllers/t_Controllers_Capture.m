@@ -14,13 +14,19 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #import "Testing.h"
+#import "AppDelegate.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VECapturePanel.h"
 #import "VECaptureController.h"
+#import "VECaptureControl.h"
 #import "VECaptureOverlay.h"
+#import "VEScreenPixels.h"
+#import "VEXConnection.h"
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #import "VELevelMeterView.h"
 #import "VEErrorPanel.h"
 #import "VEInputEvents.h"
@@ -243,15 +249,26 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
       RunUntil(0.6, ^{ return NO; });
     }
   [events release];
+  AppDelegate *delegate = [[AppDelegate alloc] init];
+  NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle: @"Record..."
+    action: @selector(showRecordPanel:) keyEquivalent: @"R"] autorelease];
+  PASS([(id)delegate validateMenuItem: item]
+       && [[item title] hasPrefix: @"Stop Recording"],
+       "File > Record... is a way to stop now (%s)", [[item title] UTF8String]);
   [[panel capture] togglePause: nil];
   double paused = [panel capture].session.elapsed;
   RunUntil(1.0, ^{ return NO; });
   PASS(fabs([panel capture].session.elapsed - paused) < 0.01,
        "the time stands still during a pause");
-  VECaptureMessage *message = [[panel capture] valueForKey: @"_message"];
-  PASS([message isVisible], "and the screen says that nothing is recorded");
+  VECaptureControl *control = [[panel capture] valueForKey: @"_control"];
+  id stop = [control valueForKey: @"_stop"];
+  PASS(control.place == VEControlPlaceCorner && [[control window] isVisible],
+       "without a menu bar the control is in the corner of the screen");
+  PASS([[stop valueForKey: @"paused"] boolValue],
+       "and says that nothing is recorded");
   [[panel capture] togglePause: nil];
-  PASS(![message isVisible], "but not when it goes on");
+  RunUntil(0.3, ^{ return NO; });
+  PASS(![[stop valueForKey: @"paused"] boolValue], "but not when it goes on");
   RunUntil(10.0, ^{
     return (BOOL)([panel capture].state == VECaptureStateRecording); });
   RunUntil(1.0, ^{ return NO; });
@@ -260,6 +277,9 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   PASS(![panel isRecording] && [document.project.assets count] == 3,
        "picture, voice and computer sound are in the library (%lu)",
        (unsigned long)[document.project.assets count]);
+  [(id)delegate validateMenuItem: item];
+  PASS_EQUAL([item title], @"Record...", "and Record... again after that");
+  [delegate release];
   VEClip *film = [timeline.mainTrack.clips firstObject];
   PASS([timeline.mainTrack.clips count] == 1 && film.timelineStart == 0.0
        && film.timelineDuration > 2.5, "the picture is in the film (%.2f s)",
@@ -353,6 +373,11 @@ static double WhiteAt(NSString *path, double time)
   return all == 0 ? -1.0 : (double)white / all;
 }
 
+static void FlyLate(id self, SEL _cmd, NSRect place, double seconds)
+{
+  [NSThread sleepForTimeInterval: 1.2];
+}
+
 /* A machine that is too busy to take the number off the screen in time. */
 static void CheckLateCountdown(VideoDocument *document, VECapturePanel *panel)
 {
@@ -362,11 +387,12 @@ static void CheckLateCountdown(VideoDocument *document, VECapturePanel *panel)
   [[panel microphonePopup] selectItemAtIndex: 1];
   [[panel countdownPopup] selectItemWithTag: 3];
   [panel toggleRecording: nil];
-  RunUntil(5.0, ^{ return (BOOL)([panel capture].session.elapsed > -0.55
-                                 && [panel capture].session.partStart > 0); });
-  [NSThread sleepForTimeInterval: 1.2];
+  Method flight = class_getInstanceMethod([VECountdownPlate class],
+                                          @selector(flyTo:within:));
+  IMP usual = method_setImplementation(flight, (IMP)FlyLate);
   RunUntil(10.0, ^{
     return (BOOL)([panel capture].state == VECaptureStateRecording); });
+  method_setImplementation(flight, usual);
   RunUntil(2.0, ^{ return NO; });
   StopAndWait(panel, document);
   VEClip *film = [timeline.mainTrack.clips firstObject];
@@ -384,6 +410,125 @@ static void CheckLateCountdown(VideoDocument *document, VECapturePanel *panel)
        && voice.timelineStart == film.timelineStart,
        "and the voice with it");
   [document.commandStack undo];
+}
+
+/* The menu bar of a desktop, which is another program: menus at the left,
+ * status items at the right, a soft gradient. */
+static Window ShowMenuBar(Display *display, int width, int height)
+{
+  XSetWindowAttributes attributes = { .override_redirect = True };
+  Window bar = XCreateWindow(display, DefaultRootWindow(display), 0, 0, width,
+    height, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect,
+    &attributes);
+  Atom dock = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DOCK", False);
+  XChangeProperty(display, bar, XInternAtom(display, "_NET_WM_WINDOW_TYPE",
+    False), XA_ATOM, 32, PropModeReplace, (unsigned char *)&dock, 1);
+  Pixmap picture = XCreatePixmap(display, bar, width, height,
+                                 DefaultDepth(display, 0));
+  GC gc = XCreateGC(display, picture, 0, NULL);
+  for (int y = 0; y < height; y++)
+    {
+      XSetForeground(display, gc, 0x010101UL * (200 - 2 * y));
+      XDrawLine(display, picture, gc, 0, y, width, y);
+    }
+  XSetForeground(display, gc, 0x202020);
+  for (int x = 10; x < 400; x += 12)
+    XFillRectangle(display, picture, gc, x, 5, 7, 11);
+  for (int x = width - 200; x < width - 10; x += 12)
+    XFillRectangle(display, picture, gc, x, 5, 7, 11);
+  XSetWindowBackgroundPixmap(display, bar, picture);
+  XMapRaised(display, bar);
+  XSync(display, False);
+  XFreePixmap(display, picture);
+  XFreeGC(display, gc);
+  return bar;
+}
+
+/* The largest amount of red over the other colors in a place of a film. */
+static int RednessOf(NSString *path, double time, NSRect place)
+{
+  NSString *command = [NSString stringWithFormat:
+    @"ffmpeg -v error -ss %.3f -i '%@' -frames:v 1 -vf "
+    @"format=rgb24,crop=%.0f:%.0f:%.0f:%.0f:exact=1 -f rawvideo -", time, path,
+    NSWidth(place), NSHeight(place), NSMinX(place), NSMinY(place)];
+  FILE *pipe = popen([command UTF8String], "r");
+  unsigned char pixel[3];
+  int most = -255;
+  while (fread(pixel, 1, 3, pipe) == 3)
+    most = MAX(most, pixel[0] - MAX(pixel[1], pixel[2]));
+  pclose(pipe);
+  return most;
+}
+
+static void CheckMenuBar(VideoDocument *document, VECapturePanel *panel)
+{
+  VETimeline *timeline = document.project.timeline;
+  NSSize screen = [[VEXConnection connection] screenFrame].size;
+  Display *display = XOpenDisplay(NULL);
+  Window bar = ShowMenuBar(display, (int)screen.width, 22);
+  [panel showForDocument: document];
+  SelectKind([panel sourcePopup], VECaptureKindScreen);
+  PASS([[panel hint] rangeOfString: @"in the menu bar"].length > 0,
+       "with a menu bar the panel names it (%s)", [[panel hint] UTF8String]);
+  [[panel microphonePopup] selectItemAtIndex: 0];
+  [[panel computerSoundCheckbox] setState: NSOffState];
+  [[panel countdownPopup] selectItemWithTag: 3];
+  [panel toggleRecording: nil];
+  RunUntil(1.0, ^{ return NO; });
+  VECaptureController *capture = [panel capture];
+  VECaptureControl *control = [capture valueForKey: @"_control"];
+  NSRect middle = NSMakeRect(floor(screen.width / 2.0) - 100.0,
+                             floor(screen.height / 2.0) - 60.0, 200.0, 120.0);
+  int red, green, blue;
+  VEScreenPixels *seen = [[VEXConnection connection] pixelsIn: middle];
+  [seen getRed: &red green: &green blue: &blue ofRow: 0];
+  PASS(red > 200 && green < 60 && blue < 60,
+       "the countdown is a large red button (%d %d %d)", red, green, blue);
+  RunUntil(10.0, ^{
+    return (BOOL)(capture.state == VECaptureStateRecording); });
+  PASS(control.place == VEControlPlaceMenuBar
+       && [[control window] isVisible] && NSMinY(control.frame) == 0.0
+       && NSHeight(control.frame) == 22.0
+       && NSMaxX(control.frame) < screen.width - 200.0
+       && NSMaxX(control.frame) > screen.width - 260.0,
+       "the control is in the bar, left of the status items (%s)",
+       [NSStringFromRect(control.frame) UTF8String]);
+  seen = [[VEXConnection connection] pixelsIn:
+    NSInsetRect([control stopFrame], 6.0, 3.0)];
+  [seen getRed: &red green: &green blue: &blue ofRow: 0];
+  PASS(red > 200 && green < 60, "it is red on the screen (%d %d %d)", red,
+       green, blue);
+  RunUntil(2.5, ^{ return NO; });
+  NSRect place = control.frame;
+  XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0,
+               (int)NSMidX([control stopFrame]), 11);
+  XSync(display, False);
+  RunUntil(1.0, ^{ return NO; });
+  NSUInteger before = [document.project.assets count];
+  [[control valueForKey: @"_stop"] performClick: nil];
+  RunUntil(20.0, ^{
+    return (BOOL)(![panel isRecording]
+                  && [document.project.assets count] > before); });
+  VEClip *film = [timeline.mainTrack.clips firstObject];
+  VEMediaAsset *asset = [document.project assetWithID: film.assetID];
+  NSString *path = [asset.fileURL path];
+  for (NSNumber *time in @[ @0.0, @1.5, @(asset.durationSeconds - 0.1) ])
+    {
+      int most = RednessOf(path, [time doubleValue], place);
+      PASS(most > -255 && most < 12, "the film has the bare bar there at %g s "
+           "(%d)", [time doubleValue], most);
+    }
+  int most = RednessOf(path, film.sourceIn, middle);
+  PASS(most > -255 && most < 12,
+       "and nothing of the countdown in its first picture (%d, from %.2f)",
+       most, film.sourceIn);
+  double cut = asset.durationSeconds - film.sourceOut;
+  PASS(cut > 0.7 && cut < 1.5 && film.timelineDuration > 2.0,
+       "the way to Stop is cut off, not the rest (%.2f s of %.2f s)", cut,
+       asset.durationSeconds);
+  [document.commandStack undo];
+  XDestroyWindow(display, bar);
+  XCloseDisplay(display);
 }
 
 static NSRect PictureOnScreen(VideoDocument *document)
@@ -586,6 +731,7 @@ int main(void)
 
   CheckRecording(document, panel);
   CheckLateCountdown(document, panel);
+  CheckMenuBar(document, panel);
   CheckVoiceOver(document, panel);
   CheckFailure(document, panel);
   CheckDeadMicrophone(document, panel);

@@ -24,6 +24,11 @@ it are done, all of them are one undo step, and when one of them fails the
 film is as it was. `t_Controllers_AgentEdits` does with every operation of an
 assistant what the audit does with the controls.
 
+What is done with the transcript goes the same way: cutting words, shortening
+pauses, keeping one attempt, subtitles and chapters are one step each, and so
+is the correction of a word. `Tests/Transcript/t_Transcript_Edits.m` compares
+the project after each of them.
+
 ## Not undone on purpose
 
 | What | Why |
@@ -31,6 +36,7 @@ assistant what the audit does with the controls.
 | Selection, playhead, playing | They say where somebody is looking, not what the film is. Undo would first walk through all of that before it reached an edit. |
 | Zoom, scrolling, height of the tracks, snapping | How the timeline is shown or handled, not what is in it. |
 | Open and closed sections of the inspector | Kept for the person, for all projects. |
+| Recognizing speech | It finds out what is in a file and changes nothing in the film. The words are kept for the file, not in the project. |
 | Copy | Changes the pasteboard only. Cut and Paste are undone. |
 | Clearing the thumbnail and waveform caches | Nothing is lost: they are made again when they are needed. |
 | Opening a dialog, a menu or a file chooser | Only what is chosen there is an edit. |

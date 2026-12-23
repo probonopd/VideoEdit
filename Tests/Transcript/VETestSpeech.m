@@ -161,13 +161,30 @@
 
 - (NSArray<VESpeechModel *> *)models
 {
-  return @[
+  NSArray<VESpeechModel *> *models = @[
+    [VESpeechModel modelWithIdentifier: @"tiny.en" name: @"Tiny (English)"
+      size: 78000000 installed: [_installed isEqualToString: @"tiny.en"]
+      englishOnly: YES],
     [VESpeechModel modelWithIdentifier: @"tiny" name: @"Tiny"
       size: 78000000 installed: [_installed isEqualToString: @"tiny"]
       englishOnly: NO],
     [VESpeechModel modelWithIdentifier: @"small" name: @"Small"
       size: 488000000 installed: [_installed isEqualToString: @"small"]
       englishOnly: NO] ];
+  for (VESpeechModel *model in models)
+    {
+      model.canBeRemoved = model.isInstalled;
+      model.isShared = model.isInstalled && _shared;
+    }
+  return models;
+}
+
+- (BOOL)removeModelWithID:(NSString *)modelID error:(NSError **)error
+{
+  (void)error;
+  if ([modelID isEqualToString: _installed])
+    self.installed = nil;
+  return YES;
 }
 
 - (NSString *)recommendedModelID

@@ -101,10 +101,10 @@
     if ([[asset.fileURL path] isEqualToString: recording.picturePath])
       picture = asset;
   /* No sound goes on after its picture. */
-  double length = picture.durationSeconds;
+  double length = MAX(0.0, picture.durationSeconds - recording.unusableEnd);
   double unusable = recording.unusableStart;
   for (VEMediaAsset *asset in assets)
-    if (asset.durationSeconds - unusable < 0.5)
+    if (asset.durationSeconds - recording.unusableEnd - unusable < 0.5)
       unusable = 0.0;
   for (NSString *path in [recording mediaPaths])
     for (VEMediaAsset *asset in assets)
@@ -119,7 +119,7 @@
         }
 
   VEClip *film = picture != nil ? [self clipForAsset: picture from: unusable
-                                            ofLength: 0.0] : nil;
+                                            ofLength: length] : nil;
   if (film != nil && recording.showsClicks
       && [[[VEInputEvents eventsWithContentsOfFile: recording.eventsPath]
             clicks] count] > 0)

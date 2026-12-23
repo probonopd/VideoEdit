@@ -35,6 +35,8 @@
  * known, "small" suits the computer. */
 @property (nonatomic, copy) NSString *installed;
 @property (nonatomic, assign) BOOL refusesDownloads;
+/* Another application uses it as well. */
+@property (nonatomic, assign) BOOL shared;
 /* All that were asked for; the last one is at work. */
 @property (nonatomic, readonly) NSMutableArray<VETestRecognizer *> *recognizers;
 @property (nonatomic, readonly) NSMutableArray<NSString *> *downloads;

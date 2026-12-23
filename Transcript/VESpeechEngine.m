@@ -8,8 +8,40 @@
 
 #import "VESpeech.h"
 
-#if __has_include("SpeechRecognition.h")
 #import "SpeechRecognition.h"
+#import "VETranscriptTexts.h"
+
+/* The recognizer says its errors in English; what the user reads is in the
+ * table of the transcript. */
+#define SAID(key) if ([text isEqualToString: key]) return TL(key)
+
+static NSString *Translated(NSString *text)
+{
+  SAID(@"The speech model could not be downloaded.");
+  SAID(@"There is not enough space for the speech model.");
+  SAID(@"The speech model is already being downloaded.");
+  SAID(@"The speech model arrived damaged. Please download it again.");
+  SAID(@"The speech model belongs to the system or to another application.");
+  SAID(@"The speech model could not be removed.");
+  SAID(@"Speech recognition does not work on this computer.");
+  SAID(@"The speech recognition ended unexpectedly.");
+  SAID(@"The sound of the file could not be read.");
+  SAID(@"The speech model could not be read.");
+  SAID(@"The speech model is not installed.");
+  return text;
+}
+
+static NSError *TranslatedError(NSError *error)
+{
+  if (error == nil)
+    return nil;
+  NSMutableDictionary *info =
+    [NSMutableDictionary dictionaryWithDictionary: [error userInfo]];
+  info[NSLocalizedDescriptionKey] =
+    Translated([error localizedDescription]);
+  return [NSError errorWithDomain: [error domain] code: [error code]
+                         userInfo: info];
+}
 
 #pragma mark - A recognizer
 
@@ -50,7 +82,12 @@
   _recognizer.ranges = lengths;
   _recognizer.delegate = self;
   _delegate = delegate;
-  return [_recognizer startWithFile: path error: error];
+  NSError *problem = nil;
+  if ([_recognizer startWithFile: path error: &problem])
+    return YES;
+  if (error != NULL)
+    *error = TranslatedError(problem);
+  return NO;
 }
 
 - (void)pause
@@ -95,7 +132,7 @@
 - (void)recognizerDidFinish:(SRRecognizer *)recognizer error:(NSError *)error
 {
   (void)recognizer;
-  [_delegate speechRecognizer: self didEndWithError: error];
+  [_delegate speechRecognizer: self didEndWithError: TranslatedError(error)];
 }
 
 @end
@@ -114,6 +151,7 @@
 
 - (void)dealloc
 {
+  _download.delegate = nil;
   [_download cancel];
   [_download release];
   [super dealloc];
@@ -122,6 +160,7 @@
 - (void)cancel
 {
   _delegate = nil;
+  _download.delegate = nil;
   [_download cancel];
 }
 
@@ -137,7 +176,7 @@
 {
   (void)download;
   [[self retain] autorelease];
-  [_delegate speechDownload: self didEndWithError: error];
+  [_delegate speechDownload: self didEndWithError: TranslatedError(error)];
 }
 
 @end
@@ -169,11 +208,16 @@
     return _models;
   NSMutableArray<VESpeechModel *> *models = [NSMutableArray array];
   for (SRModel *model in [SRModel allModels])
-    [models addObject:
-      [VESpeechModel modelWithIdentifier: model.identifier name: model.name
-                                    size: model.size
-                               installed: model.isInstalled
-                             englishOnly: model.isEnglishOnly]];
+    {
+      VESpeechModel *known =
+        [VESpeechModel modelWithIdentifier: model.identifier name: model.name
+                                      size: model.size
+                                 installed: model.isInstalled
+                               englishOnly: model.isEnglishOnly];
+      known.isShared = model.isSharedWithWhisper;
+      known.canBeRemoved = model.canBeRemoved;
+      [models addObject: known];
+    }
   ASSIGN(_models, models);
   ASSIGN(_modelsRead, [NSDate date]);
   return _models;
@@ -196,6 +240,17 @@
   return recognizer;
 }
 
+- (BOOL)removeModelWithID:(NSString *)modelID error:(NSError **)error
+{
+  NSError *problem = nil;
+  DESTROY(_models);
+  if ([[SRModel modelWithIdentifier: modelID] remove: &problem])
+    return YES;
+  if (error != NULL)
+    *error = TranslatedError(problem);
+  return NO;
+}
+
 - (id<VESpeechDownload>)downloadModelWithID:(NSString *)modelID
   delegate:(id<VESpeechDownloadDelegate>)delegate
 {
@@ -209,26 +264,3 @@
 }
 
 @end
-
-#else   /* until Speech/ is there */
-
-@implementation VESpeechEngine
-- (BOOL)isAvailable { return NO; }
-- (NSArray<VESpeechModel *> *)models { return @[]; }
-- (NSString *)recommendedModelID { return nil; }
-- (NSArray<NSString *> *)languages { return @[]; }
-- (id<VESpeechRecognizer>)recognizerWithModelID:(NSString *)modelID
-{
-  (void)modelID;
-  return nil;
-}
-- (id<VESpeechDownload>)downloadModelWithID:(NSString *)modelID
-  delegate:(id<VESpeechDownloadDelegate>)delegate
-{
-  (void)modelID;
-  (void)delegate;
-  return nil;
-}
-@end
-
-#endif

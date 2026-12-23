@@ -58,7 +58,7 @@ int main(void)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   NSDictionary *english = table(@"English", @"Transcript");
   NSDictionary *german = table(@"German", @"Transcript");
-  NSSet *keys = keysMarkedWith(@"\\bTL",
+  NSSet *keys = keysMarkedWith(@"\\b(?:TL|SAID)",
     @[ @"../../Transcript", @"../../Controllers", @"../../Panels",
        @"../../Views", @"../../Agent" ]);
   PASS([keys count] > 40, "the sources mark their texts (%lu)",
@@ -89,8 +89,11 @@ int main(void)
   PASS([english count] == [keys count] && [german count] == [keys count],
        "and no table has a text that nothing shows");
 
-  PASS([keysMarkedWith(@"\\b_", @[ @"../../Transcript" ]) count] == 0,
-       "nothing here uses the common table");
+  NSMutableSet *common = [NSMutableSet setWithSet:
+    keysMarkedWith(@"\\b_", @[ @"../../Transcript" ])];
+  [common minusSet: keysMarkedWith(@"\\b_", @[ @"../../Controllers" ])];
+  PASS([common count] == 0,
+       "the common table only gives names of menus that are always there");
   NSUInteger leaked = 0;
   for (NSString *language in @[ @"English", @"German" ])
     for (NSString *key in table(language, @"Localizable"))

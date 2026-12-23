@@ -13,6 +13,8 @@
 @synthesize size = _size;
 @synthesize isInstalled = _installed;
 @synthesize isEnglishOnly = _englishOnly;
+@synthesize isShared = _isShared;
+@synthesize canBeRemoved = _canBeRemoved;
 
 + (instancetype)modelWithIdentifier:(NSString *)identifier
                                name:(NSString *)name

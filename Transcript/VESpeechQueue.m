@@ -148,6 +148,14 @@ static const double kSilent = -65.0;
   return nil;
 }
 
+/* A model for English writes down nonsense in any other language. */
+- (BOOL)canUse:(VESpeechModel *)model
+{
+  return model.isInstalled && (!model.isEnglishOnly
+    || [[VEPreferences sharedPreferences].speechLanguage
+         isEqualToString: @"en"]);
+}
+
 - (NSString *)modelID
 {
   if (![self.service isAvailable])
@@ -155,11 +163,11 @@ static const double kSilent = -65.0;
   for (NSString *modelID in @[
          [VEPreferences sharedPreferences].speechModelID ?: @"",
          [self.service recommendedModelID] ?: @"" ])
-    if ([self modelWithID: modelID].isInstalled)
+    if ([self canUse: [self modelWithID: modelID]])
       return modelID;
   VESpeechModel *largest = nil;
   for (VESpeechModel *model in [self.service models])
-    if (model.isInstalled && (largest == nil || model.size > largest.size))
+    if ([self canUse: model] && (largest == nil || model.size > largest.size))
       largest = model;
   return largest.identifier;
 }

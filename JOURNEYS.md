@@ -76,7 +76,12 @@ below.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Show an application without talking | pass | pass | pass | pass | pass | pass | Entire screen, window and area; typed text is in no file (`Tests/EndToEnd/record.sh`) |
 | Show an application and talk | pass | pass | pass | pass | pass | pass | Voice and computer sound have tracks of their own; J39 |
+| Find out how to stop a recording of the entire screen | pass | pass | pass | pass | pass | pass | The red button stands large in the countdown and then in the menu bar; clicked with the mouse in `Tests/EndToEnd/record.sh` |
 | Record silently, speak the commentary afterwards | pass | pass | pass | pass | pass | - | The film plays while one speaks |
+| Cut a slip of the tongue out of the commentary | pass | pass | pass | pass | pass | - | View > Transcript: select the words, Delete; picture and all sounds go along |
+| Shorten all pauses, keep the best of several attempts | pass | pass | pass | pass | pass | - | Speech menu; the dialog says how much shorter the film gets. Attempts are only marked, never cut unasked |
+| Find the place where something is said | pass | pass | pass | n.a. | n.a. | n.a. | Search field of the transcript; in the library media is found by its words |
+| Subtitles for a spoken film | pass | pass | pass | pass | pass | - | Subtitles from Speech; the words are a machine's and need reading |
 | Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; by hand I, O and Timeline > Ripple Delete Range |
 
 ## Titles and transitions
@@ -110,6 +115,7 @@ below.
 | One frame as a picture | pass | pass | pass | n.a. | n.a. | pass | Export for Still Image, the frame at the playhead |
 | Subtitles | pass | pass | pass | pass | pass | pass | A slim row above the ruler shows them; click, Delete and double click work there |
 | Play the result, find it on disk | pass | - | - | n.a. | n.a. | n.a. | Buttons offered when the export ends, not pressed here |
+| Upload to YouTube | pass | part | pass | n.a. | n.a. | pass | Only against the stand-in server of the tests: sign-in, upload, link, a cut connection. Never tried with Google itself, which needs the user's own client ID |
 
 ## Trouble
 

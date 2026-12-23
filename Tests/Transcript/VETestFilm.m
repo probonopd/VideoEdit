@@ -158,6 +158,12 @@
   return [read componentsJoinedByString: @" "];
 }
 
+- (void)setWords:(NSArray<NSArray *> *)words
+{
+  [_words autorelease];
+  _words = [words copy];
+}
+
 - (void)recognize
 {
   NSUInteger before = [_service.recognizers count];
@@ -205,6 +211,11 @@
 }
 
 - (void)shot:(NSString *)name
+{
+  [VETestFilm shotNamed: name];
+}
+
++ (void)shotNamed:(NSString *)name
 {
   NSString *folder = [[[NSProcessInfo processInfo] environment]
                        objectForKey: @"VE_SHOTS"];

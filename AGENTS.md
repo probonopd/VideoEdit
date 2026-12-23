@@ -26,6 +26,17 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
   from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
+- `make youtube=no` leaves out the upload to YouTube (`Upload/`,
+  `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes
+  only when speech is left out as well, whose models are fetched with it. The
+  choice is written to `VEBuildOptions.h` only when it changes, so switching
+  rebuilds what looks at it without `make clean`. The test tools read that
+  file: build the application first, then the tests, with the same choice.
+  Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
+  `Upload.strings`, never `_()`, or a build without it carries them.
+  Check both builds after a change near it:
+  `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
+  with `youtube=no`.
 
 ## Tests
 
@@ -42,6 +53,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Transcript` | Model or the whole app | speech: transcript, queue, pane; `VETestSpeech` stands in for the recognizer, `VETestFilm` makes a film with a narrated recording; empty with `speech=no` |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
+| `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh
@@ -127,6 +139,10 @@ types a word that stands for a password and searches every file for it.
   never get there, nor into a log; `t_Model_InputEvents` and `record.sh` check.
 - While recording, everything is in `<time>.recording`; a folder of that name
   that is left over is offered at the next start.
+- The control in the menu bar is hidden from the film by an overlay in
+  FFmpeg: the bar's own pixels, grabbed just before it starts. What must not
+  be seen at the start has to be off the screen 0.2 s before the film begins;
+  `VECaptureController` cuts the beginning when a busy machine is later.
 - End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
   meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
 - Sound is ALSA on Linux, OSS on the BSDs (sndio on OpenBSD), and nothing
