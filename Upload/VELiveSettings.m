@@ -112,13 +112,14 @@ static NSString * const kTooMuchKey = @"VELiveQualityTooMuch";
     return [NSString stringWithFormat:
       UL(@"VideoEdit does not know how fast your connection sends, and it "
          @"does not test it behind your back. So it suggests the lightest "
-         @"Bitrate, which needs about %@ Mbit/s upwards. After a stream it "
+         @"Bitrate, which needs about %@ Mbit/s of upload speed. After a "
+         @"stream it "
          @"tells you whether the connection kept up, and suggests "
          @"accordingly the next time."), needs];
   return [NSString stringWithFormat:
     UL(@"Suggested by how your last streams went and by what this computer "
-       @"can encode beside the recording. It needs about %@ Mbit/s "
-       @"upwards."), needs];
+       @"can encode beside the recording. It needs about %@ Mbit/s of "
+       @"upload speed."), needs];
 }
 
 + (void)noteQuality:(VELiveQuality *)quality keptUp:(BOOL)keptUp
@@ -221,7 +222,13 @@ static NSString *HostOf(NSString *server, NSString *scheme)
               @"beside the Stream Key as \"Stream URL\".");
   NSCharacterSet *odd = [NSCharacterSet characterSetWithCharactersInString:
     @" \t\r\n\"'\\|[]<>"];
-  if ([server rangeOfCharacterFromSet: odd].location != NSNotFound)
+  /* Two addresses in one, as after pasting into a field that was not
+   * empty, are caught here as well. */
+  NSRange scheme = [server rangeOfString: @"://"];
+  if ([server rangeOfCharacterFromSet: odd].location != NSNotFound
+      || (scheme.location != NSNotFound
+          && [[server substringFromIndex: NSMaxRange(scheme)]
+               rangeOfString: @":/"].location != NSNotFound))
     return UL(@"The server address contains characters that no address "
               @"has. Copy it again from YouTube Studio.");
   if ([server hasPrefix: @"rtmps://"])

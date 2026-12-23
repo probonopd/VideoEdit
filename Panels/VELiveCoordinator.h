@@ -56,6 +56,10 @@
 /* Shows the report; with a link it offers to open the page. */
 - (void)showReport:(VELiveReport *)report;
 
+/* At the start of the application, at once: the key file and the pipes of
+ * a stream that did not end properly are removed. */
+- (void)clearLeftovers;
+
 /* At the start of the application: a broadcast that was live when
  * VideoEdit ended without ending it is ended now, and the user is told. */
 - (void)endBroadcastLeftBehind;

@@ -308,6 +308,8 @@ static double Now(void)
         _interruptions++;
       _state = VELiveSenderInterrupted;
       [self setProblem: [self reasonFromLog]];
+      /* The shell around it still waits for its keyboard. */
+      [_process askToEnd];
       [_process release];
       _process = nil;
       _nextTry = now + _wait;

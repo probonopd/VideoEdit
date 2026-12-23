@@ -929,6 +929,8 @@ TO_TIMELINE(goToNextMarker:)
   [[VEUploadCoordinator sharedCoordinator]
     performSelector: @selector(offerUnfinishedUpload)
          withObject: nil afterDelay: 1.5];
+  /* Not behind a question that the start may ask first. */
+  [[VELiveCoordinator sharedCoordinator] clearLeftovers];
   [[VELiveCoordinator sharedCoordinator]
     performSelector: @selector(endBroadcastLeftBehind)
          withObject: nil afterDelay: 2.0];

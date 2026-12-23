@@ -289,6 +289,20 @@ static const CGFloat kControlWidth = 280.0;
            @"you confirm there.")];
       [VEDialogLayout placeAlternateButton: _streamButton
                                     inView: [_window contentView]];
+      /* Both titles are long in German: the window grows until the two
+       * buttons stand side by side. */
+      CGFloat overlap = NSMaxX([_streamButton frame]) + METRICS_SPACE_12
+        - NSMinX([_recordButton frame]);
+      if (overlap > 0)
+        {
+          NSSize size = [[_window contentView] frame].size;
+          size.width += ceil(overlap);
+          [_window setContentSize: size];
+          NSRect button = [_recordButton frame];
+          button.origin.x = size.width - METRICS_CONTENT_SIDE_MARGIN
+            - NSWidth(button);
+          [_recordButton setFrame: button];
+        }
     }
 #endif
   [layout release];

@@ -473,6 +473,12 @@ static void CheckTrouble(void)
       readable++;
   PASS(readable >= 3, "the server got a stream each time (%lu of %lu)",
        (unsigned long)readable, (unsigned long)[[gate files] count]);
+  /* The senders that ended on the way took their shells with them. */
+  NSString *left = Output([NSString stringWithFormat:
+    @"ps -eo ppid=,args= | awk '$1 == %d' | grep -c '[p]rintf q'",
+    (int)getpid()]);
+  PASS([left intValue] == 0, "no sender of the breaks is left (%d)",
+       [left intValue]);
   [gate stop];
 }
 

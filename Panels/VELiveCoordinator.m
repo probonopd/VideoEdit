@@ -565,12 +565,21 @@ static NSString *Minutes(double seconds)
 
 #pragma mark - After a crash
 
+- (void)clearLeftovers
+{
+  if (_active || _endings > 0)
+    return;
+  /* The key of a stream that ended badly is of no use to anybody. */
+  [[self upload].store removeFileNamed: @"live-stream.ffpreset"];
+  [[NSFileManager defaultManager] removeItemAtPath: [self feedFolder]
+                                             error: NULL];
+}
+
 - (void)endBroadcastLeftBehind
 {
   VEUploadCoordinator *upload = [self upload];
   VELiveEvent *event = [VELiveBroadcast eventLeftInStore: upload.store];
-  /* The key of a stream that ended badly is of no use to anybody. */
-  [upload.store removeFileNamed: @"live-stream.ffpreset"];
+  [self clearLeftovers];
   if (event == nil || _active)
     return;
   [NSThread detachNewThreadSelector: @selector(endLeft:) toTarget: self

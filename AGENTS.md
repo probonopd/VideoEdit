@@ -25,6 +25,8 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   choice is written to `VEBuildOptions.h` only when it changes, so switching
   rebuilds what looks at it without `make clean`. The test tools read that
   file: build the application first, then the tests, with the same choice.
+  A test tool does not notice that the choice has changed: after switching,
+  remove `Tests/*/obj` (or `make clean` there) before building the tests.
   Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
   `Upload.strings`, never `_()`, or a build without it carries them.
   Check both builds after a change near it:

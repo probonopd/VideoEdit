@@ -252,7 +252,7 @@ static NSString * const kYouTubeServer =
        @"nobody on the way can read the Stream Key.")];
   [layout addRowWithLabel: labels[5] controls: @[ _serverField ]];
   _keyField = [[[NSSecureTextField alloc]
-    initWithFrame: NSMakeRect(0, 0, 260, NSHeight([_serverField frame]))]
+    initWithFrame: NSMakeRect(0, 0, 220, NSHeight([_serverField frame]))]
     autorelease];
   [_keyField setToolTip:
     UL(@"The Stream Key from YouTube Studio > Go Live > Stream. Whoever "
@@ -280,15 +280,15 @@ static NSString * const kYouTubeServer =
   [_qualityPopup setToolTip:
     UL(@"Picture size, frame rate and Bitrate of the stream. The Bitrate "
        @"is how much is sent every second; it is constant (CBR), as "
-       @"YouTube asks, and your connection must carry it upwards without "
+       @"YouTube asks, and your connection must upload that much without "
        @"a break. A Keyframe is sent every two seconds. The recording on "
        @"the disk keeps its full quality whatever is chosen here.")];
   [layout addRowWithLabel: labels[7] controls: @[ _qualityPopup ]];
-  _qualityNote = [self noteWithWidth: wide lines: 4];
+  _qualityNote = [self noteWithWidth: wide lines: 6];
   [layout addRowWithLabel: @"" controls: @[ _qualityNote ]];
 
   [layout beginGroup];
-  _warning = [self noteWithWidth: inner lines: 5];
+  _warning = [self noteWithWidth: inner lines: 6];
   [layout addFullWidthView: _warning];
 
   _goButton = [VEDialogLayout pushButtonWithTitle: UL(@"Go Live")
@@ -303,7 +303,7 @@ static NSString * const kYouTubeServer =
   [cancel setToolTip: UL(@"Closes the window; nothing is streamed or "
                          @"recorded.")];
   [cancel setKeyEquivalent: @"\e"];
-  [layout finishInWindow: _window buttons: @[ cancel, _goButton ]];
+  [layout finishInWindow: _window buttons: @[ _goButton, cancel ]];
   [layout release];
 
   _accountControls = [@[ _accountButton, _titleField, _visibilityPopup,
@@ -330,7 +330,7 @@ static NSString * const kYouTubeServer =
   [_visibilityPopup selectItemWithTag: 0];
   [_kidsYes setState: NSOffState];
   [_kidsNo setState: NSOffState];
-  [_titleField setStringValue: name ?: @""];
+  [_titleField setStringValue: [name stringByDeletingPathExtension] ?: @""];
   NSDictionary *kept = [coordinator.store plistNamed: kKeptKey];
   [_serverField setStringValue: [kept objectForKey: @"server"]
                                   ?: kYouTubeServer];
@@ -381,7 +381,7 @@ static NSString * const kYouTubeServer =
       [VELiveQuality reasonForSuggestionAtRate: _rate]];
   else
     [_qualityNote setStringValue: [NSString stringWithFormat:
-      UL(@"Needs about %.0f Mbit/s upwards. If the connection or the "
+      UL(@"Needs about %.0f Mbit/s of upload speed. If the connection or the "
          @"computer cannot keep up, parts of the stream are lost; the "
          @"recording is never affected."), ceil([quality neededUpload])]];
 }

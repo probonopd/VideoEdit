@@ -193,6 +193,11 @@ static void CheckPlainRecording(VideoDocument *document, VECapturePanel *panel)
   PASS([panel streamButton] != nil && [[panel streamButton] isEnabled],
        "the Record window offers Record and Stream");
   PASS([[[panel streamButton] toolTip] length] > 0, "with a tooltip");
+  PASS(NSMaxX([[panel streamButton] frame])
+         < NSMinX([[panel recordButton] frame])
+       && NSMaxX([[panel recordButton] frame])
+            < NSWidth([[[panel window] contentView] frame]),
+       "beside Start Recording, not under it");
   [panel toggleRecording: nil];
   RunUntil(10.0, ^{
     return (BOOL)([panel capture].state == VECaptureStateRecording); });
@@ -266,6 +271,10 @@ static void CheckLivePanel(VECapturePanel *panel)
          rangeOfString: @"rtmps"].location != NSNotFound,
        "a server without encryption is refused: %s",
        [[[live reasonAgainstStream] localizedRecoverySuggestion] UTF8String]);
+  [live.serverField setStringValue:
+    @"rtmps://a.example/live2rtmps://a.rtmps.youtube.com:443/live2"];
+  PASS([live reasonAgainstStream] != nil,
+       "two addresses in one are refused");
   [live.serverField setStringValue: @"rtmp://127.0.0.1:9/live2"];
   PASS([live reasonAgainstStream] == nil, "except this computer itself");
   [live.keepKeyCheckbox setState: NSOnState];
@@ -572,6 +581,19 @@ static void CheckStreamWithAccount(VideoDocument *document,
   [server control: @{ @"life_cycle": @"live" }];
   [report release];
   report = nil;
+  /* And the key file and the pipes of that stream. */
+  [@"rtmp_playpath=left-key\n" writeToFile:
+    [store pathOfFileNamed: @"live-stream.ffpreset"] atomically: YES
+    encoding: NSUTF8StringEncoding error: NULL];
+  [[NSFileManager defaultManager] createDirectoryAtPath:
+    [store.directory stringByAppendingPathComponent: @"live-feed"]
+    withIntermediateDirectories: YES attributes: nil error: NULL];
+  [live clearLeftovers];
+  PASS([NamesIn(store.directory) indexOfObject: @"live-stream.ffpreset"]
+         == NSNotFound
+       && [NamesIn(store.directory) indexOfObject: @"live-feed"] == NSNotFound,
+       "the key file and the pipes that a crash left are removed at the "
+       "start");
   [live endBroadcastLeftBehind];
   RunUntil(15.0, ^{ return (BOOL)(report != nil); });
   broadcast = [[[server state][@"live_broadcasts"] allValues] firstObject];
@@ -626,6 +648,17 @@ int main(void)
   CheckLivePanel(panel);
   CheckStreamWithKey(document, panel);
   CheckStreamWithAccount(document, panel);
+
+  RunUntil(3.0, ^{ return NO; });
+  NSString *left = Output([NSString stringWithFormat:
+    @"ps -eo ppid=,args= | awk '$1 == %d' | grep -c '[p]rintf q'",
+    (int)getpid()]);
+  PASS([left intValue] == 0, "no helper program is left running (%s)",
+       [[Output([NSString stringWithFormat:
+          @"ps -eo ppid=,etimes=,args= | awk '$1 == %d' | grep '[p]rintf q' "
+          @"| cut -c1-400", (int)getpid()])
+          stringByReplacingOccurrencesOfString: @"\n" withString: @" // "]
+         UTF8String]);
 
   [[panel window] close];
   [document close];
