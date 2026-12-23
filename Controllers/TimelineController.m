@@ -639,16 +639,13 @@ static const double kFreezeFrameSeconds = 2.0;
         ? [[VEAddClipsCommand alloc] initWithTimeline: timeline
                                                 clips: group
                                          insertAtTime: time]
-        : wanted == VETrackKindMusic
-        ? [[VEAddSoundCommand alloc] initWithTimeline: timeline
+        : [[VEAddSoundCommand alloc] initWithTimeline: timeline
                                                 clips: group
                                      preferredTrackID: nil
                                                atTime: time
-                                                 name: _(@"Paste")]
-        : [[VEAddClipsCommand alloc] initWithTimeline: timeline
-                                                clips: group
-                                              onTrack: wanted
-                                               atTime: time];
+                                                 name: _(@"Paste")];
+      if (wanted != VETrackKindMain)
+        ((VEAddSoundCommand *)part).trackKind = wanted;
       [parts addObject: [part autorelease]];
     }
   if ([parts count] == 0)
@@ -820,15 +817,24 @@ static const double kFreezeFrameSeconds = 2.0;
   if (clip == nil)
     return;
 
-  VEAddClipsCommand *cmd =
-    [[VEAddClipsCommand alloc] initWithTimeline: _document.project.timeline
-                                          clips: @[clip]
-                                        onTrack: VETrackKindTitles
-                                         atTime: [self playheadTime]];
+  double start = [self playheadTime];
+  VEAddSoundCommand *cmd =
+    [[VEAddSoundCommand alloc] initWithTimeline: _document.project.timeline
+                                          clips: @[ clip ]
+                               preferredTrackID: nil
+                                         atTime: start
+                                           name: _(@"Add Title")];
+  cmd.trackKind = VETrackKindTitles;
   [_document.commandStack executeCommand: cmd];
   [cmd release];
 
+  /* At its first frame a title that fades in cannot be seen yet. */
+  double fps = _document.project.settings.fps;
+  double fade = [clip.titlePayload[VETitleFadeInSecondsKey] doubleValue];
+  [self setPlayheadTime: start + ceil(fade * fps) / fps];
+  [self timelineView].selectedClipIDs = @[ clip.uniqueID ];
   [self refreshAfterModelChange: self];
+  [[self timelineView] revealTrackOfClipWithID: clip.uniqueID];
   [_document.viewerController showTimelineAtTime: [self playheadTime]];
 }
 
