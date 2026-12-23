@@ -108,7 +108,7 @@ below.
 | Chapters | part | pass | pass | pass | pass | FAIL | J35 |
 | Watermark | part | pass | - | n.a. | n.a. | pass | Behind More Settings; the viewer does not show it |
 | One frame as a picture | pass | pass | pass | n.a. | n.a. | pass | Export for Still Image, the frame at the playhead |
-| Subtitles | pass | pass | part | pass | pass | pass | Nothing on the timeline shows that they are there |
+| Subtitles | pass | pass | pass | pass | pass | pass | A slim row above the ruler shows them; click, Delete and double click work there |
 | Play the result, find it on disk | pass | - | - | n.a. | n.a. | n.a. | Buttons offered when the export ends, not pressed here |
 
 ## Trouble

@@ -9,6 +9,7 @@
 #import "VETimeline.h"
 #import "VETrack.h"
 #import "VEClip.h"
+#import "VESubtitle.h"
 #import "VETimelineMarker.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
@@ -130,6 +131,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   VETrack *_dropTrack;
 
   NSString *_selectedMarkerID;
+  NSString *_selectedSubtitleID;
   NSString *_dragMarkerID;
   double _dragMarkerTime;
   double _rulerMenuTime;
@@ -202,6 +204,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_selectedMarkerID release];
   [_dragMarkerID release];
   [_currentTrack release];
+  [_selectedSubtitleID release];
   [_thumbnailCache release];
   [_focusedButton release];
   [_waveforms release];
@@ -267,6 +270,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_project release];
   _project = [project retain];
   _layout.timeline = project.timeline;
+  _layout.showsSubtitles = [project.subtitles count] > 0;
+  self.selectedSubtitleID = nil;
   self.currentTrack = nil;
   [_thumbnailCache removeAllObjects];
   [self setNeedsDisplay: YES];
@@ -277,6 +282,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSArray *previous = _selectedClipIDs;
   _selectedClipIDs = [selectedClipIDs copy];
   [previous release];
+  if ([_selectedClipIDs count] > 0)
+    self.selectedSubtitleID = nil;
   [self setNeedsDisplay: YES];
 }
 
@@ -329,7 +336,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (_currentTrack != nil
       && [tl.tracks indexOfObjectIdenticalTo: _currentTrack] == NSNotFound)
     self.currentTrack = nil;
+  [self reloadSubtitles];
+}
 
+- (void)reloadSubtitles
+{
+  _layout.showsSubtitles = [_project.subtitles count] > 0;
+  if (_selectedSubtitleID != nil && [self selectedSubtitle] == nil)
+    self.selectedSubtitleID = nil;
   [self resizeToContent];
   [self updateToolTips: nil];
   [self setNeedsDisplay: YES];
@@ -351,6 +365,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   (void)notification;
   [self removeAllToolTips];
+  if (NSHeight([self subtitleRow]) > 0.0)
+    [self addToolTipRect: [self subtitleRow] owner: self userData: NULL];
   for (VETrack *track in [_layout tracksTopToBottom])
     {
       [self addToolTipRect: [self muteButtonRectForTrack: track]
@@ -388,6 +404,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return _(@"Mute: silences this track, in the exported film too");
   if ([self isSoloButtonAtPoint: point outTrack: NULL])
     return _(@"Solo: only this track and others set to solo are heard");
+  VESubtitle *subtitle = [self subtitleAtPoint: point];
+  if (subtitle != nil)
+    return subtitle.text;
   for (VETrack *track in [_layout tracksTopToBottom])
     for (VEClip *clip in track.clips)
       if (_missingFiles[clip.uniqueID] != nil
@@ -674,7 +693,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSRect seen = [clipView bounds];
   CGFloat top = [_layout yForTrack: track];
   CGFloat bottom = top + [_layout rowHeightForTrack: track];
-  CGFloat room = NSHeight(seen) - [_layout rulerHeight];
+  CGFloat room = NSHeight(seen) - [_layout rulerHeight]
+                 - NSHeight([self subtitleRow]);
   CGFloat y = MIN(NSMinY(seen), top);
   if (bottom > y + room)
     y = bottom - room;
@@ -792,7 +812,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (VEClip *)clipAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  VETrack *track = p.y < [self rulerTop] ? [_layout trackAtY: p.y] : nil;
+  VETrack *track = p.y < NSMinY([self subtitleRow])
+    ? [_layout trackAtY: p.y] : nil;
   if (outTrack != NULL)
     *outTrack = track;
   if (track == nil)
@@ -885,6 +906,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return [_layout trackAreaHeight];
   return MAX(0.0, MIN([_layout trackAreaHeight],
                       NSMaxY(visible) - [_layout rulerHeight]));
+}
+
+- (NSRect)subtitleRow
+{
+  CGFloat height = [_layout subtitleRowHeight];
+  CGFloat top = [self rulerTop];
+  if (height > 0.0)
+    top -= height + [_layout trackGap];
+  return NSMakeRect(0.0, top, NSWidth([self bounds]), height);
 }
 
 /* The headers keep their place at the left edge while the film scrolls
@@ -988,7 +1018,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   CGFloat left = NSMinX([self visibleRect]);
   return p.x >= left && p.x < left + [self headerWidth]
-         && p.y >= 0 && p.y <= [self rulerTop];
+         && p.y >= 0 && p.y <= NSMinY([self subtitleRow]);
 }
 
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
@@ -1087,6 +1117,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         }
     }
 
+  if (NSPointInRect(p, [self subtitleRow]))
+    {
+      [self clickOnSubtitles: event at: p];
+      return;
+    }
+
   VETrack *track = nil;
   VEClip *clip = [self clipAtPoint: p outTrack: &track];
   if (track != nil)
@@ -1154,6 +1190,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         }
       /* Whoever shows the selection (the inspector) must learn that it
        * is gone; an empty click on an empty selection changes nothing. */
+      self.selectedSubtitleID = nil;
       if (!extend && [_selectedClipIDs count] > 0)
         {
           [self deselectAll];
@@ -1456,7 +1493,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   /* Straying into the ruler keeps the clip on its own track rather than
    * sending it to the bottom row. */
-  if (p.y >= 0 && p.y < [self rulerTop])
+  if (p.y >= 0 && p.y < NSMinY([self subtitleRow]))
     _moveDestTrack = [_layout trackNearestY: p.y];
   else
     {
@@ -2175,6 +2212,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
   if (p.y < 0 || p.y >= [self rulerTop])
     return [self rulerMenuAtPoint: p];
+  if (NSPointInRect(p, [self subtitleRow]))
+    return [self subtitleMenuAtPoint: p];
   VETrack *rowTrack = nil;
   VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
   if (rowTrack != nil)
@@ -2201,6 +2240,34 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   return [menu autorelease];
 }
 
+- (NSMenu *)subtitleMenuAtPoint:(NSPoint)p
+{
+  VESubtitle *subtitle = [self subtitleAtPoint: p];
+  if (subtitle == nil || p.x < NSMinX([self visibleRect]) + [self headerWidth])
+    return nil;
+  [self selectSubtitle: subtitle opens: NO];
+  NSMenu *menu = [[[NSMenu alloc] init] autorelease];
+  [[menu addItemWithTitle: _(@"Edit Subtitle...")
+                   action: @selector(editSubtitleAction:)
+            keyEquivalent: @""] setTarget: self];
+  [[menu addItemWithTitle: _(@"Remove Subtitle")
+                   action: @selector(removeSubtitleAction:)
+            keyEquivalent: @""] setTarget: self];
+  return menu;
+}
+
+- (void)editSubtitleAction:(id)sender
+{
+  (void)sender;
+  [self selectSubtitle: [self selectedSubtitle] opens: YES];
+}
+
+- (void)removeSubtitleAction:(id)sender
+{
+  (void)sender;
+  [self forwardSelector: @selector(timelineViewDidRequestDeleteSelected:)];
+}
+
 /* A menu opened on one of several selected clips is about all of them. */
 - (void)selectClipForMenu:(VEClip *)clip
 {
@@ -2221,6 +2288,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self drawTransitionsInRect: dirtyRect];
   [self drawTrackDividers];
   [self drawRulerArea];
+  [self drawSubtitlesInRect: dirtyRect];
   [self drawMarkers];
   [self drawPlayhead];
   [self drawDragOverlays];
@@ -2350,6 +2418,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                              _layout.headerWidth, [_layout rulerHeight]);
   [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
   NSRectFill(corner);
+  [self drawSubtitleHeader];
 }
 
 - (void)drawTrackButton:(NSRect)rect
@@ -3058,6 +3127,144 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSRectFill(row);
 
   [self drawInsertionMarkerAtTime: _dropTime onTrack: _dropTrack];
+}
+
+#pragma mark - Subtitles
+
+- (NSString *)selectedSubtitleID
+{
+  return _selectedSubtitleID;
+}
+
+- (void)setSelectedSubtitleID:(NSString *)subtitleID
+{
+  if (_selectedSubtitleID == subtitleID)
+    return;
+  [_selectedSubtitleID release];
+  _selectedSubtitleID = [subtitleID copy];
+  [self setNeedsDisplay: YES];
+}
+
+- (VESubtitle *)selectedSubtitle
+{
+  for (VESubtitle *subtitle in _project.subtitles)
+    if ([subtitle.uniqueID isEqualToString: _selectedSubtitleID])
+      return subtitle;
+  return nil;
+}
+
+- (NSRect)rectForSubtitle:(VESubtitle *)subtitle
+{
+  NSRect row = [self subtitleRow];
+  CGFloat left = [_layout xForTime: subtitle.startTime];
+  CGFloat width = [_layout xForTime: subtitle.endTime] - left;
+  return NSMakeRect(left, NSMinY(row) + 1.0, MAX(width, 3.0),
+                    NSHeight(row) - 2.0);
+}
+
+- (VESubtitle *)subtitleAtPoint:(NSPoint)point
+{
+  VESubtitle *found = nil;
+  if (NSPointInRect(point, [self subtitleRow]))
+    for (VESubtitle *subtitle in _project.subtitles)
+      if (NSPointInRect(point, [self rectForSubtitle: subtitle]))
+        found = subtitle;       /* what is drawn last is on top */
+  return found;
+}
+
+- (void)selectSubtitle:(VESubtitle *)subtitle opens:(BOOL)opens
+{
+  if ([_selectedClipIDs count] > 0)
+    {
+      [self deselectAll];
+      [self notifySelectionChanged];
+    }
+  self.selectedSubtitleID = subtitle.uniqueID;
+  if (subtitle != nil
+      && [_delegate respondsToSelector:
+            @selector(timelineView:didSelectSubtitleWithID:opens:)])
+    [_delegate timelineView: self
+    didSelectSubtitleWithID: subtitle.uniqueID
+                      opens: opens];
+}
+
+- (void)clickOnSubtitles:(NSEvent *)event at:(NSPoint)p
+{
+  if (p.x < NSMinX([self visibleRect]) + [self headerWidth])
+    return;
+  [self selectSubtitle: [self subtitleAtPoint: p]
+                 opens: event.clickCount == 2];
+}
+
+- (void)drawSubtitlesInRect:(NSRect)dirtyRect
+{
+  NSRect row = [self subtitleRow];
+  if (NSHeight(row) <= 0.0)
+    return;
+  /* The gap below it too: a track may be scrolled underneath. */
+  [[NSColor colorWithCalibratedWhite: 0.90 alpha: 1.0] setFill];
+  NSRectFill(NSMakeRect(0.0, NSMinY(row) - 1.0, NSWidth(row),
+                        [self rulerTop] - NSMinY(row) + 1.0));
+
+  NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle new] autorelease];
+  [cut setLineBreakMode: NSLineBreakByTruncatingTail];
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [self clipLabelFont],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.1 alpha: 1.0],
+    NSParagraphStyleAttributeName: cut
+  };
+  for (VESubtitle *subtitle in _project.subtitles)
+    {
+      NSRect rect = [self rectForSubtitle: subtitle];
+      if (!NSIntersectsRect(rect, dirtyRect))
+        continue;
+      BOOL selected =
+        [subtitle.uniqueID isEqualToString: _selectedSubtitleID];
+      NSRect box = NSInsetRect(rect, 0.5, 0.5);
+      NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect: box
+                                                          xRadius: 3
+                                                          yRadius: 3];
+      [[NSColor colorWithCalibratedRed: 0.98 green: 0.94 blue: 0.72
+                                 alpha: 1.0] setFill];
+      [path fill];
+      [(selected
+        ? [NSColor colorWithCalibratedRed: 0.24 green: 0.42 blue: 0.76
+                                    alpha: 1.0]
+        : [NSColor colorWithCalibratedWhite: 0.0 alpha: 0.35]) setStroke];
+      [path setLineWidth: selected ? 2.0 : 1.0];
+      [path stroke];
+
+      /* Several lines stand in the row as one. */
+      NSString *text = [[subtitle.text componentsSeparatedByCharactersInSet:
+        [NSCharacterSet newlineCharacterSet]] componentsJoinedByString: @" "];
+      CGFloat height = [text sizeWithAttributes: attributes].height;
+      NSRect inside = NSInsetRect(rect, 5.0, 0.0);
+      inside.origin.y = NSMidY(rect) - height / 2.0;
+      inside.size.height = height;
+      if (NSWidth(inside) > 12.0)
+        [text drawInRect: inside withAttributes: attributes];
+    }
+}
+
+- (void)drawSubtitleHeader
+{
+  NSRect header = [self subtitleRow];
+  if (NSHeight(header) <= 0.0)
+    return;
+  header.origin.x = NSMinX([self visibleRect]);
+  header.size.width = [self headerWidth];
+  header.size.height = [self rulerTop] - NSMinY(header);
+  [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
+  NSRectFill(header);
+  NSString *name = _(@"Subtitles");
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [NSFont boldSystemFontOfSize: 10],
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.15 alpha: 1.0]
+  };
+  [name drawAtPoint: NSMakePoint(NSMinX(header) + 8.0, NSMinY(header) + 3.0)
+     withAttributes: attributes];
 }
 
 #pragma mark - Markers

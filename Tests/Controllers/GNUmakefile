@@ -28,7 +28,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
 	t_Controllers_EnhanceVoice t_Controllers_MediaDrop \
-	t_Controllers_TrimPicture
+	t_Controllers_TrimPicture t_Controllers_SubtitleRow
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -64,6 +64,7 @@ t_Controllers_Titles_OBJC_FILES = t_Controllers_Titles.m
 t_Controllers_MenuValidation_OBJC_FILES = t_Controllers_MenuValidation.m
 t_Controllers_AddMedia_OBJC_FILES = t_Controllers_AddMedia.m
 t_Controllers_MediaDrop_OBJC_FILES = t_Controllers_MediaDrop.m ../Engine/VETestFixtures.m
+t_Controllers_SubtitleRow_OBJC_FILES = t_Controllers_SubtitleRow.m
 t_Controllers_TrimPicture_OBJC_FILES = t_Controllers_TrimPicture.m ../Engine/VETestFixtures.m
 t_Controllers_AddPlacement_OBJC_FILES = t_Controllers_AddPlacement.m ../Engine/VETestFixtures.m
 t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m

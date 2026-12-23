@@ -35,6 +35,8 @@
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
 #import "TitlePanel.h"
+#import "VESubtitle.h"
+#import "VESubtitlePanel.h"
 #import "TransitionPicker.h"
 
 @interface TimelineController () <VETimelineViewDelegate, TitlePanelDelegate, TransitionPickerDelegate>
@@ -67,9 +69,11 @@
   [super dealloc];
 }
 
-/* The picker outlives the project it was opened for. */
+/* The picker and the subtitles outlive the project they were opened for. */
 - (void)setDocument:(VideoDocument *)document
 {
+  if (document == nil)
+    [[VESubtitlePanel sharedPanel] forgetDocument: _document];
   _document = document;
   TransitionPicker *picker = [TransitionPicker sharedPicker];
   if (document == nil && picker.delegate == self)
@@ -125,6 +129,7 @@
   else
     [viewer timelineDidChange];
   [self timelineView].missingFiles = [self missingFiles];
+  [[self timelineView] reloadSubtitles];
 }
 
 /* The clips that the engine shows a placeholder for or without one of
@@ -174,6 +179,9 @@
   (void)sender;
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
+  VESubtitlePanel *subtitles = [VESubtitlePanel sharedPanel];
+  if (subtitles.document == _document)
+    [subtitles reload];
   /* The inspector shows values the change may have altered. It is rebuilt
    * only after the control that caused the change has finished its action,
    * because rebuilding removes that control. */
@@ -519,6 +527,11 @@ static const double kFreezeFrameSeconds = 2.0;
 {
   (void)view;
   NSArray<NSString *> *selectedIDs = [self timelineView].selectedClipIDs;
+  if ([self timelineView].selectedSubtitleID != nil)
+    {
+      [self removeSelectedSubtitle];
+      return;
+    }
   if ([selectedIDs count] == 0)
     return;
 
@@ -530,6 +543,34 @@ static const double kFreezeFrameSeconds = 2.0;
 
   [[self timelineView] deselectAll];
   [self refreshAfterModelChange: self];
+}
+
+- (void)removeSelectedSubtitle
+{
+  NSString *subtitleID = [self timelineView].selectedSubtitleID;
+  NSMutableArray *kept = [NSMutableArray array];
+  for (VESubtitle *subtitle in _document.project.subtitles)
+    if (![subtitle.uniqueID isEqualToString: subtitleID])
+      [kept addObject: subtitle];
+  VESetSubtitlesCommand *cmd =
+    [[VESetSubtitlesCommand alloc] initWithProject: _document.project
+                                         subtitles: kept
+                                              name: _(@"Remove Subtitle")];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view
+    didSelectSubtitleWithID:(NSString *)subtitleID
+                      opens:(BOOL)opens
+{
+  (void)view;
+  VESubtitlePanel *panel = [VESubtitlePanel sharedPanel];
+  if (opens)
+    [panel showForDocument: _document];
+  if (panel.document == _document)
+    [panel selectSubtitleWithID: subtitleID];
 }
 
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view

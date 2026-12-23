@@ -12,6 +12,7 @@
 @class VEProject;
 @class VEClip;
 @class VETimeline;
+@class VESubtitle;
 @class VEWaveformStore;
 
 /* The timeline asks its delegate to perform every model change so all
@@ -84,6 +85,10 @@
                     toHeight:(CGFloat)height;
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID;
+/* A subtitle was clicked; opens is set for a double click. */
+- (void)timelineView:(id)view
+    didSelectSubtitleWithID:(NSString *)subtitleID
+                      opens:(BOOL)opens;
 - (void)timelineView:(id)view requestAddMarkerAtTime:(double)time;
 - (void)timelineView:(id)view requestRenameMarkerWithID:(NSString *)markerID;
 - (void)timelineView:(id)view requestRemoveMarkerWithID:(NSString *)markerID;
@@ -124,6 +129,17 @@
   stringForToolTip:(NSToolTipTag)tag
              point:(NSPoint)point
           userData:(void *)data;
+
+/* The subtitles have a slim row above the ruler, always in sight like it,
+ * while the film has any. One of them can be selected, which deselects the
+ * clips. */
+@property (nonatomic, copy) NSString *selectedSubtitleID;
+- (NSRect)subtitleRow;
+- (NSRect)rectForSubtitle:(VESubtitle *)subtitle;
+/* The one drawn under this point, or nil. */
+- (VESubtitle *)subtitleAtPoint:(NSPoint)point;
+/* What is shown when the subtitles of the film have changed. */
+- (void)reloadSubtitles;
 
 /* The marker the user clicked on the ruler, or nil. */
 @property (nonatomic, copy) NSString *selectedMarkerID;
