@@ -6,6 +6,7 @@
 
 #import "VEAgentMethods.h"
 #import "VEAgentEditor.h"
+#import "VEAgentExport.h"
 #import "VEAgentReader.h"
 #import "VEAgentSupport.h"
 
@@ -155,6 +156,28 @@ static NSString * const kInstructions =
                        @"Absolute paths of the files, no folders; at most "
                        @"200" } }
         required: @[ @"document", @"paths" ]],
+    [self method: @"exportFilm" tool: @"export_film"
+           title: @"Export the Film" changes: YES
+     description: @"Writes the film into a new file, as it is when this "
+                  @"begins. Never overwrites a file. Answers with a job, "
+                  @"which can take longer than the film; its result has the "
+                  @"path, the size and what the file is. One export at a "
+                  @"time."
+      properties: @{ @"document": [self document],
+                     @"revision": [self revision],
+                     @"path": [self string:
+                       @"The absolute path of the new file. It ends in .mp4, "
+                       @"for audio in .m4a, for picture in .png"],
+                     @"purpose": @{ @"type": @"string",
+                       @"enum": [VEAgentExport purposes], @"description":
+                       @"What the film is for. best: the size of the project, "
+                       @"hardly any loss. web: up to 1080 lines, plays "
+                       @"everywhere. screen: a screen recording, text stays "
+                       @"sharp. vertical: 9:16 for phones. mail: below 25 MB. "
+                       @"audio: only the sound. picture: one frame. Left out: "
+                       @"screen for a film of screen recordings, else best" },
+                     @"time": time }
+        required: @[ @"document", @"path" ]],
     [self method: @"transport" tool: @"control_playback"
            title: @"Control Playback" changes: YES
      description: @"Plays the film for the user, stops it, or moves the "

@@ -50,6 +50,9 @@ on that begin with `initialize`.
 - It cannot overwrite or delete a file, start a recording, quit VideoEdit or
   run a program. New files go only where nothing exists yet; a project that
   has a file may be saved to that file.
+- It can take files on this computer into the media library, and write the
+  film into a new file with the same presets as **File > Export**. Turning
+  the preference off stops both at once.
 - While you drag something or a dialog is open, it is told that VideoEdit is
   busy, and nothing is done behind the dialog later.
 - Only programs of your own user can connect. Nothing listens on the network.
@@ -64,6 +67,8 @@ videoeditctl help name=apply
 videoeditctl documents
 videoeditctl transport document=film-1a2b3c4d action=seek time=00:00:12:00
 videoeditctl apply document=film-1a2b3c4d revision=3 label="Shorter" ops=@ops.json
+videoeditctl importMedia document=film-1a2b3c4d paths='["/home/me/beach.mp4"]'
+videoeditctl exportFilm document=film-1a2b3c4d path=/home/me/film.mp4 purpose=web
 videoeditctl job job=job-1
 ```
 

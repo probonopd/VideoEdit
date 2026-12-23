@@ -1425,6 +1425,7 @@
 "AI Agent Control: On" = "AI Agent Control: On";
 "AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
+"Export %@" = "Export %@";
 "AI agent: %@" = "AI agent: %@";
 "Undo %@" = "Undo %@";
 "The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
@@ -1496,3 +1497,7 @@
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off.";
 "Change Track" = "Change Track";
 "Apply Look" = "Apply Look";
+
+/* Export */
+"at most %.0f MB" = "at most %.0f MB";
+"The frame could not be drawn." = "The frame could not be drawn.";

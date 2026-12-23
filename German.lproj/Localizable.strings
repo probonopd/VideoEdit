@@ -1425,6 +1425,7 @@
 "AI Agent Control: On" = "KI-Agenten: Ein";
 "AI Agent Control: Not Connected" = "KI-Agenten: Nicht verbunden";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern. Jede Änderung lässt sich widerrufen. Klicken Sie, um das in den Einstellungen auszuschalten.";
+"Export %@" = "%@ exportieren";
 "AI agent: %@" = "KI-Agent: %@";
 "Undo %@" = "%@ widerrufen";
 "The folder %@ cannot be made: %s." = "Der Ordner %@ lässt sich nicht anlegen: %s.";
@@ -1496,3 +1497,7 @@
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "Wie ein Clip mit anderer Form im Bild steht: ganz, mit schwarzen Balken, oder bildfüllend, mit abgeschnittenen Rändern.";
 "Change Track" = "Spur ändern";
 "Apply Look" = "Look anwenden";
+
+/* Export */
+"at most %.0f MB" = "höchstens %.0f MB";
+"The frame could not be drawn." = "Das Bild konnte nicht gezeichnet werden.";

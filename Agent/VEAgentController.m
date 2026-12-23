@@ -8,6 +8,7 @@
 #import "MainWindowController.h"
 #import "TimelineController.h"
 #import "VEAgentEditor.h"
+#import "VEAgentExport.h"
 #import "VEAgentImport.h"
 #import "VEAgentJobs.h"
 #import "VEAgentMethods.h"
@@ -270,11 +271,13 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
     return nil;
   if ([name isEqualToString: @"saveDocument"])
     return [self saveDocument: document path: params[@"path"] error: error];
-  if ([name isEqualToString: @"importMedia"])
+  if ([name isEqualToString: @"importMedia"]
+      || [name isEqualToString: @"exportFilm"])
     {
-      NSString *job = [VEAgentImport startWithPaths: params[@"paths"]
-                                               film: document
-                                              error: error];
+      NSString *job = [name isEqualToString: @"importMedia"]
+        ? [VEAgentImport startWithPaths: params[@"paths"] film: document
+                                  error: error]
+        : [VEAgentExport startWithParams: params film: document error: error];
       return job == nil ? nil : [[VEAgentJobs sharedJobs] answerForJob: job];
     }
   if ([name isEqualToString: @"transport"])

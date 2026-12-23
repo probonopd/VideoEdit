@@ -182,6 +182,157 @@ TestImportAndTheUser (VideoDocument *film)
         [[end[@"error"] description] UTF8String]);
 }
 
+static id
+Export (VideoDocument *film, NSString *name, NSDictionary *more)
+{
+  NSMutableDictionary *params =
+    [NSMutableDictionary dictionaryWithDictionary: more];
+  params[@"document"] = film.identifier;
+  params[@"path"] = [name isAbsolutePath] ? name
+    : [base stringByAppendingPathComponent: name];
+  return Call (@"exportFilm", params);
+}
+
+/* The names in the folder, without those of the fixtures. */
+static NSArray *
+FilesIn (NSString *folder)
+{
+  return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: folder
+    error: NULL] sortedArrayUsingSelector: @selector (compare:)];
+}
+
+static void
+TestRefusedExports (VideoDocument *film)
+{
+  Export (film, @"film.mp4", @{});
+  PASS (lastError == VEAgentErrorRefused && Has (lastMessage, @"empty"),
+        "an empty film is not exported (%s)", [lastMessage UTF8String]);
+
+  VEMediaAsset *asset = film.project.assets[0];
+  VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+  clip.sourceOut = 2.0;
+  [film.project.timeline appendClipsToMain: @[ clip ]];
+
+  NSString *there = [base stringByAppendingPathComponent: @"there.mp4"];
+  [@"a film of the user" writeToFile: there atomically: YES
+                            encoding: NSUTF8StringEncoding error: NULL];
+  symlink ("/nowhere/at/all",
+           [[base stringByAppendingPathComponent: @"link.mp4"]
+             fileSystemRepresentation]);
+  for (NSString *path in @[ there, @"link.mp4", @"film.sh", @"film.m4a",
+                            @"folder/film.mp4" ])
+    {
+      Export (film, path, @{});
+      PASS (lastError == VEAgentErrorRefused, "refused: %s",
+            [lastMessage UTF8String]);
+    }
+  PASS (![[NSFileManager defaultManager] fileExistsAtPath:
+           [base stringByAppendingPathComponent: @"folder"]],
+        "no folder is made");
+  Call (@"exportFilm", @{ @"document": film.identifier, @"path": @"a.mp4" });
+  PASS (lastError == VEAgentErrorRefused, "a relative path is refused");
+  Export (film, @"film.mp4", @{ @"purpose": @"cinema" });
+  PASS (lastError == VEAgentErrorParameters && Has (lastMessage, @"vertical"),
+        "an unknown purpose is refused, the known ones are named");
+  Export (film, @"film.png", @{ @"purpose": @"picture" });
+  PASS (lastError == VEAgentErrorParameters, "a picture needs a time");
+  Export (film, @"film.png", @{ @"purpose": @"picture", @"time": @2 });
+  PASS (lastError == VEAgentErrorParameters, "a time inside the film");
+  Export (film, @"film.mp4", @{ @"revision": @(film.revision + 1) });
+  PASS (lastError == VEAgentErrorFilmChanged,
+        "a film that has changed is not exported");
+}
+
+static BOOL
+IsFilm (NSString *path, NSString *wanted)
+{
+  return VETestRunShell ([NSString stringWithFormat:
+    @"test \"$(ffprobe -v error -show_entries stream=codec_name,width "
+    @"-of csv=p=0 '%@' | tr '\\n' ' ')\" = '%@ '", path, wanted]);
+}
+
+static void
+TestExport (VideoDocument *film)
+{
+  NSString *path = [base stringByAppendingPathComponent: @"film.mp4"];
+  NSDictionary *job = Export (film, path, @{ @"purpose": @"best" });
+  PASS ([job[@"state"] isEqual: @"running"], "an export is a job");
+  Export (film, @"second.mp4", @{});
+  PASS (lastError == VEAgentErrorBusy, "there is one at a time");
+  NSDictionary *end = Wait (job);
+  NSDictionary *result = end[@"result"];
+  PASS ([end[@"state"] isEqual: @"done"]
+          && [result[@"path"] isEqual: path]
+          && [result[@"bytes"] intValue] > 1000
+          && [result[@"length"] doubleValue] == 2.0
+          && [result[@"width"] intValue] == 320, "it ends with what it wrote");
+  PASS (IsFilm (path, @"h264,320 aac"), "which is the film");
+  PASS ([result[@"revision"] unsignedIntegerValue] == film.revision,
+        "and names the revision of the film that is in it");
+
+  path = [base stringByAppendingPathComponent: @"film.m4a"];
+  end = Wait (Export (film, path, @{ @"purpose": @"audio" }));
+  PASS ([end[@"state"] isEqual: @"done"] && IsFilm (path, @"aac"),
+        "only the sound (%s)", [[end[@"error"] description] UTF8String]);
+  path = [base stringByAppendingPathComponent: @"film.png"];
+  end = Wait (Export (film, path, @{ @"purpose": @"picture", @"time": @1 }));
+  PASS ([end[@"state"] isEqual: @"done"] && IsFilm (path, @"png,320"),
+        "or one picture (%s)", [[end[@"error"] description] UTF8String]);
+}
+
+static void
+TestExportAndTheUser (VideoDocument *film)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *folder = [base stringByAppendingPathComponent: @"out"];
+  mkdir ([folder fileSystemRepresentation], 0700);
+  NSString *path = [folder stringByAppendingPathComponent: @"film.mp4"];
+
+  NSDictionary *job = Export (film, path, @{ @"purpose": @"2160p" });
+  VETestRun (0.5);
+  Call (@"cancelJob", @{ @"job": job[@"job"] });
+  PASS ([Wait (job)[@"state"] isEqual: @"cancelled"]
+          && [FilesIn (folder) count] == 0,
+        "a cancelled export leaves nothing");
+
+  /* Somebody else takes the name while the film is rendered. */
+  job = Export (film, path, @{});
+  VETestRun (0.1);
+  [@"a film of the user" writeToFile: path atomically: YES
+                            encoding: NSUTF8StringEncoding error: NULL];
+  NSDictionary *end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"failed"],
+        "a name that is taken meanwhile is a failure (%s)",
+        [[end[@"error"] description] UTF8String]);
+  PASS_EQUAL ([NSString stringWithContentsOfFile: path
+                 encoding: NSUTF8StringEncoding error: NULL],
+              @"a film of the user", "the file that is there stays");
+  PASS ([FilesIn (folder) count] == 1, "with nothing beside it");
+
+  path = [folder stringByAppendingPathComponent: @"closed.mp4"];
+  job = Export (film, path, @{});
+  [film close];
+  end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"done"] && [fm fileExistsAtPath: path],
+        "an export goes on when the user closes the film");
+
+  film = NewFilm ();
+  [agent setAllowed: YES error: NULL];
+  Wait (Import (film, @[ VETestRedMP4 () ]));
+  VEMediaAsset *asset = film.project.assets[0];
+  VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+  clip.sourceOut = 2.0;
+  [film.project.timeline appendClipsToMain: @[ clip ]];
+  path = [folder stringByAppendingPathComponent: @"off.mp4"];
+  job = Export (film, path, @{ @"purpose": @"2160p" });
+  VETestRun (0.3);
+  [agent setAllowed: NO error: NULL];
+  PASS ([Wait (job)[@"state"] isEqual: @"cancelled"]
+          && ![fm fileExistsAtPath: path],
+        "turning the agent off stops its export");
+  [film close];
+}
+
 int
 main (void)
 {
@@ -205,8 +356,10 @@ main (void)
   TestImport (film);
   TestRefusedImports (film);
   TestImportAndTheUser (film);
+  TestRefusedExports (film);
+  TestExport (film);
+  TestExportAndTheUser (film);
 
-  [film close];
   VETestRun (0.1);
   [[VEPreferences sharedPreferences] resetToDefaults];
   VETestCleanupFixtures ();

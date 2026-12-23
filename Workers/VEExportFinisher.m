@@ -9,9 +9,11 @@
 #import "NSTask+VELaunch.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 NSString * const VEExportFinisherErrorDomain = @"VEExportFinisherErrorDomain";
 
@@ -190,8 +192,54 @@ static NSError *FinisherError(VEExportFinisherError code, NSString *message,
   return nil;
 }
 
+/* Taking the name with an empty file first tells safely, on every file
+ * system, whether somebody else has it. */
+static BOOL ClaimName(NSString *path)
+{
+  int fd = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL,
+                0600);
+  if (fd < 0)
+    return NO;
+  close(fd);
+  return YES;
+}
+
++ (BOOL)moveWorkingFile:(NSString *)workingPath
+                 toPath:(NSString *)path
+               replaces:(BOOL)replaces
+                  error:(NSError **)error
+{
+  BOOL mayMove = replaces || ClaimName(path);
+  /* Replaces a film of the same name in one step. */
+  if (mayMove && rename([workingPath fileSystemRepresentation],
+                        [path fileSystemRepresentation]) == 0)
+    return YES;
+  NSString *reason = [NSString stringWithUTF8String: strerror(errno)];
+  if (mayMove && !replaces)
+    unlink([path fileSystemRepresentation]);
+  [[NSFileManager defaultManager] removeItemAtPath: workingPath error: NULL];
+  if (error != NULL)
+    *error = FinisherError(VEExportFinisherErrorCannotMove,
+      _(@"The film could not be saved under the chosen name."), reason);
+  return NO;
+}
+
 + (BOOL)finishWorkingFile:(NSString *)workingPath
                      path:(NSString *)path
+          expectedSeconds:(double)expectedSeconds
+                 chapters:(NSArray<NSDictionary *> *)chapters
+                container:(NSString *)container
+                  warning:(NSError **)warning
+                    error:(NSError **)error
+{
+  return [self finishWorkingFile: workingPath path: path replaces: YES
+                 expectedSeconds: expectedSeconds chapters: chapters
+                       container: container warning: warning error: error];
+}
+
++ (BOOL)finishWorkingFile:(NSString *)workingPath
+                     path:(NSString *)path
+                 replaces:(BOOL)replaces
           expectedSeconds:(double)expectedSeconds
                  chapters:(NSArray<NSDictionary *> *)chapters
                 container:(NSString *)container
@@ -231,18 +279,8 @@ static NSError *FinisherError(VEExportFinisherError code, NSString *message,
           _(@"The film was exported, but without its chapters."), complaint);
     }
 
-  /* Replaces a film of the same name in one step. */
-  if (rename([workingPath fileSystemRepresentation],
-             [path fileSystemRepresentation]) != 0)
-    {
-      NSString *reason = [NSString stringWithUTF8String: strerror(errno)];
-      [fm removeItemAtPath: workingPath error: NULL];
-      if (error != NULL)
-        *error = FinisherError(VEExportFinisherErrorCannotMove,
-          _(@"The film could not be saved under the chosen name."), reason);
-      return NO;
-    }
-  return YES;
+  return [self moveWorkingFile: workingPath toPath: path replaces: replaces
+                         error: error];
 }
 
 @end
