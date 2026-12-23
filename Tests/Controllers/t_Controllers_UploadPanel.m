@@ -23,6 +23,7 @@
 #import "VEHelpPanel.h"
 #import "VEDialogLayout.h"
 #import "VEUploadTestServer.h"
+#import "../VETestModal.h"
 
 static VEUploadTestServer *server;
 
@@ -77,16 +78,7 @@ static NSString *TextOf(NSView *view)
   [asked release];
   asked = [TextOf([window contentView]) copy];
   [NSApp stopModalWithCode: answer];
-  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
-                                       location: NSZeroPoint
-                                  modifierFlags: 0
-                                      timestamp: 0
-                                   windowNumber: 0
-                                        context: nil
-                                        subtype: 0
-                                          data1: 0
-                                          data2: 0]
-           atStart: NO];
+  VETestWakeModalLoop();
 }
 - (void)arm
 {

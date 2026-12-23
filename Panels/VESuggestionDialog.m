@@ -211,7 +211,10 @@ static const CGFloat kListHeight = 110.0;
   [self reload];
 }
 
-/* The modal session looks whether it was stopped only after an event. */
+/* The modal session looks whether it was stopped only after an event, and
+ * for an event only when its wait returns. Stopped from a button that is
+ * what happens; stopped from a timer, the wait of the released GNUstep goes
+ * on unless another timer ends it. */
 - (void)endWithCode:(NSInteger)code
 {
   [NSApp stopModalWithCode: code];
@@ -223,6 +226,11 @@ static const CGFloat kListHeight = 110.0;
                                         context: nil
                                         subtype: 0 data1: 0 data2: 0]
            atStart: NO];
+  [[NSRunLoop currentRunLoop] addTimer:
+    [NSTimer timerWithTimeInterval: 0.05 target: [NSNull null]
+                          selector: @selector(self) userInfo: nil
+                           repeats: NO]
+    forMode: NSModalPanelRunLoopMode];
 }
 
 - (void)confirm:(id)sender

@@ -32,6 +32,7 @@
 #import "VETranscriptController+Edits.h"
 #import "VETranscriptView.h"
 #import "VideoDocument.h"
+#import "../VETestModal.h"
 
 static VETestFilm *film;
 
@@ -65,9 +66,7 @@ static void undo(void)
 {
   block([NSApp modalWindow]);
   /* A modal loop that is ended from a timer goes on until the next event. */
-  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
-    location: NSZeroPoint modifierFlags: 0 timestamp: 0 windowNumber: 0
-    context: nil subtype: 0 data1: 0 data2: 0] atStart: NO];
+  VETestWakeModalLoop();
 }
 + (void)with:(void (^)(NSWindow *))block
 {

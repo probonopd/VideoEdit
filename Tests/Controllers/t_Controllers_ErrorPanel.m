@@ -10,6 +10,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VEErrorPanel.h"
+#import "../VETestModal.h"
 
 /* Runs the panel and presses Escape once it is up, or closes it. */
 @interface Impatient : NSObject
@@ -26,16 +27,7 @@
  * one, a timer is not. */
 - (void)wakeModalLoop
 {
-  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
-                                       location: NSZeroPoint
-                                  modifierFlags: 0
-                                      timestamp: 0
-                                   windowNumber: 0
-                                        context: nil
-                                        subtype: 0
-                                          data1: 0
-                                          data2: 0]
-           atStart: NO];
+  VETestWakeModalLoop();
 }
 - (void)pressEscape
 {
@@ -63,8 +55,11 @@
   /* The list must not keep a panel longer than the application does. */
   @autoreleasepool
     {
+      /* Only the errors: without a desktop the application's icon is a
+       * window of its own. */
       for (NSWindow *window in [NSApp windows])
-        if ([window isVisible])
+        if ([window isVisible]
+            && [window isKindOfClass: NSClassFromString(@"VEErrorWindow")])
           now++;
     }
   if (now > shown)

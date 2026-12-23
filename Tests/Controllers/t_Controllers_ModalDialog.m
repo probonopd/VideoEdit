@@ -28,6 +28,7 @@
 #import "VETimelineView.h"
 #import "VideoDocument.h"
 #include <unistd.h>
+#import "../VETestModal.h"
 
 @interface ExportPanel (Tested)
 - (BOOL)mayReplaceFileAtPath:(NSString *)path;
@@ -99,9 +100,7 @@ static NSEvent *shortcut(NSString *key)
 
 - (void)wake
 {
-  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
-      location: NSZeroPoint modifierFlags: 0 timestamp: 0 windowNumber: 0
-      context: nil subtype: 0 data1: 0 data2: 0] atStart: NO];
+  VETestWakeModalLoop();
 }
 
 /* The modal loop looks whether it was stopped after an event, and for an
