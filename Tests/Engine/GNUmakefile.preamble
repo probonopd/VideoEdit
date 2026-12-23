@@ -47,6 +47,7 @@ t_Engine_FrameCache_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_AudioSync_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_RenderCheck_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_SplitClips_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_Memory_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_OddSizes_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_DiskGone_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_CutsPlay_OBJC_FILES += $(ALL_SOURCES)
@@ -114,6 +115,8 @@ t_Engine_Features_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 z
 t_Engine_EffectCheck_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_SplitClips_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_Memory_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_OddSizes_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base

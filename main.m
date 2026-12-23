@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import <GNUstepBase/NSString+GNUstepBase.h>
 #import <signal.h>
 
 #import "AppDelegate.h"
@@ -21,6 +22,10 @@ int main(int argc, char **argv)
   sa.sa_flags = SA_RESTART;
   sigemptyset(&sa.sa_mask);
   sigaction(SIGPIPE, &sa, NULL);
+
+  /* A backslash and a colon are letters of a name like any other; the
+   * toolkit would take "a\b.mov" for a file in a folder "a". */
+  GSPathHandling("unix");
 
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   AppDelegate *delegate = [[AppDelegate alloc] init];
