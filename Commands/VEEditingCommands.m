@@ -342,9 +342,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 }
 
 /* A slider dragged for several clips sends the same group again and again:
- * each part merges with its counterpart. Parts that merge do so for the
- * same clip and the same value only, so the first one decides. */
-- (BOOL)coalesceWithCommand:(VECommand *)command
+ * each part merges with its counterpart, or none does. */
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if (![command isKindOfClass: [VEGroupCommand class]])
     return NO;
@@ -353,15 +352,19 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if ([other->_commands count] != count
       || ![other.name isEqualToString: self.name])
     return NO;
-  NSUInteger merged = 0;
   for (NSUInteger i = 0; i < count; i++)
-    if ([_commands[i] coalesceWithCommand: other->_commands[i]])
-      merged++;
-    else if (merged == 0)
+    if (![_commands[i] canCoalesceWithCommand: other->_commands[i]])
       return NO;
-    else
-      [NSException raise: NSInternalInconsistencyException
-                  format: @"Only a part of \"%@\" can be merged", self.name];
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VEGroupCommand *other = (VEGroupCommand *)command;
+  for (NSUInteger i = 0; i < [_commands count]; i++)
+    [_commands[i] coalesceWithCommand: other->_commands[i]];
   return YES;
 }
 
@@ -1047,13 +1050,21 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   [_lengthChange moveFollowingClips];
 }
 
-- (BOOL)coalesceWithCommand:(VECommand *)command
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if ([command isKindOfClass:[self class]] == NO)
     return NO;
   VEClipScalarCommand *other = (VEClipScalarCommand *)command;
   if ([other->_clipID isEqual:_clipID] == NO)
     return NO;
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VEClipScalarCommand *other = (VEClipScalarCommand *)command;
   _value = other->_value;
   return YES;
 }
@@ -1213,7 +1224,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     [effect setNumber:_value forParameterNamed:_paramName];
 }
 
-- (BOOL)coalesceWithCommand:(VECommand *)command
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if ([command isKindOfClass:[VESetEffectParameterCommand class]] == NO)
     return NO;
@@ -1225,6 +1236,14 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     return NO;
   if ([other->_paramName isEqual:_paramName] == NO)
     return NO;
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VESetEffectParameterCommand *other = (VESetEffectParameterCommand *)command;
   _value = other->_value;
   return YES;
 }
@@ -1308,7 +1327,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 }
 
 /* A slider dragged for the length of a transition is one step. */
-- (BOOL)coalesceWithCommand:(VECommand *)command
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if (![command isKindOfClass: [VEAddTransitionCommand class]])
     return NO;
@@ -1317,6 +1336,14 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       || other->_ownerEdge != _ownerEdge
       || ![other->_type isEqualToString: _type])
     return NO;
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VEAddTransitionCommand *other = (VEAddTransitionCommand *)command;
   _duration = other->_duration;
   [self adoptOutcomeOfCommand: other];
   return YES;

@@ -21,6 +21,7 @@
 #import "VEClip.h"
 #import "VEMediaAsset.h"
 #import "VEEffect.h"
+#import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
 #import "VETrack.h"
 #import "VEKeyframes.h"
@@ -28,6 +29,10 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VERecoveryStore.h"
+
+@interface InspectorController (Testing)
+- (void)addAudioEffectOfType:(NSMenuItem *)sender;
+@end
 
 static NSString * const kOpenSections = @"InspectorOpenSections";
 
@@ -146,7 +151,7 @@ static void checkRows(NSString *what)
           && [[view toolTip] length] == 0)
         {
           silent++;
-          [bad addObject: NSStringFromClass([view class])];
+          [bad addObject: [(NSButton *)view title]];
         }
       for (NSUInteger j = i + 1; j < [views count]; j++)
         {
@@ -413,6 +418,42 @@ static void testEffects(VideoDocument *document, VEClip *clip)
   letItFollow();
 }
 
+/* Every number of every sound effect is there, is called what the model calls
+ * it, and changes itself and nothing else. */
+static void testAudioEffects(VideoDocument *document, VEClip *clip)
+{
+  for (NSInteger type = VEAudioEffectTypeEQ;
+       type <= VEAudioEffectTypeNormalize; type++)
+    {
+      NSMenuItem *item = [[[NSMenuItem alloc] init] autorelease];
+      [item setTag: type];
+      selectClips(document, @[ clip ]);
+      [inspector addAudioEffectOfType: item];
+      letItFollow();
+      for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+        {
+          NSString *row = [NSString stringWithFormat: @"sound-effect.0.%ld.%@",
+                                    (long)type, name];
+          NSMutableDictionary *expected = [NSMutableDictionary
+            dictionaryWithDictionary: [clip.audioEffects[0] params]];
+          drag(row, [[inspector rowNamed: row].slider maxValue]);
+          letItFollow();
+          NSDictionary *now = [clip.audioEffects[0] params];
+          PASS([now[name] doubleValue] != [expected[name] doubleValue],
+               "%s of sound effect %ld can be set (%s)", [name UTF8String],
+               (long)type, [[now description] UTF8String]);
+          expected[name] = now[name];
+          PASS_EQUAL(now, expected, "and nothing else changes with it");
+          PASS([[inspector rowNamed: row].label hasPrefix:
+                 [VEAudioEffect labelForParameter: name ofType: type]],
+               "and it goes by its name");
+        }
+      while ([document.commandStack canUndo])
+        [document.commandStack undo];
+      letItFollow();
+    }
+}
+
 static void testKeyframes(VideoDocument *document, VEClip *clip)
 {
   [clip.opacityKeyframes setValue: 0.0 atTime: 0.0];
@@ -502,6 +543,29 @@ static NSEvent *wheel(NSWindow *window)
                               deltaZ: 0.0];
 }
 
+/* A single click, already over when the field waits for its end. */
+static void click(NSView *view)
+{
+  NSWindow *window = [view window];
+  NSPoint middle = [view convertPoint: NSMakePoint(NSMaxX([view bounds]) - 10.0,
+                                                   NSMidY([view bounds]))
+                               toView: nil];
+  NSEvent *events[2];
+  for (int i = 0; i < 2; i++)
+    events[i] = [NSEvent mouseEventWithType: i == 0 ? NSLeftMouseDown
+                                                    : NSLeftMouseUp
+                                   location: middle
+                              modifierFlags: 0
+                                  timestamp: 0
+                               windowNumber: [window windowNumber]
+                                    context: [window graphicsContext]
+                                eventNumber: 0
+                                 clickCount: 1
+                                   pressure: 0];
+  [NSApp postEvent: events[1] atStart: NO];
+  [window sendEvent: events[0]];
+}
+
 static void testLayout(VideoDocument *document, NSArray *clips)
 {
   NSWindow *window = [[NSWindow alloc]
@@ -511,6 +575,18 @@ static void testLayout(VideoDocument *document, NSArray *clips)
   NSScrollView *panel = (NSScrollView *)[inspector panel];
   [[window contentView] addSubview: panel];
   [window orderFront: nil];
+
+  selectClips(document, @[ clips[0] ]);
+  NSTextField *number = [inspector rowNamed: @"speed"].field;
+  click(number);
+  PASS(NSEqualRanges([[number currentEditor] selectedRange],
+                     NSMakeRange(0, [[number stringValue] length])),
+       "a click into a number selects it, so that typing replaces it (%s)",
+       [NSStringFromRange([[number currentEditor] selectedRange]) UTF8String]);
+  click(number);
+  PASS([[number currentEditor] selectedRange].length == 0,
+       "and the next one sets the insertion point");
+  [window makeFirstResponder: nil];
   NSArray *selections = @[ @[], @[ clips[0] ], @[ clips[1] ], @[ clips[2] ],
                            @[ clips[0], clips[1] ] ];
   /* The pane is 308.182 wide at a scale of 1.1. */
@@ -621,6 +697,7 @@ int main(void)
   testPlacing(document);
   testFades(document, clip);
   testEffects(document, clip);
+  testAudioEffects(document, clip);
   testKeyframes(document, clip);
   testSeveral(document, clip, second);
   testProject(document);

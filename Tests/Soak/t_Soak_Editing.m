@@ -25,6 +25,7 @@
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
 #import "VETrackStateCommand.h"
+#import "VESetProjectValueCommand.h"
 
 #include <stdlib.h>
 
@@ -66,9 +67,12 @@ static id Canonical(id value)
   return value;
 }
 
-static NSDictionary *StateOf(VETimeline *timeline)
+static NSDictionary *StateOf(VEProject *project)
 {
-  return Canonical([timeline serializedRepresentation]);
+  return Canonical(@{
+    @"timeline": [project.timeline serializedRepresentation],
+    @"notes": project.metadata.notes ?: @"",
+    @"still": @(project.settings.defaultImageDuration) });
 }
 
 /* Where two states differ, to have something to look for. */
@@ -156,13 +160,40 @@ static VEClipStateCommand *Change(VETimeline *timeline, VEClip *clip,
                                              mutation: change];
 }
 
-/* An owned command, or nil when there is nothing it could work on. */
-static VECommand *RandomEdit(VETimeline *timeline)
+/* What a slider of the inspector does to all selected clips at once. */
+static VECommand *SliderChange(VETimeline *timeline, NSArray *clipIDs,
+                               double value)
 {
+  NSMutableArray *changes = [NSMutableArray array];
+  for (NSString *clipID in clipIDs)
+    {
+      VEClipStateCommand *change =
+        Change(timeline, [timeline clipWithID: clipID], @"Opacity",
+               ^(VEClip *c) { c.opacity = value; });
+      change.coalescingKey = @"opacity";
+      [changes addObject: change];
+      [change release];
+    }
+  return [[VEGroupCommand alloc] initWithName: @"Opacity" commands: changes];
+}
+
+static NSArray *SomeClips(VETimeline *timeline)
+{
+  NSMutableArray *clipIDs = [NSMutableArray array];
+  for (VEClip *clip in [timeline allClips])
+    if (random() % 4 == 0 || [clipIDs count] == 0)
+      [clipIDs addObject: clip.uniqueID];
+  return clipIDs;
+}
+
+/* An owned command, or nil when there is nothing it could work on. */
+static VECommand *RandomEdit(VEProject *project)
+{
+  VETimeline *timeline = project.timeline;
   VEClip *clip = Any([timeline allClips]);
   VETrack *track = Any([timeline tracks]);
   double time = Random(0.0, [timeline totalDuration] + 2.0);
-  NSInteger kind = random() % 20;
+  NSInteger kind = random() % 23;
   if (clip == nil || ([[timeline allClips] count] < 5 && kind > 3))
     kind = random() % 3;
   if ([[timeline allClips] count] > 60 && kind < 3)
@@ -265,6 +296,20 @@ static VECommand *RandomEdit(VETimeline *timeline)
             c.muted = backwards;
           });
         }
+      case 19:
+        return SliderChange(timeline, SomeClips(timeline), Random(0.0, 1.0));
+      case 20:
+        return [[VESetProjectValueCommand alloc]
+          initWithProject: project
+                  keyPath: @"settings.defaultImageDuration"
+                    value: @(Random(1.0, 9.0))
+                     name: @"Still Duration"];
+      case 21:
+        return [[VESetProjectValueCommand alloc]
+          initWithProject: project
+                  keyPath: @"metadata.notes"
+                    value: [NSString stringWithFormat: @"%ld", random()]
+                     name: @"Notes"];
       default:
         {
           double level = Random(0.0, 1.0);
@@ -288,17 +333,17 @@ int main(int argc, char **argv)
   VEProject *project = [[VEProject alloc] init];
   VETimeline *timeline = project.timeline;
   VECommandStack *stack = [[VECommandStack alloc] init];
-  NSDictionary *empty = [StateOf(timeline) retain];
+  NSDictionary *empty = [StateOf(project) retain];
   NSString *wrong = nil;
   int done = 0;
 
   for (int i = 0; i < edits && wrong == nil; i++)
     {
       NSAutoreleasePool *pool = [NSAutoreleasePool new];
-      NSDictionary *before = StateOf(timeline);
-      VECommand *command = RandomEdit(timeline);
+      NSDictionary *before = StateOf(project);
+      VECommand *command = RandomEdit(project);
       BOOL executed = [stack executeCommand: command];
-      NSDictionary *after = StateOf(timeline);
+      NSDictionary *after = StateOf(project);
       NSString *fault = FaultIn(timeline);
       NSString *problem = nil;
 
@@ -312,13 +357,47 @@ int main(int argc, char **argv)
           /* Undone and redone as a command: the stack may have merged it
            * into the one before. */
           [command undo];
-          if (![before isEqual: StateOf(timeline)])
+          if (![before isEqual: StateOf(project)])
             problem = @"is not undone";
           [command redo];
-          if (problem == nil && ![after isEqual: StateOf(timeline)])
+          if (problem == nil && ![after isEqual: StateOf(project)])
             problem = @"is not redone";
           if (problem == nil && FaultIn(timeline) != nil)
             problem = FaultIn(timeline);
+        }
+      if (problem == nil && i % 10 == 9 && [[timeline allClips] count] > 0)
+        {
+          /* A slider dragged twice: a step for each drag. */
+          NSArray *clipIDs = SomeClips(timeline);
+          NSDictionary *states[3] = { after, nil, nil };
+          for (int drag = 1; drag < 3; drag++)
+            {
+              [stack endCoalescing];
+              for (int move = 0; move < 4; move++)
+                {
+                  VECommand *change =
+                    SliderChange(timeline, clipIDs, Random(0.0, 0.9));
+                  [stack executeCommand: change];
+                  [change release];
+                }
+              states[drag] = StateOf(project);
+            }
+          [stack endCoalescing];
+          for (int drag = 1; drag >= 0; drag--)
+            {
+              [stack undo];
+              if (![states[drag] isEqual: StateOf(project)])
+                problem = @"was followed by a drag that is not one step";
+            }
+          for (int drag = 1; drag < 3; drag++)
+            {
+              [stack redo];
+              if (![states[drag] isEqual: StateOf(project)])
+                problem = [NSString stringWithFormat:
+                  @"was followed by a drag that is not redone, %@",
+                  Difference(states[drag], StateOf(project), @"")];
+            }
+          after = states[2];
         }
       if (problem == nil && i % 100 == 99)
         {
@@ -329,18 +408,18 @@ int main(int argc, char **argv)
               [stack undo];
               steps++;
             }
-          if (![empty isEqual: StateOf(timeline)])
+          if (![empty isEqual: StateOf(project)])
             problem = @"was the last before undoing all did not give an empty film";
           while (steps-- > 0)
             [stack redo];
-          if (problem == nil && ![after isEqual: StateOf(timeline)])
+          if (problem == nil && ![after isEqual: StateOf(project)])
             problem = @"was the last before redoing all gave another film";
           VEProject *back =
             [VEProject projectWithPlist: [project plistRepresentation]];
-          if (problem == nil && ![after isEqual: StateOf(back.timeline)])
+          if (problem == nil && ![after isEqual: StateOf(back)])
             problem = [NSString stringWithFormat:
               @"was the last before the file gave another film, %@",
-              Difference(after, StateOf(back.timeline), @"")];
+              Difference(after, StateOf(back), @"")];
           [back release];
         }
       if (problem != nil)

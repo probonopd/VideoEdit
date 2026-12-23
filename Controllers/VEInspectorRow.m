@@ -71,6 +71,35 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 @end
 
+/* A click that begins editing selects what is there, as Tab does, so that
+ * typing replaces the number instead of adding digits to it. The next click
+ * sets the insertion point. */
+@interface VEInspectorField : NSTextField
+@end
+
+@implementation VEInspectorField
+{
+  BOOL _beganEditing;
+}
+
+- (BOOL)becomeFirstResponder
+{
+  _beganEditing = [super becomeFirstResponder];
+  return _beganEditing;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  BOOL began = _beganEditing;
+  _beganEditing = NO;
+  [super mouseDown: event];
+  NSText *editor = [self currentEditor];
+  if (began && editor != nil && [editor selectedRange].length == 0)
+    [editor selectAll: self];
+}
+
+@end
+
 @implementation VEInspectorRow
 {
   NSScrollView *_textScroller;
@@ -78,6 +107,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 }
 
 @synthesize identifier = _identifier, kind = _kind, label = _label;
+@synthesize buttonToolTip = _buttonToolTip;
 @synthesize toolTip = _toolTip, undoName = _undoName, enabled = _enabled;
 @synthesize sharable = _sharable, value = _value, change = _change;
 @synthesize command = _command, perform = _perform, intercept = _intercept;
@@ -150,6 +180,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [_identifier release];
   [_label release];
   [_toolTip release];
+  [_buttonToolTip release];
   [_undoName release];
   [_value release];
   [_change release];
@@ -191,7 +222,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
                          target:(id)target
                          action:(SEL)action
 {
-  NSTextField *field = [[NSTextField alloc] initWithFrame: NSZeroRect];
+  NSTextField *field = [[VEInspectorField alloc] initWithFrame: NSZeroRect];
   [field setFont: RowFont()];
   [field setEditable: _enabled];
   [field setEnabled: _enabled];
@@ -292,6 +323,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
                                       type: NSMomentaryPushButton
                                     toView: view target: target
                                     action: buttonAction];
+        [_button setToolTip: _buttonToolTip];
         break;
 
       case VEInspectorRowNote:
