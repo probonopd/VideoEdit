@@ -425,6 +425,32 @@ static NSError *VEMissingServiceError(NSString *service)
   return YES;
 }
 
+/* The main thread draws while the thread that owns the engine waits: one
+ * title for each turn of its run loop, so that a film with hundreds of them
+ * does not hold it up. */
+- (NSString *)renderTitleOnMainThread:(NSDictionary *)payload
+                                error:(NSError **)error
+{
+  NSMutableDictionary *order =
+    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
+  [self performSelectorOnMainThread: @selector(renderOrderedTitle:)
+                         withObject: order
+                      waitUntilDone: YES];
+  if (error)
+    *error = order[@"error"];
+  return order[@"path"];
+}
+
+- (void)renderOrderedTitle:(NSMutableDictionary *)order
+{
+  NSError *problem = nil;
+  NSString *path = [self renderTitlePNG: order[@"payload"] error: &problem];
+  if (path != nil)
+    order[@"path"] = path;
+  else if (problem != nil)
+    order[@"error"] = problem;
+}
+
 /* Renders a title payload into a transparent PNG sized to the profile so
  * qtblend can composite it full-frame (PLAN decision 6), or as high as its
  * text when that rolls through the frame. */
@@ -435,6 +461,8 @@ static NSError *VEMissingServiceError(NSString *service)
   [_titlesInUse addObject: payload];
   if (_titlePictures[payload] != nil)
     return _titlePictures[payload];
+  if (![NSThread isMainThread])
+    return [self renderTitleOnMainThread: payload error: error];
   if (![self canRenderTitles: error])
     return nil;
 
