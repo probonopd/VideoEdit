@@ -67,6 +67,15 @@ below.
 | Voice and music at the same time | FAIL | FAIL | FAIL | pass | pass | FAIL | J6, J14 |
 | Record a voice-over | part | - | - | - | - | - | J25; nothing was recorded for this test |
 
+## Software demonstrations
+
+| Journey | Find | Do | See | Undo | Keep | Export | Finding |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Show an application without talking | - | - | - | - | - | - | Being built, see section 13 of the plan |
+| Show an application and talk | - | - | - | - | - | - | Being built |
+| Record silently, speak the commentary afterwards | - | - | - | - | - | - | Being built |
+| Cut the waiting, zoom to a button, cover something private | - | - | - | - | - | - | Being built |
+
 ## Titles and transitions
 
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
