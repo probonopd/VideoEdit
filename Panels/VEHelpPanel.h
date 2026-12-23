@@ -6,9 +6,10 @@
 
 #import <AppKit/AppKit.h>
 
-/* A question a user has and what to do. The places in the menus are kept
- * apart from the text, so a test can look each of them up in the real
- * menus and the guide cannot send anybody to an item that is not there. */
+/* A question a user has and what to do. The places in the menus and the names
+ * of buttons and labels are kept apart from the text, so a test can look each
+ * of them up in the running application and the guide cannot send anybody to
+ * something that is not there. */
 @interface VEHelpTopic : NSObject
 {
   NSString *_question;
@@ -19,16 +20,20 @@
 @property (nonatomic, readonly) NSString *question;
 /* With the menu paths filled in, "Clip > Speed > Fast 2x". */
 @property (nonatomic, readonly) NSString *answer;
-/* The translated titles from the menu bar down to the item. */
+/* The translated titles from the menu bar down to the item; a single one is
+ * the title of a button, a label or a choice in a window. */
 @property (nonatomic, readonly) NSArray<NSArray<NSString *> *> *menuPaths;
 
 @end
 
-/* The Help menu's window: the guide, or the list of keys. */
-@interface VEHelpPanel : NSObject
+/* The Help menu's window: the guide, the glossary or the list of keys, each
+ * with its headings in a list at the left that leads to them. */
+@interface VEHelpPanel : NSObject <NSTableViewDataSource, NSTableViewDelegate>
 {
   NSWindow *_window;
   NSTextView *_textView;
+  NSTableView *_contentsView;
+  NSArray<NSArray *> *_headings;
 }
 
 + (instancetype)sharedPanel;

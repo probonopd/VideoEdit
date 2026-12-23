@@ -8,8 +8,11 @@
 #import "VEGlossary.h"
 #import "AppearanceMetrics.h"
 
-static const CGFloat kWindowWidth = 560.0;
+static const CGFloat kWindowWidth = 900.0;
 static const CGFloat kWindowHeight = 520.0;
+static const CGFloat kContentsWidest = 400.0;
+/* Fewer headings than this are seen at once without a list of them. */
+static const NSUInteger kFewestContents = 5;
 
 @implementation VEHelpTopic
 
@@ -30,15 +33,24 @@ static const CGFloat kWindowHeight = 520.0;
       NSArray<NSString *> *parts = [text componentsSeparatedByString: @"%@"];
       if ([parts count] != [paths count] + 1)
         [NSException raise: NSInternalInconsistencyException
-                    format: @"The help on \"%@\" names %lu menu items, not %lu",
+                    format: @"The help on \"%@\" names %lu places, not %lu",
                             question, (unsigned long)([parts count] - 1),
                             (unsigned long)[paths count]];
       NSMutableString *answer =
         [NSMutableString stringWithString: parts.firstObject];
       for (NSUInteger i = 0; i < [paths count]; i++)
         {
-          [answer appendString: [paths[i] componentsJoinedByString: @" > "]];
-          [answer appendString: parts[i + 1]];
+          NSString *place = [paths[i] componentsJoinedByString: @" > "];
+          /* A label is named without the colon that it ends in. */
+          if ([place hasSuffix: @":"])
+            place = [place substringToIndex: [place length] - 1];
+          [answer appendString: place];
+          /* No full stop after the dots of "Export...". */
+          NSString *rest = parts[i + 1];
+          if ([rest hasPrefix: @"."]
+              && ([place hasSuffix: @"..."] || [place hasSuffix: @"\u2026"]))
+            rest = [rest substringFromIndex: 1];
+          [answer appendString: rest];
         }
       _answer = [answer copy];
     }
@@ -68,22 +80,107 @@ static const CGFloat kWindowHeight = 520.0;
   return shared;
 }
 
+/* The way through a whole film, one line for each step: @[ text, paths ]. */
++ (VEHelpTopic *)firstFilm
+{
+  NSString *file = _(@"File"), *clip = _(@"Clip");
+  NSString *timeline = _(@"Timeline"), *playback = _(@"Playback");
+  NSArray *steps = @[
+    @[ _(@"1. Import: Choose %@ and open your videos, photos and a piece of "
+         @"music. They appear in the library at the left. The files stay "
+         @"where they are and are never changed."),
+       @[ @[ file, _(@"Import Media...") ] ] ],
+    @[ _(@"2. Add: Click a video in the library and %@ under the viewer. "
+         @"Where the good part begins click %@, where it ends click %@: "
+         @"these are its In Point and Out Point. Click %@, and the part is in "
+         @"the film. Every part becomes a clip, a piece of media in the "
+         @"timeline at the bottom. Add the other videos in the same way; %@ "
+         @"puts one behind the last clip."),
+       @[ @[ _(@"Play") ], @[ _(@"Set In") ], @[ _(@"Set Out") ],
+          @[ _(@"Add") ], @[ timeline, _(@"Append to Film") ] ] ],
+    @[ _(@"3. Trim: Drag the left or right end of a clip in the timeline to "
+         @"make it shorter or longer. The clips after it move along, so that "
+         @"no gap is left."), @[] ],
+    @[ _(@"4. Split: To take something out of the middle of a clip, drag the "
+         @"red line, the playhead, to where it begins and choose %@. Do the "
+         @"same where it ends. Click the piece in between and choose %@, "
+         @"which removes a clip and closes the gap."),
+       @[ @[ clip, _(@"Split at Playhead") ],
+          @[ clip, _(@"Ripple Delete") ] ] ],
+    @[ _(@"5. Speed: Click a clip that takes too long and choose %@. It plays "
+         @"twice as fast and takes half the time; a yellow badge on the clip "
+         @"says so."),
+       @[ @[ clip, _(@"Speed"), _(@"Fast 2x") ] ] ],
+    @[ _(@"6. Transition: Instead of a hard cut, one clip can lead into the "
+         @"next. Put the playhead near a cut, choose %@, click %@, in which "
+         @"one picture melts into the other, and then %@."),
+       @[ @[ clip, _(@"Transition"), _(@"Add Transition...") ],
+          @[ _(@"Cross Dissolve") ], @[ _(@"OK") ] ] ],
+    @[ _(@"7. Title: Choose %@ and then %@. Type the words and click %@. "
+         @"The title lies over the picture, on the title track."),
+       @[ @[ playback, _(@"Go to Start") ], @[ timeline, _(@"Add Title") ],
+          @[ _(@"Done") ] ] ],
+    @[ _(@"8. Music: Choose %@, click the music in the library and click %@. "
+         @"It goes onto an audio track below the pictures. If it is longer "
+         @"than the film, click it there and choose %@."),
+       @[ @[ playback, _(@"Go to Start") ], @[ _(@"Add") ],
+          @[ clip, _(@"End with Film") ] ] ],
+    @[ _(@"9. Audio Ducking: If somebody speaks in the film, click the music "
+         @"in the timeline and switch on %@ in the inspector at the right. "
+         @"The music then becomes quieter by itself while there is speech."),
+       @[ @[ _(@"Audio Ducking") ] ] ],
+    @[ _(@"10. Export: %@ keeps the project, so that you can go on working on "
+         @"it. To get a video file that others can watch, choose %@. Say "
+         @"beside %@ what the film is for and click %@. Whatever goes wrong "
+         @"on the way, %@ takes it back."),
+       @[ @[ file, _(@"Save") ], @[ file, _(@"Export...") ],
+          @[ _(@"Make It For:") ], @[ _(@"Export") ],
+          @[ _(@"Edit"), _(@"Undo") ] ] ]
+  ];
+  NSMutableArray<NSString *> *texts = [NSMutableArray array];
+  NSMutableArray *paths = [NSMutableArray array];
+  for (NSArray *step in steps)
+    {
+      [texts addObject: step[0]];
+      [paths addObjectsFromArray: step[1]];
+    }
+  return [[[VEHelpTopic alloc]
+    initWithQuestion: _(@"Your first film in ten minutes")
+                text: [texts componentsJoinedByString: @"\n"]
+           menuPaths: paths] autorelease];
+}
+
 + (NSArray<VEHelpTopic *> *)topics
 {
   NSString *file = _(@"File"), *edit = _(@"Edit"), *clip = _(@"Clip");
   NSString *timeline = _(@"Timeline");
   NSString *speed = _(@"Speed"), *volume = _(@"Volume");
   NSString *transition = _(@"Transition"), *turn = _(@"Rotate and Flip");
+  NSString *effects = _(@"Effects"), *playback = _(@"Playback");
   NSArray *table = @[
     @[ _(@"Put pictures and sound into my film"),
        _(@"Choose %@ and pick the files. Click one of them in the library, "
-         @"then click Add under the viewer. Pictures go to the cut nearest to "
+         @"then click %@ under the viewer. Pictures go to the cut nearest to "
          @"the playhead, or to the end; music goes onto its own track. %@ "
          @"cuts the clip at the playhead in two and puts the pictures "
          @"there. %@ always adds at the end."),
-       @[ @[ file, _(@"Import Media...") ],
+       @[ @[ file, _(@"Import Media...") ], @[ _(@"Add") ],
           @[ timeline, _(@"Insert at Playhead") ],
           @[ timeline, _(@"Append to Film") ] ] ],
+    @[ _(@"Put the clips into another order"),
+       _(@"Drag a clip of the storyline, the main track of the film, between "
+         @"two others. They make room for it, and nothing is overwritten."),
+       @[] ],
+    @[ _(@"Make a slide show with music"),
+       _(@"Import the photos and the music. Click the first photo in the "
+         @"library, hold Shift and click the last, then choose %@. Select the "
+         @"photos in the timeline the same way: %@ says how long each is "
+         @"seen, and %@ in the inspector lets them move, for example with %@. "
+         @"For a transition between all of them choose %@ and switch on %@."),
+       @[ @[ timeline, _(@"Append to Film") ], @[ clip, _(@"Duration...") ],
+          @[ _(@"Motion:") ], @[ _(@"Pan and Zoom") ],
+          @[ clip, transition, _(@"Add Transition...") ],
+          @[ _(@"At all cuts of the film") ] ] ],
     @[ _(@"Change how long photos and titles are seen"),
        _(@"Click the photo or title; hold Shift to select several. Choose %@ "
          @"and type the seconds."),
@@ -119,6 +216,15 @@ static const CGFloat kWindowHeight = 520.0;
           @[ clip, volume, _(@"Loud 200%") ],
           @[ clip, volume, _(@"Mute") ],
           @[ clip, volume, _(@"Reset Volume") ] ] ],
+    @[ _(@"Make the music quieter while somebody speaks"),
+       _(@"Click the music in the timeline and switch on %@ in the inspector. "
+         @"Ducking lowers the music by itself as long as there is speech and "
+         @"lets it come back afterwards."),
+       @[ @[ _(@"Audio Ducking") ] ] ],
+    @[ _(@"Even out clips that are not equally loud"),
+       _(@"Select the clips and choose %@. Normalizing measures how loud each "
+         @"of them sounds and brings them all to the same level."),
+       @[ @[ clip, volume, _(@"Normalize Loudness") ] ] ],
     @[ _(@"Let the sound come in or end softly"),
        _(@"Click the clip or the music and choose %@ or %@."),
        @[ @[ clip, volume, _(@"Audio Fade In") ],
@@ -145,6 +251,19 @@ static const CGFloat kWindowHeight = 520.0;
          @"change the words later, click the title and choose %@."),
        @[ @[ timeline, _(@"Add Title") ],
           @[ clip, _(@"Edit Title...") ] ] ],
+    @[ _(@"Show who is speaking, or who took part"),
+       _(@"Choose %@. Beside %@ there is %@, the name of a person at the lower "
+         @"edge, and %@, lines that move up through the picture at the end of "
+         @"a film."),
+       @[ @[ timeline, _(@"Add Title") ], @[ _(@"Style:") ],
+          @[ _(@"Lower Third") ], @[ _(@"Credit Roll") ] ] ],
+    @[ _(@"Show other pictures while the sound goes on"),
+       _(@"Drag the video or photo from the library onto the track V2, above "
+         @"the storyline. It covers the picture there while the sound of the "
+         @"storyline goes on; this is called a cutaway. %@ silences its own "
+         @"sound. With a smaller number beside %@ in the inspector it becomes "
+         @"a picture in picture."),
+       @[ @[ clip, volume, _(@"Mute") ], @[ _(@"Scale:") ] ] ],
     @[ _(@"Turn a picture that lies on its side"),
        _(@"Click the clip and choose %@ or %@."),
        @[ @[ clip, turn, _(@"Rotate Right") ],
@@ -154,6 +273,15 @@ static const CGFloat kWindowHeight = 520.0;
          @"the inspector at the right. %@ gives the clip its first look back."),
        @[ @[ clip, _(@"Effects") ],
           @[ clip, _(@"Effects"), _(@"Remove All Effects") ] ] ],
+    @[ _(@"Brighten a clip, or cut off its edges"),
+       _(@"Click the clip and choose %@ or %@. The inspector then has the "
+         @"sliders for it."),
+       @[ @[ clip, effects, _(@"Color"), _(@"Brightness") ],
+          @[ clip, effects, _(@"Transform"), _(@"Crop") ] ] ],
+    @[ _(@"Calm a shaky shot"),
+       _(@"Click the clip and switch on %@ in the inspector. Stabilization "
+         @"evens out the movements of a camera that was held in the hand."),
+       @[ @[ _(@"Stabilization") ] ] ],
     @[ _(@"Use another file in the place of a clip"),
        _(@"Click the clip and choose %@. The clip keeps its place and its "
          @"effects."),
@@ -173,13 +301,47 @@ static const CGFloat kWindowHeight = 520.0;
          @"%@ saves the project, which you can go on working on; it is not a "
          @"film others can watch."),
        @[ @[ file, _(@"Export...") ], @[ file, _(@"Save") ] ] ],
+    @[ _(@"Export for a phone, a web page or a mail"),
+       _(@"Choose %@. Beside %@ there is a choice for each, with a line that "
+         @"explains it: %@ fills a phone that is held upright, %@ keeps the "
+         @"file small, %@ leaves out the pictures. %@ shows the technical "
+         @"side: the container, the codec and the bitrate."),
+       @[ @[ file, _(@"Export...") ], @[ _(@"Make It For:") ],
+          @[ _(@"Vertical Video 9:16") ], @[ _(@"Small Enough to Mail") ],
+          @[ _(@"Audio Only") ], @[ _(@"More Settings") ] ] ],
+    @[ _(@"Give the film chapters or a watermark"),
+       _(@"For chapters put the playhead where one begins and choose %@. In "
+         @"the export window click %@ and switch on %@. Under %@ there you "
+         @"can switch on %@, a text or logo over the whole film."),
+       @[ @[ timeline, _(@"Add Marker") ], @[ _(@"More Settings") ],
+          @[ _(@"Include Chapter Markers") ], @[ _(@"Watermark") ],
+          @[ _(@"Add Watermark") ] ] ],
+    @[ _(@"Add subtitles"),
+       _(@"Choose %@ and write them, or %@ to read a file that has them."),
+       @[ @[ _(@"Window"), _(@"Subtitles") ],
+          @[ file, _(@"Import Subtitles...") ] ] ],
+    @[ _(@"Find a file that has been moved"),
+       _(@"The project only knows where its files are. When some are missing, "
+         @"choose %@ and show where they are now."),
+       @[ @[ clip, _(@"Locate Missing Media...") ] ] ],
+    @[ _(@"Get my work back after a crash"),
+       _(@"Start VideoEdit again. It asks whether to recover the unsaved "
+         @"changes, which it writes down a few seconds after each of them."),
+       @[] ],
     @[ _(@"Take a project to another computer"),
        _(@"Save the project, then choose %@. The archive holds the project "
          @"and all files it uses."),
-       @[ @[ file, _(@"Archive Project...") ] ] ]
+       @[ @[ file, _(@"Archive Project...") ] ] ],
+    @[ _(@"Work faster"),
+       _(@"Space plays and stops. %@ and %@ jump from cut to cut. All keys "
+         @"are in %@, and %@ explains the words of the trade."),
+       @[ @[ playback, _(@"Previous Edit") ], @[ playback, _(@"Next Edit") ],
+          @[ _(@"Help"), _(@"Keyboard Shortcuts") ],
+          @[ _(@"Help"), _(@"Glossary") ] ] ]
   ];
 
-  NSMutableArray<VEHelpTopic *> *topics = [NSMutableArray array];
+  NSMutableArray<VEHelpTopic *> *topics =
+    [NSMutableArray arrayWithObject: [self firstFilm]];
   for (NSArray *entry in table)
     {
       VEHelpTopic *topic = [[VEHelpTopic alloc] initWithQuestion: entry[0]
@@ -273,8 +435,28 @@ static const CGFloat kWindowHeight = 520.0;
   [_window setReleasedWhenClosed: NO];
   [_window setMinSize: NSMakeSize(360, 240)];
 
+  NSView *content = [_window contentView];
+  _contentsView = [[NSTableView alloc] initWithFrame: NSZeroRect];
+  NSTableColumn *column =
+    [[[NSTableColumn alloc] initWithIdentifier: @"heading"] autorelease];
+  [column setEditable: NO];
+  [[column dataCell] setFont: METRICS_FONT_SYSTEM_REGULAR_13];
+  [[column dataCell] setLineBreakMode: NSLineBreakByTruncatingTail];
+  [_contentsView addTableColumn: column];
+  [_contentsView setHeaderView: nil];
+  [_contentsView setCornerView: nil];
+  [_contentsView setDataSource: self];
+  [_contentsView setDelegate: self];
+  NSScrollView *contents =
+    [[NSScrollView alloc] initWithFrame: [content bounds]];
+  [contents setHasVerticalScroller: YES];
+  [contents setAutoresizingMask: NSViewHeightSizable];
+  [contents setDocumentView: _contentsView];
+  [content addSubview: contents];
+  [contents release];
+
   NSScrollView *scroll =
-    [[NSScrollView alloc] initWithFrame: [[_window contentView] bounds]];
+    [[NSScrollView alloc] initWithFrame: [content bounds]];
   [scroll setHasVerticalScroller: YES];
   [scroll setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   NSSize size = [scroll contentSize];
@@ -283,27 +465,96 @@ static const CGFloat kWindowHeight = 520.0;
   [_textView setEditable: NO];
   [_textView setTextContainerInset: NSMakeSize(METRICS_SPACE_16,
                                                METRICS_SPACE_16)];
-  [_textView setMinSize: size];
+  [_textView setMinSize: NSMakeSize(0, size.height)];
   [_textView setMaxSize: NSMakeSize(1e7, 1e7)];
   [_textView setHorizontallyResizable: NO];
   [_textView setVerticallyResizable: YES];
   [_textView setAutoresizingMask: NSViewWidthSizable];
   [[_textView textContainer] setWidthTracksTextView: YES];
   [scroll setDocumentView: _textView];
-  [[_window contentView] addSubview: scroll];
+  [content addSubview: scroll];
   [scroll release];
   [_window center];
 }
 
-- (void)showText:(NSAttributedString *)text title:(NSString *)title
+/* The list is as wide as its longest heading, the text takes the rest. */
+- (void)layOutContents
+{
+  CGFloat widest = 0.0;
+  NSDictionary *font = @{ NSFontAttributeName: METRICS_FONT_SYSTEM_REGULAR_13 };
+  for (NSArray *heading in _headings)
+    widest = MAX(widest, [heading[0] sizeWithAttributes: font].width);
+  widest = MIN(kContentsWidest, ceil(widest) + METRICS_SPACE_16
+                                + [NSScroller scrollerWidth]);
+  if ([_headings count] < kFewestContents)
+    widest = 0.0;
+  NSRect all = [[_window contentView] bounds], list, text;
+  NSDivideRect(all, &list, &text, widest, NSMinXEdge);
+  [[_contentsView enclosingScrollView] setHidden: widest == 0.0];
+  [[_contentsView enclosingScrollView] setFrame: list];
+  [[_textView enclosingScrollView] setFrame: text];
+  NSTableColumn *column = [_contentsView tableColumns][0];
+  if (widest > 0.0)
+    [column setWidth: widest - [NSScroller scrollerWidth]
+                      - [_contentsView intercellSpacing].width];
+}
+
+- (void)showText:(NSAttributedString *)text
+        headings:(NSArray<NSArray *> *)headings
+           title:(NSString *)title
 {
   if (_window == nil)
     [self build];
   [_window setTitle: title];
+  [_contentsView deselectAll: nil];
+  [_headings release];
+  _headings = [headings copy];
+  [_contentsView reloadData];
+  [self layOutContents];
   [[_textView textStorage] setAttributedString: text];
-  [_textView scrollRangeToVisible: NSMakeRange(0, 0)];
+  /* Grown at once: the list may be clicked before the text was drawn. */
+  [[_textView layoutManager]
+    ensureLayoutForTextContainer: [_textView textContainer]];
+  [_textView sizeToFit];
+  [_contentsView scrollRowToVisible: 0];
+  [_textView scrollPoint: NSZeroPoint];
   [_window makeKeyAndOrderFront: nil];
 }
+
+#pragma mark - List of contents
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
+{
+  (void)tableView;
+  return [_headings count];
+}
+
+- (id)tableView:(NSTableView *)tableView
+  objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
+{
+  (void)tableView;
+  (void)column;
+  return _headings[row][0];
+}
+
+- (void)tableViewSelectionDidChange:(NSNotification *)notification
+{
+  (void)notification;
+  NSInteger row = [_contentsView selectedRow];
+  if (row < 0)
+    return;
+  NSLayoutManager *layout = [_textView layoutManager];
+  NSRange glyph = [layout
+    glyphRangeForCharacterRange: NSMakeRange([_headings[row][1]
+                                               unsignedIntegerValue], 1)
+           actualCharacterRange: NULL];
+  NSRect line = [layout lineFragmentRectForGlyphAtIndex: glyph.location
+                                         effectiveRange: NULL];
+  [_textView scrollPoint: NSMakePoint(0.0,
+    NSMinY(line) + [_textView textContainerOrigin].y - METRICS_SPACE_8)];
+}
+
+#pragma mark - Texts
 
 static void Append(NSMutableAttributedString *text, NSString *string,
                    NSFont *font, NSParagraphStyle *style)
@@ -316,19 +567,29 @@ static void Append(NSMutableAttributedString *text, NSString *string,
   [part release];
 }
 
+static void AppendHeading(NSMutableAttributedString *text,
+                          NSMutableArray<NSArray *> *headings,
+                          NSString *heading, NSParagraphStyle *style)
+{
+  [headings addObject: @[ heading, @([text length]) ]];
+  Append(text, [heading stringByAppendingString: @"\n"],
+         METRICS_FONT_SYSTEM_BOLD_13, style);
+}
+
 - (void)showGuide
 {
   NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
   [style setParagraphSpacing: METRICS_SPACE_12];
   NSMutableAttributedString *text = [[NSMutableAttributedString alloc] init];
+  NSMutableArray<NSArray *> *headings = [NSMutableArray array];
   for (VEHelpTopic *topic in [VEHelpPanel topics])
     {
-      Append(text, [topic.question stringByAppendingString: @"\n"],
-             METRICS_FONT_SYSTEM_BOLD_13, [NSParagraphStyle defaultParagraphStyle]);
+      AppendHeading(text, headings, topic.question,
+                    [NSParagraphStyle defaultParagraphStyle]);
       Append(text, [topic.answer stringByAppendingString: @"\n"],
              METRICS_FONT_SYSTEM_REGULAR_13, style);
     }
-  [self showText: text title: _(@"How Do I...")];
+  [self showText: text headings: headings title: _(@"How Do I...")];
   [text release];
   [style release];
 }
@@ -338,14 +599,15 @@ static void Append(NSMutableAttributedString *text, NSString *string,
   NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
   [style setParagraphSpacing: METRICS_SPACE_12];
   NSMutableAttributedString *text = [[NSMutableAttributedString alloc] init];
+  NSMutableArray<NSArray *> *headings = [NSMutableArray array];
   for (NSArray<NSString *> *entry in [VEGlossary entries])
     {
-      Append(text, [entry[0] stringByAppendingString: @"\n"],
-             METRICS_FONT_SYSTEM_BOLD_13, [NSParagraphStyle defaultParagraphStyle]);
+      AppendHeading(text, headings, entry[0],
+                    [NSParagraphStyle defaultParagraphStyle]);
       Append(text, [entry[1] stringByAppendingString: @"\n"],
              METRICS_FONT_SYSTEM_REGULAR_13, style);
     }
-  [self showText: text title: _(@"Glossary")];
+  [self showText: text headings: headings title: _(@"Glossary")];
   [text release];
   [style release];
 }
@@ -353,6 +615,7 @@ static void Append(NSMutableAttributedString *text, NSString *string,
 - (void)showKeyboardShortcuts
 {
   NSMutableAttributedString *text = [[NSMutableAttributedString alloc] init];
+  NSMutableArray<NSArray *> *headings = [NSMutableArray array];
   NSArray *groups = @[
     @[ _(@"In the timeline, after a click into it"),
        [VEHelpPanel timelineShortcuts] ],
@@ -374,15 +637,14 @@ static void Append(NSMutableAttributedString *text, NSString *string,
   [tab release];
   for (NSArray *group in groups)
     {
-      Append(text, [group[0] stringByAppendingString: @"\n"],
-             METRICS_FONT_SYSTEM_BOLD_13, row);
+      AppendHeading(text, headings, group[0], row);
       for (NSArray<NSString *> *shortcut in group[1])
         Append(text, [NSString stringWithFormat: @"%@\t%@\n", shortcut[0],
                                                  shortcut[1]],
                METRICS_FONT_SYSTEM_REGULAR_13, row);
       Append(text, @"\n", METRICS_FONT_SYSTEM_REGULAR_13, row);
     }
-  [self showText: text title: _(@"Keyboard Shortcuts")];
+  [self showText: text headings: headings title: _(@"Keyboard Shortcuts")];
   [text release];
   [row release];
 }
@@ -391,6 +653,8 @@ static void Append(NSMutableAttributedString *text, NSString *string,
 {
   [_window release];
   [_textView release];
+  [_contentsView release];
+  [_headings release];
   [super dealloc];
 }
 
