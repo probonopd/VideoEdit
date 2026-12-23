@@ -67,7 +67,7 @@ E2E_ENV="PULSE_SERVER=$PULSE_SERVER" \
 launch_app -VECaptureSource "screen Entire Screen" \
   -VECaptureMicrophone headset -VECaptureComputerSound YES \
   -VECaptureShowsKeys YES -VECaptureCountdown 0 \
-  -VECaptureFramesPerSecond 30
+  -VECaptureFramesPerSecond 30 -VECaptureStopShortcut control+command+Escape
 
 choose_item 1 "Record..."
 drive wait_until --class NSButton --text "Start Recording" --timeout 10 \
