@@ -262,7 +262,6 @@
 "Record" = "Record";
 "Record..." = "Record...";
 "Record:" = "Record:";
-"Recording" = "Recording";
 "Recording could not start." = "Recording could not start.";
 "Recover" = "Recover";
 "Recover unsaved changes?" = "Recover unsaved changes?";
@@ -479,7 +478,6 @@
 "Fly In" = "Fly In";
 "Border:" = "Border:";
 "Border Color:" = "Border Color:";
-"Audio Recording" = "Audio Recording";
 "Color Grade..." = "Color Grade...";
 "Best Quality" = "Best Quality";
 "The film as large as the project, with hardly any loss. For keeping, for a television or for working on it further." = "The film as large as the project, with hardly any loss. For keeping, for a television or for working on it further.";
@@ -1213,3 +1211,4 @@
 "VideoEdit ended while \"%@\" was being recorded. What was recorded until then is kept in %@. Do you want to add it to this film?" = "VideoEdit ended while \"%@\" was being recorded. What was recorded until then is kept in %@. Do you want to add it to this film?";
 "Don't Add" = "Don't Add";
 "A part of the recording could not be completed. Its files are in %@." = "A part of the recording could not be completed. Its files are in %@.";
+"Camera" = "Camera";

@@ -216,14 +216,18 @@ static NSString * const kWrapper =
   [self askToEnd];
   /* A device that hangs must not hold the application up for ever. The
    * files are readable however FFmpeg ends. */
-  NSDate *patience = [NSDate dateWithTimeIntervalSinceNow: 15.0];
+  NSDate *patience = [NSDate dateWithTimeIntervalSinceNow: 5.0];
   while (![self hasEnded] && [patience timeIntervalSinceNow] > 0.0)
     [NSThread sleepForTimeInterval: 0.01];
   if (![self hasEnded])
-    {
-      kill(-[_task processIdentifier], SIGKILL);
-      kill([_task processIdentifier], SIGKILL);
-    }
+    [self killNow];
+}
+
+- (void)killNow
+{
+  kill(-[_task processIdentifier], SIGKILL);
+  kill([_task processIdentifier], SIGKILL);
+  [self askToEnd];
 }
 
 @end

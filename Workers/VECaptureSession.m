@@ -24,6 +24,7 @@ static NSString * const kEnds = @"ends";
 static NSString * const kRate = @"frames-per-second";
 /* Files that may lack their end, since FFmpeg did not end properly. */
 static NSString * const kBroken = @"broken";
+static NSString * const kPictureName = @"picture-name";
 
 static NSString * const kFolderExtension = @"recording";
 static NSString * const kPicture = @"picture";
@@ -278,7 +279,9 @@ static NSString * const kToVideoColors =
 - (BOOL)writeState
 {
   return [@{ kProcess: @(getpid()), kStarts: _starts, kEnds: _ends,
-             kRate: @(_setup.framesPerSecond), kBroken: @(_broken) }
+             kRate: @(_setup.framesPerSecond), kBroken: @(_broken),
+             kPictureName: _setup.source.kind == VECaptureKindCamera
+               ? _(@"Camera") : _(@"Screen Recording") }
            writeToFile: [_folder stringByAppendingPathComponent:
                                    @"recording.plist"]
             atomically: YES];
@@ -605,12 +608,14 @@ static NSString * const kToVideoColors =
   return nil;
 }
 
-+ (NSString *)pathOfSound:(NSString *)name
-                     base:(NSString *)base
-                    alone:(BOOL)alone
+/* What it is comes first: a list shows only the beginning of a name. */
++ (NSString *)pathOf:(NSString *)name base:(NSString *)base
+           extension:(NSString *)extension
 {
-  return alone ? [base stringByAppendingPathExtension: @"mka"]
-    : [NSString stringWithFormat: @"%@ %@.mka", base, name];
+  return [[base stringByDeletingLastPathComponent]
+           stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"%@ %@.%@", name,
+              [base lastPathComponent], extension]];
 }
 
 /* A microphone that was gone leaves a file with a header and nothing
@@ -675,20 +680,22 @@ static BOOL HasContent(NSString *path)
 
   VERecording *recording = [[VERecording new] autorelease];
   recording.duration = duration;
+  NSString *pictureName = state[kPictureName] != nil
+    ? state[kPictureName] : _(@"Screen Recording");
+  NSString *picture = [self pathOf: pictureName base: base
+                         extension: @"mkv"];
   recording.picturePath =
     [self joinParts: parts[kPicture] lengths: lengths pictures: YES
-                 to: [base stringByAppendingPathExtension: @"mkv"]
+                 to: picture
              folder: folder intact: intact];
-  /* A sound that is alone needs no second name. */
-  BOOL alone = [parts count] == 1;
   recording.voicePath =
     [self joinParts: parts[kVoice] lengths: lengths pictures: NO
-                 to: [self pathOfSound: _(@"Voice") base: base alone: alone]
+                 to: [self pathOf: _(@"Voice") base: base extension: @"mka"]
              folder: folder intact: intact];
   recording.computerSoundPath =
     [self joinParts: parts[kComputerSound] lengths: lengths pictures: NO
-                 to: [self pathOfSound: _(@"Computer Sound") base: base
-                                 alone: alone]
+                 to: [self pathOf: _(@"Computer Sound") base: base
+                        extension: @"mka"]
              folder: folder intact: intact];
 
   /* The folder stays when something in it could not be used. */
@@ -702,7 +709,7 @@ static BOOL HasContent(NSString *path)
                 @"in %@."), folder]);
       return nil;
     }
-  NSString *events = [base stringByAppendingPathExtension: @"events"];
+  NSString *events = [VEInputEvents pathForRecording: picture];
   if ([VEInputEvents convertLiveFile:
                        [folder stringByAppendingPathComponent: @"events"]
                               toFile: events

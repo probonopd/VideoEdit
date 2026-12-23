@@ -20,6 +20,8 @@
 /* Lets FFmpeg complete its files; returns at once. */
 - (void)askToEnd;
 - (void)waitForEnd;
+/* For an FFmpeg that writes no file. */
+- (void)killNow;
 
 @property (nonatomic, readonly) BOOL hasEnded;
 /* The exit code, -1 as long as there is none. */

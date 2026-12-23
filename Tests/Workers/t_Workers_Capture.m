@@ -238,6 +238,10 @@ static void CheckRecording(void)
   PASS(fabs(asset.durationSeconds - 2.0) < 0.25,
        "of that length (%.2f s)", asset.durationSeconds);
   BOOL even = NO;
+  PASS([[recording.picturePath lastPathComponent]
+         hasPrefix: @"Screen Recording "],
+       "the name begins with what it is (%s)",
+       [[recording.picturePath lastPathComponent] UTF8String]);
   NSUInteger frames = Frames(recording.picturePath, &even);
   PASS(even && fabs(frames / 30.0 - asset.durationSeconds) < 0.05,
        "with every frame in its place (%lu)", (unsigned long)frames);

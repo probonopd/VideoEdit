@@ -262,7 +262,6 @@
 "Record" = "Aufnehmen";
 "Record..." = "Aufnehmen …";
 "Record:" = "Aufnehmen:";
-"Recording" = "Aufnahme";
 "Recording could not start." = "Die Aufnahme konnte nicht beginnen.";
 "Recover" = "Wiederherstellen";
 "Recover unsaved changes?" = "Nicht gesicherte Änderungen wiederherstellen?";
@@ -479,7 +478,6 @@
 "Fly In" = "Einfliegen";
 "Border:" = "Rahmen:";
 "Border Color:" = "Rahmenfarbe:";
-"Audio Recording" = "Tonaufnahme";
 "Color Grade..." = "Farbkorrektur...";
 "Best Quality" = "Beste Qualität";
 "The film as large as the project, with hardly any loss. For keeping, for a television or for working on it further." = "Der Film so groß wie das Projekt, fast ohne Verlust. Zum Aufheben, für den Fernseher oder zum Weiterbearbeiten.";
@@ -1213,3 +1211,4 @@
 "VideoEdit ended while \"%@\" was being recorded. What was recorded until then is kept in %@. Do you want to add it to this film?" = "VideoEdit wurde beendet, während \"%@\" aufgenommen wurde. Was bis dahin aufgenommen wurde, liegt in %@. Möchten Sie es diesem Film hinzufügen?";
 "Don't Add" = "Nicht hinzufügen";
 "A part of the recording could not be completed. Its files are in %@." = "Ein Teil der Aufnahme konnte nicht fertiggestellt werden. Die Dateien liegen in %@.";
+"Camera" = "Kamera";

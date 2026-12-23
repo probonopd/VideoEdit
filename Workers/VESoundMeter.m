@@ -29,9 +29,9 @@
     return;
   if (_process != nil)
     {
-      /* A microphone may allow only one listener, and the next one comes
-       * right after this. */
-      [_process waitForEnd];
+      /* At once: a microphone may allow only one listener, and the next
+       * one comes right after this. */
+      [_process killNow];
       [_process release];
       _process = nil;
     }

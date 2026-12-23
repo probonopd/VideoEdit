@@ -32,7 +32,6 @@
 #import "VERecoveryStore.h"
 
 @interface VECapturePanel (CaptureTestAccess)
-- (NSString *)newRecordingPathForSource:(VECaptureSource *)source;
 @end
 
 /* Keeps the types of the method, which are a part of its name here. */
@@ -396,11 +395,6 @@ int main(void)
   [panel toggleRecording: nil];
   PASS(![panel isRecording] && [[panel statusText] length] > 0,
        "Audio Only without any sound is refused and the reason is given");
-  NSString *path = [panel newRecordingPathForSource:
-                     [[sources selectedItem] representedObject]];
-  PASS([[path lastPathComponent] hasPrefix: _(@"Audio Recording")],
-       "and is named for what it is (%s)",
-       [[path lastPathComponent] UTF8String]);
 
   /* The countdown can be left without a recording. */
   SelectKind(sources, VECaptureKindScreen);

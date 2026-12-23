@@ -496,18 +496,14 @@ static const CGFloat kControlWidth = 280.0;
   return _capture;
 }
 
-/* The place of the recording, without an extension. Sound alone gets a
- * name of its own: "Recording" for something without a picture reads
- * oddly. */
-- (NSString *)newRecordingPathForSource:(VECaptureSource *)source
+/* The place of the recording. The session puts what each file is before the
+ * time in its name. */
+- (NSString *)newRecordingPath
 {
   NSDateFormatter *format = [[NSDateFormatter new] autorelease];
   [format setDateFormat: @"yyyy-MM-dd HH-mm-ss"];
-  NSString *base = source.kind == VECaptureKindAudio
-    ? _(@"Audio Recording") : _(@"Recording");
   return [_folder stringByAppendingPathComponent:
-    [NSString stringWithFormat: @"%@ %@", base,
-              [format stringFromDate: [NSDate date]]]];
+    [format stringFromDate: [NSDate date]]];
 }
 
 - (void)toggleRecording:(id)sender
@@ -588,7 +584,7 @@ static const CGFloat kControlWidth = 280.0;
   [self listenToMicrophone: NO];
   _startTime = [_document.timelineController playheadTime];
   _capture = [[VECaptureController alloc]
-    initWithSetup: setup path: [self newRecordingPathForSource: source]
+    initWithSetup: setup path: [self newRecordingPath]
         countdown: (int)[[_countdownPopup selectedItem] tag] delegate: self];
   if (![_capture start: &error])
     {

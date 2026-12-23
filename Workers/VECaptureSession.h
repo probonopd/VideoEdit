@@ -48,8 +48,8 @@ extern NSString * const VECaptureErrorDomain;
                                     number:(int)number
                                   inFolder:(NSString *)folder;
 
-/* The path is that of the picture without its extension; the other files
- * are named after it. */
+/* The last part of the path is what the files of the recording share, such
+ * as the time; before it each file says what it is: "Voice <time>.mka". */
 - (instancetype)initWithSetup:(VECaptureSetup *)setup
                          path:(NSString *)path;
 
