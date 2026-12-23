@@ -28,7 +28,7 @@ below.
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Use only the good part of a shot | pass | pass | pass | pass | pass | pass | Marks are on frames |
-| Trim on the timeline | pass | pass | part | pass | pass | pass | A readout shows the length; the viewer does not show the picture at the cut |
+| Trim on the timeline | pass | pass | pass | pass | pass | pass | The viewer shows the picture at the edge, the pointer the length and the change |
 | Put a shot between two others | pass | pass | pass | pass | pass | pass | |
 | Remove the middle of a shot | pass | pass | pass | pass | pass | pass | Failed on f88d439, fixed |
 | Delete a shot | pass | pass | pass | pass | pass | pass | Titles, overlays and music follow |
@@ -345,7 +345,7 @@ Status 2026-12-23: fixed, tried.
 **J31. Trimming and moving show too little.** While an edge is dragged the clip disappears; there is no time, no picture
 of the cut and no pointer shape; a move shows no insertion mark. Cuts do not fall on frames (2.02 s, 4.016 s). Owner:
 menus/timeline.
-Status 2026-12-23: fixed; the picture at the cut is still not shown while trimming.
+Status 2026-12-23: fixed, the picture at the edge in the viewer included.
 
 **J32. Undo of an import leaves the files in the library view** until something else redraws it
 (`Controllers/TimelineController.m` `refreshAfterModelChange:` does not tell the library). Owner: model/document.

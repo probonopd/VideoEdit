@@ -10,6 +10,7 @@
 
 @protocol VEMediaEngine;
 @class VEMediaAsset;
+@class VEProject;
 @class VEMediaDrop;
 @class VETimeRange;
 
@@ -65,6 +66,12 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 /* The film was edited: shows its new length and what the picture at the
  * playhead looks like now. */
 - (void)timelineDidChange;
+
+/* Shows another picture for a moment, while something is dragged: one of
+ * this project, or of the film for nil. Position and transport stay where
+ * they are; showAgain brings back what was there. */
+- (void)showForNow:(VEProject *)project atTime:(double)seconds;
+- (void)showAgain;
 
 /* Current in/out range in media seconds (source mode). */
 - (double)inPoint;

@@ -780,7 +780,7 @@
 "Anything you want to remember about this project" = "Anything you want to remember about this project";
 "Frees the space on the disk. Your media and your project stay as they are" = "Frees the space on the disk. Your media and your project stay as they are";
 "Keyframes" = "Keyframes";
-"%.2f s" = "%.2f s";
+"%.2f s (%+.2f s)" = "%.2f s (%+.2f s)";
 "The hardware encoder %@ cannot encode with these settings on this system." = "The hardware encoder %@ cannot encode with these settings on this system.";
 "The selected GPU acceleration has no encoder for this codec." = "The selected GPU acceleration has no encoder for this codec.";
 "No %@ encoder on this system can write these settings." = "No %@ encoder on this system can write these settings.";

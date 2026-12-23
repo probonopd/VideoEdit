@@ -1178,6 +1178,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _trimEdge = edge;
       _trimPreviewTime = edge == VETrimEdgeLeft ? clip.timelineStart
                                                 : clip.timelineEnd;
+      [self tellTrimming];
       [self invalidateCursorRectsForActiveCursor];
       [[NSCursor resizeLeftRightCursor] set];
       return;
@@ -1230,6 +1231,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           [self snappedTime: [_layout timeForX: p.x]
                   excluding: @[ _trimClipID ]]];
         [self setNeedsDisplay: YES];
+        [self tellTrimming];
         [[NSCursor resizeLeftRightCursor] set];
         break;
 
@@ -1338,6 +1340,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)resetDragState
 {
+  BOOL wasTrimming = _dragMode == VEDragModeTrim;
   _dragMode = VEDragModeNone;
   [_moveAnchorClipID release];
   _moveAnchorClipID = nil;
@@ -1345,6 +1348,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_trimClipID release];
   _trimClipID = nil;
   _rubberBandRect = NSZeroRect;
+  if (wasTrimming
+      && [_delegate respondsToSelector: @selector(timelineViewDidEndTrimming:)])
+    [_delegate timelineViewDidEndTrimming: self];
 }
 
 - (void)resetCursorRects
@@ -1502,6 +1508,29 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (length > longest)
     length = MAX(1.0, floor(longest * fps + 1e-6)) / fps;
   return left ? clip.timelineEnd - length : clip.timelineStart + length;
+}
+
+- (void)tellTrimming
+{
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:isTrimmingClipWithID:edge:toTime:)])
+    [_delegate timelineView: self
+       isTrimmingClipWithID: _trimClipID
+                       edge: _trimEdge
+                     toTime: _trimPreviewTime];
+}
+
+/* The length the clip would have, and what that is more or less than now. */
+- (NSString *)trimReadout
+{
+  VEClip *clip = [[self timeline] clipWithID: _trimClipID];
+  double length = _trimEdge == VETrimEdgeLeft
+    ? clip.timelineEnd - _trimPreviewTime
+    : _trimPreviewTime - clip.timelineStart;
+  double change = length - (clip.timelineEnd - clip.timelineStart);
+  if (fabs(change) < 0.005)
+    change = 0.0;
+  return [NSString stringWithFormat: _(@"%.2f s (%+.2f s)"), length, change];
 }
 
 - (void)finishTrimDrag
@@ -2960,9 +2989,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
           w = [_layout xForTime: _trimPreviewTime] - x;
         }
       [self drawGhostRect: NSMakeRect(x, y + 1, w, h)];
-      double length = _trimEdge == VETrimEdgeLeft
-        ? originalEnd - _trimPreviewTime : _trimPreviewTime - originalStart;
-      [self drawReadout: [NSString stringWithFormat: _(@"%.2f s"), length]
+      [self drawReadout: [self trimReadout]
                     atX: [_layout xForTime: _trimPreviewTime]
                   inRow: NSMakeRect(x, y, w, h)];
     }
@@ -3005,7 +3032,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (void)drawReadout:(NSString *)text atX:(CGFloat)x inRow:(NSRect)row
 {
   NSDictionary *attributes = @{
-    NSFontAttributeName: [self clipLabelFont],
+    NSFontAttributeName: [NSFont systemFontOfSize: 11],
     NSForegroundColorAttributeName: [NSColor whiteColor]
   };
   NSSize size = [text sizeWithAttributes: attributes];

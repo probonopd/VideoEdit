@@ -62,6 +62,8 @@
   _timelineView.delegate = nil;
   [_waveformStore release];
   [_transitionPlaces release];
+  [_trimClipID release];
+  [_trimProject release];
   [super dealloc];
 }
 

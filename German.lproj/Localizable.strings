@@ -780,7 +780,7 @@
 "Anything you want to remember about this project" = "Alles, was man sich zu diesem Projekt merken möchte";
 "Frees the space on the disk. Your media and your project stay as they are" = "Gibt den Platz auf der Festplatte frei. Medien und Projekt bleiben, wie sie sind";
 "Keyframes" = "Keyframes";
-"%.2f s" = "%.2f s";
+"%.2f s (%+.2f s)" = "%.2f s (%+.2f s)";
 "The hardware encoder %@ cannot encode with these settings on this system." = "Der Hardware-Encoder %@ kann auf diesem System mit diesen Einstellungen nicht kodieren.";
 "The selected GPU acceleration has no encoder for this codec." = "Die gewählte GPU-Beschleunigung hat keinen Encoder für diesen Codec.";
 "No %@ encoder on this system can write these settings." = "Kein Encoder für %@ auf diesem System kann mit diesen Einstellungen schreiben.";

@@ -54,6 +54,13 @@
        requestTrimClipWithID:(NSString *)clipID
                         edge:(VETrimEdge)edge
                        toTime:(double)time;
+/* Sent while the edge is dragged, and when it is over whether it was let go
+ * or given up. */
+- (void)timelineView:(id)view
+     isTrimmingClipWithID:(NSString *)clipID
+                     edge:(VETrimEdge)edge
+                   toTime:(double)time;
+- (void)timelineViewDidEndTrimming:(id)view;
 - (void)timelineView:(id)view
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
