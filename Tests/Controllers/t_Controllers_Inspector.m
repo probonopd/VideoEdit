@@ -581,6 +581,20 @@ static void testProject(VideoDocument *document)
   letItFollow();
 }
 
+/* The size of the viewer's picture, once it is upright or not. */
+static NSSize pictureOnceUpright(VideoDocument *document, BOOL upright)
+{
+  NSSize shown = NSZeroSize;
+  for (int i = 0; i < 200; i++)
+    {
+      shown = [[document.engine renderFrameAtTime: 0.0] size];
+      if ((shown.height > shown.width) == upright)
+        break;
+      letItFollow();
+    }
+  return shown;
+}
+
 /* The film's frame and rate, and what clips of another shape do in it. */
 static void testFormat(VideoDocument *document, VEClip *clip)
 {
@@ -604,13 +618,13 @@ static void testFormat(VideoDocument *document, VEClip *clip)
        && settings.fps == 29.97, "it can be made upright");
   PASS_EQUAL([document.commandStack topUndoCommandName], @"Frame Size",
              "which is one step");
-  NSSize shown = [[document.engine renderFrameAtTime: 0.0] size];
+  NSSize shown = pictureOnceUpright(document, YES);
   PASS(shown.height > shown.width, "the viewer follows (%g x %g)",
        shown.width, shown.height);
   [document.mainWindowController handleUndo: nil];
   letItFollow();
   PASS(settings.width == 1920 && settings.height == 1080, "and is undone");
-  shown = [[document.engine renderFrameAtTime: 0.0] size];
+  shown = pictureOnceUpright(document, NO);
   PASS(shown.width > shown.height, "in the viewer, too");
 
   choose(@"project.frame-size", @"Same as First Clip (1440 x 1080)");
