@@ -478,6 +478,51 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
 
 #pragma mark - Opened media
 
+/* Asked for a small picture with transparency, FFmpeg's reader first
+ * converts the whole picture of the file to RGBA and that is then scaled,
+ * which for Full HD takes longer than decoding it. Large video that has no
+ * transparency is therefore scaled as it is and converted afterwards, by
+ * mlt_frame_get_image, to what was asked for. Small video costs little
+ * either way and keeps its full colour resolution. */
+static int VEGetImageScaledFirst(mlt_frame frame, uint8_t **image,
+                                 mlt_image_format *format, int *width,
+                                 int *height, int writable)
+{
+  mlt_properties p = MLT_FRAME_PROPERTIES(frame);
+  int w = mlt_properties_get_int(p, "meta.media.width");
+  int h = mlt_properties_get_int(p, "meta.media.height");
+  if (*format == mlt_image_rgba && w * h >= 1280 * 720
+      && *width < w && *height < h)
+    *format = mlt_image_yuv420p;
+  return mlt_frame_get_image(frame, image, format, width, height, writable);
+}
+
+static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
+{
+  mlt_frame_push_get_image(frame, VEGetImageScaledFirst);
+  return frame;
+}
+
+/* Only for the picture on the screen: it is a filter of this process, and
+ * marked like the loader's own ones it is not written into the film's
+ * description. */
+- (void)scaleBeforeConverting:(mlt_producer)source
+{
+  mlt_properties p = MLT_PRODUCER_PROPERTIES(source);
+  NSString *stream = [NSString stringWithFormat:
+    @"meta.media.%d.codec.pix_fmt", mlt_properties_get_int(p, "video_index")];
+  const char *pixels = mlt_properties_get(p, [stream UTF8String]);
+  if (pixels == NULL || (strcmp(pixels, "yuv420p") != 0
+                         && strcmp(pixels, "yuvj420p") != 0
+                         && strcmp(pixels, "yuv420p10le") != 0))
+    return;
+  mlt_filter filter = mlt_filter_new();
+  filter->process = VEScaleFirst;
+  mlt_properties_set_int(MLT_FILTER_PROPERTIES(filter), "_loader", 1);
+  mlt_producer_attach(source, filter);
+  mlt_filter_close(filter);
+}
+
 /* A cut of opened media for one clip: its own range over a decoder that
  * no other clip of this graph uses.
  *
@@ -512,6 +557,7 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
         mlt_properties_set_int(MLT_PRODUCER_PROPERTIES(source),
                                name.UTF8String,
                                [properties[name] intValue]);
+      [self scaleBeforeConverting: source];
       [opened addObject: [NSValue valueWithPointer: source]];
     }
   _sourcesInUse[key] = @(used + 1);
