@@ -17,7 +17,6 @@
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #import "Testing.h"
-#import "VEAddRecordingCommand.h"
 #import "VideoDocument.h"
 #import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
@@ -41,6 +40,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
 
@@ -649,15 +649,14 @@ static void auditLibraryAndPanels(void)
   audit(@"Adding media to the film", ^{
     [library addAssetsToTimeline: @[ [project assetWithID: @"unused"] ]]; });
 
-  VEMediaAsset *recorded = [[[VEMediaAsset alloc] init] autorelease];
-  recorded.uniqueID = @"recorded";
-  recorded.name = @"recorded";
-  recorded.mediaType = VEMediaTypeAudio;
-  recorded.durationSeconds = 2.0;
-  recorded.hasAudio = YES;
-  auditCommand(@"A recording", [[VEAddRecordingCommand alloc]
-    initWithProject: project asset: recorded atTime: 1.0]);
-
+  VEMediaAsset *voice = [[[VEMediaAsset alloc] init] autorelease];
+  voice.uniqueID = @"voice";
+  voice.name = @"voice";
+  voice.mediaType = VEMediaTypeAudio;
+  voice.durationSeconds = 2.0;
+  /* Beside the music, so that it needs a track of its own. */
+  auditCommand(@"Voice-over", [[VEAddRecordingCommand alloc]
+    initWithProject: project asset: voice atTime: 1.0]);
   auditCommand(@"Removing media in use", [[VERemoveAssetsCommand alloc]
     initWithProject: project assetIDs: @[ @"dog" ]]);
   VESubtitle *hello = [VESubtitle subtitleWithStart: 1.0 end: 2.0

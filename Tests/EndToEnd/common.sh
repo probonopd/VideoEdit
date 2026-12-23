@@ -88,6 +88,15 @@ widget_id() {
     '$2 == c && $3 == t && $10 == w { print $9; exit }'
 }
 
+# Chooses an item of a top level menu by its place in the menu bar and its
+# title; the place of an item changes with every new command.
+choose_item() {
+  item=$(drive menu | awk -F'\t' -v m="$1" -v t="$2" \
+    '$1 == 0 { top = $2 } $1 == 1 && top == m && $3 == t { print $2; exit }')
+  [ -n "$item" ] || fail "no menu item \"$2\""
+  drive menu_invoke "$1" "$item" >/dev/null
+}
+
 # X11 coordinates of the centre of a widget's screen_frame; GNUstep's y
 # grows upwards, X11's downwards.
 center_of() {

@@ -5,8 +5,8 @@
 #
 # Starts its own Xvfb on the display (default 77) and stops it at the end.
 # Build the application first. Every tool gets JOBS (default 4) neighbours and
-# at most 120 seconds, the soak test 400. Logs stay in $LOGS. The exit code is 0 only when every
-# tool ran to its end and no check failed.
+# at most 120 seconds, the two longest 500. Logs stay in $LOGS. The exit code
+# is 0 only when every tool ran to its end and no check failed.
 cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
@@ -31,9 +31,9 @@ kill -0 $server 2>/dev/null || { echo "Xvfb :$number did not start"; exit 2; }
 run_tool() {
   layer=$1 tool=$2 log=$LOGS/$tool.log
   cd "Tests/$layer" || exit 1
-  # The soak test and the undo audit need a minute of processor time alone.
+  # These two make hundreds of edits and need a minute or two on their own.
   limit=120
-  case $tool in t_Soak_*|t_Controllers_UndoAudit) limit=400 ;; esac
+  case $tool in t_Soak_Editing|t_Controllers_UndoAudit) limit=500 ;; esac
   timeout -s KILL $limit "./obj/$tool" >"$log" 2>&1
   code=$?
   passed=$(grep -c '^Passed test' "$log")

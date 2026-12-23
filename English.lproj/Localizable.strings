@@ -48,7 +48,6 @@
 "Auto (none)" = "Auto (none)";
 "Automatic" = "Automatic";
 "Background:" = "Background:";
-"Balance" = "Balance";
 "Blank Project" = "Blank Project";
 "Blend Mode" = "Blend Mode";
 "Blue" = "Blue";
@@ -64,7 +63,7 @@
 "Center" = "Center";
 "Centered Title" = "Centered Title";
 "Choose File..." = "Choose File...";
-"Choose Lookup Table" = "Choose LUT";
+"Choose LUT" = "Choose LUT";
 "Choose a Template" = "Choose a Template";
 "Choose the folder the media was moved to" = "Choose the folder the media was moved to";
 "Clear Recent Items" = "Clear Recent Items";
@@ -113,9 +112,7 @@
 "Elapsed: %@" = "Elapsed: %@";
 "Elapsed: 00:00" = "Elapsed: 00:00";
 "Empty timeline with default tracks" = "Empty timeline with default tracks";
-"End the part of the media to add here" = "End the part of the media to add here";
 "Enter Full Screen" = "Enter Full Screen";
-"Enter title text" = "Enter title text";
 "Enter watermark text" = "Enter watermark text";
 "Entire Screen" = "Entire Screen";
 "Exclusion" = "Exclusion";
@@ -146,7 +143,6 @@
 "Font:" = "Font:";
 "Format:" = "Format:";
 "Frame Rate:" = "Frame Rate:";
-"Frame Size:" = "Frame Size:";
 "From:" = "From:";
 "Full Screen" = "Full Screen";
 "Full Screen (Shift Command F)" = "Full Screen (Shift Command F)";
@@ -179,8 +175,6 @@
 "Include Chapter Markers" = "Include Chapter Markers";
 "Inspector" = "Inspector";
 "Intel GPU detected - VAAPI available" = "Intel GPU detected - VAAPI available";
-"Intel VAAPI (via iHD driver)" = "Intel VAAPI (via iHD driver)";
-"Invalid Settings" = "Invalid Settings";
 "Kind" = "Kind";
 "Label Color" = "Label Color";
 "Large" = "Large";
@@ -190,7 +184,6 @@
 "Locate Folder..." = "Locate Folder...";
 "Locate Missing Media" = "Locate Missing Media";
 "Looks" = "Looks";
-"Lookup Table" = "Lookup Table";
 "Lower Third" = "Lower Third";
 "MP4" = "MP4";
 "Marker" = "Marker";
@@ -242,7 +235,6 @@
 "Open Recent" = "Open Recent";
 "Open..." = "Open...";
 "Orange" = "Orange";
-"Output Path:" = "Output Path:";
 "Overlay" = "Overlay";
 "Pan Left" = "Pan Left";
 "Pan Right" = "Pan Right";
@@ -448,7 +440,6 @@
 "Window" = "Window";
 "Wipe Left" = "Wipe Left";
 "Wipe Right" = "Wipe Right";
-"Write After:" = "Write After:";
 "Yellow" = "Yellow";
 "YouTube Intro" = "YouTube Intro";
 "Zoom" = "Zoom";
@@ -1004,7 +995,7 @@
 "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film" = "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film";
 "Choose a video effect for the clip, such as Brightness, Box Blur or a LUT" = "Choose a video effect for the clip, such as Brightness, Box Blur or a LUT";
 "Choose an audio effect for the clip, such as a Compressor, Reverb or a Noise Gate" = "Choose an audio effect for the clip, such as a Compressor, Reverb or a Noise Gate";
-"A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
+"Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "A piece of media in the timeline. Cutting or changing it never touches the file it comes from.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12.";
@@ -1117,3 +1108,5 @@
 "Position X:" = "Position X:";
 "Position Y:" = "Position Y:";
 "Time stretching: voices and music keep their pitch instead of getting higher when faster or lower when slower" = "Time stretching: voices and music keep their pitch instead of getting higher when faster or lower when slower";
+"Pan" = "Pan";
+"The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture.";

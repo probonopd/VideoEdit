@@ -48,7 +48,6 @@
 "Auto (none)" = "Automatisch (keine)";
 "Automatic" = "Automatisch";
 "Background:" = "Hintergrund:";
-"Balance" = "Balance";
 "Blank Project" = "Leeres Projekt";
 "Blend Mode" = "Füllmethode";
 "Blue" = "Blau";
@@ -64,7 +63,7 @@
 "Center" = "Mitte";
 "Centered Title" = "Zentrierter Titel";
 "Choose File..." = "Datei wählen …";
-"Choose Lookup Table" = "LUT wählen";
+"Choose LUT" = "LUT wählen";
 "Choose a Template" = "Vorlage wählen";
 "Choose the folder the media was moved to" = "Den Ordner wählen, in den die Medien verschoben wurden";
 "Clear Recent Items" = "Liste leeren";
@@ -113,9 +112,7 @@
 "Elapsed: %@" = "Vergangen: %@";
 "Elapsed: 00:00" = "Vergangen: 00:00";
 "Empty timeline with default tracks" = "Leere Zeitleiste mit den üblichen Spuren";
-"End the part of the media to add here" = "Hier endet der Teil der Medien, der hinzugefügt wird";
 "Enter Full Screen" = "Vollbild";
-"Enter title text" = "Titeltext eingeben";
 "Enter watermark text" = "Text des Wasserzeichens eingeben";
 "Entire Screen" = "Ganzer Bildschirm";
 "Exclusion" = "Ausschluss";
@@ -146,7 +143,6 @@
 "Font:" = "Schrift:";
 "Format:" = "Format:";
 "Frame Rate:" = "Bildrate:";
-"Frame Size:" = "Bildgröße:";
 "From:" = "Von:";
 "Full Screen" = "Vollbild";
 "Full Screen (Shift Command F)" = "Vollbild (Umschalt Befehl F)";
@@ -179,8 +175,6 @@
 "Include Chapter Markers" = "Kapitelmarken einfügen";
 "Inspector" = "Informationen";
 "Intel GPU detected - VAAPI available" = "Intel-GPU gefunden - VAAPI verfügbar";
-"Intel VAAPI (via iHD driver)" = "Intel VAAPI (über iHD-Treiber)";
-"Invalid Settings" = "Ungültige Einstellungen";
 "Kind" = "Art";
 "Label Color" = "Etikettfarbe";
 "Large" = "Groß";
@@ -190,7 +184,6 @@
 "Locate Folder..." = "Ordner suchen …";
 "Locate Missing Media" = "Fehlende Medien suchen";
 "Looks" = "Looks";
-"Lookup Table" = "Farbtabelle";
 "Lower Third" = "Bauchbinde";
 "MP4" = "MP4";
 "Marker" = "Marker";
@@ -242,7 +235,6 @@
 "Open Recent" = "Zuletzt benutzt";
 "Open..." = "Öffnen …";
 "Orange" = "Orange";
-"Output Path:" = "Zielort:";
 "Overlay" = "Ineinanderkopieren";
 "Pan Left" = "Nach links schwenken";
 "Pan Right" = "Nach rechts schwenken";
@@ -448,7 +440,6 @@
 "Window" = "Fenster";
 "Wipe Left" = "Nach links wischen";
 "Wipe Right" = "Nach rechts wischen";
-"Write After:" = "Schreiben nach:";
 "Yellow" = "Gelb";
 "YouTube Intro" = "YouTube-Intro";
 "Zoom" = "Zoom";
@@ -1004,7 +995,7 @@
 "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film" = "Eine Farbe für den Clip in der Zeitleiste, um Clips zu gruppieren oder wiederzufinden. Sie ist nicht Teil des Films";
 "Choose a video effect for the clip, such as Brightness, Box Blur or a LUT" = "Einen Videoeffekt für den Clip wählen, etwa Helligkeit, Box Blur oder eine LUT";
 "Choose an audio effect for the clip, such as a Compressor, Reverb or a Noise Gate" = "Einen Audioeffekt für den Clip wählen, etwa Kompressor, Hall oder ein Noise Gate";
-"A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Eine Datei, auch LUT genannt, die für jede Farbe angibt, welche an ihre Stelle tritt. Kameras und Koloristen geben damit einen Look weiter.";
+"Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup-Tabelle: eine Datei, die für jede Farbe angibt, welche an ihre Stelle tritt. Kameras und Koloristen geben damit einen Look weiter.";
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "Eine Notiz zu einem Zeitpunkt des Films, auf dem Lineal der Zeitleiste. Die Abspielposition kann von einem zum nächsten springen.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "Ein Stück Medium in der Zeitleiste. Schneiden oder Ändern rührt die Datei, aus der er stammt, nie an.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "Eine Stelle im Film als Stunden, Minuten, Sekunden und Bilder, zum Beispiel 00:01:30:12.";
@@ -1117,3 +1108,5 @@
 "Position X:" = "Position X:";
 "Position Y:" = "Position Y:";
 "Time stretching: voices and music keep their pitch instead of getting higher when faster or lower when slower" = "Time-Stretching: Stimmen und Musik behalten ihre Tonhöhe, statt schneller höher oder langsamer tiefer zu werden";
+"Pan" = "Pan";
+"The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "Die Wörter des Titels. Die Eingabetaste beginnt eine neue Zeile; mehrere Zeilen im Stil Rolltitel laufen durch das Bild nach oben.";

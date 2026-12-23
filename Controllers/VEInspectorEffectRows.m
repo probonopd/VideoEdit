@@ -457,7 +457,7 @@ typedef struct
 - (NSString *)chooseEffectFile
 {
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: _(@"Choose Lookup Table")];
+  [panel setTitle: _(@"Choose LUT")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
