@@ -18,6 +18,7 @@
   void (^_mutation)(VEClip *clip);
   NSDictionary *_before;
   VELengthChange *_lengthChange;
+  BOOL _movesClips;
 }
 
 @synthesize coalescingKey = _coalescingKey;
@@ -69,7 +70,13 @@
 
   _mutation(clip);
   [_lengthChange moveFollowingClips];
+  _movesClips = [_lengthChange hasMovedClips];
   return YES;
+}
+
+- (BOOL)repeatsAfterMerge
+{
+  return _movesClips;
 }
 
 - (void)undo
@@ -89,6 +96,11 @@
   VEClip *clip = [self targetClip];
   if (clip == nil || _mutation == nil)
     return;
+  /* A part of a group meets what the parts before it make of the film,
+   * which a merge has changed. */
+  [_lengthChange release];
+  _lengthChange = [[VELengthChange alloc] initWithTimeline:_timeline
+                                                      clip:clip];
   _mutation(clip);
   [_lengthChange moveFollowingClips];
 }
@@ -114,6 +126,7 @@
   void (^newer)(VEClip *clip) = [other->_mutation copy];
   [_mutation release];
   _mutation = newer;
+  _movesClips = _movesClips || other->_movesClips;
   return YES;
 }
 

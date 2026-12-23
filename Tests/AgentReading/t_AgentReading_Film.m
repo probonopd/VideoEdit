@@ -173,6 +173,15 @@ static void TestTimeline(void)
   PASS([all[@"transitions"][@"in"][@"id"] isEqual: @"dissolve"]
        && all[@"transitions"][@"out"] == nil,
        "a transition is told at the edge where it is seen");
+  PASS(all[@"transitions"][@"in"][@"plays"] == nil,
+       "without more when it plays as long as it was set");
+  clips[0].transitionOut.durationSeconds = 3.0;
+  NSDictionary *squeezed = VEReading(document, @"getClip",
+                                     @{ @"clip": clip.uniqueID }, &error);
+  PASS([squeezed[@"transitions"][@"in"][@"duration"] isEqual: @3]
+       && [squeezed[@"transitions"][@"in"][@"plays"] isEqual: @0.5],
+       "and with it when its clips are too short for it");
+  clips[0].transitionOut.durationSeconds = 0.5;
 
   PASS_EQUAL(VEReading(document, @"getTimeline", @{ @"clip": clip.uniqueID },
                        &error), all,

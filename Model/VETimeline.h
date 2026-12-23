@@ -155,6 +155,17 @@
 /* How far the next storyline clip overlaps this one, in seconds. */
 - (double)overlapAfterClip:(VEClip *)clip;
 
+/* How many seconds the transition at an edge of a clip plays; 0 for a cut.
+ * It gets shorter with its clips and becomes longer again with them, so this
+ * can be less than what it was set to. */
+- (double)playedLengthOfTransitionAtEdge:(VETransitionEdge)edge
+                                  ofClip:(VEClip *)clip;
+
+/* What to tell the user when it plays shorter than it was set to; nil when
+ * it does not. */
+- (NSString *)noteOnTransitionAtEdge:(VETransitionEdge)edge
+                              ofClip:(VEClip *)clip;
+
 /* --- queries --- */
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range

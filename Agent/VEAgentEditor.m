@@ -9,6 +9,7 @@
 #import "VEAgentControllerPrivate.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
+#import "VEEditingCommands.h"
 #import "VEProject.h"
 #import "VideoDocument.h"
 
@@ -203,11 +204,80 @@ const NSUInteger VEMostOperations = 500;
           overlaps[[NSString stringWithFormat: @"%@ %@", clips[i].uniqueID,
                              clips[j].uniqueID]] =
             [NSString stringWithFormat: @"Two clips now lie over each other "
-              @"on %@ at %@, because clips moved along with their pictures. "
-              @"Move or trim one of them.", [timeline nameForTrack: track],
+              @"on %@ at %@. Move or trim one of them.",
+              [timeline nameForTrack: track],
               VESeconds(clips[j].timelineStart)];
     }
   return overlaps;
+}
+
+/* How long every transition plays, by its clip and edge. */
++ (NSDictionary<NSString *, NSNumber *> *)transitionsIn:(VETimeline *)timeline
+{
+  NSMutableDictionary *played = [NSMutableDictionary dictionary];
+  for (VEClip *clip in [timeline allClips])
+    {
+      if (clip.transitionIn != nil)
+        played[[clip.uniqueID stringByAppendingString: @" start"]] =
+          @([timeline playedLengthOfTransitionAtEdge: VETransitionEdgeIn
+                                              ofClip: clip]);
+      if (clip.transitionOut != nil)
+        played[[clip.uniqueID stringByAppendingString: @" end"]] =
+          @([timeline playedLengthOfTransitionAtEdge: VETransitionEdgeOut
+                                              ofClip: clip]);
+    }
+  return played;
+}
+
+/* Transitions that play shorter than before and than they were set to. */
++ (NSArray<NSString *> *)textsOfTransitionsIn:(VETimeline *)timeline
+                                 shorterThan:(NSDictionary *)before
+{
+  NSMutableArray *texts = [NSMutableArray array];
+  for (VEClip *clip in [timeline allClips])
+    for (NSNumber *edge in @[ @(VETransitionEdgeIn), @(VETransitionEdgeOut) ])
+      {
+        BOOL begins = [edge integerValue] == VETransitionEdgeIn;
+        VETransitionModel *transition =
+          begins ? clip.transitionIn : clip.transitionOut;
+        if (transition == nil
+            || [timeline noteOnTransitionAtEdge: [edge integerValue]
+                                         ofClip: clip] == nil)
+          continue;
+        double played = [timeline
+          playedLengthOfTransitionAtEdge: [edge integerValue] ofClip: clip];
+        NSNumber *old = before[[clip.uniqueID stringByAppendingString:
+                                 begins ? @" start" : @" end"]];
+        if (old != nil && played > [old doubleValue] - 1e-6)
+          continue;
+        [texts addObject: [NSString stringWithFormat: @"The transition %@ at "
+          @"the %@ of the clip at %@ on %@ now plays for %@ instead of %@, "
+          @"because a clip became too short for it.", transition.transitionID,
+          begins ? @"start" : @"end", VESeconds(clip.timelineStart),
+          [timeline nameForTrack:
+            [timeline trackContainingClipID: clip.uniqueID]],
+          VESeconds(played), VESeconds(transition.durationSeconds)]];
+      }
+  return texts;
+}
+
+/* Clips that moved along with the storyline and could not stay over their
+ * picture, with the seconds that they begin later. */
++ (NSArray<NSString *> *)textsOfDelays:(NSDictionary<NSString *, NSNumber *> *)
+  delays in:(VETimeline *)timeline
+{
+  NSMutableArray *texts = [NSMutableArray array];
+  for (NSString *clipID in delays)
+    {
+      VEClip *clip = [timeline clipWithID: clipID];
+      if (clip != nil)
+        [texts addObject: [NSString stringWithFormat: @"A clip on %@ now "
+          @"begins at %@, %@ later than its picture, because the clip before "
+          @"it ends there.",
+          [timeline nameForTrack: [timeline trackContainingClipID: clipID]],
+          VESeconds(clip.timelineStart), VESeconds([delays[clipID] doubleValue])]];
+    }
+  return [texts sortedArrayUsingSelector: @selector(compare:)];
 }
 
 + (NSDictionary *)answerForOperations:(NSArray *)ops
@@ -222,11 +292,24 @@ const NSUInteger VEMostOperations = 500;
                       autorelease];
   double before = [project.timeline totalDuration];
   NSDictionary *overlapsBefore = [self overlapsIn: project.timeline];
+  NSDictionary *playedBefore = [self transitionsIn: project.timeline];
   VEBatchCommand *batch = [self commandForOperations: ops label: label
     project: project changes: changes run: run error: error];
   if (batch == nil)
     return nil;
+  NSMutableDictionary<NSString *, NSNumber *> *delays =
+    [NSMutableDictionary dictionary];
+  id listener = [[NSNotificationCenter defaultCenter]
+    addObserverForName: VEClipsGaveWayNotification
+                object: project.timeline
+                 queue: nil
+            usingBlock: ^(NSNotification *note) {
+    for (NSString *clipID in [note userInfo])
+      delays[clipID] = @([delays[clipID] doubleValue]
+                         + [[note userInfo][clipID] doubleValue]);
+  }];
   BOOL done = execute(batch);
+  [[NSNotificationCenter defaultCenter] removeObserver: listener];
   [run end];
   if (!done)
     {
@@ -243,9 +326,14 @@ const NSUInteger VEMostOperations = 500;
   NSMutableDictionary *overlaps = [NSMutableDictionary
     dictionaryWithDictionary: [self overlapsIn: project.timeline]];
   [overlaps removeObjectsForKeys: [overlapsBefore allKeys]];
-  if ([overlaps count] > 0)
-    answer[@"warnings"] = [[overlaps allValues]
-      sortedArrayUsingSelector: @selector(compare:)];
+  NSArray<NSString *> *warnings =
+    [[[overlaps allValues] sortedArrayUsingSelector: @selector(compare:)]
+      arrayByAddingObjectsFromArray:
+        [self textsOfDelays: delays in: project.timeline]];
+  warnings = [warnings arrayByAddingObjectsFromArray:
+    [self textsOfTransitionsIn: project.timeline shorterThan: playedBefore]];
+  if ([warnings count] > 0)
+    answer[@"warnings"] = warnings;
   if ([[run names] count] > 0)
     answer[@"names"] = [run names];
   return answer;

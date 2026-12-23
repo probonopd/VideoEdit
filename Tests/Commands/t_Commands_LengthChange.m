@@ -54,6 +54,160 @@ static VECommand *speedOf(VETimeline *timeline, NSArray *clips, double speed)
                                       commands: parts] autorelease];
 }
 
+static VETimeline *filmWithTwoTitles(void)
+{
+  VETimeline *timeline = [[VETimeline new] autorelease];
+  addClip(timeline, VETrackKindMain, 0, 10);
+  addClip(timeline, VETrackKindMain, 10, 10);
+  addClip(timeline, VETrackKindTitles, 8, 4);
+  addClip(timeline, VETrackKindTitles, 12.5, 1.5);
+  addClip(timeline, VETrackKindTitles, 14, 1);
+  addClip(timeline, VETrackKindTitles, 17, 1);
+  return timeline;
+}
+
+static VECommand *trimTo(VETimeline *timeline, double end)
+{
+  return [[[VETrimClipCommand alloc] initWithTimeline: timeline
+    clipID: timeline.mainTrack.clips[0].uniqueID edge: VETrimEdgeRight
+    toBoundaryTime: end] autorelease];
+}
+
+@interface Listener : NSObject
+{
+@public
+  NSUInteger count;
+}
+@end
+@implementation Listener
+- (void)gaveWay:(NSNotification *)notification
+{
+  count += [[notification userInfo] count];
+}
+@end
+
+/* What moves along with the picture must not end up under or over a clip
+ * that it was beside. */
+static void testNoNewOverlaps(void)
+{
+  Listener *listener = [[Listener new] autorelease];
+  [[NSNotificationCenter defaultCenter] addObserver: listener
+    selector: @selector(gaveWay:) name: VEClipsGaveWayNotification object: nil];
+
+  VETimeline *film = filmWithTwoTitles();
+  VECommandStack *stack = [[VECommandStack new] autorelease];
+  [stack executeCommand: trimTo(film, 5.0)];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+             "after a trim each clip begins no earlier than the one before "
+             "it ends");
+  PASS(listener->count == 3, "and who listens learns which gave way");
+  [stack undo];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12.5-14 14-15 17-18",
+             "undo");
+  [stack redo];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+             "redo");
+  [stack undo];
+  listener->count = 0;
+  [stack executeCommand: trimTo(film, 9.5)];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 16.5-17.5",
+             "where there is room they stay over their pictures");
+  PASS(listener->count == 0, "and nobody hears of it");
+  [stack undo];
+  [stack executeCommand: speedOf(film, @[ film.mainTrack.clips[0] ], 2.0)];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+             "after a change of speed the same");
+  [stack undo];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12.5-14 14-15 17-18",
+             "undo");
+
+  /* Put over each other on purpose they stay so. */
+  film = filmWithTwoTitles();
+  VEClip *over = addClip(film, VETrackKindTitles, 13, 0.5);
+  [stack executeCommand: trimTo(film, 5.0)];
+  PASS(over.timelineStart == 12.5,
+       "a clip that lay over another goes on doing so");
+
+  /* A removal: the title over the picture that is gone meets the next. */
+  film = [[VETimeline new] autorelease];
+  addClip(film, VETrackKindMain, 0, 4);
+  VEClip *gone = addClip(film, VETrackKindMain, 4, 4);
+  addClip(film, VETrackKindMain, 8, 4);
+  addClip(film, VETrackKindTitles, 5, 2);
+  addClip(film, VETrackKindTitles, 8, 2);
+  [stack executeCommand: [[[VERemoveClipsCommand alloc]
+    initWithTimeline: film clipIDs: @[ gone.uniqueID ]] autorelease]];
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"4-6 6-8",
+             "after a removal they follow one another");
+
+  /* Another order of the pictures is another order of their titles. */
+  film = [[VETimeline new] autorelease];
+  VEClip *first = addClip(film, VETrackKindMain, 0, 4);
+  addClip(film, VETrackKindMain, 4, 4);
+  addClip(film, VETrackKindTitles, 1, 2);
+  addClip(film, VETrackKindTitles, 5, 2);
+  [stack executeCommand: [[[VEMoveClipCommand alloc]
+    initWithTimeline: film clipID: first.uniqueID
+       toTrackWithID: film.mainTrack.uniqueID atTime: 8.0] autorelease]];
+  NSArray *starts = [[film trackForKind: VETrackKindTitles].clips
+                      valueForKey: @"timelineStart"];
+  PASS_EQUAL([starts sortedArrayUsingSelector: @selector(compare:)],
+             (@[ @1, @5 ]), "titles change places with their pictures");
+  [[NSNotificationCenter defaultCenter] removeObserver: listener];
+}
+
+static VECommand *sliderAt(VETimeline *timeline, NSArray *clips, double speed)
+{
+  NSMutableArray *parts = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      VEClipStateCommand *part = [[[VEClipStateCommand alloc]
+        initWithTimeline: timeline clipID: clip.uniqueID name: @"Speed"
+                mutation: ^(VEClip *target) { target.speed = speed; }]
+          autorelease];
+      part.coalescingKey = @"speed";
+      [parts addObject: part];
+    }
+  return [parts count] == 1 ? parts[0]
+    : [[[VEGroupCommand alloc] initWithName: @"Speed"
+                                   commands: parts] autorelease];
+}
+
+/* A slider that is dragged there and back is one step, and the film is as
+ * if it had been put to its last place at once. */
+static void testSliderThereAndBack(void)
+{
+  for (int count = 1; count <= 2; count++)
+    {
+      VETimeline *film = filmWithTwoTitles();
+      NSArray *clips = [film.mainTrack.clips
+                         subarrayWithRange: NSMakeRange(0, count)];
+      VECommandStack *stack = [[VECommandStack new] autorelease];
+      for (NSNumber *speed in @[ @2.0, @4.0, @1.6, @1.0 ])
+        [stack executeCommand: sliderAt(film, clips, [speed doubleValue])];
+      PASS_EQUAL(describe(film, VETrackKindTitles),
+                 @"8-12 12.5-14 14-15 17-18",
+                 "%d clips: back at its old speed the film is as before",
+                 count);
+      [stack undo];
+      for (NSNumber *speed in @[ @4.0, @2.0 ])
+        [stack executeCommand: sliderAt(film, clips, [speed doubleValue])];
+      NSString *dragged = describe(film, VETrackKindTitles);
+      VETimeline *other = filmWithTwoTitles();
+      [[[VECommandStack new] autorelease] executeCommand: sliderAt(other,
+        [other.mainTrack.clips subarrayWithRange: NSMakeRange(0, count)],
+        2.0)];
+      PASS_EQUAL(dragged, describe(other, VETrackKindTitles),
+                 "at another as if set at once");
+      [stack undo];
+      PASS_EQUAL(describe(film, VETrackKindTitles),
+                 @"8-12 12.5-14 14-15 17-18", "undo");
+      PASS_EQUAL(describe(film, VETrackKindMain), @"0-10 10-20", "");
+      [stack redo];
+      PASS_EQUAL(describe(film, VETrackKindTitles), dragged, "redo");
+    }
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -125,6 +279,9 @@ int main(void)
   if ([pasted count] == 1)
     PASS(![[pasted[0] uniqueID] isEqualToString: a.uniqueID],
          "a pasted clip is a clip of its own");
+
+  testNoNewOverlaps();
+  testSliderThereAndBack();
 
   [arp release];
   return 0;

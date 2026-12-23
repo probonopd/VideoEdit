@@ -1525,3 +1525,6 @@
 "Add Overlay Clip" = "Overlay-Clip hinzufügen";
 "Apply Motion" = "Bewegung anwenden";
 "The folder %@ does not exist." = "Der Ordner %@ existiert nicht.";
+
+/* A transition that its clips have no room for */
+"Plays for %.2f s instead of %.2f s, because a clip is too short for it." = "Dauert %.2f s statt %.2f s, weil ein Clip dafür zu kurz ist.";
