@@ -24,6 +24,8 @@
 #import "VEProjectSettings.h"
 #import "VERecoveryStore.h"
 #import "VETimeline.h"
+#import "VETimelineLayout.h"
+#import "VETimelineView.h"
 #import "VETrack.h"
 #import "VideoDocument.h"
 
@@ -169,7 +171,7 @@ int main(void)
                   mediaType: VETrackMediaTypeAudio] addClip: music];
   [controller refreshAfterModelChange: nil];
 
-  PASS([controller recordingAtPlayhead] == clip
+  PASS([[controller recordingsMeant] isEqualToArray: @[ clip ]]
        && [[controller soundsRecordedWithClip: clip] count] == 1
        && [[controller soundsRecordedWithClip: clip] firstObject] == heard,
        "a recording and the sound that belongs to it are known");
@@ -209,7 +211,7 @@ int main(void)
   PASS([clip hasZoomAtTime: 3.0]
        && fabs([controller playheadTime] - 2.5) < 0.05,
        "an area that is drawn fills the frame, which is shown");
-  [controller hideArea: NSMakeRect(0.0, 0.0, 0.5, 0.5)];
+  [controller hideArea: NSMakeRect(0.0, 0.0, 0.5, 0.5) fromPlayhead: NO];
   VEEffect *mosaic = [clip.effects lastObject];
   PASS_EQUAL(mosaic.effectID, @"mosaic", "a part of it can be hidden");
   PASS(fabs([mosaic valueForParameterNamed: @"center-x"] - 0.5625) < 0.01
@@ -219,6 +221,61 @@ int main(void)
        [mosaic valueForParameterNamed: @"width"]);
   [document.commandStack undo];
   PASS([clip.effects count] == 0, "with undo");
+
+  /* From the playhead on. */
+  [controller setPlayheadTime: 12.0];
+  [controller hideArea: NSMakeRect(0.0, 0.0, 0.5, 0.5) fromPlayhead: YES];
+  PASS_EQUAL(Lengths(timeline.mainTrack), @"12.0 8.0",
+             "a part of the time is a clip of its own");
+  PASS([[timeline.mainTrack.clips[0] effects] count] == 0
+       && [[timeline.mainTrack.clips[1] effects] count] == 1,
+       "and only that hides the area");
+  [document.commandStack undo];
+  PASS_EQUAL(Lengths(timeline.mainTrack), @"20.0", "in one undo step");
+  while ([document.commandStack canUndo])
+    [document.commandStack undo];
+
+  /* A recording that waiting was cut out of is still one recording. */
+  presser = Press(-1);
+  [controller suggestShorterWaiting];
+  NSUInteger pieces = [timeline.mainTrack.clips count];
+  PASS(pieces == 4 && [[controller recordingsMeant] count] == pieces,
+       "all pieces are selected after waiting was cut out");
+  presser = Press(-1);
+  [controller suggestZoomsToClicks];
+  int zoomed = 0;
+  for (VEClip *piece in timeline.mainTrack.clips)
+    zoomed += [piece.scaleKeyframes count] > 0;
+  PASS(presser->rows == 2 && zoomed == 2,
+       "clicks are found in all of them (%d, %d)", (int)presser->rows, zoomed);
+  [document.commandStack undo];
+  zoomed = 0;
+  for (VEClip *piece in timeline.mainTrack.clips)
+    zoomed += [piece.scaleKeyframes count] > 0;
+  PASS(zoomed == 0, "and one undo takes all zooms out");
+  [controller timelineView].selectedClipIDs =
+    [timeline.mainTrack.clips valueForKey: @"uniqueID"];
+  [controller hideArea: NSMakeRect(0.0, 0.0, 0.5, 0.5) fromPlayhead: NO];
+  NSUInteger hidden = 0;
+  for (VEClip *piece in timeline.mainTrack.clips)
+    hidden += [piece.effects count];
+  PASS(hidden == pieces, "an area is hidden in all of them (%d)", (int)hidden);
+  while ([document.commandStack canUndo])
+    [document.commandStack undo];
+
+  /* The playhead is somewhere else than the selected clip. */
+  VEClip *other = [[VEClip clipWithAssetID: music.assetID] autorelease];
+  other.sourceOut = 5.0;
+  [timeline appendClipsToMain: @[ other ]];
+  [controller refreshAfterModelChange: nil];
+  [controller timelineView].selectedClipIDs = @[ clip.uniqueID ];
+  [controller setPlayheadTime: 22.0];
+  PASS([controller clipToZoom] == clip && [controller clipToHideIn] == clip,
+       "the selected clip is meant when the playhead is elsewhere");
+  [controller chooseAreaToZoomTo];
+  PASS(fabs([controller playheadTime]) < 1e-6,
+       "and the playhead goes to its beginning (%g)",
+       [controller playheadTime]);
 
   [document close];
   [document release];

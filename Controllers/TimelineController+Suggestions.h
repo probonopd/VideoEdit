@@ -12,13 +12,13 @@
  * to do: zooms where something was clicked, and waiting taken out. */
 @interface TimelineController (Suggestions)
 
-/* The recording that is meant: the selected clip, or that on the storyline
- * at the playhead. Nil when it was not made with VideoEdit. */
-- (VEClip *)recordingAtPlayhead;
+/* The recordings that are meant, from left to right: the selected clips, or
+ * that on the storyline at the playhead. Only what was recorded with
+ * VideoEdit. After waiting was cut out of a recording its pieces are
+ * selected, and what follows is meant for all of them. */
+- (NSArray<VEClip *> *)recordingsMeant;
 
 - (void)suggestZoomsToClicks;
-- (void)addZooms:(NSArray<VEClickZoom *> *)zooms
-          toClip:(VEClip *)clip;
 
 - (BOOL)canRemoveZoom;
 - (void)removeZoom;
@@ -27,9 +27,8 @@
 /* The sounds that were recorded together with a clip, and lie under it as
  * they were recorded. */
 - (NSArray<VEClip *> *)soundsRecordedWithClip:(VEClip *)clip;
-/* The ranges are of the recording. A speed of 0 cuts them. */
-- (void)shortenWaiting:(NSArray<NSArray<NSNumber *> *> *)ranges
-                ofClip:(VEClip *)clip
-                 speed:(double)speed;
+/* Each place is a clip, and the begin and end in the seconds of its
+ * recording; they are in the order of the film. A speed of 0 cuts them. */
+- (void)shortenWaiting:(NSArray<NSArray *> *)places speed:(double)speed;
 
 @end
