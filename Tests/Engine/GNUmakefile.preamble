@@ -153,3 +153,6 @@ t_Engine_ExportSpeed_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw
 # It makes thumbnails too.
 t_Engine_MediaSet_OBJC_FILES += $(WORKERS_DIR)/VEThumbnailer.m \
 	$(WORKERS_DIR)/VEThumbnailCache.m
+# It asks what a purpose makes of the encoder.
+t_Engine_ExportSpeed_OBJC_FILES += $(WORKERS_DIR)/VEExportSettings.m \
+	$(WORKERS_DIR)/VEExportFinisher.m

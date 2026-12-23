@@ -34,38 +34,48 @@ typedef struct
   BOOL enlarges;          // NO: a smaller project keeps its size
   double bitsPerPixel;    // of H.264 video
   NSInteger audioIndex;
+  /* How much time x264 takes for a frame, nil for all the time it wants
+   * (its preset "medium"). Measured on Full HD at the bitrate of the
+   * purpose, against medium at the same file size: "faster" costs 0.3 dB
+   * of SSIM (0.4 to 0.7 dB PSNR) on a grainy and on a clean picture for a
+   * fifth less processor time; "veryfast" halves the time and costs 0.8 dB
+   * (0.9 dB PSNR) on grain, and on a screen with text it stays above
+   * 51 dB PSNR. So what is kept or squeezed into a mail is encoded
+   * as carefully as ever, what goes to a web site a little faster, and a
+   * screen recording, which is flat and sharp, much faster. */
+  NSString *preset;
 } VEExportPurposeSpec;
 
 static const VEExportPurposeSpec kPurposes[] = {
   { VEExportPurposeBest, @"Best Quality",
     @"The film as large as the project, with hardly any loss. For keeping, "
-    @"for a television or for working on it further.", 0, NO, 0.20, 3 },
+    @"for a television or for working on it further.", 0, NO, 0.20, 3, nil },
   { VEExportPurposeWeb, @"Web",
     @"Plays in every browser and is accepted by every video site.",
-    1080, NO, 0.12, 1 },
+    1080, NO, 0.12, 1, @"faster" },
   { VEExportPurposeScreen, @"Screen Recording",
     @"Keeps every pixel of the project, so that text stays sharp, in a "
-    @"small file.", 0, NO, 0.10, 1 },
+    @"small file.", 0, NO, 0.10, 1, @"veryfast" },
   { VEExportPurposeUpright, @"Vertical Video 9:16",
     @"Fills the screen of a phone held upright. A film that is wider than "
-    @"high gets black bars above and below.", 1080, YES, 0.12, 1 },
+    @"high gets black bars above and below.", 1080, YES, 0.12, 1, @"faster" },
   { VEExportPurposeMail, @"Small Enough to Mail",
     @"Stays under the 25 MB most mail services accept. The longer the film, "
-    @"the smaller the picture.", 720, NO, 0.10, 0 },
+    @"the smaller the picture.", 720, NO, 0.10, 0, nil },
   { VEExportPurposeSound, @"Audio Only",
     @"Only what is heard, as an M4A file for a phone or a music player.",
-    0, NO, 0, 2 },
+    0, NO, 0, 2, nil },
   { VEExportPurposePicture, @"Still Image",
-    @"The frame at the playhead, as a PNG file.", 0, NO, 0, 0 },
+    @"The frame at the playhead, as a PNG file.", 0, NO, 0, 0, nil },
   { VEExportPurpose720, @"HD 720p",
-    @"For older televisions and players.", 720, YES, 0.15, 1 },
+    @"For older televisions and players.", 720, YES, 0.15, 1, @"faster" },
   { VEExportPurpose1080, @"Full HD 1080p",
-    @"For televisions, projectors and discs.", 1080, YES, 0.15, 1 },
+    @"For televisions, projectors and discs.", 1080, YES, 0.15, 1, @"faster" },
   { VEExportPurpose2160, @"4K 2160p",
     @"For large screens. Only sharper when the shots are 4K as well.",
-    2160, YES, 0.12, 1 },
+    2160, YES, 0.12, 1, @"faster" },
   { VEExportPurposeCustom, @"Custom",
-    @"Container, codec, resolution and bitrate as set below.", 0, NO, 0, 1 },
+    @"Container, codec, resolution and bitrate as set below.", 0, NO, 0, 1, nil },
 };
 static const NSInteger kPurposeCount = sizeof(kPurposes) / sizeof(kPurposes[0]);
 
@@ -309,6 +319,18 @@ static const VEExportPurposeSpec *SpecOf(VEExportPurpose purpose)
   return chapters;
 }
 
+/* The preset of the purpose holds for its codec and at its bitrate. With
+ * less for every pixel a faster encoder shows; then it takes its time. */
+- (NSString *)encoderPreset
+{
+  const VEExportPurposeSpec *spec = SpecOf(_purpose);
+  if (spec->preset == nil || _codec != VEExportCodecH264
+      || _videoKbps < VideoKbps(spec->bitsPerPixel, (int)_width,
+                                (int)_height, _fps))
+    return nil;
+  return spec->preset;
+}
+
 - (NSDictionary *)taskSettingsForProject:(VEProject *)project
 {
   BOOL soundOnly = _purpose == VEExportPurposeSound;
@@ -334,6 +356,8 @@ static const VEExportPurposeSpec *SpecOf(VEExportPurpose purpose)
   if ([_format isEqualToString: VEExportFormatWebM])
     settings[VEExportAudioCodecKey] = @"libopus";
   settings[VEExportGpuTypeKey] = @(_gpuType);
+  if ([self encoderPreset] != nil)
+    settings[VEExportEncoderPresetKey] = [self encoderPreset];
 
   if ([_watermark length] > 0)
     {
