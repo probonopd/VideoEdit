@@ -13,6 +13,10 @@
 #import "VEScreenChooser.h"
 #import "VESoundMeter.h"
 #import "VideoDocument.h"
+#import "MainWindowController.h"
+#import "VEProject.h"
+#import "VETimeline.h"
+#import "ViewerController.h"
 #import "MediaLibraryController+Recording.h"
 #import "TimelineController.h"
 #import "AppDelegate.h"
@@ -28,6 +32,8 @@ static NSString * const kKeysKey = @"VECaptureShowsKeys";
 static NSString * const kRateKey = @"VECaptureFramesPerSecond";
 static NSString * const kCountdownKey = @"VECaptureCountdown";
 
+static NSString * const kHearFilmKey = @"VECaptureHearFilm";
+
 static const CGFloat kControlWidth = 280.0;
 
 @interface VECapturePanel () <VECaptureControllerDelegate>
@@ -40,6 +46,7 @@ static const CGFloat kControlWidth = 280.0;
   NSPopUpButton *_microphonePopup;
   VELevelMeterView *_levelMeter;
   NSButton *_computerSound;
+  NSButton *_hearFilm;
   NSButton *_pointer;
   NSButton *_clicks;
   NSButton *_keys;
@@ -52,7 +59,9 @@ static const CGFloat kControlWidth = 280.0;
   VESoundMeter *_meter;
   NSTimer *_meterTimer;
   NSString *_folder;
+  /* A voice-over needs few of the controls; the others are not shown. */
   BOOL _voiceOver;
+  NSArray *_controls;
   /* A window or an area is being chosen on the screen. */
   BOOL _choosing;
   double _startTime;
@@ -103,6 +112,7 @@ static const CGFloat kControlWidth = 280.0;
   [_document release];
   [_folder release];
   [_window release];
+  [_controls release];
   [super dealloc];
 }
 
@@ -144,6 +154,7 @@ static const CGFloat kControlWidth = 280.0;
 
   NSArray *labels = @[ _(@"Record:"), _(@"Microphone:"), _(@"Level:"),
                        _(@"Show:"), _(@"Frame Rate:"), _(@"Countdown:") ];
+  BOOL all = !_voiceOver;
   VEDialogLayout *layout =
     [[VEDialogLayout alloc] initWithView: [_window contentView]
                                     left: METRICS_CONTENT_SIDE_MARGIN
@@ -153,7 +164,8 @@ static const CGFloat kControlWidth = 280.0;
     toolTip: _(@"What is recorded. A window or an area is chosen on the "
                @"screen when the recording starts; a window that is moved "
                @"is followed.")];
-  [layout addRowWithLabel: labels[0] controls: @[ _sourcePopup ]];
+  if (all)
+    [layout addRowWithLabel: labels[0] controls: @[ _sourcePopup ]];
 
   [layout beginGroup];
   _microphonePopup = [self popupWithTitles: @[] tags: @[]
@@ -172,7 +184,11 @@ static const CGFloat kControlWidth = 280.0;
   _computerSound = [self checkboxWithTitle: _(@"Computer Sound")
     toolTip: _(@"Also records what the computer plays, on a sound track of "
                @"its own")];
-  [layout addToggleRowWithLabel: @"" controls: @[ _computerSound ]];
+  _hearFilm = [self checkboxWithTitle: _(@"Hear the Film")
+    toolTip: _(@"The film plays while you speak. Let it be heard only with "
+               @"headphones, or the microphone records it a second time.")];
+  [layout addToggleRowWithLabel: @""
+                       controls: @[ all ? _computerSound : _hearFilm ]];
 
   [layout beginGroup];
   _pointer = [self checkboxWithTitle: _(@"Pointer")
@@ -185,8 +201,9 @@ static const CGFloat kControlWidth = 280.0;
     toolTip: _(@"Shortcuts such as Command-S appear as captions. They are "
                @"titles that can be changed or removed later. Text that you "
                @"type is never recorded, so passwords stay secret.")];
-  [layout addToggleRowWithLabel: labels[3]
-                       controls: @[ _pointer, _clicks, _keys ]];
+  if (all)
+    [layout addToggleRowWithLabel: labels[3]
+                         controls: @[ _pointer, _clicks, _keys ]];
 
   [layout beginGroup];
   _ratePopup = [self popupWithTitles: @[ _(@"30 fps"), _(@"60 fps") ]
@@ -194,12 +211,17 @@ static const CGFloat kControlWidth = 280.0;
     toolTip: _(@"How many pictures are recorded in a second (Frame Rate). 30 "
                @"are enough for most software; 60 make scrolling and "
                @"animations smoother and need a faster computer.")];
-  [layout addRowWithLabel: labels[4] controls: @[ _ratePopup ]];
+  if (all)
+    [layout addRowWithLabel: labels[4] controls: @[ _ratePopup ]];
   _countdownPopup = [self popupWithTitles:
       @[ _(@"Off"), _(@"3 seconds"), _(@"5 seconds"), _(@"10 seconds") ]
                                      tags: @[ @0, @3, @5, @10 ] width: 110
     toolTip: _(@"The time to get ready before the recording begins")];
   [layout addRowWithLabel: labels[5] controls: @[ _countdownPopup ]];
+
+  [_controls release];
+  _controls = [@[ _sourcePopup, _computerSound, _hearFilm, _pointer, _clicks,
+                  _keys, _ratePopup ] retain];
 
   _statusLabel = [VEDialogLayout valueLabelWithString: @""
                                                 width: kControlWidth];
@@ -307,6 +329,7 @@ static const CGFloat kControlWidth = 280.0;
     && [defaults boolForKey: kComputerSoundKey]];
   [_pointer setState: [defaults boolForKey: kPointerKey]];
   [_clicks setState: [defaults boolForKey: kClicksKey]];
+  [_hearFilm setState: [defaults boolForKey: kHearFilmKey]];
   [_keys setState: [defaults boolForKey: kKeysKey]];
   [_ratePopup selectItemWithTag: [defaults integerForKey: kRateKey]];
   [_countdownPopup selectItemWithTag: [defaults integerForKey: kCountdownKey]];
@@ -325,6 +348,8 @@ static const CGFloat kControlWidth = 280.0;
     [defaults setObject: microphone.device ?: @"" forKey: kMicrophoneKey];
   [defaults setInteger: [[_countdownPopup selectedItem] tag]
                 forKey: kCountdownKey];
+  if (_voiceOver)
+    [defaults setBool: [_hearFilm state] forKey: kHearFilmKey];
   /* What a voice-over does not use says nothing about the next film. */
   if (_voiceOver)
     return;
@@ -372,6 +397,7 @@ static const CGFloat kControlWidth = 280.0;
     [box setEnabled: free && hasPicture && source.isOnScreen];
   [_ratePopup setEnabled: free && hasPicture];
   [_countdownPopup setEnabled: free];
+  [_hearFilm setEnabled: free];
   [_recordButton setTitle: free ? _(@"Start Recording")
                                 : _(@"Stop Recording")];
   [_recordButton setEnabled: _capture.state != VECaptureStateFinishing];
@@ -444,13 +470,16 @@ static const CGFloat kControlWidth = 280.0;
       [document retain];
       [_document release];
       _document = document;
-      _voiceOver = voiceOver;
+      if (_voiceOver != voiceOver)
+        [self rebuildForVoiceOver: voiceOver];
       [self fillPopups];
       [_window setTitle: voiceOver ? _(@"Record Voice-Over") : _(@"Record")];
       if (voiceOver)
         [self chooseMicrophone];
     }
-  if (![_window isVisible])
+  if (_voiceOver)
+    [self moveBelowPicture];
+  else if (![_window isVisible])
     [_window center];
   [_window makeKeyAndOrderFront: nil];
   if (![self isRecording])
@@ -458,6 +487,29 @@ static const CGFloat kControlWidth = 280.0;
       [self updateChoices];
       [_statusLabel setStringValue: [self hint]];
     }
+}
+
+- (void)rebuildForVoiceOver:(BOOL)voiceOver
+{
+  [self listenToMicrophone: NO];
+  _voiceOver = voiceOver;
+  /* The theme animates the default button of a window that goes away. */
+  [_window setDefaultButtonCell: nil];
+  [_window setDelegate: nil];
+  [_window orderOut: nil];
+  [_window autorelease];
+  [_levelMeter autorelease];
+  [self build];
+}
+
+/* Who speaks to the film has to see it: the panel goes over the timeline. */
+- (void)moveBelowPicture
+{
+  NSWindow *film = [_document.mainWindowController window];
+  NSRect frame = [film frame];
+  [_window setFrameOrigin:
+    NSMakePoint(NSMidX(frame) - NSWidth([_window frame]) / 2.0,
+                MAX(NSMinY(frame), NSMinY([[film screen] visibleFrame])))];
 }
 
 - (void)chooseMicrophone
@@ -599,10 +651,29 @@ static const CGFloat kControlWidth = 280.0;
   [self updateChoices];
 }
 
+/* During a voice-over the film plays from the place where the voice will be,
+ * and stands still in a pause. */
+- (void)playFilm:(BOOL)play
+{
+  ViewerController *viewer = _document.viewerController;
+  if (!_voiceOver || [viewer isPlaying] == play)
+    return;
+  if (play)
+    {
+      double place = _startTime + _capture.session.elapsed;
+      if (place >= [_document.project.timeline totalDuration])
+        return;
+      [viewer setMuted: ![_hearFilm state]];
+      [viewer showTimelineAtTime: place];
+    }
+  [viewer togglePlayPause: self];
+}
+
 - (void)captureDidChange:(VECaptureController *)capture
 {
   if (capture != _capture)
     return;
+  [self playFilm: capture.state == VECaptureStateRecording];
   switch (capture.state)
     {
       case VECaptureStateRecording:
@@ -632,6 +703,8 @@ static const CGFloat kControlWidth = 280.0;
 {
   if (capture != _capture)
     return;
+  [self playFilm: NO];
+  [_document.viewerController setMuted: NO];
   [_capture autorelease];
   _capture = nil;
   [self updateChoices];

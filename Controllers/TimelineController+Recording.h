@@ -18,4 +18,19 @@
 - (NSString *)reasonAgainstKeystrokeCaptions;
 - (void)addKeystrokeCaptionsToSelectedClip;
 
+/* The clip that a zoom at the playhead would be for: the selected one when
+ * it is there, or that on the storyline. Nil when there is none or too
+ * little of it is left. */
+- (VEClip *)clipToZoom;
+/* Lets the user draw a rectangle on the picture in the viewer, which then
+ * fills the frame for some seconds. */
+- (void)chooseAreaToZoomTo;
+- (void)zoomToArea:(NSRect)area;
+
+/* The clip whose picture is meant at the playhead, and a mosaic over a part
+ * of it that the user draws. */
+- (VEClip *)clipToHideIn;
+- (void)chooseAreaToHide;
+- (void)hideArea:(NSRect)area;
+
 @end

@@ -92,7 +92,8 @@ extern NSString * const VECaptureErrorDomain;
 /* Whether any sound came yet, be it silence. */
 @property (nonatomic, readonly) BOOL hasHeardSound;
 
-/* Moves what is recorded of the screen along with a window. */
+/* Moves what is recorded of the screen along with a window. To be called
+ * again and again: FFmpeg does not hear it while it is still starting. */
 - (void)moveToOrigin:(NSPoint)origin;
 
 /* Where the events are to be written while the recording runs, with times

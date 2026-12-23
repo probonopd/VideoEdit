@@ -34,6 +34,7 @@ typedef NS_ENUM(NSInteger, VEExportPurpose)
 {
   VEExportPurposeBest = 0,
   VEExportPurposeWeb,
+  VEExportPurposeScreen,
   VEExportPurposeUpright,
   VEExportPurposeMail,
   VEExportPurposeSound,
@@ -65,6 +66,9 @@ static const VEExportPurposeSpec kPurposes[] = {
   { VEExportPurposeWeb, @"Web",
     @"Plays in every browser and is accepted by every video site.",
     1080, NO, 0.12, 1 },
+  { VEExportPurposeScreen, @"Screen Recording",
+    @"Keeps every pixel of the project, so that text stays sharp, in a "
+    @"small file.", 0, NO, 0.10, 1 },
   { VEExportPurposeUpright, @"Vertical Video 9:16",
     @"Fills the screen of a phone held upright. A film that is wider than "
     @"high gets black bars above and below.", 1080, YES, 0.12, 1 },
@@ -1239,7 +1243,8 @@ static NSString *BitrateText(NSInteger kbps)
   [_estimateLabel setToolTip:
     _(@"How long and at most how large the exported film will be. Scaling "
       @"down saves space, but small text, as in a recording of the screen, "
-      @"gets harder to read; Best Quality keeps the size of the project")];
+      @"gets harder to read; Screen Recording and Best Quality keep the "
+      @"size of the project")];
   [layout addRowWithLabel: nil controls: @[_estimateLabel]];
 
   NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];

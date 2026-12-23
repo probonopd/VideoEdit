@@ -194,6 +194,18 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
                         afterDelay: 0.0];
 }
 
+- (void)zoomToArea:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToZoomTo];
+}
+
+- (void)hideArea:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToHide];
+}
+
 - (void)addKeystrokeCaptions:(id)sender
 {
   (void)sender;

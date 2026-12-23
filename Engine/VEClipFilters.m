@@ -265,6 +265,22 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
         @"6": VENum(number(@"softness"))
       };
     }
+  else if ([eid isEqualToString: @"mosaic"])
+    {
+      /* All in percent, so that a small preview hides the same place. */
+      double left = MAX(0.0, number(@"center-x") - number(@"width") / 2.0);
+      double top = MAX(0.0, number(@"center-y") - number(@"height") / 2.0);
+      double right = MIN(1.0, number(@"center-x") + number(@"width") / 2.0);
+      double bottom = MIN(1.0, number(@"center-y") + number(@"height") / 2.0);
+      NSString *place = [NSString stringWithFormat:
+        @"%@%%/%@%%:%@%%x%@%%:%@%%x%@%%",
+        VENum(left * 100.0), VENum(top * 100.0),
+        VENum((right - left) * 100.0), VENum((bottom - top) * 100.0),
+        VENum(number(@"block") * format.height / format.width),
+        VENum(number(@"block"))];
+      service = @"obscure";
+      settings = @{ @"start": place, @"end": place };
+    }
   else if ([eid isEqualToString: @"lut"])
     {
       if (![[NSFileManager defaultManager]
@@ -279,6 +295,12 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
         }
       service = @"avfilter.lut3d";
       settings = @{ @"av.file": effect.filePath };
+    }
+  else if ([eid isEqualToString: @"clicks"])
+    {
+      /* The file is the one with the rings, see VEClickRings. */
+      service = @"avfilter.subtitles";
+      settings = @{ @"av.filename": effect.filePath ?: @"" };
     }
   else if ([eid isEqualToString: @"grade"])
     {

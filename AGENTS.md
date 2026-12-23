@@ -101,6 +101,29 @@ sample film to try things by hand: `menu Edit/Undo`, `click X Y`, `key`,
 `drag`, `shot file.png`, `drive <drive_ui command>`, `stop`. Look at the
 screenshots; the head of the script lists everything.
 
+`Tests/EndToEnd/record.sh 77 uitest87` records a small demonstration on the
+test display (a window that is typed into, clicks, shortcuts), stops it with
+the global shortcut and measures the files, the captions and the export. It
+types a word that stands for a password and searches every file for it.
+
+## Recording
+
+- One ffmpeg writes picture, voice and computer sound into separate files
+  whose times count from the same moment (`VECaptureSession`). Never start one
+  per stream: their clocks drift apart by the time each takes to start.
+- Beside `Screen Recording <time>.mkv` lies `Screen Recording <time>.events`
+  with the clicks and shortcuts (`VEInputEvents`). Text that is typed must
+  never get there, nor into a log; `t_Model_InputEvents` and `record.sh` check.
+- While recording, everything is in `<time>.recording`; a folder of that name
+  that is left over is offered at the next start.
+- End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
+  meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
+- For sound in tests start a pulseaudio of your own with null sinks and set
+  `PULSE_SERVER`; a null sink that slept sends its first sound after 2 to 4 s.
+- A popup on the test display opens with press, drag and release; a click
+  only opens it.
+- `+[VEEffectCatalog freshEffectWithID:]` returns an owned object.
+
 ## In a cloud session
 
 `cloud-setup.sh` of gershwin-developer unpacks the development image to
