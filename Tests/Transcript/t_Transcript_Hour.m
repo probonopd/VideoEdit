@@ -15,7 +15,12 @@
 #import "VEClip.h"
 #import "VEMediaAsset.h"
 #import "VEProject.h"
+#import "VEFilmSpeech.h"
+#import "VESpeech.h"
+#import "VESpeechQueue.h"
+#import "VESpeechStore.h"
 #import "VETestFilm.h"
+#import "VETestSpeech.h"
 #import "VETimeline.h"
 #import "VETimelineLayout.h"
 #import "VETimelineView+Words.h"
@@ -49,12 +54,23 @@ int main(void)
                    trackForKind: VETrackKindMain].clips[0];
   film.asset.durationSeconds = 5600.0;
   clip.sourceOut = 5600.0;
-  [film setWords: @[ @[ @0.4, [words componentsJoinedByString: @" "] ] ]];
+  /* Not through the recognizer: it is not believed where the file is silent,
+   * and a file with an hour of sound takes long to make. */
+  VESpeech *speech = [[[VESpeech alloc]
+    initWithWords: [VETestSpeechService wordsOf:
+                     [words componentsJoinedByString: @" "] at: 0.4]
+         language: @"en" covered: @[ @[ @0.0, @5600.0 ] ] complete: YES]
+    autorelease];
+  [[VESpeechStore sharedStore] keepInMemory: speech
+    ofFile: [film.asset.fileURL path]
+     model: [[VESpeechQueue sharedQueue] modelID] language: nil];
+  [document.speech update];
   [document.timelineController refreshAfterModelChange: nil];
-  [film recognize];
   VETranscriptView *text = [film text];
   [[film transcript] showTranscript];
-  PASS([[text.transcript words] count] == 9000, "9000 words are there");
+  PASS([[text.transcript words] count] == 9000, "9000 words are there (%lu of %lu)",
+       (unsigned long)[[text.transcript words] count],
+       (unsigned long)[text.transcript.items count]);
 
   double reload = spent(^{
     [[film transcript] setShown: YES];

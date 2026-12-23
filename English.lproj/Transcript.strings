@@ -43,7 +43,6 @@
 "Language:" = "Language:";
 "Markers with a name are the chapters of the exported film:" = "Markers with a name are the chapters of the exported film:";
 "Media" = "Media";
-"Model and Language..." = "Model and Language...";
 "Model:" = "Model:";
 "Model: the file that knows how words sound. Larger ones make fewer mistakes and take longer." = "Model: the file that knows how words sound. Larger ones make fewer mistakes and take longer.";
 "Nobody speaks in this film, or nothing was understood." = "Nobody speaks in this film, or nothing was understood.";
@@ -73,10 +72,12 @@
 "Shorten Pauses..." = "Shorten Pauses...";
 "Speech" = "Speech";
 "Speech Recognition" = "Speech Recognition";
+"Speech Recognition..." = "Speech Recognition...";
 "Speech cannot be recognized on this computer." = "Speech cannot be recognized on this computer.";
 "Speech recognition does not work on this computer." = "Speech recognition does not work on this computer.";
 "Speech recognition makes mistakes, above all with names and noise, and mostly leaves out sounds like \"um\", which can therefore not be found here." = "Speech recognition makes mistakes, above all with names and noise, and mostly leaves out sounds like \"um\", which can therefore not be found here.";
 "Speech recognition: writes down what is said in the selected clips, or in the whole film. It works in the background on this computer; nothing is sent anywhere." = "Speech recognition: writes down what is said in the selected clips, or in the whole film. It works in the background on this computer; nothing is sent anywhere.";
+"Speech:" = "Speech:";
 "Stops the download. What has arrived is used by the next one." = "Stops the download. What has arrived is used by the next one.";
 "Stops the recognition. The words that are there stay." = "Stops the recognition. The words that are there stay.";
 "Subtitles from Speech" = "Subtitles from Speech";
@@ -130,7 +131,7 @@
 "What is left of each pause. Less than 0.4 seconds sounds hurried." = "What is left of each pause. Less than 0.4 seconds sounds hurried.";
 "What was recognized already is kept. The model can be downloaded again." = "What was recognized already is kept. The model can be downloaded again.";
 "When a sentence was said several times, all attempts have an orange mark. Click the good one and choose %@. Listen to the cuts afterwards: every change can be undone." = "When a sentence was said several times, all attempts have an orange mark. Click the good one and choose %@. Listen to the cuts afterwards: every change can be undone.";
-"Which model recognizes the speech, and in which language people speak" = "Which model recognizes the speech, and in which language people speak";
+"Whether the speech in recordings is recognized by itself, with which model and in which language" = "Whether the speech in recordings is recognized by itself, with which model and in which language";
 "Writes another word in the transcript. The film stays as it is." = "Writes another word in the transcript. The film stays as it is.";
 "Writes down what is said in the film. This takes a while; you can go on working." = "Writes down what is said in the film. This takes a while; you can go on working.";
 "Writes down what was said in a recording as soon as it has ended, in the background and on this computer. Without it choose Recognize Speech in the Speech menu when you need it." = "Writes down what was said in a recording as soon as it has ended, in the background and on this computer. Without it choose Recognize Speech in the Speech menu when you need it.";

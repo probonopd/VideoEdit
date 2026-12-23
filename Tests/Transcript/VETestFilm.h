@@ -33,8 +33,6 @@
 /* The words as they can be read, pauses as "[4.2 s]". */
 - (NSString *)read;
 
-/* Other words than those that the sound was made for. */
-- (void)setWords:(NSArray<NSArray *> *)words;
 /* Has all words recognized at once. */
 - (void)recognize;
 

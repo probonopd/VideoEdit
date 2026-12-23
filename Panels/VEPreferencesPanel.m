@@ -150,6 +150,9 @@ static const NSUInteger kTextSizeCount = 4;
                  controls: @[ _stopShortcut ]];
   [layout addRowWithLabel: _(@"Pause Recording:")
                  controls: @[ _pauseShortcut ]];
+#if VE_SPEECH
+  [[VESpeechPreferences sharedPreferences] addRowsToLayout: layout];
+#endif
 
   [layout beginGroup];
   [layout addGroupTitle: _(@"AI Agents")];
@@ -188,7 +191,6 @@ static const NSUInteger kTextSizeCount = 4;
 #if VE_SPEECH
   [_agentCheckbox setToolTip: [NSString stringWithFormat: @"%@ %@",
     [_agentCheckbox toolTip], [VESpeechPreferences whatAssistantsRead]]];
-  [[VESpeechPreferences sharedPreferences] addRowsToLayout: layout];
 #endif
 #if VE_UPLOAD
   [[VEUploadPreferences sharedPreferences] addRowsToLayout: layout];

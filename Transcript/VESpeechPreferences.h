@@ -9,13 +9,13 @@
 @class VEDialogLayout;
 @class VEHelpTopic;
 
-/* What the user can choose about recognizing speech: two rows in the
- * Preferences window and a panel of its own for the model and the language. */
+/* What the user can choose about recognizing speech: a button in
+ * the Preferences window, which has no more room, and a panel of its own. */
 @interface VESpeechPreferences : NSObject
 
 + (instancetype)sharedPreferences;
 
-/* Adds the group "Speech" to the Preferences window as it is built. */
+/* Adds the button to the Preferences window as it is built. */
 - (void)addRowsToLayout:(VEDialogLayout *)layout;
 /* Shows what is kept. */
 - (void)load;

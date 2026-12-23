@@ -43,7 +43,6 @@
 "Language:" = "Sprache:";
 "Markers with a name are the chapters of the exported film:" = "Marker mit einem Namen sind die Kapitel des exportierten Films:";
 "Media" = "Medien";
-"Model and Language..." = "Modell und Sprache …";
 "Model:" = "Modell:";
 "Model: the file that knows how words sound. Larger ones make fewer mistakes and take longer." = "Modell: die Datei, die weiß, wie Wörter klingen. Größere machen weniger Fehler und brauchen länger.";
 "Nobody speaks in this film, or nothing was understood." = "In diesem Film spricht niemand, oder es wurde nichts verstanden.";
@@ -73,10 +72,12 @@
 "Shorten Pauses..." = "Pausen kürzen …";
 "Speech" = "Sprache";
 "Speech Recognition" = "Spracherkennung";
+"Speech Recognition..." = "Spracherkennung …";
 "Speech cannot be recognized on this computer." = "Auf diesem Computer kann keine Sprache erkannt werden.";
 "Speech recognition does not work on this computer." = "Die Spracherkennung funktioniert auf diesem Computer nicht.";
 "Speech recognition makes mistakes, above all with names and noise, and mostly leaves out sounds like \"um\", which can therefore not be found here." = "Die Spracherkennung macht Fehler, vor allem bei Namen und Geräuschen, und lässt Laute wie „äh“ meistens weg, die sich hier deshalb nicht finden lassen.";
 "Speech recognition: writes down what is said in the selected clips, or in the whole film. It works in the background on this computer; nothing is sent anywhere." = "Spracherkennung: schreibt auf, was in den ausgewählten Clips oder im ganzen Film gesagt wird. Das geschieht im Hintergrund auf diesem Computer; nichts wird irgendwohin gesendet.";
+"Speech:" = "Sprache:";
 "Stops the download. What has arrived is used by the next one." = "Bricht das Laden ab. Was schon da ist, wird beim nächsten Mal verwendet.";
 "Stops the recognition. The words that are there stay." = "Beendet die Erkennung. Die Wörter, die schon da sind, bleiben.";
 "Subtitles from Speech" = "Untertitel aus Sprache";
@@ -130,7 +131,7 @@
 "What is left of each pause. Less than 0.4 seconds sounds hurried." = "Was von jeder Pause bleibt. Weniger als 0,4 Sekunden klingen gehetzt.";
 "What was recognized already is kept. The model can be downloaded again." = "Was schon erkannt wurde, bleibt erhalten. Das Modell lässt sich wieder laden.";
 "When a sentence was said several times, all attempts have an orange mark. Click the good one and choose %@. Listen to the cuts afterwards: every change can be undone." = "Wenn ein Satz mehrmals gesagt wurde, haben alle Versuche eine orange Markierung. Klicken Sie auf den guten und wählen Sie %@. Hören Sie sich die Schnitte danach an: Jede Änderung lässt sich widerrufen.";
-"Which model recognizes the speech, and in which language people speak" = "Welches Modell die Sprache erkennt und in welcher Sprache gesprochen wird";
+"Whether the speech in recordings is recognized by itself, with which model and in which language" = "Ob Sprache in Aufnahmen von selbst erkannt wird, mit welchem Modell und in welcher Sprache";
 "Writes another word in the transcript. The film stays as it is." = "Schreibt ein anderes Wort in das Transkript. Der Film bleibt, wie er ist.";
 "Writes down what is said in the film. This takes a while; you can go on working." = "Schreibt auf, was im Film gesagt wird. Das dauert eine Weile; Sie können dabei weiterarbeiten.";
 "Writes down what was said in a recording as soon as it has ended, in the background and on this computer. Without it choose Recognize Speech in the Speech menu when you need it." = "Schreibt auf, was in einer Aufnahme gesagt wurde, sobald sie beendet ist, im Hintergrund und auf diesem Computer. Ohne diese Einstellung wählen Sie „Sprache erkennen“ im Menü „Sprache“, wenn Sie es brauchen.";

@@ -306,8 +306,7 @@ static const CGFloat kFootHeight = 28.0;
 
 #pragma mark - Layout
 
-/* The height of a text that wraps, measured by the text system. */
-- (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
++ (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
                   width:(CGFloat)width
 {
   NSTextStorage *storage = [[[NSTextStorage alloc] initWithString: text
@@ -347,9 +346,9 @@ static const CGFloat kFootHeight = 28.0;
   CGFloat y = kSearchHeight + 2.0;
   if (![_notice isHidden])
     {
-      CGFloat text = [self heightOfText: [_notice stringValue]
-                                   font: [_notice font] width: inner - 4.0]
-        + 4.0;
+      CGFloat text = [VETranscriptController
+        heightOfText: [_notice stringValue] font: [_notice font]
+               width: inner - 4.0] + 4.0;
       [_notice setFrame: NSMakeRect(kSide, y, inner, text)];
       y += text + 4.0;
       CGFloat button = [_noticeButton isHidden]

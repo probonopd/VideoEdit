@@ -13,6 +13,8 @@
 #import "VEPreferences+Speech.h"
 #import "VESpeechModelFetcher.h"
 #import "VESpeechQueue.h"
+#import "VESpeechRecognizer.h"
+#import "VETranscriptController.h"
 #import "VETranscriptTexts.h"
 #import "VEUtilityPanel.h"
 
@@ -44,6 +46,7 @@ static const CGFloat kPopupWidth = 270.0;
   self = [super init];
   if (self != nil)
     {
+      [VEPreferences resetSpeechAsWell];
       self.confirms = ^BOOL(NSString *text) {
         NSAlert *alert = [[[NSAlert alloc] init] autorelease];
         [alert setMessageText: TL(@"Remove the speech model?")];
@@ -63,29 +66,17 @@ static const CGFloat kPopupWidth = 270.0;
 
 - (void)addRowsToLayout:(VEDialogLayout *)layout
 {
-  [layout beginGroup];
-  [layout addGroupTitle: TL(@"Speech")];
-  _checkbox =
-    [VEDialogLayout checkboxWithTitle: TL(@"Recognize Speech in Recordings")
-                               target: self action: @selector(apply:)];
-  [_checkbox setToolTip:
-    TL(@"Writes down what was said in a recording as soon as it has ended, "
-       @"in the background and on this computer. Without it choose Recognize "
-       @"Speech in the Speech menu when you need it.")];
-  [layout addToggleRowWithLabel: @"" controls: @[ _checkbox ]];
   NSButton *button =
-    [VEDialogLayout pushButtonWithTitle: TL(@"Model and Language...")
+    [VEDialogLayout pushButtonWithTitle: TL(@"Speech Recognition...")
                                  target: self action: @selector(showPanel:)];
   [button setToolTip:
-    TL(@"Which model recognizes the speech, and in which language people "
-       @"speak")];
-  [layout addRowWithLabel: @"" controls: @[ button ]];
+    TL(@"Whether the speech in recordings is recognized by itself, with "
+       @"which model and in which language")];
+  [layout addRowWithLabel: TL(@"Speech:") controls: @[ button ]];
 }
 
 - (void)load
 {
-  [_checkbox setState: [VEPreferences sharedPreferences].recognizesRecordings
-                         ? NSOnState : NSOffState];
   if (_window != nil)
     [self loadPanel];
 }
@@ -143,15 +134,25 @@ static const CGFloat kPopupWidth = 270.0;
   [layout addRowWithLabel: TL(@"Language:") controls: @[ _languagePopup ]];
 
   [layout beginGroup];
+  _checkbox =
+    [VEDialogLayout checkboxWithTitle: TL(@"Recognize Speech in Recordings")
+                               target: self action: @selector(apply:)];
+  [_checkbox setToolTip:
+    TL(@"Writes down what was said in a recording as soon as it has ended, "
+       @"in the background and on this computer. Without it choose Recognize "
+       @"Speech in the Speech menu when you need it.")];
+  [layout addToggleRowWithLabel: @"" controls: @[ _checkbox ]];
+
+  [layout beginGroup];
   NSTextField *note = [VEDialogLayout labelWithString:
     TL(@"Everything happens on this computer. Neither sound nor text is "
        @"sent anywhere; only a model is downloaded, when you ask for it. "
        @"Words that were recognized are kept, so nothing is done twice.")];
   CGFloat width = kPanelWidth - 2.0 * METRICS_CONTENT_SIDE_MARGIN;
   [[note cell] setWraps: YES];
-  [note setFrameSize: NSMakeSize(width, 1000.0)];
-  [note setFrameSize: NSMakeSize(width, ceil([[note cell]
-    cellSizeForBounds: NSMakeRect(0, 0, width, 1000.0)].height))];
+  [note setFrameSize: NSMakeSize(width, [VETranscriptController
+    heightOfText: [note stringValue] font: [note font] width: width - 4.0]
+      + 4.0)];
   [layout addFullWidthView: note];
 
   NSButton *close = [VEDialogLayout pushButtonWithTitle: TL(@"Close")
@@ -295,6 +296,8 @@ static const CGFloat kPopupWidth = 270.0;
 
 - (void)loadPanel
 {
+  [_checkbox setState: [VEPreferences sharedPreferences].recognizesRecordings
+                         ? NSOnState : NSOffState];
   [self loadLanguages];
   [self loadModels];
   [self showState];

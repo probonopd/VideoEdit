@@ -158,12 +158,6 @@
   return [read componentsJoinedByString: @" "];
 }
 
-- (void)setWords:(NSArray<NSArray *> *)words
-{
-  [_words autorelease];
-  _words = [words copy];
-}
-
 - (void)recognize
 {
   NSUInteger before = [_service.recognizers count];
