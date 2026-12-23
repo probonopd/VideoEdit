@@ -115,3 +115,5 @@ the tools of `videoedit-mcp` are made from these tables;
 tool. Keep those few: assistants choose badly from long lists.
 
 Tests are in `Tests/Agent`. They use a socket in a temporary folder.
+`Tests/Agent/mcp-schema.py` checks the answers of `videoedit-mcp` against the
+official schema of the protocol; run it after a change of that file.
