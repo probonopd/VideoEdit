@@ -18,22 +18,22 @@
 #
 # The sample film has two clips of 4 s and 6 s with sound, a third one in
 # the library only, and music. Pass -NSLanguages '(German)' or
-# -GSScaleFactor 1.1 to start; VE_EMPTY=1 starts without the film, VE_ENV adds
-# environment variables (VE_ENV=NSZombieEnabled=YES).
+# -GSScaleFactor 1.1 to start; E2E_THEME= starts with the user's own theme
+# where the desktop's is installed (see system.sh), VE_EMPTY=1 without the
+# film, VE_ENV adds environment variables (VE_ENV=NSZombieEnabled=YES).
 set -u
-[ $# -ge 3 ] || { sed -n '7,22p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '7,23p' "$0"; exit 2; }
 N=$1 U=$2 COMMAND=$3
 shift 3
 APP="$(cd "$(dirname "$0")" && pwd)/../../VideoEdit.app/VideoEdit"
 STATE=/tmp/ve-ui-$N
-MAKEFILES=$(gnustep-config --variable=GNUSTEP_MAKEFILES)
+. "$(dirname "$0")/system.sh"
 export DISPLAY=:$N
 as_user() {
   sudo -H -u "$U" env DISPLAY=":$N" VE_AUDIO_OUTPUT_DEVICE=none ${VE_ENV:-} \
-    FONTCONFIG_PATH=/System/Library/Preferences \
-    FONTCONFIG_FILE=/System/Library/Preferences/fonts.conf "$@"
+    $FONT_ENV "$@"
 }
-drive() { as_user /System/Library/Tools/drive_ui --pid "$(cat "$STATE/pid")" "$@"; }
+drive() { as_user "$DRIVE_UI" --pid "$(cat "$STATE/pid")" "$@"; }
 
 make_film() {
   as_user ffmpeg -y -v error -f lavfi -i testsrc=s=640x360:r=25:d=4 \
@@ -86,10 +86,11 @@ start)
   setsid Xvfb ":$N" -screen 0 "${VE_SCREEN:-1600x1000}x24" -nolisten tcp >/dev/null 2>&1 &
   echo $! >"/tmp/ve-ui-$N.xvfb"
   for _ in $(seq 50); do [ -S "/tmp/.X11-unix/X$N" ] && break; sleep 0.1; done
-  (as_user sh -c 'cd "$1" && . "$0/GNUstep.sh" && app=$2 && shift 2 && echo $$ > pid &&
-     exec setsid "$app" -NSUseRunningCopy NO -GSTheme Eau \
-       -GSAppKitUserBundles "(\"/System/Library/Bundles/DriveUI.bundle\")" \
-       "$@" > app.log 2>&1 < /dev/null' "$MAKEFILES" "$STATE" "$APP" "$@" &) >/dev/null 2>&1
+  (as_user sh -c 'cd "$1" && . "$0/GNUstep.sh" && app=$2 && bundle=$3 && shift 3 && echo $$ > pid &&
+     exec setsid "$app" -NSUseRunningCopy NO \
+       -GSAppKitUserBundles "(\"$bundle\")" \
+       "$@" > app.log 2>&1 < /dev/null' "$MAKEFILES" "$STATE" "$APP" "$DRIVE_UI_BUNDLE" \
+     $THEME_ARGUMENTS "$@" &) >/dev/null 2>&1
   for _ in $(seq 60); do
     [ -s "$STATE/pid" ] && [ -S "/tmp/driveui.$(cat "$STATE/pid").sock" ] \
       && drive get_full_tree 2>/dev/null | grep -q VETimelineView && { sleep 1; echo started; exit 0; }

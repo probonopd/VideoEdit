@@ -19,9 +19,8 @@ U=$2
 DISPLAY_NAME=":$N"
 SCREEN_W=1600
 SCREEN_H=1000
-DRIVE_UI=${DRIVE_UI:-/System/Library/Tools/drive_ui}
 APP="$(cd "$(dirname "$0")" && pwd)/../../VideoEdit.app/VideoEdit"
-MAKEFILES=$(gnustep-config --variable=GNUSTEP_MAKEFILES)
+. "$(dirname "$0")/system.sh"
 
 FAILSHOT=/tmp/videoedit-$TEST_NAME-$N-failure.png
 APPLOG=/tmp/videoedit-$TEST_NAME-$N-app.log
@@ -47,6 +46,7 @@ for tool in Xvfb xdotool sudo; do
 done
 id "$U" >/dev/null 2>&1 || fail "there is no user $U"
 [ -x "$DRIVE_UI" ] || fail "$DRIVE_UI is not installed"
+[ -d "$DRIVE_UI_BUNDLE" ] || fail "$DRIVE_UI_BUNDLE is not installed"
 [ -x "$APP" ] || fail "build the application first ($APP is missing)"
 [ ! -e "/tmp/.X11-unix/X$N" ] || fail "display $DISPLAY_NAME is already in use"
 if pgrep -u "$U" -x VideoEdit >/dev/null; then
@@ -72,12 +72,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# The desktop's font set: without it every text goes through font
-# substitution and looks and measures different from what users see.
+# With the desktop's font set where there is one, see system.sh.
 as_user() {
-  sudo -H -u "$U" env DISPLAY="$DISPLAY_NAME" \
-    FONTCONFIG_PATH=/System/Library/Preferences \
-    FONTCONFIG_FILE=/System/Library/Preferences/fonts.conf "$@"
+  sudo -H -u "$U" env DISPLAY="$DISPLAY_NAME" $FONT_ENV "$@"
 }
 drive() { as_user "$DRIVE_UI" --pid "$APP_PID" "$@"; }
 
@@ -154,10 +151,11 @@ launch_app() {
   done
   (as_user env ${E2E_PRELOAD:+LD_PRELOAD=$E2E_PRELOAD} \
     VE_AUDIO_OUTPUT_DEVICE=none ${E2E_ENV:-} sh -c \
-    'cd "$1" && . "$0/GNUstep.sh" && app=$2 && shift 2 &&
-    exec "$app" -NSUseRunningCopy NO -GSTheme Eau -NSLanguages "(English)" \
-      -GSAppKitUserBundles "(\"/System/Library/Bundles/DriveUI.bundle\")" \
-      "$@" > app.log 2>&1' "$MAKEFILES" "$WORK" "$APP" "$@"; :) 2>/dev/null &
+    'cd "$1" && . "$0/GNUstep.sh" && app=$2 && bundle=$3 && shift 3 &&
+    exec "$app" -NSUseRunningCopy NO -NSLanguages "(English)" \
+      -GSAppKitUserBundles "(\"$bundle\")" \
+      "$@" > app.log 2>&1' "$MAKEFILES" "$WORK" "$APP" "$DRIVE_UI_BUNDLE" \
+    $THEME_ARGUMENTS "$@"; :) 2>/dev/null &
   i=0
   until APP_PID=$(pgrep -n -u "$U" -x VideoEdit) &&
         [ -S "/tmp/driveui.$APP_PID.sock" ]; do
