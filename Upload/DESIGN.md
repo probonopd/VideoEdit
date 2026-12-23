@@ -251,10 +251,229 @@ beginning, a line `0:00` with the word "Start" is put first, visibly.
 - **AI agents**: none of this is in the agent's tables; see
   `Agent/DESIGN.md`.
 
+## Live streaming
+
+File > Record... > Record and Stream... records as always and sends the
+same picture and sound to YouTube. It has never been tried against YouTube
+itself: everything below was run against `Tests/Upload/standin.py` (the
+API) and `Tests/Upload/rtmpgate.py` (a server that takes RTMP and RTMPS)
+on 127.0.0.1. See "Check list for the first real try" at the end.
+
+### The rules, as read on 2026-12-23
+
+support.google.com/youtube/answer/2853702 (encoder settings):
+
+- RTMPS is recommended; the address is
+  `rtmps://a.rtmps.youtube.com:443/live2` and the Stream Key is the name of
+  the stream behind it.
+- H.264, constant Bitrate (CBR), a Keyframe every 2 seconds (4 at most),
+  2 B-frames, 1 reference frame, Rec. 709.
+  720p: 3 Mbit/s at least, 8 recommended; 1080p30: 5 and 14; 1080p60: 6 and
+  17; 1440p30: 7 and 21.
+- Sound: AAC or MP3, 128 kbit/s, stereo, 44.1 kHz.
+
+developers.google.com/youtube/v3/live/docs (liveBroadcasts, liveStreams,
+errors):
+
+- `liveStreams.insert` needs `snippet.title`, `cdn.ingestionType`,
+  `cdn.resolution`, `cdn.frameRate`; its answer has
+  `cdn.ingestionInfo.streamName` (the Stream Key) and
+  `rtmpsIngestionAddress`.
+- `liveBroadcasts.insert` needs `snippet.title`,
+  `snippet.scheduledStartTime` and `status.privacyStatus`.
+  `contentDetails.enableAutoStart` and `enableAutoStop` are false unless
+  set; with auto stop the broadcast ends about a minute after the stream
+  stops. `monitorStream.enableMonitorStream` is true unless set; false lets
+  a broadcast go live without the testing step.
+- Both, and `bind` and `transition`, accept the scopes `youtube` and
+  `youtube.force-ssl` and no smaller one. VideoEdit asks for
+  `youtube.force-ssl`, the one that captions of an upload already use, and
+  only when a stream with the channel is started.
+- `streamStatus` is `ready`, `active` or `inactive`; `lifeCycleStatus`
+  `created`, `ready`, `testing`, `live`, `complete` and others.
+- Errors: `liveStreamingNotEnabled`, `livePermissionBlocked`,
+  `insufficientLivePermissions`, `userBroadcastsExceedLimit`,
+  `userRequestsExceedRateLimit`, `invalidTransition`,
+  `redundantTransition`, `errorStreamInactive`, and more.
+
+Not read, because the pages could not be fetched any more that day: what
+the calls cost in quota, the preconditions of each `transition`, and the
+guide "life of a broadcast". The code therefore assumes nothing about
+them: it never transitions to `testing` or `live` itself (auto start does
+that), treats every refusal of `transition` to `complete` as "YouTube ends
+it by itself", and reports a used up quota with the advice to use a Stream
+Key, which needs no request at all.
+
+### What is where
+
+- `Workers/VECaptureFeed`: named pipes in a folder for the user alone and
+  a thread that empties them. Built always; does nothing unless a
+  `VECaptureSetup` has a `feed`.
+- `Workers/VELiveSender`: the FFmpeg that encodes and sends, started
+  again when it dies.
+- `Upload/VELiveSettings`: qualities, the suggestion, the checks of server
+  address and key. `Upload/VELiveBroadcast`: the API.
+- `Panels/VELivePanel`: the window before. `Panels/VELiveCoordinator`:
+  connect, watch, end, report.
+- `Panels/VECapturePanel`: the button, inside `#if VE_UPLOAD`.
+
+### The recording comes first
+
+Measured alternatives, each with a server that reads, one that stops
+reading, and none:
+
+- A second output of the recording's FFmpeg straight to the server: a
+  server that stops reading stops the recording. Not usable.
+- FFmpeg's `fifo` muxer with `drop_pkts_on_overflow` in front of that
+  output: the recording goes on, but at the end FFmpeg waits for the
+  stalled connection (15 s, then it has to be killed, and a killed
+  recording loses its last seconds).
+- A UDP hop to a second FFmpeg: never blocks, but every program on the
+  computer can read it, and the stream does not end when VideoEdit dies.
+- Chosen: the recording's FFmpeg writes its encoded picture through `tee`
+  into the film as before and, behind `fifo` (drop on overflow, recover
+  from any error, `onfail=ignore`), as MPEG-TS into a named pipe.
+  VideoEdit itself reads that pipe at once, always, and hands on to a
+  second pipe for the sender with a buffer of 24 MB; what does not fit is
+  dropped and counted. So the recording's FFmpeg never waits for anybody.
+  The sender is a second FFmpeg, started with `nice`, that decodes, scales,
+  encodes for YouTube and sends. If the computer is too slow it is the
+  sender that falls behind and loses pictures.
+
+`t_Workers_CaptureFeed`: the arguments of five kinds of plain recording
+are identical to those before the stream existed (they are kept in the
+test); with a feed the film has every picture with a reader that reads,
+one that is stopped and none at all, megabytes are dropped in the two
+latter cases, and the recording ends in under half a second.
+The film written through `tee` is packet for packet the plain one.
+
+`t_Controllers_LiveStream` (the real session on a test display, sound from
+a JACK server of its own): the received stream is H.264 High, yuv420p,
+1280x720 at 30 fps with a Keyframe exactly every 2.00 s, AAC 44.1 kHz
+stereo, 3975 of 4000 kbit/s, sound and picture 13 ms apart compared with
+the recording. With a server that stalls, then cuts, then refuses, then
+accepts again over 78 s: three interruptions noticed and mended, the
+recording has all 2351 pictures and all sound, and it ended in 1.7 s while
+the server was stalled.
+
+### The key
+
+FFmpeg gets the server on its command line (`rtmps://host:443/live2`) and
+the key from a preset file (`-fpre`, `rtmp_playpath=`) that only the user
+can read and that is removed at the end; the tests search `ps` and
+`/proc/*/cmdline` for it. It is in no log (the sender's log is checked), no
+defaults, no project. With the channel the key comes from the API and is
+never stored; of the broadcast only the ids are written down, to end it
+after a crash. A pasted key is kept only on request (`live-key.plist`,
+0600). `-tls_verify 1` is always passed (FFmpeg does not check
+certificates unless told); a certificate that does not fit ends the try at
+once and is never retried. `rtmp://` is accepted for this computer itself
+only, which the tests use.
+
+### Order of events
+
+1. Go Live. With the channel: `liveStreams.insert` (not reusable),
+   `liveBroadcasts.insert` with the visibility, the declaration for
+   children, auto start, auto stop and no monitor stream, then the answer's
+   visibility is compared with what was chosen (anything else removes both
+   again), then `bind`.
+2. The pipes are made, black with silence is sent, the sender connects.
+   The stream has to run for 3 s, and with the channel YouTube has to
+   report `streamStatus` `active`; 40 s are allowed. Everything that fails
+   until here is a sentence with its reason; the broadcast and the stream
+   are deleted, nothing was recorded.
+3. The countdown, during which viewers see black, then the recording.
+4. Pause: the last picture of the film with silence, so that the stream
+   does not end and auto stop does not strike. Resume goes on in the same
+   stream.
+5. Stop: the recording ends as always and goes into the project. Then the
+   pipes are closed, which is the end of the sender's input: it sends what
+   it has and closes the stream. `transition` to `complete` if the
+   broadcast was live, else it is deleted; the stream is deleted.
+6. The report.
+
+While it runs nothing is shown about the stream on a whole screen that is
+captured, also not when it is interrupted: the user asked for that, and
+the report says it afterwards. The sender tries again by itself with
+pauses of 2 to 15 s.
+
+If VideoEdit dies, the pipes close with it, the sender ends, and YouTube
+ends the broadcast by auto stop about a minute later. At the next start
+`live-event.plist` is found, the broadcast is asked to end, and the user
+is told.
+
+### Quality and load
+
+Qualities: 720p30 at 4 and 8 Mbit/s, 1080p30 at 8 and 14, 1080p60 at 17.
+The upload speed is not measured: that would need a test against a server
+of somebody, behind the user's back. The first suggestion is therefore the
+lowest; after a stream without losses the quality that was used is
+suggested again (the user can choose more), after one with losses the
+next lower one.
+
+Processor time on this machine (4 cores of a Xeon at 2.1 GHz, shared with
+other work), in cores, for a 1920x1080 picture in which everything moves
+all the time, which is far more than a desktop does:
+
+| | recording | stream | together |
+|---|---|---|---|
+| 720p30, 4 Mbit/s | 0.8 | 0.7 | 1.5 |
+| 1080p30, 8 Mbit/s | 0.8 | 1.1 | 1.9 |
+| 1080p30, 14 Mbit/s | 0.8 | 1.2 | 2.0 |
+| 1080p60, 17 Mbit/s | 1.6 | 2.2 | 3.8, did not keep up |
+
+With the idle test display: 0.8, 1.0 and 1.7 cores. The suggestion never
+goes beyond 1080p30 at 8 Mbit/s with fewer than 8 processors, and stays at
+the lowest with fewer than 4.
+
+### Left out
+
+Shortcuts as captions and rings around clicks are added to the recording
+after it has ended, from the events file. To show them live they would
+have to be drawn into the stream's encoder while it runs, from text that
+changes every moment; FFmpeg can do that only by re-reading a file, with a
+delay that nobody controls, and a mistake there could show typed text to
+viewers. They are not in the stream.
+
+The small control beside a window or an area does not say "live"; the
+Record window does, when it is visible.
+
+### Check list for the first real try
+
+1. YouTube Studio: the channel is enabled for live streaming (Create > Go
+   live shows the stream page, not a waiting period).
+2. First with a Stream Key: in Studio > Go live > Stream set the
+   visibility to Private, copy the key. In VideoEdit Record and Stream...,
+   A Stream Key, record a window, 10 seconds countdown.
+3. Expect "Connecting to the server..." for a few seconds, then the
+   countdown. Studio's preview shows black, then the window, about 10 to
+   30 s late. If VideoEdit says the server did not take the stream, the
+   log is `Library/ApplicationSupport/VideoEdit/Upload/live-stream.log`
+   (it holds no key).
+4. Pause for 20 s and resume: the preview holds the last picture and the
+   stream stays "live" in Studio.
+5. Stop with the shortcut. The report appears within seconds; the
+   recording is in the project. In Studio the stream ends (by itself after
+   about a minute if auto stop is on there).
+6. `ps aux | grep ffmpeg` while it runs: the key is not in it.
+7. Then with the channel: Private, made for children No. Things that the
+   stand-in cannot prove: that YouTube accepts the request bodies as they
+   are (`cdn.resolution` "720p", `cdn.frameRate` "30fps",
+   `ingestionType` "rtmp", `isReusable` false), that `streamStatus`
+   becomes `active` within 40 s of the first data, that auto start takes
+   the broadcast to `live` without a monitor stream, that `transition` to
+   `complete` is accepted then, and what all of it costs in quota. Each of
+   these failing ends in a sentence with YouTube's own reason, before the
+   countdown, with the recording untouched; note the reason.
+8. Pull the network cable for 20 s during a private stream: the recording
+   must be complete, the report must count one interruption.
+9. Only then Public.
+
 ## Build option
 
 `make youtube=no` builds VideoEdit without any of this: no `Upload/*.m`, no
-`Panels/VEUpload*.m`, no libcurl, no menu item, no texts (they are in the
+`Panels/VEUpload*.m`, no `Panels/VELive*.m`, no live sender, no button in
+the Record window, no libcurl, no menu item, no texts (they are in the
 table `Upload.strings`, which is then not installed). The option is written
 into `VEBuildOptions.h` whenever it changes, and the few shared sources that
 look at `VE_UPLOAD` include that file, so switching rebuilds exactly them.

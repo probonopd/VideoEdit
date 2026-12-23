@@ -9,6 +9,7 @@
 #import "VECaptureController.h"
 #import "VEDialogLayout.h"
 #import "VEErrorPanel.h"
+#import "VEHelpPanel.h"
 #import "VELiveSettings.h"
 #import "VEUploadAccount.h"
 #import "VEUploadCoordinator.h"
@@ -86,6 +87,45 @@ static NSString * const kYouTubeServer =
   if (shared == nil)
     shared = [[VELivePanel alloc] init];
   return shared;
+}
+
++ (VEHelpTopic *)helpTopic
+{
+  NSArray *texts = @[
+    UL(@"1. What it does: %@ and then Record and Stream records as "
+       @"always and sends the same picture and sound live to YouTube. "
+       @"The recording comes first: when the connection is slow or "
+       @"breaks, parts of the stream are lost and the recording stays "
+       @"complete."),
+    UL(@"2. Before the first stream: YouTube has to enable live "
+       @"streaming for your channel, once, in the browser (Create > Go "
+       @"live); that can take 24 hours. This part of VideoEdit has been "
+       @"tested against a stand-in for YouTube only, so make the first "
+       @"try Private and look at it in YouTube Studio."),
+    UL(@"3. Two ways: With My YouTube Channel VideoEdit creates the "
+       @"stream, starts it and ends it; that needs the client ID of the "
+       @"upload and one more permission. With a Stream Key you create "
+       @"the stream in YouTube Studio and copy the key into VideoEdit; "
+       @"that needs no sign-in. The key is like a password."),
+    UL(@"4. Everything is seen at once: notifications, other windows, "
+       @"passwords that are shown. Nothing can be cut out afterwards. "
+       @"Close what nobody should see before you go live."),
+    UL(@"5. Stopping: the same shortcuts as for a recording stop and "
+       @"pause. While the whole screen is streamed VideoEdit shows "
+       @"nothing on it. In a pause viewers see the last picture and "
+       @"hear nothing. If VideoEdit ends unexpectedly, YouTube ends the "
+       @"stream about a minute later."),
+    UL(@"6. Quality: the Bitrate has to fit the upload speed of your "
+       @"connection, with room to spare. VideoEdit starts low and tells "
+       @"you after each stream whether it kept up. Shortcuts as "
+       @"captions and rings around clicks are added to the recording "
+       @"afterwards; the live stream does not show them."),
+    UL(@"7. An AI assistant that is connected to VideoEdit cannot start "
+       @"a stream and cannot read the Stream Key.") ];
+  return [[[VEHelpTopic alloc]
+    initWithQuestion: UL(@"How do I stream live to YouTube?")
+                text: [texts componentsJoinedByString: @"\n\n"]
+           menuPaths: @[ @[ _(@"File"), _(@"Record...") ] ]] autorelease];
 }
 
 - (instancetype)init

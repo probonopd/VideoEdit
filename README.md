@@ -93,6 +93,38 @@ By uploading you agree to the [YouTube Terms of Service](https://www.youtube.com
 data is in the [Google Privacy Policy](http://www.google.com/policies/privacy). VideoEdit talks to Google only and keeps
 the sign-in in a file that only you can read, `Library/ApplicationSupport/VideoEdit/Upload` in your home folder.
 
+## Live streaming to YouTube
+
+**File > Record... > Record and Stream...** records as always and sends the same picture and sound live to YouTube.
+The recording comes first: a slow or broken connection costs parts of the stream, never a frame of the recording.
+
+**This has been tested against a stand-in for YouTube only, never against YouTube itself. Make your first try
+Private, and look at the result in YouTube Studio before you stream in public.**
+
+1. Once, in the browser: on youtube.com choose **Create > Go live** and follow the steps. YouTube takes up to 24
+   hours to enable live streaming for a channel.
+2. The simple way, without signing in: in YouTube Studio choose **Go live > Stream**, set the visibility there to
+   **Private**, and copy the **Stream key**. In VideoEdit choose **Stream With: A Stream Key** and paste it. The
+   server address `rtmps://a.rtmps.youtube.com:443/live2` is filled in. The key is like a password: VideoEdit shows
+   it as dots and keeps it only if you tick **Keep on This Computer**, in a file that only you can read.
+3. Or with your channel: **Stream With: My YouTube Channel** needs the client ID of the upload (above) and asks
+   once for the permission to manage your YouTube account, because YouTube offers no smaller one for live streams.
+   VideoEdit then creates the stream with your title, as **Private** unless you choose otherwise, starts it and
+   ends it.
+4. **Go Live** connects first. A wrong key, a channel that is not enabled or a service that does not answer is
+   said now, before the countdown and before anything is recorded.
+5. Everything on the screen is seen at once, also notifications and passwords that are shown. While the whole
+   screen is streamed VideoEdit shows nothing on it: stop with the shortcut that the window names (it also ends the
+   recording), pause with the other one. In a pause viewers see the last picture and hear nothing.
+6. Afterwards a window says how the stream went: how long, how often it was interrupted, whether YouTube keeps a
+   video, and the link. If VideoEdit ends unexpectedly, YouTube ends the stream by itself about a minute later, and
+   VideoEdit makes sure of it at the next start.
+
+The stream is H.264 at a constant Bitrate with a Keyframe every two seconds and AAC sound, as YouTube asks. VideoEdit
+does not measure your connection behind your back; it starts with the lowest Bitrate (4 Mbit/s at 720p), tells you
+after each stream whether the connection kept up, and suggests a lower quality after one that lost parts. Shortcuts as captions and rings around clicks are added to the recording
+afterwards; the live stream does not show them.
+
 ## Help
 
 - **Help > How Do I...** has the first film, a software demonstration step by step and a short page for each common question.
@@ -120,7 +152,8 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applicatio
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
 
-`make youtube=no` builds VideoEdit without the upload to YouTube: no menu item, no window, no texts and no libcurl. The
+`make youtube=no` builds VideoEdit without the upload and the live stream to YouTube: no menu item, no button, no
+window, no texts and no libcurl. The
 default is `youtube=yes`, which also needs the development files of libcurl. Switching needs no `make clean`.
 
 ## Testing

@@ -6,6 +6,7 @@
 
 #import <AppKit/AppKit.h>
 
+@class VEHelpTopic;
 @class VELiveQuality;
 @class VELiveTarget;
 
@@ -30,6 +31,9 @@
 @interface VELivePanel : NSObject <NSWindowDelegate>
 
 + (instancetype)sharedPanel;
+
+/* The page of the help that explains live streaming. */
++ (VEHelpTopic *)helpTopic;
 
 /* The completion gets the plan, or nil when the user cancelled. */
 - (void)showForRate:(int)framesPerSecond

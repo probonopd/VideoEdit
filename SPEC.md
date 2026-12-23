@@ -827,6 +827,45 @@ that it follows, with their dates, and the design are in `Upload/DESIGN.md`.
 * An AI assistant is offered neither the upload nor the sign-in
   (`Agent/DESIGN.md`).
 
+# 28b. Live streaming to YouTube
+
+Part of the same build option; `Upload/DESIGN.md` has the rules and the
+design.
+
+* The Record window has a second button, Record and Stream..., for
+  everything with a picture. Start Recording alone starts nothing of the
+  stream: the same FFmpeg arguments, files and windows as before.
+* A window asks for the way (My YouTube Channel, or a Stream Key with its
+  server address), the title, the visibility (Private is chosen; Public asks
+  once more and names the channel), whether the stream is made for children
+  (no preset) and the quality, which is suggested with its reason. It names
+  the shortcuts that stop and pause and says that everything on the screen
+  is seen at once.
+* The Stream Key is a secret: typed hidden, kept only on request in a file
+  for the user alone, never in a log, the defaults, a project or the
+  arguments of a program. Only rtmps:// addresses are accepted, and the
+  server's certificate is always checked.
+* Go Live connects before the countdown: the broadcast is made on YouTube
+  (always with its visibility, bound to a stream of its own, starting and
+  stopping with the stream), the stream is sent, and with the channel
+  YouTube has to report it as arriving. What fails is a sentence with its
+  reason, nothing is recorded, and nothing is left on YouTube.
+* The recording comes first. The stream is a second encoding in a process
+  of its own behind a buffer that is never waited for: a slow, lost or
+  refused connection loses parts of the stream and is made again, and
+  the recording has every frame and ends as fast as always.
+* While the whole screen is streamed nothing of VideoEdit is on it. Beside
+  a window or an area the small control is as it is for a recording.
+* Stop ends both. Pause sends the last picture with silence, so that the
+  stream does not end.
+* Afterwards a report: duration, quality, interruptions with their reason,
+  pictures left out, whether YouTube keeps a video, the link. A broadcast
+  that a crash left live is ended at the next start; YouTube ends it by
+  itself about a minute after the stream stops.
+* Captions of shortcuts and click rings are not in the live stream; they
+  are added to the recording as before.
+* Not offered to an AI assistant.
+
 ---
 
 # 29. Background Rendering

@@ -111,6 +111,7 @@ below.
 | Subtitles | pass | pass | pass | pass | pass | pass | A slim row above the ruler shows them; click, Delete and double click work there |
 | Play the result, find it on disk | pass | - | - | n.a. | n.a. | n.a. | Buttons offered when the export ends, not pressed here |
 | Upload to YouTube | pass | part | pass | n.a. | n.a. | pass | Only against the stand-in server of the tests: sign-in, upload, link, a cut connection. Never tried with Google itself, which needs the user's own client ID |
+| Record and stream live to YouTube | pass | part | pass | n.a. | n.a. | pass | Only against the stand-ins of the tests (API and RTMP server on this computer): key and channel, refusal before the countdown, a server that stalls, cuts and comes back, the report. Never tried with YouTube itself |
 
 ## Trouble
 

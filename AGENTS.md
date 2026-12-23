@@ -30,6 +30,18 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   Check both builds after a change near it:
   `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
   with `youtube=no`.
+- The live stream (Record and Stream) is part of the same option:
+  `Upload/VELive*`, `Panels/VELive*`, `Workers/VELiveSender` (inside
+  `#if VE_UPLOAD`, because it needs `Workers/`). `Workers/VECaptureFeed` is
+  always built and does nothing unless a `VECaptureSetup` has a `feed`.
+  `t_Workers_CaptureFeed` holds the FFmpeg arguments of a plain recording as
+  they were before the stream existed; a change of the recording has to
+  change them there on purpose. `Upload/DESIGN.md`, "Live streaming", says
+  why the pieces are as they are; read it before touching them.
+- End a stream's feed before its sender (`-[VECaptureFeed close]`, then
+  `-[VELiveSender stop]`): an FFmpeg that waits for pictures does not
+  answer `q`, the end of its input does end it, and only then does it close
+  the stream as the server expects.
 
 ## Tests
 
