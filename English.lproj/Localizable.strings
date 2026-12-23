@@ -1160,3 +1160,4 @@
 "Close this window" = "Close this window";
 "%.0f of %.0f MB" = "%.0f of %.0f MB";
 "%.1f of %.1f GB" = "%.1f of %.1f GB";
+"The file is damaged or not a VideoEdit project." = "The file is damaged or not a VideoEdit project.";

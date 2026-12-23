@@ -389,7 +389,12 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   if (plist == nil)
     {
       if (error != NULL)
-        *error = parseError;
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         _(@"The file is damaged or not a VideoEdit project."),
+                       NSUnderlyingErrorKey: parseError }];
       return nil;
     }
   if ([plist isKindOfClass: [NSDictionary class]] == NO)

@@ -266,6 +266,20 @@ int main(void)
          && error != nil,
          "and neither is any other property list");
 
+    /* A file that a full disk or a broken copy left behind says what it is
+     * not, with the parser's words kept for the details. */
+    for (NSString *text in @[ @"", @"<plist version=\"1.0\"><dict>" ])
+      {
+        [text writeToFile: path atomically: YES
+                 encoding: NSUTF8StringEncoding error: NULL];
+        error = nil;
+        PASS([VEProject projectWithURL: url error: &error] == nil
+             && [[error domain] isEqual: VEProjectErrorDomain]
+             && [[error userInfo] objectForKey: NSUnderlyingErrorKey] != nil,
+             "a damaged file is not a project (%s)",
+             error ? [[error localizedDescription] UTF8String] : "-");
+      }
+
     /* What this version wrote opens. */
     VEProject *mine = [[[VEProject alloc] init] autorelease];
     PASS([mine writeToURL: url error: NULL], "a project of this version saves");
