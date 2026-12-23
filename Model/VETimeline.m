@@ -55,7 +55,7 @@ static const double VEEps = 1e-9;
 
 - (double)mediaLengthOfClip:(VEClip *)clip
 {
-  return [_media mediaLengthOfClip: clip];
+  return [_owner mediaLengthOfClip: clip];
 }
 
 - (NSArray<VETrack *> *)tracks
@@ -317,6 +317,48 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   if (index == NSNotFound || index + 1 >= [order count])
     return 0.0;
   return OverlapBetween(clip, order[index + 1]);
+}
+
+- (double)playedLengthOfTransitionAtEdge:(VETransitionEdge)edge
+                                  ofClip:(VEClip *)clip
+{
+  BOOL begins = edge == VETransitionEdgeIn;
+  VEClip *left = begins ? [self clipBefore: clip] : clip;
+  if (begins && left != nil)
+    return [self playedLengthOfTransitionAtEdge: VETransitionEdgeOut
+                                         ofClip: left];
+  VETransitionModel *transition =
+    begins ? clip.transitionIn : clip.transitionOut;
+  if (transition == nil
+      || [transition.transitionID isEqualToString: VETransitionCut])
+    return 0.0;
+  double set = transition.durationSeconds;
+  double length = [clip timelineDuration];
+  NSArray<VEClip *> *order = [self mainClipsInOrder];
+  NSUInteger index = [order indexOfObjectIdenticalTo: clip];
+  /* Elsewhere it lies on the clip alone. */
+  if (index == NSNotFound)
+    return MIN(set, length);
+  if (begins || index + 1 == [order count])
+    return MIN(set, length / 2.0);
+  VEClip *next = order[index + 1];
+  if ([transition overlapsClips])
+    return OverlapBetween(clip, next);
+  /* A dip lies half on either side of the cut. */
+  return MIN(set, MIN(length, [next timelineDuration]));
+}
+
+- (NSString *)noteOnTransitionAtEdge:(VETransitionEdge)edge
+                              ofClip:(VEClip *)clip
+{
+  VETransitionModel *transition = edge == VETransitionEdgeIn
+    ? [self transitionBeforeClip: clip] : clip.transitionOut;
+  double played = [self playedLengthOfTransitionAtEdge: edge ofClip: clip];
+  if (played <= 0.0 || played > transition.durationSeconds - 1e-6)
+    return nil;
+  return [NSString stringWithFormat:
+    _(@"Plays for %.2f s instead of %.2f s, because a clip is too short for it."),
+    played, transition.durationSeconds];
 }
 
 - (void)appendClipsToMain:(NSArray<VEClip *> *)clips

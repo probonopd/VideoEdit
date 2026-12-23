@@ -6,7 +6,9 @@
 
 #import "VEEditingCommands.h"
 #import "VECaptionTies.h"
+#import "VETimeMap.h"
 #import "VETrack.h"
+#import "VEClip+Keystrokes.h"
 #import "VETransitionModel.h"
 #import "VEKeyframes.h"
 #import "VETimelineMarker.h"
@@ -29,42 +31,14 @@ static VETrack *TrackOfClip(VETimeline *timeline, VEClip *clip)
   return nil;
 }
 
-/* Every clip on every track but main whose position is at or after the
- * point a magnetic edit on main closed or opened a gap, moved by the
- * same amount: without this, a title or a piece of music placed to
- * match the picture is left behind at its old absolute time, and once
- * the picture has rippled it plays over the wrong footage. The cutoff
- * and delta are always the same ones the caller already worked out for
- * main's own clips, so a secondary clip shifts exactly as far as its
- * main-track neighbours do for the same edit. */
-static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
-                              double delta)
-{
-  for (VETrack *track in timeline.tracks)
-    {
-      if (track.kind == VETrackKindMain)
-        continue;
-      for (VEClip *c in track.clips)
-        if (c.timelineStart >= atOrAfter - VEEps)
-          c.timelineStart += delta;
-    }
-}
+NSString * const VEClipsGaveWayNotification = @"VEClipsGaveWayNotification";
 
-/* Titles, music and overlays belong to the picture they were placed over.
- * This remembers which storyline clip each of them starts with, before the
- * storyline changes, and puts them back there afterwards. */
-@interface VEPictureTies : NSObject
-- (instancetype)initWithTimeline:(VETimeline *)timeline;
-/* The clips in moved were taken somewhere else by hand. */
-- (void)followStorylineWithMovedClips:(NSArray<VEClip *> *)moved;
-@end
-
-@implementation VEPictureTies
+@implementation VEClipRoom
 {
   VETimeline *_timeline;
-  NSArray<VEClip *> *_storyline;
-  NSMapTable *_oldStarts;
-  NSMapTable *_oldEnds;
+  /* By ID: undoing a removal puts copies of the clips back. */
+  NSArray<NSString *> *_storyline;
+  NSDictionary<NSString *, NSArray<NSNumber *> *> *_places;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -73,14 +47,14 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   if (self != nil)
     {
       _timeline = timeline;
-      _storyline = [timeline.mainTrack.clips copy];
-      _oldStarts = [[NSMapTable strongToStrongObjectsMapTable] retain];
-      _oldEnds = [[NSMapTable strongToStrongObjectsMapTable] retain];
-      for (VEClip *clip in [timeline allClips])
-        {
-          [_oldStarts setObject:@(clip.timelineStart) forKey:clip];
-          [_oldEnds setObject:@(clip.timelineEnd) forKey:clip];
-        }
+      _storyline = [[timeline.mainTrack.clips valueForKey: @"uniqueID"] copy];
+      NSMutableDictionary *places = [NSMutableDictionary dictionary];
+      for (VETrack *track in timeline.tracks)
+        if (track.kind != VETrackKindMain)
+          for (VEClip *clip in track.clips)
+            places[clip.uniqueID] = @[ @(clip.timelineStart),
+                                       @(clip.timelineEnd) ];
+      _places = [places copy];
     }
   return self;
 }
@@ -88,66 +62,204 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
 - (void)dealloc
 {
   [_storyline release];
-  [_oldStarts release];
-  [_oldEnds release];
+  [_places release];
+  [super dealloc];
+}
+
+/* The pictures that are still there follow each other as before. */
+- (BOOL)storylineKeptItsOrder
+{
+  NSArray *now = [_timeline.mainTrack.clips valueForKey: @"uniqueID"];
+  NSMutableArray *still = [NSMutableArray array];
+  NSMutableArray *known = [NSMutableArray array];
+  NSSet *present = [NSSet setWithArray: now];
+  NSSet *old = [NSSet setWithArray: _storyline];
+  for (NSString *clipID in _storyline)
+    if ([present containsObject: clipID])
+      [still addObject: clipID];
+  for (NSString *clipID in now)
+    if ([old containsObject: clipID])
+      [known addObject: clipID];
+  return [still isEqual: known];
+}
+
+- (void)makeRoomExceptForClips:(NSArray<VEClip *> *)moved
+{
+  BOOL kept = [self storylineKeptItsOrder];
+  NSMutableDictionary *gaveWay = [NSMutableDictionary dictionary];
+  for (VETrack *track in _timeline.tracks)
+    {
+      if (track.kind == VETrackKindMain)
+        continue;
+      NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+      /* Captions go with a moment of the picture, not with their start. */
+      for (VEClip *clip in track.clips)
+        if (_places[clip.uniqueID] != nil && ![moved containsObject: clip]
+            && ![clip isKeystrokeCaption])
+          [clips addObject: clip];
+      [clips sortUsingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+        NSComparisonResult now =
+          [@(a.timelineStart) compare: @(b.timelineStart)];
+        NSComparisonResult before = [_places[a.uniqueID][0]
+                                      compare: _places[b.uniqueID][0]];
+        if (kept)
+          return before != NSOrderedSame ? before : now;
+        return now != NSOrderedSame ? now : before;
+      }];
+      [self makeRoomForClips: clips gaveWay: gaveWay];
+    }
+  if ([gaveWay count] > 0)
+    [[NSNotificationCenter defaultCenter]
+      postNotificationName: VEClipsGaveWayNotification
+                    object: _timeline
+                  userInfo: gaveWay];
+}
+
+- (void)makeRoomForClips:(NSArray<VEClip *> *)clips
+                 gaveWay:(NSMutableDictionary *)gaveWay
+{
+  NSUInteger count = [clips count];
+  if (count < 2)
+    return;
+  NSMutableData *room =
+    [NSMutableData dataWithLength: 4 * count * sizeof(double)];
+  double *begin = [room mutableBytes];
+  double *end = begin + count;
+  double *newEnd = end + count;
+  double *later = newEnd + count;
+  for (NSUInteger i = 0; i < count; i++)
+    {
+      VEClip *clip = clips[i];
+      NSArray<NSNumber *> *place = _places[clip.uniqueID];
+      begin[i] = [place[0] doubleValue];
+      end[i] = [place[1] doubleValue];
+      double start = clip.timelineStart;
+      double needed = start;
+      for (NSUInteger j = 0; j < i; j++)
+        {
+          BOOL wereApart = end[j] <= begin[i] + kSameTime
+            || end[i] <= begin[j] + kSameTime;
+          if (wereApart)
+            needed = MAX(needed, newEnd[j]);
+          else
+            needed = MAX(needed, start + later[j]);
+        }
+      later[i] = needed > start + kSameTime ? needed - start : 0.0;
+      if (later[i] > 0.0)
+        {
+          clip.timelineStart = needed;
+          gaveWay[clip.uniqueID] = @(later[i]);
+        }
+      newEnd[i] = clip.timelineEnd;
+    }
+}
+
+@end
+
+/* A track sorts by position when a clip is added, not when one moves. */
+static void SortClips(VETrack *track)
+{
+  NSArray<VEClip *> *clips = track.clips;
+  BOOL sorted = YES;
+  for (NSUInteger i = 0; i + 1 < [clips count] && sorted; i++)
+    sorted = clips[i].timelineStart <= clips[i + 1].timelineStart;
+  if (sorted)
+    return;
+  clips = [[clips copy] autorelease];
+  [track removeAllClips];
+  for (VEClip *clip in clips)
+    [track addClip:clip];
+}
+
+@implementation VEPictureTies
+{
+  VETimeline *_timeline;
+  VETimeMap *_map;
+  /* By ID: undoing a removal puts copies of the clips back. */
+  NSDictionary<NSString *, NSNumber *> *_starts;
+  /* Under several pictures: the first of them. */
+  NSDictionary<NSString *, NSString *> *_firstPictures;
+  VEClipRoom *_room;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _map = [[VETimeMap alloc] initWithTrack:timeline.mainTrack];
+      _room = [[VEClipRoom alloc] initWithTimeline:timeline];
+      NSMutableDictionary *starts = [NSMutableDictionary dictionary];
+      NSMutableDictionary *firsts = [NSMutableDictionary dictionary];
+      for (VETrack *track in timeline.tracks)
+        if (track != timeline.mainTrack)
+          for (VEClip *clip in track.clips)
+            {
+              starts[clip.uniqueID] = @(clip.timelineStart);
+              VEClip *picture = [self pictureAtTime:clip.timelineStart];
+              if (picture != nil
+                  && clip.timelineEnd > picture.timelineEnd + VEEps)
+                firsts[clip.uniqueID] = picture.uniqueID;
+            }
+      _starts = [starts copy];
+      _firstPictures = [firsts copy];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_map release];
+  [_starts release];
+  [_firstPictures release];
+  [_room release];
   [super dealloc];
 }
 
 /* The picture that was showing, or the last one before that time. */
-- (NSUInteger)indexOfPictureAtTime:(double)time
+- (VEClip *)pictureAtTime:(double)time
 {
-  NSUInteger found = 0;
-  for (NSUInteger i = 0; i < [_storyline count]; i++)
-    if ([[_oldStarts objectForKey:_storyline[i]] doubleValue] <= time + VEEps)
-      found = i;
+  VEClip *found = [_timeline.mainTrack.clips firstObject];
+  for (VEClip *clip in _timeline.mainTrack.clips)
+    if (clip.timelineStart <= time + VEEps)
+      found = clip;
   return found;
+}
+
+- (VETimeMap *)map
+{
+  return _map;
 }
 
 - (void)followStorylineWithMovedClips:(NSArray<VEClip *> *)moved
 {
-  if ([_storyline count] == 0)
+  [_map update];
+  if (![_map isUsable])
     return;
-  VETrack *main = _timeline.mainTrack;
-  NSArray<VEClip *> *now = main.clips;
+  NSArray *movedIDs = [moved valueForKey:@"uniqueID"];
   for (VETrack *track in _timeline.tracks)
     {
-      if (track == main)
+      if (track == _timeline.mainTrack)
         continue;
       for (VEClip *clip in track.clips)
         {
-          NSNumber *oldStart = [_oldStarts objectForKey:clip];
-          if (oldStart == nil || [moved containsObject:clip])
+          NSNumber *start = _starts[clip.uniqueID];
+          if (start == nil || [movedIDs containsObject:clip.uniqueID])
             continue;
-          double start = [oldStart doubleValue];
-          NSUInteger index = [self indexOfPictureAtTime:start];
-          VEClip *picture = _storyline[index];
-          double pictureStart = [[_oldStarts objectForKey:picture] doubleValue];
-          double pictureEnd = [[_oldEnds objectForKey:picture] doubleValue];
-
-          /* Music under several pictures goes with none that is taken
-           * elsewhere, and what begins with the film goes on doing so. */
-          BOOL under =
-            [[_oldEnds objectForKey:clip] doubleValue] > pictureEnd + VEEps;
-          if (under && (start < VEEps || [moved containsObject:picture]))
+          NSString *picture = _firstPictures[clip.uniqueID];
+          if (picture != nil && ([start doubleValue] < VEEps
+                                 || [movedIDs containsObject:picture]))
             continue;
-
-          if ([now containsObject:picture])
-            {
-              clip.timelineStart =
-                picture.timelineStart + (start - pictureStart);
-              continue;
-            }
-          /* Its picture is gone: it starts where the next one does now. */
-          double cut = main.lastClipEnd;
-          for (NSUInteger i = index + 1; i < [_storyline count]; i++)
-            if ([now containsObject:_storyline[i]])
-              {
-                cut = _storyline[i].timelineStart;
-                break;
-              }
-          clip.timelineStart = cut + MAX(0.0, start - pictureEnd);
+          double now = [_map timeNow:[start doubleValue] wasCut:NULL];
+          if (fabs(now - [start doubleValue]) > VEEps)
+            clip.timelineStart = now;
         }
     }
+  [_room makeRoomExceptForClips:moved];
+  for (VETrack *track in _timeline.tracks)
+    if (track != _timeline.mainTrack)
+      SortClips(track);
 }
 
 @end
@@ -160,7 +272,10 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   NSString *_nextID;
   double _oldLength;
   double _oldFollowingStart;
+  VEPictureTies *_pictureTies;
+  VENoteTies *_noteTies;
   NSDictionary<NSString *, NSNumber *> *_starts;
+  BOOL _hasMovedClips;
   VECaptionTies *_captionTies;
 }
 
@@ -187,6 +302,9 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
         starts[c.uniqueID] = @(c.timelineStart);
       _starts = [starts copy];
       _captionTies = [[VECaptionTies alloc] initWithTimeline:timeline];
+      _pictureTies = [[VEPictureTies alloc] initWithTimeline:timeline];
+      _noteTies = [[VENoteTies alloc] initWithTimeline:timeline
+                                                   map:_pictureTies.map];
     }
   return self;
 }
@@ -197,6 +315,8 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   [_nextID release];
   [_starts release];
   [_captionTies release];
+  [_pictureTies release];
+  [_noteTies release];
   [super dealloc];
 }
 
@@ -206,20 +326,25 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   [_captionTies follow];
 }
 
+- (BOOL)hasMovedClips
+{
+  return _hasMovedClips;
+}
+
 - (void)moveClipsAfterChange
 {
   VEClip *clip = [_timeline clipWithID:_clipID];
   if (clip == nil || fabs([clip timelineDuration] - _oldLength) < VEEps)
     return;
+  _hasMovedClips = YES;
 
   VETrack *track = TrackOfClip(_timeline, clip);
   VEClip *next = [_timeline clipWithID:_nextID];
   if (track.kind == VETrackKindMain)
     {
       [_timeline packMainTrack];
-      double start = next != nil ? next.timelineStart : clip.timelineEnd;
-      RippleOtherTracks(_timeline, _oldFollowingStart,
-                        start - _oldFollowingStart);
+      [_pictureTies followStorylineWithMovedClips:nil];
+      [_noteTies follow];
       return;
     }
 
@@ -242,6 +367,7 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
         c.timelineStart = [start doubleValue];
     }
   [_captionTies restore];
+  [_noteTies restore];
 }
 
 @end
@@ -380,6 +506,14 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   for (NSUInteger i = 0; i < [_commands count]; i++)
     [_commands[i] coalesceWithCommand: other->_commands[i]];
   return YES;
+}
+
+- (BOOL)repeatsAfterMerge
+{
+  for (VECommand *command in _commands)
+    if ([command repeatsAfterMerge])
+      return YES;
+  return NO;
 }
 
 @end
@@ -820,7 +954,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   VEClip *clip = [_timeline clipWithID:_clipID];
   VETrack *track = TrackOfClip(_timeline, clip);
   double oldStart = clip.timelineStart;
-  double oldEnd = clip.timelineEnd;
+  VEPictureTies *ties =
+    [[[VEPictureTies alloc] initWithTimeline:_timeline] autorelease];
 
   if (_edge == VETrimEdgeLeft)
     [clip setTimelineStartTime:_time];
@@ -833,10 +968,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
    * closes up or makes room, on the other tracks too. */
   clip.timelineStart = oldStart;
   [_timeline packMainTrack];
-  if (_edge == VETrimEdgeLeft)
-    RippleOtherTracks(_timeline, MAX(_time, oldStart), oldStart - _time);
-  else
-    RippleOtherTracks(_timeline, oldEnd, _time - oldEnd);
+  [ties followStorylineWithMovedClips:nil];
   return YES;
 }
 
@@ -987,6 +1119,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   double _oldValue;
   BOOL _hasOld;
   VELengthChange *_lengthChange;
+  BOOL _movesClips;
 }
 - (VEClip *)targetClip;
 - (double)currentValueForClip:(VEClip *)clip;
@@ -1050,6 +1183,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     }
   [self applyValue:_value toClip:clip];
   [_lengthChange moveFollowingClips];
+  _movesClips = [_lengthChange hasMovedClips];
   return YES;
 }
 
@@ -1079,9 +1213,23 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   /* must not route through execute: replaying must not recapture */
   VEClip *clip = [self targetClip];
-  if (clip != nil)
-    [self applyValue:_value toClip:clip];
+  if (clip == nil)
+    return;
+  /* A part of a group meets what the parts before it make of the film,
+   * which a merge has changed. */
+  if ([self changesDuration])
+    {
+      [_lengthChange release];
+      _lengthChange = [[VELengthChange alloc] initWithTimeline:_timeline
+                                                          clip:clip];
+    }
+  [self applyValue:_value toClip:clip];
   [_lengthChange moveFollowingClips];
+}
+
+- (BOOL)repeatsAfterMerge
+{
+  return _movesClips;
 }
 
 - (BOOL)canCoalesceWithCommand:(VECommand *)command
@@ -1100,6 +1248,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     return NO;
   VEClipScalarCommand *other = (VEClipScalarCommand *)command;
   _value = other->_value;
+  _movesClips = _movesClips || other->_movesClips;
   return YES;
 }
 
@@ -1337,6 +1486,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (clip == nil || [self isValid] == NO)
     return NO;
 
+  VEPictureTies *ties =
+    [[[VEPictureTies alloc] initWithTimeline:_timeline] autorelease];
   VETransitionEdge edge = _edge;
   VEClip *owner = TransitionSlotOwner(_timeline, clip, &edge);
   [_ownerID release];
@@ -1357,6 +1508,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       [fresh release];
     }
   [_timeline packMainTrack];
+  [ties followStorylineWithMovedClips:nil];
   return YES;
 }
 
@@ -1378,9 +1530,12 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if (![self canCoalesceWithCommand: command])
     return NO;
   VEAddTransitionCommand *other = (VEAddTransitionCommand *)command;
+  /* From the beginning: what lies near the cut would otherwise be taken for
+   * a part of the other clip on the way. */
+  [other undo];
+  [self undo];
   _duration = other->_duration;
-  [self adoptOutcomeOfCommand: other];
-  return YES;
+  return [self execute];
 }
 
 @end
@@ -1437,8 +1592,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   VETransitionEdge edge;
   VEClip *owner = [self slotOwnerWithEdge:&edge];
+  VEPictureTies *ties =
+    [[[VEPictureTies alloc] initWithTimeline:_timeline] autorelease];
   SetTransitionInSlot(owner, edge, nil);
   [_timeline packMainTrack];
+  [ties followStorylineWithMovedClips:nil];
   return YES;
 }
 

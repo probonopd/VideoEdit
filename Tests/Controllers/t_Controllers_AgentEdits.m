@@ -373,9 +373,13 @@ static void testSpeedAndSound(void)
   NSDictionary *faster = Alone(@"Speed", @[
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @4,
        @"keepPitch": @NO } ]);
-  PASS([faster[@"warnings"] count] == 2 && [faster[@"warnings"][1]
-         rangeOfString: @"on A1 at 7 s"].location != NSNotFound,
-       "clips that run into each other are mentioned");
+  PASS_EQUAL([faster[@"warnings"] componentsJoinedByString: @"/"],
+    @"A clip on A1 now begins at 20 s, 13 s later than its picture, because "
+    @"the clip before it ends there./A clip on A1 now begins at 26 s, 11 s "
+    @"later than its picture, because the clip before it ends there.",
+    "clips that give way to others are mentioned");
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 20-26 26-36",
+             "instead of lying under them");
   PASS_EQUAL(Places(VETrackKindMain), @"0-5 5-15 15-19", "");
   PASS(!Find(@"rec").keepsPitch, "with the pitch");
   MakeProject();
@@ -522,6 +526,16 @@ static void testTransitionsAndRecordings(void)
        @"borderColor": @"#00FF00" } ]);
   PASS_EQUAL(Places(VETrackKindMain), @"0-20 19-29 27-31", "");
   PASS(fabs(Find(@"dog").transitionOut.borderWidth - 0.1) < 1e-9, "");
+  NSDictionary *shorter = Do(@"A clip too short for its transition", @[
+    @{ @"op": @"trimClip", @"clip": @"still", @"length": @2 } ]);
+  PASS_EQUAL([shorter[@"warnings"] componentsJoinedByString: @"/"],
+    @"The transition flyIn at the end of the clip at 19 s on V1 now plays for "
+    @"1 s instead of 2 s, because a clip became too short for it.",
+    "a transition that plays shorter is mentioned");
+  Do(@"The same again", @[
+    @{ @"op": @"trimClip", @"clip": @"still", @"length": @4 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-20 19-29 27-31",
+             "and plays in full when there is room again");
   Do(@"No transitions", @[ @{ @"op": @"removeTransitions",
                               @"clips": @[ @"rec", @"dog" ] } ]);
   PASS_EQUAL(Places(VETrackKindMain), @"0-20 20-30 30-34", "");

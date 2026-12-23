@@ -39,6 +39,7 @@
   BOOL _recoveryWriteFailed;
   NSString *_identifier;
   NSUInteger _revision;
+  NSString *_proposedName;
 }
 
 /* What the AI interface calls this film as long as its window is open; no
@@ -46,6 +47,8 @@
 @property (nonatomic, readonly, copy) NSString *identifier;
 /* Rises with every change of the film, undo and redo included. */
 @property (nonatomic, readonly) NSUInteger revision;
+/* What it is called until it has a file; nil for Untitled. */
+@property (nonatomic, copy) NSString *proposedName;
 
 @property (nonatomic, strong, readonly) VEProject *project;
 @property (nonatomic, strong, readonly) VECommandStack *commandStack;

@@ -64,6 +64,11 @@ NSString * const VECommandStackDidChangeNotification =
   return NO;
 }
 
+- (BOOL)repeatsAfterMerge
+{
+  return NO;
+}
+
 @end
 
 @implementation VECommandStack
@@ -124,6 +129,11 @@ NSString * const VECommandStackDidChangeNotification =
     && [[_undoStack lastObject] coalesceWithCommand:command];
   if (merged == NO)
     [_undoStack addObject:command];
+  else if ([[_undoStack lastObject] repeatsAfterMerge])
+    {
+      [[_undoStack lastObject] undo];
+      [[_undoStack lastObject] redo];
+    }
   _topMayMerge = YES;
 
   /* any new execution invalidates everything on the redo branch */

@@ -71,7 +71,11 @@ NSDictionary *VEAgentParameters (NSDictionary *properties,
 + (id)getClip:(NSDictionary *)params document:(VideoDocument *)document
         error:(NSError **)error;
 /* { "id", "name", "duration" } of a transition; nil for a cut. */
-+ (NSDictionary *)answerForTransition:(VETransitionModel *)transition;
+/* The transition at an edge of a clip; "plays" says how long it really lasts
+ * when its clips are too short for its duration. */
++ (NSDictionary *)answerForTransitionAtEdge:(VETransitionEdge)edge
+                                     ofClip:(VEClip *)clip
+                                 inTimeline:(VETimeline *)timeline;
 @end
 
 @interface VEAgentReader (Unfinished)

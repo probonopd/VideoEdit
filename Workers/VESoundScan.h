@@ -19,7 +19,8 @@
  *   truePeak   dBTP; missing when it is silent
  *   noiseFloor level of the quiet rest; missing when there is no rest
  *   silence    [ { from; to; level } ], half a second or longer
- *   speech     [ { from; to; sure } ]
+ *   speech     [ { from; to; sure } ], three seconds or longer; what is said
+ *              over music is speech
  *   music      [ { from; to; sure } ]
  *              Sound that is in neither list is something else or unclear.
  *   breaks     [ { time; from; to; sure } ]

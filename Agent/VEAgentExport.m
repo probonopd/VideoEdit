@@ -119,9 +119,6 @@ VERefuse (NSError **error, NSInteger code, NSString *text)
   run->_revision = film.revision;
   run->_length = [project.timeline totalDuration];
   [run start];
-  [agent showChange: [NSString stringWithFormat: _(@"Export %@"),
-                               [path lastPathComponent]]
-             ofFilm: film];
   return run->_job;
 }
 
@@ -142,10 +139,13 @@ VERefuse (NSError **error, NSInteger code, NSString *text)
   _job = [[[VEAgentJobs sharedJobs] startJobNamed: @"Export" cancel: ^{
     [export cancel];
   }] copy];
+  [self showAs: _(@"Exporting %@")];
   export.changeHandler = ^{
     [self exportDidChange];
   };
   export.completionHandler = ^(NSError *warning, NSError *error) {
+    if (error == nil)
+      [self tellThatItIsDone];
     [[VEAgentJobs sharedJobs] finishJob: _job
       result: error != nil ? (id)[self errorFrom: error]
                            : (id)[self resultWithWarning: warning]];
@@ -153,11 +153,31 @@ VERefuse (NSError **error, NSInteger code, NSString *text)
   [export start];
 }
 
+- (void)showAs:(NSString *)format
+{
+  [[VEAgentJobs sharedJobs]
+    showJob: _job
+      title: [NSString stringWithFormat: format,
+                       [_export.path lastPathComponent]]];
+}
+
+- (void)tellThatItIsDone
+{
+  VEAgentController *agent = [VEAgentController sharedController];
+  VideoDocument *film = [agent documentWithID: _filmID error: NULL];
+  if (film != nil)
+    [agent showChange: [NSString stringWithFormat: _(@"%@ is exported"),
+                                 [_export.path lastPathComponent]]
+               ofFilm: film];
+}
+
 - (void)exportDidChange
 {
   double progress = _export.progress;
   if (_export.phase == VEFilmExportPhaseVoices)
     {
+      if (!_waitedForVoices)
+        [self showAs: _(@"Preparing voices for %@")];
       _waitedForVoices = YES;
       progress *= 0.5;
     }
@@ -166,6 +186,8 @@ VERefuse (NSError **error, NSInteger code, NSString *text)
       /* The user could go on editing while the voices were made. */
       VideoDocument *film = [[VEAgentController sharedController]
         documentWithID: _filmID error: NULL];
+      if (progress == 0.0)
+        [self showAs: _(@"Exporting %@")];
       if (progress == 0.0 && film != nil)
         {
           _revision = film.revision;

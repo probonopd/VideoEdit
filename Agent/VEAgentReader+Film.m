@@ -299,8 +299,11 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
       [moving addObject: property];
   if ([moving count] > 0)
     brief[@"keyframes"] = moving;
-  NSDictionary *begins = [self answerForTransition: clip.transitionIn];
-  NSDictionary *ends = [self answerForTransition: clip.transitionOut];
+  NSDictionary *begins = clip.transitionIn == nil ? nil
+    : [self answerForTransitionAtEdge: VETransitionEdgeIn ofClip: clip
+                           inTimeline: project.timeline];
+  NSDictionary *ends = [self answerForTransitionAtEdge: VETransitionEdgeOut
+    ofClip: clip inTimeline: project.timeline];
   if (begins != nil)
     brief[@"transitionIn"] = begins;
   if (ends != nil)

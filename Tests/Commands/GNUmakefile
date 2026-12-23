@@ -8,12 +8,13 @@ TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
 	t_Commands_Geometry t_Commands_LengthChange t_Commands_Assets \
 	t_Commands_TrackState t_Commands_Coalescing \
 	t_Commands_Captions t_Commands_Waiting t_Commands_Format \
-	t_Commands_Batch t_Commands_FilmEdits
+	t_Commands_Batch t_Commands_FilmEdits t_Commands_Notes
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands
 
 t_Commands_Stack_OBJC_FILES = t_Commands_Stack.m
+t_Commands_Notes_OBJC_FILES = t_Commands_Notes.m
 t_Commands_AddRemove_OBJC_FILES = t_Commands_AddRemove.m
 t_Commands_Coalescing_OBJC_FILES = t_Commands_Coalescing.m
 t_Commands_Assets_OBJC_FILES = t_Commands_Assets.m

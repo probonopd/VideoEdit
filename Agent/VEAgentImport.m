@@ -113,6 +113,12 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
     [self cancel];
   }] copy];
   NSString *job = _job;
+  NSString *title = [_paths count] == 1
+    ? [NSString stringWithFormat: _(@"Importing %@"),
+                [_paths[0] lastPathComponent]]
+    : [NSString stringWithFormat: _(@"Importing %lu files"),
+                (unsigned long) [_paths count]];
+  [[VEAgentJobs sharedJobs] showJob: job title: title];
   _queue.progressHandler = ^(NSInteger completed, NSInteger total) {
     [[VEAgentJobs sharedJobs] setProgress: (double) completed / total
                                     ofJob: job];

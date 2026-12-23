@@ -21,6 +21,7 @@
 #import "VEPreferences.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
+#import "VEProjectTemplate.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
@@ -419,6 +420,11 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
                                             params: rest
                                           document: film
                                              error: error];
+  if (answer[@"job"] != nil)
+    [[VEAgentJobs sharedJobs]
+      showJob: answer[@"job"]
+        title: [name isEqualToString: @"analyze"] ? _(@"Analyzing the film")
+                                                  : _(@"Preparing pictures")];
   return answer == nil ? nil : [self answer: answer forFilm: film];
 }
 
@@ -426,8 +432,24 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
 
 - (id)newFilmWithParams:(NSDictionary *)params error:(NSError **)error
 {
-  VEProjectSettings *settings =
-    [[VEPreferences sharedPreferences] settingsForNewProject];
+  NSString *name = [params[@"name"] stringByTrimmingCharactersInSet:
+    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if (params[@"name"] != nil
+      && ([name length] == 0 || [name length] > kLongestLabel
+          || [name hasPrefix: @"."]
+          || [name rangeOfString: @"/"].location != NSNotFound
+          || [name rangeOfCharacterFromSet:
+               [NSCharacterSet controlCharacterSet]].location != NSNotFound))
+    return VERefuse (error, VEAgentErrorParameters,
+      @"name has to be one line of 1 to %lu characters without a slash.",
+      (unsigned long) kLongestLabel);
+  VEProject *project = params[@"preset"] == nil
+    ? [[VEProject new] autorelease]
+    : [[[VEProjectTemplate templateWithID: params[@"preset"]] newProject]
+        autorelease];
+  VEProjectSettings *settings = params[@"preset"] != nil
+    ? [[project.settings copy] autorelease]
+    : [[VEPreferences sharedPreferences] settingsForNewProject];
   if (params[@"width"] != nil)
     settings.width = [params[@"width"] intValue];
   if (params[@"height"] != nil)
@@ -443,9 +465,9 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
     return VERefuse (error, VEAgentErrorParameters,
       @"fps has to be from 1 to 240.");
 
-  VEProject *project = [[VEProject new] autorelease];
   project.settings = settings;
   VideoDocument *film = [[VideoDocument new] autorelease];
+  film.proposedName = name;
   [film replaceProject: project];
   [[NSDocumentController sharedDocumentController] addDocument: film];
   [film makeWindowControllers];

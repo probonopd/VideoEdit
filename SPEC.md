@@ -425,6 +425,28 @@ When moving clips:
 
 Users should be able to disable snapping temporarily.
 
+What belongs to the picture goes along with it whenever an edit makes the
+storyline shorter or longer or gives it another order (trim, speed, delete,
+insert, move, transitions, cutting pauses and waiting). Each thing keeps to the
+moment of the picture that it began with, not to its number of seconds:
+
+* a marker, which is a chapter of the exported film, moves with its moment;
+  when that is cut out, it goes to the cut
+* a subtitle lasts as long as what is left of the picture it was over, begins
+  at the cut when its beginning is gone, and goes away when less than 0.1 s of
+  it is left; a faster picture has shorter subtitles
+* a title, an overlay or a sound keeps its length and begins at the cut when its
+  first moment is gone; what lay one behind the other stays so, and the later
+  one gives way
+* sounds recorded together with a clip are cut where the clip is cut
+* music that begins with the film and lies under several clips stays, and so
+  does what lies under several clips when only the first of them is moved
+* captions of shortcuts are taken out with their moment
+* without any picture left, everything stays where it is
+
+All of it is one step for undo. It happens in `VETimelineCommand` (markers and
+subtitles, `-moveNotes:`) and `VEPictureTies` (clips); both ask `VETimeMap`.
+
 ---
 
 # 14. Undo and Redo

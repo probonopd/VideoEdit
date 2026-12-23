@@ -46,6 +46,11 @@ extern NSString * const VECommandStackDidChangeNotification;
  * all its parts before it merges any. Default: NO. */
 - (BOOL)canCoalesceWithCommand:(VECommand *)command;
 
+/* Asked after a merge. YES for an edit that moves other clips as well: the
+ * places these took on the way are not those that the last value gives, so
+ * the stack takes the merged command back and does it again. Default: NO. */
+- (BOOL)repeatsAfterMerge;
+
 @end
 
 /* LIFO undo/redo history. The stack owns commands but not the model;

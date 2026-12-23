@@ -94,7 +94,7 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
       _metadata = [[VEProjectMetadata alloc] init];
       _assets = [NSMutableArray new];
       _timeline = [[VETimeline alloc] init];
-      _timeline.media = (id<VETimelineMedia>)self;
+      _timeline.owner = (id<VETimelineOwner>)self;
     }
   return self;
 }
@@ -146,7 +146,7 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   [_subtitles release];
   [_metadata release];
   [_assets release];
-  _timeline.media = nil;
+  _timeline.owner = nil;
   [_timeline release];
   [super dealloc];
 }
@@ -155,10 +155,10 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 {
   if (timeline == _timeline)
     return;
-  _timeline.media = nil;
+  _timeline.owner = nil;
   [_timeline release];
   _timeline = [timeline retain];
-  _timeline.media = (id<VETimelineMedia>)self;
+  _timeline.owner = (id<VETimelineOwner>)self;
 }
 
 - (void)addAsset:(VEMediaAsset *)asset

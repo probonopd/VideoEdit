@@ -5,7 +5,7 @@ TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
 	t_Workers_Archive t_Workers_Capture t_Workers_Waiting t_VEProxyManager \
 	t_Workers_ExportFinisher t_Workers_ImportOddFiles \
-	t_Workers_VoiceCache
+	t_Workers_VoiceCache t_Workers_PictureScan t_Workers_SoundScan
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEProbeWorker.m
@@ -51,6 +51,19 @@ t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Workers/VECaptureProcess.m \
 	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
 	../../Workers/VEXConnection.m
+
+t_Workers_PictureScan_OBJC_FILES = t_Workers_PictureScan.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
+	../../Workers/VEBackgroundTask.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VEWaveformStore.m ../../Workers/VEPictureScanReader.m \
+	../../Workers/VEPictureScanStore.m \
+	../../Workers/VEPictureScanLook.m ../../Workers/VEPictureScan.m
+t_Workers_SoundScan_OBJC_FILES = t_Workers_SoundScan.m \
+	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m \
+	../../Workers/VEBackgroundTask.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VEWaveformStore.m ../../Workers/VEPictureScanReader.m \
+	../../Workers/VEPictureScanStore.m \
+	../../Workers/VESoundScan.m
 
 t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Model/NSTask+VELaunch.m ../../Workers/VEBackgroundTask.m \

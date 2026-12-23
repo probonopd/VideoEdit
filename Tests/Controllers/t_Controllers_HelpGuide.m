@@ -200,6 +200,14 @@ static void testGuide(BOOL german)
   PASS([[software.answer componentsSeparatedByString: @"\n"] count] == 10,
        "step by step, too");
 
+  VEHelpTopic *assistant = [topics lastObject];
+  PASS_EQUAL(assistant.question,
+             german ? @"Arbeiten mit einem KI-Assistenten"
+                    : @"Working with an AI assistant",
+             "an AI assistant comes last");
+  PASS([[assistant.answer componentsSeparatedByString: @"\n"] count] == 7,
+       "step by step as well");
+
   for (VEHelpTopic *topic in topics)
     PASS([topic.answer rangeOfString: @"...."].length == 0
          && [topic.answer rangeOfString: @"\u2026."].length == 0,

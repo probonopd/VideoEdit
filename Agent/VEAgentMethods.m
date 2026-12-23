@@ -9,6 +9,7 @@
 #import "VEAgentExport.h"
 #import "VEAgentReader.h"
 #import "VEAgentSupport.h"
+#import "VEProjectTemplate.h"
 
 static NSString * const kInstructions =
   @"VideoEdit is a video editor; the user watches while you work on a film "
@@ -99,6 +100,19 @@ static NSString * const kInstructions =
   return method;
 }
 
++ (NSString *)describePresets
+{
+  NSMutableArray<NSString *> *lines = [NSMutableArray array];
+  for (VEProjectTemplate *preset in [VEProjectTemplate builtInTemplates])
+    [lines addObject: [NSString stringWithFormat: @"%@: %@, %dx%d, %g fps",
+      preset.templateID, preset.templateDescription, preset.width,
+      preset.height, preset.fps]];
+  return [NSString stringWithFormat:
+    @"The kinds of the New Project window. %@. Without it the format is that "
+    @"of the user's preferences. width, height and fps change it.",
+    [lines componentsJoinedByString: @". "]];
+}
+
 + (NSArray<NSDictionary *> *)ownMethods
 {
   NSDictionary *time = @{ @"type": @[ @"number", @"string" ],
@@ -116,9 +130,17 @@ static NSString * const kInstructions =
     [self method: @"documents" tool: nil title: nil changes: NO
      description: @"The films that are open, the one in front first"
       properties: @{} required: @[]],
-    [self method: @"newDocument" tool: nil title: nil changes: YES
-     description: @"Opens an empty film in a window of its own"
+    [self method: @"newDocument" tool: @"new_project"
+           title: @"New Project" changes: YES
+     description: @"Opens an empty film in a window of its own; films that "
+                  @"are open stay as they are. It has no file until "
+                  @"save_project gives it one."
       properties: @{
+        @"name": [self string: @"What the film is called until it is saved"],
+        @"preset": @{ @"type": @"string",
+          @"enum": [[VEProjectTemplate builtInTemplates]
+                     valueForKey: @"templateID"],
+          @"description": [self describePresets] },
         @"width": @{ @"type": @"integer", @"description":
                        @"Width of the picture in pixels, an even number" },
         @"height": @{ @"type": @"integer", @"description": @"Its height" },

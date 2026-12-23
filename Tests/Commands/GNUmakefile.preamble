@@ -54,3 +54,6 @@ t_Commands_FilmEdits_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEAddSoundCommand.m $(COMMAND_DIR)/VEHideAreaCommand.m
 t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VESetFormatCommand.m
+t_Commands_Notes_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEClipStateCommand.m \
+	$(COMMAND_DIR)/VEShortenWaitingCommand.m

@@ -39,6 +39,8 @@ extern NSString * const VEExportFormatMKV;
 
 /* All purposes in the order in which they are offered. */
 + (NSArray<NSNumber *> *)purposes;
+/* Where films go unless the user says otherwise. */
++ (NSString *)moviesFolder;
 /* Not translated yet. */
 + (NSString *)titleOfPurpose:(VEExportPurpose)purpose;
 + (NSString *)explanationOfPurpose:(VEExportPurpose)purpose;
@@ -87,7 +89,8 @@ extern NSString * const VEExportFormatMKV;
 - (NSArray<NSDictionary *> *)chaptersOfProject:(VEProject *)project;
 
 /* Everything that can be known to go wrong before the export starts, in
- * words that say what to do; nil when it can start. Creates the folder. */
+ * words that say what to do; nil when it can start. Makes the Movies folder
+ * when it is the one and missing, but no other: that is a typing mistake. */
 - (NSError *)problemWithPath:(NSString *)path project:(VEProject *)project;
 
 @end
