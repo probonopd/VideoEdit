@@ -374,7 +374,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [self addToolTipRect: [self soloButtonRectForTrack: track]
                      owner: self userData: NULL];
       for (VEClip *clip in track.clips)
-        if (_missingFiles[clip.uniqueID] != nil)
+        if (_missingFiles[clip.uniqueID] != nil || clip.enhancesVoice)
           [self addToolTipRect:
                   NSIntersectionRect([_layout clipRectForClip: clip
                                                       inTrack: track],
@@ -409,9 +409,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return subtitle.text;
   for (VETrack *track in [_layout tracksTopToBottom])
     for (VEClip *clip in track.clips)
-      if (_missingFiles[clip.uniqueID] != nil
-          && NSPointInRect(point, [_layout clipRectForClip: clip
+      if (NSPointInRect(point, [self voiceBadgeRectForClip: clip
                                                    inTrack: track]))
+        return _(@"Enhance Voice is on: noise is taken out and quiet and "
+                 @"loud words are brought closer together. Clip > Volume "
+                 @"> Enhance Voice switches it off.");
+      else if (_missingFiles[clip.uniqueID] != nil
+               && NSPointInRect(point, [_layout clipRectForClip: clip
+                                                        inTrack: track]))
         return [NSString stringWithFormat:
           _(@"The file of this clip is missing: %@. Choose Locate Missing "
             @"Media in the Clip menu to show where it is now."),
@@ -2563,6 +2568,62 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     withAttributes: [self speedBadgeAttributes]];
 }
 
+- (NSRect)voiceBadgeRectForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  if (!clip.enhancesVoice)
+    return NSZeroRect;
+  NSRect speed = [self speedBadgeRectForClip: clip inClipRect: rect];
+  CGFloat right = NSIsEmptyRect(speed)
+    ? NSMaxX(rect) - _layout.trimHandleWidth - 1 : NSMinX(speed) - 3;
+  CGFloat height = ceil([@"x" sizeWithAttributes:
+    [self speedBadgeAttributes]].height) + 2;
+  CGFloat width = height + 2;
+  if (right - width < NSMinX(rect) + _layout.trimHandleWidth)
+    return NSZeroRect;
+  return NSMakeRect(floor(right - width), floor(NSMinY(rect)) + 3,
+                    width, height);
+}
+
+- (NSRect)voiceBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track
+{
+  return [self voiceBadgeRectForClip: clip
+                          inClipRect: [_layout clipRectForClip: clip
+                                                       inTrack: track]];
+}
+
+- (void)drawVoiceBadgeForClip:(VEClip *)clip inClipRect:(NSRect)rect
+{
+  NSRect badge = [self voiceBadgeRectForClip: clip inClipRect: rect];
+  if (NSIsEmptyRect(badge))
+    return;
+  CGFloat radius = NSHeight(badge) / 2;
+  [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.3 alpha: 1.0]
+    setFill];
+  [[NSBezierPath bezierPathWithRoundedRect: badge xRadius: radius
+                                   yRadius: radius] fill];
+
+  /* A microphone in its holder; the view counts from the top. */
+  CGFloat unit = NSHeight(badge) / 14.0;
+  CGFloat x = NSMidX(badge);
+  CGFloat y = NSMinY(badge);
+  [[NSColor blackColor] set];
+  [[NSBezierPath bezierPathWithRoundedRect:
+      NSMakeRect(x - 1.7 * unit, y + 2.0 * unit, 3.4 * unit, 6.0 * unit)
+                                   xRadius: 1.7 * unit
+                                   yRadius: 1.7 * unit] fill];
+  NSBezierPath *holder = [NSBezierPath bezierPath];
+  [holder setLineWidth: unit];
+  [holder moveToPoint: NSMakePoint(x - 3.2 * unit, y + 5.5 * unit)];
+  [holder curveToPoint: NSMakePoint(x + 3.2 * unit, y + 5.5 * unit)
+         controlPoint1: NSMakePoint(x - 3.2 * unit, y + 11.0 * unit)
+         controlPoint2: NSMakePoint(x + 3.2 * unit, y + 11.0 * unit)];
+  [holder moveToPoint: NSMakePoint(x, y + 9.6 * unit)];
+  [holder lineToPoint: NSMakePoint(x, y + 11.8 * unit)];
+  [holder moveToPoint: NSMakePoint(x - 2.2 * unit, y + 11.8 * unit)];
+  [holder lineToPoint: NSMakePoint(x + 2.2 * unit, y + 11.8 * unit)];
+  [holder stroke];
+}
+
 - (NSString *)labelOfClip:(VEClip *)clip
 {
   NSString *missing = _missingFiles[clip.uniqueID];
@@ -2703,6 +2764,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
   if (!NSIsEmptyRect(badgeRect))
     labelWidth = NSMinX(badgeRect) - textLeft - 4;
+  NSRect voiceRect = [self voiceBadgeRectForClip: clip inClipRect: rect];
+  if (!NSIsEmptyRect(voiceRect))
+    labelWidth = NSMinX(voiceRect) - textLeft - 4;
   NSString *visible = VETruncatedText(label, labelWidth, labelAttributes);
   if (contrast || missing)
     {
@@ -2716,6 +2780,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
         withAttributes: labelAttributes];
 
   [self drawSpeedBadgeForClip: clip inClipRect: rect];
+  [self drawVoiceBadgeForClip: clip inClipRect: rect];
   if (clip.muted)
     {
       [@"M" drawAtPoint: NSMakePoint(NSMaxX(inner) - 12,

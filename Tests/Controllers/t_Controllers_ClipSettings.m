@@ -217,6 +217,17 @@ int main(void)
        && NSContainsRect([view.layout clipRectForClip: CLIP(idA) inTrack: main],
                          badge),
        "a slow one has, inside of it");
+  PASS(NSIsEmptyRect([view voiceBadgeRectForClip: CLIP(idA) inTrack: main]),
+       "Enhance Voice is off and shows nothing");
+  [controller setEnhancesVoiceForSelectedClips: YES];
+  NSRect voice = [view voiceBadgeRectForClip: CLIP(idA) inTrack: main];
+  PASS(!NSIsEmptyRect(voice) && NSMaxX(voice) < NSMinX(badge),
+       "switched on it has a badge beside the one for the speed");
+  PASS([[view view: view stringForToolTip: 0
+             point: NSMakePoint(NSMidX(voice), NSMidY(voice)) userData: NULL]
+         rangeOfString: @"Enhance Voice"].length > 0, "that says what it is");
+  [view display];
+  [stack undo];
   [stack undo];
 
   /* --- the speed dialog --- */

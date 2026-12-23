@@ -1396,3 +1396,4 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Neither picture nor sound arrived, so the recording could not begin.";
 "Edit Subtitle..." = "Edit Subtitle...";
+"Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off.";

@@ -210,6 +210,8 @@
 /* The badge that shows a clip's speed and opens the choices when clicked;
  * empty when the clip plays as filmed or is too short for it. */
 - (NSRect)speedBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
+/* The microphone on a clip with Enhance Voice, empty on others. */
+- (NSRect)voiceBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
 
 /* Asks the enclosing scroll view to bring the playhead into view. */
 - (void)revealPlayhead;

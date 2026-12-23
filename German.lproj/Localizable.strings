@@ -1396,3 +1396,4 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "Das Mikrofon „%@“ sendet nichts, nicht einmal Stille, daher konnte die Aufnahme nicht beginnen. Prüfen Sie, ob es angeschlossen und eingeschaltet ist, oder wählen Sie ein anderes.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Weder Bild noch Ton kamen an, daher konnte die Aufnahme nicht beginnen.";
 "Edit Subtitle..." = "Untertitel bearbeiten …";
+"Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "„Stimme verbessern“ ist eingeschaltet: Rauschen wird entfernt, leise und laute Worte werden einander angeglichen. Mit Clip > Lautstärke > Stimme verbessern wird es ausgeschaltet.";
