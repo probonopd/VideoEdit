@@ -1494,3 +1494,5 @@
 "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit." = "Klicken Sie auf eine leere Stelle in der Timeline und wählen Sie %@ in den Informationen. Ein Clip mit anderer Form bekommt schwarze Balken; klicken Sie darauf und wählen Sie %@, um das Bild zu füllen und abzuschneiden, was nicht hineinpasst.";
 "Makes white and gray neutral when the light of a shot was too orange or too blue." = "Macht Weiß und Grau neutral, wenn das Licht einer Aufnahme zu orange oder zu blau war.";
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "Wie ein Clip mit anderer Form im Bild steht: ganz, mit schwarzen Balken, oder bildfüllend, mit abgeschnittenen Rändern.";
+"Change Track" = "Spur ändern";
+"Apply Look" = "Look anwenden";

@@ -71,8 +71,8 @@ static const double kSame = 1e-6;
     VEParameter(@"backgroundColor", VEAgentColor,
                 @"The color of the background."),
     [VEParameter(@"backgroundOpacity", VEAgentNumber,
-                 @"How much of the film the background covers.")
-      from: 0.0 to: 100.0 unit: @"percent"],
+                 @"How opaque the background is: 1 hides the film behind it.")
+      from: 0.0 to: 1.0 unit: nil],
     [VEParameter(@"alignment", VEAgentChoice, @"How lines are aligned.")
       choices: @[ @"left", @"center", @"right" ]],
     [VEParameter(@"x", VEAgentNumber, @"Where the middle of the text is, from "
@@ -143,7 +143,7 @@ static const double kSame = 1e-6;
     changes[VETitleBackgroundColorHexKey] = [step string: @"backgroundColor"];
   if ([step has: @"backgroundOpacity"])
     changes[VETitleBackgroundAlphaKey] =
-      @([step number: @"backgroundOpacity"] / 100.0);
+      @([step number: @"backgroundOpacity"]);
   return changes;
 }
 
@@ -442,8 +442,8 @@ static const double kSame = 1e-6;
   NSArray<NSString *> *styles = [self titleStyles];
   NSArray<VEAgentParameter *> *(^texts)(void) = ^{
     return @[
-      [VEParameter(@"start", VEAgentTime, @"When it comes up.") needed],
-      [VEParameter(@"end", VEAgentTime, @"When it goes away.") needed],
+      [VEParameter(@"start", VEAgentMoment, @"When it comes up.") needed],
+      [VEParameter(@"end", VEAgentMoment, @"When it goes away.") needed],
       [VEParameter(@"text", VEAgentText, @"What it says; \\n for a new "
                    @"line.") needed] ];
   };
@@ -453,7 +453,7 @@ static const double kSame = 1e-6;
       @"between the clips.", [@[
         [VEParameter(@"text", VEAgentText, @"The words; \\n for a new line.")
           needed],
-        [VEParameter(@"at", VEAgentTime, @"When it begins.") needed],
+        [VEParameter(@"at", VEAgentMoment, @"When it begins.") needed],
         [[VEParameter(@"seconds", VEAgentNumber, @"How long it is shown.")
           from: VEShortestClip to: VELongestStill unit: @"seconds"]
           otherwise: @5],
@@ -480,7 +480,7 @@ static const double kSame = 1e-6;
       }),
     VEMakingOperation(@"addMarker", @"Puts a marker into the film. One with a "
       @"name is a chapter of the exported film.", @[
-        [VEParameter(@"at", VEAgentTime, @"Where.") needed],
+        [VEParameter(@"at", VEAgentMoment, @"Where.") needed],
         [VEParameter(@"name", VEAgentText, @"Its name, for a chapter.")
           otherwise: @""] ],
       ^VECommand *(VEAgentStep *step, NSError **error) {
@@ -489,7 +489,7 @@ static const double kSame = 1e-6;
     VEOperation(@"changeMarker", @"Moves a marker or gives it another name.",
       @[
         [VEParameter(@"marker", VEAgentMarker, @"The marker.") needed],
-        VEParameter(@"at", VEAgentTime, @"Its new place."),
+        VEParameter(@"at", VEAgentMoment, @"Its new place."),
         VEParameter(@"name", VEAgentText, @"Its new name; an empty one for a "
                     @"marker that is no chapter.") ],
       ^VECommand *(VEAgentStep *step, NSError **error) {
@@ -510,8 +510,8 @@ static const double kSame = 1e-6;
     VEOperation(@"changeSubtitle", @"Changes the words or the times of one "
       @"subtitle.", @[
         [VEParameter(@"subtitle", VEAgentSubtitle, @"The subtitle.") needed],
-        VEParameter(@"start", VEAgentTime, @"When it comes up."),
-        VEParameter(@"end", VEAgentTime, @"When it goes away."),
+        VEParameter(@"start", VEAgentMoment, @"When it comes up."),
+        VEParameter(@"end", VEAgentMoment, @"When it goes away."),
         VEParameter(@"text", VEAgentText, @"What it says.") ],
       ^VECommand *(VEAgentStep *step, NSError **error) {
         return [self changeSubtitleForStep: step error: error];

@@ -537,7 +537,7 @@ static BOOL Takes(VETrack *track, BOOL sound, BOOL title)
       @"clip of the storyline that clip is cut in two.", @[
         [VEParameter(@"media", VEAgentAssets,
                      @"The ids of the media in the library.") needed],
-        VEParameter(@"at", VEAgentTime, @"When the first one begins; the end "
+        VEParameter(@"at", VEAgentMoment, @"When the first one begins; the end "
                     @"of the storyline when left out."),
         VEParameter(@"track", VEAgentTrack,
                     @"The track, such as \"V2\" for a picture in front."),
@@ -559,7 +559,7 @@ static BOOL Takes(VETrack *track, BOOL sound, BOOL title)
         several(),
         VEParameter(@"track", VEAgentTrack,
                     @"The track to move to; its own when left out."),
-        VEParameter(@"at", VEAgentTime, @"When the first of the clips begins, "
+        VEParameter(@"at", VEAgentMoment, @"When the first of the clips begins, "
                     @"on any track but the storyline."),
         VEParameter(@"before", VEAgentClip,
                     @"The clip of the storyline to go before."),
@@ -596,7 +596,7 @@ static BOOL Takes(VETrack *track, BOOL sound, BOOL title)
       @"\"a\", or when the clip was called \"$a\", the part behind the cut is "
       @"\"$a.right\".", @[
         one(),
-        [VEParameter(@"at", VEAgentTime, @"When to cut.") needed] ],
+        [VEParameter(@"at", VEAgentMoment, @"When to cut.") needed] ],
       ^VECommand *(VEAgentStep *step, NSError **error) {
         return [self splitForStep: step error: error];
       }),

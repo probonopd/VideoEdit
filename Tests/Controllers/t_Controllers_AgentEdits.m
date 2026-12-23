@@ -16,7 +16,12 @@
 #import "VEAgentEditor+Operations.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
+#import "VEAudioEffect.h"
+#import "VEClip+Effects.h"
 #import "VEClip+Titles.h"
+#import "VEDuckingEffect.h"
+#import "VEVoiceCache.h"
+#import "VoiceEnhanceSettings.h"
 #import "VECommandStack.h"
 #import "VEProject+Clips.h"
 #import "VEInputEvents.h"
@@ -400,15 +405,15 @@ static void testSpeedAndSound(void)
 
   Alone(@"Volume", @[
     @{ @"op": @"setVolume", @"clips": @[ @"rec", @"music" ],
-       @"volume": @150 },
+       @"volume": @1.5 },
     @{ @"op": @"muteClips", @"clips": @[ @"dog" ] },
     @{ @"op": @"setFades", @"clips": @[ @"dog" ], @"soundIn": @1,
        @"pictureOut": @5 } ]);
   PASS(Find(@"music").volume == 1.5 && Find(@"dog").muted
        && Find(@"dog").fadeInSeconds == 1.0
        && Find(@"dog").opacityFadeOutDuration == 5.0, "");
-  Refused(@{ @"op": @"setVolume", @"clips": @[ @"dog" ], @"volume": @201 },
-          @"from 0 to 200 percent");
+  Refused(@{ @"op": @"setVolume", @"clips": @[ @"dog" ], @"volume": @2.1 },
+          @"from 0 to 2, not 2.1");
   Refused(@{ @"op": @"setVolume", @"clips": @[ @"title" ], @"volume": @1 },
           @"has no sound");
   Refused(@{ @"op": @"setFades", @"clips": @[ @"dog" ], @"soundOut": @6 },
@@ -421,7 +426,7 @@ static void testTitles(void)
   Alone(@"A title", @[
     @{ @"op": @"addTitle", @"text": @"The Dogs", @"at": @20,
        @"style": @"lower-third", @"color": @"#ff0000", @"size": @90,
-       @"backgroundOpacity": @50, @"x": @0.2, @"as": @"name" },
+       @"backgroundOpacity": @0.5, @"x": @0.2, @"as": @"name" },
     @{ @"op": @"editTitle", @"clips": @"$name", @"text": @"Two Dogs",
        @"background": @"none" } ]);
   VEClip *title = nil;
@@ -511,7 +516,7 @@ static void testTransitionsAndRecordings(void)
     @{ @"op": @"addTransition", @"clips": @[ @"rec", @"dog" ],
        @"kind": @"dissolve" },
     @{ @"op": @"addTransition", @"clips": @[ @"still" ], @"edge": @"start",
-       @"kind": @"flyIn", @"seconds": @2, @"borderWidth": @10,
+       @"kind": @"flyIn", @"seconds": @2, @"borderWidth": @0.1,
        @"borderColor": @"#00FF00" } ]);
   PASS_EQUAL(Places(VETrackKindMain), @"0-20 19-29 27-31", "");
   PASS(fabs(Find(@"dog").transitionOut.borderWidth - 0.1) < 1e-9, "");
@@ -523,7 +528,7 @@ static void testTransitionsAndRecordings(void)
   Refused(@{ @"op": @"addTransition", @"clips": @[ @"dog" ],
              @"kind": @"dissolve", @"seconds": @3 }, @"can take 2 s");
   Refused(@{ @"op": @"addTransition", @"clips": @[ @"dog" ],
-             @"kind": @"dissolve", @"borderWidth": @3 }, @"have a border");
+             @"kind": @"dissolve", @"borderWidth": @0.03 }, @"have a border");
   Refused(@{ @"op": @"addTransition", @"clips": @[ @"dog" ],
              @"kind": @"cut" }, @"one of dissolve");
   Refused(@{ @"op": @"addTransition", @"clips": @[ @"music" ],
@@ -591,7 +596,7 @@ static void testTransitionsAndRecordings(void)
        && [Find(@"rec").scaleKeyframes valueAtTime: 15.0] == 3.0,
        "one of two is chosen");
   Refused(@{ @"op": @"zoomToClicks", @"clip": @"rec", @"zooms": @[ @2 ] },
-          @"There are 1 zoom");
+          @"The clip can have 1 zoom");
   Refused(@{ @"op": @"zoomToClicks", @"clip": @"dog" },
           @"made with VideoEdit");
   Alone(@"Shortcuts", @[
@@ -600,6 +605,240 @@ static void testTransitionsAndRecordings(void)
              "are shown on a track of their own");
   Refused(@{ @"op": @"addKeystrokeCaptions", @"clip": @"rec" },
           @"captions for its shortcuts already");
+}
+
+static void testPicture(void)
+{
+  Alone(@"Transform", @[
+    @{ @"op": @"setTransform", @"clips": @[ @"front" ], @"scale": @0.4,
+       @"positionX": @480, @"positionY": @-270.5 },
+    @{ @"op": @"setOpacity", @"clips": @[ @"front", @"title" ],
+       @"opacity": @0.8 },
+    @{ @"op": @"setBlendMode", @"clips": @[ @"front" ],
+       @"mode": @"multiply" } ]);
+  PASS([Find(@"front").scaleKeyframes valueAtTime: 2.0] == 0.4
+       && [Find(@"front").positionYKeyframes valueAtTime: 2.0] == -270.5
+       && Find(@"front").rotationKeyframes.isEmpty
+       && Find(@"title").opacity == 0.8
+       && Find(@"front").blendMode == VEBlendModeMultiply, "");
+  Refused(@{ @"op": @"setTransform", @"clips": @[ @"title" ], @"scale": @2 },
+          @"editTitle");
+  Refused(@{ @"op": @"setTransform", @"clips": @[ @"front" ],
+             @"positionX": @2000 }, @"from -1920 to 1920, not 2000");
+  Refused(@{ @"op": @"setTransform", @"clips": @[ @"front" ] },
+          @"at least one of scale");
+  Refused(@{ @"op": @"setBlendMode", @"clips": @[ @"dog" ],
+             @"mode": @"screen" }, @"overlay tracks");
+  Refused(@{ @"op": @"setOpacity", @"clips": @[ @"music" ], @"opacity": @1 },
+          @"has no picture");
+
+  Alone(@"Crop", @[
+    @{ @"op": @"cropClips", @"clips": @[ @"dog", @"still" ], @"left": @10 },
+    @{ @"op": @"cropClips", @"clips": @[ @"still" ] } ]);
+  PASS([Find(@"dog").effects count] == 1
+       && [Find(@"still").effects count] == 0, "");
+  Refused(@{ @"op": @"cropClips", @"clips": @[ @"dog" ], @"left": @60,
+             @"right": @40 }, @"Nothing would be left");
+
+  MakeProject();
+  [project assetWithID: @"photo"].width = 1000;
+  Do(@"Fill", @[ @{ @"op": @"setSpatialConform", @"clips": @[ @"still" ],
+                    @"mode": @"fill" } ]);
+  PASS(Find(@"still").fillsFrame, "");
+  Refused(@{ @"op": @"setSpatialConform", @"clips": @[ @"dog" ],
+             @"mode": @"fill" }, @"proportions of the film");
+  Do(@"Pan and Zoom", @[ @{ @"op": @"setMotion", @"clips": @[ @"still" ],
+                            @"motion": @"panAndZoom" } ]);
+  PASS(Find(@"still").autoMotionPreset == VEAutoMotionPresetPanAndZoom, "");
+  Refused(@{ @"op": @"setSpatialConform", @"clips": @[ @"still" ],
+             @"mode": @"fit" }, @"has a motion");
+  Refused(@{ @"op": @"setMotion", @"clips": @[ @"dog" ],
+             @"motion": @"zoomIn" }, @"moves by itself");
+  Do(@"Stabilization", @[ @{ @"op": @"setStabilization",
+                             @"clips": @[ @"dog" ] } ]);
+  PASS(Find(@"dog").stabilizationEnabled, "");
+  Refused(@{ @"op": @"setStabilization", @"clips": @[ @"still" ] },
+          @"is a title, a photo");
+
+  NSDictionary *area = @{ @"x": @0.25, @"y": @0.5, @"width": @0.5,
+                          @"height": @0.25 };
+  NSDictionary *hidden = Alone(@"Hide for a time", @[
+    @{ @"op": @"hideArea", @"clip": @"rec", @"area": area, @"from": @5,
+       @"to": @8 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-5 5-8 8-20 20-30 30-34", "");
+  NSArray<VEClip *> *parts = project.timeline.mainTrack.clips;
+  PASS([parts[0].effects count] == 0 && [parts[1].effects count] == 1
+       && [parts[2].effects count] == 0
+       && fabs([parts[1].effects[0] valueForParameterNamed: @"center-y"]
+               - 0.625) < 1e-9
+       && [hidden[@"changes"][0][@"partsBehindCuts"] count] == 2,
+       "only the part between is hidden");
+  Alone(@"Hide always", @[
+    @{ @"op": @"hideArea", @"clip": @"rec", @"area": area } ]);
+  PASS([Find(@"rec").effects count] == 1
+       && Find(@"rec").timelineEnd == 20.0, "");
+  Refused(@{ @"op": @"hideArea", @"clip": @"rec", @"area": area,
+             @"to": @25 }, @"from 0.00 s to 20.00 s");
+}
+
+static void testEffects(void)
+{
+  Alone(@"Effects", @[
+    @{ @"op": @"addEffect", @"clips": @[ @"dog", @"still" ],
+       @"effect": @"blur" },
+    @{ @"op": @"addEffect", @"clips": @[ @"dog" ], @"effect": @"grade",
+       @"values": @{ @"gain-r": @1.5 } },
+    @{ @"op": @"addEffect", @"clips": @[ @"said" ],
+       @"effect": @"compressor", @"values": @{ @"ratio": @6 } },
+    @{ @"op": @"addEffect", @"clips": @[ @"rec" ], @"effect": @"clicks" } ]);
+  PASS([[Find(@"dog") effectWithID: @"blur" occurrence: 1]
+         valueForParameterNamed: @"radius"] == 8.0
+       && [[Find(@"dog") effectWithID: @"grade" occurrence: 1]
+            valueForParameterNamed: @"gain-r"] == 1.5
+       && [[Find(@"dog") effectWithID: @"grade" occurrence: 1]
+            valueForParameterNamed: @"gain-g"] == 1.0, "");
+  VEAudioEffect *compressor =
+    [Find(@"said") audioEffectWithID: @"compressor" occurrence: 1];
+  PASS([compressor valueForParameterNamed: @"ratio"] == 6.0
+       && [compressor valueForParameterNamed: @"threshold"] == -20.0, "");
+  PASS([Find(@"rec").effects[0].filePath hasSuffix: @".events"],
+       "clicks know their file");
+  Do(@"Change an effect", @[
+    @{ @"op": @"changeEffect", @"clips": @[ @"dog", @"still" ],
+       @"effect": @"blur", @"values": @{ @"radius": @3 } },
+    @{ @"op": @"changeEffect", @"clips": @[ @"said" ],
+       @"effect": @"compressor", @"enabled": @NO } ]);
+  PASS([Find(@"still").effects[0] valueForParameterNamed: @"radius"] == 3.0
+       && ![Find(@"said") audioEffectWithID: @"compressor"
+                                 occurrence: 1].enabled, "");
+  Do(@"Remove an effect", @[
+    @{ @"op": @"removeEffect", @"clips": @[ @"dog" ], @"effect": @"blur" },
+    @{ @"op": @"removeEffect", @"clips": @[ @"said" ],
+       @"effect": @"compressor" } ]);
+  PASS([Find(@"dog").effects count] == 1
+       && [Find(@"said").audioEffects count] == 0, "");
+
+  NSString *add = @"addEffect", *change = @"changeEffect";
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"grade" },
+          @"Use changeEffect");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"glow" },
+          @"no effect \"glow\". There are brightness");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"lut" },
+          @"only the user can choose");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"clicks" },
+          @"no clicks to highlight");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"blur",
+             @"values": @{ @"radius": @51 } }, @"from 0 to 50, not 51");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"blur",
+             @"values": @{ @"size": @5 } }, @"It has radius");
+  Refused(@{ @"op": add, @"clips": @[ @"dog" ], @"effect": @"reverb",
+             @"values": @{ @"wetDry": @30 } }, @"from 0 to 1, not 30");
+  Refused(@{ @"op": add, @"clips": @[ @"still" ], @"effect": @"reverb" },
+          @"has no sound");
+  Refused(@{ @"op": change, @"clips": @[ @"still" ], @"effect": @"blur",
+             @"occurrence": @2, @"enabled": @NO }, @"It has blur");
+  Refused(@{ @"op": change, @"clips": @[ @"still" ], @"effect": @"blur" },
+          @"\"values\", \"enabled\"");
+
+  Alone(@"Looks", @[
+    @{ @"op": @"applyLook", @"clips": @[ @"dog", @"rec" ],
+       @"look": @"sepia" },
+    @{ @"op": @"applyLook", @"clips": @[ @"dog" ], @"look": @"warm",
+       @"amount": @0.5 },
+    @{ @"op": @"applyLook", @"clips": @[ @"rec" ], @"look": @"none" } ]);
+  PASS([Find(@"dog").effects count] == 1
+       && [Find(@"dog").effects[0].effectID isEqual: @"warm"]
+       && [Find(@"rec").effects count] == 0, "");
+
+  Alone(@"Keyframes", @[
+    @{ @"op": @"setKeyframes", @"clip": @"dog", @"property": @"positionX",
+       @"style": @"smooth", @"keyframes": @[
+         @{ @"at": @20, @"value": @0 },
+         @{ @"at": @"00:00:25:00", @"value": @-300 } ] },
+    @{ @"op": @"setKeyframes", @"clip": @"music", @"property": @"volume",
+       @"keyframes": @[ @{ @"at": @22, @"value": @0 },
+                        @{ @"at": @28, @"value": @2 } ] } ]);
+  PASS([Find(@"dog").positionXKeyframes valueAtTime: 5.0] == -300.0
+       && [Find(@"dog").positionXKeyframes styleAtTime: 0.0]
+            == VEKeyframeStyleSmooth
+       && [Find(@"music").volumeKeyframes valueAtTime: 3.0] == 1.0, "");
+  Do(@"No keyframes", @[ @{ @"op": @"removeKeyframes",
+    @"clips": @[ @"dog" ], @"property": @"positionX" } ]);
+  PASS(Find(@"dog").positionXKeyframes.isEmpty, "");
+  Refused(@{ @"op": @"removeKeyframes", @"clips": @[ @"dog" ],
+             @"property": @"scale" }, @"no keyframes of scale");
+  Refused(@{ @"op": @"setKeyframes", @"clip": @"dog", @"property": @"scale",
+             @"keyframes": @[ @{ @"at": @31, @"value": @1 } ] },
+          @"lasts from 20 s to 30 s");
+  Refused(@{ @"op": @"setKeyframes", @"clip": @"dog", @"property": @"scale",
+             @"keyframes": @[ @{ @"at": @22, @"value": @5 } ] },
+          @"from 0.1 to 4, not 5");
+  Refused(@{ @"op": @"setKeyframes", @"clip": @"dog", @"property": @"scale",
+             @"keyframes": @[ @{ @"at": @22, @"value": @1 },
+                              @{ @"at": @22, @"value": @2 } ] },
+          @"a time of its own");
+  Refused(@{ @"op": @"setKeyframes", @"clip": @"title",
+             @"property": @"scale", @"keyframes":
+               @[ @{ @"at": @25, @"value": @1 } ] }, @"editTitle");
+}
+
+static void testMixAndFormat(void)
+{
+  Alone(@"Mix", @[
+    @{ @"op": @"setGain", @"clips": @[ @"said" ], @"gain": @2 },
+    @{ @"op": @"setDucking", @"clips": @[ @"said" ], @"reduction": @0.75 },
+    @{ @"op": @"enhanceVoice", @"clips": @[ @"said" ],
+       @"strength": @"strong" } ]);
+  PASS(Find(@"said").audioGain == 2.0
+       && Find(@"said").duckingEffect.isEnabled
+       && Find(@"said").duckingEffect.reduction == 0.75
+       && Find(@"said").enhancesVoice
+       && [VEVoiceRequest settingsOfClip: Find(@"said")].preset
+            == VoiceEnhancePresetStrong, "");
+  Do(@"No ducking", @[
+    @{ @"op": @"setDucking", @"clips": @[ @"said" ], @"on": @NO },
+    @{ @"op": @"enhanceVoice", @"clips": @[ @"said" ], @"on": @NO } ]);
+  PASS(!Find(@"said").duckingEffect.isEnabled
+       && !Find(@"said").enhancesVoice, "");
+  Refused(@{ @"op": @"setGain", @"clips": @[ @"said" ], @"gain": @0 },
+          @"from 0.01 to 3.98");
+  Refused(@{ @"op": @"enhanceVoice", @"clips": @[ @"still" ] },
+          @"has no sound");
+
+  NSDictionary *tracks = Alone(@"Tracks", @[
+    @{ @"op": @"setTrack", @"track": @"A1", @"gain": @0.5, @"pan": @-1,
+       @"soloed": @YES },
+    @{ @"op": @"addTrack", @"kind": @"music", @"as": @"effects" },
+    @{ @"op": @"addClips", @"media": @[ @"song" ], @"at": @3,
+       @"track": @"$effects" },
+    @{ @"op": @"setTrack", @"track": @"$effects", @"muted": @YES } ]);
+  VETrack *made = project.timeline.tracks.lastObject;
+  for (VETrack *track in project.timeline.tracks)
+    if ([track.uniqueID isEqual: tracks[@"names"][@"effects"][0]])
+      made = track;
+  PASS(made.muted && made.kind == VETrackKindMusic && [made.clips count] == 1
+       && made.clips[0].timelineStart == 3.0, "");
+  VETrack *first = [project.timeline trackContainingClipID: @"said"];
+  PASS(first.gain == 0.5 && first.pan == -1.0 && first.soloed
+       && !first.muted, "");
+  Do(@"No track", @[ @{ @"op": @"removeTrack", @"track": @"A2" } ]);
+  Refused(@{ @"op": @"removeTrack", @"track": @"A1" }, @"has to stay");
+  Refused(@{ @"op": @"setTrack", @"track": @"T1", @"muted": @YES },
+          @"make no sound");
+  Refused(@{ @"op": @"setTrack", @"track": @"A1" }, @"at least one of muted");
+
+  Alone(@"Format", @[
+    @{ @"op": @"setTransform", @"clips": @[ @"front" ],
+       @"positionX": @960 },
+    @{ @"op": @"setFormat", @"width": @1280, @"height": @720, @"fps": @50 }
+  ]);
+  PASS(project.settings.width == 1280 && project.settings.fps == 50.0
+       && fabs([Find(@"front").positionXKeyframes valueAtTime: 0.0] - 640.0)
+            < 1e-6, "and the places of the clips go with it");
+  Refused(@{ @"op": @"setFormat", @"width": @1281, @"height": @720 },
+          @"even numbers");
+  Refused(@{ @"op": @"setFormat", @"width": @1280 }, @"belong together");
+  Refused(@{ @"op": @"setFormat", @"fps": @0 }, @"from 1 to 240");
 }
 
 static NSArray *ManySteps(void)
@@ -619,6 +858,16 @@ static NSArray *ManySteps(void)
     @{ @"op": @"addMarker", @"at": @6, @"name": @"New" },
     @{ @"op": @"addSubtitles", @"subtitles": @[
          @{ @"start": @6, @"end": @7, @"text": @"New" } ] },
+    @{ @"op": @"addTrack", @"kind": @"music", @"as": @"b" },
+    @{ @"op": @"addClips", @"media": @[ @"song" ], @"at": @3,
+       @"track": @"$b", @"as": @"c" },
+    @{ @"op": @"setDucking", @"clips": @[ @"$c" ] },
+    @{ @"op": @"setTransform", @"clips": @[ @"dog" ], @"rotation": @3 },
+    @{ @"op": @"hideArea", @"clip": @"dog",
+       @"area": @{ @"x": @0, @"y": @0, @"width": @0.5, @"height": @0.5 } },
+    @{ @"op": @"addEffect", @"clips": @[ @"dog" ], @"effect": @"blur" },
+    @{ @"op": @"setFormat", @"width": @1280, @"height": @720 },
+    @{ @"op": @"setTrack", @"track": @"$b", @"gain": @0.5 },
     @{ @"op": @"addKeystrokeCaptions", @"clip": @"$a.right" } ];
 }
 
@@ -654,8 +903,8 @@ static void testFailures(void)
 
   NSError *error = nil;
   PASS(Try(project, ManySteps(), NULL, &error) == nil
-       && [[error userInfo][VEAgentErrorOperationKey] intValue] == 9,
-       "the last one of them, too");
+       && [[error userInfo][VEAgentErrorOperationKey] intValue]
+            == (int)[good count], "the last one of them, too");
   for (id wrong in @[ @[], @"text", [NSNull null] ])
     PASS(Try(project, wrong, NULL, &error) == nil
          && [error code] == VEAgentErrorParameters, "no list of operations");
@@ -712,7 +961,7 @@ static void testSpeed(void)
       [ops addObject: @{ @"op": @"addTransition", @"kind": @"fadeToBlack",
                          @"clips": @[ clip ], @"seconds": @0.5 }];
       [ops addObject: @{ @"op": @"setVolume", @"clips": @[ clip ],
-                         @"volume": @50 }];
+                         @"volume": @0.5 }];
       [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 7),
                          @"seconds": @1 }];
     }
@@ -825,6 +1074,15 @@ int main(void)
   START_SET("transitions and recordings")
   testTransitionsAndRecordings();
   END_SET("transitions and recordings")
+  START_SET("picture")
+  testPicture();
+  END_SET("picture")
+  START_SET("effects")
+  testEffects();
+  END_SET("effects")
+  START_SET("mix and format")
+  testMixAndFormat();
+  END_SET("mix and format")
   testFailures();
   testTable();
   testSpeed();

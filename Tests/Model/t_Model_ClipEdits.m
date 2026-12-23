@@ -9,7 +9,10 @@
 #import <Foundation/Foundation.h>
 #include <math.h>
 #import "Testing.h"
+#import "VEAudioEffect.h"
 #import "VEClip+Edits.h"
+#import "VEClip+Effects.h"
+#import "VEDuckingEffect.h"
 #import "VESpeedKeyframe.h"
 
 int main(void)
@@ -46,6 +49,79 @@ int main(void)
   PASS(clip.rotationDegrees == 90.0, "turned once around");
   [clip rotateBy: -180.0];
   PASS(clip.rotationDegrees == 270.0, "and back");
+
+  NSSize frame = NSMakeSize(1920, 1080);
+  [clip addEffectWithID: @"warm" values: nil file: nil];
+  [clip addEffectWithID: @"blur" values:
+    [VEClip startingValuesOfEffect: @"blur" inFrame: frame] file: nil];
+  [clip addEffectWithID: @"sepia" values: @{ @"amount": @0.5 } file: nil];
+  PASS([clip.effects count] == 2
+       && [clip.effects[0].effectID isEqual: @"sepia"]
+       && [clip.effects[0] valueForParameterNamed: @"amount"] == 0.5
+       && [clip.effects[1] valueForParameterNamed: @"radius"] == 8.0,
+       "one look takes the place of another");
+  PASS_EXCEPTION([clip addEffectWithID: @"glow" values: nil file: nil],
+                 NSInvalidArgumentException, "no unknown effect");
+  [clip addEffectWithID: @"blur" values: nil file: nil];
+  PASS([clip effectWithID: @"blur" occurrence: 2] == clip.effects[2]
+       && [clip effectWithID: @"blur" occurrence: 3] == nil,
+       "the second of a kind");
+  [clip removeLook];
+  PASS([clip.effects count] == 2, "no look, and the rest stays");
+  [clip addAudioEffectWithID: @"reverb" values: @{ @"wetDry": @0.3 }];
+  PASS([[clip audioEffectWithID: @"reverb" occurrence: 1]
+         valueForParameterNamed: @"wetDry"] == 0.3
+       && [clip audioEffectWithID: @"eq" occurrence: 1] == nil,
+       "an effect of the sound");
+
+  BOOL ranged = YES;
+  for (VEAudioEffectType type = VEAudioEffectTypeEQ;
+       type <= VEAudioEffectTypeNormalize; type++)
+    for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+      {
+        NSArray<NSNumber *> *range =
+          [VEAudioEffect rangeOfParameter: name ofType: type];
+        ranged = ranged && [range[0] doubleValue] <= [range[2] doubleValue]
+          && [range[2] doubleValue] <= [range[1] doubleValue];
+      }
+  PASS(ranged, "every number of them has a range");
+
+  [clip.effects removeAllObjects];
+  [clip cropLeft: 10 top: 0 right: 0 bottom: 5];
+  [clip cropLeft: 20 top: 0 right: 0 bottom: 0];
+  PASS([clip.effects count] == 1
+       && [clip.effects[0] valueForParameterNamed: @"left"] == 20.0
+       && [clip.effects[0] valueForParameterNamed: @"bottom"] == 0.0,
+       "a crop is changed, not added to");
+  [clip cropLeft: 0 top: 0 right: 0 bottom: 0];
+  PASS([clip.effects count] == 0, "and gone when nothing is cut off");
+
+  [clip setKeyframes: @[ @[ @0, @1 ], @[ @2, @3 ] ]
+               style: VEKeyframeStyleSmooth ofKeyedProperty: @"scale"];
+  PASS(clip.scaleKeyframes.count == 2
+       && [clip.scaleKeyframes valueAtTime: 1.0] == 2.0
+       && [clip.scaleKeyframes styleAtTime: 0.0] == VEKeyframeStyleSmooth,
+       "keyframes");
+  [clip setValue: 0.5 ofKeyedProperty: @"scale"];
+  PASS(clip.scaleKeyframes.count == 1
+       && [clip.scaleKeyframes valueAtTime: 5.0] == 0.5,
+       "one size for the whole clip");
+  [clip setValue: 1.0 ofKeyedProperty: @"scale"];
+  PASS(clip.scaleKeyframes.isEmpty, "as recorded needs no key");
+  [clip setKeyframes: @[ @[ @1, @0 ] ] style: VEKeyframeStyleLinear
+     ofKeyedProperty: @"opacity"];
+  [clip setValue: 0.7 ofKeyedProperty: @"opacity"];
+  PASS(clip.opacity == 0.7 && clip.opacityKeyframes.isEmpty,
+       "one opacity for the whole clip");
+
+  [clip stopDucking];
+  PASS(clip.duckingEffect == nil, "nothing to stop");
+  [clip duckOthersBy: 0.8 transition: 0.5];
+  PASS(clip.duckingEffect.isEnabled && clip.duckingEffect.reduction == 0.8,
+       "others are lowered");
+  [clip stopDucking];
+  PASS(!clip.duckingEffect.isEnabled && clip.duckingEffect.reduction == 0.8,
+       "and not any more, with the numbers kept");
   [arp release];
   return 0;
 }

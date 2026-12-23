@@ -1494,3 +1494,5 @@
 "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit." = "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit.";
 "Makes white and gray neutral when the light of a shot was too orange or too blue." = "Makes white and gray neutral when the light of a shot was too orange or too blue.";
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off.";
+"Change Track" = "Change Track";
+"Apply Look" = "Apply Look";

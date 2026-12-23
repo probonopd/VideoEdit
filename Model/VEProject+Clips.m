@@ -6,6 +6,7 @@
 
 #import "VEProject+Clips.h"
 
+#import "VEClip+Frame.h"
 #import "VEInputEvents.h"
 
 #include <math.h>
@@ -55,6 +56,27 @@ static NSString *MomentOfRecording(NSString *path)
 {
   VEMediaAsset *asset = [self assetOfClip: clip];
   return NSMakeSize(asset.width, asset.height);
+}
+
+- (BOOL)hasOtherShape:(VEClip *)clip
+{
+  NSSize picture = [self pictureSizeOfClip: clip];
+  return picture.width > 0.0 && picture.height > 0.0
+    && ![VEClip pictureOfSize: picture hasShapeOfFrame:
+           NSMakeSize(self.settings.width, self.settings.height)];
+}
+
+- (NSSize)reachOfClip:(VEClip *)clip
+{
+  NSSize frame = NSMakeSize(self.settings.width, self.settings.height);
+  NSSize picture = [self pictureSizeOfClip: clip];
+  if (![clip coversFrame] || picture.width <= 0.0 || picture.height <= 0.0)
+    return frame;
+  double scale = [VEClip scaleOfPictureOfSize: picture inFrame: frame
+                                     covering: YES];
+  return NSMakeSize(
+    MAX(frame.width, ceil((picture.width * scale - frame.width) / 2.0)),
+    MAX(frame.height, ceil((picture.height * scale - frame.height) / 2.0)));
 }
 
 - (NSString *)eventsFileOfClip:(VEClip *)clip

@@ -30,7 +30,7 @@ typedef NS_ENUM(NSInteger, VEAgentType)
   VEAgentMarkers,
   VEAgentSubtitle,
   VEAgentSubtitles,
-  VEAgentTime,          /* a moment of the film: seconds or HH:MM:SS:FF */
+  VEAgentMoment,        /* a moment of the film: seconds or HH:MM:SS:FF */
   VEAgentNumber,
   VEAgentInteger,
   VEAgentIntegers,

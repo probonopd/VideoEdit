@@ -62,3 +62,22 @@ extern const NSUInteger VEMostOperations;
 @interface VEAgentEditor (Recordings)
 + (NSArray<VEAgentOperation *> *)recordingOperations;
 @end
+
+@interface VEAgentEditor (Picture)
++ (NSArray<VEAgentOperation *> *)pictureOperations;
+/* Titles are placed with a look of their own. */
++ (BOOL)checkPlaceable:(NSArray<VEClip *> *)clips step:(VEAgentStep *)step
+                 error:(NSError **)error;
+/* Whether a property with keyframes can have the value. */
++ (BOOL)checkValue:(double)value ofKeyedProperty:(NSString *)property
+            ofClip:(VEClip *)clip step:(VEAgentStep *)step
+             error:(NSError **)error;
+@end
+
+@interface VEAgentEditor (Effects)
++ (NSArray<VEAgentOperation *> *)effectOperations;
+@end
+
+@interface VEAgentEditor (Project)
++ (NSArray<VEAgentOperation *> *)projectOperations;
+@end

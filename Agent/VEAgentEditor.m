@@ -28,6 +28,9 @@ const NSUInteger VEMostOperations = 500;
       [operations addObjectsFromArray: [self titleOperations]];
       [operations addObjectsFromArray: [self transitionOperations]];
       [operations addObjectsFromArray: [self recordingOperations]];
+      [operations addObjectsFromArray: [self pictureOperations]];
+      [operations addObjectsFromArray: [self effectOperations]];
+      [operations addObjectsFromArray: [self projectOperations]];
       all = [operations copy];
     }
   return all;

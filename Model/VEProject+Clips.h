@@ -23,6 +23,12 @@
 - (double)mediaLengthOfClip:(VEClip *)clip;
 - (NSSize)pictureSizeOfClip:(VEClip *)clip;
 
+/* Whether the picture has other proportions than the film. */
+- (BOOL)hasOtherShape:(VEClip *)clip;
+/* How far the picture can be moved, in pixels of the film: once across the
+ * frame, or as far as there is more of one that covers it. */
+- (NSSize)reachOfClip:(VEClip *)clip;
+
 /* The file with the clicks and shortcuts beside a screen recording, and what
  * is in it. Nil when there is none. */
 - (NSString *)eventsFileOfClip:(VEClip *)clip;

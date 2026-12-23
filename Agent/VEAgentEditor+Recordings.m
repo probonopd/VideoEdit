@@ -199,7 +199,7 @@ static const double kLargestZoom = 10.0;
     {
       NSUInteger index = [number unsignedIntegerValue];
       if (index > [zooms count])
-        VERefuse(@"There are %@ here, so \"zooms\" cannot have %lu in it.",
+        VERefuse(@"The clip can have %@, so \"zooms\" cannot have %lu in it.",
                  VECount([zooms count], @"zoom"), (unsigned long)index);
       if (![chosen containsObject: zooms[index - 1]])
         [chosen addObject: zooms[index - 1]];
@@ -309,7 +309,7 @@ static const double kLargestZoom = 10.0;
     VEOperation(@"zoomToArea", @"Makes a part of the frame fill it for some "
       @"time, with half a second to get there and half a second back.", @[
         [VEParameter(@"clip", VEAgentClip, @"The video or photo.") needed],
-        [VEParameter(@"at", VEAgentTime, @"When the zoom begins.") needed],
+        [VEParameter(@"at", VEAgentMoment, @"When the zoom begins.") needed],
         [VEParameter(@"area", VEAgentArea, @"What to show, as parts of the "
                      @"frame from its top left, as it is seen at that time.")
           needed],
@@ -322,7 +322,7 @@ static const double kLargestZoom = 10.0;
       }),
     VEOperation(@"removeZoom", @"Takes the zoom at a time out of a clip.", @[
         [VEParameter(@"clip", VEAgentClip, @"The clip.") needed],
-        [VEParameter(@"at", VEAgentTime, @"A time in the zoom.") needed] ],
+        [VEParameter(@"at", VEAgentMoment, @"A time in the zoom.") needed] ],
       ^VECommand *(VEAgentStep *step, NSError **error) {
         return [self removeZoomForStep: step error: error];
       }),

@@ -45,7 +45,7 @@ static VETransitionEdge EdgeOf(VEAgentStep *step)
                  [step placeOfClip: clip], VESeconds(longest),
                  VESeconds(seconds));
     }
-  double width = border ? [step number: @"borderWidth"] / 100.0 : -1.0;
+  double width = border ? [step number: @"borderWidth"] : -1.0;
   NSString *color = [step string: @"borderColor"];
   NSMutableArray<VECommandBuilder> *steps = [NSMutableArray array];
   for (VEClip *clip in clips)
@@ -129,7 +129,7 @@ static VETransitionEdge EdgeOf(VEAgentStep *step)
           otherwise: @1],
         [[VEParameter(@"borderWidth", VEAgentNumber, @"A border around a "
                       @"picture that moves.")
-          from: 0.0 to: 25.0 unit: @"percent of the frame"] otherwise: @2],
+          from: 0.0 to: 0.25 unit: @"parts of the frame"] otherwise: @0.02],
         [VEParameter(@"borderColor", VEAgentColor, @"Its color.")
           otherwise: @"#FFFFFF"] ],
       ^VECommand *(VEAgentStep *step, NSError **error) {

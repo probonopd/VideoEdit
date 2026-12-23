@@ -172,6 +172,30 @@
   return [self descriptionOf: name ofType: type][1];
 }
 
++ (NSArray<NSNumber *> *)rangeOfParameter:(NSString *)name
+                                   ofType:(VEAudioEffectType)type
+{
+  NSDictionary *ranges = @{
+    @"eq": @{ @"gain": @[ @-12, @12, @0 ] },
+    @"compressor": @{ @"threshold": @[ @-60, @0, @-20 ],
+                      @"ratio": @[ @1, @20, @4 ],
+                      @"attack": @[ @1, @200, @10 ],
+                      @"release": @[ @10, @1000, @100 ] },
+    @"reverb": @{ @"roomSize": @[ @0, @1, @0.5 ],
+                  @"damping": @[ @0, @1, @0.5 ],
+                  @"wetDry": @[ @0, @1, @0.3 ] },
+    @"noisered": @{ @"strength": @[ @0, @1, @0.5 ] },
+    /* Broadcast loudness is what most material is mastered to. */
+    @"normalize": @{ @"target": @[ @-40, @-6, @-23 ] }
+  };
+  NSArray<NSNumber *> *range = ranges[[self effectIDForType: type]][name];
+  if (range == nil)
+    [NSException raise: NSInvalidArgumentException
+                format: @"No parameter %@ in sound effect %d", name,
+                        (int)type];
+  return range;
+}
+
 + (NSString *)helpTextForParameter:(NSString *)name
                             ofType:(VEAudioEffectType)type
 {

@@ -141,7 +141,7 @@ static NSString *Shown(id value)
       case VEAgentMarkers:
       case VEAgentSubtitles:
         return texts;
-      case VEAgentTime:
+      case VEAgentMoment:
         return moment;
       case VEAgentNumber:
         return @{ @"type": @"number" };
@@ -359,7 +359,7 @@ static BOOL IsNumber(id value)
       case VEAgentMarkers:
       case VEAgentSubtitles:
         return [self textsFrom: value error: error];
-      case VEAgentTime:
+      case VEAgentMoment:
         return [self momentFrom: value fps: fps error: error];
       case VEAgentNumber:
         if (!IsNumber(value))

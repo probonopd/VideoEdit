@@ -148,7 +148,7 @@
       }),
     VEMakingOperation(@"freezeFrame", @"Holds the picture that the storyline "
       @"shows at a time; what comes later moves.", @[
-        [VEParameter(@"at", VEAgentTime, @"The moment to hold.") needed],
+        [VEParameter(@"at", VEAgentMoment, @"The moment to hold.") needed],
         [[VEParameter(@"seconds", VEAgentNumber, @"How long.")
           from: VEShortestClip to: VELongestStill unit: @"seconds"]
           otherwise: @2] ],

@@ -41,6 +41,9 @@ typedef NS_ENUM(NSInteger, VEAudioEffectType) {
 + (NSArray<NSString *> *)parameterNamesForType:(VEAudioEffectType)type;
 + (NSString *)labelForParameter:(NSString *)name
                          ofType:(VEAudioEffectType)type;
+/* The least, the most and the first value of a number. */
++ (NSArray<NSNumber *> *)rangeOfParameter:(NSString *)name
+                                   ofType:(VEAudioEffectType)type;
 + (NSString *)helpTextForType:(VEAudioEffectType)type;
 + (NSString *)helpTextForParameter:(NSString *)name
                             ofType:(VEAudioEffectType)type;
