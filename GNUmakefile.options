@@ -39,7 +39,10 @@ endif
 
 ifeq ($(speech),no)
   SPEECH_SOURCES =
+  SPEECH_LIBS =
 else
   SPEECH_SOURCES = $(wildcard $(OPTIONS_ROOT)/Transcript/*.m) \
 	$(wildcard $(OPTIONS_ROOT)/Speech/*.m)
+  SPEECH_LIBS = $(shell pkg-config --libs libcurl)
+  SPEECH_CPPFLAGS = $(shell pkg-config --cflags libcurl)
 endif

@@ -38,6 +38,12 @@ VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
 	Agent/videoeditctl Agent/videoedit-mcp \
 	$(filter-out %/.gitkeep %.svg,$(wildcard Resources/*)))
 
+# The recognition of speech runs in programs of its own, which are made from
+# the sources in Speech/ThirdParty. That takes a few minutes the first time.
+ifneq ($(speech),no)
+VideoEdit_RESOURCE_FILES += Speech/SpeechEngine
+endif
+
 #
 # Translations: <Language>.lproj/Localizable.strings; English also gives
 # words to the effect parameter names the code uses as keys.
@@ -79,6 +85,15 @@ Resources/%.png: Resources/%.svg
 	$(REQUIRE_SVGCONVERT)
 	$(SVGCONVERT) -background none $< -resize 256x256! $@
 
+ifneq ($(speech),no)
+before-all::
+	$(MAKE) -C Speech/Engine
+
+# Not with every "make clean": nothing in there changes with VideoEdit.
+after-distclean::
+	$(MAKE) -C Speech/Engine clean
+endif
+
 #
 # What a build with speech left in the application goes when it is switched
 # off; the texts are copied again when it is switched on.
@@ -86,4 +101,5 @@ Resources/%.png: Resources/%.svg
 ifeq ($(speech),no)
 after-all::
 	rm -f VideoEdit.app/Resources/*.lproj/Transcript.strings
+	rm -rf VideoEdit.app/Resources/SpeechEngine
 endif

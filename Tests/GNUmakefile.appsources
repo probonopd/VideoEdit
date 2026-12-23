@@ -34,4 +34,4 @@ endif
 
 APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
-	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base
+	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base $(SPEECH_LIBS)
