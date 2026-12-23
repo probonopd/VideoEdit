@@ -21,6 +21,10 @@
 #import "VETimelinePasteboard.h"
 #import "VETimelineView.h"
 #import "ViewerController.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VETranscriptController+Edits.h"
+#endif
 
 /* A selector made from a string can be another pointer than the same one
  * written as @selector(), so none of them are compared with ==. */
@@ -129,6 +133,10 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
 
 - (NSString *)reasonAgainstAction:(SEL)action tag:(NSInteger)tag
 {
+#if VE_SPEECH
+  if ([VETranscriptController handlesAction: action])
+    return [self.transcriptController reasonAgainstAction: action];
+#endif
   VideoDocument *document = self.veDocument;
   TimelineController *controller = document.timelineController;
   VETimeline *timeline = document.project.timeline;
@@ -278,6 +286,10 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
 /* What the terms mean that the title alone does not explain, or nil. */
 - (NSString *)explanationOfAction:(SEL)action
 {
+#if VE_SPEECH
+  if ([VETranscriptController handlesAction: action])
+    return [VETranscriptController explanationOfAction: action];
+#endif
   if (sel_isEqual(action, @selector(markIn:)))
     return _(@"In point: the range begins at the playhead (I). Again at the "
              @"same place takes it away.");

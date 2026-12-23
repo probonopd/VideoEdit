@@ -61,6 +61,39 @@
     }
 }
 
++ (NSArray<NSArray *> *)labelColorChoices
+{
+  static NSArray<NSArray *> *choices = nil;
+  if (choices == nil)
+    {
+      NSMenu *menu = [[NSMenu alloc] init];
+      [self addLabelColorsToMenu: menu target: nil action: NULL];
+      NSMutableArray *all = [NSMutableArray array];
+      for (NSMenuItem *item in [menu itemArray])
+        [all addObject: @[ [item title],
+                           [item representedObject] ?: @([item tag]) ]];
+      [menu release];
+      choices = [all copy];
+    }
+  return choices;
+}
+
++ (NSArray<NSArray *> *)motionPresetChoices
+{
+  static NSArray<NSArray *> *choices = nil;
+  if (choices == nil)
+    {
+      NSMenu *menu = [[NSMenu alloc] init];
+      [self addMotionPresetsToMenu: menu];
+      NSMutableArray *all = [NSMutableArray array];
+      for (NSMenuItem *item in [menu itemArray])
+        [all addObject: @[ [item title], @([item tag]) ]];
+      [menu release];
+      choices = [all copy];
+    }
+  return choices;
+}
+
 + (NSString *)ownMotionOfTitlePayload:(NSDictionary *)payload
 {
   if ([payload[VETitleAnimationDurationKey] doubleValue] <= 0.0)

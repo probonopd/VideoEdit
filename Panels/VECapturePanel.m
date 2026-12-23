@@ -5,6 +5,7 @@
  */
 
 #import "VECapturePanel.h"
+#import "VEBuildOptions.h"
 #import "VECaptureController.h"
 #import "VECaptureOverlay.h"
 #import "VEDialogLayout.h"
@@ -16,6 +17,7 @@
 #import "VideoDocument.h"
 #import "MainWindowController.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VETimeline.h"
 #import "ViewerController.h"
 #import "MediaLibraryController+Recording.h"
@@ -25,6 +27,12 @@
 #import "VETimelineView.h"
 #import "AppDelegate.h"
 #import "AppearanceMetrics.h"
+
+#if VE_UPLOAD
+#import "VELiveCoordinator.h"
+#import "VELivePanel.h"
+#import "VEUploadErrors.h"
+#endif
 
 #include <math.h>
 
@@ -73,6 +81,13 @@ static const CGFloat kControlWidth = 280.0;
   /* A window or an area is being chosen on the screen. */
   BOOL _choosing;
   double _startTime;
+#if VE_UPLOAD
+  /* Record and Stream: the second button, and what is live. Nothing of
+   * it happens unless that button is clicked. */
+  NSButton *_streamButton;
+  BOOL _connecting;
+  BOOL _streams;
+#endif
 }
 
 @synthesize folder = _folder;
@@ -259,6 +274,37 @@ static const CGFloat kControlWidth = 280.0;
       @"playhead, or behind the recording that was made just before, and to "
       @"the media library.")];
   [layout finishInWindow: _window buttons: @[ _recordButton ]];
+#if VE_UPLOAD
+  _streamButton = nil;
+  if (all)
+    {
+      _streamButton =
+        [VEDialogLayout pushButtonWithTitle: UL(@"Record and Stream...")
+                                     target: self
+                                     action: @selector(recordAndStream:)];
+      [_streamButton setToolTip:
+        UL(@"Records as Start Recording does and sends the same picture "
+           @"and sound live to YouTube. A window asks for the stream's "
+           @"title, visibility and quality first; nothing is sent before "
+           @"you confirm there.")];
+      [VEDialogLayout placeAlternateButton: _streamButton
+                                    inView: [_window contentView]];
+      /* Both titles are long in German: the window grows until the two
+       * buttons stand side by side. */
+      CGFloat overlap = NSMaxX([_streamButton frame]) + METRICS_SPACE_12
+        - NSMinX([_recordButton frame]);
+      if (overlap > 0)
+        {
+          NSSize size = [[_window contentView] frame].size;
+          size.width += ceil(overlap);
+          [_window setContentSize: size];
+          NSRect button = [_recordButton frame];
+          button.origin.x = size.width - METRICS_CONTENT_SIDE_MARGIN
+            - NSWidth(button);
+          [_recordButton setFrame: button];
+        }
+    }
+#endif
   [layout release];
 }
 
@@ -422,6 +468,12 @@ static const CGFloat kControlWidth = 280.0;
   [_recordButton setTitle: free ? _(@"Start Recording")
                                 : _(@"Stop Recording")];
   [_recordButton setEnabled: _capture.state != VECaptureStateFinishing];
+#if VE_UPLOAD
+  [_streamButton setEnabled: free && hasPicture && !_connecting
+    && ![[VELiveCoordinator sharedCoordinator] isActive]];
+  if (_connecting)
+    [_recordButton setTitle: UL(@"Cancel")];
+#endif
   if (free)
     [self listenToMicrophone: [_window isVisible]];
 }
@@ -551,6 +603,13 @@ static const CGFloat kControlWidth = 280.0;
 - (BOOL)windowShouldClose:(id)sender
 {
   (void)sender;
+#if VE_UPLOAD
+  if (_connecting)
+    {
+      NSBeep();
+      return NO;
+    }
+#endif
   if ([self isRecording])
     NSBeep();
   return ![self isRecording];
@@ -596,6 +655,17 @@ static const CGFloat kControlWidth = 280.0;
   (void)sender;
   if (_choosing)
     return;
+#if VE_UPLOAD
+  if (_connecting)
+    {
+      /* The stream is given up before anything was recorded. */
+      _connecting = NO;
+      [[VELiveCoordinator sharedCoordinator] abandon];
+      [_statusLabel setStringValue: [self hint]];
+      [self updateChoices];
+      return;
+    }
+#endif
   if ([self isRecording])
     [_capture stop: nil];
   else
@@ -640,10 +710,18 @@ static const CGFloat kControlWidth = 280.0;
   VEClip *clip = [selected firstObject];
   return !_voiceOver && [selected count] == 1
     && fabs(clip.timelineStart - now) < 1e-3
-    && [controller eventsFileOfClip: clip] != nil ? clip.timelineEnd : now;
+    && [_document.project eventsFileOfClip: clip] != nil ? clip.timelineEnd : now;
 }
 
 - (void)startRecording
+{
+  VECaptureSetup *setup = [self setupForRecording];
+  if (setup != nil)
+    [self startRecordingWithSetup: setup];
+}
+
+/* What is recorded as the panel says, nil when nothing can be. */
+- (VECaptureSetup *)setupForRecording
 {
   VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
   VESoundInput *microphone =
@@ -656,7 +734,7 @@ static const CGFloat kControlWidth = 280.0;
       NSBeep();
       [_statusLabel setStringValue:
         _(@"Choose a microphone or the computer sound first.")];
-      return;
+      return nil;
     }
   NSError *error = nil;
   if (![[NSFileManager defaultManager] createDirectoryAtPath: _folder
@@ -665,12 +743,12 @@ static const CGFloat kControlWidth = 280.0;
                                                        error: &error])
     {
       [VEErrorPanel presentError: error];
-      return;
+      return nil;
     }
   [self rememberChoices];
   source = [self sourceChosenOnScreen: source];
   if (source == nil)
-    return;
+    return nil;
 
   VECaptureSetup *setup = [[VECaptureSetup new] autorelease];
   setup.source = source;
@@ -678,6 +756,12 @@ static const CGFloat kControlWidth = 280.0;
   setup.computerSound = computerSound ? [VESoundInput computerSound] : nil;
   setup.showsPointer = [_pointer state];
   setup.framesPerSecond = (int)[[_ratePopup selectedItem] tag];
+  return setup;
+}
+
+- (void)startRecordingWithSetup:(VECaptureSetup *)setup
+{
+  NSError *error = nil;
   /* A microphone may allow only one listener. */
   [self listenToMicrophone: NO];
   _startTime = [self placeInFilm];
@@ -688,6 +772,11 @@ static const CGFloat kControlWidth = 280.0;
     {
       [_capture release];
       _capture = nil;
+#if VE_UPLOAD
+      if (_streams)
+        [[VELiveCoordinator sharedCoordinator] abandon];
+      _streams = NO;
+#endif
       [self updateChoices];
       [VEErrorPanel presentMessage: _(@"Recording could not start.")
                        explanation: [error localizedDescription]
@@ -696,6 +785,91 @@ static const CGFloat kControlWidth = 280.0;
     }
   [self updateChoices];
 }
+
+#if VE_UPLOAD
+#pragma mark - Record and Stream
+
+- (NSButton *)streamButton
+{
+  return _streamButton;
+}
+
+- (BOOL)isConnecting
+{
+  return _connecting;
+}
+
+- (void)recordAndStream:(id)sender
+{
+  (void)sender;
+  if (_choosing || _connecting || [self isRecording] || _voiceOver)
+    return;
+  int rate = (int)[[_ratePopup selectedItem] tag];
+  NSString *name = [_document displayName];
+  [[VELivePanel sharedPanel] showForRate: rate name: name
+                              completion: ^(VELivePlan *plan) {
+    if (plan != nil)
+      [self performSelector: @selector(streamWithPlan:) withObject: plan
+                 afterDelay: 0
+                    inModes: @[ NSDefaultRunLoopMode,
+                                NSModalPanelRunLoopMode ]];
+  }];
+}
+
+/* The server has to take the stream before anything is recorded: what it
+ * refuses is said now and not in the middle of the film. */
+- (void)streamWithPlan:(VELivePlan *)plan
+{
+  if (_choosing || _connecting || [self isRecording])
+    return;
+  VECaptureSetup *setup = [self setupForRecording];
+  if (setup == nil)
+    return;
+  NSSize size = setup.source.frame.size;
+  if (size.width < 16 || size.height < 16)
+    size = NSMakeSize(1280, 720);
+  _connecting = YES;
+  [self updateChoices];
+  [_window makeKeyAndOrderFront: nil];
+  [[VELiveCoordinator sharedCoordinator]
+    prepareWithPlan: plan size: size rate: setup.framesPerSecond
+           hasSound: setup.microphone != nil || setup.computerSound != nil
+           progress: ^(NSString *sentence) {
+      [_statusLabel setStringValue: sentence];
+    } completion: ^(VELiveFeed *feed, NSError *error) {
+      if (!_connecting)
+        return;
+      _connecting = NO;
+      if (feed == nil)
+        {
+          [_statusLabel setStringValue: [self hint]];
+          [self updateChoices];
+          [VEErrorPanel presentMessage: [error localizedDescription]
+                           explanation: [error localizedRecoverySuggestion]
+                                detail: [[error userInfo]
+                                  objectForKey: VEUploadErrorReasonKey]];
+          return;
+        }
+      setup.feed = feed;
+      _streams = YES;
+      [self startRecordingWithSetup: setup];
+    }];
+}
+
+/* The recording has ended; the stream ends behind it, and then the user
+ * reads how it went. */
+- (void)endStream
+{
+  if (!_streams)
+    return;
+  _streams = NO;
+  VELiveCoordinator *live = [VELiveCoordinator sharedCoordinator];
+  [live finishWithCompletion: ^(VELiveReport *report) {
+    [self updateChoices];
+    [live showReport: report];
+  }];
+}
+#endif
 
 /* During a voice-over the film plays from the place where the voice will be,
  * and stands still in a pause. */
@@ -727,6 +901,12 @@ static const CGFloat kControlWidth = 280.0;
         [_statusLabel setStringValue:
           [NSString stringWithFormat: _(@"Recording %@"),
                     [capture timeText]]];
+#if VE_UPLOAD
+        if (_streams)
+          [_statusLabel setStringValue: [NSString stringWithFormat: @"%@ - %@",
+            [capture timeText],
+            [[VELiveCoordinator sharedCoordinator] statusText] ?: @""]];
+#endif
         break;
       case VECaptureStatePaused:
         [_statusLabel setStringValue: _(@"Paused")];
@@ -753,6 +933,9 @@ static const CGFloat kControlWidth = 280.0;
   [_document.viewerController setMuted: NO];
   [_capture autorelease];
   _capture = nil;
+#if VE_UPLOAD
+  [self endStream];
+#endif
   [self updateChoices];
   [_statusLabel setStringValue: recording == nil ? [self hint]
     : [[[recording mediaPaths] firstObject] lastPathComponent]];

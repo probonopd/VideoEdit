@@ -21,6 +21,7 @@
 #import "VEMediaAsset.h"
 #import "VEProject.h"
 #import "VERecoveryStore.h"
+#import "VEClip+Edits.h"
 #import "VEDurationDialog.h"
 #import "VESpeedDialog.h"
 #import "VETimeline.h"
@@ -39,6 +40,48 @@ static VEMediaAsset *addAsset(VideoDocument *document, NSString *name,
   asset.durationSeconds = 20.0;
   [document.project addAsset: asset];
   return [asset autorelease];
+}
+
+static VEClip *newClip(VEMediaAsset *asset, double seconds);
+
+/* The menu and the inspector do what an assistant does. */
+static void testVoice(VERecoveryStore *store)
+{
+  VideoDocument *document = [[VideoDocument alloc] init];
+  document.recoveryStore = store;
+  VEMediaAsset *film = addAsset(document, @"film", VEMediaTypeVideo, YES);
+  film.fileURL = [NSURL fileURLWithPath:
+    @"/films/Screen Recording 2026-01-31 12-34-56.mkv"];
+  VEMediaAsset *sound = addAsset(document, @"voice", VEMediaTypeAudio, YES);
+  sound.fileURL = [NSURL fileURLWithPath:
+    @"/films/Voice 2026-01-31 12-34-56.flac"];
+  VETimeline *timeline = document.project.timeline;
+  VEClip *clip = newClip(film, 10.0), *voice = newClip(sound, 20.0);
+  [timeline appendClipsToMain: @[ clip ]];
+  [[timeline trackForKind: VETrackKindMusic] addClip: voice];
+  [document makeWindowControllers];
+  VETimelineView *view = [document.timelineController timelineView];
+  view.selectedClipIDs = @[ clip.uniqueID ];
+  [document.timelineController setSpeedForSelectedClips: 2.0];
+  PASS(clip.speed == 2.0 && voice.speed == 2.0
+       && fabs(voice.timelineEnd - 5.0) < 1e-6,
+       "the menu takes the voice of a recording along (%g, until %g)",
+       voice.speed, voice.timelineEnd);
+  [document.commandStack undo];
+  PASS(clip.speed == 1.0 && voice.speed == 1.0
+       && fabs(voice.timelineEnd - 20.0) < 1e-6, "and back");
+
+  InspectorController *inspector = document.inspectorController;
+  [inspector showForClips: @[ clip ]];
+  VEInspectorRow *row = [inspector rowNamed: @"speed"];
+  [row.field setStringValue: @"4"];
+  [NSApp sendAction: [row.field action] to: [row.field target]
+               from: row.field];
+  PASS(clip.speed == 4.0 && voice.speed == 4.0,
+       "so does a speed typed in the inspector (%g, %g)", clip.speed,
+       voice.speed);
+  [document close];
+  [document release];
 }
 
 static VEClip *newClip(VEMediaAsset *asset, double seconds)
@@ -104,6 +147,7 @@ int main(void)
   VERecoveryStore *store =
     [[VERecoveryStore alloc] initWithDirectory: storePath];
   document.recoveryStore = store;
+  testVoice(store);
   [store release];
   [document makeWindowControllers];
   MainWindowController *window = document.mainWindowController;
@@ -237,8 +281,8 @@ int main(void)
                                                     keepsPitch: YES
                                                  sourceSeconds: 10.0
                                                      clipCount: 2
-                                                  minimumSpeed: VEMinimumSpeed
-                                                  maximumSpeed: VEMaximumSpeed
+                                                  minimumSpeed: VESlowestSpeed
+                                                  maximumSpeed: VEFastestSpeed
                                                            fps: 25.0];
   PASS_EQUAL([dialog.durationField stringValue], @"10",
              "it starts with the time the clips take now");

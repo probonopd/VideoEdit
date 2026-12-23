@@ -37,6 +37,22 @@ static const CGFloat kListHeight = 110.0;
                       toolTip:(NSString *)toolTip
                  confirmTitle:(NSString *)confirmTitle
 {
+  return [self initWithTitle: title choiceLabel: label choices: choices
+                     toolTip: toolTip confirmTitle: confirmTitle more: @[]];
+}
+
++ (CGFloat)contentWidth
+{
+  return kWidth - 2.0 * METRICS_CONTENT_SIDE_MARGIN;
+}
+
+- (instancetype)initWithTitle:(NSString *)title
+                  choiceLabel:(NSString *)label
+                      choices:(NSArray<NSString *> *)choices
+                      toolTip:(NSString *)toolTip
+                 confirmTitle:(NSString *)confirmTitle
+                         more:(NSArray<NSView *> *)views
+{
   self = [super init];
   if (self != nil)
     {
@@ -51,7 +67,7 @@ static const CGFloat kListHeight = 110.0;
       [_window setReleasedWhenClosed: NO];
       [_window setDelegate: (id)self];
       [self buildWithLabel: label choices: choices toolTip: toolTip
-              confirmTitle: confirmTitle];
+              confirmTitle: confirmTitle more: views];
     }
   return self;
 }
@@ -68,6 +84,8 @@ static const CGFloat kListHeight = 110.0;
   [_text release];
   [_lines release];
   [_show release];
+  [_summary release];
+  [_startsWanted release];
   [super dealloc];
 }
 
@@ -85,8 +103,9 @@ static const CGFloat kListHeight = 110.0;
                choices:(NSArray<NSString *> *)choices
                toolTip:(NSString *)toolTip
           confirmTitle:(NSString *)confirmTitle
+                  more:(NSArray<NSView *> *)views
 {
-  CGFloat inner = kWidth - 2.0 * METRICS_CONTENT_SIDE_MARGIN;
+  CGFloat inner = [VESuggestionDialog contentWidth];
   VEDialogLayout *layout = [[[VEDialogLayout alloc]
     initWithView: [_window contentView] left: METRICS_CONTENT_SIDE_MARGIN
       labelWidth: [VEDialogLayout widthOfLabels: @[ label ]]] autorelease];
@@ -123,6 +142,8 @@ static const CGFloat kListHeight = 110.0;
   [_popup setAction: @selector(changeChoice:)];
   [_popup setToolTip: toolTip];
   [layout addRowWithLabel: label controls: @[ _popup ]];
+  for (NSView *view in views)
+    [layout addFullWidthView: view];
 
   _confirm = [VEDialogLayout pushButtonWithTitle: confirmTitle target: self
                                           action: @selector(confirm:)];
@@ -155,7 +176,9 @@ static const CGFloat kListHeight = 110.0;
   [_shown release];
   _shown = [(_lines != nil ? _lines(_choice) : @[]) copy];
   [_wanted removeAllIndexes];
-  [_wanted addIndexesInRange: NSMakeRange(0, [_shown count])];
+  for (NSUInteger i = 0; i < [_shown count]; i++)
+    if (_startsWanted == nil || _startsWanted(i))
+      [_wanted addIndex: i];
   [_table reloadData];
   [self updateConfirm];
 }
@@ -177,6 +200,8 @@ static const CGFloat kListHeight = 110.0;
 - (void)updateConfirm
 {
   [_confirm setEnabled: [_wanted count] > 0];
+  if (_summary != nil)
+    self.text = _summary(_wanted);
 }
 
 - (void)changeChoice:(id)sender

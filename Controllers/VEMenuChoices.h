@@ -18,6 +18,12 @@
 /* The motions a still can have, with the VEAutoMotionPreset as tag. */
 + (void)addMotionPresetsToMenu:(NSMenu *)menu;
 
+/* The same two lists without a menu, as title and what it stands for (0
+ * for no label, the preset as a number): a menu is costly to make and to
+ * let go of, and the inspector asks for every clip of a selection. */
++ (NSArray<NSArray *> *)labelColorChoices;
++ (NSArray<NSArray *> *)motionPresetChoices;
+
 /* What a title does by itself, before any motion is chosen for it: None,
  * Slide In or Roll. It stands in the place of None. */
 + (NSString *)ownMotionOfTitlePayload:(NSDictionary *)payload;

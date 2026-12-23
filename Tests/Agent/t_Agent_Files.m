@@ -23,6 +23,7 @@
 #import "VECapturePanel.h"
 #import "VECommandStack.h"
 #import "VEDocumentController.h"
+#import "VEExportSettings.h"
 #import "VEMediaAsset.h"
 #import "VEPreferences.h"
 #import "VEProject.h"
@@ -536,6 +537,147 @@ TestFolders (void)
   [agent setAllowed: NO error: NULL];
 }
 
+static id
+Movies (id self, SEL _cmd)
+{
+  return [base stringByAppendingPathComponent: @"Movies"];
+}
+
+/* A project with a marker, in a folder of its own. */
+static NSString *
+ProjectIn (NSString *folder, NSString *name)
+{
+  NSString *path = [base stringByAppendingPathComponent: folder];
+  mkdir ([path fileSystemRepresentation], 0700);
+  path = [path stringByAppendingPathComponent: name];
+  VEProject *project = [[VEProject new] autorelease];
+  [project writeToURL: [NSURL fileURLWithPath: path] error: NULL];
+  return path;
+}
+
+static id
+Open (NSString *path)
+{
+  return Call (@"openDocument", @{ @"path": path });
+}
+
+static VideoDocument *
+FilmAt (NSString *path)
+{
+  return (VideoDocument *) [[NSDocumentController sharedDocumentController]
+    documentForURL: [NSURL fileURLWithPath: path]];
+}
+
+/* A project tells its names and texts, so its folder is asked about, too. */
+static void
+TestOpening (void)
+{
+  [agent setAllowed: YES error: NULL];
+  Method method = class_getClassMethod ([VEExportSettings class],
+                                        @selector (moviesFolder));
+  IMP movies = method_setImplementation (method, (IMP) Movies);
+  VideoDocument *film = NewFilm ();
+  /* An untouched one would make room for the film that is opened. */
+  [film setDirty: YES];
+  NSButton *allow = [StatusOf (film) valueForKey: @"allow"];
+  NSString *one = ProjectIn (@"Private", @"one.veproject");
+  NSString *two = ProjectIn (@"Private", @"two.veproject");
+
+  NSDictionary *job = Open (one);
+  PASS ([job[@"state"] isEqual: @"running"]
+          && [job[@"waitingFor"] isEqual: @"user"]
+          && Has (job[@"waitingNote"], @"one.veproject"),
+        "opening from another folder waits for the user");
+  VETestRun (1.0);
+  PASS (FilmAt (one) == nil && Has ([StatusOf (film) jobText], @"Private")
+          && ![allow isHidden] && [NSApp modalWindow] == nil,
+        "who is asked in the line, and nothing is opened meanwhile");
+  Click (film, @"allow");
+  NSDictionary *end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"done"] && FilmAt (one) != nil
+          && [end[@"result"][@"document"] isEqual: FilmAt (one).identifier]
+          && [end[@"result"][@"filmPath"] isEqual: one],
+        "Allow opens it (%s)", [[end description] UTF8String]);
+  PASS (Open (two)[@"document"] != nil && FilmAt (two) != nil,
+        "the folder is not asked about twice");
+  [FilmAt (two) close];
+
+  /* What another assistant may is another matter, but not here: the folder is
+   * that of a film that is open. */
+  Method client = class_getInstanceMethod ([VEAgentController class],
+                                           @selector (currentClient));
+  IMP same = method_setImplementation (client, (IMP) AnotherClient);
+  PASS (Open (two)[@"document"] != nil,
+        "the folder of an open film needs no question");
+  [FilmAt (two) close];
+  [FilmAt (one) close];
+  job = Open (two);
+  PASS (job[@"waitingFor"] != nil, "but when it is closed it does");
+  Click (film, @"refuse");
+  end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"failed"] && FilmAt (two) == nil
+          && Has ([end[@"error"] description], @"does not allow"),
+        "Do Not Allow ends it");
+  Open (one);
+  PASS (lastError == VEAgentErrorRefused, "and is not asked again");
+  method_setImplementation (client, same);
+
+  PASS (Open (ProjectIn (@"Movies", @"m.veproject"))[@"document"] != nil,
+        "the Movies folder needs no question");
+  [FilmAt (ProjectIn (@"Movies", @"m.veproject")) close];
+  NSString *link = [Movies (nil, NULL)
+    stringByAppendingPathComponent: @"link.veproject"];
+  symlink ([ProjectIn (@"Elsewhere", @"e.veproject")
+             fileSystemRepresentation], [link fileSystemRepresentation]);
+  job = Open (link);
+  PASS (job[@"waitingFor"] != nil && !Has ([job description], @"Elsewhere"),
+        "a link there is where it leads");
+  Call (@"cancelJob", @{ @"job": job[@"job"] });
+  PASS ([Wait (job)[@"state"] isEqual: @"cancelled"] && [allow isHidden],
+        "the question can be taken back");
+
+  /* An assistant could make any folder that of an open film. */
+  NSString *secret = ProjectIn (@"Secret", @"s.veproject");
+  PASS (Call (@"saveDocument", @{ @"document": film.identifier, @"path":
+          [[secret stringByDeletingLastPathComponent]
+            stringByAppendingPathComponent: @"mine.veproject"] }) != nil,
+        "a film is saved beside another one");
+  job = Open (secret);
+  PASS (job[@"waitingFor"] != nil, "which opens no folder");
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+
+  /* What is missing in a project is content of it. */
+  NSString *broken = ProjectIn (@"Broken", @"b.veproject");
+  VEProject *project = [[VEProject new] autorelease];
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+  asset.name = @"gone.mp4";
+  asset.fileURL = [NSURL fileURLWithPath: @"/nowhere/gone.mp4"];
+  [project addAsset: asset];
+  [project writeToURL: [NSURL fileURLWithPath: broken] error: NULL];
+  job = Open (broken);
+  PASS (job[@"waitingFor"] != nil && !Has ([job description], @"gone.mp4"),
+        "nothing is read before the answer");
+  Click (film, @"allow");
+  PASS_EQUAL (Wait (job)[@"error"][@"data"][@"filmPaths"],
+              @[ @"/nowhere/gone.mp4" ], "then it says what is missing");
+  Open ([broken stringByAppendingString: @".veproject"]);
+  PASS (lastError == VEAgentErrorParameters && Has (lastMessage, @"no file"),
+        "nobody is asked about a file that is not there");
+
+  job = Open (secret);
+  [film close];
+  VETestRun (1.0);
+  NSArray *open = [[NSDocumentController sharedDocumentController] documents];
+  PASS ([open count] == 0
+          && [Wait (job)[@"state"] isEqual: @"failed"],
+        "without a window nobody can answer");
+  Open (secret);
+  PASS (lastError == VEAgentErrorRefused, "nor be asked (%s)",
+        [lastMessage UTF8String]);
+  method_setImplementation (method, movies);
+  [agent setAllowed: NO error: NULL];
+}
+
 static NSTimeInterval
 AtOnce (id self, SEL _cmd)
 {
@@ -789,6 +931,7 @@ main (void)
   TestExportAndTheUser (film);
   TestStoppedByTheUser ();
   TestFolders ();
+  TestOpening ();
   TestAnalysisIsShown ();
   TestVoices ();
   TestExportWhileTheUserIsAtWork ();

@@ -40,9 +40,63 @@ static volatile BOOL sStop = NO;
 }
 @end
 
+/* A worker thread that starts a program, waits for it and is over. */
+@interface Passenger : NSObject
+@end
+
+static volatile int sOver = 0;
+
+@implementation Passenger
+- (void)run
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSTask *task = [[NSTask new] autorelease];
+  [task setLaunchPath: @"/bin/sh"];
+  [task setArguments: @[ @"-c", @"exit 0" ]];
+  [task launchRegistered];
+  while ([task isRunning])
+    ;
+  [pool release];
+  __sync_fetch_and_add(&sOver, 1);
+}
+@end
+
+/* The main thread can be the one that notices the end of a program. When the
+ * thread that started it was over by then, an exception came out of its run
+ * loop, which stops an application with a "Critical error". */
+static void testThreadsThatEnd(void)
+{
+  int raised = 0, count = 0;
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: 12.0];
+  while ([end timeIntervalSinceNow] > 0 && raised == 0)
+    {
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      int before = sOver;
+      for (int i = 0; i < 4; i++, count++)
+        [NSThread detachNewThreadSelector: @selector(run)
+                                 toTarget: [[Passenger new] autorelease]
+                               withObject: nil];
+      while (sOver < before + 4)
+        @try
+          {
+            [[NSRunLoop currentRunLoop]
+                 runMode: NSDefaultRunLoopMode
+              beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.0005]];
+          }
+        @catch (NSException *exception)
+          {
+            raised++;
+          }
+      [pool release];
+    }
+  PASS(raised == 0, "the end of a program disturbs nobody when the thread "
+       "that started it is over (%d exceptions, %d programs)", raised, count);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  testThreadsThatEnd();
   for (int i = 0; i < 4; i++)
     [NSThread detachNewThreadSelector: @selector(run)
                              toTarget: [[Neighbour new] autorelease]
@@ -71,6 +125,35 @@ int main(void)
   PASS(lost == 0, "every helper that ended is noticed (%d of %d lost)",
        lost, count);
   PASS(wrong == 0, "with its own exit code");
+
+  /* melt mixed the wrong sounds together where 1.5 is written 1,5. The
+   * letters stay those of the user, or files with an umlaut are lost. */
+  for (NSString *name in @[ @"LANG", @"LC_NUMERIC", @"LC_ALL" ])
+    {
+      NSTask *locale = [[NSTask new] autorelease];
+      NSPipe *said = [NSPipe pipe];
+      [locale setLaunchPath: @"/usr/bin/env"];
+      NSMutableDictionary *environment = [NSMutableDictionary
+        dictionaryWithDictionary: [[NSProcessInfo processInfo] environment]];
+      [environment removeObjectsForKeys:
+        @[ @"LANG", @"LC_ALL", @"LC_NUMERIC", @"LC_CTYPE" ]];
+      environment[name] = @"de_DE.UTF-8";
+      [locale setEnvironment: environment];
+      [locale setStandardOutput: said];
+      [locale launchRegistered];
+      NSString *lines = [[[NSString alloc]
+        initWithData: [[said fileHandleForReading] readDataToEndOfFile]
+            encoding: NSUTF8StringEncoding] autorelease];
+      [locale waitUntilExit];
+      NSArray *all = [lines componentsSeparatedByString: @"\n"];
+      BOOL letters = [name isEqualToString: @"LC_NUMERIC"]
+        || [all containsObject: @"LANG=de_DE.UTF-8"]
+        || [all containsObject: @"LC_CTYPE=de_DE.UTF-8"];
+      PASS([all containsObject: @"LC_NUMERIC=C"]
+           && [lines rangeOfString: @"LC_ALL"].length == 0 && letters,
+           "numbers have a point in a helper started with %s",
+           [name UTF8String]);
+    }
 
   /* The arguments, the environment, the input and the process itself stay
    * what they are. */

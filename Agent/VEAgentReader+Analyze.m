@@ -6,7 +6,7 @@
 
 #import "VEAgentReaderPrivate.h"
 
-#import "TimelineController+Suggestions.h"
+#import "VEProject+Clips.h"
 #import "VEAgentFootage.h"
 #import "VEAgentJobs.h"
 #import "VEAgentShotList.h"
@@ -392,7 +392,7 @@ static NSString *WordsForKey (VEInputEvent *event)
         NSMutableArray *paths = [NSMutableArray array];
         VEClip *clip = [project.timeline clipWithID: item.clip.uniqueID];
         for (VEClip *other in
-               [document.timelineController soundsRecordedWithClip: clip])
+               [project soundsRecordedWithClip: clip])
           {
             NSString *path =
               [[project assetWithID: other.assetID].fileURL path];

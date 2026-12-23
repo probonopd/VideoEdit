@@ -9,6 +9,7 @@
 #import <stdlib.h>
 #import <sys/wait.h>
 #import <unistd.h>
+#include "../VETestShell.h"
 
 static NSString *fixtureDir = nil;
 
@@ -270,6 +271,5 @@ BOOL VETestHasBrightCenterPixel(NSImage *image)
 
 BOOL VETestRunShell(NSString *command)
 {
-  int status = system(command.UTF8String);
-  return status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+  return VETestShell(command.UTF8String) == 0;
 }

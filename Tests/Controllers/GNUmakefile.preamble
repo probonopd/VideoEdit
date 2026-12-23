@@ -49,6 +49,7 @@ t_Controllers_MenuValidation_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_AddMedia_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_MediaLibrary_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_BatchEdits_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_LargeProject_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_ErrorPanel_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_Subtitles_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_TitleTemplatePlugins_OBJC_FILES += $(APP_SOURCES)
@@ -58,6 +59,7 @@ t_Controllers_SubtitleEditing_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_Subtitles_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_ErrorPanel_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_BatchEdits_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_LargeProject_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_MediaLibrary_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_AddMedia_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_MenuValidation_TOOL_LIBS += $(APP_LIBS)
@@ -116,6 +118,8 @@ t_Controllers_AddMedia_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_MediaLibrary_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_MediaLibrary_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_BatchEdits_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_LargeProject_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_LargeProject_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_BatchEdits_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_ErrorPanel_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_ErrorPanel_RESOURCE_FILES = ../../Resources/Icons
@@ -195,6 +199,8 @@ t_Controllers_ToolTips_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_ToolTips_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_ExportRun_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_ExportRun_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_SmartCopy_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_SmartCopy_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_MenuAudit_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_MenuAudit_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_MenuAudit_HAS_RESOURCE_BUNDLE = yes
@@ -271,3 +277,22 @@ t_Controllers_EscapeKey_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_EscapeKey_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_EscapeKey_RESOURCE_FILES = ../../Resources/Icons \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
+
+ifneq ($(youtube),no)
+t_Controllers_UploadPanel_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_UploadPanel_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_UploadPanel_INCLUDE_DIRS += -I../Upload
+t_Controllers_UploadPanel_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_UploadPanel_RESOURCE_FILES = ../../Resources/Icons
+t_Controllers_LiveStream_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_LiveStream_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_LiveStream_INCLUDE_DIRS += -I../Upload
+t_Controllers_LiveStream_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_LiveStream_RESOURCE_FILES = ../../Resources/Icons
+t_Controllers_LivePanel_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_LivePanel_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_LivePanel_INCLUDE_DIRS += -I../Upload
+t_Controllers_LivePanel_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_LivePanel_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/Info-gnustep.plist
+endif

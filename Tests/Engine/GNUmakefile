@@ -9,7 +9,7 @@ TEST_TOOL_NAME = t_Engine_Probe t_Engine_GraphRender \
 	t_Engine_TrackMix t_Engine_Spectrum t_Engine_KeyframeStyles \
 	t_Engine_EffectPlugins t_Engine_LargeProject t_Engine_FrameCache \
 	t_Engine_AudioSync t_Engine_RenderCheck t_Engine_ExportFilm \
-	t_Engine_Features t_Engine_EffectCheck t_Engine_SplitClips t_Engine_Memory t_Engine_OddSizes t_Engine_DiskGone t_Engine_CutsPlay t_Engine_PlaybackCost t_Engine_LongFilm t_Engine_MediaSet t_Engine_Credits t_Engine_OverlayTransitions t_Engine_MissingMedia \
+	t_Engine_Features t_Engine_EffectCheck t_Engine_SplitClips t_Engine_Memory t_Engine_OddSizes t_Engine_DiskGone t_Engine_CutsPlay t_Engine_PlaybackCost t_Engine_LongFilm t_Engine_MediaSet t_Engine_Credits t_Engine_TitleCache t_Engine_OverlayTransitions t_Engine_MissingMedia \
 	t_Engine_SoundMix t_Engine_EnhanceVoice t_Engine_ClickRings t_Engine_Frame t_Engine_ColorSample \
 	t_Engine_ExportSpeed
 
@@ -57,6 +57,7 @@ t_Engine_PlaybackCost_OBJC_FILES = t_Engine_PlaybackCost.m VETestFixtures.m VETe
 t_Engine_LongFilm_OBJC_FILES = t_Engine_LongFilm.m VETestFixtures.m VETestMeasure.m
 t_Engine_MediaSet_OBJC_FILES = t_Engine_MediaSet.m VETestFixtures.m VETestMeasure.m
 t_Engine_Credits_OBJC_FILES = t_Engine_Credits.m VETestFixtures.m VETestMeasure.m
+t_Engine_TitleCache_OBJC_FILES = t_Engine_TitleCache.m VETestFixtures.m VETestMeasure.m
 t_Engine_ColorSample_OBJC_FILES = t_Engine_ColorSample.m VETestFixtures.m
 t_Engine_Frame_OBJC_FILES = t_Engine_Frame.m VETestFixtures.m VETestMeasure.m
 t_Engine_OverlayTransitions_OBJC_FILES = t_Engine_OverlayTransitions.m VETestFixtures.m VETestMeasure.m

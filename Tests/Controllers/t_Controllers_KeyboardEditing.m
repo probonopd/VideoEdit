@@ -48,8 +48,12 @@ static NSEvent *keyEvent(NSView *view, unichar key)
 /* Buttons whose title is only a symbol, such as |< or K. */
 static void collectSymbolButtons(NSView *view, NSMutableArray *found)
 {
+  /* One that is hidden and says nothing at all gets its words and its tool
+   * tip when there is something to say. */
   if ([view isKindOfClass: [NSButton class]]
-      && [[(NSButton *)view title] length] <= 2)
+      && [[(NSButton *)view title] length] <= 2
+      && !([view isHidden] && [[(NSButton *)view title] length] == 0
+           && [(NSButton *)view image] == nil))
     [found addObject: view];
   for (NSView *sub in [view subviews])
     collectSymbolButtons(sub, found);

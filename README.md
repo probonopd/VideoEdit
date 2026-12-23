@@ -61,6 +61,70 @@ alone as M4A; a single frame as PNG.
 **Projects** are `.veproject` files. They know where your media is but do not contain it, so keep the files where they
 are, or use **File > Archive Project...** to put the project and all its media into one file.
 
+## Upload to YouTube
+
+**File > Upload to YouTube...** sends the finished film to your own channel, with title, description, chapters from
+the named markers, a thumbnail and the subtitles as captions. Nothing is sent before you click **Upload**, a video is
+private unless you choose otherwise, and an upload that was interrupted goes on where it stopped.
+
+YouTube lets an application upload only if it is registered with Google, and Google's rules do not allow a free program
+to carry one registration for all its users. So you make your own, once; it is free:
+
+1. Open <https://console.cloud.google.com/>, sign in and create a project (any name).
+2. **APIs & Services > Library**: search for "YouTube Data API v3" and click **Enable**.
+3. **Google Auth Platform > Branding**: enter an app name of your own (it must not contain "YouTube") and your mail
+   address. **Audience**: choose **External** and add your own Google account under **Test users**.
+4. **Google Auth Platform > Clients > Create client**: application type **Desktop app**. Click **Download JSON**.
+5. In VideoEdit: **Preferences... > YouTube > Read From File...** and choose that file. Or copy the client ID, which ends
+   in `.apps.googleusercontent.com`, into the field. Whoever sets up several computers can instead put the file at
+   `Library/VideoEdit/Upload/client.json` of a GNUstep domain, for example
+   `/System/Library/VideoEdit/Upload/client.json` for all users.
+6. **File > Upload to YouTube... > Sign In...** opens Google's page in your browser. Google warns that the app is not
+   verified: it is your own project, so continue, and allow uploading.
+
+While the project is in **Testing**, Google ends every sign-in after seven days and you sign in again. **Audience >
+Publish app** ends that; an app for yourself and up to 100 users needs no verification by Google. One client ID can
+upload 100 videos a day. Videos may be uploaded as private, unlisted or public; for other people's accounts beyond
+those 100 users, Google asks for the verification of the app. The client ID and its secret belong to you: do not
+publish them. **Sign Out** in the upload window takes the permission back, as does
+<https://security.google.com/settings/security/permissions>.
+
+By uploading you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms); what Google does with the
+data is in the [Google Privacy Policy](http://www.google.com/policies/privacy). VideoEdit talks to Google only and keeps
+the sign-in in a file that only you can read, `Library/ApplicationSupport/VideoEdit/Upload` in your home folder.
+
+## Live streaming to YouTube
+
+**File > Record... > Record and Stream...** records as always and sends the same picture and sound live to YouTube.
+The recording comes first: a slow or broken connection costs parts of the stream, never a frame of the recording.
+
+**This has been tested against a stand-in for YouTube only, never against YouTube itself. Make your first try
+Private, and look at the result in YouTube Studio before you stream in public.**
+
+1. Once, in the browser: on youtube.com choose **Create > Go live** and follow the steps. YouTube takes up to 24
+   hours to enable live streaming for a channel.
+2. The simple way, without signing in: in YouTube Studio choose **Go live > Stream**, set the visibility there to
+   **Private**, and copy the **Stream key**. In VideoEdit choose **Stream With: A Stream Key** and paste it. The
+   server address `rtmps://a.rtmps.youtube.com:443/live2` is filled in. The key is like a password: VideoEdit shows
+   it as dots and keeps it only if you tick **Keep on This Computer**, in a file that only you can read.
+3. Or with your channel: **Stream With: My YouTube Channel** needs the client ID of the upload (above) and asks
+   once for the permission to manage your YouTube account, because YouTube offers no smaller one for live streams.
+   VideoEdit then creates the stream with your title, as **Private** unless you choose otherwise, starts it and
+   ends it.
+4. **Go Live** connects first. A wrong key, a channel that is not enabled or a service that does not answer is
+   said now, before the countdown and before anything is recorded.
+5. Everything on the screen is seen at once, also notifications and passwords that are shown. While the whole
+   screen is streamed VideoEdit shows nothing on it: stop with the shortcut that the window names (it also ends the
+   recording), pause with the other one. In a pause viewers see the last picture and hear nothing.
+6. Afterwards a window says how the stream went: how long, how often it was interrupted, whether YouTube keeps a
+   video, and the link. If VideoEdit ends unexpectedly, YouTube ends the stream by itself about a minute later, and
+   VideoEdit makes sure of it at the next start.
+
+The stream is H.264 at a constant Bitrate with a Keyframe every two seconds and AAC sound, as YouTube asks. VideoEdit
+does not measure your connection behind your back; it starts with the lowest Bitrate (4 Mbit/s at 720p), tells you
+after each stream whether the connection kept up, and suggests a lower quality after one that lost parts. Shortcuts as captions and rings around clicks are added to the recording
+afterwards; the live stream does not show them.
+
 ## Help
 
 - **Help > How Do I...** has the first film, a software demonstration step by step and a short page for each common question.
@@ -78,8 +142,8 @@ VideoEdit is written in Objective-C for GNUstep and uses MLT 7 to play and rende
 
 ## Building
 
-You need the GNUstep development files with clang and gnustep-make, `pkg-config`, the development files of MLT 7 and
-FFTW 3, `rsvg-convert` and ImageMagick's `convert` for the icons.
+You need the GNUstep development files with clang and gnustep-make, a C++17 compiler, `pkg-config`, the development
+files of MLT 7, FFTW 3 and libcurl, and `svgconvert` and `libSoundBackend` from gershwin-components.
 
 ```sh
 make
@@ -87,6 +151,14 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applicatio
 ```
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
+
+VideoEdit writes down what is said in a film, on the computer itself, so that the film can be searched and cut like a
+text. `make speech=no` builds it without that. Pass the same option to every `make`; switching needs no `make clean`.
+The recognition is built from included sources (`Speech/README.md`), which takes a few minutes the first time.
+
+`make youtube=no` builds VideoEdit without the upload and the live stream to YouTube: no menu item, no button, no
+window and no texts. The default is `youtube=yes`. Both the speech and YouTube need the development files of libcurl;
+without both it is not used. Switching needs no `make clean`.
 
 ## Testing
 
@@ -103,6 +175,7 @@ Tests/check.sh     # a clean build, all test tools and the end-to-end scripts, o
 | [PLAN.md](PLAN.md) | Architecture and directory layout |
 | [PRODUCTION-PLAN.md](PRODUCTION-PLAN.md) | The way to a release |
 | [JOURNEYS.md](JOURNEYS.md) | What was tried as a user, and what came of it |
+| [Upload/DESIGN.md](Upload/DESIGN.md) | Uploading to YouTube: the rules of Google with their dates, and how they are met |
 | [TASKSHEET.md](TASKSHEET.md) | The trial with people who have never seen it |
 
 Effects and title styles can be added without programming, as property lists; see "Extending VideoEdit" in

@@ -42,6 +42,8 @@
 #import "VEConnectPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEProject.h"
+#import "VECaptureSource.h"
+#import "VESoundInput.h"
 #import "VERecoveryStore.h"
 #import "VERelinkDialog.h"
 #import "VESpeedDialog.h"
@@ -116,6 +118,21 @@ static BOOL isMadeOfTranslated(NSString *text)
 
 /* Names of the test's own media, formats and numbers with their units are
  * the same in every language. */
+/* What the microphones and cameras of this machine are called. */
+static NSSet<NSString *> *namesOfDevices(void)
+{
+  static NSMutableSet *names = nil;
+  if (names != nil)
+    return names;
+  names = [NSMutableSet new];
+  for (VESoundInput *input in [VESoundInput microphones])
+    [names addObject: [input name]];
+  for (VECaptureSource *source in [VECaptureSource availableSources])
+    if ([source kind] == VECaptureKindCamera)
+      [names addObject: [source name]];
+  return names;
+}
+
 static BOOL isTranslated(NSString *text)
 {
   /* A keyboard shortcut is the same in every language. */
@@ -129,9 +146,11 @@ static BOOL isTranslated(NSString *text)
           && german[[text substringToIndex: [text length] - 1]] != nil)
       || [@[ @"beach", @"dog", @"music", @"The End",
             @"H.264, 1920 x 1080, 30 fps, 12.4 Mbit/s, AAC 320 kbit/s, 48 kHz",
-            @"WebM", @"kbit/s", @"VAAPI", @"NVENC", @"Helvetica-Bold 120", @"VideoEdit", @"PulseAudio", @"ALSA", @"OSS", @"x", @"fps",
+            @"WebM", @"kbit/s", @"VAAPI", @"NVENC", @"Helvetica-Bold 120", @"VideoEdit", @"ALSA", @"OSS", @"x", @"fps",
             /* the marks of the tracks, and of their buttons */
             @"V1", @"V2", @"A1", @"T1", @"M", @"S" ] containsObject: text])
+    return YES;
+  if ([namesOfDevices() containsObject: text])
     return YES;
   static NSRegularExpression *value = nil;
   if (value == nil)
@@ -253,6 +272,7 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   NSUInteger count = 0;
   [ledger appendFormat: @"\n== %@\n", name];
   if ([[window title] length] > 0 && ![[window title] hasPrefix: @"Untitled"]
+      && ![[window title] hasPrefix: @"Unbenannt"]
       && !isTranslated([window title]))
     [english addObject: [window title]];
   for (id control in found)
@@ -479,14 +499,27 @@ static VEClip *clipOf(NSString *assetID, double start)
   return clip;
 }
 
+/* All of German. A part that can be left out of the build has a table of its
+ * own beside the common one. */
+static NSDictionary *germanTable(void)
+{
+  NSMutableDictionary *table = [NSMutableDictionary dictionary];
+  NSString *folder = @"../../German.lproj";
+  for (NSString *file in [[NSFileManager defaultManager]
+         contentsOfDirectoryAtPath: folder error: NULL])
+    if ([[file pathExtension] isEqualToString: @"strings"])
+      [table addEntriesFromDictionary: [[NSString stringWithContentsOfFile:
+          [folder stringByAppendingPathComponent: file]
+          encoding: NSUTF8StringEncoding error: NULL]
+        propertyListFromStringsFileFormat]];
+  return table;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [VEApplication sharedApplication];
-  german = [[[NSString stringWithContentsOfFile:
-    @"../../German.lproj/Localizable.strings"
-    encoding: NSUTF8StringEncoding error: NULL]
-    propertyListFromStringsFileFormat] retain];
+  german = [germanTable() retain];
   ledger = [NSMutableString new];
 
   VEDocumentController *documents = [[VEDocumentController alloc] init];

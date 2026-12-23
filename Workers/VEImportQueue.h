@@ -7,11 +7,20 @@
 #import <Foundation/Foundation.h>
 #import "VEMediaAsset.h"
 
-/* Asynchronous import pipeline (SPEC 7): files enter in order, each is
- * probed, thumbnailed and waveform-analyzed on a serial worker thread,
- * and the batch completion delivers every finished asset plus per-file
- * errors at once - always on the main thread. One bad file never stops
- * the rest of the batch. */
+/* Posted on the main thread when the sound of an asset has been read and
+ * its waveform can be drawn; the asset is in the user info. */
+extern NSString * const VEImportQueueDidReadSoundNotification;
+extern NSString * const VEImportQueueAssetKey;
+
+/* Asynchronous import pipeline (SPEC 7): files enter in order, a few at a
+ * time are probed and get their preview picture on worker threads, and the
+ * batch completion delivers every finished asset plus per-file errors at
+ * once, in the order of the files - always on the main thread. One bad
+ * file never stops the rest of the batch.
+ *
+ * The sound is read after that: an asset can be used without its
+ * waveform, and decoding a long recording takes seconds. The notification
+ * above tells when a waveform is there. */
 @interface VEImportQueue : NSObject
 
 /* Extensions and types the import dialogs offer. One list, so File >
@@ -50,6 +59,18 @@
   completionHandler:(void (^)(NSArray<VEMediaAsset *> *assets,
                               NSDictionary<NSURL *, NSError *> *errors))
         completion;
+
+/* YES while sound of delivered assets is still being read. Main thread
+ * only. */
+@property (nonatomic, readonly) BOOL isReadingSound;
+
+/* Reads the sound of assets that have none in the cache yet, in the
+ * background. Called by the queue itself for what it imported. */
+- (void)readSoundOfAssets:(NSArray<VEMediaAsset *> *)assets;
+
+/* Leaves out the sound that nobody has begun to read; the next opening of
+ * the project makes up for it. */
+- (void)stopReadingSound;
 
 /* Leaves out every file that has not been read yet. What was read so far
  * is still delivered. */

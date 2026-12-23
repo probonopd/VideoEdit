@@ -18,10 +18,12 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_NewProject t_Controllers_Titles \
 	t_Controllers_MenuValidation t_Controllers_AddMedia \
 	t_Controllers_MediaLibrary t_Controllers_BatchEdits \
+	t_Controllers_LargeProject \
 	t_Controllers_ErrorPanel t_Controllers_Subtitles t_Controllers_TitleTemplatePlugins \
 	t_Controllers_SubtitleEditing t_Controllers_KeyboardEditing \
 	t_Controllers_Multicam t_Controllers_Capture t_Controllers_Suggestions \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
+	t_Controllers_SmartCopy \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
 	t_Controllers_ControlAudit \
 	t_Controllers_ToolTips \
@@ -48,6 +50,7 @@ t_Controllers_TransitionPicker_OBJC_FILES = t_Controllers_TransitionPicker.m
 t_Controllers_FreezeFrame_OBJC_FILES = t_Controllers_FreezeFrame.m
 t_Controllers_Mixer_OBJC_FILES = t_Controllers_Mixer.m
 t_Controllers_ExportRun_OBJC_FILES = t_Controllers_ExportRun.m
+t_Controllers_SmartCopy_OBJC_FILES = t_Controllers_SmartCopy.m
 t_Controllers_ExportPanel_OBJC_FILES = t_Controllers_ExportPanel.m
 t_Controllers_FrontDocument_OBJC_FILES = t_Controllers_FrontDocument.m
 t_Controllers_DocumentWindow_OBJC_FILES = t_Controllers_DocumentWindow.m
@@ -74,6 +77,7 @@ t_Controllers_AddPlacement_OBJC_FILES = t_Controllers_AddPlacement.m ../Engine/V
 t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
 t_Controllers_BatchEdits_OBJC_FILES = t_Controllers_BatchEdits.m
+t_Controllers_LargeProject_OBJC_FILES = t_Controllers_LargeProject.m
 t_Controllers_ErrorPanel_OBJC_FILES = t_Controllers_ErrorPanel.m
 t_Controllers_Subtitles_OBJC_FILES = t_Controllers_Subtitles.m
 t_Controllers_TitleTemplatePlugins_OBJC_FILES = t_Controllers_TitleTemplatePlugins.m
@@ -94,6 +98,20 @@ t_Controllers_HelpGuide_OBJC_FILES = t_Controllers_HelpGuide.m ../Engine/VETestF
 t_Controllers_ArchivePanel_OBJC_FILES = t_Controllers_ArchivePanel.m
 t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m
 t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m
+
+# Only in a build with the upload (see GNUmakefile.options).
+include ../../GNUmakefile.options.tests
+ifneq ($(youtube),no)
+TEST_TOOL_NAME += t_Controllers_UploadPanel
+t_Controllers_UploadPanel_OBJC_FILES = t_Controllers_UploadPanel.m \
+	../Upload/VEUploadTestServer.m
+TEST_TOOL_NAME += t_Controllers_LiveStream
+t_Controllers_LiveStream_OBJC_FILES = t_Controllers_LiveStream.m \
+	../Upload/VEUploadTestServer.m
+TEST_TOOL_NAME += t_Controllers_LivePanel
+t_Controllers_LivePanel_OBJC_FILES = t_Controllers_LivePanel.m \
+	../Upload/VEUploadTestServer.m
+endif
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

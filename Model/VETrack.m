@@ -9,6 +9,12 @@
 @implementation VETrack
 {
   NSMutableArray<VEClip *> *_clips;
+  /* Made when first asked for and dropped with every change: the list
+   * that is handed out, and the clips by their identifier. A film has a
+   * thousand clips, and both are asked for with every drawing and for
+   * every clip of a selection. */
+  NSArray<VEClip *> *_handedOut;
+  NSMutableDictionary<NSString *, VEClip *> *_byID;
 }
 
 @synthesize uniqueID = _uniqueID;
@@ -69,6 +75,8 @@
 {
   [_uniqueID release];
   [_clips release];
+  [_handedOut release];
+  [_byID release];
   [super dealloc];
 }
 
@@ -107,31 +115,78 @@
 {
   /* stable insertion: equal starts keep insertion order so newly added
    * clips land after pre-existing ones at the same position */
+  /* From the end, where most of them go: the storyline is put together
+   * clip by clip after every edit. */
+  double start = clip.timelineStart;
   NSUInteger insert = [_clips count];
-  for (NSUInteger i = 0; i < [_clips count]; i++)
-    {
-      if (_clips[i].timelineStart > clip.timelineStart)
-        {
-          insert = i;
-          break;
-        }
-    }
+  while (insert > 0 && _clips[insert - 1].timelineStart > start)
+    insert--;
   [_clips insertObject: clip atIndex: insert];
+  [self clipsDidChange];
 }
 
 - (void)removeClip:(VEClip *)clip
 {
   [_clips removeObjectIdenticalTo: clip];
+  [self clipsDidChange];
 }
 
 - (void)removeAllClips
 {
   [_clips removeAllObjects];
+  [self clipsDidChange];
+}
+
+- (void)clipsDidChange
+{
+  @synchronized (self)
+    {
+      [_handedOut release];
+      _handedOut = nil;
+      [_byID release];
+      _byID = nil;
+    }
 }
 
 - (NSArray<VEClip *> *)clips
 {
-  return [[_clips copy] autorelease];
+  @synchronized (self)
+    {
+      if (_handedOut == nil)
+        _handedOut = [_clips copy];
+      /* Whoever walks through it may change the track meanwhile. */
+      return [[_handedOut retain] autorelease];
+    }
+}
+
+- (VEClip *)clipWithID:(NSString *)clipID
+{
+  if (clipID == nil)
+    return nil;
+  @synchronized (self)
+    {
+      if (_byID == nil)
+        {
+          _byID = [[NSMutableDictionary alloc]
+                    initWithCapacity: [_clips count]];
+          for (VEClip *clip in _clips)
+            if (clip.uniqueID != nil)
+              _byID[clip.uniqueID] = clip;
+        }
+      VEClip *found = _byID[clipID];
+      if (found != nil && [found.uniqueID isEqualToString: clipID])
+        return [[found retain] autorelease];
+      /* A clip can be given another identifier while it is on the track;
+       * the list is right then and the table is made anew. */
+      for (VEClip *clip in _clips)
+        if ([clip.uniqueID isEqualToString: clipID])
+          {
+            [_byID release];
+            _byID = nil;
+            return [[clip retain] autorelease];
+          }
+    }
+  return nil;
 }
 
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range
@@ -190,6 +245,7 @@
   copy->_height = _height;
   for (VEClip *c in _clips)
     [copy->_clips addObject: [[c copyWithZone: zone] autorelease]];
+  [copy clipsDidChange];
   return copy;
 }
 

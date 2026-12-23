@@ -18,6 +18,7 @@
 #import "../../Model/VEProject.h"
 #import "../../Model/VEProjectSettings.h"
 #import "../../Model/VETimeline.h"
+#include "../VETestShell.h"
 
 NSString * const VETestTimeoutKey = @"timeout";
 
@@ -79,15 +80,13 @@ VETestSound VETestEngineSound(VEMLTEngine *engine, double start,
 /* A command's output as data. */
 static NSData *outputOf(NSString *command)
 {
-  FILE *pipe = popen(command.UTF8String, "r");
-  if (pipe == NULL)
-    return nil;
-  NSMutableData *data = [NSMutableData data];
-  char buffer[65536];
-  size_t n;
-  while ((n = fread(buffer, 1, sizeof(buffer), pipe)) > 0)
-    [data appendBytes: buffer length: n];
-  return pclose(pipe) == 0 ? data : nil;
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [[NSProcessInfo processInfo] globallyUniqueString]];
+  int code = VETestShell([[NSString stringWithFormat: @"(%@\n) > '%@'",
+    command, path] UTF8String]);
+  NSData *data = code == 0 ? [NSData dataWithContentsOfFile: path] : nil;
+  [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
+  return data;
 }
 
 VETestSound VETestFileSound(NSString *path)

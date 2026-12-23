@@ -39,6 +39,10 @@ extern NSString * const VEPreferencesDidChangeNotification;
 @property (nonatomic, assign) BOOL agentControlAllowed;
 @property (nonatomic, assign) BOOL agentPicturesAllowed;
 
+/* What a part of the application keeps in the user defaults on its own and
+ * wants reset together with everything here. */
++ (void)addKeysToReset:(NSArray<NSString *> *)keys;
+
 /* Project settings for a film that is just being started. */
 - (VEProjectSettings *)settingsForNewProject;
 

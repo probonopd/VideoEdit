@@ -59,6 +59,10 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 - (void)removeClip:(VEClip *)clip;
 - (void)removeAllClips;
 
+/* The clip with that identifier, nil when it is not on this track. Found
+ * without walking through the clips. */
+- (VEClip *)clipWithID:(NSString *)clipID;
+
 - (NSArray<VEClip *> *)clipsInTimeRange:(VETimeRange *)range;
 - (double)lastClipEnd;
 

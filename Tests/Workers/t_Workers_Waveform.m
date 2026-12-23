@@ -15,6 +15,7 @@
 #import "VEProbeWorker.h"
 #import "VEWaveformStore.h"
 #import "VETestFixtures.h"
+#include "../VETestShell.h"
 
 int main(void)
 {
@@ -120,7 +121,7 @@ int main(void)
     NSString *command = [NSString stringWithFormat:
       @"ffmpeg -nostdin -v error -y -f lavfi -i sine=r=8000:d=2400 '%@'",
       path];
-    PASS(system([command UTF8String]) == 0, "forty minutes of sound made");
+    PASS(VETestShell([command UTF8String]) == 0, "forty minutes of sound made");
     VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
     asset.uniqueID = @"long";
     asset.fileURL = [NSURL fileURLWithPath: path];

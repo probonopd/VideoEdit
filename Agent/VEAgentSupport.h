@@ -34,6 +34,10 @@ NSError *VEAgentError (NSInteger code, NSString *format, ...)
 NSError *VEAgentOperationError (NSInteger operation, NSString *format, ...)
   NS_FORMAT_FUNCTION(2, 3);
 
+/* { "code", "message" } and, when an error made here has more to say,
+ * "data". */
+NSDictionary *VEAgentErrorObject (NSError *error);
+
 /* JSON on one line, the same text for the same input: keys sorted, numbers
  * short ("0.8"), no locale. Strings, numbers, NSNull, arrays and
  * dictionaries with string keys; raises for anything else and for numbers

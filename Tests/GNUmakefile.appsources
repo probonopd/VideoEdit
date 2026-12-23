@@ -2,17 +2,30 @@
 # layers, so each tool links the whole app (minus main.m) as separate
 # objects and only #imports headers.
 APP_ROOT = ../..
+include $(APP_ROOT)/GNUmakefile.options
+
+# The objects of a test tool depend on their source only, not on headers.
+# When the build options have changed since the last build here, the objects
+# that looked at them go, so that switching needs no `make clean`.
+VE_STALE_DUMMY := $(shell if ! cmp -s $(APP_ROOT)/VEBuildOptions.h .options-stamp; then \
+    grep -ls VEBuildOptions.h */*.m.d | sed 's/\.d$$/.o/' | xargs -r rm -f; \
+    cp $(APP_ROOT)/VEBuildOptions.h .options-stamp; fi)
 
 APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Model/*.m) \
 	$(wildcard $(APP_ROOT)/Commands/*.m) \
 	$(wildcard $(APP_ROOT)/Engine/*.m) \
-	$(wildcard $(APP_ROOT)/Workers/*.m) \
+	$(filter-out $(UPLOAD_WORKERS),$(wildcard $(APP_ROOT)/Workers/*.m)) \
 	$(wildcard $(APP_ROOT)/Views/*.m) \
 	$(wildcard $(APP_ROOT)/Controllers/*.m) \
-	$(wildcard $(APP_ROOT)/Panels/*.m) \
+	$(filter-out $(UPLOAD_PANELS),$(wildcard $(APP_ROOT)/Panels/*.m)) \
 	$(wildcard $(APP_ROOT)/Voice/*.m) \
-	$(wildcard $(APP_ROOT)/Agent/*.m)
+	$(wildcard $(APP_ROOT)/Agent/*.m) \
+	$(SPEECH_SOURCES)
+
+ifneq ($(youtube),no)
+APP_SOURCES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS) $(UPLOAD_WORKERS)
+endif
 
 APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT) \
@@ -26,6 +39,18 @@ APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT)/Voice \
 	-I$(APP_ROOT)/Agent
 
+ifneq ($(speech),no)
+APP_INCLUDE_DIRS += -I$(APP_ROOT)/Transcript -I$(APP_ROOT)/Speech
+endif
+ifneq ($(youtube),no)
+APP_INCLUDE_DIRS += -I$(APP_ROOT)/Upload
+endif
+
 APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
+ifneq ($(youtube),no)
+# The tests lead the upload to their stand-in server.
+APP_CPPFLAGS += $(UPLOAD_CPPFLAGS) -DVE_UPLOAD_TEST_HOOK=1
+endif
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
-	-lX11 -lXi -lXrandr -lgnustep-gui -lgnustep-base
+	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base \
+	$(UPLOAD_LIBS) $(SPEECH_LIBS)

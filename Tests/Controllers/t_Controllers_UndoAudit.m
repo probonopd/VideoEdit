@@ -18,6 +18,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "VESpeedCommand.h"
 #import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
 #import "TimelineController+Recording.h"
@@ -27,6 +28,7 @@
 #import "MediaLibraryController.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VEFilmEdits.h"
 #import "VERemoveRangeCommand.h"
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
@@ -709,6 +711,9 @@ static void auditLibraryAndPanels(void)
     initWithProject: project subtitles: @[ hello ] name: @"Subtitles"]);
   auditCommand(@"Ripple Delete Range", [[VERemoveRangeCommand alloc]
     initWithProject: project from: 1.0 to: 2.0 closesGap: YES]);
+  auditCommand(@"Cutting several ranges at once",
+    [[VEFilmEdits commandToCutRanges: @[ @[ @1.0, @2.0 ], @[ @5.0, @5.4 ] ]
+      soundFade: 0.03 name: @"Cut" inProject: project] retain]);
   auditCommand(@"Lift Range", [[VERemoveRangeCommand alloc]
     initWithProject: project from: 1.0 to: 2.0 closesGap: NO]);
   auditCommand(@"The mixer", [[VETrackStateCommand alloc]
@@ -757,6 +762,10 @@ static void auditRemainingCommands(void)
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);
   auditCommand(@"Opacity", [[VESetOpacityCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);
+  auditCommand(@"Speed with the voice", [[VESpeedCommand alloc]
+    initWithProject: document.project
+              clips: @[ [timeline clipWithID: @"clip-beach"] ] speed: 0.5
+         keepsPitch: @NO]);
   auditCommand(@"Speed", [[VESetSpeedCommand alloc]
     initWithTimeline: timeline clipID: @"clip-beach" value: 2.0]);
   auditCommand(@"An effect's number", [[VESetEffectParameterCommand alloc]

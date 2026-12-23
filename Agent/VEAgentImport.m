@@ -185,29 +185,21 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
       return;
     }
   _asking = YES;
-  NSString *shown = [folder stringByAbbreviatingWithTildeInPath];
-  [[VEAgentJobs sharedJobs]
-       askInJob: _job
-       question: [NSString stringWithFormat:
-                   _(@"Let the AI agent import from %@?"), shown]
-    explanation: [NSString stringWithFormat:
-                   _(@"An AI agent wants to take files of the folder %@ into "
-                     @"the library. The film uses none of that folder yet. "
-                     @"The provider of the AI then learns the names of these "
-                     @"files and what VideoEdit recognizes in them."), shown]
-           note: [NSString stringWithFormat:
-                   @"Waiting for the user: in the window of VideoEdit, below "
-                   @"the picture, they are asked whether you may import from "
-                   @"the folder of %@. Tell them, then ask for the job again.",
-                   file]
-         answer: ^(BOOL allowed) {
-           _asking = NO;
-           [NSObject cancelPreviousPerformRequestsWithTarget: self];
-           [[VEAgentFolders sharedFolders] setAllowed: allowed
-                                            forFolder: folder
-                                               client: _client];
-           [self askOrRead];
-         }];
+  NSString *explanation =
+    _(@"An AI agent wants to take files of the folder %@ into the library. "
+      @"The film uses none of that folder yet. The provider of the AI then "
+      @"learns the names of these files and what VideoEdit recognizes in "
+      @"them. Your answer holds for all files of that folder, also for "
+      @"opening projects, until you switch the AI agent off.");
+  [[VEAgentFolders sharedFolders] askAboutFile: file
+                                         inJob: _job
+                                        client: _client
+                                   explanation: explanation
+                                        answer: ^{
+      _asking = NO;
+      [NSObject cancelPreviousPerformRequestsWithTarget: self];
+      [self askOrRead];
+    }];
   [self performSelector: @selector (lookForFilm) withObject: nil
              afterDelay: kLookForFilmAfter];
 }

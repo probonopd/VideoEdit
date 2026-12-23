@@ -12,11 +12,9 @@
 #import "VEClip+Zoom.h"
 #import "VEClipStateCommand.h"
 #import "VECommandStack.h"
-#import "VEEffect.h"
-#import "VEEffectCatalog.h"
-#import "VEInputEvents.h"
-#import "VEMediaAsset.h"
+#import "VEFilmEdits.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
@@ -27,21 +25,10 @@
 
 @implementation TimelineController (Recording)
 
-- (NSString *)eventsFileOfClip:(VEClip *)clip
-{
-  VEMediaAsset *asset = clip.assetID == nil ? nil
-    : [self.document.project assetWithID: clip.assetID];
-  if (asset.fileURL == nil)
-    return nil;
-  NSString *path = [VEInputEvents pathForRecording: [asset.fileURL path]];
-  return [[NSFileManager defaultManager] isReadableFileAtPath: path]
-    ? path : nil;
-}
-
 - (NSArray<VEClip *> *)keystrokeCaptionsForClip:(VEClip *)clip
 {
   return [clip keystrokeCaptionsFromEvents:
-    [VEInputEvents eventsWithContentsOfFile: [self eventsFileOfClip: clip]]
+    [self.document.project eventsOfClip: clip]
                                frameHeight:
     self.document.project.settings.height];
 }
@@ -62,7 +49,8 @@
 {
   NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
   VEClip *clip = [selected firstObject];
-  if ([selected count] != 1 || [self eventsFileOfClip: clip] == nil)
+  if ([selected count] != 1
+      || [self.document.project eventsFileOfClip: clip] == nil)
     return _(@"Select a screen recording that was made with VideoEdit.");
   if ([self hasCaptionsOverClip: clip])
     return _(@"There are keystroke captions over this clip already.");
@@ -185,19 +173,13 @@
 
 #pragma mark - Hide
 
-- (NSSize)pictureSizeOfClip:(VEClip *)clip
-{
-  VEMediaAsset *asset =
-    [self.document.project assetWithID: clip.assetID];
-  return NSMakeSize(asset.width, asset.height);
-}
-
 - (VEClip *)clipToHideInAtTime:(double *)time
 {
+  VEProject *project = self.document.project;
   return [self pictureWhere: ^BOOL(VEClip *clip, double now) {
     return clip.assetID != nil && now >= clip.timelineStart - 1e-6
       && now < clip.timelineEnd - 1e-6
-      && [self pictureSizeOfClip: clip].width > 0.0;
+      && [project pictureSizeOfClip: clip].width > 0.0;
   } atTime: time];
 }
 
@@ -229,8 +211,9 @@
   VEClip *clip = [self clipToHideInAtTime: &now];
   if (clip == nil)
     return;
-  VEProjectSettings *settings = self.document.project.settings;
-  NSRect part = [clip areaOfPictureOfSize: [self pictureSizeOfClip: clip]
+  VEProject *project = self.document.project;
+  VEProjectSettings *settings = project.settings;
+  NSRect part = [clip areaOfPictureOfSize: [project pictureSizeOfClip: clip]
                                seenInArea: area
                                    atTime: now
                                 frameSize: NSMakeSize(settings.width,
@@ -240,17 +223,11 @@
   NSMutableArray<NSString *> *clipIDs =
     [NSMutableArray arrayWithObject: clip.uniqueID];
   for (VEClip *other in [self selectedPictures])
-    if (other != clip && [self pictureSizeOfClip: other].width > 0.0)
+    if (other != clip && [project pictureSizeOfClip: other].width > 0.0)
       [clipIDs addObject: other.uniqueID];
-  VEEffect *effect =
-    [[VEEffectCatalog freshEffectWithID: @"mosaic"] autorelease];
-  [effect setNumber: NSMidX(part) forParameterNamed: @"center-x"];
-  [effect setNumber: NSMidY(part) forParameterNamed: @"center-y"];
-  [effect setNumber: MAX(0.01, NSWidth(part)) forParameterNamed: @"width"];
-  [effect setNumber: MAX(0.01, NSHeight(part)) forParameterNamed: @"height"];
   VEHideAreaCommand *command = [[[VEHideAreaCommand alloc]
     initWithTimeline: self.document.project.timeline clipIDs: clipIDs
-              effect: effect
+              effect: [VEFilmEdits effectHidingPartOfPicture: part]
               atTime: fromPlayhead ? now : 0.0] autorelease];
   [self.document.commandStack executeCommand: command];
   [self timelineView].selectedClipIDs = command.hiddenClipIDs;

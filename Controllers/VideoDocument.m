@@ -30,6 +30,11 @@
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
 #import "VEVoicePreparation.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VEFilmSpeech.h"
+#import "VETranscriptController.h"
+#endif
 
 /* Long enough to write once for a burst of edits such as a slider drag,
  * short enough that little is lost in a crash. */
@@ -50,6 +55,9 @@
 @synthesize identifier = _identifier;
 @synthesize revision = _revision;
 @synthesize proposedName = _proposedName;
+#if VE_SPEECH
+@synthesize speech = _speech;
+#endif
 
 - (instancetype)init
 {
@@ -75,6 +83,9 @@
              object: _commandStack];
       _voicePreparation =
         [[VEVoicePreparation alloc] initWithDocument: self];
+#if VE_SPEECH
+      _speech = [[VEFilmSpeech alloc] initWithDocument: self];
+#endif
     }
   return self;
 }
@@ -91,6 +102,11 @@
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_voicePreparation stop];
   [_voicePreparation release];
+#if VE_SPEECH
+  [_speech stop];
+  [_mainWindowController.transcriptController stop];
+  [_speech release];
+#endif
   /* An update that is still due keeps its controller alive beyond the
    * document; it must neither run nor find a freed document. */
   [NSObject cancelPreviousPerformRequestsWithTarget: _timelineController];
@@ -354,6 +370,9 @@
   if (tlView != nil)
     tlView.project = _project;
   [_voicePreparation update];
+#if VE_SPEECH
+  [_speech update];
+#endif
 }
 
 - (BOOL)importSubtitlesFromURL:(NSURL *)url error:(NSError **)error
@@ -485,6 +504,9 @@
 - (void)showRelinkedMedia
 {
   [_voicePreparation update];
+#if VE_SPEECH
+  [_speech update];
+#endif
   [_timelineController syncEngineWithTimeline];
   [_viewerController showTimelineAtTime: [_viewerController position]];
   [_mediaLibraryController refreshBrowserAssets];
@@ -508,6 +530,10 @@
 {
   [self discardRecoveryRecord];
   [_voicePreparation stop];
+#if VE_SPEECH
+  [_speech stop];
+  [_mainWindowController.transcriptController stop];
+#endif
   [[VESubtitlePanel sharedPanel] forgetDocument: self];
   [super close];
 }

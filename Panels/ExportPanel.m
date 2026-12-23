@@ -21,6 +21,11 @@
 #import "VETimelineMarker.h"
 #import "TimelineController.h"
 #import "VideoDocument.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadCoordinator.h"
+#import "VEUploadErrors.h"
+#endif
 
 /* A cancel of an export that ran longer than this is asked about. */
 static const NSTimeInterval kLongExportSeconds = 30.0;
@@ -75,6 +80,11 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
 @property (nonatomic, assign) BOOL chaptersOffered;
 /* The purpose, by the user, for this film. */
 @property (nonatomic, assign) BOOL purposeIsChosen;
+#if VE_UPLOAD
+/* "Then upload" beside the file, and the same after an export. */
+@property (nonatomic, retain) NSButton *uploadCheckbox;
+@property (nonatomic, retain) NSButton *uploadButton;
+#endif
 
 @end
 
@@ -135,6 +145,10 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
   [_watermarkOpacitySlider release];
   [_watermarkBrowseButton release];
   [_chaptersCheckbox release];
+#if VE_UPLOAD
+  [_uploadCheckbox release];
+  [_uploadButton release];
+#endif
   [super dealloc];
 }
 
@@ -277,6 +291,9 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
   [_cancelButton setEnabled: YES];
   [_revealButton setEnabled: NO];
   [_playButton setEnabled: NO];
+#if VE_UPLOAD
+  [_uploadButton setEnabled: NO];
+#endif
 
   [_progressWindow center];
   [_progressWindow makeKeyAndOrderFront: nil];
@@ -467,7 +484,15 @@ static NSString *BitrateText(NSInteger kbps)
 
 - (double)estimatedBytes
 {
-  return [[self settings] estimatedBytesForProject: _project];
+  return [VEFilmExport estimatedBytesForProject: _project
+                                       settings: [self settings]];
+}
+
+/* The files were looked at: what is copied from them has its own size. */
+- (void)estimateDidChange:(NSNotification *)notification
+{
+  if (_estimateLabel != nil && _project != nil)
+    [self updateEstimate];
 }
 
 /* The encoder uses its bitrate up only when something moves, which is
@@ -744,13 +769,41 @@ static NSString *BitrateText(NSInteger kbps)
   [_cancelButton setEnabled: YES];
   [_revealButton setEnabled: YES];
   [_playButton setEnabled: YES];
+#if VE_UPLOAD
+  [_uploadButton setEnabled: [self outputIsFilm]];
+#endif
   /* In sight of whoever went on working, who keeps the keyboard. */
   [_progressWindow orderFront: nil];
   if (warning != nil)
     [VEErrorPanel presentMessage: [warning localizedDescription]
                      explanation: _(@"The film itself is complete and can be used.")
                           detail: [warning localizedRecoverySuggestion]];
+#if VE_UPLOAD
+  /* Asked for beside the file; the window that opens asks for the rest
+   * and sends nothing before its own Upload button. */
+  if ([_uploadCheckbox state] == NSOnState && [self outputIsFilm])
+    [self uploadOutput: nil];
+#endif
 }
+
+#if VE_UPLOAD
+- (BOOL)outputIsFilm
+{
+  VEExportPurpose purpose = [self settings].purpose;
+  return purpose != VEExportPurposeSound && purpose != VEExportPurposePicture;
+}
+
+- (void)uploadOutput:(id)sender
+{
+  (void)sender;
+  [[VEUploadCoordinator sharedCoordinator]
+    showForProject: _project
+            engine: _engine
+              name: _suggestedName
+          playhead: [self playheadTime]
+              file: [_outputURL path]];
+}
+#endif
 
 - (void)exportDidFailWithError:(NSError *)error
 {
@@ -921,6 +974,17 @@ static NSString *BitrateText(NSInteger kbps)
     mainWidth - METRICS_SPACE_12 - NSWidth([browseButton frame])] retain];
   [_outputPathField setToolTip: _(@"Name and place of the exported film")];
   [layout addRowWithLabel: _(@"Save As:") controls: @[_outputPathField, browseButton]];
+#if VE_UPLOAD
+  _uploadCheckbox =
+    [[VEDialogLayout checkboxWithTitle: UL(@"Then Upload to YouTube...")
+                                target: nil
+                                action: NULL] retain];
+  [_uploadCheckbox setToolTip:
+    UL(@"After the export, opens the window in which the film gets its "
+       @"title and is sent to your YouTube channel. Nothing is uploaded "
+       @"before you click Upload there.")];
+  [layout addToggleRowWithLabel: @"" controls: @[_uploadCheckbox]];
+#endif
 
   _summaryLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
   [_summaryLabel setToolTip:
@@ -930,6 +994,9 @@ static NSString *BitrateText(NSInteger kbps)
   [layout addRowWithLabel: nil controls: @[_summaryLabel]];
 
   _estimateLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self selector: @selector(estimateDidChange:)
+           name: VEFilmExportEstimateDidChangeNotification object: nil];
   [_estimateLabel setToolTip:
     _(@"How long and at most how large the exported film will be. Scaling "
       @"down saves space, but small text, as in a recording of the screen, "
@@ -1152,7 +1219,9 @@ static NSString *BitrateText(NSInteger kbps)
       [item release];
     }
   [layout addFullWidthView: _settingsTabs];
-  _settingsHeight = NSHeight([_settingsTabs frame]) + METRICS_SPACE_16;
+  /* Windows have whole sizes: with a fraction, which a scaled screen gives,
+   * the window became smaller each time the settings were closed. */
+  _settingsHeight = ceil(NSHeight([_settingsTabs frame]) + METRICS_SPACE_16);
 
   NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                         target: self
@@ -1275,7 +1344,18 @@ static NSString *BitrateText(NSInteger kbps)
                                                 action: @selector(revealOutput:)] retain];
   [_revealButton setToolTip: _(@"Show where the exported file is")];
 
+#if VE_UPLOAD
+  _uploadButton = [[VEDialogLayout pushButtonWithTitle: UL(@"Upload to YouTube...")
+                                                target: self
+                                                action: @selector(uploadOutput:)] retain];
+  [_uploadButton setToolTip:
+    UL(@"Send the exported film to your YouTube channel. A window asks "
+       @"for title and visibility first.")];
+  [layout finishInWindow: _progressWindow
+                 buttons: @[_cancelButton, _playButton, _uploadButton]];
+#else
   [layout finishInWindow: _progressWindow buttons: @[_cancelButton, _playButton]];
+#endif
   [VEDialogLayout placeAlternateButton: _revealButton inView: content];
   [layout release];
 }

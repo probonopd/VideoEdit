@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 @class VEMediaAsset;
+@class VEFolderSize;
 
 /* Persistent thumbnail cache for the media browser. Stores PNG thumbnails
  * in ~/Library/Caches/VideoEdit/Thumbnails/ using asset uniqueID as filename.
@@ -24,7 +25,11 @@
 
 - (void)saveThumbnail:(NSImage *)image forAsset:(VEMediaAsset *)asset;
 
+/* Counts every file, each time. */
 @property (nonatomic, readonly) unsigned long long cacheSize;
+
+/* The same for showing it: kept, and counted in the background. */
+@property (nonatomic, readonly) VEFolderSize *folderSize;
 @property (nonatomic, assign) unsigned long long maxCacheSize;
 
 @end

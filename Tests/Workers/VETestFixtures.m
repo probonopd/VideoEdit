@@ -9,6 +9,7 @@
 #import <stdlib.h>
 #import <sys/wait.h>
 #import <unistd.h>
+#include "../VETestShell.h"
 
 static NSString *fixtureDir = nil;
 
@@ -37,8 +38,7 @@ static NSString *generate(NSString *name, NSString *ffmpegArgs)
     [NSString stringWithFormat:
           @"ffmpeg -nostdin -loglevel error -y %@ \"%@\"",
           ffmpegArgs, path];
-  int status = system(command.UTF8String);
-  if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+  if (VETestShell(command.UTF8String) != 0)
     {
       fprintf(stderr, "FATAL: ffmpeg failed: %s\n", command.UTF8String);
       exit(2);
@@ -113,8 +113,7 @@ NSString *WECorruptMP4(void)
     [NSString stringWithFormat:
           @"dd if=/dev/urandom of=\"%@\" bs=1024 count=7 2>/dev/null",
           path];
-  int status = system(command.UTF8String);
-  if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+  if (VETestShell(command.UTF8String) != 0)
     {
       fprintf(stderr, "FATAL: dd failed for corrupt fixture\n");
       exit(2);

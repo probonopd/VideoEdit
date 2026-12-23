@@ -1,0 +1,5 @@
+english.ogg: from LibriSpeech (dev-clean), Vassil Panayotov and others, https://www.openslr.org/12
+german.ogg: from FLEURS (de_de, dev), Alexis Conneau and others, https://huggingface.co/datasets/google/fleurs
+
+Both under the Creative Commons Attribution 4.0 International license,
+https://creativecommons.org/licenses/by/4.0/. Cut out and encoded as Ogg Vorbis.

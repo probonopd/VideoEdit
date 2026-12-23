@@ -6,6 +6,11 @@
 
 #import "VEGlossary.h"
 
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VESpeechPreferences.h"
+#endif
+
 @implementation VEGlossary
 
 + (NSArray<NSArray<NSString *> *> *)terms
@@ -220,7 +225,11 @@
 
 + (NSArray<NSArray<NSString *> *> *)entries
 {
-  return [[self terms] sortedArrayUsingComparator:
+  NSArray *terms = [self terms];
+#if VE_SPEECH
+  terms = [terms arrayByAddingObjectsFromArray: [VESpeechPreferences terms]];
+#endif
+  return [terms sortedArrayUsingComparator:
     ^NSComparisonResult(NSArray *a, NSArray *b) {
       return [a[0] localizedCaseInsensitiveCompare: b[0]];
     }];
@@ -233,7 +242,7 @@
     {
       NSMutableDictionary<NSString *, NSString *> *all =
         [NSMutableDictionary dictionary];
-      for (NSArray<NSString *> *entry in [self terms])
+      for (NSArray<NSString *> *entry in [self entries])
         all[entry[0]] = entry[1];
       known = [all copy];
     }

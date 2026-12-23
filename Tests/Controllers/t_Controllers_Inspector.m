@@ -28,6 +28,7 @@
 #import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
 #import "VETrack.h"
+#import "VETransitionModel.h"
 #import "VEKeyframes.h"
 #import "VECommandStack.h"
 #import "VEProjectSettings.h"
@@ -526,6 +527,45 @@ static void testKeyframes(VideoDocument *document, VEClip *clip)
   letItFollow();
 }
 
+static NSString *noteInClipSection(void)
+{
+  for (VEInspectorSection *section in [inspector sections])
+    if ([section.identifier isEqualToString: @"clip"])
+      for (VEInspectorRow *row in section.rows)
+        if (row.kind == VEInspectorRowNote)
+          return row.label;
+  return nil;
+}
+
+/* The film plays a transition only as long as the clips have room. */
+static void testShortTransition(VideoDocument *document, VEClip *clip)
+{
+  VETimeline *timeline = document.project.timeline;
+  double end = clip.sourceOut;
+  clip.sourceOut = 2.0;
+  clip.transitionOut = [[VETransitionModel
+    transitionWithID: VETransitionDissolve durationSeconds: 0.5] autorelease];
+  [timeline packMainTrack];
+  selectClips(document, @[ clip ]);
+  PASS(noteInClipSection() == nil, "a transition that fits needs no word");
+  type(@"transition-out.length", @"3");
+  letItFollow();
+  NSString *note = noteInClipSection();
+  PASS(note != nil && [note rangeOfString: @"1.00 s"].location != NSNotFound
+       && [note rangeOfString: @"3.00 s"].location != NSNotFound,
+       "under one that does not stands how long it plays (%s)",
+       [note UTF8String]);
+  type(@"transition-out.length", @"0.5");
+  letItFollow();
+  PASS(noteInClipSection() == nil, "until it fits again");
+  while ([document.commandStack canUndo])
+    [document.commandStack undo];
+  clip.transitionOut = nil;
+  clip.sourceOut = end;
+  [timeline packMainTrack];
+  letItFollow();
+}
+
 static void testSeveral(VideoDocument *document, VEClip *first,
                         VEClip *second)
 {
@@ -548,6 +588,26 @@ static void testSeveral(VideoDocument *document, VEClip *first,
   PASS(first.volume == 0.25 && second.volume == 0.75,
        "one step gives each its own back");
   first.volume = second.volume = 1.0;
+
+  /* The media lasts 20 seconds. */
+  NSArray *lengths = @[ @(first.sourceOut), @(second.sourceOut) ];
+  second.sourceIn = 1.0;
+  second.sourceOut = 4.0;
+  letItFollow();
+  type(@"duration", @"00:00:30:00");
+  letItFollow();
+  PASS(first.sourceOut == 20.0 && second.sourceOut == 20.0,
+       "a duration for several ends with the media of each (%g, %g)",
+       first.sourceOut, second.sourceOut);
+  [document.commandStack undo];
+  selectClips(document, @[ first, second ]);
+  type(@"duration", @"00:00:00:01");
+  letItFollow();
+  PASS(second.sourceOut == 4.0, "a clip that is hardly there is refused");
+  second.sourceIn = 0.0;
+  first.sourceOut = [lengths[0] doubleValue];
+  second.sourceOut = [lengths[1] doubleValue];
+  [document.project.timeline packMainTrack];
 
   VEClip *music = addClip(document, VETrackKindMusic, 2.0);
   music.timelineStart = 20.0;
@@ -915,6 +975,7 @@ int main(void)
   testOrderOfEffects(document, clip);
   testAudioEffects(document, clip);
   testKeyframes(document, clip);
+  testShortTransition(document, clip);
   testSeveral(document, clip, second);
   testProject(document);
   testFormat(document, clip);

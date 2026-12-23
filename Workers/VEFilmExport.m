@@ -7,17 +7,23 @@
 #import "VEFilmExport.h"
 #import <AppKit/AppKit.h>
 #import "VEBackgroundTask.h"
+#import "VECopyPlan.h"
+#import "VECopyProbe.h"
 #import "VEExportFinisher.h"
 #import "VEExportSettings.h"
 #import "VEExportTask.h"
 #import "VEMLTEngine.h"
 #import "VEMediaEngine.h"
 #import "VEProject.h"
+#import "VESmartCopy.h"
 #import "VETimeline.h"
 #import "VEVoiceCache.h"
 #import "VEVoiceWait.h"
 
 static NSInteger running = 0;
+
+NSString * const VEFilmExportEstimateDidChangeNotification =
+  @"VEFilmExportEstimateDidChangeNotification";
 
 @implementation VEFilmExport
 {
@@ -28,9 +34,79 @@ static NSInteger running = 0;
   NSString *_workingPath;
   VEVoiceWait *_voiceWait;
   VEExportTask *_task;
+  /* The film's graph, until one of the two ways has taken it. */
+  NSString *_xmlString;
+  /* While the files are read that pictures could be copied from. */
+  VECopyTool *_copyTool;
+  VESmartCopy *_copy;
   /* Of the film as it is rendered. */
   double _seconds;
   NSArray<NSDictionary *> *_chapters;
+}
+
+/* The files that are being looked at for an estimate. */
+static NSMutableSet<NSString *> *learning = nil;
+
++ (void)learnPaths:(NSArray<NSString *> *)paths
+{
+  if (learning == nil)
+    learning = [NSMutableSet new];
+  NSMutableArray<NSString *> *fresh = [NSMutableArray array];
+  for (NSString *path in paths)
+    if (![learning containsObject: path])
+      [fresh addObject: path];
+  if ([fresh count] == 0)
+    return;
+  [learning addObjectsFromArray: fresh];
+  VEBackgroundTask *task =
+    [VEBackgroundTask taskWithWorkBlock: ^(VEBackgroundTask *running) {
+      for (NSString *path in fresh)
+        [VECopyProbe sourceForPath: path tool: nil];
+    }];
+  task.completionHandler = ^(VEBackgroundTask *finished) {
+    for (NSString *path in fresh)
+      [learning removeObject: path];
+    [[NSNotificationCenter defaultCenter] postNotificationName:
+      VEFilmExportEstimateDidChangeNotification object: nil];
+  };
+  [task start];
+  [task release];
+}
+
++ (double)estimatedBytesForProject:(VEProject *)project
+                          settings:(VEExportSettings *)settings
+{
+  double plain = [settings estimatedBytesForProject: project];
+  VECopyRequest *request = [settings copyRequest];
+  NSArray<NSString *> *paths =
+    [VECopyPlan pathsOfSourcesForProject: project request: request];
+  if ([paths count] == 0)
+    return plain;
+  NSMutableDictionary *sources = [NSMutableDictionary dictionary];
+  NSMutableArray<NSString *> *unknown = [NSMutableArray array];
+  for (NSString *path in paths)
+    {
+      VECopySource *source = [VECopyProbe knownSourceForPath: path];
+      if (source != nil)
+        sources[path] = source;
+      else
+        [unknown addObject: path];
+    }
+  if ([unknown count] > 0)
+    {
+      [self learnPaths: unknown];
+      return plain;
+    }
+  VECopyPlan *plan = [VECopyPlan planForProject: project request: request
+                                        sources: sources
+                                  mixesEncoders: [VESmartCopy mixesEncoders]];
+  if (plan.copiedFrames == 0)
+    return plain;
+  double seconds = [project.timeline totalDuration];
+  double fps = plan.frameCount / MAX(seconds, 1e-9);
+  return settings.audioKbps * 1000.0 / 8.0 * seconds
+    + [plan pictureBytesWithBitsPerSecond: settings.videoKbps * 1000.0
+                          framesPerSecond: fps];
 }
 
 + (BOOL)isAnyRunning
@@ -48,6 +124,8 @@ static NSInteger running = 0;
       _project = [project retain];
       _settings = [settings retain];
       _path = [path copy];
+      _copiesPictures = YES;
+      _encodedFrames = -1;
     }
   return self;
 }
@@ -64,6 +142,9 @@ static NSInteger running = 0;
   [_workingPath release];
   [_voiceWait release];
   [_task release];
+  [_xmlString release];
+  [_copyTool release];
+  [_copy release];
   [_chapters release];
   [super dealloc];
 }
@@ -159,11 +240,117 @@ static NSInteger running = 0;
       return;
     }
 
+  _xmlString = [xmlString copy];
+  [self setPhase: VEFilmExportPhaseRendering progress: 0.0];
+  NSArray<NSString *> *paths = !_copiesPictures ? @[]
+    : [VECopyPlan pathsOfSourcesForProject: _project
+                                   request: [_settings copyRequest]];
+  if ([paths count] == 0)
+    {
+      [self renderAll];
+      return;
+    }
+
+  /* The files are read off the main thread; the plan is made of the film
+   * as it is now, like the graph. */
+  VEProject *film = [VEProject projectWithPlist:
+                                 [_project plistRepresentation]];
+  VECopyRequest *request = [_settings copyRequest];
+  BOOL mixes = [VESmartCopy mixesEncoders];
+  _copyTool = [VECopyTool new];
+  VECopyTool *tool = _copyTool;
+  VEBackgroundTask *task =
+    [VEBackgroundTask taskWithWorkBlock: ^(VEBackgroundTask *running) {
+      NSMutableDictionary *sources = [NSMutableDictionary dictionary];
+      for (NSString *path in paths)
+        sources[path] = [VECopyProbe sourceForPath: path tool: tool];
+      running.result = [VECopyPlan planForProject: film request: request
+                                          sources: sources
+                                    mixesEncoders: mixes];
+    }];
   __block VEFilmExport *export = self;
+  task.completionHandler = ^(VEBackgroundTask *finished) {
+    [export copyWithPlan: finished.result];
+  };
+  [task start];
+  [task release];
+  [film release];
+}
+
+/* The files of the graph go with the task that renders it; when none
+ * does, with one that is only made for that. */
+- (void)discardGraph
+{
+  if (_xmlString == nil)
+    return;
+  [[[VEExportTask alloc] initWithXMLString: _xmlString
+    outputURL: [NSURL fileURLWithPath: _workingPath] settings: @{}] release];
+  [_xmlString release];
+  _xmlString = nil;
+}
+
+- (void)copyWithPlan:(VECopyPlan *)plan
+{
+  if (_phase != VEFilmExportPhaseRendering)
+    return;
+  if ([_copyTool isCancelled])
+    {
+      [self endWithWarning: nil error:
+        [NSError errorWithDomain: VEMediaEngineErrorDomain
+                            code: VEMediaEngineErrorCancelled userInfo: nil]];
+      return;
+    }
+  NSLog(@"Export of %@: %@", [_path lastPathComponent], [plan summary]);
+  if (plan.copiedFrames == 0)
+    {
+      [self renderAll];
+      return;
+    }
+  __block VEFilmExport *export = self;
+  _copy = [[VESmartCopy alloc] initWithPlan: plan xmlString: _xmlString
+                                       path: _workingPath
+                                   settings: _taskSettings];
+  _copy.progressHandler = ^(double fraction) {
+    if (export->_phase == VEFilmExportPhaseRendering)
+      [export setPhase: VEFilmExportPhaseRendering progress: fraction];
+  };
+  _copy.completionHandler = ^(NSError *failure) {
+    [export->_copy autorelease];
+    export->_copy = nil;
+    if (failure == nil)
+      {
+        export->_encodedFrames = plan.encodedFrames;
+        [export discardGraph];
+        [export finish];
+      }
+    else if ([[failure domain] isEqualToString: VESmartCopyErrorDomain])
+      {
+        /* By rule: a film whose copy does not stand its check is rendered
+         * whole, and the log says why. */
+        NSLog(@"Export of %@: copying failed, the film is rendered whole: %@",
+              [export->_path lastPathComponent],
+              [failure localizedDescription]);
+        [export setPhase: VEFilmExportPhaseRendering progress: 0.0];
+        [export renderAll];
+      }
+    else
+      [export endWithWarning: nil error: failure];
+  };
+  [_copy start];
+}
+
+/* Every frame is rendered and encoded. */
+- (void)renderAll
+{
+  __block VEFilmExport *export = self;
+  NSInteger frames = lround(_seconds
+                            * [_taskSettings[VEExportFPSKey] doubleValue]);
   _task = [[VEExportTask alloc]
-    initWithXMLString: xmlString
+    initWithXMLString: _xmlString
             outputURL: [NSURL fileURLWithPath: _workingPath]
              settings: _taskSettings];
+  [_xmlString release];
+  _xmlString = nil;
   _task.progressHandler = ^(double fraction, double elapsed) {
     (void)elapsed;
     if (export->_phase == VEFilmExportPhaseRendering)
@@ -174,9 +361,11 @@ static NSInteger running = 0;
     if (failure != nil)
       [export endWithWarning: nil error: failure];
     else
-      [export finish];
+      {
+        export->_encodedFrames = frames;
+        [export finish];
+      }
   };
-  [self setPhase: VEFilmExportPhaseRendering progress: 0.0];
   [_task start];
 }
 
@@ -248,7 +437,12 @@ static NSInteger running = 0;
 
 - (void)removeWorkingFile
 {
-  [[NSFileManager defaultManager] removeItemAtPath: _workingPath error: NULL];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  [fm removeItemAtPath: _workingPath error: NULL];
+  /* Where VESmartCopy keeps its parts; it removes them itself unless the
+   * application ends first. */
+  [fm removeItemAtPath: [_workingPath stringByAppendingString: @".parts"]
+                 error: NULL];
 }
 
 - (void)endWithWarning:(NSError *)warning error:(NSError *)error
@@ -262,6 +456,7 @@ static NSInteger running = 0;
     error = [VEExportFinisher diskFullErrorForPath: _path] ?: error;
   if (error != nil)
     [self removeWorkingFile];
+  [self discardGraph];
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [NSObject cancelPreviousPerformRequestsWithTarget: self];
   _phase = VEFilmExportPhaseOver;
@@ -277,9 +472,12 @@ static NSInteger running = 0;
 
 - (void)cancel
 {
-  if (_phase == VEFilmExportPhaseRendering && _task != nil)
+  if (_phase == VEFilmExportPhaseRendering
+      && (_task != nil || _copy != nil || _copyTool != nil))
     {
       /* It answers when the renderer has stopped. */
+      [_copyTool cancel];
+      [_copy cancel];
       [_task cancel];
       return;
     }
