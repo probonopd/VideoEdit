@@ -5,7 +5,7 @@
  */
 
 #import <Foundation/Foundation.h>
-#import "VECommandStack.h"
+#import "VETimelineCommand.h"
 #import "VETimeline.h"
 
 /* Multicam: the cameras of one scene lie on the video tracks V1 (the
@@ -14,7 +14,7 @@
  * tracks, until the next cut: the next place after the time where a
  * clip of an angle was cut in two. The clips are split at the time so
  * that what came before stays as it was. */
-@interface VECutToAngleCommand : VECommand
+@interface VECutToAngleCommand : VETimelineCommand
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                            angle:(NSInteger)angle

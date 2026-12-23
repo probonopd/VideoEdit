@@ -131,6 +131,11 @@ static NSError *FinisherError(VEExportFinisherError code, NSString *message,
   NSArray<NSDictionary *> *sorted = [markers sortedArrayUsingDescriptors:
     @[ [NSSortDescriptor sortDescriptorWithKey: @"time" ascending: YES] ]];
   NSMutableString *text = [NSMutableString stringWithString: @";FFMETADATA1\n"];
+  /* Players begin the first chapter with the film; one that is meant to
+   * begin later would take all others along to an earlier time. */
+  if ([sorted count] > 0 && [sorted[0][@"time"] doubleValue] >= 0.001)
+    sorted = [@[ @{ @"time": @0.0, @"label": _(@"Beginning") } ]
+               arrayByAddingObjectsFromArray: sorted];
   for (NSUInteger i = 0; i < [sorted count]; i++)
     {
       double start = [sorted[i][@"time"] doubleValue];

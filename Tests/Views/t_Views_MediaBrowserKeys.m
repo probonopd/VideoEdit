@@ -62,6 +62,52 @@ static NSEvent *keyEvent(NSView *view, unichar key, NSUInteger mods)
                            keyCode: 0];
 }
 
+/* The sky is red and the ground is blue. */
+static NSImage *landscape(void)
+{
+  NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL pixelsWide: 160 pixelsHigh: 90
+               bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO
+              colorSpaceName: NSDeviceRGBColorSpace
+                 bytesPerRow: 640 bitsPerPixel: 32] autorelease];
+  for (int i = 0; i < 160 * 90; i++)
+    {
+      BOOL sky = i < 160 * 45;
+      unsigned char *pixel = [rep bitmapData] + i * 4;
+      pixel[0] = sky ? 255 : 0;
+      pixel[1] = 0;
+      pixel[2] = sky ? 0 : 255;
+      pixel[3] = 255;
+    }
+  NSImage *image =
+    [[[NSImage alloc] initWithSize: NSMakeSize(160, 90)] autorelease];
+  [image addRepresentation: rep];
+  return image;
+}
+
+/* The first row of the view, from the top, that has the color in it. */
+static NSInteger firstRow(NSView *view, BOOL red)
+{
+  [view display];
+  [view lockFocus];
+  NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc]
+    initWithFocusedViewRect: [view bounds]] autorelease];
+  [view unlockFocus];
+  for (NSInteger y = 0; y < [rep pixelsHigh]; y++)
+    for (NSInteger x = 0; x < [rep pixelsWide]; x += 4)
+      {
+        NSColor *color = [[rep colorAtX: x y: y]
+          colorUsingColorSpaceName: NSDeviceRGBColorSpace];
+        if ([color greenComponent] < 0.1
+            && [color redComponent] > (red ? 0.9 : -1.0)
+            && [color redComponent] < (red ? 2.0 : 0.1)
+            && [color blueComponent] > (red ? -1.0 : 0.9)
+            && [color blueComponent] < (red ? 0.1 : 2.0))
+          return y;
+      }
+  return -1;
+}
+
 /* As much of a drag as the views ask for. */
 @interface FakeDrag : NSObject
 {
@@ -208,6 +254,16 @@ int main(void)
   PASS([browser draggingEntered: (id)drag] == NSDragOperationNone
        && [browser draggingUpdated: (id)drag] == NSDragOperationNone,
        "what was dragged out of it is not imported again");
+  /* --- a picture is the right way up --- */
+  for (VEMediaAsset *asset in assets)
+    [[browser valueForKey: @"thumbnailCache"] setObject: landscape()
+                                                 forKey: asset.uniqueID];
+  [window orderFront: nil];
+  NSInteger sky = firstRow(browser, YES), ground = firstRow(browser, NO);
+  PASS(sky >= 0 && sky < ground,
+       "the sky of a picture is above its ground (rows %ld and %ld)",
+       (long)sky, (long)ground);
+
   VETimelineView *timelineView = [[[VETimelineView alloc]
     initWithFrame: NSMakeRect(0, 0, 600, 200)] autorelease];
   PASS([[timelineView registeredDraggedTypes]

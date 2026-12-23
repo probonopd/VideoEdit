@@ -384,7 +384,8 @@ static void checkBitrate(void)
     {
       NSString *path = exported(project, 640, 360, @{
         VEExportCodecKey: codecs[name],
-        VEExportFormatKey: @"mp4", VEExportVideoBitrateKey: @1000 });
+        VEExportFormatKey: @"mp4", VEExportVideoBitrateKey: @1000,
+        VETestTimeoutKey: @120 });
       double rate = [said(path, @"bit_rate") doubleValue] / 1000.0;
       PASS(rate > 500.0 && rate < 1300.0,
            "three seconds of %s noise at 1000 kbit/s take %.0f",

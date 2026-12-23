@@ -2,6 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ApplicationName</key>
+	<string>VideoEdit</string>
+	<key>ApplicationDescription</key>
+	<string>Cut films from your videos, photos and music</string>
+	<key>Authors</key>
+	<array>
+		<string>Simon Peter</string>
+	</array>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright (c) 2026 Simon Peter</string>
+	<key>CopyrightDescription</key>
+	<string>Released under the BSD 2-Clause License</string>
 	<key>NSTypes</key>
 	<array>
 		<dict>
@@ -9,6 +21,12 @@
 			<string>com.videoedit.veproject</string>
 			<key>NSHumanReadableName</key>
 			<string>VideoEdit Project</string>
+			<key>NSIcon</key>
+			<string>VideoEditProject.png</string>
+			<key>NSMIMETypes</key>
+			<array>
+				<string>application/x-veproject</string>
+			</array>
 			<key>NSUnixExtensions</key>
 			<array>
 				<string>veproject</string>

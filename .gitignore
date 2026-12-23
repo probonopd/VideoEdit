@@ -10,4 +10,6 @@ stamp.make
 *.log
 *.d
 Resources/Icons/*.png
+Resources/*.png
 Tests/*/Resources/
+*.o.tmp

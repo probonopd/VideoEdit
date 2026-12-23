@@ -56,7 +56,7 @@
   [_project setValue: _previous forKeyPath: _keyPath];
 }
 
-- (BOOL)coalesceWithCommand:(VECommand *)command
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if (![command isKindOfClass: [VESetProjectValueCommand class]])
     return NO;
@@ -64,6 +64,14 @@
   if (other->_project != _project
       || ![other->_keyPath isEqualToString: _keyPath])
     return NO;
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VESetProjectValueCommand *other = (VESetProjectValueCommand *)command;
   id newer = [other->_value copy];
   [_value release];
   _value = newer;

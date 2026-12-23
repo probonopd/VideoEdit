@@ -96,9 +96,10 @@
     @[ _(@"Multicam"),
        _(@"Several cameras filmed the same scene. Synchronize them by their "
          @"sound, then cut from one angle to the other while watching.") ],
-    @[ _(@"Noise Reduction"),
-       _(@"Removes steady noise such as hiss or hum from a recording. "
-         @"Too much makes voices sound hollow.") ],
+    @[ _(@"Noise Gate"),
+       _(@"Turns the sound down while it is quieter than -35 dB, which "
+         @"removes hiss and hum in pauses. It does not take noise out of "
+         @"speech.") ],
     @[ _(@"Normalize Loudness"),
        _(@"Brings the clip to the average loudness of television, so that "
          @"clips from different sources are equally loud.") ],

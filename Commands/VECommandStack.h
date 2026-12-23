@@ -42,6 +42,10 @@ extern NSString * const VECommandStackDidChangeNotification;
  * the same undo step (the caller then drops it). Default: NO. */
 - (BOOL)coalesceWithCommand:(VECommand *)command;
 
+/* Whether -coalesceWithCommand: would merge, without doing it. A group asks
+ * all its parts before it merges any. Default: NO. */
+- (BOOL)canCoalesceWithCommand:(VECommand *)command;
+
 @end
 
 /* LIFO undo/redo history. The stack owns commands but not the model;

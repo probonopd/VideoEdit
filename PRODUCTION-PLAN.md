@@ -241,6 +241,9 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 4. Decided on 2026-12-22: technical terms are not hidden or paraphrased. The interface uses the proper names of the
    industry and explains them in tooltips.
 
+5. Decided on 2026-12-23: showing software on the screen, with or without a spoken commentary, is one of the main uses.
+   Section 13 says what that needs.
+
 ## 12. Reports
 
 ### Phase 0, 2026-12-22
@@ -251,3 +254,103 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
   the build and crashed on its own format string; one button had no translation.
 - B1, B2 and B6 to B8 had red cases written from the source and are fixed. B3 is confirmed: MLT has no such filter.
 - New finding: without the `frei0r` plugins the shape mask is skipped with only a log line. Same class as B3.
+
+### Phase 1, 2026-12-23
+
+- Every edit of the interface goes through undo. `t_Controllers_UndoAudit` tries over 800 of them, redo included, and
+  fails when a new command or a new request of the timeline is not among them; `UNDO.md` lists what is left out and why.
+- Saving to a full disk no longer destroys the project; archiving no longer crashes, shows its progress and can be
+  canceled; a damaged project file is called that.
+- The engine says what it cannot do. A missing file shows as such in the viewer and the timeline instead of turning the
+  film black, and the export names it.
+- Found on the way: music silenced the sound of the film; the renderer sometimes wrote an empty film and reported
+  success; a split or duplicated clip was not the same after redo. All fixed, each with a test.
+
+### Phase 2, 2026-12-23
+
+- `JOURNEYS.md` holds 33 findings. The menus Clip, Playback and Help, the clip's context menu and Speed are in place;
+  the first round is being repeated with the finished parts.
+- Tooltips had been switched off in the application's own code. They work, and explain the terms of the industry.
+
+## 13. Software demonstrations
+
+Somebody records an application while using it, talks about it or not, cuts out the waiting and the mistakes, and
+exports the film. This is a main use, so it is done as well as import and export, in all six steps of section 3.
+
+Record:
+
+- The entire screen, one window or an area drawn with the mouse; what is recorded is outlined, outside of the picture.
+- VideoEdit gets out of the way: its windows hide after a countdown, and they are never in the recording. A shortcut
+  that works in every application and a small control stop and pause it; how to stop is said before it starts.
+- Microphones are listed by name, with a level meter before and during the recording. The sound of the computer can be
+  recorded too. Each sound is a track of its own, so that the voice can be changed without the rest.
+- The pointer can be left out, or shown larger. What was clicked and pressed is recorded beside the picture, not in it,
+  so that it can be shown, changed or left out afterwards.
+- Sound and picture stay together over an hour. A full disk, an unplugged microphone or a crash leaves a file that opens.
+
+Keystroke captions:
+
+- Shortcuts and named keys appear by themselves as captions while they are used, written as the menus of the desktop
+  write them: the symbols of Control, Option, Shift and Command in this order, then the key, as in Shift-Command-S.
+  Return, Tab, Escape, Delete, Space and the arrows have their symbols too; a modifier with a click counts as well.
+- Plain typing is never recorded or shown, not even in the file beside the picture: a password must not get into a film.
+- They are titles on a title track of their own, in a style made for them (keys on a rounded dark plate, lower middle),
+  so each can be moved, reworded, restyled or deleted, and all of them restyled at once. The same key several times in
+  a row is one caption with a count. They follow the picture when it is cut, moved or played faster.
+- Clicks show as a short ring at the pointer, in a color that can be chosen, and follow trims and speed as well.
+
+Edit and export:
+
+- The recording lands in the film as one step to undo, voice and picture linked in time.
+- Text stays readable: the project takes the frame size and rate of the first recording, and a preset for the export of
+  screen recordings keeps small text sharp.
+- Zoom to a part of the screen and back in a few clicks (Transform with keyframes underneath).
+- Zooms can be suggested where clicks were, each to be accepted, changed or removed.
+- Spotlight: everything but one part of the picture is darkened. Callouts: text with an arrow, and numbered steps.
+- Waiting is found by itself (no input and no change in the picture) and offered to be cut or
+  sped up; the voice can be recorded later over the finished picture (Voice-Over).
+- Something private is covered with Blur or a mask on a part of the picture.
+
+## 14. Enhance Voice
+
+One switch that makes a spoken recording sound right: a checkbox "Enhance Voice" on the clip with the presets Light,
+Medium and Strong. The stages behind it are named and explained in its tooltip and under Details, where each can be
+switched off: High-Pass Filter, Noise Reduction, Leveler, Compressor, De-Esser, Loudness, Limiter.
+
+Measured on 2026-12-23 with three synthetic sentences 17 dB apart in level, under pink noise and hum, FFmpeg 7.1, one
+2.1 GHz server core:
+
+| | Before | Medium |
+| --- | --- | --- |
+| Difference between the loudest and the quietest sentence | 17.4 dB | 5.2 dB |
+| Loudness | -25.3 LUFS | -16.0 LUFS |
+| Highest peak | -8.7 dB | -1.5 dB |
+| Noise reduction alone, noise in the pauses | -43 dB | -66 to -69 dB |
+| Processor time for 10 minutes of sound, without the last two stages | | 12 s, 2 percent of the core |
+
+The starting point, in this order; the noise goes first, because every later stage would raise it:
+
+`highpass=f=80, arnndn (RNNoise), dynaudnorm=f=300:g=15:m=6:t=0.02, acompressor=threshold=-20dB:ratio=3:attack=8:
+release=180:knee=6, deesser=i=0.3`, then the loudness is measured, a fixed gain brings it to -16 LUFS, and `alimiter`
+keeps the peaks at -1.5 dB. A fixed gain, because single-pass `loudnorm` raises the pauses. Light mixes some of the
+original back in and levels less, Strong levels and compresses more.
+
+Decisions:
+
+- Noise reduction is RNNoise through FFmpeg's `arnndn`. DeepFilterNet cleans better, above all keyboard noise, but
+  needs about ten times the processor time in a published comparison and is another program to install.
+- The sound is processed once, in the background, into a cache file that playback and export use; the original is never
+  changed. MLT discards sound from FFmpeg filters that deliver blocks of their own length, so the denoiser cannot
+  run inside of playback, and like this playback costs nothing, seeking is exact and slow computers can keep up.
+- Until the file is ready the original is heard and the clip says so. Export waits for it, and a failure is an error, never
+  a film with unprocessed sound.
+- Fast: at least 20 times real time on the machine above, and the part being listened to is processed first if that is not
+  enough to feel immediate.
+- While recording (a plus, not a must): the same chain without the measured gain can run in the recording's FFmpeg. The
+  untouched microphone sound is always kept as well.
+- Reuse: everything that is not about VideoEdit lives in `Voice/`, a folder that another application can copy: settings,
+  presets, the stages, the FFmpeg arguments, the two passes, progress and cancelling, the model file with its licence, its
+  own tests and a README. It uses Foundation and the `ffmpeg` program, and no class of VideoEdit and nothing of MLT. The
+  clip setting, the cache, the inspector and the engine are connected to it from outside.
+
+Still to be judged with real voices: the settings above come from a synthetic voice, and nobody has listened yet.

@@ -42,6 +42,13 @@ int main(void)
   PASS_EQUAL(projectType[@"NSName"], VEProjectFileType,
              "the declared type is the one documents are saved as");
 
+  /* Without these every window of the desktop shows the toolkit's mark. */
+  PASS([[NSImage imageNamed: info[@"NSIcon"]] size].width >= 128.0,
+       "the application has an icon");
+  PASS([[NSImage imageNamed: projectType[@"NSIcon"]] size].width >= 128.0
+       && ![projectType[@"NSIcon"] isEqual: info[@"NSIcon"]],
+       "and its projects have one of their own");
+
   NSDocumentController *dc = [NSDocumentController sharedDocumentController];
   PASS_EQUAL([dc typeFromFileExtension: @"veproject"], VEProjectFileType,
              "the open panel accepts project files");

@@ -18,6 +18,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
 #import "InspectorController.h"
 #import "VEInspectorRow.h"
@@ -98,7 +99,6 @@ static NSString *difference(id a, id b)
   return [NSString stringWithFormat: @" %@ and %@", a, b];
 }
 
-/* The inspector follows an edit once the action that made it is over. */
 /* What was put off until later has happened, and what that put off. */
 static void letTheApplicationFollow(void)
 {
@@ -109,16 +109,8 @@ static void letTheApplicationFollow(void)
                  afterDelay: 0.0];
       while ([done count] == 0)
         [[NSRunLoop currentRunLoop]
-          runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.005]];
+          runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.001]];
     }
-}
-
-/* Redo or undo of these is known to be inexact; UNDO.md says how. They
- * count as hopes, so that the test tells when one is repaired. */
-static BOOL isKnownToFail(NSString *name)
-{
-  return [@[ @"timelineView:requestCutToAngle:",
-             @"Removing media in use" ] containsObject: name];
 }
 
 static void recordCommand(id command)
@@ -151,7 +143,6 @@ static void audit(NSString *name, void (^edit)(void))
         [document.timelineController handleUndo: nil];
       letTheApplicationFollow();
       id undone = snapshot();
-      testHopeful = isKnownToFail(name);
       PASS(steps == 1, "%s is one step (%lu)", [name UTF8String],
            (unsigned long)steps);
       PASS([undone isEqual: before], "undo takes %s back (%s)",
@@ -170,7 +161,6 @@ static void audit(NSString *name, void (^edit)(void))
       PASS([undone isEqual: before], "and %s can be undone again (%s)",
            [name UTF8String],
            [difference(before, undone) UTF8String] ?: "equal");
-      testHopeful = NO;
     }
   [pool release];
 }
@@ -801,12 +791,26 @@ static NSArray *commandsLeftOut(void)
   return missing;
 }
 
+static BOOL leaveTheEngineAlone(id self, SEL _cmd, VEProject *project,
+                                NSError **error)
+{
+  (void)self; (void)_cmd; (void)project; (void)error;
+  return YES;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
   auditedCommands = [NSMutableSet new];
   auditedRequests = [NSMutableSet new];
+
+  /* The media do not exist. Pictures in their place would be drawn after
+   * each of some thousand edits, and say nothing about undo. */
+  method_setImplementation(
+    class_getInstanceMethod([VEMLTEngine class],
+                            @selector(synchronizeWithProject:error:)),
+    (IMP)leaveTheEngineAlone);
 
   document = [VideoDocument new];
   NSString *storeDir = [NSTemporaryDirectory() stringByAppendingPathComponent:

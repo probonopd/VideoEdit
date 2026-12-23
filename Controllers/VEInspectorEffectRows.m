@@ -56,53 +56,63 @@ typedef struct
   return fraction;
 }
 
-/* What a number of a built-in effect does, nil for one of a plugin. */
-- (NSString *)explanationOfParameter:(NSString *)name
-                            ofEffect:(NSString *)effectID
-{
-  if ([effectID isEqualToString: @"grade"])
-    {
-      NSString *band = [[name componentsSeparatedByString: @"-"] firstObject];
-      return @{
-        @"lift": _(@"Lift sets the level of the shadows. Raising one color tints the dark areas"),
-        @"gamma": _(@"Gamma sets the level of the midtones and leaves black and white alone. Raising one color tints them"),
-        @"gain": _(@"Gain sets the level of the highlights. Raising one color tints the bright areas")
-      }[band];
-    }
-  return @{
-    @"brightness": _(@"Makes the video brighter or darker as a whole. 100 percent changes nothing"),
-    @"contrast": _(@"Sets how far bright and dark areas are apart. Use it when the video looks flat"),
-    @"saturation": _(@"Sets how strong the colors are. 0 percent is black and white, 100 percent changes nothing"),
-    @"exposure": _(@"Makes the video brighter or darker in stops, as on a camera. One stop doubles or halves the light"),
-    @"temperature": _(@"The white balance in kelvin. Lower values are warmer, higher values are cooler, 6500 K is daylight"),
-    @"blur": _(@"Blurs the video. A larger radius blurs more; use it for backgrounds or to hide something"),
-    @"sharpen": _(@"Raises the contrast at edges, so that the video looks sharper. Too much shows noise and halos"),
-    @"crop": _(@"Cuts off this much of the frame at this edge. Use it to remove black bars or something at the border"),
-    @"resize": _(@"Resizes the video to this many pixels, independent of its aspect ratio"),
-    @"opacity": _(@"How opaque the video is. At 0 percent it is fully transparent"),
-    @"mask": _(@"Shows only what is inside the mask. This sets its shape, size, center or how soft its edge is, in percent of the frame")
-  }[effectID];
-}
-
 - (NSString *)labelForParameter:(NSString *)name
 {
   /* Parameter names are keys; the strings file gives them words. */
   return [NSString stringWithFormat: @"%@:", _(name)];
 }
 
+- (NSString *)helpOnEffect:(VEEffectDefinition *)definition
+{
+  return definition.helpText != nil ? _(definition.helpText) : nil;
+}
+
+/* The name of an effect with its switch, the arrows that change the order,
+ * and Remove. The effects of the picture and those of the sound are lists of
+ * their own: neither works on what the other does. */
 - (VEInspectorRow *)headingNamed:(NSString *)identifier
                            title:(NSString *)title
-                          remove:(void (^)(VEClip *clip))remove
+                            help:(NSString *)help
+                         atIndex:(NSUInteger)index
+                          inList:(NSMutableArray *(^)(VEClip *clip))list
 {
   __block InspectorController *inspector = self;
   VEInspectorRow *row =
     [VEInspectorRow rowWithIdentifier: identifier kind: VEInspectorRowHeading
                                 label: title];
-  row.toolTip = _(@"Take this effect off the clip");
+  NSString *hint =
+    _(@"Take the tick away to see the clip without this effect. Its settings are kept.");
+  row.toolTip = help == nil
+    ? hint : [NSString stringWithFormat: @"%@\n%@", help, hint];
+  row.undoName = _(@"Switch Effect On or Off");
+  row.defaultValue = @YES;
+  row.value = ^id (VEClip *clip) {
+    return @([(VEEffect *)list(clip)[index] enabled]);
+  };
+  row.change = ^(VEClip *clip, id value) {
+    [(VEEffect *)list(clip)[index] setEnabled: [value boolValue]];
+  };
   row.perform = ^(id sender) {
     (void)sender;
-    [inspector changeClipsNamed: _(@"Remove Effect") mutation: remove];
+    [inspector changeClipsNamed: _(@"Remove Effect") mutation: ^(VEClip *clip) {
+      [list(clip) removeObjectAtIndex: index];
+    }];
   };
+
+  NSUInteger count = NSUIntegerMax;
+  for (VEClip *clip in [self shownClips])
+    count = MIN(count, [list(clip) count]);
+  void (^exchange)(NSUInteger, NSUInteger) = ^(NSUInteger one,
+                                               NSUInteger other) {
+    [inspector changeClipsNamed: _(@"Move Effect") mutation: ^(VEClip *clip) {
+      [list(clip) exchangeObjectAtIndex: one withObjectAtIndex: other];
+    }];
+  };
+  exchange = [[exchange copy] autorelease];
+  if (index > 0)
+    row.moveUp = ^(id sender) { (void)sender; exchange(index, index - 1); };
+  if (index + 1 < count)
+    row.moveDown = ^(id sender) { (void)sender; exchange(index, index + 1); };
   return row;
 }
 
@@ -133,7 +143,7 @@ typedef struct
                                      kind: VEInspectorRowButton
                                     label: _(@"Add Video Effect")];
       add.toolTip =
-        _(@"Choose a video effect for the clip, such as Brightness, Blur or a LUT");
+        _(@"Choose a video effect for the clip, such as Brightness, Box Blur or a LUT");
       add.perform = ^(id sender) {
         [inspector popUpMenu: [inspector pictureEffectsMenu] at: sender];
       };
@@ -161,7 +171,7 @@ typedef struct
                                      kind: VEInspectorRowButton
                                     label: _(@"Add Audio Effect")];
       add.toolTip =
-        _(@"Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction");
+        _(@"Choose an audio effect for the clip, such as a Compressor, Reverb or a Noise Gate");
       add.perform = ^(id sender) {
         [inspector popUpMenu: [inspector soundEffectsMenu] at: sender];
       };
@@ -204,9 +214,9 @@ typedef struct
     [VEEffectCatalog definitionForEffectID: effectID];
   NSString *title = definition != nil ? _(definition.label) : effectID;
   [section.rows addObject:
-    [self headingNamed: prefix title: title remove: ^(VEClip *clip) {
-      [clip.effects removeObjectAtIndex: index];
-    }]];
+    [self headingNamed: prefix title: title
+                  help: [self helpOnEffect: definition] atIndex: index
+                inList: ^(VEClip *clip) { return clip.effects; }]];
 
   for (VEEffectParameterSpec *spec in definition.parameters)
     {
@@ -221,8 +231,10 @@ typedef struct
                      maximum: spec.maximumValue * factor
                       format: unit.format];
       row.undoName = _(@"Set Effect Parameter");
-      row.toolTip = [self explanationOfParameter: name ofEffect: effectID]
-        ?: [NSString stringWithFormat: @"%@: %@", title, _(name)];
+      /* A plugin need not explain itself. */
+      row.toolTip = spec.helpText != nil
+        ? _(spec.helpText)
+        : [NSString stringWithFormat: @"%@: %@", title, _(name)];
       row.defaultValue = @(spec.defaultValue * factor);
       row.value = ^id (VEClip *clip) {
         return @([clip.effects[index] valueForParameterNamed: name] * factor);
@@ -256,44 +268,30 @@ typedef struct
 
 #pragma mark - Sound effects
 
-/* What can be set for each kind of sound effect: parameter, label, unit,
- * factor, smallest, largest and first value as shown. */
-- (NSArray<NSArray *> *)parametersOfAudioEffect:(VEAudioEffectType)type
+/* How each number of a sound effect is shown: its unit, the factor to it,
+ * and the smallest, largest and first value as shown. */
+- (NSArray *)scaleOfParameter:(NSString *)name
+                ofAudioEffect:(VEAudioEffectType)type
 {
   switch (type)
     {
       case VEAudioEffectTypeEQ:
-        return @[ @[ @"gain", _(@"Gain:"), @"%.1f dB", @1, @-12, @12, @0,
-                     _(@"How much the equalizer raises or lowers the level, in decibels") ] ];
+        return @[ @"%.1f dB", @1, @-12, @12, @0 ];
       case VEAudioEffectTypeCompressor:
-        return @[
-          @[ @"threshold", _(@"Threshold:"), @"%.0f dB", @1, @-60, @0, @-20,
-             _(@"The level above which the compressor turns the audio down. Lower values compress more of it") ],
-          @[ @"ratio", _(@"Ratio:"), @"%.1f : 1", @1, @1, @20, @4,
-             _(@"How strongly the level above the threshold is reduced. At 4 : 1, four decibels too many become one") ],
-          @[ @"attack", _(@"Attack:"), @"%.0f ms", @1, @1, @200, @10,
-             _(@"How quickly the compressor reacts when the level goes above the threshold. A longer attack keeps the punch of drums and consonants") ],
-          @[ @"release", _(@"Release:"), @"%.0f ms", @1, @10, @1000, @100,
-             _(@"How quickly the compressor stops when the level is below the threshold again. Too short a release makes the audio pump") ] ];
+        return @{ @"threshold": @[ @"%.0f dB", @1, @-60, @0, @-20 ],
+                  @"ratio": @[ @"%.1f : 1", @1, @1, @20, @4 ],
+                  @"attack": @[ @"%.0f ms", @1, @1, @200, @10 ],
+                  @"release": @[ @"%.0f ms", @1, @10, @1000, @100 ] }[name];
       case VEAudioEffectTypeReverb:
-        return @[
-          @[ @"roomSize", _(@"Room Size:"), @"%.0f %%", @100, @0, @100, @50,
-             _(@"The size of the simulated room. A larger room reverberates longer") ],
-          @[ @"damping", _(@"Damping:"), @"%.0f %%", @100, @0, @100, @50,
-             _(@"How much of the high frequencies the walls absorb. More damping sounds warmer and duller") ],
-          @[ @"wetDry", _(@"Wet/Dry:"), @"%.0f %%", @100, @0, @100, @30,
-             _(@"The mix of the original (dry) and the reverberated (wet) audio. 0 percent is all dry") ] ];
+        return @[ @"%.0f %%", @100, @0, @100,
+                  [name isEqualToString: @"wetDry"] ? @30 : @50 ];
       case VEAudioEffectTypeNoiseReduction:
-        return @[ @[ @"strength", _(@"Strength:"), @"%.0f %%", @100, @0, @100,
-                     @50,
-                     _(@"How much steady background noise, such as hiss or hum, is removed. Too much makes voices sound hollow") ] ];
+        return @[ @"%.0f %%", @100, @0, @100, @50 ];
       case VEAudioEffectTypeNormalize:
         /* Broadcast loudness, the level most material is mastered to. */
-        return @[ @[ @"target", _(@"Target Loudness:"), @"%.0f LUFS", @1, @-40, @-6,
-                     @-23,
-                     _(@"The average loudness the clip is brought to, in LUFS. -23 is the standard for television, -14 is common on the web") ] ];
+        return @[ @"%.0f LUFS", @1, @-40, @-6, @-23 ];
     }
-  return @[];
+  return nil;
 }
 
 - (void)addRowsForAudioEffect:(VEAudioEffect *)effect
@@ -305,23 +303,27 @@ typedef struct
   [section.rows addObject:
     [self headingNamed: prefix
                  title: _([VEAudioEffect humanLabelForType: effect.effectType])
-                remove: ^(VEClip *clip) {
-      [clip.audioEffects removeObjectAtIndex: index];
-    }]];
-  for (NSArray *parameter in [self parametersOfAudioEffect: effect.effectType])
+                  help: _([VEAudioEffect helpTextForType: effect.effectType])
+               atIndex: index
+                inList: ^NSMutableArray *(VEClip *clip) {
+                  return clip.audioEffects;
+                }]];
+  VEAudioEffectType type = effect.effectType;
+  for (NSString *name in [VEAudioEffect parameterNamesForType: type])
     {
-      NSString *name = parameter[0];
-      double factor = [parameter[3] doubleValue];
+      NSArray *scale = [self scaleOfParameter: name ofAudioEffect: type];
+      double factor = [scale[1] doubleValue];
+      NSString *label = [VEAudioEffect labelForParameter: name ofType: type];
       VEInspectorRow *row = [VEInspectorRow
         numberWithIdentifier: [NSString stringWithFormat: @"%@.%@", prefix,
                                         name]
-                       label: parameter[1]
-                     minimum: [parameter[4] doubleValue]
-                     maximum: [parameter[5] doubleValue]
-                      format: parameter[2]];
+                       label: [self labelForParameter: label]
+                     minimum: [scale[2] doubleValue]
+                     maximum: [scale[3] doubleValue]
+                      format: scale[0]];
       row.undoName = _(@"Change Audio Effect");
-      row.toolTip = parameter[7];
-      row.defaultValue = parameter[6];
+      row.toolTip = _([VEAudioEffect helpTextForParameter: name ofType: type]);
+      row.defaultValue = scale[4];
       row.value = ^id (VEClip *clip) {
         return @([clip.audioEffects[index] valueForParameterNamed: name]
                  * factor);
@@ -337,14 +339,17 @@ typedef struct
 - (void)addAudioEffectOfType:(NSMenuItem *)sender
 {
   VEAudioEffectType type = (VEAudioEffectType)[sender tag];
-  NSArray *parameters = [self parametersOfAudioEffect: type];
+  NSMutableDictionary *numbers = [NSMutableDictionary dictionary];
+  for (NSString *name in [VEAudioEffect parameterNamesForType: type])
+    {
+      NSArray *scale = [self scaleOfParameter: name ofAudioEffect: type];
+      numbers[name] = @([scale[4] doubleValue] / [scale[1] doubleValue]);
+    }
   [self changeClipsNamed: _(@"Add Audio Effect") mutation: ^(VEClip *clip) {
     VEAudioEffect *effect = [[VEAudioEffect alloc] init];
     effect.effectType = type;
-    for (NSArray *parameter in parameters)
-      [effect setNumber: [parameter[6] doubleValue]
-                           / [parameter[3] doubleValue]
-          forParameterNamed: parameter[0]];
+    for (NSString *name in numbers)
+      [effect setNumber: [numbers[name] doubleValue] forParameterNamed: name];
     [clip.audioEffects addObject: effect];
     [effect release];
   }];
@@ -438,6 +443,7 @@ typedef struct
             [self addItemWithTitle: _(effect.label)
                             action: @selector(addPictureEffect:) to: submenu];
           [item setRepresentedObject: effect.effectID];
+          [item setToolTip: [self helpOnEffect: effect]];
           [item setEnabled: ![self allClipsHaveEffect: effect.effectID]];
         }
       if (category == VEEffectCategoryLook)
@@ -467,10 +473,14 @@ typedef struct
                             @(VEAudioEffectTypeCompressor),
                             @(VEAudioEffectTypeEQ),
                             @(VEAudioEffectTypeReverb) ])
-    [[self addItemWithTitle:
-             _([VEAudioEffect humanLabelForType: [type integerValue]])
-                     action: @selector(addAudioEffectOfType:) to: menu]
-      setTag: [type integerValue]];
+    {
+      VEAudioEffectType kind = [type integerValue];
+      NSMenuItem *item =
+        [self addItemWithTitle: _([VEAudioEffect humanLabelForType: kind])
+                        action: @selector(addAudioEffectOfType:) to: menu];
+      [item setTag: kind];
+      [item setToolTip: _([VEAudioEffect helpTextForType: kind])];
+    }
   return menu;
 }
 

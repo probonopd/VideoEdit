@@ -271,6 +271,106 @@ int main(void)
        "the preview shows both lines (%lu -> %lu rows)",
        (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
+  /* A style knows its place. */
+  {
+    NSString *words = [[[textView string] copy] autorelease];
+    [textView setString: @"Ada Lovelace"];
+    NSPopUpButton *styles = [panel valueForKey: @"stylePopup"];
+    for (NSString *style in @[ @"Lower Third", @"Subtitle" ])
+      {
+        [styles selectItemWithTitle: style];
+        [styles sendAction: [styles action] to: [styles target]];
+        NSBitmapImageRep *drawn = BitmapOf([panel renderTitlePreview]);
+        NSRange rows = TextRows(drawn);
+        PASS(rows.location != NSNotFound
+             && rows.location > [drawn pixelsHigh] * 0.7,
+             "%s is at the lower edge (row %lu of %ld)", [style UTF8String],
+             (unsigned long)rows.location, (long)[drawn pixelsHigh]);
+        PASS([style isEqual: @"Subtitle"]
+             || [[panel createOrUpdateClip].titlePayload[VETitlePositionXKey]
+                  doubleValue] < 0.3, "a Lower Third is at the left");
+        PASS([[drawn colorAtX: 5 y: 5] alphaComponent] < 0.01,
+             "and does not darken the picture");
+      }
+    [styles selectItemWithTitle: @"Centered Title"];
+    [styles sendAction: [styles action] to: [styles target]];
+    PASS([[panel createOrUpdateClip].titlePayload[VETitlePositionYKey]
+           doubleValue] == 0.5, "another style takes it back to the middle");
+    [textView setString: words];
+    [panel textDidChange: nil];
+  }
+
+  /* What a title does by itself is said where its motion is chosen. */
+  {
+    NSPopUpButton *motion = [panel valueForKey: @"motionPopup"];
+    NSString *words = [[[textView string] copy] autorelease];
+    PASS_EQUAL([motion titleOfSelectedItem], @"None",
+               "a title that stands still has no motion");
+    [panel setValue: @5.0 forKey: @"selectedAnimationDuration"];
+    [panel textDidChange: nil];
+    PASS_EQUAL([motion titleOfSelectedItem], @"Roll",
+               "several lines that move are a roll");
+    [textView setString: @"Somebody"];
+    [panel textDidChange: nil];
+    PASS_EQUAL([motion titleOfSelectedItem], @"Slide In",
+               "a single line slides in");
+    [motion selectItemWithTag: VEAutoMotionPresetSlowZoomIn];
+    [motion sendAction: [motion action] to: [motion target]];
+    [textView setString: @"Somebody\nSomebody"];
+    [panel textDidChange: nil];
+    PASS([motion indexOfSelectedItem] == VEAutoMotionPresetSlowZoomIn
+         && [[motion itemAtIndex: 0] tag] == VEAutoMotionPresetNone
+         && [[motion itemTitleAtIndex: 0] isEqual: @"Roll"],
+         "a zoom that was chosen stays chosen");
+
+    /* Both can be had at once: halfway through the text is larger. */
+    VEClip *roll = [panel createOrUpdateClip];
+    NSUInteger widths[2];
+    for (int zoomed = 0; zoomed < 2; zoomed++)
+      {
+        roll.autoMotionPreset = zoomed ? VEAutoMotionPresetSlowZoomIn
+                                       : VEAutoMotionPresetNone;
+        VEProject *film = [[VEProject alloc] init];
+        [[film.timeline trackForKind: VETrackKindTitles] addClip: roll];
+        [engine synchronizeWithProject: film error: NULL];
+        widths[zoomed] = BrightColumns([engine
+          renderFrameAtTime: [roll timelineDuration] * 0.5]);
+        [[film.timeline trackForKind: VETrackKindTitles] removeClip: roll];
+        [film release];
+      }
+    PASS(widths[0] > 0 && widths[1] > widths[0],
+         "a roll can be zoomed as well (%lu -> %lu bright columns)",
+         (unsigned long)widths[0], (unsigned long)widths[1]);
+    [engine synchronizeWithProject: project error: NULL];
+    [motion selectItemWithTag: VEAutoMotionPresetNone];
+    [motion sendAction: [motion action] to: [motion target]];
+    [panel setValue: @0.0 forKey: @"selectedAnimationDuration"];
+    [textView setString: words];
+    [panel textDidChange: nil];
+  }
+
+  /* Credits take the time that it takes to read them. */
+  {
+    NSString *before = [[[textView string] copy] autorelease];
+    PASS([[panel createOrUpdateClip] timelineDuration] == 5.0,
+         "a title is five seconds long");
+    [panel setValue: @5.0 forKey: @"selectedAnimationDuration"];
+    [panel setValue: [NSFont boldSystemFontOfSize: 96] forKey: @"selectedFont"];
+    double two = [[panel createOrUpdateClip] timelineDuration];
+    NSMutableArray *names = [NSMutableArray array];
+    for (int i = 0; i < 30; i++)
+      [names addObject: @"Somebody"];
+    [textView setString: [names componentsJoinedByString: @"\n"]];
+    double thirty = [[panel createOrUpdateClip] timelineDuration];
+    PASS(two >= 8.0 && two <= 12.0 && thirty > two * 2.0 && thirty < 60.0,
+         "credits are longer the more there are (%g s, %g s)", two, thirty);
+    [textView setString: @"Somebody"];
+    PASS([[panel createOrUpdateClip] timelineDuration] == 5.0,
+         "a single line does not roll");
+    [panel setValue: @0.0 forKey: @"selectedAnimationDuration"];
+    [textView setString: before];
+  }
+
   /* The motion popup shows the chosen motion's name, not a check mark in
    * front of it. */
   {

@@ -2456,16 +2456,26 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (thumbnail != nil && kind != VETrackKindMusic)
     {
       CGFloat thumbHeight = inner.size.height - 4;
-      CGFloat thumbWidth = MIN(thumbHeight, inner.size.width - 8);
+      NSSize picture = [thumbnail size];
+      CGFloat fullWidth = picture.height > 0
+        ? thumbHeight * picture.width / picture.height : 0;
+      CGFloat thumbWidth = MIN(fullWidth, inner.size.width - 8);
       if (thumbWidth > 8)
         {
           NSRect thumbRect = NSMakeRect(inner.origin.x + 2,
                                         inner.origin.y + 2,
                                         thumbWidth, thumbHeight);
+          /* A clip too short for all of it shows the middle. */
+          NSRect part = NSMakeRect(0, 0,
+                                   picture.width * thumbWidth / fullWidth,
+                                   picture.height);
+          part.origin.x = (picture.width - part.size.width) / 2;
           [thumbnail drawInRect: thumbRect
-                        fromRect: NSZeroRect
+                        fromRect: part
                        operation: NSCompositeSourceOver
-                        fraction: 1.0];
+                        fraction: 1.0
+                  respectFlipped: YES
+                           hints: nil];
           textLeft = NSMaxX(thumbRect) + 3;
         }
     }
