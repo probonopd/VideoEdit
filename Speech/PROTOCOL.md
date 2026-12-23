@@ -36,7 +36,7 @@ it wants the answer, and need not care for the helper when it ends itself, or cr
 | `done` | the last line, when all went well |
 | `error` kind message | the last line otherwise |
 
-Kinds of errors: `notavailable` (no library for this processor), `nomodel` (the file of the model cannot be read),
+Kinds of errors: `notavailable` (no library for this processor, or no ffmpeg), `nomodel` (the file of the model cannot be read),
 `unreadable` (the file has no sound or ffmpeg cannot read it), `failed`. An output that ends without `done` or `error`
 means that the helper has crashed or was killed.
 

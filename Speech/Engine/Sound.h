@@ -30,6 +30,9 @@ private:
   std::string said;
 };
 
+/* Whether ffmpeg and ffprobe are there. */
+bool canReadSound(std::string &message);
+
 /* The length of the file in seconds, 0 when it is not known. False when the
  * file has no sound or cannot be read; message then says why. */
 bool soundLength(const std::string &path, double &seconds,
