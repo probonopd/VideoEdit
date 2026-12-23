@@ -220,7 +220,11 @@ static NSString * const kAccountFile = @"account.plist";
       if (response != nil)
         {
           [_lock lock];
-          if (response.status == 200
+          /* Signed out, or signed in anew, while Google answered: the
+           * answer belongs to a sign-in that is over. */
+          if (![refresh isEqual: _refreshToken])
+            *error = VEUploadMakeError(VEUploadErrorNotSignedIn, nil);
+          else if (response.status == 200
               && [self takeAccessTokenFrom: [response JSON]])
             token = [[_accessToken retain] autorelease];
           else

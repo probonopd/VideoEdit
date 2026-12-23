@@ -559,10 +559,27 @@ static const NSInteger kStateQuestions = 60;
   [[progress detail] setStringValue: error != nil
     ? [error localizedDescription]
     : UL(@"It was interrupted when VideoEdit was quit.")];
-  [[progress note] setStringValue:
+  /* Continue publishes without another question, so it says what. */
+  NSString *becomes = nil;
+  switch (job.metadata.visibility)
+    {
+      case VEUploadVisibilityPublic:
+        becomes = UL(@"Continued, it will be public: everybody can find "
+                     @"and watch it.");
+        break;
+      case VEUploadVisibilityUnlisted:
+        becomes = UL(@"Continued, it will be unlisted: whoever has the "
+                     @"link can watch it.");
+        break;
+      default:
+        becomes = UL(@"Continued, it will be private: only you can see it.");
+        break;
+    }
+  [[progress note] setStringValue: [NSString stringWithFormat: @"%@\n%@",
+    becomes,
     UL(@"Continue Upload sends the rest; what has arrived at YouTube is "
        @"not sent again. Discard Upload gives it up: nothing of it "
-       @"appears on YouTube.")];
+       @"appears on YouTube.")]];
   [[progress window] center];
   [[progress window] makeKeyAndOrderFront: nil];
 }

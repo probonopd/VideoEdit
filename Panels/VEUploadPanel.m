@@ -209,7 +209,7 @@ static NSString * const kAccessURL =
        @"markers of the film into the description, where you can change "
        @"them.")];
   _chaptersNote = [self noteWithWidth:
-    wide - METRICS_SPACE_12 - NSWidth([_chaptersButton frame]) lines: 3];
+    wide - METRICS_SPACE_12 - NSWidth([_chaptersButton frame]) lines: 4];
   [layout addRowWithLabel: labels[4]
                  controls: @[ _chaptersButton, _chaptersNote ]];
 
@@ -312,8 +312,34 @@ static NSString * const kAccessURL =
                                        toolTip:
     UL(@"Opens the page of your Google account that lists the "
        @"applications with access, where VideoEdit can be removed")];
-  [layout addRowWithLabel: nil
-                 controls: @[ termsButton, privacyButton, accessButton ]];
+  /* From the left edge, and on a second line what does not fit: in German
+   * the three are wider than the window. */
+  NSArray *linkButtons = @[ termsButton, privacyButton, accessButton ];
+  const CGFloat linkHeight = NSHeight([termsButton frame]);
+  NSMutableArray *origins = [NSMutableArray array];
+  CGFloat x = 0;
+  NSInteger line = 0;
+  for (NSButton *button in linkButtons)
+    {
+      if (x > 0 && x + NSWidth([button frame]) > inner)
+        {
+          x = 0;
+          line++;
+        }
+      [origins addObject: [NSValue valueWithPoint: NSMakePoint(x, line)]];
+      x += NSWidth([button frame]) + METRICS_SPACE_12;
+    }
+  NSView *links = [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, inner,
+    (line + 1) * linkHeight + line * METRICS_SPACE_8)] autorelease];
+  for (NSUInteger i = 0; i < [linkButtons count]; i++)
+    {
+      NSPoint place = [[origins objectAtIndex: i] pointValue];
+      /* The first line is the upper one. */
+      place.y = (line - place.y) * (linkHeight + METRICS_SPACE_8);
+      [[linkButtons objectAtIndex: i] setFrameOrigin: place];
+      [links addSubview: [linkButtons objectAtIndex: i]];
+    }
+  [layout addFullWidthView: links];
 
   _uploadButton = [self linkWithTitle: UL(@"Upload")
                                action: @selector(upload:)

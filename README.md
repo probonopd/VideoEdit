@@ -91,7 +91,7 @@ publish them. **Sign Out** in the upload window takes the permission back, as do
 
 By uploading you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms); what Google does with the
 data is in the [Google Privacy Policy](http://www.google.com/policies/privacy). VideoEdit talks to Google only and keeps
-the sign-in in a file that only you can read, `~/GNUstep/Library/ApplicationSupport/VideoEdit/Upload`.
+the sign-in in a file that only you can read, `Library/ApplicationSupport/VideoEdit/Upload` in your home folder.
 
 ## Help
 

@@ -51,7 +51,9 @@
                                              action: @selector(showHelp:)];
   [_helpButton setToolTip:
     UL(@"Shows the steps that lead to a client ID, in the guide")];
-  [layout addRowWithLabel: @"" controls: @[ _fileButton, _helpButton ]];
+  /* One below the other: side by side they are wider than the window. */
+  [layout addRowWithLabel: @"" controls: @[ _fileButton ]];
+  [layout addRowWithLabel: @"" controls: @[ _helpButton ]];
 }
 
 - (void)load
@@ -96,11 +98,14 @@
   NSString *problem = [typed length] == 0 ? nil
     : [VEUploadClient problemWithClientID: typed];
   if (problem != nil)
-    [VEErrorPanel presentMessage: UL(@"The client ID was not taken over.")
-                     explanation: problem
-                          detail: nil];
-  else
-    [self keep: typed secret: nil];
+    {
+      /* What was typed stays, to be corrected. */
+      [VEErrorPanel presentMessage: UL(@"The client ID was not taken over.")
+                       explanation: problem
+                            detail: nil];
+      return;
+    }
+  [self keep: typed secret: nil];
   [self load];
 }
 

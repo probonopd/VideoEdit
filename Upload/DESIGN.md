@@ -265,3 +265,31 @@ look at `VE_UPLOAD` include that file, so switching rebuilds exactly them.
 on 127.0.0.1 that plays the sign-in, the token endpoint and the upload and
 can be told to cut a connection, answer 503, 401, 403 or 404. No test ever
 contacts the real service.
+
+## Tried by hand (2026-12-23)
+
+Only against `Tests/Upload/standin.py`, with a build made by
+`make youtube_standin=yes` and started with `-VEUploadStandInPort <port>`
+(the stand-in prints its port). Such a build reads that default; a normal
+build has no code for it, `strings` finds neither the default's name nor the
+stand-in's method. In English at scale 1.0 and in German at 1.1:
+
+- without a client ID the menu item answers with the sentence; Preferences
+  refuses text that is no client ID and keeps what was typed;
+- sign-in (the stand-in plays the browser), the channel's name in the
+  window, Sign Out revokes at the stand-in;
+- the sentences for a title with `<`, a tag of one character and the
+  undecided declaration for children;
+- export for the web, upload, thumbnail, the link at the end; the temporary
+  film is gone afterwards, the account file is 0600 in a 0700 folder and no
+  token is in the log or the defaults;
+- Public asks once more (Cancel is the default button);
+- 503 answers: "Waiting for the connection"; `kill -9` during that, and at
+  the next start the unfinished upload is offered and Continue finishes it
+  in the same session. The window says what Continue will publish, because
+  it does not ask again;
+- quota used up (403 `quotaExceeded`): the sentence, and the upload is kept;
+- the export window's "Then Upload to YouTube..." opens the window with the
+  exported file.
+
+Never tried: Google itself. That needs the user's own client ID.

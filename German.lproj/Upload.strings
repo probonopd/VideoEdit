@@ -50,6 +50,9 @@
 "Continue Upload" = "Hochladen fortsetzen";
 "Continue Upload sends the rest; what has arrived at YouTube is not sent again. Discard Upload gives it up: nothing of it appears on YouTube." = "Hochladen fortsetzen sendet den Rest; was bei YouTube angekommen ist, wird nicht noch einmal gesendet. Hochladen verwerfen gibt es auf: Nichts davon erscheint auf YouTube.";
 "Continue Uploading" = "Weiter hochladen";
+"Continued, it will be private: only you can see it." = "Fortgesetzt wird es privat: Nur Sie können es sehen.";
+"Continued, it will be public: everybody can find and watch it." = "Fortgesetzt wird es öffentlich: Jeder kann es finden und ansehen.";
+"Continued, it will be unlisted: whoever has the link can watch it." = "Fortgesetzt wird es nicht gelistet: Wer den Link hat, kann es ansehen.";
 "Copy Link" = "Link kopieren";
 "Copy the address of the video, to paste it into a message" = "Die Adresse des Videos kopieren, um sie in eine Nachricht einzusetzen";
 "Copy the link and paste it into the address line of a browser." = "Kopieren Sie den Link und setzen Sie ihn in die Adresszeile eines Browsers ein.";

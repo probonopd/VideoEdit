@@ -56,7 +56,8 @@
 
 - (void)build
 {
-  const CGFloat width = 540.0;
+  /* Wide enough for the three buttons of an unfinished upload in German. */
+  const CGFloat width = 620.0;
   const CGFloat inner = width - 2 * METRICS_CONTENT_SIDE_MARGIN;
   _window = [[NSWindow alloc]
     initWithContentRect: NSMakeRect(0, 0, width, 100)
@@ -163,6 +164,9 @@
   [_bar stopAnimation: nil];
   [_bar setIndeterminate: NO];
   [_bar setDoubleValue: fraction * 100.0];
+  /* The moving piece of "how long is not known" stays otherwise, when the
+   * value is the one the bar had before. */
+  [_bar setNeedsDisplay: YES];
 }
 
 /* The close box means what the button means. */
