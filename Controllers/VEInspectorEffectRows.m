@@ -461,7 +461,7 @@ typedef struct
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
-  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  [panel setAllowedFileTypes: [VEEffectCatalog lookupTableFileTypes]];
   if ([panel runModal] != NSOKButton)
     return nil;
   return [[panel URL] path];

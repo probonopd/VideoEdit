@@ -134,6 +134,13 @@ int main(void)
   sound.mediaType = VEMediaTypeVideo;
   PASS(Match(sound, folder) == nil, "nor a sound for a film");
 
+  /* A LUT is not probed as media are, and can only have the same name. */
+  VEMediaAsset *table = assetNamed(@"warm.cube");
+  table.fileSizeBytes = 0;
+  NSString *cube = [folder stringByAppendingPathComponent: @"looks/warm.cube"];
+  writeText(@"LUT_3D_SIZE 2\n", cube);
+  PASS_EQUAL(Match(table, folder), cube, "a LUT is found by its name");
+
   /* A folder at the old place is not the film. */
   film.fileURL = [NSURL fileURLWithPath:
     [folder stringByAppendingPathComponent: @"film.mp4"]];

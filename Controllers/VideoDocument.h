@@ -9,6 +9,7 @@
 
 @class VEProject;
 @class VECommandStack;
+@class VEMediaAsset;
 @class VEMediaEngine;
 @class MainWindowController;
 @class InspectorController;
@@ -57,6 +58,8 @@
 
 /* Asks where the media is that was not found, if there is any. */
 - (void)showRelinkDialog;
+/* The assets whose file is gone, and one for every missing LUT. */
+- (NSArray<VEMediaAsset *> *)missingFiles;
 /* Makes the film and the library again with files that were found. */
 - (void)showRelinkedMedia;
 

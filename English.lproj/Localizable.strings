@@ -1139,6 +1139,7 @@
 "Time stretching: voices and music keep their pitch instead of getting higher when faster or lower when slower" = "Time stretching: voices and music keep their pitch instead of getting higher when faster or lower when slower";
 "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now." = "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now.";
 "No media is missing." = "No media is missing.";
+"The missing file is a LUT; this one is not." = "The missing file is a LUT; this one is not.";
 "Choose LUT" = "Choose LUT";
 "Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Choose a video effect for the clip, such as Brightness, Blur or a LUT";
 "Pan" = "Pan";

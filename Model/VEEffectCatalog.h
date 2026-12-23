@@ -79,6 +79,8 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 @interface VEEffectCatalog : NSObject
 
 + (NSArray<VEEffectDefinition *> *)allEffects;
+/* The extensions of the LUT files that the LUT effect reads. */
++ (NSArray<NSString *> *)lookupTableFileTypes;
 + (NSArray<VEEffectDefinition *> *)effectsInCategory:(VEEffectCategory)category;
 + (NSArray<VEEffectPreset *> *)allPresets;
 + (NSArray<VEEffectPreset *> *)presetsInCategory:(VEEffectCategory)category;
