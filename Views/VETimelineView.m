@@ -2339,7 +2339,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return [NSString stringWithFormat: @"%@: %@", _(@"Media not found"),
                      [missing lastPathComponent]];
   if (!clip.isTitleClip)
-    return [_project assetWithID: clip.assetID].name ?: @"?";
+    {
+      NSString *name = [_project assetWithID: clip.assetID].name ?: @"?";
+      return clip.isFrozen
+        ? [NSString stringWithFormat: @"%@: %@", _(@"Freeze Frame"), name]
+        : name;
+    }
 
   NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
   NSString *text = [clip.titlePayload[VETitleTextKey] ?: @""
@@ -2433,7 +2438,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
 
   /* Waveform for audio-bearing clips; music clips get the full body. */
-  if (kind == VETrackKindMusic || (asset != nil && asset.hasAudio))
+  if (!clip.isFrozen
+      && (kind == VETrackKindMusic || (asset != nil && asset.hasAudio)))
     {
       /* Below the name, which nobody could read on top of it. */
       NSRect below = inner;

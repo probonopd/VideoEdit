@@ -78,6 +78,7 @@ int main(void)
   [scrollView setDocumentView: view];
   [window setContentView: scrollView];
   view.project = project;
+  [view reloadData];
 
   VETimelineLayout *layout = view.layout;
   VETrack *main = project.timeline.mainTrack;
@@ -150,6 +151,10 @@ int main(void)
   /* --- what a title clip is called --- */
   VEClip *words = [[VEClip titleClipWithText: @"The End"
                              durationSeconds: 3.0] autorelease];
+  VEClip *still = [[VEClip clipWithAssetID: @"beach"] autorelease];
+  still.frozen = YES;
+  PASS([[view labelOfClip: still] hasPrefix: _(@"Freeze Frame")],
+       "a freeze frame is told from the clip it was taken from");
   PASS_EQUAL([view labelOfClip: words], @"T: The End",
              "a title clip shows its text");
   words = [[VEClip titleClipWithText: @"Camera\nAnna\nBen"
