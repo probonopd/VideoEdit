@@ -1610,14 +1610,16 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
    * before. Audio tracks get no compositor.
    *
    * Muting a track and playing another one alone are about sound: the
-   * pictures stay in the film. */
+   * pictures stay in the film. Titles make no sound, and the timeline has
+   * no buttons for them, so what an older project says there is not heard
+   * of. */
   NSArray<VETrack *> *orderedTracks =
     [self compositeOrderForTimeline: project.timeline];
 
   BOOL anyTrackSoloed = NO;
   for (VETrack *track in orderedTracks)
     {
-      if (track.soloed)
+      if (track.soloed && track.kind != VETrackKindTitles)
         {
           anyTrackSoloed = YES;
           break;
@@ -1631,7 +1633,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   int slot = 1;
   for (VETrack *track in orderedTracks)
     {
-      BOOL silent = track.muted || (anyTrackSoloed && !track.soloed);
+      BOOL silent = track.kind != VETrackKindTitles
+        && (track.muted || (anyTrackSoloed && !track.soloed));
       if (track.clips.count == 0
           || (silent && track.mediaType != VETrackMediaTypeVideo))
         continue;
