@@ -6,7 +6,6 @@
 
 #import "VECapturePanel.h"
 #import "VECaptureController.h"
-#import "VECaptureControl.h"
 #import "VECaptureOverlay.h"
 #import "VEDialogLayout.h"
 #import "VEUtilityPanel.h"
@@ -242,12 +241,6 @@ static const CGFloat kControlWidth = 280.0;
 
   _statusLabel = [VEDialogLayout valueLabelWithString: @""
                                                 width: kControlWidth];
-  /* How to stop needs up to three lines. */
-  if (!_voiceOver)
-    {
-      [[_statusLabel cell] setWraps: YES];
-      [_statusLabel setFrameSize: NSMakeSize(kControlWidth, 52.0)];
-    }
   [layout addRowWithLabel: @"" controls: @[ _statusLabel ]];
 
   _recordButton =
@@ -403,34 +396,11 @@ static const CGFloat kControlWidth = 280.0;
   if (_voiceOver)
     return [[_microphonePopup selectedItem] representedObject] == nil
       ? _(@"No microphone was found.") : _(@"Goes to the playhead");
-  if (!source.isOnScreen)
-    return @"";
-  NSString *stop = [[VECaptureController stopShortcut] notation];
-  NSString *pause = [[VECaptureController pauseShortcut] notation];
-  /* A window or an area that is still to be chosen can be anywhere. */
-  if (NSIsEmptyRect(source.frame))
-    return [NSString stringWithFormat:
-      _(@"Click the red Stop button, or press %1$@. %2$@ pauses."), stop,
-      pause];
-  VECaptureControl *control = [[[VECaptureControl alloc]
-    initWithTarget: nil pauseAction: NULL stopAction: NULL] autorelease];
-  NSString *words = nil;
-  switch ([control chooseForFrame: source.frame])
-    {
-      case VEControlPlaceBeside:
-        words = _(@"Click Stop beside the picture, or press %1$@. "
-                  @"%2$@ pauses.");
-        break;
-      case VEControlPlaceMenuBar:
-        words = _(@"Click Stop in the menu bar, or press %1$@. "
-                  @"%2$@ pauses.");
-        break;
-      case VEControlPlaceCorner:
-        words = _(@"Click Stop at the top right, or press %1$@. "
-                  @"%2$@ pauses. The Stop button will be in the film.");
-        break;
-    }
-  return [NSString stringWithFormat: words, stop, pause];
+  if (source.isOnScreen)
+    return [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
+                     [[VECaptureController stopShortcut] notation],
+                     [[VECaptureController pauseShortcut] notation]];
+  return @"";
 }
 
 /* What can be chosen, and the level of the chosen microphone. */
@@ -645,10 +615,11 @@ static const CGFloat kControlWidth = 280.0;
   BOOL isWindow = source.kind == VECaptureKindWindow;
   VECaptureMessage *message = [[VECaptureMessage new] autorelease];
   NSArray<VECaptureSource *> *sources = [VECaptureSource availableSources];
-  [message showText: isWindow
+  [message showBig: nil
+              text: isWindow
     ? _(@"Click the window to record. Escape cancels.")
     : _(@"Draw a rectangle around what to record. Escape cancels.")
-             within: [[sources firstObject] frame]];
+            within: [[sources firstObject] frame] atTop: YES];
   VECaptureSource *chosen = isWindow ? [VEScreenChooser chooseWindow]
                                      : [VEScreenChooser chooseArea];
   [message hide];

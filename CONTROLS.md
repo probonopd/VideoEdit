@@ -59,7 +59,7 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Mixer | ok | ok | ok | ok | ok | ok |
 | Subtitles | ok | ok | ok | ok | ok | - |
 | Record, Record Voice-Over | ok | ok | ok | ok | ok | n.a. |
-| Red Stop button during the countdown and the recording, with Pause; in the menu bar without tooltips, which would be in the film | ok | ok | n.a. | ok | n.a. | n.a. |
+| Small control during a recording: Pause, Stop | ok | ok | n.a. | ok | n.a. | n.a. |
 | Zoom to Clicks, Shorten Waiting | ok | ok | ok | ok | ok | n.a. |
 | Rectangle on the picture (Zoom to Area, Hide Area, White Balance) | ok | n.a. | ok | ok | 1 | n.a. |
 | Preferences | ok | ok | n.a. | ok | ok | n.a. |

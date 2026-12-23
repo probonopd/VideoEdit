@@ -6,8 +6,6 @@
 
 #import <Foundation/Foundation.h>
 
-@class VEScreenPixels;
-
 /* A connection to the X server of its own, for what the toolkit has no
  * words for: the windows of other applications, keys that work everywhere,
  * what is typed and clicked. Rectangles are in pixels of the X screen with
@@ -48,13 +46,6 @@
 - (unsigned long)windowAtPoint:(NSPoint)point;
 
 - (NSPoint)pointerPosition;
-
-/* The menu bar of the desktop at the upper edge of a part of the screen,
- * which is another application. NSZeroRect when there is none, or when
- * something covers it. */
-- (NSRect)menuBarIn:(NSRect)monitor;
-/* What is seen now. Nil on a screen that has no 8 bits for each color. */
-- (VEScreenPixels *)pixelsIn:(NSRect)rect;
 
 @end
 

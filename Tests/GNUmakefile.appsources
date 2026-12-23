@@ -48,4 +48,4 @@ ifneq ($(youtube),no)
 APP_CPPFLAGS += $(UPLOAD_CPPFLAGS) -DVE_UPLOAD_TEST_HOOK=1
 endif
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
-	-lX11 -lXi -lXrandr -lXext -lSoundBackend -lgnustep-gui -lgnustep-base $(UPLOAD_LIBS)
+	-lX11 -lXi -lXrandr -lSoundBackend -lgnustep-gui -lgnustep-base $(UPLOAD_LIBS)

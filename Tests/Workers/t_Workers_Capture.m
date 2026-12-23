@@ -22,7 +22,6 @@
 #import "VEToolLocator.h"
 #import "NSTask+VELaunch.h"
 #import "VEXConnection.h"
-#import "VEScreenPixels.h"
 #include <signal.h>
 #include <X11/Xlib.h>
 
@@ -178,47 +177,6 @@ static void CheckJack(void)
   PASS(![VEJackLink canPlay], "a server that ended is not used any more");
 }
 
-/* A bar of a color for each row, with columns of another color. */
-static VEScreenPixels *Bar(int width, NSRange first, NSRange second, int noise)
-{
-  NSMutableData *data = [NSMutableData dataWithLength: width * 4 * 4];
-  uint32_t *pixels = [data mutableBytes];
-  for (int y = 0; y < 4; y++)
-    for (int x = 0; x < width; x++)
-      pixels[y * width + x] = NSLocationInRange(x, first)
-        || NSLocationInRange(x, second)
-        ? (x % 3 == 0 ? 0x101010 : 0xf0f0f0)
-        : 0x010101u * (uint32_t)(180 + 10 * y + (x % 2 ? noise : 0));
-  return [[[VEScreenPixels alloc] initWithPixels: data width: width height: 4]
-           autorelease];
-}
-
-static void CheckFreePlaces(void)
-{
-  VEScreenPixels *bar = Bar(1000, NSMakeRange(0, 300), NSMakeRange(800, 200),
-                            3);
-  PASS([bar freePlaceOfWidth: 100 distance: 10] == 690,
-       "a place in the menu bar is left of the status items (%ld)",
-       (long)[bar freePlaceOfWidth: 100 distance: 10]);
-  PASS([bar freePlaceOfWidth: 480 distance: 10] == 310,
-       "as wide as all that is free");
-  PASS([bar freePlaceOfWidth: 481 distance: 10] == NSNotFound,
-       "and no wider");
-  bar = Bar(1000, NSMakeRange(0, 300), NSMakeRange(700, 100), 0);
-  PASS([bar freePlaceOfWidth: 100 distance: 10] == 890,
-       "the right end is taken when it is free");
-  PASS([bar freePlaceOfWidth: 200 distance: 10] == 490,
-       "the next one to the left when it is too narrow");
-  bar = Bar(1000, NSMakeRange(0, 0), NSMakeRange(0, 0), 30);
-  PASS([bar freePlaceOfWidth: 100 distance: 10] == NSNotFound,
-       "a bar with a picture in it has no place");
-  NSData *file = [Bar(2, NSMakeRange(0, 0), NSMakeRange(0, 0), 0)
-                   portablePixmap];
-  PASS([file length] == 11 + 2 * 4 * 3
-       && memcmp([file bytes], "P6\n2 4\n255\n\xb4\xb4\xb4", 14) == 0,
-       "it becomes a picture file");
-}
-
 static void CheckArguments(void)
 {
   VECaptureSetup *setup = Setup([VECaptureSource
@@ -274,24 +232,6 @@ static void CheckArguments(void)
        && [[window componentsJoinedByString: @" "]
             rangeOfString: @"crop=400:300:10.00021:"].length > 0,
        "a window is cut out of the screen, so that it can be followed");
-
-  setup = Setup([VECaptureSource sourceWithKind: VECaptureKindScreen
-                                         device: @":0" name: @"Screen"]);
-  setup.microphone = Microphone();
-  setup.cover = [[[VEScreenPixels alloc]
-    initWithPixels: [NSMutableData dataWithLength: 4 * 4 * 2] width: 4
-            height: 2] autorelease];
-  setup.coverOrigin = NSMakePoint(120.0, 0.0);
-  NSArray *covered = Arguments(setup);
-  NSString *graph = [covered objectAtIndex:
-    [covered indexOfObject: @"-filter_complex"] + 1];
-  PASS([graph hasPrefix: @"[0:v]"]
-       && [graph rangeOfString: @"[2:v]"].length > 0
-       && [graph hasSuffix: @"overlay=120:0:format=yuv420[film]"]
-       && Contains(covered, @[ @"-map", @"[film]" ])
-       && Contains(covered, @[ @"-map", @"1:a" ]),
-       "the bare menu bar is laid over the control that stands in it (%s)",
-       [graph UTF8String]);
 
   setup = Setup([VECaptureSource sourceWithKind: VECaptureKindAudio
                                          device: @"" name: @"Audio Only"]);
@@ -607,7 +547,6 @@ int main(int argc, char **argv)
   CheckListing();
   CheckJackConnections();
   CheckJack();
-  CheckFreePlaces();
   CheckArguments();
   CheckRefusals();
   CheckRecording();
