@@ -42,6 +42,8 @@
 #import "VEConnectPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEProject.h"
+#import "VECaptureSource.h"
+#import "VESoundInput.h"
 #import "VERecoveryStore.h"
 #import "VERelinkDialog.h"
 #import "VESpeedDialog.h"
@@ -116,6 +118,21 @@ static BOOL isMadeOfTranslated(NSString *text)
 
 /* Names of the test's own media, formats and numbers with their units are
  * the same in every language. */
+/* What the microphones and cameras of this machine are called. */
+static NSSet<NSString *> *namesOfDevices(void)
+{
+  static NSMutableSet *names = nil;
+  if (names != nil)
+    return names;
+  names = [NSMutableSet new];
+  for (VESoundInput *input in [VESoundInput microphones])
+    [names addObject: [input name]];
+  for (VECaptureSource *source in [VECaptureSource availableSources])
+    if ([source kind] == VECaptureKindCamera)
+      [names addObject: [source name]];
+  return names;
+}
+
 static BOOL isTranslated(NSString *text)
 {
   /* A keyboard shortcut is the same in every language. */
@@ -132,6 +149,8 @@ static BOOL isTranslated(NSString *text)
             @"WebM", @"kbit/s", @"VAAPI", @"NVENC", @"Helvetica-Bold 120", @"VideoEdit", @"ALSA", @"OSS", @"x", @"fps",
             /* the marks of the tracks, and of their buttons */
             @"V1", @"V2", @"A1", @"T1", @"M", @"S" ] containsObject: text])
+    return YES;
+  if ([namesOfDevices() containsObject: text])
     return YES;
   static NSRegularExpression *value = nil;
   if (value == nil)
@@ -253,6 +272,7 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   NSUInteger count = 0;
   [ledger appendFormat: @"\n== %@\n", name];
   if ([[window title] length] > 0 && ![[window title] hasPrefix: @"Untitled"]
+      && ![[window title] hasPrefix: @"Unbenannt"]
       && !isTranslated([window title]))
     [english addObject: [window title]];
   for (id control in found)

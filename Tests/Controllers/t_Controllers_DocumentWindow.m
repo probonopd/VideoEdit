@@ -56,7 +56,7 @@ int main(void)
     }
   PASS([places count] == 10, "ten projects have ten places (%lu)",
        (unsigned long)[places count]);
-  PASS(inside || NSWidth(screen) < 1230 || NSHeight(screen) < 830,
+  PASS(inside,
        "all of them on the screen");
   [window setFrameOrigin: NSMakePoint(40, 40)];
   NSRect moved = [window frame];

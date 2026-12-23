@@ -1152,7 +1152,9 @@ static NSString *BitrateText(NSInteger kbps)
       [item release];
     }
   [layout addFullWidthView: _settingsTabs];
-  _settingsHeight = NSHeight([_settingsTabs frame]) + METRICS_SPACE_16;
+  /* Windows have whole sizes: with a fraction, which a scaled screen gives,
+   * the window became smaller each time the settings were closed. */
+  _settingsHeight = ceil(NSHeight([_settingsTabs frame]) + METRICS_SPACE_16);
 
   NSButton *cancelButton = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                         target: self
