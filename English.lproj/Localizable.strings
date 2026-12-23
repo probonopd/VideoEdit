@@ -64,7 +64,7 @@
 "Center" = "Center";
 "Centered Title" = "Centered Title";
 "Choose File..." = "Choose File...";
-"Choose Lookup Table" = "Choose LUT";
+"Choose LUT" = "Choose LUT";
 "Choose a Template" = "Choose a Template";
 "Choose the folder the media was moved to" = "Choose the folder the media was moved to";
 "Clear Recent Items" = "Clear Recent Items";
@@ -196,7 +196,6 @@
 "Locate Folder..." = "Locate Folder...";
 "Locate Missing Media" = "Locate Missing Media";
 "Looks" = "Looks";
-"Lookup Table" = "Lookup Table";
 "Loudness:" = "Loudness:";
 "Lower Third" = "Lower Third";
 "MP4" = "MP4";
@@ -947,7 +946,7 @@
 "Add Video Effect" = "Add Video Effect";
 "Add Audio Effect" = "Add Audio Effect";
 "Change Audio Effect" = "Change Audio Effect";
-"Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table" = "Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table";
+"Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Choose a video effect for the clip, such as Brightness, Blur or a LUT";
 "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction" = "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction";
 "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue" = "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue";
 "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera" = "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera";
@@ -983,7 +982,7 @@
 "Lift sets the level of the shadows. Raising one color tints the dark areas" = "Lift sets the level of the shadows. Raising one color tints the dark areas";
 "Gamma sets the level of the midtones and leaves black and white alone. Raising one color tints them" = "Gamma sets the level of the midtones and leaves black and white alone. Raising one color tints them";
 "Gain sets the level of the highlights. Raising one color tints the bright areas" = "Gain sets the level of the highlights. Raising one color tints the bright areas";
-"A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
+"Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "A piece of media in the timeline. Cutting or changing it never touches the file it comes from.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12.";

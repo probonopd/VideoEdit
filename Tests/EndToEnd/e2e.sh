@@ -37,7 +37,7 @@ launch_app -NSDefaultOpenDirectory "$WORK/media"
 
 
 # Import: File > Import Media..., choose the fixture, Open.
-drive menu_invoke 1 3 >/dev/null
+choose_item 1 "Import Media..."
 drive wait_until --class NSTableViewRow --text clip.mp4 --window "Import Media" \
   --timeout 10 >/dev/null || fail "Import Media panel did not open"
 click_widget "$(widget_id NSTableViewRow clip.mp4 "Import Media")"
@@ -112,7 +112,7 @@ DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" $(($2 - 150)) sleep 0.3
 pass "a tooltip appears over Play"
 
 # Export: File > Export..., output path, Export, wait for the result.
-drive menu_invoke 1 10 >/dev/null
+choose_item 1 Export...
 drive wait_until --class NSButton --text Export --window "Export Movie" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 # The output path is filled in already: the project's name in the test

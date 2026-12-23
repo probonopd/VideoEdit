@@ -64,7 +64,7 @@
 "Center" = "Mitte";
 "Centered Title" = "Zentrierter Titel";
 "Choose File..." = "Datei wählen …";
-"Choose Lookup Table" = "LUT wählen";
+"Choose LUT" = "LUT wählen";
 "Choose a Template" = "Vorlage wählen";
 "Choose the folder the media was moved to" = "Den Ordner wählen, in den die Medien verschoben wurden";
 "Clear Recent Items" = "Liste leeren";
@@ -196,7 +196,6 @@
 "Locate Folder..." = "Ordner suchen …";
 "Locate Missing Media" = "Fehlende Medien suchen";
 "Looks" = "Looks";
-"Lookup Table" = "Farbtabelle";
 "Loudness:" = "Lautheit:";
 "Lower Third" = "Bauchbinde";
 "MP4" = "MP4";
@@ -947,7 +946,7 @@
 "Add Video Effect" = "Videoeffekt hinzufügen";
 "Add Audio Effect" = "Audioeffekt hinzufügen";
 "Change Audio Effect" = "Audioeffekt ändern";
-"Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table" = "Einen Videoeffekt für den Clip wählen, etwa Helligkeit, Weichzeichnen oder eine Lookup-Tabelle";
+"Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Einen Videoeffekt für den Clip wählen, etwa Helligkeit, Weichzeichnen oder eine LUT";
 "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction" = "Einen Audioeffekt für den Clip wählen, etwa Kompressor, Hall oder Rauschminderung";
 "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue" = "Farbkorrektur mit Lift, Gamma und Gain. Sie stellen Schatten, Mitteltöne und Lichter für Rot, Grün und Blau ein";
 "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera" = "Die Datei der Lookup-Tabelle (LUT) wählen. Sie ersetzt jede Farbe durch eine andere, für einen fertigen Look oder für Log-Aufnahmen einer Kamera";
@@ -983,7 +982,7 @@
 "Lift sets the level of the shadows. Raising one color tints the dark areas" = "Lift stellt den Pegel der Schatten ein. Eine Farbe anzuheben tönt die dunklen Bereiche";
 "Gamma sets the level of the midtones and leaves black and white alone. Raising one color tints them" = "Gamma stellt den Pegel der Mitteltöne ein und lässt Schwarz und Weiß unverändert. Eine Farbe anzuheben tönt sie";
 "Gain sets the level of the highlights. Raising one color tints the bright areas" = "Gain stellt den Pegel der Lichter ein. Eine Farbe anzuheben tönt die hellen Bereiche";
-"A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Eine Datei, auch LUT genannt, die für jede Farbe angibt, welche an ihre Stelle tritt. Kameras und Koloristen geben damit einen Look weiter.";
+"Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup-Tabelle: eine Datei, die für jede Farbe angibt, welche an ihre Stelle tritt. Kameras und Koloristen geben damit einen Look weiter.";
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "Eine Notiz zu einem Zeitpunkt des Films, auf dem Lineal der Zeitleiste. Die Abspielposition kann von einem zum nächsten springen.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "Ein Stück Medium in der Zeitleiste. Schneiden oder Ändern rührt die Datei, aus der er stammt, nie an.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "Eine Stelle im Film als Stunden, Minuten, Sekunden und Bilder, zum Beispiel 00:01:30:12.";

@@ -503,7 +503,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   if ([[self selectedClipsWithPicture] count] == 0)
     return;
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: _(@"Choose Lookup Table")];
+  [panel setTitle: _(@"Choose LUT")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];

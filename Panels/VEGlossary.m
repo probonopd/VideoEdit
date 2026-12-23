@@ -65,10 +65,9 @@
     @[ _(@"Keyframe"),
        _(@"A value at one moment, such as a volume or a position. Between two "
          @"keyframes the value changes smoothly from one to the other.") ],
-    @[ _(@"Lookup Table"),
-       _(@"A file, also called LUT, that says for every color which one "
-         @"takes its place. Cameras and colorists use them to pass on a "
-         @"look.") ],
+    @[ _(@"LUT"),
+       _(@"Lookup table: a file that says for every color which one takes "
+         @"its place. Cameras and colorists use them to pass on a look.") ],
     @[ _(@"Marker"),
        _(@"A note at one moment of the film, on the ruler of the timeline. "
          @"The playhead can jump from one to the next.") ],
