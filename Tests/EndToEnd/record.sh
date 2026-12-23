@@ -11,13 +11,13 @@
 #
 # Usage: Tests/EndToEnd/record.sh <display number> <test user>
 #
-# Also needs ffmpeg, ffprobe, xterm and pulseaudio, which runs only for this
-# test with devices that do not exist: no real microphone is opened.
+# Also needs ffmpeg, ffprobe, xterm and jackd, which runs only for this test
+# with devices that do not exist: no real microphone is opened.
 
 TEST_NAME=record
 . "$(dirname "$0")/common.sh"
 
-for tool in ffmpeg ffprobe xterm pulseaudio pactl; do
+for tool in ffmpeg ffprobe xterm jackd jack_lsp; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -38,34 +38,23 @@ finish() {
 trap finish EXIT INT TERM
 
 start_display
-as_user mkdir -m 700 "$WORK/run"
-as_user sh -c 'cat > "$0/sound.pa"' "$WORK" <<EOF
-load-module module-native-protocol-unix socket=$WORK/run/native auth-anonymous=1
-load-module module-null-sink sink_name=speakers
-load-module module-null-sink sink_name=room
-load-module module-remap-source source_name=headset master=room.monitor source_properties=device.description="Test-Headset"
-set-default-sink speakers
-set-default-source headset
-EOF
-(as_user env XDG_RUNTIME_DIR="$WORK/run" PULSE_RUNTIME_PATH="$WORK/run" \
-  pulseaudio -n -F "$WORK/sound.pa" --exit-idle-time=-1 --daemonize=no \
-  --use-pid-file=no >/dev/null 2>&1; :) &
+JACK=JACK_DEFAULT_SERVER=ve-record-$1
+(as_user jackd --no-realtime -n "ve-record-$1" -d dummy -r 48000 -p 1024 \
+  >/dev/null 2>&1; :) &
 i=0
-until [ -S "$WORK/run/native" ]; do
-  i=$((i + 1)); [ $i -lt 50 ] || fail "pulseaudio did not start"; sleep 0.1
+until as_user env "$JACK" JACK_NO_START_SERVER=1 jack_lsp >/dev/null 2>&1; do
+  i=$((i + 1)); [ $i -lt 50 ] || fail "jackd did not start"; sleep 0.1
 done
-SOUND_PID=$(pgrep -n -u "$U" -f "$WORK/sound.pa")
-PULSE_SERVER=unix:$WORK/run/native
-export PULSE_SERVER
+SOUND_PID=$(pgrep -n -u "$U" -x jackd)
 
 # The program that is shown: white, the size of the screen, without a shell
 # that would keep a history.
 as_user xterm -bg white -fg black -b 0 -geometry 266x76+0+0 -e cat &
 sleep 1
 
-E2E_ENV="PULSE_SERVER=$PULSE_SERVER" \
+E2E_ENV="$JACK" \
 launch_app -VECaptureSource "screen Entire Screen" \
-  -VECaptureMicrophone headset -VECaptureComputerSound YES \
+  -VECaptureMicrophone microphone -VECaptureComputerSound YES \
   -VECaptureShowsKeys YES -VECaptureCountdown 0 \
   -VECaptureFramesPerSecond 30 -VECaptureStopShortcut control+command+Escape
 
@@ -109,7 +98,9 @@ pass "the shortcut stopped it, the film is $FILM s"
 PICTURE=$(as_user find "$FOLDER" -name 'Screen Recording*.mkv' -newer "$MARK")
 VOICE=$(as_user find "$FOLDER" -name 'Voice*.mka' -newer "$MARK")
 COMPUTER=$(as_user find "$FOLDER" -name 'Computer Sound*.mka' -newer "$MARK")
-[ -f "$PICTURE" ] && [ -f "$VOICE" ] && [ -f "$COMPUTER" ] ||
+# The home folder may be closed to others.
+as_user test -f "$PICTURE" && as_user test -f "$VOICE" &&
+  as_user test -f "$COMPUTER" ||
   fail "picture, voice and computer sound are not all there"
 as_user find "$FOLDER" -name '*.recording' -newer "$MARK" | grep -q . &&
   fail "parts of the recording were left behind"

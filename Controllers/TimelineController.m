@@ -24,6 +24,7 @@
 #import "ViewerController.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VEFilmEdits.h"
 #import "VEClipStateCommand.h"
 #import "VEMulticamCommands.h"
 #import "VETrackStateCommand.h"
@@ -496,31 +497,15 @@ static const double kFreezeFrameSeconds = 2.0;
   if (clip == nil)
     return;
   double time = [self timelineView].playheadTime;
-  VETimeline *timeline = _document.project.timeline;
+  VEProject *project = _document.project;
   VEClip *still = [clip freezeFrameClipAtTimelineTime: time
                                              duration: kFreezeFrameSeconds];
-
-  NSMutableArray<VECommand *> *steps = [NSMutableArray array];
-  if (time > clip.timelineStart)
-    {
-      VESplitClipCommand *split =
-        [[VESplitClipCommand alloc] initWithTimeline: timeline
-                                              clipID: clip.uniqueID
-                                              atTime: time];
-      [steps addObject: split];
-      [split release];
-    }
-  VEAddClipsCommand *insert =
-    [[VEAddClipsCommand alloc] initWithTimeline: timeline
-                                          clips: @[ still ]
-                                   insertAtTime: time];
-  [steps addObject: insert];
-  [insert release];
-
-  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Add Freeze Frame")
-                                                    commands: steps];
-  [_document.commandStack executeCommand: cmd];
-  [cmd release];
+  /* Too close to a cut to make another one, it goes to that cut. */
+  time = [VEFilmEdits placeForClipsNearTime: time inProject: project];
+  [_document.commandStack executeCommand:
+    [VEFilmEdits commandToInsertClips: @[ still ] atTime: time
+                            inProject: project name: _(@"Add Freeze Frame")
+                                error: NULL]];
   [self refreshAfterModelChange: self];
 }
 
@@ -1306,38 +1291,20 @@ static const double kFreezeFrameSeconds = 2.0;
 {
   VETimeline *timeline = _document.project.timeline;
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
-  double border = transition.borderWidth;
-  NSString *color = transition.borderColorHex;
   for (NSArray *place in places)
     {
       /* The picker stays open while the film is being edited. */
-      if ([timeline clipWithID: place[0]] == nil)
+      VEClip *clip = [timeline clipWithID: place[0]];
+      if (clip == nil)
         continue;
-      VETransitionEdge edge = [place[1] integerValue];
-      VEAddTransitionCommand *part =
-        [[VEAddTransitionCommand alloc]
-            initWithTimeline: timeline
-                      clipID: place[0]
-                        edge: edge
-              transitionType: transition.transitionID
-             durationSeconds: transition.durationSeconds];
-      [parts addObject: part];
-      [part release];
-      if (![VETransitionModel isMoveTransitionID: transition.transitionID])
-        continue;
-      VEClipStateCommand *look =
-        [[VEClipStateCommand alloc]
-            initWithTimeline: timeline
-                      clipID: place[0]
-                        name: _(@"Add Transition")
-                    mutation: ^(VEClip *clip) {
-                      VETransitionModel *added = edge == VETransitionEdgeIn
-                        ? clip.transitionIn : clip.transitionOut;
-                      added.borderWidth = border;
-                      added.borderColorHex = color;
-                    }];
-      [parts addObject: look];
-      [look release];
+      [parts addObject:
+        [VEFilmEdits commandToAddTransition: transition.transitionID
+                                    seconds: transition.durationSeconds
+                                borderWidth: transition.borderWidth
+                                borderColor: transition.borderColorHex
+                                     toEdge: [place[1] integerValue]
+                                     ofClip: clip
+                                  inProject: _document.project]];
     }
   if ([parts count] == 0)
     {

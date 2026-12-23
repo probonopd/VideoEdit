@@ -13,12 +13,33 @@ make clean && make   # before finishing work
 sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
 ```
 
+- `make speech=no` leaves out `Speech/`, `Transcript/` and all they show; the
+  default is on. The choice is written to `VEBuildOptions.h`, so switching
+  needs no `make clean`; the test tools follow what the application was built
+  with. Everything about speech lies in `Transcript/`; the few places in the
+  shared sources are in `#if VE_SPEECH` after `#import "VEBuildOptions.h"`
+  (without the import the condition is silently false).
+- `Speech/Engine` builds the helper program of the recognition from the
+  sources in `Speech/ThirdParty` with plain make: about four minutes of
+  processor time, once. `make clean` leaves it, `make distclean` does not.
 - `VideoEditInfo.plist` (XML) is merged by gnustep-make into
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
 - The application and document icons are drawn in `Resources/VideoEdit.svg`
-  and `VideoEditProject.svg`; make turns them into PNGs with `rsvg-convert`.
+  and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
+  from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
+- `make youtube=no` leaves out the upload to YouTube (`Upload/`,
+  `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes
+  only when speech is left out as well, whose models are fetched with it. The
+  choice is written to `VEBuildOptions.h` only when it changes, so switching
+  rebuilds what looks at it without `make clean`. The test tools read that
+  file: build the application first, then the tests, with the same choice.
+  Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
+  `Upload.strings`, never `_()`, or a build without it carries them.
+  Check both builds after a change near it:
+  `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
+  with `youtube=no`.
 
 ## Tests
 
@@ -32,8 +53,11 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
 | `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
 | `Tests/Workers` | | |
+| `Tests/Transcript` | Model or the whole app | speech: transcript, queue, pane; `VETestSpeech` stands in for the recognizer, `VETestFilm` makes a film with a narrated recording; empty with `speech=no` |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
+| `Speech/Tests` | `Speech/*.m` | Foundation, libcurl and ffmpeg only, to be copied like `Voice/`; `SPEECH_MODELS=<folder with ggml-base-q8_0.bin>` lets `t_SpeechReal` really recognize something, otherwise it only says that there is no model. `measure.py` makes the numbers of `Speech/README.md` |
+| `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh
@@ -109,6 +133,11 @@ test display (a window that is typed into, clicks, shortcuts), stops it with
 the global shortcut and measures the files, the captions and the export. It
 types a word that stands for a password and searches every file for it.
 
+`Tests/EndToEnd/speech.sh 77 uitest87 <model> <sound> <word> ...` plays a
+voice into the microphone of a recording and waits for the words in the
+transcript. It needs a speech model and is therefore not in `check.sh`; run
+it after changes to the recording, the queue or the recognizer.
+
 ## Recording
 
 - One ffmpeg writes picture, voice and computer sound into separate files
@@ -121,8 +150,14 @@ types a word that stands for a password and searches every file for it.
   that is left over is offered at the next start.
 - End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
   meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
-- For sound in tests start a pulseaudio of your own with null sinks and set
-  `PULSE_SERVER`; a null sink that slept sends its first sound after 2 to 4 s.
+- Sound is ALSA on Linux, OSS on the BSDs (sndio on OpenBSD), and nothing
+  else has to be installed. The Sound preferences lead ALSA's default device
+  to JACK while JACK runs. A recording uses JACK itself when a server answers
+  at that moment (`VEJackLink`, with `JackSupport` of gershwin-components);
+  without one the computer's own sound cannot be recorded.
+- For sound in tests start a `jackd -d dummy` of your own and set
+  `JACK_DEFAULT_SERVER`, so that the user's server is left alone. `setenv`
+  does not reach the programs an `NSTask` starts; see `t_Workers_Capture`.
 - A popup on the test display opens with press, drag and release; a click
   only opens it.
 - `+[VEEffectCatalog freshEffectWithID:]` returns an owned object.
@@ -136,9 +171,10 @@ and install:
 
 ```sh
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
-  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins librsvg2-bin \
+  melt libmlt-data ffmpeg libfftw3-dev libcurl4-openssl-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
-  fonts-dejavu-core
+  fonts-dejavu-core jackd2 jack-example-tools locales
+gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
 gershwin useradd -m -s /bin/bash uitest81
 ```
 
@@ -225,6 +261,14 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   Its `waitUntilExit` then never returns (an export hung like this).
 - `-[NSApplication stopModal]` from a timer ends the modal loop only with
   the next event; post one in a test (`t_Controllers_ErrorPanel`).
+
+- Programs started by the application get `LC_NUMERIC=C` from
+  `launchRegistered`: with the number rules of a German locale melt lost
+  tracks of the sound. `run-all.sh` repeats four Engine tools with that locale.
+- A desktop whose menu bar runs takes over the menus of the application under
+  test. `E2E_ENV=X=appmenu` does the same on a machine without one.
+- Try window code at `-GSScaleFactor 1.1`: a window has whole sizes, so a
+  height with a fraction is cut off each time it is set.
 
 ## Closing a project
 
@@ -318,6 +362,9 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   `German.lproj/Localizable.strings` (UTF-8); `t_Model_Translations`
   fails on a missing text or a translation that changes the placeholders.
   English gives the effect parameter keys (`gain-b`) their words.
+- Texts about speech use `TL(@"...")` and the table `Transcript.strings`, so
+  that a build with `speech=no` carries none of them
+  (`t_Transcript_Texts`).
 - Never decide what a menu or popup item means by its title: give it a
   tag or represented object, the title changes with the language.
 - Titles in `@{ @"title": ... }` tables and similar literals are easy to

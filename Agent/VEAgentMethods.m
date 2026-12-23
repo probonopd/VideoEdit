@@ -146,7 +146,10 @@ static NSString * const kInstructions =
            title: @"Open Project" changes: YES
      description: @"Opens a project file in a window, or brings its window to "
                   @"the front when it is open. Refused when files of the "
-                  @"project are missing: only the user can say where they are."
+                  @"project are missing: only the user can say where they "
+                  @"are. For a folder that is neither Movies nor that of an "
+                  @"open film the user is asked in the window first; then "
+                  @"the answer is a job."
       properties: @{ @"path": [self string:
                        @"The absolute path of a .veproject file"] }
         required: @[ @"path" ]],

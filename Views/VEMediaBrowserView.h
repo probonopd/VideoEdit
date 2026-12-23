@@ -32,6 +32,11 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
  * rename/remove context menu and drag source support. */
 @interface VEMediaBrowserView : NSView
 
+/* Finds media by something else than its name as well. */
+@property (nonatomic, copy) BOOL (^alsoFinds)(VEMediaAsset *asset,
+                                              NSString *text);
+- (NSSearchField *)searchField;
+
 @property (nonatomic, assign) IBOutlet id <VEMediaBrowserViewDelegate> delegate;
 
 /* Replaces the whole library contents shown by the browser. */

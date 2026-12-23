@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureProcess.h"
+#import "VEJackLink.h"
 #import "VEToolLocator.h"
 #import "NSTask+VELaunch.h"
 
@@ -19,6 +20,7 @@
   NSTask *_task;
   NSPipe *_input;
   NSPipe *_output;
+  VEJackLink *_link;
   NSLock *_lock;
   double _level;
   double _soundTime;
@@ -66,6 +68,7 @@
   [_task release];
   [_input release];
   [_output release];
+  [_link release];
   [_lock release];
   [super dealloc];
 }
@@ -96,7 +99,11 @@ static NSString * const kWrapper =
   [_task setStandardError: log != nil
     ? [NSFileHandle fileHandleForWritingAtPath: log]
     : [NSFileHandle fileHandleWithNullDevice]];
+  _link = [[VEJackLink linkForArguments: arguments] retain];
+  if (_link != nil)
+    [_task setEnvironment: [VEJackLink environment]];
   [_task launchRegistered];
+  [_link start];
   [NSThread detachNewThreadSelector: @selector(readOutput)
                            toTarget: self
                          withObject: nil];
@@ -133,6 +140,7 @@ static NSString * const kWrapper =
                          withBytes: NULL length: 0];
       [pool release];
     }
+  [_link stop];
   [_lock lock];
   _ended = YES;
   [_lock unlock];

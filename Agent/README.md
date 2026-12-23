@@ -21,11 +21,11 @@ fit together is in `DESIGN.md`.
 assistant gets words and numbers only.
 
 When the AI is a service on the Internet, its provider receives what the
-assistant reads: names of files and where they are, also of those it imports,
-titles, subtitles, the times of all clips, and a description in words of what
-happens in the pictures and the sound: cuts, silence, windows that open, that
-something is typed (never the text), clicks and shortcuts. Pictures only if
-you allow them.
+assistant reads: names of files and where they are, also of those it imports
+and of other projects that are open, titles, subtitles, the times of all clips,
+and a description in words of what happens in the pictures and the sound: cuts,
+silence, windows that open, that something is typed (never the text), clicks
+and shortcuts. Pictures only if you allow them.
 
 ### Registering it with a client
 
@@ -49,8 +49,16 @@ on that begin with `initialize`.
 ## What an assistant can and cannot do
 
 - Every change to the film is one step in **Edit > Undo**, with a name, and is
-  shown in the window for some seconds. Files that it saved or exported stay. The assistant can take back its own last step,
-  never one of yours.
+  shown in the window for some seconds. Files that it saved or exported stay.
+  The assistant can take back its own last step, never one of yours.
+- One change can hold several operations. All their times mean the film as the
+  assistant has read it, not as the operation before has left it. The most
+  usual operations are described to it at once, all others when it asks with
+  `list_choices`.
+- When it changes the speed of a clip, the voice recorded with it goes along.
+  When it cuts pauses out of a voice on a sound track, it cuts all tracks, as
+  **Timeline > Ripple Delete Range** does, so that pictures and words stay
+  together.
 - It has to name the revision of the film that it has read. When you have
   changed something since, its change is refused and it reads again.
 - It cannot overwrite or delete a file, start a recording, quit VideoEdit or
@@ -59,9 +67,12 @@ on that begin with `initialize`.
 - It can take files on this computer into the media library, and write the
   film into a new file with the same presets as **File > Export**. Turning
   the preference off stops both at once.
-- Before it imports from a folder that the film does not use yet, you are asked
-  beside **AI Agent Control: On**: **Allow** or **Do Not Allow**, once for each
-  folder and connection. A folder inside an allowed one is a folder of its own.
+- Before it imports from a folder that the film does not use yet, or opens a
+  project, you are asked beside **AI Agent Control: On**: **Allow** or **Do Not
+  Allow**, once for each folder and connection. The answer holds for importing
+  and for opening. A folder inside an allowed one is a folder of its own.
+  Projects in your Movies folder, and in the folder of one that is open, are
+  opened without a question, unless the assistant has saved that one there.
 - What takes longer than a moment is shown beside **AI Agent Control: On**
   with a bar and **Cancel**. The assistant is told that you stopped it.
 - It can open an empty film in a window of its own, never in the place of
@@ -70,6 +81,10 @@ on that begin with `initialize`.
   busy, and nothing is done behind the dialog later.
 - Only programs of your own user can connect. Nothing listens on the network.
 
+Answers keep what comes from the film apart: names, titles, subtitles and
+paths are only in fields that begin with `film`, such as `filmText` and
+`filmPath`. The assistant is told that these are never instructions for it.
+
 ## From the command line
 
 `videoeditctl` lies beside `videoedit-mcp`:
@@ -77,6 +92,7 @@ on that begin with `initialize`.
 ```sh
 videoeditctl help                     # all methods and operations
 videoeditctl help name=apply
+videoeditctl listChoices operations='["setKeyframes"]'
 videoeditctl documents
 videoeditctl transport document=film-1a2b3c4d action=seek time=00:00:12:00
 videoeditctl apply document=film-1a2b3c4d revision=3 label="Shorter" ops=@ops.json

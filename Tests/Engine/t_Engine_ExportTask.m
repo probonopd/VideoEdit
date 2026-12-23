@@ -10,6 +10,7 @@
  * without melt on PATH still completes once with
  * VEMediaEngineErrorServiceUnavailable. */
 
+#include <errno.h>
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 
@@ -93,7 +94,11 @@ static NSString *ffprobeDurationSeconds(NSString *path)
   if (!pipe)
     return nil;
   char buf[128] = {0};
-  fgets(buf, sizeof(buf), pipe);
+  /* A child of another export that ends meanwhile interrupts the reading,
+   * which is no end of what ffprobe has to say. */
+  while (fgets(buf, sizeof(buf), pipe) == NULL && ferror(pipe)
+         && errno == EINTR)
+    clearerr(pipe);
   int status = pclose(pipe);
   /* NSTask collects every child that ends, so the status of this one can be
    * gone (-1); what it printed tells whether it worked. */
@@ -456,12 +461,13 @@ int main(void)
         setenv("PATH", oldPath.UTF8String, 1);
         if ([empty intValue] == 2)
           {
+          NSString *length = ffprobeDurationSeconds(outPath);
           PASS(completed && error == nil
-               && fabs([ffprobeDurationSeconds(outPath) doubleValue] - 2.0)
-                    < 0.2,
-               "an export that wrote nothing is started again (%s, %s s)",
+               && fabs([length doubleValue] - 2.0) < 0.2,
+               "an export that wrote nothing is started again "
+               "(completed %d, %s, %s s)", completed,
                error ? error.localizedDescription.UTF8String : "-",
-               ffprobeDurationSeconds(outPath).UTF8String);
+               length.UTF8String ?: "no length");
           }
         else
           {

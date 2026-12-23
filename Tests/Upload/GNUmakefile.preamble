@@ -1,0 +1,6 @@
+# The layer must build from Foundation and libcurl alone: no AppKit, no
+# other layer of the application but the task launcher of the helpers.
+ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
+	-I../../Upload -I../../Model -I../..
+ADDITIONAL_CPPFLAGS += -DVE_UPLOAD_TEST_HOOK=1 $(shell pkg-config --cflags libcurl)
+ADDITIONAL_TOOL_LIBS += $(shell pkg-config --libs libcurl)

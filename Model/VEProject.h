@@ -40,6 +40,9 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 /* Subtitles of the finished film, in the order they are shown; they are
  * burned in on export and shown in the preview. */
 @property (nonatomic, readonly, copy) NSArray<VESubtitle *> *subtitles;
+/* What the user made of words that were recognized wrongly: by the ID of the
+ * media, the texts by the key of the word (VESpokenWord). */
+@property (nonatomic, copy) NSDictionary *spokenCorrections;
 @property (nonatomic, strong) VEProjectMetadata *metadata;
 @property (nonatomic, readonly, strong) NSMutableArray<VEMediaAsset *> *assets;
 @property (nonatomic, strong) VETimeline *timeline;

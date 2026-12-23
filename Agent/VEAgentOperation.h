@@ -112,10 +112,6 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
  * cut it into pieces; the clip itself when none has all of them. */
 - (VEClip *)partOfClip:(VEClip *)clip atTimes:(NSArray<NSNumber *> *)times;
 
-/* For what the user should know about although it was done as asked. */
-- (void)warn:(NSString *)sentence;
-- (NSArray<NSString *> *)warnings;
-
 /* The steps so far. What a step does afterwards holds on to the step, and
  * with it to the whole film, until -end lets go of all of them. */
 @property (nonatomic, readonly) NSMutableArray<VEAgentStep *> *steps;

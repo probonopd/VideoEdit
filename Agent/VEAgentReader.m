@@ -6,6 +6,11 @@
 
 #import "VEAgentReaderPrivate.h"
 
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VEAgentReader+Transcript.h"
+#endif
+
 #import "VETimecode.h"
 
 #include <math.h>
@@ -122,6 +127,9 @@ static NSNumber *CheckedTime (id value, NSString *name, double fps,
       [all addObjectsFromArray: [self choiceMethods]];
       [all addObjectsFromArray: [self analyzeMethods]];
       [all addObjectsFromArray: [self pictureMethods]];
+#if VE_SPEECH
+      [all addObjectsFromArray: [self transcriptMethods]];
+#endif
       methods = [all copy];
     }
   return methods;

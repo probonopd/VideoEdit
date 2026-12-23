@@ -16,6 +16,7 @@
 #import "VideoDocument.h"
 #import "MainWindowController.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VETimeline.h"
 #import "ViewerController.h"
 #import "MediaLibraryController+Recording.h"
@@ -640,7 +641,7 @@ static const CGFloat kControlWidth = 280.0;
   VEClip *clip = [selected firstObject];
   return !_voiceOver && [selected count] == 1
     && fabs(clip.timelineStart - now) < 1e-3
-    && [controller eventsFileOfClip: clip] != nil ? clip.timelineEnd : now;
+    && [_document.project eventsFileOfClip: clip] != nil ? clip.timelineEnd : now;
 }
 
 - (void)startRecording

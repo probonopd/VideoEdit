@@ -40,6 +40,22 @@ VEAgentOperationError (NSInteger operation, NSString *format, ...)
                                         @(operation) }];
 }
 
+NSDictionary *
+VEAgentErrorObject (NSError *error)
+{
+  NSMutableDictionary *object = [NSMutableDictionary dictionaryWithDictionary:
+    @{ @"code": @([error code]),
+       @"message": [error localizedDescription] }];
+  if (![[error domain] isEqualToString: VEAgentErrorDomain])
+    return object;
+  NSMutableDictionary *data =
+    [NSMutableDictionary dictionaryWithDictionary: [error userInfo]];
+  [data removeObjectForKey: NSLocalizedDescriptionKey];
+  if ([data count] > 0)
+    object[@"data"] = data;
+  return object;
+}
+
 BOOL
 VEAgentIsBoolean (id value)
 {

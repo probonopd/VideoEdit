@@ -15,6 +15,9 @@ named in it.
 | Controls | Does | Tip | Undo | German | Keys | Nothing |
 | --- | --- | --- | --- | --- | --- | --- |
 | Toolbar | ok | ok | ok | ok | n.a. | ok |
+| Switch between Media and Transcript | ok | ok | n.a. | ok | ok | ok |
+| Transcript: search, previous and next place, Speech, the button of the notice | ok | ok | ok | ok | ok | ok |
+| Transcript: the words, a click goes there, a double click corrects, Delete cuts | ok | ok | ok | ok | ok | n.a. |
 | Library: search, sorting, Import Media | ok | ok | n.a. | ok | ok | ok |
 | Viewer: start, back, Play, forward, end, Full Screen | ok | ok | n.a. | ok | ok | ok |
 | Viewer: position slider | ok | ok | n.a. | ok | ok | ok |
@@ -45,6 +48,7 @@ named in it.
 | VideoEdit, File, Edit, Clip, Playback, View, Window, Help | ok | n.a. | ok | ok | ok | ok |
 | Timeline | ok | n.a. | ok | ok | ok | ok |
 | Of a clip, a cut, a subtitle, the ruler (with the range from In to Out), a track, the empty timeline | ok | n.a. | ok | ok | n.a. | ok |
+| Of the transcript, Timeline > Speech | ok | ok | ok | ok | ok | ok |
 | Of the library | ok | n.a. | ok | ok | n.a. | ok |
 
 ## Panels and dialogs
@@ -63,6 +67,9 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Zoom to Clicks, Shorten Waiting | ok | ok | ok | ok | ok | n.a. |
 | Rectangle on the picture (Zoom to Area, Hide Area, White Balance) | ok | n.a. | ok | ok | 1 | n.a. |
 | Preferences | ok | ok | n.a. | ok | ok | n.a. |
+| Speech Recognition: model, its button, language | ok | ok | n.a. | ok | ok | ok |
+| Shorten Pauses, Chapters from Pauses | ok | ok | ok | ok | ok | n.a. |
+| Upload to YouTube, its progress window | ok | ok | n.a. | ok | - | n.a. |
 | New Project | ok | ok | n.a. | ok | ok | n.a. |
 | Speed, Duration, Custom Size | ok | ok | ok | ok | ok | n.a. |
 | Marker, Rename Media | ok | ok | ok | ok | ok | n.a. |

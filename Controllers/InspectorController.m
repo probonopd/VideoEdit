@@ -428,6 +428,12 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
     {
       if ([self rowIsAtDefault: row])
         continue;
+      if (row.clipsCommand != nil)
+        {
+          [commands addObject:
+            row.clipsCommand(_clips, row.defaultValue, nil)];
+          continue;
+        }
       if (row.reset != nil || row.change != nil)
         {
           [changes addObject: row];
@@ -552,7 +558,9 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
       [self showValuesExceptIn: nil];
       return;
     }
-  if (value != nil)
+  if (value != nil && row.clipsCommand != nil)
+    [commands addObject: row.clipsCommand(_clips, value, row.identifier)];
+  else if (value != nil)
     for (id target in [self targets])
       {
         VECommand *command = row.command != nil

@@ -14,6 +14,7 @@
 #import "MainWindowController.h"
 #import "TimelineController+ClipSettings.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip+Edits.h"
 #import "VEClip+Frame.h"
 #import "VEDuckingEffect.h"
 #import "VEEditingCommands.h"
@@ -21,7 +22,9 @@
 #import "VEMediaAsset.h"
 #import "VEMenuChoices.h"
 #import "VENumberText.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
+#import "VESpeedCommand.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
@@ -44,28 +47,21 @@ static const double kCustomSpeed = 0.0;
 - (BOOL)clipIsStill:(VEClip *)clip
 {
   return clip.isTitleClip
-    || [_document.project assetWithID: clip.assetID].mediaType
+    || [_document.project assetOfClip: clip].mediaType
          == VEMediaTypeImage;
 }
 
-/* Media that is missing from the library may well have both. */
-- (BOOL)clipHasPicture:(VEClip *)clip
-{
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  return asset == nil || asset.mediaType != VEMediaTypeAudio;
-}
-
+/* Media that is missing from the library may well have some. */
 - (BOOL)clipHasSound:(VEClip *)clip
 {
-  if (clip.isTitleClip || clip.isFrozen || [self clipIsStill: clip])
-    return NO;
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  return asset == nil || asset.hasAudio;
+  VEProject *project = _document.project;
+  return [project hasSound: clip]
+    || (![project isStill: clip] && [project assetOfClip: clip] == nil);
 }
 
 - (NSArray<VEInspectorSection *> *)sectionsForClip:(VEClip *)clip
 {
-  BOOL picture = [self clipHasPicture: clip];
+  BOOL picture = [_document.project hasPicture: clip];
   BOOL sound = [self clipHasSound: clip];
   NSMutableArray *sections = [NSMutableArray array];
   if (clip.isTitleClip)
@@ -280,16 +276,19 @@ static const double kCustomSpeed = 0.0;
                              fps: inspector.document.project.settings.fps];
   };
   duration.command = ^VECommand *(VEClip *target, id value) {
+    VEProject *project = inspector.document.project;
     double seconds = [VETimecode secondsFromString: value
                              fps: inspector.document.project.settings.fps];
-    if (seconds <= 0.0)
+    if (seconds < VEShortestClip
+        || ([project isStill: target] && seconds > VELongestStill))
       return nil;
     /* Trimming one clip of several moves the next one before its turn, so
      * a fixed end would be in the wrong place by then. */
     if (several)
       return [inspector commandForClip: target named: _(@"Trim Clip") key: nil
                               mutation: ^(VEClip *trimmed) {
-        [trimmed setTimelineEndTime: trimmed.timelineStart + seconds];
+        [trimmed setTimelineEndTime: [project endOfClip: trimmed
+                                           withDuration: seconds]];
       }];
     return [[[VETrimClipCommand alloc]
       initWithTimeline: inspector.document.project.timeline
@@ -311,10 +310,7 @@ static const double kCustomSpeed = 0.0;
   label.undoName = _(@"Label Color");
   label.toolTip =
     _(@"A color for the clip in the timeline, to group clips or to find one again. It is not part of the film");
-  NSMenu *colors = [[NSMenu alloc] init];
-  [VEMenuChoices addLabelColorsToMenu: colors target: nil action: NULL];
-  label.choices = [VEInspectorRow choicesFromMenu: colors];
-  [colors release];
+  label.choices = [VEMenuChoices labelColorChoices];
   id none = label.choices[0][1];
   label.defaultValue = none;
   label.value = ^id (VEClip *target) {
@@ -371,11 +367,14 @@ static const double kCustomSpeed = 0.0;
               toolTip: _(@"Let all selected clips end at the same time of their media as the first one")
               perform: ^(id sender) {
                 (void)sender;
+                VEProject *project = inspector.document.project;
                 double point = [[[inspector shownClips] firstObject] sourceOut];
                 [inspector changeClipsNamed: _(@"Set Out Point")
                                    mutation: ^(VEClip *target) {
+                  double media = [project mediaLengthOfClip: target];
                   if (point > target.sourceIn)
-                    target.sourceOut = point;
+                    target.sourceOut = media > 0.0 ? MIN(point, media)
+                                                   : point;
                 }];
               }]];
 }
@@ -463,6 +462,10 @@ static const double kCustomSpeed = 0.0;
                                     ofClip: target edge: edge];
   };
   [section.rows addObject: length];
+  NSString *shortened =
+    [_document.project.timeline noteOnTransitionAtEdge: edge ofClip: clip];
+  if (shortened != nil)
+    [section.rows addObject: [VEInspectorRow noteWithText: shortened]];
 }
 
 #pragma mark - Speed
@@ -495,10 +498,13 @@ static const double kCustomSpeed = 0.0;
         return speed[1];
     return @(kCustomSpeed);
   };
-  preset.change = ^(VEClip *target, id value) {
-    target.speed = [value doubleValue];
-    /* A speed that changes on the way would win over this one. */
-    [target.speedKeyframes removeAllObjects];
+  /* The voice that was recorded with a clip goes along. */
+  preset.clipsCommand = ^VECommand *(NSArray *clips, id value, NSString *key) {
+    VESpeedCommand *command = [[[VESpeedCommand alloc]
+      initWithProject: inspector->_document.project clips: clips
+                speed: [value doubleValue] keepsPitch: nil] autorelease];
+    command.coalescingKey = key;
+    return command;
   };
   /* Any speed can be typed in the field below. */
   preset.intercept = ^BOOL (id value) {
@@ -512,11 +518,12 @@ static const double kCustomSpeed = 0.0;
 
   VEInspectorRow *speed = [self numberOfProperty: @"speed" named: @"speed"
                                            label: @"" factor: 1.0
-                                         minimum: VEMinimumSpeed maximum: 8.0
+                                         minimum: VESlowestSpeed maximum: 8.0
                                          neutral: 1.0 format: @"%.2fx"];
-  speed.highest = VEMaximumSpeed;
+  speed.highest = VEFastestSpeed;
   speed.logarithmic = YES;
-  speed.change = preset.change;
+  speed.change = nil;
+  speed.clipsCommand = preset.clipsCommand;
   speed.undoName = _(@"Change Speed");
   speed.toolTip = preset.toolTip;
   [section.rows addObject: speed];
@@ -708,7 +715,7 @@ static const double kCustomSpeed = 0.0;
                     toolTip: _(@"How long the video takes to disappear at the end of the clip, to black or to the track below")]];
 
   if (clip.fillsFrame
-      || [_document.timelineController clipHasOtherShape: clip])
+      || [_document.project hasOtherShape: clip])
     [section.rows addObject: [self conformRowForClip: clip]];
 
   BOOL overlay = [self kindOfTrackWithClip: clip] == VETrackKindOverlay;
@@ -720,13 +727,16 @@ static const double kCustomSpeed = 0.0;
       motion.undoName = _(@"Motion");
       motion.toolTip =
         _(@"Slowly pans or zooms over a still image, also known as the Ken Burns effect. Use it to bring life into photos");
-      NSMenu *menu = [[NSMenu alloc] init];
-      [VEMenuChoices addMotionPresetsToMenu: menu];
+      /* A menu made here for every clip of a selection took most of the
+       * time of Select All. */
+      NSMutableArray<NSArray *> *choices = [NSMutableArray arrayWithArray:
+        [VEMenuChoices motionPresetChoices]];
       if (clip.isTitleClip)
-        [[menu itemWithTag: VEAutoMotionPresetNone] setTitle:
-          [VEMenuChoices ownMotionOfTitlePayload: clip.titlePayload]];
-      motion.choices = [VEInspectorRow choicesFromMenu: menu];
-      [menu release];
+        for (NSUInteger i = 0; i < [choices count]; i++)
+          if ([choices[i][1] integerValue] == VEAutoMotionPresetNone)
+            choices[i] = @[ [VEMenuChoices ownMotionOfTitlePayload:
+                               clip.titlePayload], choices[i][1] ];
+      motion.choices = choices;
       motion.defaultValue = @(VEAutoMotionPresetNone);
       motion.value = ^id (VEClip *target) {
         return @(target.autoMotionPreset);
@@ -851,28 +861,13 @@ static const double kCustomSpeed = 0.0;
   return row;
 }
 
-/* How far the sliders move the picture: once across the frame, or as far
- * as there is more of one that fills it. */
-- (NSSize)reachOfClip:(VEClip *)clip
-{
-  VEProjectSettings *settings = _document.project.settings;
-  NSSize frame = NSMakeSize(settings.width, settings.height);
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  if (![clip coversFrame] || asset.width <= 0 || asset.height <= 0)
-    return frame;
-  double scale =
-    [VEClip scaleOfPictureOfSize: NSMakeSize(asset.width, asset.height)
-                         inFrame: frame covering: YES];
-  return NSMakeSize(
-    MAX(frame.width, ceil((asset.width * scale - frame.width) / 2.0)),
-    MAX(frame.height, ceil((asset.height * scale - frame.height) / 2.0)));
-}
-
 - (VEInspectorSection *)placementSectionOpen:(BOOL)open
                                      forClip:(VEClip *)clip
                                       within:(NSString *)parent
 {
-  NSSize reach = [self reachOfClip: clip];
+  /* Once across the frame, or as far as there is more of a picture that
+   * fills it. */
+  NSSize reach = [_document.project reachOfClip: clip];
   double width = reach.width, height = reach.height;
   /* Of a clip above the storyline this is what matters most; the storyline
    * normally fills the frame. */

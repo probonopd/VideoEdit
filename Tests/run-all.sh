@@ -13,7 +13,15 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading Upload Transcript Speech)
+# A build with speech=no has neither.
+if grep -q 'define VE_SPEECH 0' VEBuildOptions.h; then
+  known=()
+  for layer in "${layers[@]}"; do
+    case "$layer" in Transcript|Speech) ;; *) known+=("$layer");; esac
+  done
+  layers=("${known[@]}")
+fi
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
@@ -42,12 +50,16 @@ for ((slot = 0; slot < jobs; slot++)); do
   DISPLAYS+="$(tr -d '\n' <"$TEMP/display") "
 done
 
-# Voice/ can be copied to other applications, so its tests are inside it.
-folder() { [ "$1" = Voice ] && echo Voice/Tests || echo "Tests/$1"; }
+# Voice/ and Speech/ can be copied to other applications, so their tests are
+# inside them.
+folder() {
+  case "$1" in Voice|Speech) echo "$1/Tests";; *) echo "Tests/$1";; esac
+}
 export -f folder
 
 run_tool() {
-  layer=$1 tool=$2 log=$LOGS/$tool.log
+  layer=$1 tool=$2 log=$LOGS/$tool${3:+.$3}.log
+  [ -z "$3" ] || export LANG=$3
   displays=($DISPLAYS)
   export DISPLAY=":${displays[$SLOT]}"
   cd "$(folder "$layer")" || exit 1
@@ -61,7 +73,7 @@ run_tool() {
   state=ok
   [ $code -eq 0 ] && [ "$failed" -eq 0 ] && [ "$passed" -gt 0 ] || state=FAIL
   printf '%-4s %-44s passed %4d failed %3d exit %d\n' \
-    $state "$tool" "$passed" "$failed" $code
+    $state "$tool${3:+ $3}" "$passed" "$failed" $code
 }
 export -f run_tool
 
@@ -72,14 +84,29 @@ for layer in "${layers[@]}"; do
       || { find . -name '*.m.d' -delete; make; }; }) \
     >"$LOGS/build-$layer.log" 2>&1 \
     || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
-  for source in "$(folder "$layer")"/t_*.m; do
-    echo "$layer $(basename "$source" .m)"
+  for source in "$(folder "$layer")"/t_*.m "$(folder "$layer")"/t_*.mm; do
+    [ -e "$source" ] || continue
+    # A build with youtube=no has no tools of the upload.
+    case "$source" in *Upload*)
+      grep -q 'define VE_UPLOAD 0' VEBuildOptions.h && continue;;
+    esac
+    name=$(basename "$source")
+    echo "$layer ${name%%.*}"
   done
 done >"$LOGS/list"
+# Where 1.5 is written 1,5 exports lost their sound. German number rules are
+# tried where the machine has them: "localedef -i de_DE -f UTF-8 de_DE.UTF-8".
+german=$(locale -a 2>/dev/null | grep -iE '^de_DE\.utf-?8$' | head -n 1)
+if [ -n "$german" ]; then
+  grep -E ' t_Engine_(SoundMix|MediaSet|ExportFilm|ExportTask)$' "$LOGS/list" \
+    | sed "s/$/ $german/" >>"$LOGS/list"
+else
+  echo "note: no German locale, its number rules are not tried"
+fi
 grep '^FAIL' "$LOGS/list"
 # The longest go first, so that none of them is left over at the end.
-long='t_Controllers_UndoAudit$|t_Controllers_ExportRun$|t_Soak_Editing$'
+long='t_Controllers_UndoAudit$|t_Engine_MediaSet|t_Controllers_ExportRun$|t_Soak_Editing$'
 { grep -E "$long" "$LOGS/list"; grep -vE "^FAIL|$long" "$LOGS/list"; } \
-  | xargs --process-slot-var=SLOT -P "$jobs" -L 1 bash -c 'run_tool "$0" "$1"' | sort -k2 | tee "$LOGS/summary"
+  | xargs --process-slot-var=SLOT -P "$jobs" -L 1 bash -c 'run_tool "$0" "$1" "$2"' | sort -k2 | tee "$LOGS/summary"
 echo "logs in $LOGS"
 ! grep -q '^FAIL' "$LOGS/list" "$LOGS/summary"

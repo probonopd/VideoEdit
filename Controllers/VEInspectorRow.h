@@ -54,6 +54,12 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 @property (nonatomic, copy) void (^change)(id target, id value);
 @property (nonatomic, copy) VECommand *(^command)(id target, id value);
 
+/* The same for all clips at once, for an edit that has to see them together;
+ * the key makes one step of what a slider sends. */
+@property (nonatomic, copy) VECommand *(^clipsCommand)(NSArray *clips,
+                                                       id value,
+                                                       NSString *key);
+
 /* Takes care of a value that is no edit, such as a choice that only leads
  * elsewhere, and returns YES then. */
 @property (nonatomic, copy) BOOL (^intercept)(id value);

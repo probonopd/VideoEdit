@@ -8,8 +8,6 @@
 #import "VEClip.h"
 
 /* The speeds a clip can be given. */
-extern const double VEMinimumSpeed;
-extern const double VEMaximumSpeed;
 
 /* How long a fade chosen from the menu takes. */
 extern const double VEMenuFadeSeconds;
@@ -34,7 +32,7 @@ extern const double VEMenuFadeSeconds;
               named:(NSString *)name
            mutation:(void (^)(VEClip *clip))mutation;
 
-/* Raises NSInvalidArgumentException outside of the speeds above. */
+/* Raises NSInvalidArgumentException outside of VESlowestSpeed and VEFastestSpeed. */
 - (void)setSpeedForSelectedClips:(double)speed;
 - (void)setSpeedForSelectedClips:(double)speed keepsPitch:(BOOL)keepsPitch;
 - (void)setReversedForSelectedClips:(BOOL)reversed;
@@ -80,7 +78,6 @@ extern const double VEMenuFadeSeconds;
 - (void)rotateSelectedClipsBy:(double)degrees;
 /* Clips whose picture has another shape than the frame of the film: they
  * are fitted into it or fill it. */
-- (BOOL)clipHasOtherShape:(VEClip *)clip;
 - (NSArray<VEClip *> *)selectedClipsOfOtherShape;
 - (void)setFillsFrameForSelectedClips:(BOOL)fills;
 

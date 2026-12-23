@@ -9,6 +9,9 @@ ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib)
 # Recording: windows of other applications, keys that work everywhere.
 ADDITIONAL_GUI_LIBS += -lX11 -lXi -lXrandr
 
+# Whether a JACK server runs; libjack itself is loaded only when it is there.
+ADDITIONAL_GUI_LIBS += -lSoundBackend
+
 # Headers live in per-layer directories; sources import them flat as
 # #import "VEFoo.h".
 ADDITIONAL_INCLUDE_DIRS += \
@@ -22,3 +25,14 @@ ADDITIONAL_INCLUDE_DIRS += \
 	-IPanels \
 	-IVoice \
 	-IAgent
+
+ifneq ($(speech),no)
+ADDITIONAL_INCLUDE_DIRS += -ITranscript -ISpeech
+ADDITIONAL_CPPFLAGS += $(SPEECH_CPPFLAGS)
+ADDITIONAL_GUI_LIBS += $(SPEECH_LIBS)
+endif
+ifneq ($(youtube),no)
+ADDITIONAL_INCLUDE_DIRS += -IUpload
+ADDITIONAL_CPPFLAGS += $(UPLOAD_CPPFLAGS)
+ADDITIONAL_GUI_LIBS += $(UPLOAD_LIBS)
+endif
