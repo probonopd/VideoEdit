@@ -56,4 +56,5 @@ else
 endif
 
 # The panels of the upload are in Panels/ like all others.
-UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m)
+UPLOAD_PANELS = $(wildcard $(OPTIONS_PREFIX)Panels/VEUpload*.m) \
+	$(wildcard $(OPTIONS_PREFIX)Panels/VELive*.m)
