@@ -1395,3 +1395,24 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Neither picture nor sound arrived, so the recording could not begin.";
 "This angle is shown already." = "This angle is shown already.";
+
+/* AI Agent Control */
+"AI Agents" = "AI Agents";
+"Allow AI Agent Control" = "Allow AI Agent Control";
+"Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips." = "Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips.";
+"Allow Pictures of the Film" = "Allow Pictures of the Film";
+"Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers." = "Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers.";
+"Copy Connection Command" = "Copy Connection Command";
+"Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server." = "Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server.";
+"AI Agent Control cannot be turned on." = "AI Agent Control cannot be turned on.";
+"AI Agent Control: On" = "AI Agent Control: On";
+"AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
+"An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
+"AI agent: %@" = "AI agent: %@";
+"Undo %@" = "Undo %@";
+"The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
+"The folder %@ must belong to you, and nobody else may be able to write to it." = "The folder %@ must belong to you, and nobody else may be able to write to it.";
+"%@ is in the way. It is not a socket and was left alone." = "%@ is in the way. It is not a socket and was left alone.";
+"Another VideoEdit is already connected to AI agents. Only one at a time can be." = "Another VideoEdit is already connected to AI agents. Only one at a time can be.";
+"The socket %@ cannot be opened: %s." = "The socket %@ cannot be opened: %s.";
+"The path of the socket is too long: %@" = "The path of the socket is too long: %@";

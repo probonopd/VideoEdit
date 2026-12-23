@@ -56,6 +56,9 @@ extern NSString * const VECommandStackDidChangeNotification;
 @property (nonatomic, readonly) BOOL canUndo;
 @property (nonatomic, readonly) BOOL canRedo;
 @property (nonatomic, readonly, copy) NSString *topUndoCommandName;
+/* The command that -undo takes back, or nil: to find out whose step it is,
+ * which its name does not tell. */
+@property (nonatomic, readonly) VECommand *topUndoCommand;
 @property (nonatomic, readonly, copy) NSString *topRedoCommandName;
 
 /* Executes, then pushes onto the undo history (clearing redo). When the
