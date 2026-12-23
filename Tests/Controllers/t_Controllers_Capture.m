@@ -248,7 +248,10 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   RunUntil(1.0, ^{ return NO; });
   PASS(fabs([panel capture].session.elapsed - paused) < 0.01,
        "the time stands still during a pause");
+  VECaptureMessage *message = [[panel capture] valueForKey: @"_message"];
+  PASS([message isVisible], "and the screen says that nothing is recorded");
   [[panel capture] togglePause: nil];
+  PASS(![message isVisible], "but not when it goes on");
   RunUntil(10.0, ^{
     return (BOOL)([panel capture].state == VECaptureStateRecording); });
   RunUntil(1.0, ^{ return NO; });

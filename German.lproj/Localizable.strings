@@ -1397,3 +1397,4 @@
 "%1$@ stops, %2$@ pauses" = "%1$@ beendet, %2$@ pausiert";
 "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Startet oder beendet die Aufnahme. Sie wird danach an der Abspielposition oder hinter der eben gemachten Aufnahme in den Film und in die Mediathek eingefügt.";
 "Choose a microphone" = "Wählen Sie ein Mikrofon";
+"Paused at %1$@. %2$@ continues, %3$@ stops" = "Pausiert bei %1$@. %2$@ setzt fort, %3$@ beendet";

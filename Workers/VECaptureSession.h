@@ -68,6 +68,9 @@ extern NSString * const VECaptureErrorDomain;
 - (BOOL)start:(NSError **)error;
 - (void)pause;
 - (BOOL)resume:(NSError **)error;
+/* Whether FFmpeg has really ended, so that nothing more gets into the
+ * picture. */
+- (BOOL)hasEndedPart;
 /* After a pause: returns when FFmpeg looks at the screen no more. */
 - (void)waitForEnd;
 /* Lets FFmpeg finish and puts the files into their place. Takes time after

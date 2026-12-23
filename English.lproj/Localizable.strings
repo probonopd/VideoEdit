@@ -1397,3 +1397,4 @@
 "%1$@ stops, %2$@ pauses" = "%1$@ stops, %2$@ pauses";
 "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library.";
 "Choose a microphone" = "Choose a microphone";
+"Paused at %1$@. %2$@ continues, %3$@ stops" = "Paused at %1$@. %2$@ continues, %3$@ stops";

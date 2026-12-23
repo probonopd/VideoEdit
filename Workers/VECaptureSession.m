@@ -419,6 +419,11 @@ static const double kBetweenMoves = 0.15;
   _paused = YES;
 }
 
+- (BOOL)hasEndedPart
+{
+  return _part == nil || [_part hasEnded];
+}
+
 - (BOOL)resume:(NSError **)error
 {
   if (!_paused)

@@ -53,6 +53,7 @@ static const double kSoundNeverCame = 8.0;
   VEScreenOutline *_outline;
   VECaptureMessage *_message;
   VECaptureControl *_control;
+  BOOL _controlIsShown;
   NSRect _frame;
   VEHiddenWindows *_hidden;
   NSString *_problem;
@@ -276,7 +277,7 @@ static const double kSoundNeverCame = 8.0;
   _frame = frame;
   _input.origin = frame.origin;
   [_outline showAround: frame];
-  [_control showBeside: frame];
+  _controlIsShown = [_control showBeside: frame];
 }
 
 - (BOOL)hasRoom
@@ -368,12 +369,29 @@ static const double kSoundNeverCame = 8.0;
       if (_state == VECaptureStateRecording)
         [self watchForTrouble];
     }
+  else if (_state == VECaptureStatePaused)
+    [self showPause];
   if (_ticks % 2 == 0)
     {
       [_control showTime: [self timeText] level: _session.level
                   paused: _state == VECaptureStatePaused];
       [_delegate captureDidChange: self];
     }
+}
+
+/* Where no control says it one would go on talking to nobody. */
+- (void)showPause
+{
+  if (_message == nil || _controlIsShown || [_message isVisible]
+      || ![_session hasEndedPart])
+    return;
+  [_message showBig: nil
+               text: [NSString stringWithFormat:
+                       _(@"Paused at %1$@. %2$@ continues, %3$@ stops"),
+                       [self timeText],
+                       [[VECaptureController pauseShortcut] notation],
+                       [[VECaptureController stopShortcut] notation]]
+             within: _frame atTop: YES];
 }
 
 - (void)beginFilm
@@ -384,7 +402,7 @@ static const double kSoundNeverCame = 8.0;
   _control = [[VECaptureControl alloc]
                initWithTarget: self pauseAction: @selector(togglePause:)
                    stopAction: @selector(stop:)];
-  [_control showBeside: _frame];
+  _controlIsShown = [_control showBeside: _frame];
 }
 
 - (NSString *)timeText
@@ -406,6 +424,7 @@ static const double kSoundNeverCame = 8.0;
   else if (_state == VECaptureStatePaused)
     {
       NSError *error = nil;
+      [_message hide];
       if (![_session resume: &error])
         {
           [self noteProblem: [error localizedDescription]];
