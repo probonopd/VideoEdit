@@ -17,7 +17,8 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
 - The application and document icons are drawn in `Resources/VideoEdit.svg`
-  and `VideoEditProject.svg`; make turns them into PNGs with `rsvg-convert`.
+  and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
+  from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
 
 ## Tests
@@ -136,7 +137,7 @@ and install:
 
 ```sh
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
-  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins librsvg2-bin \
+  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
   fonts-dejavu-core
 gershwin useradd -m -s /bin/bash uitest81

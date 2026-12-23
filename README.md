@@ -79,7 +79,7 @@ VideoEdit is written in Objective-C for GNUstep and uses MLT 7 to play and rende
 ## Building
 
 You need the GNUstep development files with clang and gnustep-make, `pkg-config`, the development files of MLT 7 and
-FFTW 3, `rsvg-convert` and ImageMagick's `convert` for the icons.
+FFTW 3, and `svgconvert` from gershwin-components for the icons.
 
 ```sh
 make
