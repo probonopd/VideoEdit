@@ -798,7 +798,6 @@ static NSString *BitrateText(NSInteger kbps)
   (void)sender;
   [[VEUploadCoordinator sharedCoordinator]
     showForProject: _project
-            engine: _engine
               name: _suggestedName
           playhead: [self playheadTime]
               file: [_outputURL path]];

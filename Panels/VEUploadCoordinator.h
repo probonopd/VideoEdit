@@ -20,7 +20,6 @@
 /* A finished file, or nil: the film is exported for the web first. */
 @property (nonatomic, copy) NSString *file;
 @property (nonatomic, retain) VEProject *project;
-@property (nonatomic, assign) id<VEMediaEngine> engine;
 @property (nonatomic, assign) double playhead;
 @property (nonatomic, assign) BOOL wantsThumbnail;
 @property (nonatomic, assign) BOOL wantsCaptions;
@@ -46,7 +45,6 @@
  * the file that was just exported. Without a client ID a panel says what
  * is missing and how to get one. */
 - (void)showForProject:(VEProject *)project
-                engine:(id<VEMediaEngine>)engine
                   name:(NSString *)name
               playhead:(double)playhead
                   file:(NSString *)file;
@@ -66,6 +64,10 @@
 @property (nonatomic, readonly) BOOL isBusy;
 /* From the dialog, after every check and question. */
 - (void)carryOut:(VEUploadOrder *)order;
+
+/* The picture at a moment as YouTube gets it: from the films themselves,
+ * never from their proxies, at most 1280 x 720. */
++ (NSImage *)thumbnailOfProject:(VEProject *)project atTime:(double)time;
 
 /* The progress window, when it was built. */
 @property (nonatomic, readonly) NSWindow *progressWindow;

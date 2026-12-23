@@ -9,7 +9,7 @@
 #import "VEErrorPanel.h"
 #import "VEExportSettings.h"
 #import "VEFilmExport.h"
-#import "VEMediaEngine.h"
+#import "VEMLTEngine.h"
 #import "VEProject.h"
 #import "VESubtitleFile.h"
 #import "VEUploadAccount.h"
@@ -135,7 +135,6 @@ static const NSInteger kStateQuestions = 60;
 }
 
 - (void)showForProject:(VEProject *)project
-                engine:(id<VEMediaEngine>)engine
                   name:(NSString *)name
               playhead:(double)playhead
                   file:(NSString *)file
@@ -158,7 +157,6 @@ static const NSInteger kStateQuestions = 60;
       return;
     }
   [[VEUploadPanel sharedPanel] showForProject: project
-                                       engine: engine
                                          name: name
                                      playhead: playhead
                                          file: file];
@@ -324,9 +322,20 @@ static const NSInteger kStateQuestions = 60;
 
 /* The picture at the playhead as a JPEG in the private folder; nil with a
  * note when it cannot be made. */
++ (NSImage *)thumbnailOfProject:(VEProject *)project atTime:(double)time
+{
+  VEMLTEngine *engine = [[VEMLTEngine new] autorelease];
+  engine.useProxies = NO;
+  [engine setPreviewSize: NSMakeSize(1280.0, 720.0)];
+  if (![engine synchronizeWithProject: project error: NULL])
+    return nil;
+  return [engine renderFrameAtTime: time];
+}
+
 - (NSString *)writeThumbnail
 {
-  NSImage *image = [_order.engine renderFrameAtTime: _order.playhead];
+  NSImage *image = [VEUploadCoordinator thumbnailOfProject: _order.project
+                                                    atTime: _order.playhead];
   NSData *tiff = [image TIFFRepresentation];
   NSBitmapImageRep *bitmap = tiff == nil ? nil
     : [NSBitmapImageRep imageRepWithData: tiff];

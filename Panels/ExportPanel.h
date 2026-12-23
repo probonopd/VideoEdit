@@ -8,13 +8,11 @@
 
 @class VEProject;
 @class VEExportTask;
-@protocol VEMediaEngine;
 
 @interface ExportPanel : NSObject <NSWindowDelegate>
 
 /* Kept while the panel shows it: the document may be closed meanwhile. */
 @property (nonatomic, retain) VEProject *project;
-@property (nonatomic, assign) id<VEMediaEngine> engine;
 /* The name the output file starts with in the Movies folder, usually the
  * document's; the extension follows the chosen format. */
 @property (nonatomic, copy) NSString *suggestedName;

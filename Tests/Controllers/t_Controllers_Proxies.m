@@ -32,6 +32,10 @@
 #import "VEProxyPreparation.h"
 #import "VERecoveryStore.h"
 #import "VESetProjectValueCommand.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadCoordinator.h"
+#endif
 #import "VETimeline.h"
 #import "VEWaveformStore.h"
 #import "ViewerController.h"
@@ -117,9 +121,8 @@ static BOOL WaitUntil(BOOL (^done)(void), double seconds)
 
 /* 'r' or 'b' for what the viewer's engine shows at a moment, 'x' for
  * something else. */
-static char Shown(VideoDocument *document, double time)
+static char CentreOf(NSImage *image)
 {
-  NSImage *image = [document.engine renderFrameAtTime: time];
   NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:
     [image TIFFRepresentation]];
   if (rep == nil)
@@ -132,6 +135,11 @@ static char Shown(VideoDocument *document, double time)
   if (pixel[2] > 150 && pixel[0] < 80)
     return 'b';
   return 'x';
+}
+
+static char Shown(VideoDocument *document, double time)
+{
+  return CentreOf([document.engine renderFrameAtTime: time]);
 }
 
 static char CentreOfFile(NSString *path)
@@ -233,6 +241,13 @@ int main(void)
   PASS(CentreOfFile(still) == 'r',
        "a still frame is made from the film itself (%c)",
        CentreOfFile(still));
+#if VE_UPLOAD
+  NSImage *thumbnail = [VEUploadCoordinator
+    thumbnailOfProject: automatic.project atTime: 0.5];
+  PASS(CentreOf(thumbnail) == 'r' && [thumbnail size].height == 720.0,
+       "and so is the thumbnail for YouTube (%c, %.0f high)",
+       CentreOf(thumbnail), [thumbnail size].height);
+#endif
   NSError *error = nil;
   NSDictionary *seen = [VEAgentPictures
     pictureOfFilm: [automatic.project plistRepresentation]

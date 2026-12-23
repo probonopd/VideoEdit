@@ -969,7 +969,6 @@ static const CGFloat kCascade = 22.0;
     return;
   ExportPanel *panel = [ExportPanel sharedPanel];
   panel.project = _veDocument.project;
-  panel.engine = (id<VEMediaEngine>)_veDocument.engine;
   panel.suggestedName = [[_veDocument displayName] stringByDeletingPathExtension];
   [panel showExportPanel];
 }

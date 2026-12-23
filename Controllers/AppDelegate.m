@@ -641,7 +641,6 @@ static NSString *KeyFromCharacter(unichar character)
     return;
   [[VEUploadCoordinator sharedCoordinator]
     showForProject: document.project
-            engine: (id<VEMediaEngine>)document.engine
               name: [[document displayName] stringByDeletingPathExtension]
           playhead: [document.timelineController playheadTime]
               file: nil];

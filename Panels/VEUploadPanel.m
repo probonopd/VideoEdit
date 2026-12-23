@@ -32,7 +32,6 @@ static NSString * const kAccessURL =
 @implementation VEUploadPanel
 {
   VEProject *_project;
-  id<VEMediaEngine> _engine;
   double _playhead;
   NSString *_file;
   NSTextField *_filmLabel;
@@ -356,14 +355,12 @@ static NSString * const kAccessURL =
 #pragma mark - Showing
 
 - (void)showForProject:(VEProject *)project
-                engine:(id<VEMediaEngine>)engine
                   name:(NSString *)name
               playhead:(double)playhead
                   file:(NSString *)file
 {
   [_project autorelease];
   _project = [project retain];
-  _engine = engine;
   _playhead = playhead;
   [_file autorelease];
   _file = [file copy];
@@ -387,7 +384,7 @@ static NSString * const kAccessURL =
   [_kidsYes setState: NSOffState];
   [_kidsNo setState: NSOffState];
   [_thumbnailCheckbox setState: NSOffState];
-  [_thumbnailCheckbox setEnabled: engine != nil];
+  [_thumbnailCheckbox setEnabled: [project.timeline totalDuration] > 0.0];
   BOOL hasSubtitles = [project.subtitles count] > 0;
   [_captionsCheckbox setState: NSOffState];
   [_captionsCheckbox setEnabled: hasSubtitles];
@@ -709,7 +706,6 @@ static NSString * const kAccessURL =
   order.metadata = metadata;
   order.file = _file;
   order.project = _project;
-  order.engine = _engine;
   order.playhead = _playhead;
   order.wantsThumbnail = [_thumbnailCheckbox state] == NSOnState;
   order.wantsCaptions = captions;
