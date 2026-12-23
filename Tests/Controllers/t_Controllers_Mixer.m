@@ -67,12 +67,12 @@ int main(void)
   NSArray *sliders = FirstRowSliders(content);
   PASS([sliders count] == 2, "the first track row has two sliders");
 
-  NSTextField *volume = LabelWithText(content, @"Volume");
-  NSTextField *balance = LabelWithText(content, @"Balance");
+  NSTextField *volume = LabelWithText(content, @"Gain");
+  NSTextField *balance = LabelWithText(content, @"Pan");
   PASS(IsCenteredOver(volume, [sliders count] > 0 ? sliders[0] : nil),
-       "\"Volume\" heads the first slider column");
+       "\"Gain\" heads the first slider column");
   PASS(IsCenteredOver(balance, [sliders count] > 1 ? sliders[1] : nil),
-       "\"Balance\" heads the second one");
+       "\"Pan\" heads the second one");
   PASS([sliders count] == 2
        && [[sliders[0] toolTip] hasPrefix: @"Track gain:"]
        && [[sliders[1] toolTip] hasPrefix: @"Pan:"],

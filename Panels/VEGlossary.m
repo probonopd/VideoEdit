@@ -84,10 +84,9 @@
     @[ _(@"Keyframe"),
        _(@"A value at one moment, such as a volume or a position. Between two "
          @"keyframes the value changes smoothly from one to the other.") ],
-    @[ _(@"Lookup Table"),
-       _(@"A file, also called LUT, that says for every color which one "
-         @"takes its place. Cameras and colorists use them to pass on a "
-         @"look.") ],
+    @[ _(@"LUT"),
+       _(@"Lookup table: a file that says for every color which one takes "
+         @"its place. Cameras and colorists use them to pass on a look.") ],
     @[ _(@"Lower Third"),
        _(@"A title at the bottom of the picture, usually with the name "
          @"of the person who speaks.") ],

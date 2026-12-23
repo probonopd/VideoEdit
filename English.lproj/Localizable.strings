@@ -48,7 +48,6 @@
 "Auto (none)" = "Auto (none)";
 "Automatic" = "Automatic";
 "Background:" = "Background:";
-"Balance" = "Balance";
 "Blank Project" = "Blank Project";
 "Blend Mode" = "Blend Mode";
 "Blue" = "Blue";
@@ -64,7 +63,6 @@
 "Center" = "Center";
 "Centered Title" = "Centered Title";
 "Choose File..." = "Choose File...";
-"Choose Lookup Table" = "Choose LUT";
 "Choose a Template" = "Choose a Template";
 "Choose the folder the media was moved to" = "Choose the folder the media was moved to";
 "Clear Recent Items" = "Clear Recent Items";
@@ -113,7 +111,6 @@
 "Elapsed: 00:00" = "Elapsed: 00:00";
 "Empty timeline with default tracks" = "Empty timeline with default tracks";
 "Enter Full Screen" = "Enter Full Screen";
-"Enter title text" = "Enter title text";
 "Enter watermark text" = "Enter watermark text";
 "Entire Screen" = "Entire Screen";
 "Exclusion" = "Exclusion";
@@ -144,7 +141,6 @@
 "Font:" = "Font:";
 "Format:" = "Format:";
 "Frame Rate:" = "Frame Rate:";
-"Frame Size:" = "Frame Size:";
 "From:" = "From:";
 "Full Screen" = "Full Screen";
 "Full Screen (Shift Command F)" = "Full Screen (Shift Command F)";
@@ -177,8 +173,6 @@
 "Include Chapter Markers" = "Include Chapter Markers";
 "Inspector" = "Inspector";
 "Intel GPU detected - VAAPI available" = "Intel GPU detected - VAAPI available";
-"Intel VAAPI (via iHD driver)" = "Intel VAAPI (via iHD driver)";
-"Invalid Settings" = "Invalid Settings";
 "Kind" = "Kind";
 "Label Color" = "Label Color";
 "Large" = "Large";
@@ -188,7 +182,6 @@
 "Locate Folder..." = "Locate Folder...";
 "Locate Missing Media" = "Locate Missing Media";
 "Looks" = "Looks";
-"Lookup Table" = "Lookup Table";
 "Lower Third" = "Lower Third";
 "MP4" = "MP4";
 "Marker" = "Marker";
@@ -241,7 +234,6 @@
 "Open Recent" = "Open Recent";
 "Open..." = "Open...";
 "Orange" = "Orange";
-"Output Path:" = "Output Path:";
 "Overlay" = "Overlay";
 "Pan Left" = "Pan Left";
 "Pan Right" = "Pan Right";
@@ -251,8 +243,6 @@
 "Pause" = "Pause";
 "Play" = "Play";
 "Play / Pause" = "Play / Pause";
-"Play Backwards" = "Play Backwards";
-"Play Forwards" = "Play Forwards";
 "Play or Pause (Space)" = "Play or Pause (Space)";
 "Play or pause the timeline" = "Play or pause the timeline";
 "Play/Pause" = "Play/Pause";
@@ -452,7 +442,6 @@
 "Window" = "Window";
 "Wipe Left" = "Wipe Left";
 "Wipe Right" = "Wipe Right";
-"Write After:" = "Write After:";
 "Yellow" = "Yellow";
 "YouTube Intro" = "YouTube Intro";
 "Zoom" = "Zoom";
@@ -830,7 +819,6 @@
 "None of the missing files is in this folder." = "None of the missing files is in this folder.";
 "Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File." = "Files are found by their name and by what is in them. A file that has another name now can be shown with Locate File.";
 "Locate Missing Media..." = "Locate Missing Media...";
-"A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "A file, also called LUT, that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "A piece of media in the timeline. Cutting or changing it never touches the file it comes from.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12.";
@@ -947,9 +935,7 @@
 "Anything you want to remember about this project" = "Anything you want to remember about this project";
 "Frees the space on the disk. Your media and your project stay as they are" = "Frees the space on the disk. Your media and your project stay as they are";
 "Keyframes" = "Keyframes";
-"Not Turned" = "Not Turned";
 "Right" = "Right";
-"Upside Down" = "Upside Down";
 "Left" = "Left";
 "Plays the clip from its end to its beginning. Use it for effects, such as water that flows back" = "Plays the clip from its end to its beginning. Use it for effects, such as water that flows back";
 "How fast the clip plays. Below 1x is slow motion and makes the clip longer, above 1x is fast motion and makes it shorter" = "How fast the clip plays. Below 1x is slow motion and makes the clip longer, above 1x is fast motion and makes it shorter";
@@ -997,7 +983,6 @@
 "Add Video Effect" = "Add Video Effect";
 "Add Audio Effect" = "Add Audio Effect";
 "Change Audio Effect" = "Change Audio Effect";
-"Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table" = "Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table";
 "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction" = "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction";
 "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue" = "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue";
 "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera" = "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera";
@@ -1051,9 +1036,6 @@
 "Select the clips of the cameras to synchronize." = "Select the clips of the cameras to synchronize.";
 "Only clips with sound that play at normal speed can be synchronized by their sound." = "Only clips with sound that play at normal speed can be synchronized by their sound.";
 "Trim a clip" = "Trim a clip";
-"End the part of the media to add here" = "End the part of the media to add here";
-"Through Black" = "Through Black";
-"Through White" = "Through White";
 "Import %lu files from \"%@\"?" = "Import %lu files from \"%@\"?";
 "Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are." = "Every film, photo and sound in the folder and in the folders inside it goes into the library. The files themselves stay where they are.";
 "Record Voice-Over..." = "Record Voice-Over...";
@@ -1176,3 +1158,8 @@
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video.";
 "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now." = "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now.";
 "No media is missing." = "No media is missing.";
+"Choose LUT" = "Choose LUT";
+"Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Choose a video effect for the clip, such as Brightness, Blur or a LUT";
+"Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";
+"Pan" = "Pan";
+"The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture.";

@@ -133,7 +133,7 @@ typedef struct
                                      kind: VEInspectorRowButton
                                     label: _(@"Add Video Effect")];
       add.toolTip =
-        _(@"Choose a video effect for the clip, such as Brightness, Blur or a Lookup Table");
+        _(@"Choose a video effect for the clip, such as Brightness, Blur or a LUT");
       add.perform = ^(id sender) {
         [inspector popUpMenu: [inspector pictureEffectsMenu] at: sender];
       };
@@ -382,7 +382,7 @@ typedef struct
 - (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index
 {
   NSString *chosen = [[path copy] autorelease];
-  [self changeClipsNamed: _(@"Lookup Table") mutation: ^(VEClip *clip) {
+  [self changeClipsNamed: _(@"LUT") mutation: ^(VEClip *clip) {
     clip.effects[index].filePath = chosen;
   }];
 }
@@ -478,7 +478,7 @@ typedef struct
 - (NSString *)chooseEffectFile
 {
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: _(@"Choose Lookup Table")];
+  [panel setTitle: _(@"Choose LUT")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];

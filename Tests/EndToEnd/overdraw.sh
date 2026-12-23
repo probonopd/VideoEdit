@@ -59,7 +59,7 @@ capture() {
 
 redisplay_unchanged() {
   for i in 1 2 3 4 5; do
-    drive menu_invoke 2 12 >/dev/null
+    choose_item 2 "Deselect All"
     sleep 0.5
   done
   sleep 2

@@ -16,10 +16,32 @@
 #import "VETitleRenderer.h"
 #import "VEHexColor.h"
 
-@interface TitlePanel () <NSWindowDelegate, NSTextFieldDelegate>
+/* The words of the title. Keys are offered to the buttons of a window before
+ * the text gets them, so without this Return would press Done. */
+@interface VETitleTextView : NSTextView
+@end
+
+@implementation VETitleTextView
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+  NSUInteger modifiers = [event modifierFlags]
+    & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask);
+  if (modifiers == 0 && [[self window] firstResponder] == self
+      && [[event characters] isEqualToString: @"\r"])
+    {
+      [self keyDown: event];
+      return YES;
+    }
+  return [super performKeyEquivalent: event];
+}
+
+@end
+
+@interface TitlePanel () <NSWindowDelegate, NSTextViewDelegate>
 
 @property (nonatomic, retain) NSWindow *panel;
-@property (nonatomic, retain) NSTextField *textField;
+@property (nonatomic, retain) NSTextView *textView;
 @property (nonatomic, retain) NSButton *fontButton;
 @property (nonatomic, retain) NSColorWell *textColorWell;
 @property (nonatomic, retain) NSColorWell *bgColorWell;
@@ -50,6 +72,7 @@
 
 @end
 
+static const CGFloat kTextAreaHeight = 58;
 /* The style a new title starts from. */
 static NSString * const kDefaultStyleID = @"centered-title";
 
@@ -82,7 +105,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 {
   [_editingClip release];
   [_panel release];
-  [_textField release];
+  [_textView release];
   [_fontButton release];
   [_textColorWell release];
   [_bgColorWell release];
@@ -129,8 +152,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_panel center];
   [_panel makeKeyAndOrderFront: nil];
   /* The words come first: typing replaces what stands there. */
-  [_panel makeFirstResponder: _textField];
-  [_textField selectText: nil];
+  [_panel makeFirstResponder: _textView];
+  [_textView selectAll: nil];
 }
 
 #pragma mark - UI Loading
@@ -141,7 +164,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
     {
       NSDictionary *payload = clip.titlePayload;
 
-      [_textField setStringValue: payload[VETitleTextKey] ?: @""];
+      [_textView setString: payload[VETitleTextKey] ?: @""];
 
       NSString *fontName = payload[VETitleFontNameKey] ?: @"Helvetica";
       CGFloat fontSize = [payload[VETitleFontSizeKey] floatValue] ?: 48;
@@ -183,7 +206,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
     }
   else
     {
-      [_textField setStringValue: _(@"Title Text")];
+      [_textView setString: _(@"Title Text")];
       VETitleTemplate *style = [VETitleTemplate templateWithID: kDefaultStyleID];
       if (style == nil)
         [NSException raise: NSInternalInconsistencyException
@@ -246,12 +269,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_stylePopup setAction: @selector(styleChanged:)];
   [layout addRowWithLabel: _(@"Style:") controls: @[_stylePopup]];
 
-  _textField = [[VEDialogLayout textFieldWithWidth: fieldWidth] retain];
-  [_textField setPlaceholderString: _(@"Enter title text")];
-  [_textField setTarget: self];
-  [_textField setAction: @selector(textDidChange:)];
-  [_textField setDelegate: self];
-  [layout addRowWithLabel: _(@"Text:") controls: @[_textField]];
+  [layout addRowWithLabel: _(@"Text:")
+                 controls: @[[self textAreaWithWidth: fieldWidth]]];
 
   _fontButton = [[VEDialogLayout pushButtonWithTitle: _(@"Helvetica 48")
                                               target: self
@@ -352,7 +371,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   [_stylePopup setToolTip:
     _(@"A ready-made look to start from; everything below can be changed")];
-  [_textField setToolTip: _(@"The words of the title")];
+  [_textView setToolTip:
+    _(@"The words of the title. Return begins a new line; several lines in the "
+      @"style Credit Roll move up through the picture.")];
   [_fontButton setToolTip: _(@"Choose another font or size")];
   [_textColorWell setToolTip: _(@"The color of the letters")];
   [_bgColorWell setToolTip: _(@"The color behind the letters")];
@@ -376,6 +397,45 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_previewContainer setFrameOrigin:
     NSMakePoint(contentWidth - METRICS_CONTENT_SIDE_MARGIN - previewWidth,
                 contentHeight - METRICS_CONTENT_TOP_MARGIN - previewHeight)];
+}
+
+/* Several lines, so that credits can be written; three are visible. */
+- (NSScrollView *)textAreaWithWidth:(CGFloat)width
+{
+  NSScrollView *scroll = [[[NSScrollView alloc] initWithFrame:
+    NSMakeRect(0, 0, width, kTextAreaHeight)] autorelease];
+  [scroll setBorderType: NSBezelBorder];
+  [scroll setHasVerticalScroller: YES];
+  [scroll setAutohidesScrollers: YES];
+  NSSize size = [scroll contentSize];
+  _textView = [[VETitleTextView alloc] initWithFrame:
+    NSMakeRect(0, 0, size.width, size.height)];
+  [_textView setMinSize: size];
+  [_textView setMaxSize: NSMakeSize(size.width, 1e7)];
+  [_textView setVerticallyResizable: YES];
+  [_textView setHorizontallyResizable: NO];
+  [[_textView textContainer] setContainerSize: NSMakeSize(size.width, 1e7)];
+  [[_textView textContainer] setWidthTracksTextView: YES];
+  [_textView setRichText: NO];
+  [_textView setUsesFontPanel: NO];
+  [_textView setAllowsUndo: YES];
+  [_textView setFont: METRICS_FONT_SYSTEM_REGULAR_13];
+  [_textView setDelegate: self];
+  [scroll setDocumentView: _textView];
+  return scroll;
+}
+
+/* Return belongs to the text; Tab goes on to the next control as in any
+ * other field. */
+- (BOOL)textView:(NSTextView *)view doCommandBySelector:(SEL)command
+{
+  if (sel_isEqual(command, @selector(insertTab:)))
+    [_panel selectKeyViewFollowingView: view];
+  else if (sel_isEqual(command, @selector(insertBacktab:)))
+    [_panel selectKeyViewPrecedingView: view];
+  else
+    return NO;
+  return YES;
 }
 
 #pragma mark - Actions
@@ -478,14 +538,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
     [NSString stringWithFormat: @"%.1f s", [_fadeOutSlider doubleValue]]];
 }
 
-- (void)textDidChange:(id)sender
-{
-  (void)sender;
-  [self updatePreview];
-}
-
-/* The preview follows every keystroke, not only Return. */
-- (void)controlTextDidChange:(NSNotification *)notification
+- (void)textDidChange:(NSNotification *)notification
 {
   (void)notification;
   [self updatePreview];
@@ -577,7 +630,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (void)updatePreview
 {
   /* A title without words would be a clip nobody can see. */
-  NSString *words = [[_textField stringValue] stringByTrimmingCharactersInSet:
+  NSString *words = [[_textView string] stringByTrimmingCharactersInSet:
     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
   [_doneButton setEnabled: [words length] > 0];
   NSImage *preview = [self renderTitlePreview];
@@ -601,7 +654,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
  * preview draws from the same dictionary. */
 - (NSDictionary *)currentPayload
 {
-  NSString *text = _textField.stringValue;
+  NSString *text = [[[_textView string] copy] autorelease];
   NSMutableDictionary *payload = [NSMutableDictionary dictionary];
   payload[VETitleTextKey] = text;
   payload[VETitleFontNameKey] = _selectedFont.fontName ?: @"Helvetica";

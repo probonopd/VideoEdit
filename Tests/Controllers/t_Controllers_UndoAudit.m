@@ -39,6 +39,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
 
@@ -647,6 +648,14 @@ static void auditLibraryAndPanels(void)
   audit(@"Adding media to the film", ^{
     [library addAssetsToTimeline: @[ [project assetWithID: @"unused"] ]]; });
 
+  VEMediaAsset *voice = [[[VEMediaAsset alloc] init] autorelease];
+  voice.uniqueID = @"voice";
+  voice.name = @"voice";
+  voice.mediaType = VEMediaTypeAudio;
+  voice.durationSeconds = 2.0;
+  /* Beside the music, so that it needs a track of its own. */
+  auditCommand(@"Voice-over", [[VEAddRecordingCommand alloc]
+    initWithProject: project asset: voice atTime: 1.0]);
   auditCommand(@"Removing media in use", [[VERemoveAssetsCommand alloc]
     initWithProject: project assetIDs: @[ @"dog" ]]);
   VESubtitle *hello = [VESubtitle subtitleWithStart: 1.0 end: 2.0

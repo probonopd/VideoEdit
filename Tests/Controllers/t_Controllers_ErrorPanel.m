@@ -22,6 +22,21 @@
 @end
 
 @implementation Impatient
+/* A modal loop looks whether it was stopped after every event. A click is
+ * one, a timer is not. */
+- (void)wakeModalLoop
+{
+  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
+                                       location: NSZeroPoint
+                                  modifierFlags: 0
+                                      timestamp: 0
+                                   windowNumber: 0
+                                        context: nil
+                                        subtype: 0
+                                          data1: 0
+                                          data2: 0]
+           atStart: NO];
+}
 - (void)pressEscape
 {
   [NSApp postEvent: [NSEvent keyEventWithType: NSKeyDown
@@ -39,6 +54,7 @@
 - (void)closeWindow
 {
   [[panel window] performClose: nil];
+  [self wakeModalLoop];
 }
 /* How many are on screen; each is then dismissed. */
 - (void)countPanels
@@ -56,11 +72,13 @@
   [self performSelector: @selector(countPanels) withObject: nil
              afterDelay: 0.3 inModes: @[ NSModalPanelRunLoopMode ]];
   [[NSApp modalWindow] performClose: nil];
+  [self wakeModalLoop];
 }
 - (void)giveUp
 {
   gaveUp = YES;
   [NSApp stopModal];
+  [self wakeModalLoop];
 }
 - (BOOL)endsWith:(SEL)action
 {
