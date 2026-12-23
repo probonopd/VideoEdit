@@ -19,7 +19,7 @@ below.
 | First launch with nothing | pass | pass | pass | n.a. | n.a. | n.a. | The empty library says what to do |
 | Import a folder of phone videos | part | part | pass | pass | pass | pass | J17: the file dialog hands over the parent of the chosen folder. Progress is shown and can be stopped, undo clears the library |
 | Import something broken | pass | pass | pass | n.a. | n.a. | n.a. | Clear message, the good files are kept |
-| Put a shot into the film | part | pass | pass | pass | pass | pass | Add, Return or a double click put it at the nearest cut; dragging still does nothing, J19 |
+| Put a shot into the film | pass | pass | pass | pass | pass | pass | Dragged to the timeline or the viewer, from the library or another application; Add, Return or a double click |
 | Continue yesterday's film | pass | pass | pass | n.a. | pass | pass | |
 | Several films open at once | pass | pass | pass | pass | pass | - | A copied clip brings its media along; the windows open exactly on top of each other |
 
@@ -285,7 +285,8 @@ Status 2026-12-23: fixed, tried.
 It is the first thing everyone tries. `Views/VEMediaBrowserView.m` `-mouseDragged` fills the pasteboard, but the drag
 itself is switched off with the note that it crashes the display server backend. The timeline can receive drops. Fix the
 crash, or track the mouse in the window and drop by hand.
-Status 2026-12-23: open.
+Status 2026-12-23: fixed. Media goes from the library, and files from another application, onto the timeline, the empty
+timeline and the picture in the viewer; a file that is new gets into the library in the same step.
 
 **J20. The same transition on all cuts is not possible.** Owner: menus/timeline.
 Select All, Transition, OK: only one cut gets it, without a word. Fix: with several clips selected, apply it to every

@@ -58,6 +58,11 @@
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
                    onTrackWithID:(NSString *)trackID;
+/* Files from another application, or from the library of another project. */
+- (void)timelineView:(id)view
+    requestInsertOfFiles:(NSArray<NSURL *> *)files
+                  atTime:(double)time
+           onTrackWithID:(NSString *)trackID;
 /* The menu for the selected clips, and the choices for their speed. */
 - (NSMenu *)menuForClipsInTimelineView:(id)view;
 - (NSMenu *)speedMenuForTimelineView:(id)view;

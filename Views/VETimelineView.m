@@ -15,7 +15,7 @@
 #import "VEMediaAsset.h"
 #import "VEWaveformStore.h"
 #import "VEWaveformCache.h"
-#import "VEMediaBrowserView.h"
+#import "VEMediaDrop.h"
 #import "VEPreferences.h"
 
 /* Drag state machine: MayMove arms on click, switches to Move after the
@@ -167,7 +167,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       _waveforms = [[NSMutableDictionary alloc] init];
-      [self registerForDraggedTypes: @[ VEMediaBrowserAssetsPasteboardType ]];
+      [self registerForDraggedTypes: [VEMediaDrop pasteboardTypes]];
       [[NSNotificationCenter defaultCenter]
         addObserver: self
            selector: @selector(preferencesDidChange:)
@@ -1559,7 +1559,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     [_delegate timelineViewDidChangePlayhead: self];
 }
 
-#pragma mark - Drag & drop from the browser
+#pragma mark - Media dropped here
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
@@ -1568,8 +1568,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSPasteboard *board = sender.draggingPasteboard;
-  if (![board.types containsObject: VEMediaBrowserAssetsPasteboardType])
+  if ([[sender draggingPasteboard]
+        availableTypeFromArray: [VEMediaDrop pasteboardTypes]] == nil)
     return NSDragOperationNone;
 
   NSPoint p = [self convertPoint: sender.draggingLocation fromView: nil];
@@ -1598,29 +1598,28 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender
 {
-  NSPasteboard *board = sender.draggingPasteboard;
-  id plist = [board propertyListForType: VEMediaBrowserAssetsPasteboardType];
-  if (![plist isKindOfClass: [NSArray class]])
+  VEMediaDrop *drop =
+    [VEMediaDrop dropFromPasteboard: sender.draggingPasteboard];
+  if (drop == nil)
     return NO;
-
-  NSMutableArray *assetIDs = [NSMutableArray array];
-  for (NSDictionary *dict in (NSArray *) plist)
+  NSArray<VEMediaAsset *> *assets = [drop assetsInProject: _project];
+  if ([assets count] > 0)
     {
-      if ([dict isKindOfClass: [NSDictionary class]]
-          && dict[@"unique-id"] != nil)
-        [assetIDs addObject: dict[@"unique-id"]];
-    }
-  if ([assetIDs count] == 0)
-    return NO;
-
-  if (_delegate
-      && [_delegate respondsToSelector:
+      if ([_delegate respondsToSelector:
             @selector(timelineView:requestInsertOfAssetsWithIDs:atTime:
                                                         onTrackWithID:)])
+        [_delegate timelineView: self
+            requestInsertOfAssetsWithIDs: [assets valueForKey: @"uniqueID"]
+                                  atTime: _dropTime
+                           onTrackWithID: _dropTrack.uniqueID];
+    }
+  else if ([_delegate respondsToSelector:
+             @selector(timelineView:requestInsertOfFiles:atTime:
+                                             onTrackWithID:)])
     [_delegate timelineView: self
-        requestInsertOfAssetsWithIDs: assetIDs
-                              atTime: _dropTime
-                       onTrackWithID: _dropTrack.uniqueID];
+        requestInsertOfFiles: drop.files
+                      atTime: _dropTime
+               onTrackWithID: _dropTrack.uniqueID];
   return YES;
 }
 
@@ -2974,7 +2973,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   /* At the beginning of the film it stands beside the track names. */
   CGFloat x = MAX([_layout xForTime: time],
-                  [_layout xForTime: 0.0] + 2.5);
+                  [_layout xForTime: 0.0] + 6.5);
   CGFloat y = [_layout yForTrack: track];
   NSRect line = NSMakeRect(x - 1.5, y, 3.0, track.effectiveHeight);
   [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.6] setFill];
@@ -2983,6 +2982,23 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [[NSColor colorWithCalibratedRed: 1.0 green: 0.85 blue: 0.2 alpha: 1.0]
     setFill];
   NSRectFill(line);
+
+  /* A point at either end tells it from the playhead and from a selected
+   * edge. */
+  NSBezierPath *points = [NSBezierPath bezierPath];
+  CGFloat bottom = y + track.effectiveHeight;
+  [points moveToPoint: NSMakePoint(x - 6.0, y)];
+  [points lineToPoint: NSMakePoint(x + 6.0, y)];
+  [points lineToPoint: NSMakePoint(x, y + 7.0)];
+  [points closePath];
+  [points moveToPoint: NSMakePoint(x - 6.0, bottom)];
+  [points lineToPoint: NSMakePoint(x + 6.0, bottom)];
+  [points lineToPoint: NSMakePoint(x, bottom - 7.0)];
+  [points closePath];
+  [points fill];
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.6] setStroke];
+  [points setLineWidth: 1.0];
+  [points stroke];
 }
 
 /* A small dark label beside an edge that is being dragged. */

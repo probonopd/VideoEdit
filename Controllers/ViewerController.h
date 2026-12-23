@@ -10,6 +10,7 @@
 
 @protocol VEMediaEngine;
 @class VEMediaAsset;
+@class VEMediaDrop;
 @class VETimeRange;
 
 /* Posted by a ViewerController whenever playback starts or stops, however
@@ -25,6 +26,8 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 /* User clicked the Add to Timeline button; viewer provides the current
  * source asset and in/out range. */
 - (void)viewerDidRequestAddToTimeline:(id)viewer;
+/* Media was dragged onto the picture and let go there. */
+- (void)viewer:(id)viewer didAcceptDrop:(VEMediaDrop *)drop;
 /* Playback advanced to a new timeline position (called ~10x/s while
  * playing); lets the owner move the timeline playhead in sync. */
 - (void)viewerDidChangePosition:(double)seconds;

@@ -76,7 +76,7 @@ static const CGFloat kVolumeSliderWidth = 90.0;
 static const CGFloat kFullscreenButtonWidth = 96.0;
 static const CGFloat kRangeButtonWidth = 64.0;
 
-@interface ViewerController ()
+@interface ViewerController () <VEViewerDropTarget>
 - (void)playTick:(NSTimer *)timer;
 - (void)adaptPreviewToFrameTime:(double)seconds;
 - (void)showPictureAtPosition:(double)seconds;
@@ -423,6 +423,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _frameView = [[VEViewerFrameView alloc]
     initWithFrame: [_stageView bounds]];
   [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  _frameView.dropTarget = self;
   _frameView.keyTarget = self;   // arrow-key frame stepping
   [_frameView retain];          // our ivar claim; hierarchy holds another
   [_stageView addSubview: _frameView];
@@ -1049,6 +1050,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   (void)sender;
   if (_delegate && [_delegate respondsToSelector: @selector(viewerDidRequestAddToTimeline:)])
     [_delegate viewerDidRequestAddToTimeline: self];
+}
+
+- (void)frameView:(VEViewerFrameView *)view didAcceptDrop:(VEMediaDrop *)drop
+{
+  (void)view;
+  if ([_delegate respondsToSelector: @selector(viewer:didAcceptDrop:)])
+    [_delegate viewer: self didAcceptDrop: drop];
 }
 
 - (void)updateRangeDisplay
