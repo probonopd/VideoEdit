@@ -31,4 +31,9 @@
                         frameSize:(NSSize)frameSize
                        pixelScale:(double)pixelScale;
 
+/* Where the text is drawn, with its plate when it has one, in pixels from the
+ * top left of the frame. Draws nothing. */
++ (NSRect)placeOfTitlePayload:(NSDictionary *)payload
+                    frameSize:(NSSize)frameSize;
+
 @end

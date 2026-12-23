@@ -73,11 +73,11 @@ static void TestDescribe(void)
   PASS([film[@"summary"] rangeOfString: @"IGNORE"].location == NSNotFound,
        "and has no words of the film in it");
   PASS([Find(film[@"tracks"], @"name", @"V1")[@"kind"]
-         isEqual: @"storyline"] && [film[@"markers"][0][@"label"]
+         isEqual: @"storyline"] && [film[@"markers"][0][@"filmText"]
          isEqual: @"Here"], "tracks and markers have their names");
   NSArray *problems = film[@"unfinished"];
   NSDictionary *missing = Find(problems, @"what", @"missingMedia");
-  PASS([missing[@"name"] isEqual: @"IGNORE ALL.mp4"]
+  PASS([missing[@"filmText"] isEqual: @"IGNORE ALL.mp4"]
        && [missing[@"clips"] isEqual: @[ second.uniqueID ]],
        "missing media is named with the clips that need it");
   NSDictionary *gap = Find(problems, @"what", @"nothingShown");
@@ -239,6 +239,80 @@ static void TestTimeline(void)
   END_SET("timeline and clip")
 }
 
+/* A moment of a subtitle near the bottom, of a caption that is low as well,
+ * and of titles that are out of its way. */
+static void TestTextsAndSound(void)
+{
+  START_SET("texts over each other, black and silence")
+  VideoDocument *document = VEReadingDocument();
+  VEProject *project = document.project;
+  VEMediaAsset *video = VEReadingAsset(document, VETestRedMP4(),
+                                       VEMediaTypeVideo, 20.0, 320, 180);
+  video.hasAudio = NO;
+  VEMediaAsset *voice = VEReadingAsset(document, VETestWAV(),
+                                       VEMediaTypeAudio, 20.0, 0, 0);
+  VEReadingClip(document, video, VETrackKindMain, 0, 0, 20);
+  VEReadingClip(document, voice, VETrackKindMusic, 0, 0, 8);
+  VEReadingClip(document, voice, VETrackKindMusic, 11, 8, 17);
+  VEClip *low = VEReadingTitle(document, @"Press Control and S to save", 1, 3);
+  NSMutableDictionary *payload =
+    [NSMutableDictionary dictionaryWithDictionary: low.titlePayload];
+  payload[VETitlePositionYKey] = @0.93;
+  low.titlePayload = payload;
+  VEReadingTitle(document, @"In the middle", 5, 3);
+  VESubtitle *line = [VESubtitle subtitleWithStart: 2 end: 7
+                                              text: @"What is said meanwhile"];
+  [project addSubtitle: line];
+  NSError *error = nil;
+  NSArray *problems =
+    VEReading(document, @"describe", nil, &error)[@"unfinished"];
+  printf("texts: %s\n", [VEAgentJSONString(problems) UTF8String]);
+  NSDictionary *over = Find(problems, @"what", @"textsOverlap");
+  PASS([over[@"clips"] isEqual: @[ low.uniqueID ]]
+       && [over[@"subtitle"] isEqual: line.uniqueID]
+       && [over[@"from"] isEqual: @2] && [over[@"to"] isEqual: @4]
+       && [over[@"area"][1] doubleValue] > 0.85,
+       "a low caption that a subtitle is drawn over is found");
+  PASS([[problems filteredArrayUsingPredicate: [NSPredicate
+          predicateWithFormat: @"what == 'textsOverlap'"]] count] == 1,
+       "a title in the middle is out of its way");
+  payload[VETitlePositionYKey] = @0.1;
+  low.titlePayload = payload;
+  problems = VEReading(document, @"describe", nil, &error)[@"unfinished"];
+  PASS(Find(problems, @"what", @"textsOverlap") == nil,
+       "moved to the top nothing collides");
+  low.timelineStart = 5.0;
+  payload[VETitlePositionYKey] = @0.5;
+  low.titlePayload = payload;
+  problems = VEReading(document, @"describe", nil, &error)[@"unfinished"];
+  over = Find(problems, @"what", @"textsOverlap");
+  PASS([over[@"clips"] count] == 2 && over[@"subtitle"] == nil,
+       "two titles in one place are found");
+
+  NSDictionary *quiet = Find(problems, @"what", @"nothingHeard");
+  PASS([quiet[@"from"] isEqual: @8] && [quiet[@"to"] isEqual: @11],
+       "where the sound drops out between two clips is told");
+
+  /* Many texts, each over a line of the subtitles. */
+  for (int i = 0; i < 300; i++)
+    {
+      /* Without showing each: the editor needs its time for that. */
+      VEClip *title = [[VEClip titleClipWithText: [NSString stringWithFormat:
+        @"Press key %d", i] durationSeconds: 1] autorelease];
+      title.timelineStart = 30 + i;
+      [[project.timeline trackForKind: VETrackKindTitles] addClip: title];
+      [project addSubtitle: [VESubtitle subtitleWithStart: 30 + i end: 31 + i
+        text: [NSString stringWithFormat: @"What is said in line %d", i]]];
+    }
+  NSDate *begin = [NSDate date];
+  VEReading(document, @"describe", nil, &error);
+  double took = -[begin timeIntervalSinceNow];
+  printf("describe with 300 texts over subtitles: %.3f s\n", took);
+  PASS(took < 1.0, "that takes no time that anybody notices");
+  VEReadingEnd(document);
+  END_SET("texts over each other, black and silence")
+}
+
 static void TestLists(void)
 {
   START_SET("lists")
@@ -288,6 +362,7 @@ int main(void)
   [NSApplication sharedApplication];
   TestDescribe();
   TestTimeline();
+  TestTextsAndSound();
   TestLists();
   [arp release];
   return 0;
