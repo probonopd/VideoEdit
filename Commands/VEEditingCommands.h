@@ -35,6 +35,9 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Call after the clip changed; does nothing when it kept its length. */
 - (void)moveFollowingClips;
 
+/* Whether the clip got another length. */
+- (BOOL)hasMovedClips;
+
 /* Puts every clip back where it was; call after the clip was restored. */
 - (void)restore;
 

@@ -156,6 +156,58 @@ static void testNoNewOverlaps(void)
   [[NSNotificationCenter defaultCenter] removeObserver: listener];
 }
 
+static VECommand *sliderAt(VETimeline *timeline, NSArray *clips, double speed)
+{
+  NSMutableArray *parts = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      VEClipStateCommand *part = [[[VEClipStateCommand alloc]
+        initWithTimeline: timeline clipID: clip.uniqueID name: @"Speed"
+                mutation: ^(VEClip *target) { target.speed = speed; }]
+          autorelease];
+      part.coalescingKey = @"speed";
+      [parts addObject: part];
+    }
+  return [parts count] == 1 ? parts[0]
+    : [[[VEGroupCommand alloc] initWithName: @"Speed"
+                                   commands: parts] autorelease];
+}
+
+/* A slider that is dragged there and back is one step, and the film is as
+ * if it had been put to its last place at once. */
+static void testSliderThereAndBack(void)
+{
+  for (int count = 1; count <= 2; count++)
+    {
+      VETimeline *film = filmWithTwoTitles();
+      NSArray *clips = [film.mainTrack.clips
+                         subarrayWithRange: NSMakeRange(0, count)];
+      VECommandStack *stack = [[VECommandStack new] autorelease];
+      for (NSNumber *speed in @[ @2.0, @4.0, @1.6, @1.0 ])
+        [stack executeCommand: sliderAt(film, clips, [speed doubleValue])];
+      PASS_EQUAL(describe(film, VETrackKindTitles),
+                 @"8-12 12.5-14 14-15 17-18",
+                 "%d clips: back at its old speed the film is as before",
+                 count);
+      [stack undo];
+      for (NSNumber *speed in @[ @4.0, @2.0 ])
+        [stack executeCommand: sliderAt(film, clips, [speed doubleValue])];
+      NSString *dragged = describe(film, VETrackKindTitles);
+      VETimeline *other = filmWithTwoTitles();
+      [[[VECommandStack new] autorelease] executeCommand: sliderAt(other,
+        [other.mainTrack.clips subarrayWithRange: NSMakeRange(0, count)],
+        2.0)];
+      PASS_EQUAL(dragged, describe(other, VETrackKindTitles),
+                 "at another as if set at once");
+      [stack undo];
+      PASS_EQUAL(describe(film, VETrackKindTitles),
+                 @"8-12 12.5-14 14-15 17-18", "undo");
+      PASS_EQUAL(describe(film, VETrackKindMain), @"0-10 10-20", "");
+      [stack redo];
+      PASS_EQUAL(describe(film, VETrackKindTitles), dragged, "redo");
+    }
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -229,6 +281,7 @@ int main(void)
          "a pasted clip is a clip of its own");
 
   testNoNewOverlaps();
+  testSliderThereAndBack();
 
   [arp release];
   return 0;

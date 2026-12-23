@@ -296,6 +296,7 @@ NSString * const VEClipsGaveWayNotification = @"VEClipsGaveWayNotification";
   double _oldLength;
   double _oldFollowingStart;
   NSDictionary<NSString *, NSNumber *> *_starts;
+  BOOL _hasMovedClips;
   VECaptionTies *_captionTies;
   VEClipRoom *_room;
 }
@@ -344,11 +345,17 @@ NSString * const VEClipsGaveWayNotification = @"VEClipsGaveWayNotification";
   [_captionTies follow];
 }
 
+- (BOOL)hasMovedClips
+{
+  return _hasMovedClips;
+}
+
 - (void)moveClipsAfterChange
 {
   VEClip *clip = [_timeline clipWithID:_clipID];
   if (clip == nil || fabs([clip timelineDuration] - _oldLength) < VEEps)
     return;
+  _hasMovedClips = YES;
 
   VETrack *track = TrackOfClip(_timeline, clip);
   VEClip *next = [_timeline clipWithID:_nextID];
@@ -519,6 +526,14 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   for (NSUInteger i = 0; i < [_commands count]; i++)
     [_commands[i] coalesceWithCommand: other->_commands[i]];
   return YES;
+}
+
+- (BOOL)repeatsAfterMerge
+{
+  for (VECommand *command in _commands)
+    if ([command repeatsAfterMerge])
+      return YES;
+  return NO;
 }
 
 @end
@@ -1128,6 +1143,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   double _oldValue;
   BOOL _hasOld;
   VELengthChange *_lengthChange;
+  BOOL _movesClips;
 }
 - (VEClip *)targetClip;
 - (double)currentValueForClip:(VEClip *)clip;
@@ -1191,6 +1207,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     }
   [self applyValue:_value toClip:clip];
   [_lengthChange moveFollowingClips];
+  _movesClips = [_lengthChange hasMovedClips];
   return YES;
 }
 
@@ -1220,9 +1237,23 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
 {
   /* must not route through execute: replaying must not recapture */
   VEClip *clip = [self targetClip];
-  if (clip != nil)
-    [self applyValue:_value toClip:clip];
+  if (clip == nil)
+    return;
+  /* A part of a group meets what the parts before it make of the film,
+   * which a merge has changed. */
+  if ([self changesDuration])
+    {
+      [_lengthChange release];
+      _lengthChange = [[VELengthChange alloc] initWithTimeline:_timeline
+                                                          clip:clip];
+    }
+  [self applyValue:_value toClip:clip];
   [_lengthChange moveFollowingClips];
+}
+
+- (BOOL)repeatsAfterMerge
+{
+  return _movesClips;
 }
 
 - (BOOL)canCoalesceWithCommand:(VECommand *)command
@@ -1241,6 +1272,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     return NO;
   VEClipScalarCommand *other = (VEClipScalarCommand *)command;
   _value = other->_value;
+  _movesClips = _movesClips || other->_movesClips;
   return YES;
 }
 
