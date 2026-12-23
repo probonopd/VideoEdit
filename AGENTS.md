@@ -133,6 +133,11 @@ test display (a window that is typed into, clicks, shortcuts), stops it with
 the global shortcut and measures the files, the captions and the export. It
 types a word that stands for a password and searches every file for it.
 
+`Tests/EndToEnd/speech.sh 77 uitest87 <model> <sound> <word> ...` plays a
+voice into the microphone of a recording and waits for the words in the
+transcript. It needs a speech model and is therefore not in `check.sh`; run
+it after changes to the recording, the queue or the recognizer.
+
 ## Recording
 
 - One ffmpeg writes picture, voice and computer sound into separate files

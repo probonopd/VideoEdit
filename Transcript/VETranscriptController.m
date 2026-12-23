@@ -190,6 +190,7 @@ static const CGFloat kHintHeight = 16.0;
   [_progress setMaxValue: 1.0];
   [_pane addSubview: _progress];
   _noticeButton = [self smallButtonWithTitle: @"" toolTip: nil action: NULL];
+  [_noticeButton setHidden: YES];
   [_pane addSubview: _noticeButton];
 
   _scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 250, 300)];
