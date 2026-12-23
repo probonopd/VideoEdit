@@ -42,7 +42,11 @@ t_Workers_Archive_OBJC_FILES = t_Workers_Archive.m \
 
 t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m \
-	../../Workers/VEProbeWorker.m ../../Workers/VECaptureSession.m
+	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \
+	../../Workers/VECaptureSession.m ../../Workers/VECaptureSource.m \
+	../../Workers/VECaptureProcess.m \
+	../../Workers/VECaptureTools.m ../../Workers/VESoundInput.m \
+	../../Workers/VEXConnection.m
 
 t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \

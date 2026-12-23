@@ -5,32 +5,68 @@
  */
 
 #import "VECapturePanel.h"
-#import "VECaptureSession.h"
+#import "VECaptureController.h"
+#import "VECaptureOverlay.h"
 #import "VEDialogLayout.h"
 #import "VEErrorPanel.h"
+#import "VELevelMeterView.h"
+#import "VEScreenChooser.h"
+#import "VESoundMeter.h"
 #import "VideoDocument.h"
-#import "MediaLibraryController.h"
+#import "MediaLibraryController+Recording.h"
 #import "TimelineController.h"
 #import "AppDelegate.h"
 #import "AppearanceMetrics.h"
+
+static NSString * const kSourceKey = @"VECaptureSource";
+static NSString * const kAreaKey = @"VECaptureLastArea";
+static NSString * const kMicrophoneKey = @"VECaptureMicrophone";
+static NSString * const kComputerSoundKey = @"VECaptureComputerSound";
+static NSString * const kPointerKey = @"VECaptureShowsPointer";
+static NSString * const kClicksKey = @"VECaptureShowsClicks";
+static NSString * const kKeysKey = @"VECaptureShowsKeys";
+static NSString * const kRateKey = @"VECaptureFramesPerSecond";
+static NSString * const kCountdownKey = @"VECaptureCountdown";
+
+static const CGFloat kControlWidth = 280.0;
+
+@interface VECapturePanel () <VECaptureControllerDelegate>
+@end
 
 @implementation VECapturePanel
 {
   NSWindow *_window;
   NSPopUpButton *_sourcePopup;
-  NSPopUpButton *_soundPopup;
+  NSPopUpButton *_microphonePopup;
+  VELevelMeterView *_levelMeter;
+  NSButton *_computerSound;
+  NSButton *_pointer;
+  NSButton *_clicks;
+  NSButton *_keys;
+  NSPopUpButton *_ratePopup;
+  NSPopUpButton *_countdownPopup;
   NSTextField *_statusLabel;
   NSButton *_recordButton;
   VideoDocument *_document;
-  VECaptureSession *_session;
-  NSDate *_startedAt;
-  NSTimer *_clock;
+  VECaptureController *_capture;
+  VESoundMeter *_meter;
+  NSTimer *_meterTimer;
   NSString *_folder;
   BOOL _voiceOver;
-  double _voiceOverTime;
+  /* A window or an area is being chosen on the screen. */
+  BOOL _choosing;
+  double _startTime;
 }
 
 @synthesize folder = _folder;
+
++ (void)initialize
+{
+  if (self == [VECapturePanel class])
+    [[NSUserDefaults standardUserDefaults] registerDefaults: @{
+      kPointerKey: @YES, kClicksKey: @YES, kKeysKey: @YES,
+      kRateKey: @30, kCountdownKey: @3 }];
+}
 
 + (instancetype)sharedPanel
 {
@@ -52,6 +88,7 @@
                     format: @"There is no Movies folder for recordings"];
       _folder = [[[movies firstObject] stringByAppendingPathComponent:
                                          _(@"VideoEdit Recordings")] copy];
+      _meter = [VESoundMeter new];
       [self build];
     }
   return self;
@@ -59,13 +96,39 @@
 
 - (void)dealloc
 {
-  [_clock invalidate];
-  [_session release];
-  [_startedAt release];
+  [_meterTimer invalidate];
+  [_meter release];
+  [_levelMeter release];
+  [_capture release];
   [_document release];
   [_folder release];
   [_window release];
   [super dealloc];
+}
+
+#pragma mark - Building
+
+- (NSButton *)checkboxWithTitle:(NSString *)title toolTip:(NSString *)toolTip
+{
+  NSButton *box = [VEDialogLayout checkboxWithTitle: title target: self
+                                             action: @selector(choose:)];
+  [box setToolTip: toolTip];
+  return box;
+}
+
+- (NSPopUpButton *)popupWithTitles:(NSArray<NSString *> *)titles
+                              tags:(NSArray<NSNumber *> *)tags
+                             width:(CGFloat)width
+                           toolTip:(NSString *)toolTip
+{
+  NSPopUpButton *popup =
+    [VEDialogLayout popUpButtonWithItems: titles width: width];
+  for (NSUInteger i = 0; i < [tags count]; i++)
+    [[popup itemAtIndex: i] setTag: [tags[i] integerValue]];
+  [popup setTarget: self];
+  [popup setAction: @selector(choose:)];
+  [popup setToolTip: toolTip];
+  return popup;
 }
 
 - (void)build
@@ -79,48 +142,275 @@
   [_window setReleasedWhenClosed: NO];
   [_window setDelegate: (id)self];
 
+  NSArray *labels = @[ _(@"Record:"), _(@"Microphone:"), _(@"Level:"),
+                       _(@"Show:"), _(@"Frame Rate:"), _(@"Countdown:") ];
   VEDialogLayout *layout =
     [[VEDialogLayout alloc] initWithView: [_window contentView]
                                     left: METRICS_CONTENT_SIDE_MARGIN
-                              labelWidth: 90];
-  _sourcePopup = [VEDialogLayout popUpButtonWithItems: @[] width: 260];
-  [layout addRowWithLabel: _(@"Record:") controls: @[ _sourcePopup ]];
-  _soundPopup = [VEDialogLayout popUpButtonWithItems: @[] width: 260];
-  [layout addRowWithLabel: _(@"Sound:") controls: @[ _soundPopup ]];
-  _statusLabel = [VEDialogLayout valueLabelWithString: @"" width: 260];
+                              labelWidth: [VEDialogLayout
+                                            widthOfLabels: labels]];
+  _sourcePopup = [self popupWithTitles: @[] tags: @[] width: kControlWidth
+    toolTip: _(@"What is recorded. A window or an area is chosen on the "
+               @"screen when the recording starts; a window that is moved "
+               @"is followed.")];
+  [layout addRowWithLabel: labels[0] controls: @[ _sourcePopup ]];
+
+  [layout beginGroup];
+  _microphonePopup = [self popupWithTitles: @[] tags: @[]
+                                     width: kControlWidth
+    toolTip: _(@"The microphone you speak into. Your voice goes on a sound "
+               @"track of its own, so it can be edited apart from the "
+               @"picture.")];
+  [layout addRowWithLabel: labels[1] controls: @[ _microphonePopup ]];
+  _levelMeter = [[VELevelMeterView alloc]
+                  initWithFrame: NSMakeRect(0, 0, kControlWidth, 12)];
+  [_levelMeter setToolTip:
+    _(@"How loud the microphone is. Speak as you will in the recording: the "
+      @"bar should reach the yellow part and stay out of the red, where the "
+      @"sound is distorted (clipping).")];
+  [layout addRowWithLabel: labels[2] controls: @[ _levelMeter ]];
+  _computerSound = [self checkboxWithTitle: _(@"Computer Sound")
+    toolTip: _(@"Also records what the computer plays, on a sound track of "
+               @"its own")];
+  [layout addToggleRowWithLabel: @"" controls: @[ _computerSound ]];
+
+  [layout beginGroup];
+  _pointer = [self checkboxWithTitle: _(@"Pointer")
+    toolTip: _(@"The mouse pointer is part of the picture")];
+  _clicks = [self checkboxWithTitle: _(@"Clicks")
+    toolTip: _(@"A ring appears around the pointer where the mouse is "
+               @"clicked. It is an effect on the clip that can be changed or "
+               @"removed later.")];
+  _keys = [self checkboxWithTitle: _(@"Keys")
+    toolTip: _(@"Shortcuts such as Command-S appear as captions. They are "
+               @"titles that can be changed or removed later. Text that you "
+               @"type is never recorded, so passwords stay secret.")];
+  [layout addToggleRowWithLabel: labels[3]
+                       controls: @[ _pointer, _clicks, _keys ]];
+
+  [layout beginGroup];
+  _ratePopup = [self popupWithTitles: @[ _(@"30 fps"), _(@"60 fps") ]
+                                tags: @[ @30, @60 ] width: 110
+    toolTip: _(@"How many pictures are recorded in a second (Frame Rate). 30 "
+               @"are enough for most software; 60 make scrolling and "
+               @"animations smoother and need a faster computer.")];
+  [layout addRowWithLabel: labels[4] controls: @[ _ratePopup ]];
+  _countdownPopup = [self popupWithTitles:
+      @[ _(@"Off"), _(@"3 seconds"), _(@"5 seconds"), _(@"10 seconds") ]
+                                     tags: @[ @0, @3, @5, @10 ] width: 110
+    toolTip: _(@"The time to get ready before the recording begins")];
+  [layout addRowWithLabel: labels[5] controls: @[ _countdownPopup ]];
+
+  _statusLabel = [VEDialogLayout valueLabelWithString: @""
+                                                width: kControlWidth];
   [layout addRowWithLabel: @"" controls: @[ _statusLabel ]];
 
-  _recordButton = [VEDialogLayout pushButtonWithTitle: _(@"Start Recording")
-                                               target: self
-                                               action: @selector(toggleRecording:)];
-  [_sourcePopup setToolTip: _(@"What is recorded: the screen or a camera")];
-  [_soundPopup setToolTip: _(@"Where the sound comes from, if any")];
+  _recordButton =
+    [VEDialogLayout pushButtonWithTitle: _(@"Stop Recording")
+                                 target: self
+                                 action: @selector(toggleRecording:)];
+  NSRect button = [_recordButton frame];
+  NSRect other = [[VEDialogLayout pushButtonWithTitle: _(@"Start Recording")
+                                               target: nil action: NULL]
+                   frame];
+  button.size.width = MAX(NSWidth(button), NSWidth(other)) + 24.0;
+  [_recordButton setFrame: button];
+  [_recordButton setTitle: _(@"Start Recording")];
+  [_recordButton setKeyEquivalent: @"\r"];
   [_recordButton setToolTip:
-    _(@"Start or end the recording. It is then added to the media library.")];
+    _(@"Start or end the recording. It is then added to the film at the "
+      @"playhead, and to the media library.")];
   [layout finishInWindow: _window buttons: @[ _recordButton ]];
   [layout release];
 }
 
+#pragma mark - Choices
+
+- (NSString *)identityOfSource:(VECaptureSource *)source
+{
+  switch (source.kind)
+    {
+      case VECaptureKindWindow:
+        return @"window";
+      case VECaptureKindArea:
+        return NSIsEmptyRect(source.frame) ? @"area" : @"last-area";
+      case VECaptureKindAudio:
+        return @"audio";
+      case VECaptureKindCamera:
+        return source.device;
+      case VECaptureKindScreen:
+        break;
+    }
+  return [@"screen " stringByAppendingString: source.name];
+}
+
+/* Not simply addItemWithTitle:, which removes another item of that name;
+ * and an item that is made by hand lacks the action that selects it. */
+- (NSMenuItem *)addItemWithTitle:(NSString *)title object:(id)object
+                              to:(NSPopUpButton *)popup
+{
+  [popup addItemWithTitle: @"\x01"];
+  NSMenuItem *item = (NSMenuItem *)[popup lastItem];
+  [item setTitle: title];
+  [item setRepresentedObject: object];
+  return item;
+}
+
+- (void)addSource:(VECaptureSource *)source
+{
+  NSMenuItem *item = [self addItemWithTitle: source.name object: source
+                                         to: _sourcePopup];
+  [item setTag: source.kind];
+  if ([[self identityOfSource: source] isEqualToString:
+        [[NSUserDefaults standardUserDefaults] stringForKey: kSourceKey]])
+    [_sourcePopup selectItem: item];
+}
+
 - (void)fillPopups
 {
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   [_sourcePopup removeAllItems];
-  for (VECaptureSource *source in [VECaptureSession availableSources])
+  for (VECaptureSource *source in [VECaptureSource availableSources])
     {
-      [_sourcePopup addItemWithTitle: source.name];
-      [[_sourcePopup lastItem] setRepresentedObject: source];
-      [[_sourcePopup lastItem] setTag: source.kind];
+      [self addSource: source];
+      NSString *area = [defaults stringForKey: kAreaKey];
+      if (source.kind != VECaptureKindArea || [area length] == 0)
+        continue;
+      NSRect frame = NSRectFromString(area);
+      if (NSIsEmptyRect(frame))
+        continue;
+      [self addSource: [VECaptureSource
+        sourceWithKind: VECaptureKindArea frame: frame
+                  name: [NSString stringWithFormat:
+                          _(@"Same Area as Before (%.0f x %.0f)"),
+                          NSWidth(frame), NSHeight(frame)]]];
     }
+  if ([_sourcePopup indexOfSelectedItem] < 0)
+    [_sourcePopup selectItemAtIndex: 0];
 
-  NSDictionary *names = @{ @"pulse": @"PulseAudio", @"alsa": @"ALSA",
-                           @"sndio": @"sndio", @"oss": @"OSS" };
-  [_soundPopup removeAllItems];
-  [_soundPopup addItemWithTitle: _(@"No Sound")];
-  for (NSString *input in [VECaptureSession availableAudioInputs])
+  NSString *chosen = [defaults stringForKey: kMicrophoneKey];
+  [_microphonePopup removeAllItems];
+  [_microphonePopup addItemWithTitle: _(@"No Microphone")];
+  for (VESoundInput *input in [VESoundInput microphones])
     {
-      [_soundPopup addItemWithTitle: names[input]];
-      [[_soundPopup lastItem] setRepresentedObject: input];
+      NSMenuItem *item = [self addItemWithTitle: input.name object: input
+                                             to: _microphonePopup];
+      if ([input.device isEqualToString: chosen])
+        [_microphonePopup selectItem: item];
+    }
+  if ([_microphonePopup indexOfSelectedItem] < 0)
+    [_microphonePopup selectItemAtIndex: 0];
+
+  BOOL hasSound = [VESoundInput computerSound] != nil;
+  [_computerSound setEnabled: hasSound];
+  [_computerSound setState: hasSound
+    && [defaults boolForKey: kComputerSoundKey]];
+  [_pointer setState: [defaults boolForKey: kPointerKey]];
+  [_clicks setState: [defaults boolForKey: kClicksKey]];
+  [_keys setState: [defaults boolForKey: kKeysKey]];
+  [_ratePopup selectItemWithTag: [defaults integerForKey: kRateKey]];
+  [_countdownPopup selectItemWithTag: [defaults integerForKey: kCountdownKey]];
+  if ([_ratePopup indexOfSelectedItem] < 0)
+    [_ratePopup selectItemAtIndex: 0];
+  if ([_countdownPopup indexOfSelectedItem] < 0)
+    [_countdownPopup selectItemAtIndex: 1];
+}
+
+- (void)rememberChoices
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  VESoundInput *microphone =
+    [[_microphonePopup selectedItem] representedObject];
+  if (microphone != nil || !_voiceOver)
+    [defaults setObject: microphone.device ?: @"" forKey: kMicrophoneKey];
+  [defaults setInteger: [[_countdownPopup selectedItem] tag]
+                forKey: kCountdownKey];
+  /* What a voice-over does not use says nothing about the next film. */
+  if (_voiceOver)
+    return;
+  VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
+  if (source != nil)
+    [defaults setObject: [self identityOfSource: source] forKey: kSourceKey];
+  if ([_computerSound isEnabled])
+    [defaults setBool: [_computerSound state] forKey: kComputerSoundKey];
+  [defaults setBool: [_pointer state] forKey: kPointerKey];
+  [defaults setBool: [_clicks state] forKey: kClicksKey];
+  [defaults setBool: [_keys state] forKey: kKeysKey];
+  [defaults setInteger: [[_ratePopup selectedItem] tag] forKey: kRateKey];
+}
+
+- (void)choose:(id)sender
+{
+  (void)sender;
+  [self rememberChoices];
+  [self updateChoices];
+}
+
+- (NSString *)hint
+{
+  VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
+  if (_voiceOver)
+    return [[_microphonePopup selectedItem] representedObject] == nil
+      ? _(@"No microphone was found.") : _(@"Goes to the playhead");
+  if (source.isOnScreen)
+    return [NSString stringWithFormat: _(@"%@ stops the recording"),
+                     [[VECaptureController stopShortcut] notation]];
+  return @"";
+}
+
+/* What can be chosen, and the level of the chosen microphone. */
+- (void)updateChoices
+{
+  BOOL free = ![self isRecording];
+  VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
+  BOOL hasPicture = !_voiceOver && source.kind != VECaptureKindAudio;
+  [_sourcePopup setEnabled: free && !_voiceOver];
+  [_microphonePopup setEnabled: free];
+  [_computerSound setEnabled: free && !_voiceOver
+    && [VESoundInput computerSound] != nil];
+  for (NSButton *box in @[ _pointer, _clicks, _keys ])
+    [box setEnabled: free && hasPicture && source.isOnScreen];
+  [_ratePopup setEnabled: free && hasPicture];
+  [_countdownPopup setEnabled: free];
+  [_recordButton setTitle: free ? _(@"Start Recording")
+                                : _(@"Stop Recording")];
+  [_recordButton setEnabled: _capture.state != VECaptureStateFinishing];
+  if (free)
+    [self listenToMicrophone: [_window isVisible]];
+}
+
+- (void)listenToMicrophone:(BOOL)listen
+{
+  _meter.input = listen
+    ? [[_microphonePopup selectedItem] representedObject] : nil;
+  if (_meter.input == nil)
+    {
+      [_meterTimer invalidate];
+      _meterTimer = nil;
+      [_levelMeter clear];
+      return;
+    }
+  if (_meterTimer != nil)
+    return;
+  _meterTimer = [NSTimer timerWithTimeInterval: 0.05 target: self
+                                      selector: @selector(showLevel:)
+                                      userInfo: nil repeats: YES];
+  for (NSString *mode in @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ])
+    [[NSRunLoop currentRunLoop] addTimer: _meterTimer forMode: mode];
+}
+
+- (void)showLevel:(NSTimer *)timer
+{
+  (void)timer;
+  [_levelMeter showLevel: _meter.level];
+  if (_meter.hasFailed)
+    {
+      [_statusLabel setStringValue: _(@"The microphone cannot be opened.")];
+      [self listenToMicrophone: NO];
     }
 }
+
+#pragma mark - Showing
 
 - (void)showForDocument:(VideoDocument *)document
 {
@@ -147,41 +437,38 @@
 
 - (void)showForDocument:(VideoDocument *)document voiceOver:(BOOL)voiceOver
 {
+  if (_choosing)
+    return;
   if (![self isRecording])
     {
+      [document retain];
       [_document release];
-      _document = [document retain];
+      _document = document;
       _voiceOver = voiceOver;
       [self fillPopups];
       [_window setTitle: voiceOver ? _(@"Record Voice-Over") : _(@"Record")];
-      [_statusLabel setStringValue: @""];
       if (voiceOver)
         [self chooseMicrophone];
-      [self enableChoices: YES];
     }
-  [_window center];
+  if (![_window isVisible])
+    [_window center];
   [_window makeKeyAndOrderFront: nil];
+  if (![self isRecording])
+    {
+      [self updateChoices];
+      [_statusLabel setStringValue: [self hint]];
+    }
 }
 
 - (void)chooseMicrophone
 {
   NSInteger audio = [_sourcePopup indexOfItemWithTag: VECaptureKindAudio];
-  if (audio < 0)
-    {
-      [_statusLabel setStringValue: _(@"No sound input was found.")];
-      return;
-    }
   [_sourcePopup selectItemAtIndex: audio];
-  /* After "No Sound", the system to prefer comes first. */
-  [_soundPopup selectItemAtIndex: 1];
-  [_statusLabel setStringValue: _(@"Goes to the playhead")];
-}
-
-/* A voice-over has no picture, so there is nothing else to choose. */
-- (void)enableChoices:(BOOL)enabled
-{
-  [_sourcePopup setEnabled: enabled && !_voiceOver];
-  [_soundPopup setEnabled: enabled];
+  [_computerSound setState: NO];
+  /* After "No Microphone", the system's default comes first. */
+  if ([_microphonePopup indexOfSelectedItem] == 0
+      && [_microphonePopup numberOfItems] > 1)
+    [_microphonePopup selectItemAtIndex: 1];
 }
 
 /* The project is held only while the panel is open or recording for it,
@@ -189,6 +476,7 @@
 - (void)windowWillClose:(NSNotification *)notification
 {
   (void)notification;
+  [self listenToMicrophone: NO];
   if (![self isRecording])
     {
       [_document release];
@@ -196,45 +484,80 @@
     }
 }
 
+#pragma mark - Recording
+
 - (BOOL)isRecording
 {
-  return [_session isRecording];
+  return _capture != nil;
 }
 
-/* Audio Only gets its own name and a plain audio container: "Recording"
- * for something with a picture in it reads oddly once it has none. */
-- (NSString *)newRecordingPathForSource:(VECaptureSource *)source
+- (VECaptureController *)capture
+{
+  return _capture;
+}
+
+/* The place of the recording. The session puts what each file is before the
+ * time in its name. */
+- (NSString *)newRecordingPath
 {
   NSDateFormatter *format = [[NSDateFormatter new] autorelease];
   [format setDateFormat: @"yyyy-MM-dd HH-mm-ss"];
-  NSString *base = source.kind == VECaptureKindAudio
-    ? _(@"Audio Recording") : _(@"Recording");
-  NSString *extension = source.kind == VECaptureKindAudio ? @"m4a" : @"mkv";
-  NSString *name = [NSString stringWithFormat: @"%@ %@.%@",
-                             base, [format stringFromDate: [NSDate date]],
-                             extension];
-  return [_folder stringByAppendingPathComponent: name];
+  return [_folder stringByAppendingPathComponent:
+    [format stringFromDate: [NSDate date]]];
 }
 
 - (void)toggleRecording:(id)sender
 {
   (void)sender;
+  if (_choosing)
+    return;
   if ([self isRecording])
-    [self stopRecording];
+    [_capture stop: nil];
   else
     [self startRecording];
+}
+
+/* A window or an area that is chosen on the screen, with VideoEdit out of
+ * the way. */
+- (VECaptureSource *)sourceChosenOnScreen:(VECaptureSource *)source
+{
+  if ((source.kind != VECaptureKindWindow && source.kind != VECaptureKindArea)
+      || !NSIsEmptyRect(source.frame))
+    return source;
+  _choosing = YES;
+  VEHiddenWindows *hidden = [[VEHiddenWindows new] autorelease];
+  BOOL isWindow = source.kind == VECaptureKindWindow;
+  VECaptureMessage *message = [[VECaptureMessage new] autorelease];
+  NSArray<VECaptureSource *> *sources = [VECaptureSource availableSources];
+  [message showBig: nil
+              text: isWindow
+    ? _(@"Click the window to record. Escape cancels.")
+    : _(@"Draw a rectangle around what to record. Escape cancels.")
+            within: [[sources firstObject] frame] atTop: YES];
+  VECaptureSource *chosen = isWindow ? [VEScreenChooser chooseWindow]
+                                     : [VEScreenChooser chooseArea];
+  [message hide];
+  [hidden show];
+  _choosing = NO;
+  if (chosen.kind == VECaptureKindArea)
+    [[NSUserDefaults standardUserDefaults]
+      setObject: NSStringFromRect(chosen.frame) forKey: kAreaKey];
+  return chosen;
 }
 
 - (void)startRecording
 {
   VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
-  NSString *audioInput = [[_soundPopup selectedItem] representedObject];
-  /* Audio Only has nothing else to capture; a picture-less source with
-   * no sound chosen is not "record silence", it is nothing at all. */
-  if (source == nil
-      || (source.kind == VECaptureKindAudio && audioInput == nil))
+  VESoundInput *microphone =
+    [[_microphonePopup selectedItem] representedObject];
+  BOOL computerSound = [_computerSound isEnabled] && [_computerSound state];
+  /* Without a picture and without a sound there is nothing to record. */
+  if (source == nil || (source.kind == VECaptureKindAudio && microphone == nil
+                        && !computerSound))
     {
       NSBeep();
+      [_statusLabel setStringValue:
+        _(@"Choose a microphone or the computer sound first.")];
       return;
     }
   NSError *error = nil;
@@ -246,72 +569,84 @@
       [VEErrorPanel presentError: error];
       return;
     }
-  [_session release];
-  _session = [[VECaptureSession alloc]
-                initWithSource: source
-                    audioInput: audioInput
-                        output: [self newRecordingPathForSource: source]];
-  if (![_session start: &error])
+  [self rememberChoices];
+  source = [self sourceChosenOnScreen: source];
+  if (source == nil)
+    return;
+
+  VECaptureSetup *setup = [[VECaptureSetup new] autorelease];
+  setup.source = source;
+  setup.microphone = microphone;
+  setup.computerSound = computerSound ? [VESoundInput computerSound] : nil;
+  setup.showsPointer = [_pointer state];
+  setup.framesPerSecond = (int)[[_ratePopup selectedItem] tag];
+  /* A microphone may allow only one listener. */
+  [self listenToMicrophone: NO];
+  _startTime = [_document.timelineController playheadTime];
+  _capture = [[VECaptureController alloc]
+    initWithSetup: setup path: [self newRecordingPath]
+        countdown: (int)[[_countdownPopup selectedItem] tag] delegate: self];
+  if (![_capture start: &error])
     {
-      [_session release];
-      _session = nil;
+      [_capture release];
+      _capture = nil;
+      [self updateChoices];
       [VEErrorPanel presentMessage: _(@"Recording could not start.")
                        explanation: [error localizedDescription]
                             detail: nil];
       return;
     }
-  [_startedAt release];
-  _startedAt = [NSDate new];
-  _voiceOverTime = [_document.timelineController playheadTime];
-  [_recordButton setTitle: _(@"Stop Recording")];
-  [self enableChoices: NO];
-  /* In both modes, so the clock runs while a menu is open too. */
-  _clock = [NSTimer timerWithTimeInterval: 0.5
-                                   target: self
-                                 selector: @selector(tick:)
-                                 userInfo: nil
-                                  repeats: YES];
-  [[NSRunLoop currentRunLoop] addTimer: _clock forMode: NSDefaultRunLoopMode];
-  [[NSRunLoop currentRunLoop] addTimer: _clock forMode: NSModalPanelRunLoopMode];
-  [self tick: nil];
+  [self updateChoices];
 }
 
-- (void)tick:(NSTimer *)timer
+- (void)captureDidChange:(VECaptureController *)capture
 {
-  (void)timer;
-  NSInteger seconds = (NSInteger)-[_startedAt timeIntervalSinceNow];
-  [_statusLabel setStringValue:
-    [NSString stringWithFormat: _(@"Recording %02ld:%02ld"),
-              (long)(seconds / 60), (long)(seconds % 60)]];
-}
-
-- (void)stopRecording
-{
-  [_clock invalidate];
-  _clock = nil;
-  [_recordButton setTitle: _(@"Start Recording")];
-  [self enableChoices: YES];
-
-  NSError *error = nil;
-  BOOL finished = [_session stop: &error];
-  NSString *output = [[[_session output] copy] autorelease];
-  [_session release];
-  _session = nil;
-  if (!finished)
+  if (capture != _capture)
+    return;
+  switch (capture.state)
     {
-      [_statusLabel setStringValue: @""];
-      [VEErrorPanel presentMessage: _(@"The recording could not be kept.")
-                       explanation: [error localizedDescription]
-                            detail: nil];
-      return;
+      case VECaptureStateRecording:
+        [_levelMeter showLevel: capture.session.level];
+        [_statusLabel setStringValue:
+          [NSString stringWithFormat: _(@"Recording %@"),
+                    [capture timeText]]];
+        break;
+      case VECaptureStatePaused:
+        [_statusLabel setStringValue: _(@"Paused")];
+        break;
+      case VECaptureStateFinishing:
+        [_statusLabel setStringValue: _(@"Completing the recording...")];
+        [self updateChoices];
+        break;
+      case VECaptureStateCountdown:
+        [_statusLabel setStringValue: _(@"Get ready...")];
+        break;
+      case VECaptureStateIdle:
+        break;
     }
-  [_statusLabel setStringValue: [output lastPathComponent]];
-  NSURL *recorded = [NSURL fileURLWithPath: output];
-  if (_voiceOver)
-    [_document.mediaLibraryController importVoiceOver: recorded
-                                               atTime: _voiceOverTime];
-  else
-    [_document.mediaLibraryController importFiles: @[ recorded ]];
+}
+
+- (void)capture:(VECaptureController *)capture
+  didEndWithRecording:(VERecording *)recording
+              problem:(NSString *)problem
+{
+  if (capture != _capture)
+    return;
+  [_capture autorelease];
+  _capture = nil;
+  [self updateChoices];
+  [_statusLabel setStringValue: recording == nil ? [self hint]
+    : [[[recording mediaPaths] firstObject] lastPathComponent]];
+  if (recording != nil)
+    [self addRecording: recording];
+  if (problem != nil)
+    [VEErrorPanel presentMessage: recording != nil
+        ? _(@"The recording is there, but something went wrong.")
+        : _(@"There is no recording.")
+                     explanation: problem detail: nil];
+  /* The film is what the user wants to see next. */
+  if (recording != nil && !_voiceOver)
+    [_window performClose: nil];
   if (![_window isVisible])
     {
       [_document release];
@@ -319,14 +654,119 @@
     }
 }
 
+- (void)addRecording:(VERecording *)recording
+{
+  recording.showsKeys = [_keys state];
+  recording.showsClicks = [_clicks state];
+  if (_voiceOver)
+    [_document.mediaLibraryController
+      importVoiceOver: [NSURL fileURLWithPath:
+                         [[recording mediaPaths] firstObject]]
+               atTime: _startTime];
+  else
+    [_document.mediaLibraryController importRecording: recording
+                                               atTime: _startTime];
+}
+
+#pragma mark - After a crash
+
+- (void)offerUnfinishedRecordings
+{
+  VideoDocument *document =
+    [(AppDelegate *)[NSApp delegate] currentVideoDocument];
+  NSArray<NSString *> *left =
+    [VECaptureSession unfinishedRecordingsInFolder: _folder];
+  if ([left count] == 0 || document == nil || [self isRecording])
+    return;
+  NSMutableArray<VERecording *> *recordings = [NSMutableArray array];
+  for (NSString *folder in left)
+    {
+      /* A folder without anything that can be shown stays as it is. */
+      VERecording *recording =
+        [VECaptureSession finishRecordingLeftAt: folder error: NULL];
+      if (recording != nil)
+        [recordings addObject: recording];
+    }
+  if ([recordings count] == 0)
+    return;
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+  [alert setAlertStyle: NSInformationalAlertStyle];
+  alert.messageText = _(@"A recording was interrupted.");
+  alert.informativeText = [NSString stringWithFormat:
+    _(@"VideoEdit ended while \"%@\" was being recorded. What was recorded "
+      @"until then is kept in %@. Do you want to add it to this film?"),
+    [[[[recordings lastObject] mediaPaths] firstObject] lastPathComponent],
+    _folder];
+  [alert addButtonWithTitle: _(@"Add to Film")];
+  [alert addButtonWithTitle: _(@"Don't Add")];
+  if ([alert runModal] != NSAlertFirstButtonReturn)
+    return;
+  for (VERecording *recording in recordings)
+    {
+      recording.showsKeys = [defaults boolForKey: kKeysKey];
+      recording.showsClicks = [defaults boolForKey: kClicksKey];
+      [document.mediaLibraryController
+        importRecording: recording
+                 atTime: [document.timelineController playheadTime]];
+    }
+}
+
+#pragma mark - Controls
+
 - (NSPopUpButton *)sourcePopup
 {
   return _sourcePopup;
 }
 
-- (NSPopUpButton *)soundPopup
+- (NSPopUpButton *)microphonePopup
 {
-  return _soundPopup;
+  return _microphonePopup;
+}
+
+- (NSButton *)computerSoundCheckbox
+{
+  return _computerSound;
+}
+
+- (NSButton *)pointerCheckbox
+{
+  return _pointer;
+}
+
+- (NSButton *)clicksCheckbox
+{
+  return _clicks;
+}
+
+- (NSButton *)keysCheckbox
+{
+  return _keys;
+}
+
+- (NSPopUpButton *)frameRatePopup
+{
+  return _ratePopup;
+}
+
+- (NSPopUpButton *)countdownPopup
+{
+  return _countdownPopup;
+}
+
+- (VELevelMeterView *)levelMeter
+{
+  return _levelMeter;
+}
+
+- (NSButton *)recordButton
+{
+  return _recordButton;
+}
+
+- (NSString *)statusText
+{
+  return [_statusLabel stringValue];
 }
 
 - (NSWindow *)window

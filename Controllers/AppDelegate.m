@@ -842,6 +842,10 @@ TO_TIMELINE(goToNextMarker:)
    * already been opened by now and needs no empty document beside it. */
   if ([[[NSDocumentController sharedDocumentController] documents] count] == 0)
     [self checkForRecoveryFiles];
+  /* When the first project is on the screen. */
+  [[VECapturePanel sharedPanel]
+    performSelector: @selector(offerUnfinishedRecordings)
+         withObject: nil afterDelay: 1.0];
 }
 
 #pragma mark - Recent projects

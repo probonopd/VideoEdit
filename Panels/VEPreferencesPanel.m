@@ -6,7 +6,9 @@
 
 #import "VEPreferencesPanel.h"
 #import "VEPreferences.h"
+#import "VECaptureController.h"
 #import "VEDialogLayout.h"
+#import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
 
 static const CGFloat kPanelWidth = 420.0;
@@ -38,6 +40,18 @@ static const NSUInteger kTextSizeCount = 4;
 {
   [_window release];
   [super dealloc];
+}
+
+- (VEShortcutButton *)shortcutButtonWithToolTip:(NSString *)toolTip
+{
+  VEShortcutButton *button = [[[VEShortcutButton alloc] initWithFrame:
+    NSMakeRect(0, 0, 180, METRICS_BUTTON_HEIGHT)] autorelease];
+  [button setButtonType: NSMomentaryPushInButton];
+  [button setBezelStyle: NSRoundedBezelStyle];
+  [button setTarget: self];
+  [button setAction: @selector(changeShortcut:)];
+  [button setToolTip: toolTip];
+  return button;
 }
 
 - (void)build
@@ -108,6 +122,20 @@ static const NSUInteger kTextSizeCount = 4;
                                action: @selector(apply:)];
   [layout addRowWithLabel: @"" controls: @[ _contrastCheckbox ]];
 
+  [layout beginGroup];
+  [layout addGroupTitle: _(@"Screen Recording")];
+  _stopShortcut = [self shortcutButtonWithToolTip:
+    _(@"The shortcut that ends a screen recording in any application. Click "
+      @"and press the new keys; Escape leaves it as it is.")];
+  _pauseShortcut = [self shortcutButtonWithToolTip:
+    _(@"The shortcut that pauses and resumes a screen recording in any "
+      @"application. Click and press the new keys; Escape leaves it as it "
+      @"is.")];
+  [layout addRowWithLabel: _(@"Stop Recording:")
+                 controls: @[ _stopShortcut ]];
+  [layout addRowWithLabel: _(@"Pause Recording:")
+                 controls: @[ _pauseShortcut ]];
+
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
@@ -149,6 +177,8 @@ static const NSUInteger kTextSizeCount = 4;
   [_recoverySlider setDoubleValue: preferences.recoveryDelay];
   [_recoveryLabel setStringValue:
     [NSString stringWithFormat: @"%.0fs", preferences.recoveryDelay]];
+  _stopShortcut.shortcut = [VECaptureController stopShortcut];
+  _pauseShortcut.shortcut = [VECaptureController pauseShortcut];
   NSUInteger size = 0;
   while (size + 1 < kTextSizeCount
          && kTextSizes[size + 1] <= preferences.timelineTextSize)
@@ -175,6 +205,19 @@ static const NSUInteger kTextSizeCount = 4;
     preferences.highContrast = contrast;
   /* Values that make no sense are refused, so the fields say again what
    * is really set. */
+  [self load];
+}
+
+- (void)changeShortcut:(id)sender
+{
+  /* One shortcut cannot do both. */
+  if ([[_stopShortcut.shortcut stringValue]
+        isEqualToString: [_pauseShortcut.shortcut stringValue]])
+    NSBeep();
+  else if (sender == _stopShortcut)
+    [VECaptureController setStopShortcut: _stopShortcut.shortcut];
+  else
+    [VECaptureController setPauseShortcut: _pauseShortcut.shortcut];
   [self load];
 }
 

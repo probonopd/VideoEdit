@@ -868,7 +868,9 @@ static BOOL VETitleRolls(NSDictionary *payload)
     return clip.titlePayload;
   NSMutableDictionary *payload =
     [NSMutableDictionary dictionaryWithDictionary: clip.titlePayload];
-  [payload removeObjectForKey: VETitleBackgroundColorHexKey];
+  /* A plate moves with the text, a background stands still. */
+  if (![payload[VETitlePlateKey] boolValue])
+    [payload removeObjectForKey: VETitleBackgroundColorHexKey];
   /* Both halves of a split title look the same but for these. */
   [payload removeObjectForKey: VETitleFadeInSecondsKey];
   [payload removeObjectForKey: VETitleFadeOutSecondsKey];

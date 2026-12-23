@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>templateID</key>
+    <string>keystroke</string>
+    <key>name</key>
+    <string>Keystroke</string>
+    <key>description</key>
+    <string>A shortcut on a dark plate, for showing software</string>
+    <key>fontName</key>
+    <string>DejaVuSans-Bold</string>
+    <key>fontSize</key>
+    <real>64</real>
+    <key>textColorHex</key>
+    <string>#FFFFFF</string>
+    <key>backgroundColorHex</key>
+    <string>#1C1C1E</string>
+    <key>backgroundAlpha</key>
+    <real>0.85</real>
+    <key>alignment</key>
+    <string>center</string>
+    <key>hasBackground</key>
+    <true/>
+    <key>plate</key>
+    <true/>
+    <key>positionY</key>
+    <real>0.86</real>
+    <key>fadeIn</key>
+    <real>0.0</real>
+    <key>fadeOut</key>
+    <real>0.15</real>
+    <key>animationDuration</key>
+    <real>0.0</real>
+</dict>
+</plist>

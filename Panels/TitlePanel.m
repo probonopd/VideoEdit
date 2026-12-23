@@ -69,6 +69,10 @@
 @property (nonatomic, assign) CGFloat selectedBgAlpha;
 @property (nonatomic, assign) double selectedAnimationDuration;
 @property (nonatomic, copy) NSString *selectedAlignment;
+/* The background is a plate behind the text. */
+@property (nonatomic, assign) BOOL hasPlate;
+/* What the title was made for, see VETitleRoleKey. */
+@property (nonatomic, copy) NSString *role;
 
 @end
 
@@ -107,6 +111,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (void)dealloc
 {
   [_editingClip release];
+  [_role release];
   [_panel release];
   [_textView release];
   [_fontButton release];
@@ -191,6 +196,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
       _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
       self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
 
+      self.hasPlate = [payload[VETitlePlateKey] boolValue];
+      self.role = payload[VETitleRoleKey];
       [_backgroundToggle setState: payload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
 
       NSNumber *placeX = payload[VETitlePositionXKey];
@@ -215,6 +222,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
         [NSException raise: NSInternalInconsistencyException
                     format: @"Title style %@ is missing", kDefaultStyleID];
       [_stylePopup selectItemWithTitle: _(style.name)];
+      self.role = nil;
       [self applyStyle: style];
       _selectedMotionPreset = VEAutoMotionPresetNone;
     }
@@ -523,6 +531,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   _selectedAnimationDuration = tmpl.animationDuration;
   self.selectedAlignment = tmpl.alignment ?: @"center";
 
+  self.hasPlate = tmpl.hasPlate;
   [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
 
   [_positionXSlider setDoubleValue: tmpl.positionX];
@@ -689,6 +698,10 @@ static NSString * const kDefaultStyleID = @"centered-title";
         [self hexStringFromColor: _selectedBgColor];
       payload[VETitleBackgroundAlphaKey] = @(_selectedBgAlpha);
     }
+  if (_hasPlate)
+    payload[VETitlePlateKey] = @YES;
+  if (_role != nil)
+    payload[VETitleRoleKey] = _role;
   payload[VETitleAlignmentKey] = _selectedAlignment ?: @"center";
   payload[VETitlePositionXKey] = @([_positionXSlider doubleValue]);
   payload[VETitlePositionYKey] = @([_positionYSlider doubleValue]);

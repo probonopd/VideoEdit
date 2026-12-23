@@ -5,20 +5,25 @@
  */
 
 /* File > Record... records the screen, a camera, or sound alone with no
- * picture, and puts what was recorded into the project's library, like
- * an imported file. Only the isolated test display is recorded here,
- * never a camera or a real sound input (AGENTS.md). Needs DISPLAY. */
+ * picture, and puts what was recorded into the project's library and into
+ * the film. Only the isolated test display is recorded here, never a
+ * camera or a real sound input (AGENTS.md): the microphone of this test is
+ * a tone that FFmpeg makes. Needs DISPLAY. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VideoDocument.h"
 #import "VEProject.h"
+#import "VEProjectSettings.h"
 #import "VECapturePanel.h"
-#import "VECaptureSession.h"
+#import "VECaptureController.h"
+#import "VECaptureOverlay.h"
+#import "VELevelMeterView.h"
 #import "VEErrorPanel.h"
+#import "VEInputEvents.h"
 #import "MediaLibraryController.h"
 #import "TimelineController.h"
-#import "VEClip.h"
+#import "VEClip+Keystrokes.h"
 #import "VECommandStack.h"
 #import "VEMediaAsset.h"
 #import "VETimeline.h"
@@ -27,25 +32,7 @@
 #import "VERecoveryStore.h"
 
 @interface VECapturePanel (CaptureTestAccess)
-- (NSString *)newRecordingPathForSource:(VECaptureSource *)source;
 @end
-
-static id findControl(NSView *view, Class kind)
-{
-  if ([view isKindOfClass: kind])
-    return view;
-  for (NSView *sub in [view subviews])
-    {
-      id found = findControl(sub, kind);
-      if (found != nil)
-        return found;
-    }
-  return nil;
-}
-
-/* A sound system and a recording that never touch a device of the
- * machine: "recording" writes a second of a tone. */
-static NSString *fakeOutput;
 
 /* Keeps the types of the method, which are a part of its name here. */
 static void Replace(Class where, SEL name, IMP code)
@@ -54,49 +41,238 @@ static void Replace(Class where, SEL name, IMP code)
   method_setImplementation(method, code);
 }
 
+static BOOL expectsProblem = NO;
+static int problems = 0;
+
 static void NoteMessage(id self, SEL _cmd, NSString *message, NSString *text,
                         NSString *detail)
 {
-  PASS(NO, "no error: %s %s", [message UTF8String], [text UTF8String]);
+  problems++;
+  PASS(expectsProblem, "%s: %s %s",
+       expectsProblem ? "the user is told" : "no error",
+       [message UTF8String], [text UTF8String]);
 }
 
-static id FakeInputs(id self, SEL _cmd)
+static VESoundInput *Tone(NSString *name, int frequency)
 {
-  return @[ @"pulse" ];
+  return [VESoundInput inputWithSystem: @"lavfi"
+    device: [NSString stringWithFormat:
+              @"sine=frequency=%d:sample_rate=48000,arealtime,"
+              @"asetpts=RTCTIME/(TB*1000000)", frequency]
+      name: name isDefault: YES];
 }
 
-static BOOL FakeStart(id self, SEL _cmd, NSError **error)
+static id FakeMicrophones(id self, SEL _cmd)
 {
-  fakeOutput = [[self output] copy];
-  return YES;
+  return @[ Tone(@"Test Headset", 440) ];
 }
 
-static BOOL FakeRecording(id self, SEL _cmd)
+static id FakeComputerSound(id self, SEL _cmd)
 {
-  return fakeOutput != nil;
+  return Tone(@"Test Speakers", 660);
 }
 
-static BOOL FakeStop(id self, SEL _cmd, NSError **error)
+static void RunUntil(double seconds, BOOL (^done)(void))
 {
-  system([[NSString stringWithFormat: @"ffmpeg -nostdin -v error -y -f lavfi "
-    @"-i sine=d=2 '%@'", fakeOutput] UTF8String]);
-  [fakeOutput release];
-  fakeOutput = nil;
-  return YES;
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: seconds];
+  while (!done() && [until timeIntervalSinceNow] > 0)
+    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+      beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+}
+
+static void SelectKind(NSPopUpButton *popup, NSInteger kind)
+{
+  [popup selectItemAtIndex: [popup indexOfItemWithTag: kind]];
+}
+
+static void Record(VECapturePanel *panel, double seconds)
+{
+  [panel toggleRecording: nil];
+  RunUntil(10.0, ^{
+    return (BOOL)([panel capture].state == VECaptureStateRecording); });
+  RunUntil(seconds, ^{ return NO; });
+}
+
+static void StopAndWait(VECapturePanel *panel, VideoDocument *document)
+{
+  NSUInteger before = [document.project.assets count];
+  [panel toggleRecording: nil];
+  RunUntil(20.0, ^{
+    return (BOOL)(![panel isRecording]
+                  && [document.project.assets count] > before); });
+}
+
+static void CheckPlaces(void)
+{
+  NSArray *one = @[ [NSValue valueWithRect: NSMakeRect(0, 0, 1000, 800)] ];
+  NSRect area = NSMakeRect(100, 100, 400, 300);
+  NSRect place = [VECaptureControl placeForSize: NSMakeSize(300, 40)
+                                         beside: area monitors: one];
+  PASS(NSMinY(place) >= 400 && !NSIntersectsRect(place, area),
+       "the control stands below the area (%s)",
+       [NSStringFromRect(place) UTF8String]);
+  area = NSMakeRect(0, 100, 1000, 700);
+  place = [VECaptureControl placeForSize: NSMakeSize(300, 40) beside: area
+                                monitors: one];
+  PASS(NSMaxY(place) <= 100 && NSMinY(place) >= 0,
+       "or above it when there is no room below");
+  area = NSMakeRect(0, 0, 1000, 800);
+  PASS(NSIsEmptyRect([VECaptureControl placeForSize: NSMakeSize(300, 40)
+                                             beside: area monitors: one]),
+       "nowhere when the whole screen is recorded");
+  NSArray *two = [one arrayByAddingObject:
+    [NSValue valueWithRect: NSMakeRect(1000, 0, 800, 600)]];
+  place = [VECaptureControl placeForSize: NSMakeSize(300, 40) beside: area
+                                monitors: two];
+  PASS(NSMinX(place) >= 1000, "or on the other monitor");
+}
+
+static void CheckShortcuts(void)
+{
+  VEShortcut *stop = [VECaptureController stopShortcut];
+  PASS_EQUAL([stop notation], @"\u2303\u2318\u238B",
+             "the shortcut that stops is written with the menu's symbols");
+  PASS_EQUAL([[VEShortcut shortcutFromString: [stop stringValue]] notation],
+             [stop notation], "and read back from the preferences");
+  PASS([VEShortcut shortcutFromString: @"shift+a"] == nil
+       && [VEShortcut shortcutFromString: @"a"] == nil
+       && [VEShortcut shortcutFromString: @"F9"] != nil,
+       "nothing that is needed for typing can be one");
+  VEGlobalShortcuts *first =
+    [[VEGlobalShortcuts alloc] initWithTarget: nil];
+  VEGlobalShortcuts *second =
+    [[VEGlobalShortcuts alloc] initWithTarget: nil];
+  PASS([first registerShortcut: stop action: @selector(description)],
+       "it can be registered");
+  PASS(![second registerShortcut: stop action: @selector(description)],
+       "but not when another application has it");
+  [first unregisterAll];
+  PASS([second registerShortcut: stop action: @selector(description)],
+       "only after that one gave it back");
+  [first release];
+  [second release];
+}
+
+static VETrack *TrackOf(VETimeline *timeline, VEMediaAsset *asset)
+{
+  for (VETrack *track in timeline.tracks)
+    for (VEClip *clip in track.clips)
+      if ([clip.assetID isEqual: asset.uniqueID])
+        return track;
+  return nil;
+}
+
+/* The whole screen with voice and computer sound into an empty film. */
+static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
+{
+  VETimeline *timeline = document.project.timeline;
+  [panel showForDocument: document];
+  SelectKind([panel sourcePopup], VECaptureKindScreen);
+  [[panel microphonePopup] selectItemAtIndex: 1];
+  [[panel computerSoundCheckbox] setState: NSOnState];
+  [[panel countdownPopup] selectItemWithTag: 0];
+  [NSApp sendAction: [[panel microphonePopup] action]
+                 to: [[panel microphonePopup] target]
+               from: [panel microphonePopup]];
+  RunUntil(5.0, ^{ return (BOOL)([panel levelMeter].lit > 0.3); });
+  PASS([panel levelMeter].lit > 0.3 && ![panel isRecording],
+       "the level moves before the recording starts (%.2f)",
+       [panel levelMeter].lit);
+
+  NSUInteger tracks = [timeline.tracks count];
+  int width = document.project.settings.width;
+  [panel toggleRecording: nil];
+  PASS([panel isRecording] && ![[panel window] isVisible],
+       "VideoEdit gets out of the way");
+  RunUntil(10.0, ^{
+    return (BOOL)([panel capture].state == VECaptureStateRecording); });
+  PASS([panel capture].state == VECaptureStateRecording,
+       "recording starts");
+  NSString *events = [[[[panel capture] session] liveEventsPath] retain];
+  RunUntil(1.0, ^{ return NO; });
+  /* Two shortcuts as the recorder writes them. */
+  NSFileHandle *file = [NSFileHandle fileHandleForWritingAtPath: events];
+  [file seekToEndOfFile];
+  for (NSString *key in @[ @"s", @"z" ])
+    {
+      VEInputEvent *event = [[VEInputEvent new] autorelease];
+      event.key = key;
+      event.modifiers = VEKeyModifierCommand;
+      event.time = [[NSDate date] timeIntervalSince1970];
+      [file writeData: [[[event line] stringByAppendingString: @"\n"]
+                         dataUsingEncoding: NSUTF8StringEncoding]];
+      RunUntil(0.6, ^{ return NO; });
+    }
+  [events release];
+  [[panel capture] togglePause: nil];
+  double paused = [panel capture].session.elapsed;
+  RunUntil(1.0, ^{ return NO; });
+  PASS(fabs([panel capture].session.elapsed - paused) < 0.01,
+       "the time stands still during a pause");
+  [[panel capture] togglePause: nil];
+  RunUntil(10.0, ^{
+    return (BOOL)([panel capture].state == VECaptureStateRecording); });
+  RunUntil(1.0, ^{ return NO; });
+  StopAndWait(panel, document);
+
+  PASS(![panel isRecording] && [document.project.assets count] == 3,
+       "picture, voice and computer sound are in the library (%lu)",
+       (unsigned long)[document.project.assets count]);
+  VEClip *film = [timeline.mainTrack.clips firstObject];
+  PASS([timeline.mainTrack.clips count] == 1 && film.timelineStart == 0.0
+       && film.timelineDuration > 2.5, "the picture is in the film (%.2f s)",
+       film.timelineDuration);
+  NSMutableSet *used = [NSMutableSet set];
+  for (VEMediaAsset *asset in document.project.assets)
+    {
+      VETrack *track = TrackOf(timeline, asset);
+      [used addObject: track ?: (id)@"none"];
+      VEClip *clip = [track.clips firstObject];
+      if (asset.mediaType == VEMediaTypeAudio)
+        PASS(track.kind == VETrackKindMusic
+             && clip.timelineStart == film.timelineStart
+             && fabs(clip.timelineEnd - film.timelineEnd) < 0.05,
+             "%s lies exactly under it (%.3f to %.3f)",
+             [asset.name UTF8String], clip.timelineStart, clip.timelineEnd);
+    }
+  PASS([used count] == 3, "on tracks of their own");
+  NSMutableArray *captions = [NSMutableArray array];
+  VETrack *titles = nil;
+  for (VETrack *track in timeline.tracks)
+    for (VEClip *clip in track.clips)
+      if ([clip isKeystrokeCaption])
+        {
+          titles = track;
+          [captions addObject: clip.titlePayload[VETitleTextKey]];
+        }
+  PASS_EQUAL(captions, (@[ @"\u2318S", @"\u2318Z" ]),
+             "the shortcuts are titles");
+  PASS(titles != [timeline trackForKind: VETrackKindTitles],
+       "on a track of titles of their own");
+  VEProjectSettings *settings = document.project.settings;
+  NSSize screen = [[NSScreen mainScreen] frame].size;
+  PASS(settings.width == (int)screen.width
+       && settings.height == (int)screen.height
+       && fabs(settings.fps - 30.0) < 0.01,
+       "an empty film takes size and rate of the recording (%d x %d, %g)",
+       settings.width, settings.height, settings.fps);
+
+  [document.commandStack undo];
+  PASS([[timeline allClips] count] == 0
+       && [document.project.assets count] == 0
+       && [timeline.tracks count] == tracks
+       && document.project.settings.width == width,
+       "one undo takes all of it out again");
+  [document.commandStack redo];
+  PASS([[timeline allClips] count] == 5
+       && [document.project.assets count] == 3
+       && document.project.settings.width == (int)screen.width,
+       "and redo brings it back");
+  [document.commandStack undo];
 }
 
 static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
 {
-  Class session = [VECaptureSession class];
-  Replace(object_getClass([VEErrorPanel class]),
-          @selector(presentMessage:explanation:detail:),
-          (IMP)NoteMessage);
-  Replace(object_getClass(session), @selector(availableAudioInputs),
-          (IMP)FakeInputs);
-  Replace(session, @selector(start:), (IMP)FakeStart);
-  Replace(session, @selector(stop:), (IMP)FakeStop);
-  Replace(session, @selector(isRecording), (IMP)FakeRecording);
-
   /* A film with music under all of it. */
   VETimeline *timeline = document.project.timeline;
   VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
@@ -110,31 +286,30 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
   NSUInteger assets = [document.project.assets count];
   [document.timelineController setPlayheadTime: 4.0];
 
+  [[panel microphonePopup] selectItemAtIndex: 0];
   [panel showVoiceOverForDocument: document];
   PASS([[[panel sourcePopup] selectedItem] tag] == VECaptureKindAudio
-       && [[[[panel soundPopup] selectedItem] representedObject]
-             isEqual: @"pulse"],
+       && [[[panel microphonePopup] selectedItem] representedObject] != nil
+       && ![[panel sourcePopup] isEnabled]
+       && ![[panel computerSoundCheckbox] state],
        "a voice-over starts with the microphone and no screen");
-  [panel toggleRecording: nil];
+  Record(panel, 1.5);
+  PASS([[panel window] isVisible], "the panel stays, it is not recorded");
   [document.timelineController setPlayheadTime: 7.0];
-  [panel toggleRecording: nil];
-  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: 20.0];
-  while ([document.project.assets count] == assets
-         && [until timeIntervalSinceNow] > 0)
-    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
-                             beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  StopAndWait(panel, document);
 
   VETrack *voice = nil;
   for (VETrack *track in timeline.tracks)
-    if (track.kind == VETrackKindMusic && track != music)
+    if (track.kind == VETrackKindMusic && track != music
+        && [track.clips count] > 0)
       voice = track;
   VEClip *clip = [voice.clips firstObject];
   PASS([music.clips count] == 1 && [timeline.tracks count] == tracks + 1
        && clip != nil, "it goes on a sound track of its own beside the music");
   PASS(fabs(clip.timelineStart - 4.0) < 1e-6
-       && fabs((clip.timelineEnd - clip.timelineStart) - 2.0) < 0.2,
+       && fabs(clip.timelineDuration - 1.6) < 0.3,
        "where the playhead was when it began (%g, %g s)",
-       clip.timelineStart, (clip.timelineEnd - clip.timelineStart));
+       clip.timelineStart, clip.timelineDuration);
   [document.commandStack undo];
   PASS([timeline.tracks count] == tracks
        && [document.project.assets count] == assets,
@@ -143,10 +318,44 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
   PASS([timeline.allClips count] == 2, "and redo brings it back");
 }
 
+/* FFmpeg dies in the middle of a recording. */
+static void CheckFailure(VideoDocument *document, VECapturePanel *panel)
+{
+  [panel showForDocument: document];
+  SelectKind([panel sourcePopup], VECaptureKindScreen);
+  [[panel microphonePopup] selectItemAtIndex: 0];
+  [[panel computerSoundCheckbox] setState: NSOffState];
+  Record(panel, 2.5);
+  NSUInteger before = [document.project.assets count];
+  expectsProblem = YES;
+  problems = 0;
+  /* Only the FFmpeg that writes into the folder of this very test. */
+  system([[NSString stringWithFormat: @"pkill -9 -f '^[^ ]*ffmpeg .*/%@/'",
+            [panel.folder lastPathComponent]] UTF8String]);
+  RunUntil(20.0, ^{
+    return (BOOL)(![panel isRecording]
+                  && [document.project.assets count] > before
+                  && problems > 0); });
+  expectsProblem = NO;
+  PASS(problems == 1 && [document.project.assets count] == before + 1,
+       "a recorder that is killed leaves what it had, and that is said");
+  PASS([[[[document windowControllers] lastObject] window] isVisible],
+       "and VideoEdit is back");
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
+  Replace(object_getClass([VEErrorPanel class]),
+          @selector(presentMessage:explanation:detail:), (IMP)NoteMessage);
+  Replace(object_getClass([VESoundInput class]), @selector(microphones),
+          (IMP)FakeMicrophones);
+  Replace(object_getClass([VESoundInput class]), @selector(computerSound),
+          (IMP)FakeComputerSound);
+
+  CheckPlaces();
+  CheckShortcuts();
 
   VideoDocument *document = [VideoDocument new];
   NSString *storeDir = [NSTemporaryDirectory() stringByAppendingPathComponent:
@@ -155,6 +364,7 @@ int main(void)
   document.recoveryStore = store;
   [store release];
   [document makeWindowControllers];
+  [document showWindows];
 
   NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-captures-%d", (int)getpid()]];
@@ -162,71 +372,48 @@ int main(void)
   panel.folder = folder;
   [panel showForDocument: document];
 
-  NSView *content = [[panel window] contentView];
   NSPopUpButton *sources = [panel sourcePopup];
-  PASS([[sources itemTitles] count] >= 1
-       && [[sources itemAtIndex: 0] tag] == 0,
-       "the screen is offered to record (%s)",
+  PASS([[sources itemAtIndex: 0] tag] == VECaptureKindScreen
+       && [sources indexOfItemWithTag: VECaptureKindWindow] > 0
+       && [sources indexOfItemWithTag: VECaptureKindArea] > 0
+       && [sources indexOfItemWithTag: VECaptureKindAudio] > 0,
+       "the screen, a window, an area and sound alone are offered (%s)",
        [[[sources itemTitles] componentsJoinedByString: @", "] UTF8String]);
-  PASS([[[panel soundPopup] itemAtIndex: 0] representedObject] == nil,
-       "with no sound as the first choice");
-  PASS(findControl(content, [NSButton class]) != nil, "and a button to start");
+  PASS_EQUAL([[panel microphonePopup] itemTitles],
+             (@[ _(@"No Microphone"), @"Test Headset" ]),
+             "microphones have the names people know");
+  PASS([[panel frameRatePopup] selectedTag] == 30
+       && [[panel countdownPopup] selectedTag] == 3
+       && [[panel keysCheckbox] state] && [[panel clicksCheckbox] state]
+       && [[panel pointerCheckbox] state],
+       "with the usual choices made");
 
-  /* --- Audio Only: refused without a sound system, named for what it is --- */
-  NSInteger audioIndex = -1;
-  for (NSInteger i = 0; i < [sources numberOfItems]; i++)
-    if ([sources itemAtIndex: i].tag == VECaptureKindAudio)
-      audioIndex = i;
-  if (audioIndex >= 0)
-    {
-      [sources selectItemAtIndex: audioIndex];
-      [[panel soundPopup] selectItemAtIndex: 0];  // "No Sound"
-      [panel toggleRecording: nil];
-      PASS(![panel isRecording],
-           "Audio Only with no sound system chosen is refused, not"
-           " started silently");
-
-      VECaptureSource *audioOnly =
-        [[sources itemAtIndex: audioIndex] representedObject];
-      NSString *path = [panel newRecordingPathForSource: audioOnly];
-      PASS([[path pathExtension] isEqualToString: @"m4a"],
-           "an audio-only recording is kept as plain audio, not a film"
-           " with nothing in it (%s)", [path UTF8String]);
-      PASS([[path lastPathComponent] rangeOfString: _(@"Audio Recording")]
-             .location != NSNotFound,
-           "and named for what it actually is (%s)",
-           [[path lastPathComponent] UTF8String]);
-    }
-
-  [sources selectItemAtIndex: 0];
-  [[panel soundPopup] selectItemAtIndex: 0];
+  /* Sound alone needs a sound. */
+  SelectKind(sources, VECaptureKindAudio);
+  [[panel microphonePopup] selectItemAtIndex: 0];
+  [[panel computerSoundCheckbox] setState: NSOffState];
   [panel toggleRecording: nil];
-  PASS([panel isRecording], "recording starts");
-  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: 1.5];
-  while ([until timeIntervalSinceNow] > 0)
-    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
-                             beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-  NSUInteger before = [document.project.assets count];
+  PASS(![panel isRecording] && [[panel statusText] length] > 0,
+       "Audio Only without any sound is refused and the reason is given");
+
+  /* The countdown can be left without a recording. */
+  SelectKind(sources, VECaptureKindScreen);
+  [[panel countdownPopup] selectItemWithTag: 3];
   [panel toggleRecording: nil];
-  PASS(![panel isRecording], "and stops");
+  RunUntil(2.5, ^{ return NO; });
+  PASS([panel capture].state == VECaptureStateCountdown, "it counts down");
+  [panel toggleRecording: nil];
+  RunUntil(5.0, ^{ return (BOOL)![panel isRecording]; });
+  PASS(![panel isRecording] && [[panel window] isVisible]
+       && [[[NSFileManager defaultManager]
+             contentsOfDirectoryAtPath: folder error: NULL] count] == 0,
+       "a countdown that is stopped leaves nothing behind");
 
-  /* Importing runs in the background and reports on the main thread. */
-  until = [NSDate dateWithTimeIntervalSinceNow: 20.0];
-  while ([document.project.assets count] == before
-         && [until timeIntervalSinceNow] > 0)
-    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
-                             beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-  PASS([document.project.assets count] == before + 1,
-       "what was recorded is in the library");
-  NSArray *files = [[NSFileManager defaultManager]
-    contentsOfDirectoryAtPath: folder error: NULL];
-  PASS([files count] == 1 && [[files[0] pathExtension] isEqualToString: @"mkv"],
-       "and kept in the recordings folder (%s)",
-       [[files componentsJoinedByString: @", "] UTF8String]);
-
+  CheckRecording(document, panel);
   CheckVoiceOver(document, panel);
+  CheckFailure(document, panel);
 
-  [[panel window] orderOut: nil];
+  [[panel window] performClose: nil];
   [document close];
   [document release];
   [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];

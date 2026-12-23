@@ -5,45 +5,31 @@
  */
 
 #import "VECaptureSession.h"
+#import "VECaptureProcess.h"
+#import "VECaptureTools.h"
+#import "VEInputEvents.h"
 #import "VEToolLocator.h"
+#import "VEXConnection.h"
+
+#include <math.h>
+#include <signal.h>
+#include <unistd.h>
 
 NSString * const VECaptureErrorDomain = @"VECaptureErrorDomain";
 
-@implementation VECaptureSource
+/* In the file that says what is in the folder of a running recording. */
+static NSString * const kProcess = @"process";
+static NSString * const kStarts = @"starts";
+static NSString * const kEnds = @"ends";
+static NSString * const kRate = @"frames-per-second";
+/* Files that may lack their end, since FFmpeg did not end properly. */
+static NSString * const kBroken = @"broken";
+static NSString * const kPictureName = @"picture-name";
 
-@synthesize kind = _kind;
-@synthesize device = _device;
-@synthesize name = _name;
-
-+ (instancetype)sourceWithKind:(VECaptureKind)kind
-                        device:(NSString *)device
-                          name:(NSString *)name
-{
-  VECaptureSource *source = [[[self alloc] init] autorelease];
-  source->_kind = kind;
-  source->_device = [device copy];
-  source->_name = [name copy];
-  return source;
-}
-
-- (void)dealloc
-{
-  [_device release];
-  [_name release];
-  [super dealloc];
-}
-
-@end
-
-@implementation VECaptureSession
-{
-  VECaptureSource *_source;
-  NSString *_audioInput;
-  NSString *_output;
-  NSString *_logPath;
-  NSTask *_task;
-  NSPipe *_input;
-}
+static NSString * const kFolderExtension = @"recording";
+static NSString * const kPicture = @"picture";
+static NSString * const kVoice = @"voice";
+static NSString * const kComputerSound = @"computer-sound";
 
 static NSError *CaptureError(NSString *message)
 {
@@ -52,279 +38,696 @@ static NSError *CaptureError(NSString *message)
                          userInfo: @{ NSLocalizedDescriptionKey: message }];
 }
 
-/* The input devices ffmpeg was built with, from "ffmpeg -devices". */
-+ (NSSet<NSString *> *)ffmpegInputDevices
+static double Now(void)
 {
-  static NSSet *devices = nil;
-  if (devices != nil)
-    return devices;
-  NSMutableSet *found = [NSMutableSet set];
-  NSString *ffmpeg = [VEToolLocator pathOfExecutable: @"ffmpeg"];
-  if (ffmpeg != nil)
-    {
-      NSTask *task = [[NSTask new] autorelease];
-      [task setLaunchPath: ffmpeg];
-      [task setArguments: @[ @"-hide_banner", @"-devices" ]];
-      NSPipe *pipe = [NSPipe pipe];
-      [task setStandardOutput: pipe];
-      [task setStandardError: [NSFileHandle fileHandleWithNullDevice]];
-      [task launch];
-      NSData *data = [[pipe fileHandleForReading] readDataToEndOfFile];
-      [task waitUntilExit];
-      NSString *text = [[[NSString alloc] initWithData: data
-                                              encoding: NSUTF8StringEncoding]
-                         autorelease];
-      for (NSString *line in [text componentsSeparatedByString: @"\n"])
-        {
-          /* " D  x11grab  X11 screen capture": D in the first column
-           * means ffmpeg can read from it; "a,b" lists aliases. */
-          NSMutableArray *words = [NSMutableArray array];
-          for (NSString *word in [line componentsSeparatedByCharactersInSet:
-                                   [NSCharacterSet whitespaceCharacterSet]])
-            if ([word length] > 0)
-              [words addObject: word];
-          if ([line length] < 4 || [line characterAtIndex: 1] != 'D'
-              || [words count] < 2)
-            continue;
-          for (NSString *name in [words[1] componentsSeparatedByString: @","])
-            [found addObject: name];
-        }
-    }
-  devices = [found copy];
-  return devices;
+  return [[NSDate date] timeIntervalSince1970];
 }
 
-+ (NSArray<VECaptureSource *> *)availableSources
+static NSString *PartPath(NSString *folder, int number, NSString *what)
 {
-  NSMutableArray *sources = [NSMutableArray array];
-  NSSet *devices = [self ffmpegInputDevices];
-  NSString *display = [[[NSProcessInfo processInfo] environment]
-                         objectForKey: @"DISPLAY"];
-  if ([display length] > 0 && [devices containsObject: @"x11grab"])
-    [sources addObject: [VECaptureSource sourceWithKind: VECaptureKindScreen
-                                                 device: display
-                                                   name: _(@"Entire Screen")]];
-  if ([devices containsObject: @"v4l2"])
-    {
-      NSFileManager *fm = [NSFileManager defaultManager];
-      NSArray *entries = [[fm contentsOfDirectoryAtPath: @"/dev" error: NULL]
-        sortedArrayUsingSelector: @selector(localizedStandardCompare:)];
-      for (NSString *entry in entries)
-        {
-          if (![entry hasPrefix: @"video"])
-            continue;
-          /* Linux names the camera behind a device; reading the name
-           * does not open the camera. */
-          NSString *label = [NSString stringWithContentsOfFile:
-            [NSString stringWithFormat: @"/sys/class/video4linux/%@/name",
-                      entry]
-                                                      encoding: NSUTF8StringEncoding
-                                                         error: NULL];
-          label = [label stringByTrimmingCharactersInSet:
-                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-          NSString *device = [@"/dev" stringByAppendingPathComponent: entry];
-          NSString *name = [label length] > 0
-            ? [NSString stringWithFormat: @"%@ (%@)", label, device]
-            : [NSString stringWithFormat: _(@"Camera (%@)"), device];
-          [sources addObject: [VECaptureSource
-                                sourceWithKind: VECaptureKindCamera
-                                        device: device
-                                          name: name]];
-        }
-    }
-  /* No device of its own: whichever sound system the Sound row chooses
-   * is what it records. Offered only when there is one, or "Audio Only"
-   * would be a choice with nothing behind it. */
-  if ([[self availableAudioInputs] count] > 0)
-    [sources addObject: [VECaptureSource sourceWithKind: VECaptureKindAudio
-                                                 device: @""
-                                                   name: _(@"Audio Only")]];
-  return sources;
+  return [folder stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"%d-%@.%@", number, what,
+              [what isEqualToString: kPicture] ? @"mkv" : @"mka"]];
 }
 
-+ (NSArray<NSString *> *)availableAudioInputs
+@implementation VERecording
+
+@synthesize picturePath = _picturePath;
+@synthesize voicePath = _voicePath;
+@synthesize computerSoundPath = _computerSoundPath;
+@synthesize eventsPath = _eventsPath;
+@synthesize duration = _duration;
+@synthesize showsKeys = _showsKeys;
+@synthesize showsClicks = _showsClicks;
+@synthesize problem = _problem;
+
+- (void)dealloc
 {
-  NSSet *devices = [self ffmpegInputDevices];
-  NSMutableArray *inputs = [NSMutableArray array];
-  for (NSString *system in @[ @"pulse", @"alsa", @"sndio", @"oss" ])
-    if ([devices containsObject: system])
-      [inputs addObject: system];
-  return inputs;
+  [_picturePath release];
+  [_voicePath release];
+  [_computerSoundPath release];
+  [_eventsPath release];
+  [_problem release];
+  [super dealloc];
 }
 
-+ (NSString *)audioDeviceForInput:(NSString *)input
+- (NSArray<NSString *> *)mediaPaths
 {
-  return [input isEqualToString: @"oss"] ? @"/dev/dsp" : @"default";
+  NSMutableArray *paths = [NSMutableArray array];
+  if (_picturePath != nil)
+    [paths addObject: _picturePath];
+  if (_voicePath != nil)
+    [paths addObject: _voicePath];
+  if (_computerSoundPath != nil)
+    [paths addObject: _computerSoundPath];
+  return paths;
 }
 
-+ (NSArray<NSString *> *)argumentsForSource:(VECaptureSource *)source
-                                 audioInput:(NSString *)audioInput
-                                     output:(NSString *)output
+@end
+
+@implementation VECaptureSession
 {
-  /* No -nostdin: ffmpeg reads "q" on its input to finish the file. */
-  NSMutableArray *arguments =
-    [NSMutableArray arrayWithObjects: @"-hide_banner",
-                    @"-loglevel", @"error", @"-y", nil];
-  if (source.kind == VECaptureKindAudio)
-    {
-      /* The only input there is, so nothing to -map: a single audio
-       * stream needs no picking apart from a second, video one. */
-      [arguments addObjectsFromArray: @[ @"-f", audioInput,
-                                         @"-i", [self audioDeviceForInput: audioInput],
-                                         @"-c:a", @"aac", output ]];
-      return arguments;
-    }
-  if (source.kind == VECaptureKindScreen)
-    [arguments addObjectsFromArray: @[ @"-f", @"x11grab",
-                                       @"-framerate", @"30",
-                                       @"-i", source.device ]];
-  else
-    [arguments addObjectsFromArray: @[ @"-f", @"v4l2",
-                                       @"-i", source.device ]];
-  if (audioInput != nil)
-    [arguments addObjectsFromArray: @[ @"-f", audioInput,
-                                       @"-i", [self audioDeviceForInput: audioInput],
-                                       @"-map", @"0:v", @"-map", @"1:a",
-                                       @"-c:a", @"aac" ]];
-  [arguments addObjectsFromArray: @[ @"-c:v", @"libx264",
-                                     @"-preset", @"ultrafast",
-                                     @"-crf", @"20",
-                                     @"-pix_fmt", @"yuv420p",
-                                     output ]];
+  VECaptureSetup *_setup;
+  NSString *_path;
+  NSString *_folder;
+  VECaptureProcess *_part;
+  NSMutableArray<NSNumber *> *_starts;
+  NSMutableArray<NSNumber *> *_ends;
+  BOOL _paused;
+  BOOL _broken;
+  NSPoint _origin;
+}
+
+@synthesize isPaused = _paused;
+
++ (double)leadIn
+{
+  return 1.0;
+}
+
+#pragma mark - What FFmpeg is asked for
+
+/* Numbers with a point, whatever the user's locale says. */
+static NSString *Number(double value)
+{
+  char text[64];
+  snprintf(text, sizeof(text), "%.6f", value);
+  char *comma = strchr(text, ',');
+  if (comma != NULL)
+    *comma = '.';
+  return [NSString stringWithUTF8String: text];
+}
+
+/* The colors in the way of high definition video, and marked as such: the
+ * converter would otherwise use the numbers of standard definition, and
+ * every player and editor that expects the others shifts the colors. */
+static NSString * const kToVideoColors =
+  @"scale=out_color_matrix=bt709:out_range=tv,format=yuv420p";
+
+/* Pictures on a regular grid of frames that begins with the film. The
+ * grabber works at its own beat somewhere between two frames of the grid;
+ * the whole of it is moved onto the grid once instead of rounding every
+ * picture, which doubles and drops frames when the beat is half a frame
+ * off. Downwards, since a change is half a frame old on average when it is
+ * grabbed. */
++ (NSString *)gridAtRate:(int)rate
+{
+  return [NSString stringWithFormat:
+    @"setpts=PTS+(floor(STARTT*%d)/%d-STARTT)/TB,fps=%d:start_time=0",
+    rate, rate, rate];
+}
+
++ (NSArray<NSString *> *)pictureInputForSetup:(VECaptureSetup *)setup
+{
+  VECaptureSource *source = setup.source;
+  NSString *rate = [NSString stringWithFormat: @"%d", setup.framesPerSecond];
+  if (source.kind == VECaptureKindCamera)
+    return @[ @"-f", @"v4l2", @"-ts", @"abs", @"-i", source.device ];
+
+  NSMutableArray *arguments = [NSMutableArray arrayWithObjects:
+    @"-f", @"x11grab", @"-framerate", rate,
+    @"-draw_mouse", setup.showsPointer ? @"1" : @"0", nil];
+  /* A window can go anywhere, so all of the screen is read for it. */
+  if (source.window == 0 && !NSIsEmptyRect(source.frame))
+    [arguments addObjectsFromArray: @[
+      @"-video_size", [NSString stringWithFormat: @"%.0fx%.0f",
+                                NSWidth(source.frame),
+                                NSHeight(source.frame)],
+      @"-grab_x", [NSString stringWithFormat: @"%.0f", NSMinX(source.frame)],
+      @"-grab_y", [NSString stringWithFormat: @"%.0f", NSMinY(source.frame)]
+    ]];
+  [arguments addObjectsFromArray: @[ @"-i", source.device ]];
   return arguments;
 }
 
-- (instancetype)initWithSource:(VECaptureSource *)source
-                    audioInput:(NSString *)audioInput
-                        output:(NSString *)output
++ (NSString *)pictureFilterForSetup:(VECaptureSetup *)setup
+{
+  VECaptureSource *source = setup.source;
+  NSString *crop = source.window != 0
+    ? [NSString stringWithFormat: @"crop=%.0f:%.0f:%.0f:%.0f,",
+                NSWidth(source.frame), NSHeight(source.frame),
+                NSMinX(source.frame), NSMinY(source.frame)]
+    : source.kind == VECaptureKindScreen && NSIsEmptyRect(source.frame)
+      ? @"crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0," : @"";
+  return [NSString stringWithFormat: @"%@%@,%@", crop,
+                   [self gridAtRate: setup.framesPerSecond], kToVideoColors];
+}
+
++ (NSArray<NSString *> *)argumentsForSetup:(VECaptureSetup *)setup
+                                startingAt:(double)epoch
+                                    number:(int)number
+                                  inFolder:(NSString *)folder
+{
+  /* Everything counts from the beginning of the film. */
+  NSString *offset = [@"-" stringByAppendingString: Number(epoch)];
+  NSArray *timing = @[ @"-thread_queue_size", @"1024",
+                       @"-itsoffset", offset ];
+  NSMutableArray *arguments = [NSMutableArray arrayWithObjects:
+    @"-hide_banner", @"-loglevel", @"warning", @"-stats_period", @"0.05",
+    @"-nostats", @"-y", @"-copyts", nil];
+
+  BOOL hasPicture = setup.source.kind != VECaptureKindAudio;
+  int input = 0;
+  if (hasPicture)
+    {
+      [arguments addObjectsFromArray: timing];
+      [arguments addObjectsFromArray: [self pictureInputForSetup: setup]];
+      input++;
+    }
+  NSMutableArray *sounds = [NSMutableArray array];
+  if (setup.microphone != nil)
+    [sounds addObject: @[ setup.microphone, kVoice ]];
+  if (setup.computerSound != nil)
+    [sounds addObject: @[ setup.computerSound, kComputerSound ]];
+  for (NSArray *sound in sounds)
+    {
+      [arguments addObjectsFromArray: timing];
+      [arguments addObjectsFromArray: [sound[0] inputArguments]];
+    }
+
+  /* A crash loses no more than the last second. */
+  NSArray *container = @[ @"-cluster_time_limit", @"1000",
+                          @"-flush_packets", @"1" ];
+  if (hasPicture)
+    {
+      NSString *distance =
+        [NSString stringWithFormat: @"%d", setup.framesPerSecond * 2];
+      [arguments addObjectsFromArray: @[
+        @"-map", @"0:v",
+        @"-filter:v", [self pictureFilterForSetup: setup],
+        /* Fast enough for any machine, good enough for the finest text;
+         * the file is large, but it is not what is given away. */
+        @"-c:v", @"libx264", @"-preset", @"ultrafast", @"-crf", @"16",
+        @"-g", distance,
+        @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
+        @"-colorspace", @"bt709", @"-color_range", @"tv" ]];
+      [arguments addObjectsFromArray: container];
+      [arguments addObject: PartPath(folder, number, kPicture)];
+    }
+  BOOL measured = NO;
+  for (NSArray *sound in sounds)
+    {
+      /* The first times that a sound server gives are off by some tenths
+       * of a second, so what comes before the film is mostly left out. */
+      NSString *filter = @"aselect=gte(t\\,-0.3),"
+        @"aresample=async=200:first_pts=0";
+      if (!measured)
+        filter = [NSString stringWithFormat: @"%@,%@", filter,
+                           [VECaptureProcess levelFilter]];
+      measured = YES;
+      [arguments addObjectsFromArray: @[
+        @"-map", [NSString stringWithFormat: @"%d:a", input],
+        @"-filter:a", filter, @"-c:a", @"flac" ]];
+      [arguments addObjectsFromArray: container];
+      [arguments addObject: PartPath(folder, number, sound[1])];
+      input++;
+    }
+  return arguments;
+}
+
+#pragma mark - Recording
+
+- (instancetype)initWithSetup:(VECaptureSetup *)setup
+                         path:(NSString *)path
 {
   self = [super init];
   if (self != nil)
     {
-      _source = [source retain];
-      _audioInput = [audioInput copy];
-      _output = [output copy];
+      _setup = [setup retain];
+      _path = [path copy];
+      _folder = [[path stringByAppendingPathExtension: kFolderExtension]
+                  retain];
+      _starts = [NSMutableArray new];
+      _ends = [NSMutableArray new];
+      _origin = setup.source.frame.origin;
     }
   return self;
 }
 
 - (void)dealloc
 {
-  if ([self isRecording])
-    [self stop: NULL];
-  [_source release];
-  [_audioInput release];
-  [_output release];
-  [_logPath release];
-  [_task release];
-  [_input release];
+  [_part askToEnd];
+  [_part release];
+  [_setup release];
+  [_path release];
+  [_folder release];
+  [_starts release];
+  [_ends release];
   [super dealloc];
 }
 
-- (NSString *)output
+- (BOOL)writeState
 {
-  return _output;
+  return [@{ kProcess: @(getpid()), kStarts: _starts, kEnds: _ends,
+             kRate: @(_setup.framesPerSecond), kBroken: @(_broken),
+             kPictureName: _setup.source.kind == VECaptureKindCamera
+               ? _(@"Camera") : _(@"Screen Recording") }
+           writeToFile: [_folder stringByAppendingPathComponent:
+                                   @"recording.plist"]
+            atomically: YES];
 }
 
-- (BOOL)isRecording
+- (NSString *)reasonAgainstStarting
 {
-  return _task != nil && [_task isRunning];
+  VECaptureSource *source = _setup.source;
+  if (source == nil)
+    return _(@"There is nothing to record here.");
+  if ([VEToolLocator pathOfExecutable: @"ffmpeg"] == nil)
+    return _(@"ffmpeg was not found. VideoEdit needs FFmpeg to record.");
+  if (source.kind == VECaptureKindCamera
+      && ![[NSFileManager defaultManager] fileExistsAtPath: source.device])
+    return [NSString stringWithFormat: _(@"The camera %@ is not there."),
+                     source.device];
+  if (source.kind == VECaptureKindAudio && _setup.microphone == nil
+      && _setup.computerSound == nil)
+    return _(@"Audio Only needs a microphone or the computer sound.");
+  if ((source.kind == VECaptureKindWindow || source.kind == VECaptureKindArea)
+      && NSIsEmptyRect(source.frame))
+    return _(@"No window and no area was chosen.");
+  return nil;
 }
 
-- (NSString *)failureReason
+- (BOOL)launchPart:(NSError **)error
 {
-  NSString *log = [NSString stringWithContentsOfFile: _logPath
-                                            encoding: NSUTF8StringEncoding
-                                               error: NULL];
-  NSArray *lines = [[log stringByTrimmingCharactersInSet:
-                       [NSCharacterSet whitespaceAndNewlineCharacterSet]]
-                     componentsSeparatedByString: @"\n"];
-  return [lines lastObject] ?: @"";
+  double start = Now() + [VECaptureSession leadIn];
+  int number = (int)[_starts count] + 1;
+  VECaptureProcess *part = [VECaptureProcess new];
+  VECaptureSource *source = _setup.source;
+  if (source.window != 0)
+    {
+      VECaptureSource *moved =
+        [VECaptureSource sourceWithKind: source.kind
+                                  frame: (NSRect){ _origin,
+                                                   source.frame.size }
+                                   name: source.name];
+      moved.window = source.window;
+      _setup.source = moved;
+    }
+  BOOL launched =
+    [part launch: [VECaptureSession argumentsForSetup: _setup
+                                           startingAt: start
+                                               number: number
+                                             inFolder: _folder]
+             log: [_folder stringByAppendingPathComponent: @"ffmpeg.log"]];
+  /* A device that cannot be opened makes FFmpeg give up at once; say so
+   * now rather than when the user stops a recording that never ran. */
+  if (launched)
+    [NSThread sleepForTimeInterval: 0.4];
+  if (!launched || [part hasEnded])
+    {
+      if (error)
+        *error = CaptureError([self failureReason]);
+      [part askToEnd];
+      [part release];
+      return NO;
+    }
+  [_part release];
+  _part = part;
+  [_starts addObject: @(start)];
+  _paused = NO;
+  return [self writeState];
 }
 
 - (BOOL)start:(NSError **)error
 {
-  NSString *ffmpeg = [VEToolLocator pathOfExecutable: @"ffmpeg"];
-  if (ffmpeg == nil)
+  NSString *reason = [self reasonAgainstStarting];
+  if (reason != nil)
     {
       if (error)
-        *error = CaptureError(_(@"ffmpeg was not found. VideoEdit needs "
-                                @"FFmpeg to record."));
+        *error = CaptureError(reason);
       return NO;
     }
-  if (_source.kind == VECaptureKindCamera
-      && ![[NSFileManager defaultManager] fileExistsAtPath: _source.device])
-    {
-      if (error)
-        *error = CaptureError([NSString stringWithFormat:
-                   _(@"The camera %@ is not there."), _source.device]);
-      return NO;
-    }
-  if (_source.kind == VECaptureKindAudio && _audioInput == nil)
-    {
-      if (error)
-        *error = CaptureError(_(@"Audio Only needs a sound system chosen "
-                                @"to record from."));
-      return NO;
-    }
-
-  [_logPath release];
-  _logPath = [[_output stringByAppendingPathExtension: @"log"] retain];
-  [[NSFileManager defaultManager] createFileAtPath: _logPath
-                                          contents: nil
-                                        attributes: nil];
-  [_task release];
-  _task = [NSTask new];
-  [_input release];
-  _input = [[NSPipe pipe] retain];
-  [_task setLaunchPath: ffmpeg];
-  [_task setArguments: [[self class] argumentsForSource: _source
-                                             audioInput: _audioInput
-                                                 output: _output]];
-  [_task setStandardInput: _input];
-  [_task setStandardOutput: [NSFileHandle fileHandleWithNullDevice]];
-  [_task setStandardError:
-    [NSFileHandle fileHandleForWritingAtPath: _logPath]];
-  [_task launch];
-
-  /* A device that cannot be opened makes ffmpeg give up at once; say so
-   * now rather than when the user stops a recording that never ran. */
-  [NSThread sleepForTimeInterval: 0.5];
-  if (![_task isRunning])
-    {
-      if (error)
-        *error = CaptureError([NSString stringWithFormat:
-                   _(@"Recording could not start: %@"),
-                   [self failureReason]]);
-      [[NSFileManager defaultManager] removeItemAtPath: _logPath error: NULL];
-      return NO;
-    }
-  return YES;
+  NSFileManager *fm = [NSFileManager defaultManager];
+  if (![fm createDirectoryAtPath: _folder withIntermediateDirectories: YES
+                      attributes: nil error: error])
+    return NO;
+  if ([self launchPart: error])
+    return YES;
+  [fm removeItemAtPath: _folder error: NULL];
+  return NO;
 }
 
-- (BOOL)stop:(NSError **)error
+- (void)endPart
+{
+  if ([_ends count] == [_starts count])
+    return;
+  if ([_part hasEnded])
+    _broken = YES;
+  [_ends addObject: @(Now())];
+  [_part askToEnd];
+  [self writeState];
+}
+
+- (void)waitForPart
+{
+  [_part waitForEnd];
+  if ([_part status] != 0)
+    _broken = YES;
+}
+
+- (void)pause
 {
   if (![self isRecording])
+    return;
+  [self endPart];
+  _paused = YES;
+}
+
+- (BOOL)resume:(NSError **)error
+{
+  if (!_paused)
+    return NO;
+  /* The microphone may take only one listener. */
+  [self waitForPart];
+  return [self launchPart: error];
+}
+
+- (BOOL)isRecording
+{
+  return _part != nil && [_ends count] < [_starts count]
+    && ![_part hasEnded];
+}
+
+- (BOOL)hasFailed
+{
+  return [_ends count] < [_starts count] && [_part hasEnded];
+}
+
+- (NSString *)failureReason
+{
+  NSString *log = [NSString stringWithContentsOfFile:
+    [_folder stringByAppendingPathComponent: @"ffmpeg.log"]
+                                            encoding: NSUTF8StringEncoding
+                                               error: NULL];
+  NSString *last = [[[log stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                     componentsSeparatedByString: @"\n"] lastObject];
+  return [last length] > 0 ? last
+    : _(@"FFmpeg ended without saying why.");
+}
+
+- (double)partOffset
+{
+  double sum = 0.0;
+  for (NSUInteger i = 0; i + 1 < [_starts count]; i++)
+    sum += MAX(0.0, [_ends[i] doubleValue] - [_starts[i] doubleValue]);
+  return sum;
+}
+
+- (double)partStart
+{
+  return [[_starts lastObject] doubleValue];
+}
+
+- (double)elapsed
+{
+  if ([_starts count] == 0)
+    return 0.0;
+  double until = [_ends count] == [_starts count]
+    ? [[_ends lastObject] doubleValue] : Now();
+  return [self partOffset] + until - [self partStart];
+}
+
+- (double)level
+{
+  if (_part == nil || ![self isRecording])
+    return -INFINITY;
+  return [_part level];
+}
+
+- (BOOL)hasHeardSound
+{
+  return [_part soundTime] > 0.0;
+}
+
+- (double)secondsSinceSound
+{
+  if (_part == nil || ![self isRecording])
+    return 0.0;
+  return Now() - MAX([_part soundTime], [self partStart]);
+}
+
+- (void)moveToOrigin:(NSPoint)origin
+{
+  if (_setup.source.window == 0 || NSEqualPoints(origin, _origin))
+    return;
+  _origin = origin;
+  /* What FFmpeg reads from its keyboard: c, then filter, time, command. */
+  [_part send: [NSString stringWithFormat:
+    @"ccrop -1 x %.0f\nccrop -1 y %.0f\n", origin.x, origin.y]];
+}
+
+- (NSString *)liveEventsPath
+{
+  return [_folder stringByAppendingPathComponent: @"events"];
+}
+
+- (void)waitForEnd
+{
+  [_part waitForEnd];
+}
+
+- (VERecording *)finish:(NSError **)error
+{
+  [self endPart];
+  [self waitForPart];
+  [self writeState];
+  _paused = NO;
+  return [VECaptureSession finishRecordingLeftAt: _folder error: error];
+}
+
+- (void)cancel
+{
+  [self endPart];
+  [self waitForPart];
+  _paused = NO;
+  [[NSFileManager defaultManager] removeItemAtPath: _folder error: NULL];
+}
+
+#pragma mark - Joining the parts
+
++ (NSArray<NSString *> *)unfinishedRecordingsInFolder:(NSString *)folder
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (NSString *name in [[NSFileManager defaultManager]
+                            contentsOfDirectoryAtPath: folder error: NULL])
+    {
+      if (![[name pathExtension] isEqualToString: kFolderExtension])
+        continue;
+      NSString *path = [folder stringByAppendingPathComponent: name];
+      NSDictionary *state = [NSDictionary dictionaryWithContentsOfFile:
+        [path stringByAppendingPathComponent: @"recording.plist"]];
+      int process = [state[kProcess] intValue];
+      if (state == nil || (process > 0 && kill(process, 0) == 0))
+        continue;
+      [found addObject: path];
+    }
+  return found;
+}
+
+/* A file that was cut off gets its index and length by being copied. */
++ (BOOL)joinPicture:(NSArray<NSString *> *)parts
+            lengths:(NSArray<NSNumber *> *)lengths
+                 to:(NSString *)target
+             folder:(NSString *)folder
+{
+  NSString *reason = nil;
+  if ([parts count] == 1)
+    return [VECaptureTools runFFmpegWithArguments:
+      @[ @"-i", parts[0], @"-map", @"0", @"-c", @"copy", target ]
+                                           reason: &reason];
+  NSMutableString *list = [NSMutableString stringWithString:
+                            @"ffconcat version 1.0\n"];
+  for (NSUInteger i = 0; i < [parts count]; i++)
+    [list appendFormat: @"file %@\noutpoint %@\nduration %@\n",
+          [parts[i] lastPathComponent], Number([lengths[i] doubleValue]),
+          Number([lengths[i] doubleValue])];
+  NSString *path = [folder stringByAppendingPathComponent: @"parts"];
+  if (![list writeToFile: path atomically: YES encoding: NSUTF8StringEncoding
+                   error: NULL])
+    return NO;
+  return [VECaptureTools runFFmpegWithArguments:
+    @[ @"-f", @"concat", @"-safe", @"0", @"-i", path, @"-map", @"0",
+       @"-c", @"copy", target ]
+                                         reason: &reason];
+}
+
+/* Each part exactly as long as its picture, so that nothing adds up: the
+ * last sound is still on its way when a recording ends. Silence for a part
+ * that has no such sound. FLAC loses nothing by being
+ * written again. */
++ (BOOL)joinSound:(NSArray<NSString *> *)parts
+          lengths:(NSArray<NSNumber *> *)lengths
+               to:(NSString *)target
+{
+  NSMutableArray *arguments = [NSMutableArray array];
+  NSMutableString *graph = [NSMutableString string];
+  NSMutableString *inputs = [NSMutableString string];
+  for (NSUInteger i = 0; i < [parts count]; i++)
+    {
+      if ([parts[i] length] > 0)
+        [arguments addObjectsFromArray: @[ @"-i", parts[i] ]];
+      else
+        [arguments addObjectsFromArray: @[
+          @"-f", @"lavfi", @"-i", @"anullsrc=r=48000:cl=stereo" ]];
+      [graph appendFormat: @"[%lu:a]apad,atrim=0:%@[a%lu];",
+             (unsigned long)i, Number([lengths[i] doubleValue]),
+             (unsigned long)i];
+      [inputs appendFormat: @"[a%lu]", (unsigned long)i];
+    }
+  if ([parts count] == 1)
+    [graph appendFormat: @"%@anull[out]", inputs];
+  else
+    [graph appendFormat: @"%@concat=n=%lu:v=0:a=1[out]", inputs,
+           (unsigned long)[parts count]];
+  [arguments addObjectsFromArray: @[ @"-filter_complex", graph,
+                                     @"-map", @"[out]", @"-c:a", @"flac",
+                                     target ]];
+  return [VECaptureTools runFFmpegWithArguments: arguments reason: NULL];
+}
+
+/* One picture that is complete is moved. So is one that is not when it cannot
+ * be copied, on a full disk for example: it can be played all the same. */
++ (NSString *)joinParts:(NSArray<NSString *> *)parts
+                lengths:(NSArray<NSNumber *> *)lengths
+               pictures:(BOOL)pictures
+                     to:(NSString *)target
+                 folder:(NSString *)folder
+                 intact:(BOOL)intact
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  if ([parts count] == 0 || ([parts count] == 1 && [parts[0] length] == 0))
+    return nil;
+  if ([parts count] == 1 && intact && pictures)
+    return [fm moveItemAtPath: parts[0] toPath: target error: NULL]
+      ? target : nil;
+  BOOL joined = pictures
+    ? [self joinPicture: parts lengths: lengths to: target folder: folder]
+    : [self joinSound: parts lengths: lengths to: target];
+  if (joined)
+    return target;
+  [fm removeItemAtPath: target error: NULL];
+  if ([parts count] == 1
+      && [fm moveItemAtPath: parts[0] toPath: target error: NULL])
+    return target;
+  return nil;
+}
+
+/* What it is comes first: a list shows only the beginning of a name. */
++ (NSString *)pathOf:(NSString *)name base:(NSString *)base
+           extension:(NSString *)extension
+{
+  return [[base stringByDeletingLastPathComponent]
+           stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"%@ %@.%@", name,
+              [base lastPathComponent], extension]];
+}
+
+/* A microphone that was gone leaves a file with a header and nothing
+ * behind it. */
+static BOOL HasContent(NSString *path)
+{
+  return [[[NSFileManager defaultManager]
+            attributesOfItemAtPath: path error: NULL] fileSize] > 0
+    && [VECaptureTools lengthOfFile: path] > 0.0;
+}
+
++ (VERecording *)finishRecordingLeftAt:(NSString *)folder
+                                 error:(NSError **)error
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSDictionary *state = [NSDictionary dictionaryWithContentsOfFile:
+    [folder stringByAppendingPathComponent: @"recording.plist"]];
+  NSArray<NSNumber *> *starts = state[kStarts];
+  NSArray<NSNumber *> *ends = state[kEnds];
+  double rate = MAX(1.0, [state[kRate] doubleValue]);
+  NSString *base = [folder stringByDeletingPathExtension];
+  /* All parts were ended by us: their files are complete. */
+  BOOL intact = [ends count] == [starts count] && ![state[kBroken] boolValue];
+
+  /* The picture leads, or for a recording without one the first sound. */
+  NSArray<NSString *> *kinds = @[ kPicture, kVoice, kComputerSound ];
+  NSMutableDictionary<NSString *, NSMutableArray *> *parts =
+    [NSMutableDictionary dictionary];
+  for (NSString *what in [kinds reverseObjectEnumerator])
+    for (NSUInteger i = 0; i < [starts count]; i++)
+      if (HasContent(PartPath(folder, (int)i + 1, what)))
+        parts[what] = [NSMutableArray array];
+  NSString *leading = nil;
+  for (NSString *what in kinds)
+    if (leading == nil && parts[what] != nil)
+      leading = what;
+
+  NSMutableArray<NSNumber *> *lengths = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *usedStarts = [NSMutableArray array];
+  double duration = 0.0;
+  for (NSUInteger i = 0; leading != nil && i < [starts count]; i++)
+    {
+      NSString *first = PartPath(folder, (int)i + 1, leading);
+      double length = HasContent(first)
+        ? [VECaptureTools lengthOfFile: first] : 0.0;
+      if (length <= 0.0)
+        continue;
+      /* Up to the moment of the pause, in whole frames. */
+      if (i < [ends count] && [starts count] > 1)
+        length = MIN(length, MAX(1.0 / rate, [ends[i] doubleValue]
+                                             - [starts[i] doubleValue]));
+      length = MAX(1.0, round(length * rate)) / rate;
+      [lengths addObject: @(length)];
+      [usedStarts addObject: starts[i]];
+      duration += length;
+      for (NSString *what in parts)
+        {
+          NSString *path = PartPath(folder, (int)i + 1, what);
+          [parts[what] addObject: HasContent(path) ? path : @""];
+        }
+    }
+
+  VERecording *recording = [[VERecording new] autorelease];
+  recording.duration = duration;
+  NSString *pictureName = state[kPictureName] != nil
+    ? state[kPictureName] : _(@"Screen Recording");
+  NSString *picture = [self pathOf: pictureName base: base
+                         extension: @"mkv"];
+  recording.picturePath =
+    [self joinParts: parts[kPicture] lengths: lengths pictures: YES
+                 to: picture
+             folder: folder intact: intact];
+  recording.voicePath =
+    [self joinParts: parts[kVoice] lengths: lengths pictures: NO
+                 to: [self pathOf: _(@"Voice") base: base extension: @"mka"]
+             folder: folder intact: intact];
+  recording.computerSoundPath =
+    [self joinParts: parts[kComputerSound] lengths: lengths pictures: NO
+                 to: [self pathOf: _(@"Computer Sound") base: base
+                        extension: @"mka"]
+             folder: folder intact: intact];
+
+  /* The folder stays when something in it could not be used. */
+  if ([[recording mediaPaths] count] == 0)
     {
       if (error)
-        *error = CaptureError(_(@"Nothing is being recorded."));
-      return NO;
+        *error = CaptureError([starts count] == 0 || [lengths count] == 0
+          ? _(@"The recording is empty.")
+          : [NSString stringWithFormat:
+              _(@"The parts of the recording could not be joined. They are "
+                @"in %@."), folder]);
+      return nil;
     }
-  [[_input fileHandleForWriting] writeData:
-    [@"q" dataUsingEncoding: NSASCIIStringEncoding]];
-  [[_input fileHandleForWriting] closeFile];
-  [_task waitUntilExit];
-
-  NSDictionary *attributes = [[NSFileManager defaultManager]
-    attributesOfItemAtPath: _output error: NULL];
-  BOOL written = [_task terminationStatus] == 0
-                 && [attributes fileSize] > 0;
-  if (!written && error)
-    *error = CaptureError([NSString stringWithFormat:
-               _(@"The recording could not be finished: %@"),
-               [self failureReason]]);
-  [[NSFileManager defaultManager] removeItemAtPath: _logPath error: NULL];
-  return written;
+  NSString *events = [VEInputEvents pathForRecording: picture];
+  if ([VEInputEvents convertLiveFile:
+                       [folder stringByAppendingPathComponent: @"events"]
+                              toFile: events
+                              starts: usedStarts
+                             lengths: lengths])
+    recording.eventsPath = events;
+  if ([[recording mediaPaths] count] == [parts count])
+    [fm removeItemAtPath: folder error: NULL];
+  else
+    recording.problem = [NSString stringWithFormat:
+      _(@"A part of the recording could not be completed. Its files are in "
+        @"%@."), folder];
+  return recording;
 }
 
 @end
