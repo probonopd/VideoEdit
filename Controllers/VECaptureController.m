@@ -20,6 +20,8 @@ static NSString * const kPauseDefault = @"control+command+p";
 /* The message is gone this long before the film begins, so that it is not
  * in the first picture. */
 static const double kMessageLeaves = 0.2;
+/* What was behind it needs a moment to be drawn again. */
+static const double kRedraw = 0.1;
 static const double kTick = 0.05;
 /* Below this much room the recording ends while there is still enough to
  * complete the files. */
@@ -51,6 +53,7 @@ static const double kSoundNeverCame = 8.0;
   VEHiddenWindows *_hidden;
   NSString *_problem;
   unsigned int _ticks;
+  double _unusableStart;
 }
 
 @synthesize state = _state;
@@ -177,6 +180,7 @@ static const double kSoundNeverCame = 8.0;
     }
   _filmStart = [[NSDate dateWithTimeIntervalSinceNow: wait] retain];
   _state = VECaptureStateCountdown;
+  [self showCountdown];
   if (![self launchInTime: error])
     {
       [self end];
@@ -223,7 +227,12 @@ static const double kSoundNeverCame = 8.0;
     return;
   if (left <= kMessageLeaves || _countdown == 0)
     {
+      if (![_message isVisible])
+        return;
       [_message hide];
+      /* On a busy machine the film has begun before that. */
+      _unusableStart =
+        MAX(0.0, kRedraw - [_filmStart timeIntervalSinceNow]);
       return;
     }
   [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]
@@ -316,6 +325,8 @@ static const double kSoundNeverCame = 8.0;
       [self followWindow];
       if (_state != VECaptureStateCountdown)
         return;
+      /* First, because starting FFmpeg holds everything up for a moment. */
+      [self showCountdown];
       if (![self launchInTime: &error])
         {
           [self noteProblem: [error localizedDescription]];
@@ -380,7 +391,8 @@ static const double kSoundNeverCame = 8.0;
       _filmStart =
         [[NSDate dateWithTimeIntervalSince1970: _session.partStart] retain];
       _state = VECaptureStateCountdown;
-      _countdown = MIN(_countdown, 1);
+      /* A number would be in the picture of the part that begins. */
+      _countdown = 0;
     }
 }
 
@@ -458,7 +470,10 @@ static const double kSoundNeverCame = 8.0;
   VERecording *recording = [_session finish: &error];
   NSMutableDictionary *outcome = [NSMutableDictionary dictionary];
   if (recording != nil)
-    outcome[@"recording"] = recording;
+    {
+      recording.unusableStart = _unusableStart;
+      outcome[@"recording"] = recording;
+    }
   if (error != nil && recording == nil)
     outcome[@"error"] = [error localizedDescription];
   [self performSelectorOnMainThread: @selector(finished:)

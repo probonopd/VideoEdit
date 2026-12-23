@@ -73,10 +73,11 @@
   return commands;
 }
 
-- (VEClip *)clipForAsset:(VEMediaAsset *)asset ofLength:(double)length
+- (VEClip *)clipForAsset:(VEMediaAsset *)asset from:(double)begin
+                ofLength:(double)length
 {
   VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
-  clip.sourceIn = 0.0;
+  clip.sourceIn = begin;
   clip.sourceOut = length > 0.0 ? MIN(length, asset.durationSeconds)
                                 : asset.durationSeconds;
   return clip;
@@ -94,13 +95,18 @@
       picture = asset;
   /* No sound goes on after its picture. */
   double length = picture.durationSeconds;
+  double begin = recording.unusableStart;
+  for (VEMediaAsset *asset in assets)
+    if (asset.durationSeconds - begin < 0.5)
+      begin = 0.0;
   for (NSString *path in [recording mediaPaths])
     for (VEMediaAsset *asset in assets)
       if (asset != picture && [[asset.fileURL path] isEqualToString: path])
-        [sounds addObject: [self clipForAsset: asset ofLength: length]];
+        [sounds addObject: [self clipForAsset: asset from: begin
+                                             ofLength: length]];
 
-  VEClip *film = picture != nil ? [self clipForAsset: picture ofLength: 0.0]
-                                : nil;
+  VEClip *film = picture != nil ? [self clipForAsset: picture from: begin
+                                            ofLength: 0.0] : nil;
   if (film != nil && recording.showsClicks
       && [[[VEInputEvents eventsWithContentsOfFile: recording.eventsPath]
             clicks] count] > 0)

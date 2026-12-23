@@ -272,6 +272,57 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   [document.commandStack undo];
 }
 
+/* How much of the middle of the picture is white, as the numbers are. */
+static double WhiteAt(NSString *path, double time)
+{
+  NSString *command = [NSString stringWithFormat:
+    @"ffmpeg -v error -ss %.3f -i '%@' -frames:v 1 -vf "
+    @"crop=160:160,format=gray -f rawvideo -", time, path];
+  FILE *pipe = popen([command UTF8String], "r");
+  int white = 0, all = 0, value;
+  while ((value = fgetc(pipe)) != EOF)
+    {
+      all++;
+      if (value > 180)
+        white++;
+    }
+  pclose(pipe);
+  return all == 0 ? -1.0 : (double)white / all;
+}
+
+/* A machine that is too busy to take the number off the screen in time. */
+static void CheckLateCountdown(VideoDocument *document, VECapturePanel *panel)
+{
+  VETimeline *timeline = document.project.timeline;
+  [panel showForDocument: document];
+  SelectKind([panel sourcePopup], VECaptureKindScreen);
+  [[panel microphonePopup] selectItemAtIndex: 1];
+  [[panel countdownPopup] selectItemWithTag: 3];
+  [panel toggleRecording: nil];
+  RunUntil(5.0, ^{ return (BOOL)([panel capture].session.elapsed > -0.55
+                                 && [panel capture].session.partStart > 0); });
+  [NSThread sleepForTimeInterval: 1.2];
+  RunUntil(10.0, ^{
+    return (BOOL)([panel capture].state == VECaptureStateRecording); });
+  RunUntil(2.0, ^{ return NO; });
+  StopAndWait(panel, document);
+  VEClip *film = [timeline.mainTrack.clips firstObject];
+  NSString *path = [[document.project assetWithID: film.assetID].fileURL path];
+  double before = WhiteAt(path, 0.1);
+  double after = WhiteAt(path, film.sourceIn);
+  /* The pointer is there all the time. */
+  double pointer = WhiteAt(path, film.sourceOut - 0.2);
+  PASS(before > 0.01, "the number is in the file (%.3f)", before);
+  PASS(film.sourceIn > 0.3 && fabs(after - pointer) < 1e-3,
+       "but the film begins after it (%.2f s, %.3f, later %.3f)",
+       film.sourceIn, after, pointer);
+  VEClip *voice = [[timeline trackForKind: VETrackKindMusic].clips firstObject];
+  PASS(voice.sourceIn == film.sourceIn
+       && voice.timelineStart == film.timelineStart,
+       "and the voice with it");
+  [document.commandStack undo];
+}
+
 static NSRect PictureOnScreen(VideoDocument *document)
 {
   NSView *view = [document.viewerController view];
@@ -429,6 +480,7 @@ int main(void)
        "a countdown that is stopped leaves nothing behind");
 
   CheckRecording(document, panel);
+  CheckLateCountdown(document, panel);
   CheckVoiceOver(document, panel);
   CheckFailure(document, panel);
 

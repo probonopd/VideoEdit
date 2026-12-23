@@ -20,6 +20,9 @@ extern NSString * const VECaptureErrorDomain;
 /* What was clicked and which shortcuts were used, see VEInputEvents. */
 @property (nonatomic, copy) NSString *eventsPath;
 @property (nonatomic, assign) double duration;
+/* Seconds at the beginning in which the countdown may still be seen. The
+ * film begins after them. */
+@property (nonatomic, assign) double unusableStart;
 /* What the user wants to see of the events in the film. */
 @property (nonatomic, assign) BOOL showsKeys;
 @property (nonatomic, assign) BOOL showsClicks;
