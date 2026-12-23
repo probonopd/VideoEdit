@@ -1154,3 +1154,9 @@
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "Die Loudness, die erreicht werden soll, in LUFS: -23 ist der Standard im europäischen Fernsehen, -14 ist für Webvideos üblich.";
 "Pan" = "Pan";
 "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "Die Wörter des Titels. Die Eingabetaste beginnt eine neue Zeile; mehrere Zeilen im Stil Rolltitel laufen durch das Bild nach oben.";
+"Packing the project and its media..." = "Projekt und Medien werden gepackt …";
+"Stop archiving; nothing is left of the unfinished archive" = "Archivieren abbrechen; vom unfertigen Archiv bleibt nichts zurück";
+"Show where the archive is" = "Zeigen, wo das Archiv liegt";
+"Close this window" = "Dieses Fenster schließen";
+"%.0f of %.0f MB" = "%.0f von %.0f MB";
+"%.1f of %.1f GB" = "%.1f von %.1f GB";
