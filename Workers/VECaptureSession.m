@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureSession.h"
+#import "VECaptureFeed.h"
 #import "VECaptureProcess.h"
 #import "VECaptureTools.h"
 #import "VEInputEvents.h"
@@ -98,6 +99,8 @@ static NSString *PartPath(NSString *folder, int number, NSString *what)
   NSPoint _origin;
   /* When FFmpeg was told; 0 when the window never moved. */
   double _movedAt;
+  /* Counts the pauses, for the still picture of a feed. */
+  int _stills;
 }
 
 @synthesize isPaused = _paused;
@@ -250,10 +253,18 @@ static const double kBetweenMoves = 0.15;
         @"-g", distance,
         @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
         @"-colorspace", @"bt709", @"-color_range", @"tv" ]];
-      [arguments addObjectsFromArray: container];
-      [arguments addObject: PartPath(folder, number, kPicture)];
+      if (setup.feed != nil)
+        [arguments addObjectsFromArray: [setup.feed
+          pictureOutputForFile: PartPath(folder, number, kPicture)
+                     container: container startingAt: epoch]];
+      else
+        {
+          [arguments addObjectsFromArray: container];
+          [arguments addObject: PartPath(folder, number, kPicture)];
+        }
     }
   BOOL measured = NO;
+  NSMutableArray *numbers = [NSMutableArray array];
   for (NSArray *sound in sounds)
     {
       NSString *filter = [self soundFilter];
@@ -266,8 +277,13 @@ static const double kBetweenMoves = 0.15;
         @"-filter:a", filter, @"-c:a", @"flac" ]];
       [arguments addObjectsFromArray: container];
       [arguments addObject: PartPath(folder, number, sound[1])];
+      [numbers addObject: @(input)];
       input++;
     }
+  if (setup.feed != nil && hasPicture)
+    [arguments addObjectsFromArray: [setup.feed
+      soundOutputForInputs: numbers filter: [self soundFilter]
+                startingAt: epoch]];
   return arguments;
 }
 
@@ -349,6 +365,7 @@ static const double kBetweenMoves = 0.15;
       moved.window = source.window;
       _setup.source = moved;
     }
+  [self endStill];
   BOOL launched =
     [part launch: [VECaptureSession argumentsForSetup: _setup
                                            startingAt: start
@@ -367,8 +384,11 @@ static const double kBetweenMoves = 0.15;
       [part release];
       return NO;
     }
-  [_part release];
-  _part = part;
+  @synchronized (self)
+    {
+      [_part release];
+      _part = part;
+    }
   [_starts addObject: @(start)];
   _paused = NO;
   return [self writeState];
@@ -417,6 +437,55 @@ static const double kBetweenMoves = 0.15;
     return;
   [self endPart];
   _paused = YES;
+  if (_setup.feed != nil && _setup.source.kind != VECaptureKindAudio)
+    {
+      int number;
+      @synchronized (self)
+        {
+          number = ++_stills;
+        }
+      [NSThread detachNewThreadSelector: @selector(showStill:)
+                               toTarget: self withObject: @(number)];
+    }
+}
+
+#pragma mark - The still picture of a feed
+
+/* Whoever reads the feed gets the last picture of the part with silence
+ * while the recording is paused, so that it need not end. In a thread: the
+ * part has to be complete first. */
+- (void)showStill:(NSNumber *)number
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  VECaptureProcess *part;
+  @synchronized (self)
+    {
+      part = [[_part retain] autorelease];
+    }
+  NSDate *patience = [NSDate dateWithTimeIntervalSinceNow: 6.0];
+  while (![part hasEnded] && [patience timeIntervalSinceNow] > 0.0)
+    [NSThread sleepForTimeInterval: 0.02];
+  @synchronized (self)
+    {
+      /* Not when it went on or ended meanwhile. */
+      if ([number intValue] == _stills && _paused)
+        [_setup.feed
+          showStillOfFile: PartPath(_folder, (int)[_starts count], kPicture)
+                     size: _setup.source.frame.size
+                     rate: _setup.framesPerSecond];
+    }
+  [pool release];
+}
+
+- (void)endStill
+{
+  if (_setup.feed == nil)
+    return;
+  @synchronized (self)
+    {
+      _stills++;
+      [_setup.feed endStill];
+    }
 }
 
 - (BOOL)hasEndedPart
@@ -541,6 +610,7 @@ static const double kBetweenMoves = 0.15;
 
 - (VERecording *)finish:(NSError **)error
 {
+  [self endStill];
   [self endPart];
   [self waitForPart];
   [self writeState];
@@ -550,6 +620,7 @@ static const double kBetweenMoves = 0.15;
 
 - (void)cancel
 {
+  [self endStill];
   [self endPart];
   [self waitForPart];
   _paused = NO;

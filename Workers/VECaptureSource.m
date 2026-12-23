@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureSource.h"
+#import "VECaptureFeed.h"
 #import "VECaptureTools.h"
 #import "VESoundInput.h"
 #import "VEXConnection.h"
@@ -138,6 +139,7 @@
 @synthesize computerSound = _computerSound;
 @synthesize showsPointer = _showsPointer;
 @synthesize framesPerSecond = _framesPerSecond;
+@synthesize feed = _feed;
 
 - (instancetype)init
 {
@@ -155,6 +157,7 @@
   [_source release];
   [_microphone release];
   [_computerSound release];
+  [_feed release];
   [super dealloc];
 }
 
