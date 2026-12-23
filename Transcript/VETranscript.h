@@ -88,7 +88,8 @@ extern const double VEShownPause;
  * paragraph. */
 - (NSString *)textOfItems:(NSRange)range;
 /* Whether a new paragraph begins with a word: after a pause, unless that is
- * a short one in the middle of a sentence. */
+ * a short one in the middle of a sentence, and where a sentence begins with
+ * a clip, so that the text stays readable when its pauses were cut. */
 - (BOOL)paragraphBeginsAtIndex:(NSUInteger)index;
 
 /* Sentences that are said again shortly after, which are probably attempts at

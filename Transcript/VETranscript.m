@@ -343,8 +343,13 @@ static const NSUInteger kBrokenOffWords = 3;
 
 - (BOOL)paragraphBeginsAtIndex:(NSUInteger)index
 {
-  if (index < 2 || index >= [_items count] || [_items[index] isPause]
-      || ![_items[index - 1] isPause])
+  if (index < 1 || index >= [_items count] || [_items[index] isPause])
+    return NO;
+  VETranscriptItem *before = _items[index - 1];
+  if (!before.isPause)
+    return before.endsSentence
+      && ![before.clipID isEqualToString: [_items[index] clipID]];
+  if (index < 2)
     return NO;
   return [_items[index - 1] duration] >= kParagraphPause
     || [_items[index - 2] endsSentence];

@@ -228,6 +228,31 @@ static void testCuts(void)
   PASS_EQUAL(said(ranges), @"2.75-6.35", "the middle of a pause goes");
   PASS(fabs([VESpeechCuts lengthOfRanges: ranges] - 3.6) < 1e-6,
        "and it is known how much shorter the film gets");
+
+  /* "five" really begins 0.35 s before the time that the recognizer gave,
+   * and "four" ends 0.2 s after it. */
+  cuts = [[[VESpeechCuts alloc] initWithTranscript: talk
+    framesPerSecond: 100.0 filmLength: 7.35 level: ^double(double time) {
+      return time < 2.745 || time > 6.195 ? -25.0
+        : time > 4.0 && time < 4.1 ? -30.0 : -58.0;
+    }] autorelease];
+  ranges = [cuts rangesOfPauses: @[ @5 ] leaving: 0.4];
+  PASS(fabs([ranges[0][0] doubleValue] - 2.95) < 0.03
+         && fabs([ranges[0][1] doubleValue] - 5.99) < 0.03,
+       "the sound decides where a word beside a pause begins and ends (%s)",
+       [said(ranges) UTF8String]);
+  ranges = [cuts rangesOfItems: items(5, 1)];
+  PASS([ranges[0][0] doubleValue] > 2.74 && [ranges[0][1] doubleValue] < 6.2,
+       "also when all of the pause goes (%s)", [said(ranges) UTF8String]);
+
+  /* A rustle at 3.0 in a very quiet room is no speech. */
+  cuts = [[[VESpeechCuts alloc] initWithTranscript: talk
+    framesPerSecond: 100.0 filmLength: 7.35 level: ^double(double time) {
+      return time < 2.545 || time > 6.555 ? -22.0
+        : time > 2.9 && time < 3.0 ? -57.0 : -70.0;
+    }] autorelease];
+  PASS_EQUAL(said([cuts rangesOfPauses: @[ @5 ] leaving: 0.4]), @"2.75-6.35",
+             "a faint rustle does not keep a pause long");
   PASS([[cuts pausesLongerThan: 5.0] count] == 0,
        "short pauses are left alone");
 }
