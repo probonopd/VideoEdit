@@ -122,8 +122,14 @@ types a word that stands for a password and searches every file for it.
   that is left over is offered at the next start.
 - End ffmpeg with `q`, not with a signal, or the last seconds are missing. The
   meter's ffmpeg is killed: on a silent microphone it takes 15 s to notice.
-- For sound in tests start a pulseaudio of your own with null sinks and set
-  `PULSE_SERVER`; a null sink that slept sends its first sound after 2 to 4 s.
+- Sound is ALSA on Linux, OSS on the BSDs (sndio on OpenBSD), and nothing
+  else has to be installed. The Sound preferences lead ALSA's default device
+  to JACK while JACK runs. A recording uses JACK itself when a server answers
+  at that moment (`VEJackLink`, with `JackSupport` of gershwin-components);
+  without one the computer's own sound cannot be recorded.
+- For sound in tests start a `jackd -d dummy` of your own and set
+  `JACK_DEFAULT_SERVER`, so that the user's server is left alone. `setenv`
+  does not reach the programs an `NSTask` starts; see `t_Workers_Capture`.
 - A popup on the test display opens with press, drag and release; a click
   only opens it.
 - `+[VEEffectCatalog freshEffectWithID:]` returns an owned object.

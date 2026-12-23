@@ -129,7 +129,7 @@ static BOOL isTranslated(NSString *text)
           && german[[text substringToIndex: [text length] - 1]] != nil)
       || [@[ @"beach", @"dog", @"music", @"The End",
             @"H.264, 1920 x 1080, 30 fps, 12.4 Mbit/s, AAC 320 kbit/s, 48 kHz",
-            @"WebM", @"kbit/s", @"VAAPI", @"NVENC", @"Helvetica-Bold 120", @"VideoEdit", @"PulseAudio", @"ALSA", @"OSS", @"x", @"fps",
+            @"WebM", @"kbit/s", @"VAAPI", @"NVENC", @"Helvetica-Bold 120", @"VideoEdit", @"ALSA", @"OSS", @"x", @"fps",
             /* the marks of the tracks, and of their buttons */
             @"V1", @"V2", @"A1", @"T1", @"M", @"S" ] containsObject: text])
     return YES;

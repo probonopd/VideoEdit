@@ -6,6 +6,10 @@
 
 #import "VESoundInput.h"
 #import "VECaptureTools.h"
+#import "VEJackLink.h"
+
+static NSString * const kJackMicrophone = @"microphone";
+static NSString * const kJackSpeakers = @"speakers";
 
 @implementation VESoundInput
 
@@ -35,118 +39,114 @@
   [super dealloc];
 }
 
-+ (NSArray<VESoundInput *> *)inputsFromListing:(NSString *)listing
-                                        system:(NSString *)system
++ (NSArray<VESoundInput *> *)inputsFromPCMTable:(NSString *)table
+                                         cards:(NSDictionary *)cards
 {
   NSMutableArray<VESoundInput *> *inputs = [NSMutableArray array];
-  for (NSString *line in [listing componentsSeparatedByString: @"\n"])
+  for (NSString *line in [table componentsSeparatedByString: @"\n"])
     {
-      /* "* headset [USB Headset] (none)" */
-      NSRange open = [line rangeOfString: @" ["];
-      NSRange close = [line rangeOfString: @"]"
-                                  options: NSBackwardsSearch];
-      if ([line length] < 4 || open.location == NSNotFound
-          || close.location == NSNotFound || open.location < 2
-          || close.location < NSMaxRange(open))
+      /* "00-06: DMIC (*) :  : playback 1 : capture 1" */
+      NSArray<NSString *> *parts = [line componentsSeparatedByString: @": "];
+      if ([parts count] < 3
+          || [line rangeOfString: @": capture "].location == NSNotFound)
         continue;
-      NSString *device = [line substringWithRange:
-                           NSMakeRange(2, open.location - 2)];
-      NSString *name = [line substringWithRange:
-        NSMakeRange(NSMaxRange(open), close.location - NSMaxRange(open))];
+      NSArray<NSString *> *numbers =
+        [parts[0] componentsSeparatedByString: @"-"];
+      if ([numbers count] != 2)
+        continue;
+      NSNumber *card = @([numbers[0] intValue]);
+      NSString *name = [parts[1] stringByReplacingOccurrencesOfString: @"(*)"
+                                                           withString: @""];
       name = [name stringByTrimmingCharactersInSet:
-                     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                     [NSCharacterSet whitespaceCharacterSet]];
+      /* The number of a card changes with the order the devices are plugged
+       * in, its id does not. */
+      NSString *identity = cards[card] ?: [card stringValue];
       [inputs addObject:
-        [self inputWithSystem: system
-                       device: device
-                         name: [name length] > 0 ? name : device
-                    isDefault: [line characterAtIndex: 0] == '*']];
+        [self inputWithSystem: @"alsa"
+                       device: [NSString stringWithFormat:
+                                 @"plughw:CARD=%@,DEV=%d", identity,
+                                 [numbers[1] intValue]]
+                         name: [NSString stringWithFormat: @"%@ (%@)",
+                                         name, identity]
+                    isDefault: NO]];
     }
   return inputs;
 }
 
-+ (NSArray<VESoundInput *> *)listWithOption:(NSString *)option
-                                     system:(NSString *)system
+/* From the kernel: "ffmpeg -sources alsa" calls all devices the same and
+ * crashes with some ~/.asoundrc files. */
++ (NSArray<VESoundInput *> *)cardInputs
 {
-  return [self inputsFromListing:
-                 [VECaptureTools outputOfFFmpegWithArguments:
-                                   @[ @"-hide_banner", option, system ]]
-                          system: system];
+  NSString *table =
+    [NSString stringWithContentsOfFile: @"/proc/asound/pcm"
+                              encoding: NSUTF8StringEncoding error: NULL];
+  NSMutableDictionary *cards = [NSMutableDictionary dictionary];
+  for (int card = 0; card < 32; card++)
+    {
+      NSString *identity = [NSString stringWithContentsOfFile:
+        [NSString stringWithFormat: @"/proc/asound/card%d/id", card]
+                        encoding: NSUTF8StringEncoding error: NULL];
+      if (identity != nil)
+        cards[@(card)] = [identity stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+  return [self inputsFromPCMTable: table cards: cards];
+}
+
++ (VESoundInput *)defaultMicrophoneWithSystem:(NSString *)system
+                                       device:(NSString *)device
+{
+  return [self inputWithSystem: system device: device
+                          name: _(@"Default Microphone") isDefault: YES];
 }
 
 + (NSArray<VESoundInput *> *)microphones
 {
   NSSet *systems = [VECaptureTools inputDevices];
   NSMutableArray<VESoundInput *> *found = [NSMutableArray array];
-  if ([systems containsObject: @"pulse"])
-    for (VESoundInput *input in [self listWithOption: @"-sources"
-                                              system: @"pulse"])
-      {
-        /* A monitor is what a speaker plays. */
-        if ([input.device hasSuffix: @".monitor"])
-          continue;
-        if (input.isDefault)
-          [found insertObject: input atIndex: 0];
-        else
-          [found addObject: input];
-      }
-  if ([found count] > 0)
-    return found;
+  /* First, because a JACK server keeps the sound card to itself. */
+  if ([systems containsObject: @"jack"] && [VEJackLink canRecord])
+    [found addObject: [self defaultMicrophoneWithSystem: @"jack"
+                                                 device: kJackMicrophone]];
 
-  if ([systems containsObject: @"alsa"])
-    {
-      NSArray *all = [self listWithOption: @"-sources" system: @"alsa"];
-      /* ALSA lists every way to open a card, most of them for special uses.
-       * The one that converts to any format stands for the device. */
-      for (NSString *prefix in @[ @"plughw:", @"sysdefault:" ])
-        if ([found count] == 0)
-          for (VESoundInput *input in all)
-            if ([input.device hasPrefix: prefix])
-              [found addObject: input];
-    }
-  if ([found count] > 0)
-    return found;
-
-  /* These two cannot be asked for names. */
-  NSFileManager *fm = [NSFileManager defaultManager];
-  if ([systems containsObject: @"sndio"])
-    [found addObject: [self inputWithSystem: @"sndio"
-                                     device: @"default"
-                                       name: _(@"Default Microphone")
-                                  isDefault: YES]];
-  else if ([systems containsObject: @"oss"]
-           && [fm fileExistsAtPath: @"/dev/dsp"])
-    [found addObject: [self inputWithSystem: @"oss"
-                                     device: @"/dev/dsp"
-                                       name: _(@"Default Microphone")
-                                  isDefault: YES]];
+#if defined(__linux__)
+  NSArray<VESoundInput *> *cards =
+    [systems containsObject: @"alsa"] ? [self cardInputs] : @[];
+  /* "default" is what the user chose in the Sound preferences. */
+  if ([cards count] > 0 && [found count] == 0)
+    [found addObject: [self defaultMicrophoneWithSystem: @"alsa"
+                                                 device: @"default"]];
+  [found addObjectsFromArray: cards];
+#elif defined(__OpenBSD__)
+  /* It has no OSS. */
+  if ([found count] == 0 && [systems containsObject: @"sndio"])
+    [found addObject: [self defaultMicrophoneWithSystem: @"sndio"
+                                                 device: @"default"]];
+#else
+  if ([found count] == 0 && [systems containsObject: @"oss"]
+      && [[NSFileManager defaultManager] fileExistsAtPath: @"/dev/dsp"])
+    [found addObject: [self defaultMicrophoneWithSystem: @"oss"
+                                                 device: @"/dev/dsp"]];
+#endif
   return found;
 }
 
 + (VESoundInput *)computerSound
 {
-  if (![[VECaptureTools inputDevices] containsObject: @"pulse"])
+  if (![[VECaptureTools inputDevices] containsObject: @"jack"]
+      || ![VEJackLink canPlay])
     return nil;
-  VESoundInput *speaker = nil;
-  for (VESoundInput *output in [self listWithOption: @"-sinks"
-                                             system: @"pulse"])
-    if (speaker == nil || output.isDefault)
-      speaker = output;
-  if (speaker == nil)
-    return nil;
-  return [self inputWithSystem: @"pulse"
-                        device: [speaker.device
-                                  stringByAppendingString: @".monitor"]
-                          name: speaker.name
-                     isDefault: YES];
+  return [self inputWithSystem: @"jack" device: kJackSpeakers
+                          name: _(@"Computer Sound") isDefault: YES];
 }
 
 - (NSArray<NSString *> *)inputArguments
 {
-  /* Small portions, 10 ms: with the size the sound server would choose, the
-   * level meter lags behind by up to two seconds. */
-  if ([_system isEqualToString: @"pulse"])
-    return @[ @"-f", @"pulse", @"-name", @"VideoEdit",
-              @"-fragment_size", @"1920", @"-i", _device ];
+  if ([_system isEqualToString: @"jack"])
+    return [VEJackLink inputArgumentsForRole:
+              [_device isEqualToString: kJackSpeakers] ? VEJackSpeakers
+                                                       : VEJackMicrophone];
   return @[ @"-f", _system, @"-i", _device ];
 }
 

@@ -193,7 +193,7 @@ File > Record offers in one panel:
   camera or only sound
 * a microphone, named as people know it, with a level meter before and
   during the recording, or none
-* the computer's own sound
+* the computer's own sound, when a JACK server runs
 * whether the pointer, clicks and keys are shown
 * 30 or 60 pictures a second and a countdown
 
