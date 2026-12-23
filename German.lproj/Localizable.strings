@@ -38,8 +38,6 @@
 "Archive Project..." = "Projekt archivieren …";
 "Archive cancelled." = "Archivieren abgebrochen.";
 "Ask" = "Nachfragen";
-"Asset has no file URL." = "Die Mediendatei hat keinen Ort.";
-"Asset is nil or has no ID." = "Die Medien fehlen oder haben keine Kennung.";
 "Audio Bitrate:" = "Audio-Bitrate:";
 "Audio Ducking" = "Audio-Ducking";
 "Audio Gain" = "Audioverstärkung";
@@ -131,7 +129,6 @@
 "Fade In:" = "Einblenden:";
 "Fade Out:" = "Ausblenden:";
 "Faded" = "Verblasst";
-"Failed to launch ffmpeg: %@" = "ffmpeg konnte nicht gestartet werden: %@";
 "File" = "Ablage";
 "File: %@" = "Datei: %@";
 "Filter the library by name" = "Die Mediathek nach Namen filtern";
@@ -256,7 +253,6 @@
 "Project fps and resolution must be positive." = "Bildrate und Auflösung des Projekts müssen größer als null sein.";
 "Proxies" = "Proxys";
 "Proxies:" = "Proxys:";
-"Proxy generation was cancelled." = "Das Erstellen der Proxys wurde abgebrochen.";
 "Purple" = "Violett";
 "QuickTime MOV" = "QuickTime MOV";
 "Quit VideoEdit" = "VideoEdit beenden";
@@ -407,10 +403,6 @@
 "Unknown" = "Unbekannt";
 "Unmute Track" = "Spur hörbar";
 "Unsolo Track" = "Spur nicht solo";
-"Use Original" = "Original verwenden";
-"Use Proxy" = "Proxy verwenden";
-"Use Proxy for Playback?" = "Proxy für die Wiedergabe verwenden?";
-"Using proxy media (lower resolution) makes playback smoother. Use original media for best quality." = "Proxy-Medien (geringere Auflösung) machen die Wiedergabe flüssiger. Die Originalmedien geben die beste Qualität.";
 "VP9" = "VP9";
 "Vertical 1080x1920 timeline for short-form social content" = "Hochkant-Zeitleiste 1080x1920 für kurze Beiträge in sozialen Medien";
 "Video Bitrate:" = "Video-Bitrate:";
@@ -443,8 +435,6 @@
 "center-x" = "Mitte X";
 "center-y" = "Mitte Y";
 "ellipse" = "Ellipse";
-"ffmpeg exited with status %d" = "ffmpeg wurde mit Status %d beendet";
-"ffmpeg not found on PATH." = "ffmpeg wurde nicht gefunden.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip." = "ffmpeg wurde nicht gefunden. VideoEdit braucht FFmpeg, um den Ton eines Clips zu lesen.";
 "ffmpeg was not found. VideoEdit needs FFmpeg to record." = "ffmpeg wurde nicht gefunden. VideoEdit braucht FFmpeg zum Aufnehmen.";
 "ffprobe was not found. VideoEdit needs FFmpeg to read media files." = "ffprobe wurde nicht gefunden. VideoEdit braucht FFmpeg, um Mediendateien zu lesen.";
@@ -836,7 +826,6 @@
 "A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next." = "Eine Notiz zu einem Zeitpunkt des Films, auf dem Lineal der Zeitleiste. Die Abspielposition kann von einem zum nächsten springen.";
 "A piece of media in the timeline. Cutting or changing it never touches the file it comes from." = "Ein Stück Medium in der Zeitleiste. Schneiden oder Ändern rührt die Datei, aus der er stammt, nie an.";
 "A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12." = "Eine Stelle im Film als Stunden, Minuten, Sekunden und Bilder, zum Beispiel 00:01:30:12.";
-"A smaller copy of a large video that is easier to play while editing. The exported film uses the original." = "Eine kleinere Kopie eines großen Videos, die sich beim Schneiden flüssiger abspielen lässt. Der exportierte Film verwendet das Original.";
 "A track above the storyline. A picture on it covers what is below it, or shows in front of it when it is made smaller." = "Eine Spur über der Hauptspur. Ein Bild darauf verdeckt, was darunter liegt, oder steht verkleinert davor.";
 "A value at one moment, such as a volume or a position. Between two keyframes the value changes smoothly from one to the other." = "Ein Wert zu einem Zeitpunkt, etwa eine Lautstärke oder eine Position. Zwischen zwei Keyframes geht der Wert gleichmäßig vom einen zum anderen über.";
 "Add the media, from its in point to its out point, at the cut nearest to the playhead (Return in the library)" = "Das Medium vom In-Punkt bis zum Out-Punkt an dem Schnitt hinzufügen, der der Abspielposition am nächsten ist (Eingabetaste in der Mediathek)";
@@ -1036,7 +1025,6 @@
 "Still Duration:" = "Standbilddauer:";
 "Still Duration" = "Standbilddauer";
 "The duration of still images, such as photos, that are added to the timeline from now on" = "Die Dauer von Standbildern, etwa Fotos, die ab jetzt in die Zeitleiste eingefügt werden";
-"Proxies are smaller copies of large videos that make editing smoother. The export always uses the original media" = "Proxies sind kleinere Kopien großer Videos, die das Schneiden flüssiger machen. Der Export verwendet immer die Originalmedien";
 "Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed." = "Miniaturbilder und Wellenformen Ihrer Medien liegen in einem Cache, damit sie sofort erscheinen. Sie werden bei Bedarf neu erzeugt.";
 "A color for the clip in the timeline, to group clips or to find one again. It is not part of the film" = "Eine Farbe für den Clip in der Zeitleiste, um Clips zu gruppieren oder wiederzufinden. Sie ist nicht Teil des Films";
 "Makes the video brighter or darker as a whole. 100 percent changes nothing" = "Macht das ganze Video heller oder dunkler. 100 Prozent ändern nichts";
@@ -1112,7 +1100,6 @@
 "Autosave After:" = "Autosave nach:";
 "Width and height of the picture in new projects, in pixels. 1920 x 1080 is Full HD." = "Breite und Höhe des Bildes in neuen Projekten, in Pixeln. 1920 x 1080 ist Full HD.";
 "Frames per second (fps) in new projects. Choose what the camera records, usually 25 or 30." = "Bilder pro Sekunde (fps) in neuen Projekten. Wählen Sie, was die Kamera aufnimmt, meist 25 oder 30.";
-"Proxies are small copies of large video files, made so that playback stays smooth while editing. The export always uses the originals." = "Proxys sind kleine Kopien großer Videodateien, damit die Wiedergabe beim Schneiden flüssig bleibt. Der Export verwendet immer die Originale.";
 "How soon after a change a recovery copy is written, from which the project can be restored after a crash. Your own file changes only when you save." = "Wie bald nach einer Änderung eine Wiederherstellungskopie geschrieben wird, aus der das Projekt nach einem Absturz zurückkommt. Ihre eigene Datei ändert sich nur, wenn Sie sichern.";
 "Position X:" = "Position X:";
 "Position Y:" = "Position Y:";
@@ -1584,3 +1571,21 @@
 "There is nothing between the In point and the Out point." = "Zwischen In-Punkt und Out-Punkt ist nichts.";
 "Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins." = "Wo der Teil einer Aufnahme beginnt, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen. In der Zeitleiste beginnt dort ein Bereich.";
 "Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends." = "Wo der Teil einer Aufnahme endet, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen. In der Zeitleiste endet dort ein Bereich.";
+"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none" = "Ein Proxy ist eine kleinere Kopie eines Videos, das auf diesem Computer schlecht läuft; geschnitten wird mit dem Proxy, der Export verwendet immer das Original. Automatisch erstellt Proxys im Hintergrund, Fragen sagt vorher, was sie kosten, Nie erstellt und verwendet keine";
+"A smaller copy of a video that plays or scrubs badly on this computer: a large picture, a demanding codec such as HEVC, or keyframes far apart. VideoEdit measures that, makes the proxy in the background and shows it while you edit. The exported film always uses the original." = "Eine kleinere Kopie eines Videos, das auf diesem Computer schlecht läuft oder sich schlecht scrubben lässt: ein großes Bild, ein anspruchsvoller Codec wie HEVC oder weit auseinanderliegende Keyframes. VideoEdit misst das, erstellt den Proxy im Hintergrund und zeigt ihn beim Schneiden. Der exportierte Film verwendet immer das Original.";
+"Proxies: %@" = "Proxys: %@";
+"Remove Proxies" = "Proxys entfernen";
+"Frees the space on the disk. Your videos stay as they are and are shown from their own files again" = "Gibt den Platz auf der Festplatte frei. Ihre Videos bleiben, wie sie sind, und werden wieder aus ihren eigenen Dateien gezeigt";
+"Proxies that no project has used for %d days are removed, and the ones longest unused when all take more than %@. Removed proxies are made again when a project that needs them is opened." = "Proxys, die %d Tage lang kein Projekt verwendet hat, werden entfernt, und die am längsten unbenutzten, wenn alle zusammen mehr als %@ belegen. Entfernte Proxys werden neu erstellt, wenn ein Projekt geöffnet wird, das sie braucht.";
+"Proxies wait while something is played, recorded or exported" = "Proxys warten, solange abgespielt, aufgenommen oder exportiert wird";
+"Making proxy: %@" = "Proxy wird erstellt: %@";
+"Making proxy: %@ (%lu more)" = "Proxy wird erstellt: %@ (%lu weitere)";
+"Make Proxies?" = "Proxys erstellen?";
+"Make Proxies" = "Proxys erstellen";
+"Use Originals" = "Originale verwenden";
+"One video of this project plays badly on this computer. Making a proxy for it takes %@ in the background and %@ on the disk." = "Ein Video dieses Projekts läuft auf diesem Computer schlecht. Einen Proxy dafür zu erstellen dauert %@ im Hintergrund und belegt %@ auf der Festplatte.";
+"%lu videos of this project play badly on this computer. Making proxies for them takes %@ in the background and %@ on the disk." = "%lu Videos dieses Projekts laufen auf diesem Computer schlecht. Proxys dafür zu erstellen dauert %@ im Hintergrund und belegt %@ auf der Festplatte.";
+"about a minute" = "etwa eine Minute";
+"about %d minutes" = "etwa %d Minuten";
+"about %.1f hours" = "etwa %.1f Stunden";
+"Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use" = "Für dieses Projekt keine Proxys mehr erstellen, bis es wieder geöffnet oder Proxys neu eingestellt wird. Fertige Proxys bleiben in Verwendung";

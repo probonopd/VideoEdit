@@ -266,6 +266,11 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_stopButton setAction: action];
 }
 
+- (void)setActivityStopToolTip:(NSString *)toolTip
+{
+  [_stopButton setToolTip: toolTip];
+}
+
 - (void)showActivity:(NSString *)text fraction:(double)fraction
 {
   BOOL wasActive = [self isActive];

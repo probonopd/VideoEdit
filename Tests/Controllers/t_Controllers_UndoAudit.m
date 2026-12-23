@@ -303,7 +303,8 @@ static void makeFilm(void)
 static BOOL rowIsNoEdit(VEInspectorRow *row)
 {
   return [@[ @"replace", @"title.edit", @"effects.add", @"effects.add-sound",
-             @"storage.thumbnails", @"storage.waveforms" ]
+             @"storage.thumbnails", @"storage.waveforms",
+             @"storage.proxies" ]
            containsObject: row.identifier]
     || [row.identifier hasSuffix: @".file"];
 }

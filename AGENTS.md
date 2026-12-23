@@ -443,6 +443,18 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   sharedCache].modelPath`, and the cache folder with
   `+[VEWaveformStore setCacheBaseDirectory:]`. Raise `kSoundVersion` in
   `VoiceEnhanceSettings.m` with every change that is heard.
+- Proxies: `VEDecodeSpeed` measures, `VEProxyManager` decides, makes and
+  keeps them (one at a time, held while `busyTest` says something plays,
+  records or exports), `VEProxyPreparation` is what a project's setting does.
+  A proxy belongs to a file by path, size and time; raise `kRecipe` in
+  `VEProxyManager.m` when proxies are made differently. Only the viewer's
+  engine has `useProxies`; every other engine (export, still frame, the
+  assistant's pictures, the sound that is played) reads the originals. In
+  tests say how a film plays with `-setSpeed:forAsset:` and put another
+  picture at `-placeOfProxyForAsset:` to see which of the two is shown. MLT
+  reads the colours of a film without a note on them by its size, so a
+  proxy must carry the note (`setparams`), and asking the encoder for it
+  converts instead (`t_Engine_Proxies`).
 - Storyline transitions live on the left clip's `transitionOut`; the
   storyline is packed (`-[VETimeline packMainTrack]`) after every change of
   lengths or transitions. Dissolves and wipes overlap the clips
