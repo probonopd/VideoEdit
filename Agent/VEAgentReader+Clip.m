@@ -219,6 +219,7 @@
       answer[@"opacity"] = VEAgentValue (clip.opacity);
       answer[@"opacityFadeIn"] = VEAgentTime (clip.opacityFadeInDuration);
       answer[@"opacityFadeOut"] = VEAgentTime (clip.opacityFadeOutDuration);
+      answer[@"fillsFrame"] = @(clip.fillsFrame);
       answer[@"flipHorizontal"] = @(clip.flipHorizontal);
       answer[@"flipVertical"] = @(clip.flipVertical);
       answer[@"rotationDegrees"] = VEAgentValue (clip.rotationDegrees);

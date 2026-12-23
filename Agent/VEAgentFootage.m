@@ -7,6 +7,7 @@
 #import "VEAgentFootage.h"
 #import "VEAgentReaderPrivate.h"
 
+#import "VEClip+Frame.h"
 #import "VEClip+Keystrokes.h"
 #import "VEClip+Zoom.h"
 #import "VEInputEvents.h"
@@ -290,7 +291,8 @@ static id Turned (NSString *key, id value)
   if (_clip.flipVertical)
     part.origin.y = 1.0 - NSMaxY (part);
   NSRect fitted = [VEClip areaOfFrameOfSize: _frameSize showingPicture: part
-                                     ofSize: _pictureSize];
+                                     ofSize: _pictureSize
+                                   covering: [_clip coversFrame]];
   double time = filmTime - _clip.timelineStart;
   double scale = _clip.scaleKeyframes.isEmpty ? 1.0
     : [_clip.scaleKeyframes valueAtTime: time];

@@ -102,6 +102,28 @@ static void TestMapping(VideoDocument *document, VEMediaAsset *asset)
   [[project.timeline trackForKind: VETrackKindOverlay] removeAllClips];
 }
 
+/* A picture that is twice as high in proportion as the frame. */
+static void TestFilling(VideoDocument *document)
+{
+  VEProject *project = document.project;
+  VEMediaAsset *high = VEReadingAsset(document, VETestCornersMP4(),
+                                      VEMediaTypeVideo, 40.0, 160, 180);
+  VEClip *clip = VEReadingClip(document, high, VETrackKindOverlay, 0, 0, 4);
+  NSArray *entries = @[ @{ @"time": @1, @"area": @[ @0, @0.25, @1, @0.25 ] } ];
+  VEAgentFootage *footage =
+    [[VEAgentFootage footageOfProject: project from: 0 to: 4 clip: clip]
+      firstObject];
+  PASS_EQUAL([footage filmEntries: entries][0][@"area"],
+             (@[ @0.25, @0.25, @0.5, @0.25 ]),
+             "a narrow picture is in the middle of the frame");
+  clip.fillsFrame = YES;
+  footage = [[VEAgentFootage footageOfProject: project from: 0 to: 4
+                                         clip: clip] firstObject];
+  PASS_EQUAL([footage filmEntries: entries][0][@"area"],
+             (@[ @0, @0, @1, @0.5 ]), "or fills it and is cropped");
+  [[project.timeline trackForKind: VETrackKindOverlay] removeAllClips];
+}
+
 static NSDictionary *PictureScan(void)
 {
   return @{ @"looksLike": @{ @"kind": @"screen", @"sure": @0.9 },
@@ -213,6 +235,7 @@ int main(void)
   VEMediaAsset *asset = VEReadingAsset(document, VETestRedMP4(),
                                        VEMediaTypeVideo, 40.0, 320, 180);
   TestMapping(document, asset);
+  TestFilling(document);
   TestShotList(document, asset);
   VEReadingEnd(document);
   [arp release];
