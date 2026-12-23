@@ -323,14 +323,14 @@ voices; hiss, hum, fan, keyboard, echo, street) and 4 clean ones, FFmpeg 7.1:
 
 | | Before | Light | Medium | Strong |
 | --- | --- | --- | --- | --- |
-| Difference between the loudest and the quietest sentence | 15.0 dB | 3.2 dB | 1.9 dB | 1.1 dB |
-| Loudest pause | -41.7 dB | -47.0 dB | -51.4 dB | -56.2 dB |
-| Likeness to the clean voice (PESQ, 1 to 4.6) | 1.89 | 2.33 | 2.36 | 2.35 |
-| The same for a voice that was clean already | 4.64 | 4.40 | 4.37 | 4.30 |
+| Difference between the loudest and the quietest sentence | 15.0 dB | 3.5 dB | 2.1 dB | 1.2 dB |
+| Loudest pause | -41.7 dB | -50.0 dB | -54.4 dB | -59.2 dB |
+| Likeness to the clean voice (PESQ, 1 to 4.6) | 1.89 | 2.34 | 2.37 | 2.36 |
+| The same for a voice that was clean already | 4.64 | 4.40 | 4.37 | 4.28 |
 
 The loudness is -16 LUFS as heard from two loudspeakers, the highest peak -1.5 dB, and nothing is moved or longer. Ten
-minutes of mono take about 15 s of one 2.1 GHz server core, 40 times real time, 70 percent of it for the noise reduction;
-real stereo takes twice that. The stages and their numbers are in `Voice/README.md` and `Voice/VoiceEnhanceChain.m`.
+minutes of mono take about 17 s of one 2.1 GHz server core, 19 s on the clock of a busy machine, which is 32 times real
+time; 70 percent of it is the noise reduction. Real stereo, with different sound on both sides, takes twice that. The stages and their numbers are in `Voice/README.md` and `Voice/VoiceEnhanceChain.m`.
 FFmpeg's `deesser` changed nothing that could be measured, so the De-Esser is a compressor for what lies above 5 kHz.
 
 Decisions:
