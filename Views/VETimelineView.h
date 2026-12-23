@@ -94,6 +94,10 @@
 
 @property (nonatomic, retain) VETimelineLayout *layout;
 
+/* What is written on a clip: the name of its media or the first line of
+ * its title. */
+- (NSString *)labelOfClip:(VEClip *)clip;
+
 /* The text on clips, in the size the preferences ask for. */
 - (NSFont *)clipLabelFont;
 

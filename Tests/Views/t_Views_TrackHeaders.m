@@ -147,6 +147,20 @@ int main(void)
   PASS([mute hasPrefix: @"Mute"] && [solo hasPrefix: @"Solo"],
        "the tooltips say what M and S are");
 
+  /* --- what a title clip is called --- */
+  VEClip *words = [[VEClip titleClipWithText: @"The End"
+                             durationSeconds: 3.0] autorelease];
+  PASS_EQUAL([view labelOfClip: words], @"T: The End",
+             "a title clip shows its text");
+  words = [[VEClip titleClipWithText: @"Camera\nAnna\nBen"
+                     durationSeconds: 3.0] autorelease];
+  PASS_EQUAL([view labelOfClip: words], @"T: Camera\u2026",
+             "one with several lines the first of them");
+  words = [[VEClip titleClipWithText: @"\n Camera\n"
+                     durationSeconds: 3.0] autorelease];
+  PASS_EQUAL([view labelOfClip: words], @"T: Camera",
+             "empty lines do not count");
+
   /* --- a clip whose file is gone --- */
   VEClip *film = main.clips.firstObject;
   NSPoint inside = NSMakePoint(NSMidX(clipRect), NSMidY(clipRect));

@@ -2319,6 +2319,27 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     withAttributes: [self speedBadgeAttributes]];
 }
 
+- (NSString *)labelOfClip:(VEClip *)clip
+{
+  NSString *missing = _missingFiles[clip.uniqueID];
+  if (missing != nil)
+    return [NSString stringWithFormat: @"%@: %@", _(@"Media not found"),
+                     [missing lastPathComponent]];
+  if (!clip.isTitleClip)
+    return [_project assetWithID: clip.assetID].name ?: @"?";
+
+  NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+  NSString *text = [clip.titlePayload[VETitleTextKey] ?: @""
+    stringByTrimmingCharactersInSet: space];
+  NSRange end = [text rangeOfCharacterFromSet:
+    [NSCharacterSet newlineCharacterSet]];
+  if (end.length > 0)
+    text = [[[text substringToIndex: end.location]
+      stringByTrimmingCharactersInSet: space]
+      stringByAppendingString: @"\u2026"];
+  return [@"T: " stringByAppendingString: text];
+}
+
 /* Red and black like a barrier, for a clip that shows only a placeholder. */
 - (void)drawStripesInRect:(NSRect)rect
 {
@@ -2417,13 +2438,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     NSForegroundColorAttributeName: contrast ? [NSColor yellowColor]
                                              : [NSColor whiteColor]
   };
-  NSString *label = clip.isTitleClip
-    ? [NSString stringWithFormat: @"T: %@",
-              clip.titlePayload[VETitleTextKey] ?: @""]
-    : (asset.name ?: @"?");
-  if (missing)
-    label = [NSString stringWithFormat: @"%@: %@", _(@"Media not found"),
-                      [_missingFiles[clip.uniqueID] lastPathComponent]];
+  NSString *label = [self labelOfClip: clip];
   CGFloat labelWidth = inner.size.width - (textLeft - inner.origin.x) - 8;
   NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
   if (!NSIsEmptyRect(badgeRect))
