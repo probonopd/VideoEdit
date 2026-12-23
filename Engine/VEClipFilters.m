@@ -973,6 +973,16 @@ static BOOL VETitleRolls(NSDictionary *payload)
                                      settings: @{ @"gain": @"0" }] ];
 
   NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
+  /* One channel is spread to both speakers 3 dB lower, and would leave the
+   * film quieter than it came. Surround sound is mixed down in the format
+   * that the first filter asks for: as whole numbers, which the export
+   * takes otherwise, FFmpeg makes it 8 dB quieter to be sure that it fits;
+   * as fractions it stays as loud as it is, and the film's limiter takes
+   * care of the peaks. */
+  int channels = [_project assetWithID: _clip.assetID].audioChannels;
+  if (channels == 1 || channels > 2)
+    [filters addObject: [VEFilterSpec filterWithService: @"volume" settings:
+      @{ @"gain": channels == 1 ? VENum(sqrt(2.0)) : @"1" }]];
   if (fabs(_clip.audioGain - 1.0) > 1e-9)
     [filters addObject:
       [VEFilterSpec filterWithService: @"volume"

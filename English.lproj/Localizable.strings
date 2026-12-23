@@ -1195,3 +1195,4 @@
 "Work faster" = "Work faster";
 "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade." = "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade.";
 "Beginning" = "Beginning";
+"Only the beginning of the file is there. It may not have been copied to the end." = "Only the beginning of the file is there. It may not have been copied to the end.";
