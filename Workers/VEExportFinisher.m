@@ -6,6 +6,7 @@
 
 #import "VEExportFinisher.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 #include <errno.h>
 #include <math.h>
@@ -79,7 +80,7 @@ static NSError *FinisherError(VEExportFinisherError code, NSString *message,
   /* One pipe for both, so that neither can fill up unread. */
   task.standardOutput = output;
   task.standardError = output;
-  [task launch];
+  [task launchRegistered];
   NSData *data = [[output fileHandleForReading] readDataToEndOfFile];
   [task waitUntilExit];
   if ([task terminationStatus] == 0)

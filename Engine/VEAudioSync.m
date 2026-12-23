@@ -6,6 +6,7 @@
 
 #import "VEAudioSync.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 #import <fftw3.h>
 
 NSString * const VEAudioSyncErrorDomain = @"VEAudioSyncErrorDomain";
@@ -42,7 +43,7 @@ NSString * const VEAudioSyncErrorDomain = @"VEAudioSyncErrorDomain";
   NSPipe *output = [NSPipe pipe];
   [task setStandardOutput: output];
   [task setStandardError: [NSFileHandle fileHandleWithNullDevice]];
-  [task launch];
+  [task launchRegistered];
   /* Read before waiting: the pipe would fill up and stop ffmpeg. */
   NSData *samples = [[output fileHandleForReading] readDataToEndOfFile];
   [task waitUntilExit];

@@ -1177,10 +1177,17 @@ static NSString *BitrateText(NSInteger kbps)
       return;
     }
   /* What the renderer said can be long, so it lives behind Details. */
-  NSString *reason = [error localizedDescription];
+  NSString *reason = [error localizedDescription] ?: @"";
+  /* It may end in the name of a file. */
+  NSCharacterSet *ends =
+    [NSCharacterSet characterSetWithCharactersInString: @".!?\u2026"];
+  if ([reason length] > 0
+      && ![ends characterIsMember:
+             [reason characterAtIndex: [reason length] - 1]])
+    reason = [reason stringByAppendingString: @"."];
   [VEErrorPanel presentMessage: _(@"The film could not be exported.")
                    explanation: [NSString stringWithFormat: @"%@ %@",
-                                  reason ?: @"", _(@"Nothing was written.")]
+                                  reason, _(@"Nothing was written.")]
                         detail: [error localizedRecoverySuggestion]];
 }
 

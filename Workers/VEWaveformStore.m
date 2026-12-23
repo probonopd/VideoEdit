@@ -8,6 +8,7 @@
 #import "VEToolLocator.h"
 #import "VEProbeWorker.h"
 #import "VEMediaAsset.h"
+#import "NSTask+VELaunch.h"
 
 const int kVEPeaksPerSecond = 100;
 
@@ -146,7 +147,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
   task.standardError = [NSPipe pipe];
 
   NSFileHandle *handle = [pipe fileHandleForReading];
-  [task launch];
+  [task launchRegistered];
 
   int sampleRate = 8000;
   NSInteger samplesPerBucket = sampleRate / kVEPeaksPerSecond;

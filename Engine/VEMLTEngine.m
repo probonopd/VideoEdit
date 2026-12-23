@@ -1936,8 +1936,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   if (mltFrame == NULL)
     return nil;
   double fit = MIN(size.width / _width, size.height / _height);
-  int outW = MAX(16, (int)(_width * fit));
-  int outH = MAX(16, (int)(_height * fit));
+  /* Even numbers, as video with a colour for every four pixels has. */
+  int outW = MAX(16, (int)(_width * fit)) & ~1;
+  int outH = MAX(16, (int)(_height * fit)) & ~1;
   uint8_t *buffer = NULL;
   mlt_image_format format = mlt_image_rgba;
   int result =

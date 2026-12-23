@@ -217,6 +217,10 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   exports on a busy machine: MLT 7.30 starts its encoder thread before it
   sets `running`. `VEExportTask` looks into the file and runs melt again.
   Never take an exit code of 0 for a film.
+- Start helper programs with `-[NSTask launchRegistered]`, never `-launch`:
+  GNUstep enters a process into its list only after it has started, and the
+  run loop of another thread can collect one that ends at once before that.
+  Its `waitUntilExit` then never returns (an export hung like this).
 - `-[NSApplication stopModal]` from a timer ends the modal loop only with
   the next event; post one in a test (`t_Controllers_ErrorPanel`).
 
