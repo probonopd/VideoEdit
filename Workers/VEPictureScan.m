@@ -24,7 +24,9 @@ static const double kFarApart = 6.0;
  * processor for each second of film. It is reckoned from the size of the
  * pictures, not measured, so that an answer does not depend on the machine
  * or on what else it does. */
-static const double kNormalBudget = 36.0;
+static const double kNormalBudget = 31.0;
+/* And as much for any film, however short. */
+static const double kShortBudget = 1000.0;
 /* How long the pictures after a keyframe are followed to see the camera
  * move. */
 static const double kBurst = 0.35;
@@ -953,7 +955,7 @@ static int CompareWishes(const void *a, const void *b)
     }
   qsort(wishes, count, sizeof *wishes, CompareWishes);
   double budget = _depth == VEScanExact ? HUGE_VAL
-    : kNormalBudget * (_to - _from);
+    : MAX(kShortBudget, kNormalBudget * (_to - _from));
   for (NSUInteger i = 0; i < count; i++)
     {
       NSUInteger part = wishes[i].part;
@@ -994,7 +996,7 @@ static int CompareWishes(const void *a, const void *b)
 {
   NSUInteger *wanted = calloc(_partCount + 1, sizeof *wanted);
   double budget = _depth == VEScanExact ? HUGE_VAL
-    : kNormalBudget * (_to - _from);
+    : MAX(kShortBudget, kNormalBudget * (_to - _from));
   double lastBurst = -HUGE_VAL, forBursts = budget * 0.4;
   for (NSUInteger i = 0; i < _partCount; i++)
     {
