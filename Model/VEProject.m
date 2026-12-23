@@ -260,21 +260,6 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   return YES;
 }
 
-- (void)reorderAsset:(VEMediaAsset *)asset toIndex:(NSInteger)newIndex
-{
-  if (asset == nil)
-    return;
-  NSInteger currentIndex = [_assets indexOfObject: asset];
-  if (currentIndex == NSNotFound || currentIndex == newIndex)
-    return;
-
-  [_assets removeObjectAtIndex: currentIndex];
-  if (newIndex >= (NSInteger)[_assets count])
-    [_assets addObject: asset];
-  else
-    [_assets insertObject: asset atIndex: newIndex];
-}
-
 - (NSArray<NSURL *> *)mediaFileURLs
 {
   NSMutableSet<NSURL *> *urls = [NSMutableSet set];
@@ -404,7 +389,12 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   if (plist == nil)
     {
       if (error != NULL)
-        *error = parseError;
+        *error = [NSError errorWithDomain: VEProjectErrorDomain
+                                     code: VEProjectErrorBadFormat
+                                 userInfo:
+                    @{ NSLocalizedDescriptionKey:
+                         _(@"The file is damaged or not a VideoEdit project."),
+                       NSUnderlyingErrorKey: parseError }];
       return nil;
     }
   if ([plist isKindOfClass: [NSDictionary class]] == NO)

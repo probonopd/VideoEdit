@@ -34,6 +34,10 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
   NSDictionary *_plist;
   NSMutableDictionary<NSString *, NSString *> *_files;
 
+  /* The hidden folder beside the archive in which it grows. */
+  NSString *_workingPath;
+
+  NSConditionLock *_finished;
   NSLock *_lock;
   BOOL _started;
   BOOL _cancelled;
@@ -41,6 +45,7 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
 }
 
 @synthesize archiveURL = _archiveURL;
+@synthesize totalBytes = _totalBytes;
 @synthesize completionHandler = _completionHandler;
 
 + (instancetype)writerWithProject:(VEProject *)project
@@ -53,6 +58,9 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
   writer->_archiveURL = [archiveURL retain];
   /* Taken now: the project may be edited while the archive is made. */
   [writer readProject: project];
+  writer->_workingPath = [[[[archiveURL path] stringByDeletingLastPathComponent]
+    stringByAppendingPathComponent: [@".VideoEdit-" stringByAppendingString:
+      [[NSProcessInfo processInfo] globallyUniqueString]]] copy];
   return writer;
 }
 
@@ -63,6 +71,7 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
     {
       _files = [NSMutableDictionary new];
       _lock = [NSLock new];
+      _finished = [[NSConditionLock alloc] initWithCondition: NO];
     }
   return self;
 }
@@ -73,6 +82,8 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
   [_archiveURL release];
   [_plist release];
   [_files release];
+  [_workingPath release];
+  [_finished release];
   [_lock release];
   [_zipTask release];
   [_completionHandler release];
@@ -106,6 +117,11 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
     _files[name] = path;
     return name;
   }] retain];
+
+  for (NSString *path in [_files allValues])
+    _totalBytes += [[[NSFileManager defaultManager]
+      attributesOfItemAtPath: [path stringByResolvingSymlinksInPath]
+                       error: NULL] fileSize];
 }
 
 - (BOOL)start
@@ -140,23 +156,46 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
   return cancelled;
 }
 
+/* The media is only stored, so the archive grows to its size; zip writes it
+ * under a name of its own first. */
+- (double)progress
+{
+  if (_totalBytes == 0)
+    return 0.0;
+  NSFileManager *fm = [NSFileManager defaultManager];
+  unsigned long long written = 0;
+  for (NSString *name in [fm contentsOfDirectoryAtPath: _workingPath
+                                                 error: NULL])
+    written += [[fm attributesOfItemAtPath:
+      [_workingPath stringByAppendingPathComponent: name] error: NULL]
+        fileSize];
+  return MIN((double)written / _totalBytes, 1.0);
+}
+
+- (void)waitUntilFinished
+{
+  if (!_started)
+    return;
+  [_finished lockWhenCondition: YES];
+  [_finished unlock];
+}
+
 - (void)workerMain
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   NSFileManager *fm = [NSFileManager defaultManager];
-  NSString *name = [@"VideoEdit-" stringByAppendingString:
-                      [[NSProcessInfo processInfo] globallyUniqueString]];
   /* What goes in, and beside its destination what comes out. */
-  NSString *stage = [NSTemporaryDirectory()
-                      stringByAppendingPathComponent: name];
-  NSString *working = [[[_archiveURL path] stringByDeletingLastPathComponent]
-    stringByAppendingPathComponent: [@"." stringByAppendingString: name]];
+  NSString *stage = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [@"VideoEdit-" stringByAppendingString:
+      [[NSProcessInfo processInfo] globallyUniqueString]]];
 
   NSError *error = [self missingMediaError];
   if (error == nil)
-    error = [self archiveFrom: stage working: working];
+    error = [self archiveFrom: stage working: _workingPath];
   [fm removeItemAtPath: stage error: NULL];
-  [fm removeItemAtPath: working error: NULL];
+  [fm removeItemAtPath: _workingPath error: NULL];
+  [_finished lock];
+  [_finished unlockWithCondition: YES];
 
   [self performSelectorOnMainThread: @selector(finishWithError:)
                          withObject: error
@@ -267,20 +306,15 @@ static NSError *ArchiveError(VEArchiveError code, NSString *message,
 - (NSError *)checkRoomIn:(NSString *)folder
 {
   NSFileManager *fm = [NSFileManager defaultManager];
-  unsigned long long needed = 0;
-  for (NSString *path in [_files allValues])
-    needed += [[fm attributesOfItemAtPath:
-                     [path stringByResolvingSymlinksInPath] error: NULL]
-                fileSize];
   unsigned long long free =
     [[fm attributesOfFileSystemForPath: folder error: NULL]
       [NSFileSystemFreeSize] unsignedLongLongValue];
-  if (needed <= free)
+  if (_totalBytes <= free)
     return nil;
   return ArchiveError(VEArchiveErrorDiskFull,
     [NSString stringWithFormat:
       _(@"The archive needs %.1f GB, but only %.1f GB are free on this "
-        @"disk."), needed / 1e9, free / 1e9], nil);
+        @"disk."), _totalBytes / 1e9, free / 1e9], nil);
 }
 
 /* The project and links to its files: they are read where they are, so no

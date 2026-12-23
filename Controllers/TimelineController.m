@@ -18,6 +18,7 @@
 #import "VETextPrompt.h"
 #import "VEMediaAsset.h"
 #import "VEAssetCommands.h"
+#import "VEAddSoundCommand.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
 #import "VECommandStack.h"
@@ -703,31 +704,42 @@ static const double kFreezeFrameSeconds = 2.0;
                    onTrackWithID:(NSString *)trackID
 {
   (void)view;
+  VETimeline *timeline = _document.project.timeline;
+  BOOL onSoundTrack = [timeline trackWithID: trackID].kind == VETrackKindMusic;
   NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
   for (NSString *assetID in assetIDs)
     {
       VEMediaAsset *asset = [_document.project assetWithID: assetID];
-      if (asset == nil)
+      /* Nothing of a silent film or a photo belongs on a sound track. */
+      BOOL silent = asset.mediaType != VEMediaTypeAudio && !asset.hasAudio;
+      if (asset == nil || (onSoundTrack && silent))
         continue;
       [assets addObject: asset];
       [clips addObject: [self clipForAsset: asset]];
     }
   if ([clips count] == 0)
-    return;
+    {
+      NSBeep();
+      return;
+    }
 
-  VETimeline *timeline = _document.project.timeline;
   if ([trackID isEqualToString: timeline.mainTrack.uniqueID])
     {
       [self setPlayheadTime: time];
       [self addAssets: assets placement: VEAddAtNearestCut];
       return;
     }
-  VEAddClipsCommand *cmd =
-    [[VEAddClipsCommand alloc] initWithTimeline: timeline
-                                          clips: clips
-                                  onTrackWithID: trackID
-                                         atTime: time];
+  VECommand *cmd = onSoundTrack
+    ? [[VEAddSoundCommand alloc] initWithTimeline: timeline
+                                            clips: clips
+                                 preferredTrackID: trackID
+                                           atTime: time
+                                             name: _(@"Add to Film")]
+    : [[VEAddClipsCommand alloc] initWithTimeline: timeline
+                                            clips: clips
+                                    onTrackWithID: trackID
+                                           atTime: time];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];

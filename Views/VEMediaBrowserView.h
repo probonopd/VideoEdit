@@ -25,8 +25,6 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 - (void)mediaBrowser:(id)browser didDropFiles:(NSArray<NSURL *> *)fileURLs;
 /* Raw image/video data dropped - import queue saves to temp and processes. */
 - (void)mediaBrowser:(id)browser didDropData:(NSData *)data withExtension:(NSString *)extension;
-/* Drag reorder: asset moved from one index to another within the library. */
-- (void)mediaBrowser:(id)browser requestReorderOfAsset:(VEMediaAsset *)asset fromIndex:(NSInteger)fromIndex toIndex:(NSInteger)toIndex;
 @end
 
 /* Media library pane (SPEC 6): searchable, sortable icon grid drawn by a

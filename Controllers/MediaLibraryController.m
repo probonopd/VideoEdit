@@ -18,7 +18,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
-#import "VEAddRecordingCommand.h"
+#import "VEAddSoundCommand.h"
 
 @interface MediaLibraryController () <VEMediaBrowserViewDelegate>
 @end
@@ -231,10 +231,26 @@ static const NSUInteger kManyFiles = 20;
           [self handleImportCompletion: assets errors: errors];
           return;
         }
-      VEAddRecordingCommand *cmd =
-        [[VEAddRecordingCommand alloc] initWithProject: _document.project
-                                                 asset: [assets firstObject]
-                                                atTime: time];
+      /* Into the library and under the film in one step. */
+      VEMediaAsset *recording = [assets firstObject];
+      VEClip *clip =
+        [[VEClip clipWithAssetID: recording.uniqueID] autorelease];
+      clip.sourceIn = 0.0;
+      clip.sourceOut = recording.durationSeconds;
+      VEAddAssetsCommand *import =
+        [[[VEAddAssetsCommand alloc] initWithProject: _document.project
+                                              assets: @[ recording ]]
+          autorelease];
+      VEAddSoundCommand *place =
+        [[[VEAddSoundCommand alloc]
+          initWithTimeline: _document.project.timeline
+                     clips: @[ clip ]
+          preferredTrackID: nil
+                    atTime: time
+                      name: _(@"Voice-Over")] autorelease];
+      VEGroupCommand *cmd =
+        [[VEGroupCommand alloc] initWithName: _(@"Voice-Over")
+                                    commands: @[ import, place ]];
       [_document.commandStack executeCommand: cmd];
       [cmd release];
       [self handleImportCompletion: @[] errors: errors];
@@ -490,22 +506,6 @@ static const NSUInteger kManyFiles = 20;
 {
   (void)browser;
   [self removeAssets: assets];
-}
-
-- (void)mediaBrowser:(id)browser requestReorderOfAsset:(VEMediaAsset *)asset fromIndex:(NSInteger)fromIndex toIndex:(NSInteger)toIndex
-{
-  (void)browser;
-  if (asset == nil)
-    return;
-
-  if (toIndex > fromIndex)
-    toIndex -= 1;
-
-  if (toIndex < 0)
-    toIndex = 0;
-
-  [_document.project reorderAsset: asset toIndex: toIndex];
-  [self refreshBrowserAssets];
 }
 
 @end
