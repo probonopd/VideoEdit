@@ -18,6 +18,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "VESpeedCommand.h"
 #import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
 #import "TimelineController+Recording.h"
@@ -757,6 +758,10 @@ static void auditRemainingCommands(void)
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);
   auditCommand(@"Opacity", [[VESetOpacityCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);
+  auditCommand(@"Speed with the voice", [[VESpeedCommand alloc]
+    initWithProject: document.project
+              clips: @[ [timeline clipWithID: @"clip-beach"] ] speed: 0.5
+         keepsPitch: @NO]);
   auditCommand(@"Speed", [[VESetSpeedCommand alloc]
     initWithTimeline: timeline clipID: @"clip-beach" value: 2.0]);
   auditCommand(@"An effect's number", [[VESetEffectParameterCommand alloc]

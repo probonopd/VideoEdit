@@ -13,7 +13,6 @@
 #import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
-#import "VEMediaAsset.h"
 #import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
 #import "VEKeyframes.h"
