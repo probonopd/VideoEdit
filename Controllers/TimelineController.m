@@ -639,10 +639,16 @@ static const double kFreezeFrameSeconds = 2.0;
           [group addObject: clip];
       if ([group count] == 0)
         continue;
-      VEAddClipsCommand *part = wanted == VETrackKindMain
+      VECommand *part = wanted == VETrackKindMain
         ? [[VEAddClipsCommand alloc] initWithTimeline: timeline
                                                 clips: group
                                          insertAtTime: time]
+        : wanted == VETrackKindMusic
+        ? [[VEAddSoundCommand alloc] initWithTimeline: timeline
+                                                clips: group
+                                     preferredTrackID: nil
+                                               atTime: time
+                                                 name: _(@"Paste")]
         : [[VEAddClipsCommand alloc] initWithTimeline: timeline
                                                 clips: group
                                               onTrack: wanted
@@ -730,16 +736,24 @@ static const double kFreezeFrameSeconds = 2.0;
       [self addAssets: assets placement: VEAddAtNearestCut];
       return;
     }
-  VECommand *cmd = onSoundTrack
-    ? [[VEAddSoundCommand alloc] initWithTimeline: timeline
-                                            clips: clips
-                                 preferredTrackID: trackID
-                                           atTime: time
-                                             name: _(@"Add to Film")]
-    : [[VEAddClipsCommand alloc] initWithTimeline: timeline
-                                            clips: clips
-                                    onTrackWithID: trackID
-                                           atTime: time];
+  /* Sound among the pictures goes under the film all the same. */
+  NSMutableArray<VEClip *> *sounds = [NSMutableArray array];
+  NSMutableArray<VEClip *> *pictures = [NSMutableArray array];
+  for (NSUInteger i = 0; i < [assets count]; i++)
+    [(onSoundTrack || assets[i].mediaType == VEMediaTypeAudio
+       ? sounds : pictures) addObject: clips[i]];
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  if ([sounds count] > 0)
+    [parts addObject: [[[VEAddSoundCommand alloc]
+      initWithTimeline: timeline clips: sounds
+      preferredTrackID: onSoundTrack ? trackID : nil
+                atTime: time name: _(@"Add to Film")] autorelease]];
+  if ([pictures count] > 0)
+    [parts addObject: [[[VEAddClipsCommand alloc]
+      initWithTimeline: timeline clips: pictures
+         onTrackWithID: trackID atTime: time] autorelease]];
+  VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Add to Film")
+                                                    commands: parts];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];

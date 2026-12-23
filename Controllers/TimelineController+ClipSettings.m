@@ -507,7 +507,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
-  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  [panel setAllowedFileTypes: [VEEffectCatalog lookupTableFileTypes]];
   if ([panel runModal] == NSOKButton && [panel URL] != nil)
     [self addEffectWithIDToSelectedClips: effectID file: [[panel URL] path]];
 }

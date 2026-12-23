@@ -171,6 +171,36 @@ int main(void)
            [[error localizedDescription] UTF8String]);
     }
 
+  /* --- copied only in part, with the table of contents at the front --- */
+  ffmpeg(words(@"-f lavfi -i testsrc=s=640x360:r=25:d=8 -f lavfi -i "
+               @"sine=d=8 -c:v libx264 -g 25 -b:v 500k -pix_fmt yuv420p "
+               @"-c:a aac -movflags +faststart"), @"front.mp4");
+  NSData *front = [NSData dataWithContentsOfFile: path(@"front.mp4")];
+  [[front subdataWithRange: NSMakeRange(0, [front length] / 2)]
+    writeToFile: path(@"half.mp4") atomically: YES];
+  [[front subdataWithRange: NSMakeRange(0, 12500)]
+    writeToFile: path(@"stub.mp4") atomically: YES];
+  asset = probed(@"front.mp4", NULL);
+  PASS(fabs(asset.durationSeconds - 8.0) < 0.1, "a whole file is as long as "
+       "it says (%.2f)", asset.durationSeconds);
+  asset = probed(@"half.mp4", NULL);
+  PASS(asset.durationSeconds > 2.0 && asset.durationSeconds < 6.0,
+       "of half a file, what is there can be used (%.2f of 8 s)",
+       asset.durationSeconds);
+  NSError *stubError = nil;
+  PASS(probed(@"stub.mp4", &stubError) == nil,
+       "one with nothing but its beginning is refused: %s",
+       [[stubError localizedDescription] UTF8String]);
+  /* A screen recording in which nothing moves has no pictures at its end,
+   * which is not the same. */
+  ffmpeg(words(@"-f lavfi -i testsrc=s=640x360:r=25:d=8 -vf select=lt(t\\,1) "
+               @"-fps_mode vfr -c:v libx264 -pix_fmt yuv420p"), @"still1.mp4");
+  ffmpeg(@[ @"-i", path(@"still1.mp4"), @"-f", @"lavfi", @"-i", @"sine=d=8",
+            @"-c:v", @"copy", @"-c:a", @"aac" ], @"still.mp4");
+  asset = probed(@"still.mp4", NULL);
+  PASS(fabs(asset.durationSeconds - 8.0) < 0.1,
+       "a still end is no missing end (%.2f)", asset.durationSeconds);
+
   /* --- folders --- */
   [@"x" writeToFile: path(@"._wide.mp4") atomically: YES
            encoding: NSUTF8StringEncoding error: NULL];

@@ -3,12 +3,13 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
-	t_Controllers_PlayButton t_Controllers_PlaybackRate t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
+	t_Controllers_PlayButton t_Controllers_PlaybackRate t_Controllers_FullScreen t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
 	t_Controllers_ExportPanel t_Controllers_FrontDocument \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
 	t_Controllers_DocumentSaving \
 	t_Controllers_PasteAcross \
 	t_Controllers_ArchivePanel \
+	t_Controllers_HelpGuide \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
 	t_Controllers_RecentProjects t_Controllers_Relink \
@@ -32,6 +33,7 @@ t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
 t_Controllers_PlaybackRate_OBJC_FILES = t_Controllers_PlaybackRate.m
 t_Controllers_TransportLayout_OBJC_FILES = t_Controllers_TransportLayout.m
+t_Controllers_FullScreen_OBJC_FILES = t_Controllers_FullScreen.m
 t_Controllers_ResizeRoundTrip_OBJC_FILES = t_Controllers_ResizeRoundTrip.m
 t_Controllers_ExportPresets_OBJC_FILES = t_Controllers_ExportPresets.m
 t_Controllers_TransitionPicker_OBJC_FILES = t_Controllers_TransitionPicker.m
@@ -73,6 +75,7 @@ t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
+t_Controllers_HelpGuide_OBJC_FILES = t_Controllers_HelpGuide.m ../Engine/VETestFixtures.m
 t_Controllers_ArchivePanel_OBJC_FILES = t_Controllers_ArchivePanel.m
 t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m
 t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m

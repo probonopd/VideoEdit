@@ -19,6 +19,8 @@
 #import "../../Model/VEProjectSettings.h"
 #import "../../Model/VETimeline.h"
 
+NSString * const VETestTimeoutKey = @"timeout";
+
 static const int kRate = 48000;
 
 /* The engine shows no MLT types, so the test takes the graph out of it. */
@@ -188,7 +190,9 @@ NSString *VETestExport(VEProject *project, NSString *name,
     done = YES;
   };
   [task start];
-  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 40.0];
+  NSNumber *timeout = settings[VETestTimeoutKey] ?: @40;
+  NSDate *deadline =
+    [NSDate dateWithTimeIntervalSinceNow: [timeout doubleValue]];
   while (!done && [deadline timeIntervalSinceNow] > 0.0)
     [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
       beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];

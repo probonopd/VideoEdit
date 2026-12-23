@@ -1,193 +1,97 @@
-# VideoEdit - Quick Start Guide
+# VideoEdit
 
-VideoEdit is a non-linear video editor for GNUstep. This guide walks you through the basic workflow to edit a small movie.
+VideoEdit makes films out of what you have: videos from a phone or camera, photos, music, your voice and recordings of
+the screen. It is meant for people who have a film to make and not a career in it: a holiday, a school project, a club,
+a video channel, or a demonstration of software with or without a spoken explanation.
 
----
+![The main window: the library, the viewer, the inspector and the timeline with a short film](Documentation/main-window.png)
 
-## 1. Import Media
+- **Cut:** trim, split, reorder, ripple delete; everything can be undone, and your files are never changed.
+- **Speed:** 2x and slow motion with one click, any other speed typed in, reverse, freeze frames.
+- **Picture:** transitions, Transform, picture in picture, color, Crop, Stabilization, effects with Keyframes.
+- **Sound:** any number of tracks, a mixer, fades, Normalize Loudness, Audio Ducking.
+- **Words:** titles, lower thirds, credits that roll, subtitles.
+- **Record:** the screen, a camera, or a voice-over while the film plays.
+- **Export:** choose what the film is for, or set container, codec and bitrate yourself.
 
-### Method A: Drag and Drop
-- Drag video, audio, or image files from your file manager
-- Drop them anywhere on the main window
-- They appear in the **Media Library** (bottom-left panel)
+It speaks English and German.
 
-### Method B: File Menu
-- **File > Import Media** or press **Cmd+I**
-- Select one or more media files
-- Click Open
+## Install
 
-Supported formats: MP4, MOV, MKV, AVI, MP3, WAV, PNG, JPG, etc.
+VideoEdit is built from its sources; see [Building](#building). Once it is installed it is in the Applications folder,
+and a double click on a project opens it.
 
----
+It needs the programs `ffmpeg`, `ffprobe`, `melt` and, to archive projects, `zip`.
 
-## 2. Preview Clips
+## Your first film
 
-Click any asset in the Media Library to preview it in the **Viewer** (top-right panel).
+1. **File > Import Media...** and open your videos, photos and music. They appear in the library at the left.
+2. Click a video. Under the viewer, **Set In** and **Set Out** mark the good part, and **Add** puts it into the film.
+3. In the timeline, drag the ends of a clip to trim it. **Clip > Split at Playhead** cuts it in two.
+4. **Clip > Transition > Add Transition...** at a cut, **Timeline > Add Title** at the beginning.
+5. Click the music in the library, then **Add**. **Clip > End with Film** makes it as long as the film.
+6. **File > Save** keeps the project; **File > Export...** makes the video file that others can watch.
 
-- The Viewer shows a single frame from the clip
-- Use **transport controls** at the bottom to play/pause:
-  - **Play/Pause** button or press **Space**
-  - **Skip to start** (Home key)
-  - **Skip to end** (End key)
-  - **Step forward/backward** (arrow keys)
+The same way in more detail, with everything explained, is in the application: **Help > How Do I...**
 
----
+## Formats
 
-## 3. Set In/Out Points (Trimming)
+**Import:** what the installed `ffmpeg` can read. That includes MP4, MOV, MKV, WebM and AVI for video, MP3, M4A, WAV,
+FLAC and Ogg for sound, and JPEG, PNG and TIFF for pictures. Subtitles are read from and written to SRT files.
 
-Before adding a clip to the timeline, you can trim its start and end:
+**Export:** MP4, MOV, MKV and WebM with H.264, H.265/HEVC, VP9 or AV1, as far as the installed encoders allow; the sound
+alone as M4A; a single frame as PNG.
 
-1. Click the clip in the Media Library to preview it
-2. In the Viewer, find the **I** and **O** buttons (or use the In/Out bar)
-3. Click **I** to set the **In point** (where the clip starts)
-4. Click **O** to set the **Out point** (where the clip ends)
-5. The blue selection range shows your trimmed portion
+**Projects** are `.veproject` files. They know where your media is but do not contain it, so keep the files where they
+are, or use **File > Archive Project...** to put the project and all its media into one file.
 
-If you don't set in/out points, the entire clip is used.
+## Help
 
----
+- **Help > How Do I...** has the first film and a short page for each common question.
+- **Help > Glossary** explains the proper terms, from Bitrate to Wipe. Tooltips do the same for each control.
+- **Help > Keyboard Shortcuts** lists all keys.
 
-## 4. Add Clips to the Timeline
-
-### Method A: Double-Click
-- Double-click an asset in the Media Library
-- It is appended to the end of the main video track
-
-### Method B: Drag to Timeline
-- Drag an asset from the Media Library
-- Drop it onto the **Timeline** (bottom panel)
-
-### Method C: Add with In/Out Range
-- Select one or more assets in the Media Library
-- Double-click to add them to the timeline
-- The trimmed in/out range is used if you set it
+After a crash, start VideoEdit again: it offers to recover the unsaved changes. If files of a project have moved,
+**Clip > Locate Missing Media...** finds them again.
 
 ---
 
-## 5. Timeline Editing
+# For developers
 
-### Select Clips
-- Click a clip to select it
-- **Cmd+Click** to multi-select
+VideoEdit is written in Objective-C for GNUstep and uses MLT 7 to play and render.
 
-### Split Clips
-1. Position the **playhead** (red vertical line) where you want to split
-2. Press **Cmd+B** (or **S** in the timeline) or use **Clip > Split at Playhead**
+## Building
 
-### Delete Clips
-- Select a clip and press **Delete** key
-- Or right-click and choose **Delete**
+You need the GNUstep development files with clang and gnustep-make, `pkg-config`, the development files of MLT 7 and
+FFTW 3, `rsvg-convert` and ImageMagick's `convert` for the icons.
 
-### Ripple Delete
-- Press **Shift+Delete** to delete and close the gap
-- **Clip > Ripple Delete**
+```sh
+make
+sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applications
+```
 
-### Change Speed
-- Select one or more clips and choose **Clip > Speed**, or click **Speed**
-  in the toolbar; **Custom...** asks for a speed or a new duration
-- A clip with a changed speed shows it in a yellow badge; click the badge
-  to change it again
+To try it without installing: `./VideoEdit.app/VideoEdit`
 
-Everything else that can be done to clips is in the **Clip** menu too, and
-in short form behind a right click on a clip.
+## Testing
 
-### Move Clips
-- Drag clips left/right to reposition them
-- Clips snap to the playhead and other clip edges
+```sh
+Tests/check.sh     # a clean build, all test tools and the end-to-end scripts, on displays of their own
+```
 
----
+## Where things are
 
-## 6. Playback
+| File | What it holds |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | How to build, test and verify, conventions, and the traps that have cost time; read it first |
+| [SPEC.md](SPEC.md) | What VideoEdit must do |
+| [PLAN.md](PLAN.md) | Architecture and directory layout |
+| [PRODUCTION-PLAN.md](PRODUCTION-PLAN.md) | The way to a release |
+| [JOURNEYS.md](JOURNEYS.md) | What was tried as a user, and what came of it |
+| [TASKSHEET.md](TASKSHEET.md) | The trial with people who have never seen it |
 
-- Press **Space** to play/pause the timeline
-- The Viewer shows the combined output of all tracks and plays its sound
-  live, not only on export
-- Use the zoom slider to adjust timeline zoom level
+Effects and title styles can be added without programming, as property lists; see "Extending VideoEdit" in
+[AGENTS.md](AGENTS.md).
 
----
+## Licence
 
-## 7. Save Your Project
-
-- **File > Save** (Cmd+S)
-- Project is saved as a `.veproject` file
-- All media is referenced, not embedded
-
----
-
-## 8. Export
-
-- **File > Export**
-- Choose format (H.264 MP4, WebM, etc.)
-- Choose quality/preset
-- Select destination file
-- Click Export
-
-The export runs in the background. You can continue editing while it renders.
-
----
-
-## Keyboard Shortcuts
-
-| Action | Shortcut |
-|--------|----------|
-| Play/Pause | Space, or Cmd+L anywhere |
-| Go to start | Home |
-| Go to end | End |
-| Step forward | Right Arrow, or Cmd+Right anywhere |
-| Step backward | Left Arrow, or Cmd+Left anywhere |
-| Previous / next edit | Cmd+Up / Cmd+Down |
-| Split at playhead | Cmd+B, or S in the timeline |
-| Toggle snapping | Cmd+P, or N in the timeline |
-| Delete selected | Forward Delete |
-| Ripple delete | Shift+Forward Delete |
-| Select all | Cmd+A |
-| Copy | Cmd+C |
-| Paste | Cmd+V |
-| Undo | Cmd+Z |
-| Redo | Cmd+Shift+Z |
-| Zoom in | + |
-| Zoom out | - |
-| Find clip | Cmd+F |
-| Full screen | Cmd+Shift+F |
-| Trim start / end to playhead | [ / ] in the timeline |
-| Nudge a clip on a track one frame | , / . in the timeline |
-| Select the next or previous clip | Alt+Right / Alt+Left in the timeline |
-| Add title | Cmd+Y |
-| Add transition | Cmd+T |
-| Speed of the selected clips | Cmd+J |
-| Replace a clip's media | Cmd+R |
-| Help: how do I... | Cmd+? |
-| Show or hide the inspector | Cmd+Shift+I |
-| Go to the media browser | Cmd+Shift+B |
-| Go to the timeline | Cmd+Shift+T |
-| Choose media in the browser | Arrows, Home, End; Shift extends |
-| Add chosen media to the film | Return in the browser |
-| Remove chosen media from the project | Delete in the browser |
-| Rename chosen media | F2 in the browser |
-| Cut to the camera on track V1 ... V9 | 1 ... 9 in the timeline |
-
-Recording: File > Record... (Cmd+Shift+R) records the screen, a camera,
-or sound alone with no picture, with sound from PulseAudio, ALSA, sndio
-or OSS or without, into the Movies folder ("VideoEdit Recordings") and
-puts the recording into the project's library when it is stopped. Audio
-Only needs a sound system chosen, since a soundless audio recording is
-nothing at all.
-
-Multicam: put each camera's clip on its own video track (V1 is the
-storyline, then V2, V3, ...), select them and choose Timeline >
-Synchronize Clips by Audio; then play and press 1, 2, 3 ... in the
-timeline to cut between the cameras. Mute the tracks whose sound you do
-not want.
-
-Larger text and high-contrast clips for the timeline are in
-Preferences (Cmd+,) under Timeline.
-
----
-
-## Troubleshooting
-
-**App crashes on import**: Make sure you have FFmpeg installed (`ffprobe` command must be available).
-
-**No audio playback**: Ensure your system has audio output configured in GNUstep preferences.
-
-**Export fails**: Check disk space and that you have write permission to the destination folder.
+BSD 2-Clause, see [LICENSE](LICENSE).

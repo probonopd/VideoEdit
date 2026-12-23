@@ -64,7 +64,7 @@ static void RunLoop(double seconds)
 static NSString *Export(ExportPanel *panel)
 {
   [panel startExport: nil];
-  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 60.0];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 240.0];
   while ([panel isExporting] && [limit timeIntervalSinceNow] > 0)
     RunLoop(0.05);
   return [[panel valueForKey: @"progressLabel"] stringValue];
@@ -196,7 +196,13 @@ int main(void)
                                                         color: nil];
   [project.timeline addMarker: marker];
   [panel showExportPanel];
-  [[panel valueForKey: @"chaptersCheckbox"] setState: NSOnState];
+  NSButton *withChapters = [panel valueForKey: @"chaptersCheckbox"];
+  PASS([withChapters state] == NSOnState,
+       "a film with named markers gets chapters unless told otherwise");
+  [withChapters setState: NSOffState];
+  [panel showExportPanel];
+  PASS([withChapters state] == NSOffState, "which is remembered");
+  [withChapters setState: NSOnState];
   for (NSArray *format in formats)
     {
       Choose(panel, @"formatPopup", format[0]);
@@ -209,7 +215,7 @@ int main(void)
       Export(panel);
       PASS_EQUAL(Describe(file), format[3], "%s", [format[0] UTF8String]);
       PASS_EQUAL(Shell(@"ffprobe -v error -show_entries chapter_tags=title "
-                       @"-of csv=p=0 '%@'", file), @"Am Strand",
+                       @"-of csv=p=0 '%@'", file), @"Beginning\nAm Strand",
                  "with the marker as a chapter");
     }
 

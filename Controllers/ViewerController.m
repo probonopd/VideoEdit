@@ -1087,7 +1087,11 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_frameView setFrame: [_stageView bounds]];
   [_frameView release];         // balance the enter-side claim
 
-  [_fullscreenWindow release];
+  /* Escape comes from the window itself, which is still handling the key:
+   * it has to live until that is over. */
+  [_fullscreenWindow setReleasedWhenClosed: NO];
+  [_fullscreenWindow close];
+  [_fullscreenWindow autorelease];
   _fullscreenWindow = nil;
 
   _fullscreenButton.title = _(@"Full Screen");

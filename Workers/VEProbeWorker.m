@@ -68,6 +68,58 @@ static NSError *ProbeError(VEImportError code, NSString *message)
   return report;
 }
 
+/* Where the last packet from a time on ends, 0 when there is none, and
+ * whether ffprobe complained on the way there. */
+- (double)endOfPackets:(NSURL *)url from:(double)start failed:(BOOL *)failed
+{
+  NSTask *task = [[NSTask new] autorelease];
+  task.launchPath = [VEToolLocator pathOfExecutable: @"ffprobe"];
+  task.arguments = @[ @"-v", @"error", @"-read_intervals",
+    [NSString stringWithFormat: @"%.3f%%", start], @"-show_entries",
+    @"packet=pts_time,duration_time", @"-of", @"csv=p=0", url.path ];
+  /* Both into one pipe, so that neither can fill up unread. */
+  NSPipe *pipe = [NSPipe pipe];
+  task.standardOutput = pipe;
+  task.standardError = pipe;
+  [task launch];
+  NSData *output = [[pipe fileHandleForReading] readDataToEndOfFile];
+  [task waitUntilExit];
+  NSString *text = [[[NSString alloc] initWithData: output
+                       encoding: NSISOLatin1StringEncoding] autorelease];
+  double end = 0.0;
+  NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet];
+  for (NSString *line in [text componentsSeparatedByString: @"\n"])
+    {
+      if ([line length] == 0 || [line hasPrefix: @"N/A"]
+          || [line hasPrefix: @"-"])
+        continue;
+      if (![digits characterIsMember: [line characterAtIndex: 0]])
+        {
+          *failed = YES;
+          continue;
+        }
+      NSArray *parts = [line componentsSeparatedByString: @","];
+      end = MAX(end, [parts[0] doubleValue]
+                       + ([parts count] > 1 ? [parts[1] doubleValue] : 0.0));
+    }
+  return end;
+}
+
+/* A file that was copied only in part says at its front how long it was.
+ * Returns how much of it is there; only a file without an end is read
+ * through for that. */
+- (double)readableSeconds:(NSURL *)url ofSeconds:(double)duration
+{
+  BOOL failed = NO;
+  double tail = [self endOfPackets: url from: MAX(0.0, duration - 1.0)
+                            failed: &failed];
+  if (tail > duration - 1.0)
+    return duration;
+  failed = NO;
+  double end = [self endOfPackets: url from: 0.0 failed: &failed];
+  return failed && end < duration - 0.5 ? end : duration;
+}
+
 /* Degrees by which a stream or frame is to be turned for showing it. */
 static int RotationOfSideData(NSArray *sideData)
 {
@@ -234,6 +286,20 @@ static double FrameRateOfStream(NSDictionary *videoStream)
           _(@"The file does not say how long it is. The recording may not "
             @"have been finished properly."));
       return NO;
+    }
+  if (mediaType != VEMediaTypeImage)
+    {
+      double there = [self readableSeconds: asset.fileURL
+                                 ofSeconds: duration];
+      if (there < duration && there < 0.5)
+        {
+          if (error)
+            *error = ProbeError(VEImportErrorUnsupportedFile,
+              _(@"Only the beginning of the file is there. It may not have "
+                @"been copied to the end."));
+          return NO;
+        }
+      duration = there;
     }
   /* Images carry zero duration per model convention (SPEC 21). */
   asset.durationSeconds

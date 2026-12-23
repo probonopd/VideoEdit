@@ -161,6 +161,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, retain) NSSlider *watermarkOpacitySlider;
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
 @property (nonatomic, retain) NSButton *chaptersCheckbox;
+@property (nonatomic, assign) BOOL chaptersOffered;
 
 @end
 
@@ -285,6 +286,15 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   return [movies firstObject];
 }
 
+- (void)setProject:(VEProject *)project
+{
+  if (project == _project)
+    return;
+  [_project release];
+  _project = [project retain];
+  _chaptersOffered = NO;
+}
+
 - (void)showExportPanel
 {
   /* One export at a time: its progress is what the user is looking for. */
@@ -305,10 +315,25 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
       [[[self moviesFolder] stringByAppendingPathComponent: _suggestedName]
         stringByAppendingPathExtension: [self fileExtension]]];
 
-  BOOL hasMarkers = [_project.timeline.markers count] > 0;
+  /* Markers with names are chapters; what the user decides for a project
+   * stays until another one is exported. */
+  BOOL hasMarkers = NO, hasNames = NO;
+  for (VETimelineMarker *marker in _project.timeline.markers)
+    {
+      hasMarkers = YES;
+      if ([marker.label length] > 0)
+        hasNames = YES;
+    }
   [_chaptersCheckbox setEnabled: hasMarkers];
+  if (!hasNames)
+    _chaptersOffered = NO;
   if (!hasMarkers)
     [_chaptersCheckbox setState: NSOffState];
+  else if (!_chaptersOffered)
+    {
+      [_chaptersCheckbox setState: hasNames ? NSOnState : NSOffState];
+      _chaptersOffered = hasNames;
+    }
 
   [_exportWindow center];
   [_exportWindow makeKeyAndOrderFront: nil];
