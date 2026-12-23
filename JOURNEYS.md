@@ -105,7 +105,7 @@ below.
 | For the web, 720p | pass | pass | pass | n.a. | n.a. | pass | Size, rate and length are right |
 | For a phone held upright | part | part | pass | n.a. | pass | part | The export makes 1080 x 1920, but upright shots stand small in a wide film, J28 |
 | Sound only | pass | pass | pass | n.a. | n.a. | pass | Written as .m4a |
-| Chapters | part | pass | pass | pass | pass | FAIL | J35 |
+| Chapters | part | pass | pass | pass | pass | pass | One marker at 4 s gives "Beginning" and its own chapter; behind More Settings |
 | Watermark | part | pass | - | n.a. | n.a. | pass | Behind More Settings; the viewer does not show it |
 | One frame as a picture | pass | pass | pass | n.a. | n.a. | pass | Export for Still Image, the frame at the playhead |
 | Subtitles | pass | pass | part | pass | pass | pass | Nothing on the timeline shows that they are there |
