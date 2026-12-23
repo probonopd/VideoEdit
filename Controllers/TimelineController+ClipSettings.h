@@ -78,6 +78,12 @@ extern const double VEMenuFadeSeconds;
 
 /* Clockwise. */
 - (void)rotateSelectedClipsBy:(double)degrees;
+/* Clips whose picture has another shape than the frame of the film: they
+ * are fitted into it or fill it. */
+- (BOOL)clipHasOtherShape:(VEClip *)clip;
+- (NSArray<VEClip *> *)selectedClipsOfOtherShape;
+- (void)setFillsFrameForSelectedClips:(BOOL)fills;
+
 - (void)setFlippedHorizontallyForSelectedClips:(BOOL)flipped;
 - (void)setFlippedVerticallyForSelectedClips:(BOOL)flipped;
 - (void)resetRotationForSelectedClips;

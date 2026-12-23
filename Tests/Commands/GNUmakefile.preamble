@@ -43,4 +43,13 @@ t_Commands_Geometry_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 # The model keeps clip and marker colors as NSColor, so every tool needs gui.
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 t_Commands_Waiting_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
-	$(COMMAND_DIR)/VEShortenWaitingCommand.m
+	$(COMMAND_DIR)/VEShortenWaitingCommand.m \
+	$(COMMAND_DIR)/VEHideAreaCommand.m
+t_Commands_Batch_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEBatchCommand.m $(COMMAND_DIR)/VEClipStateCommand.m
+t_Commands_FilmEdits_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEBatchCommand.m $(COMMAND_DIR)/VEClipStateCommand.m \
+	$(COMMAND_DIR)/VEFilmEdits.m $(COMMAND_DIR)/VEShortenWaitingCommand.m \
+	$(COMMAND_DIR)/VEAddSoundCommand.m $(COMMAND_DIR)/VEHideAreaCommand.m
+t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VESetFormatCommand.m

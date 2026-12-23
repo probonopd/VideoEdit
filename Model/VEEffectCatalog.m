@@ -32,6 +32,10 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category)
 - (void)assignHelpText:(NSString *)text;
 @end
 
+static NSString * const VEAmountOfLook =
+  @"How much of the look there is: at 0 percent the picture is as it was, "
+  @"at 100 percent the look is complete.";
+
 /* The help texts of the built-in effects by effect ID, then by the name of
  * the parameter; the effect itself is under the empty name. */
 static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *
@@ -109,6 +113,39 @@ VEEffectHelpTexts(void)
       @"opacity":
         @"How much the rings cover of what is under them: 1 covers it, 0 "
         @"makes them invisible." },
+    @"black-white": @{
+      @"":
+        @"Takes the colors out and keeps their brightness, for a "
+        @"memory, a portrait, or shots whose colors do not match.",
+      @"amount": VEAmountOfLook },
+    @"sepia": @{
+      @"":
+        @"The brown tones of an old photograph.",
+      @"amount": VEAmountOfLook },
+    @"warm": @{
+      @"":
+        @"More red and less blue, like the light before sunset.",
+      @"amount": VEAmountOfLook },
+    @"cool": @{
+      @"":
+        @"More blue and less red, like the light of a winter day.",
+      @"amount": VEAmountOfLook },
+    @"faded": @{
+      @"":
+        @"Pale colors and gray shadows, as on a print that hung in the sun.",
+      @"amount": VEAmountOfLook },
+    @"vintage": @{
+      @"":
+        @"Weak, yellowish colors with little contrast, like old film.",
+      @"amount": VEAmountOfLook },
+    @"dramatic": @{
+      @"":
+        @"Deep shadows, strong contrast and strong colors.",
+      @"amount": VEAmountOfLook },
+    @"vivid": @{
+      @"":
+        @"Stronger colors and a little more contrast, for landscapes.",
+      @"amount": VEAmountOfLook },
     @"lut": @{
       @"":
         @"A LUT (lookup table) from a .cube or .3dl file replaces every "
@@ -120,11 +157,11 @@ VEEffectHelpTexts(void)
         @"Gamma for the midtones, Gain for the highlights, each for red, "
         @"green and blue.",
       @"lift-r":
-        @"Raises the red in the shadows. 0 leaves it as it is.",
+        @"Raises or lowers the red in the shadows. 0 leaves it as it is.",
       @"lift-g":
-        @"Raises the green in the shadows. 0 leaves it as it is.",
+        @"Raises or lowers the green in the shadows. 0 leaves it as it is.",
       @"lift-b":
-        @"Raises the blue in the shadows. 0 leaves it as it is.",
+        @"Raises or lowers the blue in the shadows. 0 leaves it as it is.",
       @"gamma-r":
         @"Brightens or darkens the red in the midtones; black and white "
         @"stay. 1 leaves it as it is.",
@@ -358,6 +395,18 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogDefinitions(void)
            arrayByAddingObjectsFromArray: VEEffectCatalogPlugins()];
 }
 
+/* A look is a mixture of colors that has its own name and one number, how
+ * much of it there is. */
+static VEEffectDefinition *VELook(NSString *effectID, NSString *label)
+{
+  VEEffectParameterSpec *amount =
+    [[[VEEffectParameterSpec alloc] initWithName: @"amount" default: 1.0
+                                             min: 0.0 max: 1.0] autorelease];
+  return [[VEEffectDefinition alloc] initWithID: effectID label: label
+                                       category: VEEffectCategoryLook
+                                     parameters: @[ amount ]];
+}
+
 static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
 {
   static NSArray *defs = nil;
@@ -408,7 +457,7 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
         [gradeParameters addObject:
           [[VEEffectParameterSpec alloc]
               initWithName: [@"lift-" stringByAppendingString: channel]
-                   default: 0.0 min: 0.0 max: 0.5]];
+                   default: 0.0 min: -0.5 max: 0.5]];
       for (NSString *channel in @[ @"r", @"g", @"b" ])
         [gradeParameters addObject:
           [[VEEffectParameterSpec alloc]
@@ -443,7 +492,7 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
         [[VEEffectParameterSpec alloc] initWithName: @"kelvin"
                                             default: 6500.0
                                                 min: 2000.0
-                                                max: 12000.0];
+                                                max: 20000.0];
       /* Stops, as on a camera; zero leaves the picture alone. */
       VEEffectParameterSpec *exposureStops =
         [[VEEffectParameterSpec alloc] initWithName: @"stops"
@@ -473,6 +522,14 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                          label: @"LUT"
                                        category: VEEffectCategoryLook
                                     parameters: @[]],
+        VELook(@"black-white", @"Black and White"),
+        VELook(@"sepia", @"Sepia"),
+        VELook(@"warm", @"Warm"),
+        VELook(@"cool", @"Cool"),
+        VELook(@"faded", @"Faded"),
+        VELook(@"vintage", @"Vintage"),
+        VELook(@"dramatic", @"Dramatic"),
+        VELook(@"vivid", @"Vivid"),
         [[VEEffectDefinition alloc] initWithID: @"grade"
                                          label: @"Lift, Gamma, Gain"
                                        category: VEEffectCategoryColor
@@ -641,55 +698,6 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
   if (presets == nil)
     {
       presets = [@[
-        /* Looks/Presets combine multiple effects */
-        [[VEEffectPreset alloc] initWithID: @"warm-tone"
-                                     label: @"Warm Tone"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @1.1}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @1.3}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @1.05}}
-                               ]],
-        [[VEEffectPreset alloc] initWithID: @"cool-tone"
-                                     label: @"Cool Tone"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @0.95}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @1.1}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @1.1}}
-                               ]],
-        [[VEEffectPreset alloc] initWithID: @"vintage"
-                                     label: @"Vintage"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @1.0}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @0.7}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @1.15}}
-                               ]],
-        [[VEEffectPreset alloc] initWithID: @"dramatic"
-                                     label: @"Dramatic"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @0.9}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @1.4}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @1.3}}
-                               ]],
-        [[VEEffectPreset alloc] initWithID: @"fade"
-                                     label: @"Faded"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @1.15}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @0.6}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @0.85}}
-                               ]],
-        [[VEEffectPreset alloc] initWithID: @"vivid"
-                                     label: @"Vivid"
-                              categoryName: @"Looks"
-                               effectSpecs: @[
-                                 @{@"effectID": @"brightness", @"params": @{@"level": @1.05}},
-                                 @{@"effectID": @"saturation", @"params": @{@"level": @1.5}},
-                                 @{@"effectID": @"contrast", @"params": @{@"level": @1.15}}
-                               ]],
         /* Blur Presets */
         [[VEEffectPreset alloc] initWithID: @"soft-blur"
                                      label: @"Soft Blur"

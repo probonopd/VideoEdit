@@ -21,4 +21,8 @@
                           ranges:(NSArray<NSArray<NSNumber *> *> *)ranges
                            speed:(double)speed;
 
+/* How long the sound takes to go away before each cut and to come back
+ * after it, so that nothing is cut off hard. 0, the default, for no fade. */
+@property (nonatomic, assign) double soundFade;
+
 @end

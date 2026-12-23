@@ -75,7 +75,7 @@
   if (ffmpeg == nil)
     return NO;
 
-  NSTask *task = [NSTask new];
+  NSTask *task = [[NSTask new] autorelease];
   task.launchPath = ffmpeg;
   task.arguments = arguments;
   task.standardOutput = [NSFileHandle fileHandleWithNullDevice];

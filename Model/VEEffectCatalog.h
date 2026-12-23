@@ -64,7 +64,7 @@ NSString *VEEffectCategoryDisplayName(VEEffectCategory category);
 
 @end
 
-/* A preset "Look" effect that combines multiple underlying effects. */
+/* A ready-made setting of one or more effects. */
 @interface VEEffectPreset : NSObject
 
 @property (nonatomic, readonly, copy) NSString *presetID;

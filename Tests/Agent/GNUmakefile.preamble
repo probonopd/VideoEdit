@@ -12,3 +12,8 @@ t_Agent_Controller_RESOURCE_FILES = ../../Resources/Icons \
 	../../Resources/TitleTemplates \
 	../../Agent/videoeditctl ../../Agent/videoedit-mcp \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
+
+t_Agent_Files_OBJC_FILES += $(APP_SOURCES)
+t_Agent_Files_TOOL_LIBS += $(APP_LIBS)
+t_Agent_Files_HAS_RESOURCE_BUNDLE = yes
+t_Agent_Files_RESOURCE_FILES = $(t_Agent_Controller_RESOURCE_FILES)

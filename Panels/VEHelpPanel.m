@@ -167,15 +167,15 @@ static const NSUInteger kFewestContents = 5;
          @"captions. Other typing is never recorded as keys and gets no "
          @"caption, but whatever a program shows on the screen while you "
          @"type is in the picture. The captions are on a title track of "
-         @"their own; in a small window scroll down in the timeline to "
-         @"see it."),
+         @"their own."),
        @[ @[ _(@"Clicks") ], @[ _(@"Keys") ] ] ],
     @[ _(@"4. Record: Click %@. After the countdown show what you want "
-         @"to show. The countdown names the shortcut that ends the "
-         @"recording. Beside a window or an area there are also %@, for "
-         @"what should not be in the film, and %@. Both shortcuts are in "
-         @"%@, beside %@ and %@. The recording then lies in the film at "
-         @"the playhead."),
+         @"to show. The line above the button names the two shortcuts: "
+         @"one stops the recording, the other pauses it, for what should "
+         @"not be in the film. Beside a window or an area there are also "
+         @"%@ and %@ to click. Other shortcuts can be set in %@, beside "
+         @"%@ and %@. The recording then is in the film and can be "
+         @"played."),
        @[ @[ _(@"Start Recording") ], @[ _(@"Pause") ], @[ _(@"Stop") ],
           @[ @"VideoEdit", _(@"Preferences...") ],
           @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
@@ -206,14 +206,16 @@ static const NSUInteger kFewestContents = 5;
        @[ @[ clip, _(@"Shorten Waiting...") ] ] ],
     @[ _(@"9. Something private: Put the playhead where it can be seen, "
          @"choose %@ and draw a rectangle around it. A mosaic covers it "
-         @"for the whole clip, so split the clip first if it should be "
-         @"hidden only for a time. The recording in your Movies folder "
-         @"is not changed and still shows it."),
-       @[ @[ clip, _(@"Hide Area...") ] ] ],
-    @[ _(@"10. Export: Choose %@ and beside %@ %@. The picture keeps its "
-         @"size, so that small text stays sharp."),
+         @"for the whole clip; %@ covers it only from there on. The "
+         @"recording in your Movies folder is not changed and still "
+         @"shows it."),
+       @[ @[ clip, _(@"Hide Area...") ],
+          @[ clip, _(@"Hide Area from Playhead...") ] ] ],
+    @[ _(@"10. Export: Choose %@. Beside %@ there should be %@; it is "
+         @"proposed when most of the film is one. The picture keeps its "
+         @"size, so that small text stays sharp. Click %@."),
        @[ @[ file, _(@"Export...") ], @[ _(@"Make It For:") ],
-          @[ _(@"Screen Recording") ] ] ]
+          @[ _(@"Screen Recording") ], @[ _(@"Export") ] ] ]
   ];
   return [self topicWithQuestion: _(@"Show software on the screen")
                            steps: steps];
@@ -369,6 +371,19 @@ static const NSUInteger kFewestContents = 5;
          @"sliders for it."),
        @[ @[ clip, effects, _(@"Color"), _(@"Brightness") ],
           @[ clip, effects, _(@"Transform"), _(@"Crop") ] ] ],
+    @[ _(@"Make two shots look alike"),
+       _(@"Put the better shot first, click the one after it and choose %@. "
+         @"If white looks orange or blue, put the playhead over the clip, "
+         @"choose %@ and draw a rectangle on something white or gray. Both "
+         @"add an effect whose numbers you can change in the inspector."),
+       @[ @[ clip, effects, _(@"Match Color to Previous Clip") ],
+          @[ clip, effects, _(@"White Balance...") ] ] ],
+    @[ _(@"Make an upright or square film"),
+       _(@"Click an empty place in the timeline and choose %@ in the "
+         @"inspector. A clip of another shape gets black bars; click it and "
+         @"choose %@ to fill the frame and cut off what does not fit."),
+       @[ @[ _(@"Frame Size:") ],
+          @[ clip, _(@"Spatial Conform"), _(@"Fill (Crop)") ] ] ],
     @[ _(@"Calm a shaky shot"),
        _(@"Click the clip and switch on %@ in the inspector. Stabilization "
          @"evens out the movements of a camera that was held in the hand."),

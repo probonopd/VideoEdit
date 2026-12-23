@@ -9,6 +9,7 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Color.h"
 #import "TimelineController+Recording.h"
 #import "TimelineController+Suggestions.h"
 #import "VECommandStack.h"
@@ -64,6 +65,7 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
 
   NSArray<VEClip *> *withPicture = [timeline selectedClipsWithPicture];
   if (IS_ONE_OF(action, @selector(rotateClip:), @selector(flipClip:),
+                @selector(setClipFillsFrame:),
                 @selector(resetClipRotation:), @selector(toggleClipEffect:),
                 @selector(applyClipLook:), @selector(removeClipEffects:),
                 @selector(toggleClipPictureFadeIn:),
@@ -78,6 +80,16 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
             || clip.flipVertical)
           return nil;
       return _(@"The picture is neither rotated nor flipped.");
+    }
+  if (sel_isEqual(action, @selector(setClipFillsFrame:)))
+    {
+      NSArray<VEClip *> *clips = [timeline selectedClipsOfOtherShape];
+      for (VEClip *clip in clips)
+        if (clip.autoMotionPreset == VEAutoMotionPresetNone)
+          return nil;
+      return [clips count] > 0
+        ? _(@"A picture with a Motion always fills the frame.")
+        : _(@"The picture has the same proportions as the film.");
     }
   if (sel_isEqual(action, @selector(removeClipEffects:)))
     {
@@ -184,17 +196,20 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
       : _(@"Put the playhead over a clip on the storyline.");
   if (sel_isEqual(action, @selector(zoomToArea:)))
     return [controller clipToZoom] != nil ? nil
-      : _(@"Put the playhead over a clip, at least a second before its "
-          @"end.");
+      : _(@"Select a clip, or put the playhead over one, at least a second "
+          @"before its end.");
   if (IS_ONE_OF(action, @selector(zoomToClicks:), @selector(shortenWaiting:)))
-    return [controller recordingAtPlayhead] != nil ? nil
+    return [[controller recordingsMeant] count] > 0 ? nil
       : _(@"Select a screen recording that was made with VideoEdit.");
   if (sel_isEqual(action, @selector(removeZoom:)))
     return [controller canRemoveZoom] ? nil
       : _(@"Put the playhead where the picture is enlarged.");
-  if (sel_isEqual(action, @selector(hideArea:)))
+  if (sel_isEqual(action, @selector(matchColor:)))
+    return [controller reasonAgainstMatchingColor];
+  if (IS_ONE_OF(action, @selector(hideArea:), @selector(hideAreaFromPlayhead:),
+                @selector(setWhiteBalance:)))
     return [controller clipToHideIn] != nil ? nil
-      : _(@"Put the playhead over a clip with a picture.");
+      : _(@"Select a clip with a picture, or put the playhead over one.");
   if (sel_isEqual(action, @selector(addKeystrokeCaptions:)))
     return [controller reasonAgainstKeystrokeCaptions];
   if (sel_isEqual(action, @selector(editClipTitle:)))

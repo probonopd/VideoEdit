@@ -27,11 +27,12 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
-	t_Controllers_EnhanceVoice
+	t_Controllers_EnhanceVoice t_Controllers_AgentEdits t_Controllers_Color
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
+t_Controllers_Color_OBJC_FILES = t_Controllers_Color.m
 t_Controllers_EnhanceVoice_OBJC_FILES = t_Controllers_EnhanceVoice.m \
 	../../Voice/Tests/VoiceTestSound.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
@@ -75,6 +76,7 @@ t_Controllers_Multicam_OBJC_FILES = t_Controllers_Multicam.m ../Engine/VETestFix
 t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_Suggestions_OBJC_FILES = t_Controllers_Suggestions.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
+t_Controllers_AgentEdits_OBJC_FILES = t_Controllers_AgentEdits.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m

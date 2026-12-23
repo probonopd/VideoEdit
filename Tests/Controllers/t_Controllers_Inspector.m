@@ -21,6 +21,9 @@
 #import "VETimeline.h"
 #import "VEClip.h"
 #import "VEMediaAsset.h"
+#import "MainWindowController.h"
+#import "VEFrameSizeDialog.h"
+#import "VEMediaEngine.h"
 #import "VEEffect.h"
 #import "VEAudioEffect.h"
 #import "VEEffectCatalog.h"
@@ -578,6 +581,104 @@ static void testProject(VideoDocument *document)
   letItFollow();
 }
 
+/* The film's frame and rate, and what clips of another shape do in it. */
+static void testFormat(VideoDocument *document, VEClip *clip)
+{
+  VEProjectSettings *settings = document.project.settings;
+  VEMediaAsset *asset = [document.project assetWithID: @"asset"];
+  asset.width = 1441;
+  asset.height = 1080;
+  asset.framesPerSecond = 30000.0 / 1001.0;
+  settings.width = 1920;
+  settings.height = 1080;
+  settings.fps = 29.97;
+  selectClips(document, @[]);
+  PASS_EQUAL([[inspector rowNamed: @"project.frame-size"].popup
+               titleOfSelectedItem], @"1920 x 1080 (Full HD)",
+             "the project page says how large the film is");
+  PASS_EQUAL([[inspector rowNamed: @"project.frame-rate"].popup
+               titleOfSelectedItem], @"29.97 fps", "and how fast");
+  choose(@"project.frame-size", @"1080 x 1920 (Vertical)");
+  letItFollow();
+  PASS(settings.width == 1080 && settings.height == 1920
+       && settings.fps == 29.97, "it can be made upright");
+  PASS_EQUAL([document.commandStack topUndoCommandName], @"Frame Size",
+             "which is one step");
+  NSSize shown = [[document.engine renderFrameAtTime: 0.0] size];
+  PASS(shown.height > shown.width, "the viewer follows (%g x %g)",
+       shown.width, shown.height);
+  [document.mainWindowController handleUndo: nil];
+  letItFollow();
+  PASS(settings.width == 1920 && settings.height == 1080, "and is undone");
+  shown = [[document.engine renderFrameAtTime: 0.0] size];
+  PASS(shown.width > shown.height, "in the viewer, too");
+
+  choose(@"project.frame-size", @"Same as First Clip (1440 x 1080)");
+  letItFollow();
+  PASS(settings.width == 1440 && settings.height == 1080,
+       "the first clip can say how large, in even numbers");
+  PASS_EQUAL([[inspector rowNamed: @"project.frame-size"].popup
+               titleOfSelectedItem], @"1440 x 1080 (Custom)",
+             "a size without a name shows its numbers");
+  NSUInteger steps = [[document.commandStack topUndoCommandName] length];
+  choose(@"project.frame-size", @"Same as First Clip (1440 x 1080)");
+  PASS(steps > 0 && settings.width == 1440
+       && [[inspector rowNamed: @"project.frame-size"].popup
+            indexOfSelectedItem] == 5, "choosing it again changes nothing");
+  choose(@"project.frame-rate", @"50 fps");
+  letItFollow();
+  PASS(settings.fps == 50.0, "so can the frame rate");
+  choose(@"project.frame-rate", @"Same as First Clip (29.97 fps)");
+  letItFollow();
+  PASS(fabs(settings.fps - 29.97) < 0.001, "and be that of the clip");
+  for (int i = 0; i < 3; i++)
+    [document.mainWindowController handleUndo: nil];
+  letItFollow();
+  PASS(settings.width == 1920 && settings.fps == 29.97, "all to undo");
+
+  selectClips(document, @[ clip ]);
+  choose(@"conform", @"Fill (Crop)");
+  letItFollow();
+  PASS(clip.fillsFrame, "a clip of another shape can fill the frame");
+  [document.mainWindowController handleUndo: nil];
+  letItFollow();
+  PASS(!clip.fillsFrame && [[inspector rowNamed: @"conform"].popup
+                              indexOfSelectedItem] == 0, "or not");
+  clip.autoMotionPreset = VEAutoMotionPresetPanLeft;
+  selectClips(document, @[ clip ]);
+  PASS(![inspector rowNamed: @"conform"].popup.isEnabled
+       && [[inspector rowNamed: @"conform"].popup indexOfSelectedItem] == 1,
+       "with a motion it always does");
+  clip.autoMotionPreset = VEAutoMotionPresetNone;
+  asset.width = 1920;
+  selectClips(document, @[]);
+  selectClips(document, @[ clip ]);
+  PASS([inspector rowNamed: @"conform"] == nil,
+       "a clip with the shape of the film has no such choice");
+}
+
+static void testFrameSizeDialog(void)
+{
+  VEFrameSizeDialog *dialog = [[[VEFrameSizeDialog alloc]
+    initWithSize: NSMakeSize(1920.0, 1080.0)] autorelease];
+  void (^enter)(NSString *, NSString *) = ^(NSString *w, NSString *h) {
+    [dialog.widthField setStringValue: w];
+    [dialog.heightField setStringValue: h];
+    [dialog controlTextDidChange: nil];
+  };
+  enter(@"1000", @"500");
+  PASS([dialog.okButton isEnabled]
+       && NSEqualSizes(dialog.size, NSMakeSize(1000.0, 500.0)),
+       "any size can be typed");
+  enter(@"1001", @"500");
+  PASS(![dialog.okButton isEnabled], "but not an odd one");
+  enter(@"10", @"500");
+  PASS(![dialog.okButton isEnabled], "nor a tiny one");
+  enter(@"", @"500");
+  PASS(![dialog.okButton isEnabled]
+       && NSEqualSizes(dialog.size, NSMakeSize(1000.0, 500.0)), "nor none");
+}
+
 static NSEvent *wheel(NSWindow *window)
 {
   return [NSEvent mouseEventWithType: NSScrollWheel
@@ -802,6 +903,8 @@ int main(void)
   testKeyframes(document, clip);
   testSeveral(document, clip, second);
   testProject(document);
+  testFormat(document, clip);
+  testFrameSizeDialog();
 
   VEClip *title = [[VEClip titleClipWithText: @"Hello" durationSeconds: 3.0]
                     autorelease];

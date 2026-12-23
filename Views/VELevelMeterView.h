@@ -16,6 +16,9 @@
 /* Grey, for no microphone. */
 - (void)clear;
 
+/* Stands in place of the bar, for example that there is no microphone. */
+@property (nonatomic, copy) NSString *message;
+
 /* The part of the bar that is lit, 0 to 1. */
 @property (nonatomic, readonly) double lit;
 + (double)partForLevel:(double)level;

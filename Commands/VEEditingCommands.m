@@ -585,9 +585,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSString *_destTrackID;
   double _newStart;
   NSArray<NSString *> *_companionIDs;
+  NSUInteger _storylineIndex;
 }
 
 @synthesize companionIDs = _companionIDs;
+@synthesize storylineIndex = _storylineIndex;
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -612,6 +614,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       _clipID = [clipID copy];
       _destTrackID = [trackID copy];
       _newStart = newStart;
+      _storylineIndex = NSNotFound;
     }
   return self;
 }
@@ -631,6 +634,10 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if ([_timeline trackWithID:_destTrackID] == nil)
     return NO;
   if (_newStart < 0.0)
+    return NO;
+  if (_storylineIndex != NSNotFound
+      && (_storylineIndex > [_timeline.mainTrack.clips count]
+          || [_timeline trackWithID:_destTrackID] != _timeline.mainTrack))
     return NO;
   return YES;
 }
@@ -659,6 +666,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       NSUInteger index = [_timeline storylineIndexForClips:moved
                                                     heldBy:clip
                                                     atTime:_newStart];
+      if (_storylineIndex != NSNotFound)
+        index = MIN(_storylineIndex, [main.clips count] - [moved count]);
       NSMutableArray *ids = [NSMutableArray array];
       for (VEClip *c in moved)
         [ids addObject:c.uniqueID];
@@ -669,6 +678,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     {
       NSUInteger index = [_timeline storylineIndexNearestTime:_newStart
                                                  withoutClips:nil];
+      if (_storylineIndex != NSNotFound)
+        index = _storylineIndex;
       [_timeline dropClipWithID:_clipID];
       [_timeline insertClipsIntoMain:moved atIndex:index];
     }

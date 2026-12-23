@@ -30,6 +30,8 @@
 #import "VECommandStack.h"
 #import "VEMediaAsset.h"
 #import "VETimeline.h"
+#import "VETimelineLayout.h"
+#import "VETimelineView.h"
 #import "VETrack.h"
 #import <objc/runtime.h>
 #import "VERecoveryStore.h"
@@ -178,6 +180,31 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   SelectKind([panel sourcePopup], VECaptureKindScreen);
   [[panel microphonePopup] selectItemAtIndex: 1];
   [[panel computerSoundCheckbox] setState: NSOnState];
+  NSString *hint = [panel hint];
+  PASS([hint rangeOfString:
+          [[VECaptureController stopShortcut] notation]].length > 0
+       && [hint rangeOfString:
+             [[VECaptureController pauseShortcut] notation]].length > 0,
+       "both shortcuts are named before one needs them (%s)",
+       [hint UTF8String]);
+  [[panel microphonePopup] selectItemAtIndex: 0];
+  [NSApp sendAction: [[panel microphonePopup] action]
+                 to: [[panel microphonePopup] target]
+               from: [panel microphonePopup]];
+  PASS_EQUAL([panel levelMeter].message, @"Choose a microphone",
+             "and without one it is said what to do");
+  [[panel window] makeKeyAndOrderFront: nil];
+  [NSApp sendEvent: [NSEvent keyEventWithType: NSKeyDown
+    location: NSZeroPoint modifierFlags: 0 timestamp: 0
+    windowNumber: [[panel window] windowNumber] context: nil
+    characters: @"\033" charactersIgnoringModifiers: @"\033"
+    isARepeat: NO keyCode: 9]];
+  PASS(![[panel window] isVisible], "Escape closes the window (%s)",
+       [[[[panel window] firstResponder] description] UTF8String]);
+  [panel showForDocument: document];
+  PASS([[panel microphonePopup] indexOfSelectedItem] == 0,
+       "the last choice is there again");
+  [[panel microphonePopup] selectItemAtIndex: 1];
   PASS(![[panel enhanceVoiceCheckbox] state],
        "a voice is left as it is unless one asks for it");
   [[panel enhanceVoiceCheckbox] setState: NSOnState];
@@ -186,7 +213,8 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
                  to: [[panel microphonePopup] target]
                from: [panel microphonePopup]];
   RunUntil(5.0, ^{ return (BOOL)([panel levelMeter].lit > 0.3); });
-  PASS([panel levelMeter].lit > 0.3 && ![panel isRecording],
+  PASS([panel levelMeter].lit > 0.3 && [panel levelMeter].message == nil
+       && ![panel isRecording],
        "the level moves before the recording starts (%.2f)",
        [panel levelMeter].lit);
 
@@ -220,7 +248,10 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   RunUntil(1.0, ^{ return NO; });
   PASS(fabs([panel capture].session.elapsed - paused) < 0.01,
        "the time stands still during a pause");
+  VECaptureMessage *message = [[panel capture] valueForKey: @"_message"];
+  PASS([message isVisible], "and the screen says that nothing is recorded");
   [[panel capture] togglePause: nil];
+  PASS(![message isVisible], "but not when it goes on");
   RunUntil(10.0, ^{
     return (BOOL)([panel capture].state == VECaptureStateRecording); });
   RunUntil(1.0, ^{ return NO; });
@@ -247,6 +278,13 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
              [asset.name UTF8String], clip.timelineStart, clip.timelineEnd);
     }
   PASS([used count] == 3, "on tracks of their own");
+  VETimelineView *view = [document.timelineController timelineView];
+  PASS([document.timelineController playheadTime] == film.timelineStart
+       && [[view selectedClips] isEqualToArray: @[ film ]],
+       "the recording is selected with the playhead at its beginning");
+  [panel showForDocument: document];
+  PASS([[panel valueForKey: @"placeInFilm"] doubleValue] == film.timelineEnd,
+       "so the next recording follows it");
   for (VEMediaAsset *asset in document.project.assets)
     if (asset.mediaType == VEMediaTypeAudio)
       {
@@ -266,6 +304,13 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
         }
   PASS_EQUAL(captions, (@[ @"\u2318S", @"\u2318Z" ]),
              "the shortcuts are titles");
+  NSRect seen = [view visibleRect];
+  CGFloat top = [view.layout yForTrack: titles];
+  PASS(top >= NSMinY(seen) - 1.0
+       && top + [view.layout rowHeightForTrack: titles]
+            <= NSMaxY(seen) + 1.0,
+       "their track is in sight (%g of %g to %g)", top, NSMinY(seen),
+       NSMaxY(seen));
   PASS(titles != [timeline trackForKind: VETrackKindTitles],
        "on a track of titles of their own");
   VEProjectSettings *settings = document.project.settings;
@@ -381,13 +426,20 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
        "Enhance Voice is remembered");
   Record(panel, 1.5);
   PASS([[panel window] isVisible], "the panel stays, it is not recorded");
+  [[panel window] keyDown: [NSEvent keyEventWithType: NSKeyDown
+    location: NSZeroPoint modifierFlags: 0 timestamp: 0
+    windowNumber: [[panel window] windowNumber] context: nil
+    characters: @"\033" charactersIgnoringModifiers: @"\033"
+    isARepeat: NO keyCode: 9]];
+  PASS([[panel window] isVisible] && [panel isRecording],
+       "also when Escape is pressed");
   PASS([document.viewerController isPlaying],
        "the film plays, so that one can speak to it");
   StopAndWait(panel, document);
 
   PASS(![document.viewerController isPlaying]
-       && [document.timelineController playheadTime] > 4.8,
-       "and stops with the recording (%g)",
+       && [document.timelineController playheadTime] == 4.0,
+       "and stops with the recording, which can be played at once (%g)",
        [document.timelineController playheadTime]);
   VETrack *voice = nil;
   for (VETrack *track in timeline.tracks)

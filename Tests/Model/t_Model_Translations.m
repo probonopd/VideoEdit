@@ -43,7 +43,7 @@ static NSSet *sourceKeys(void)
                            error: NULL];
   NSFileManager *fm = [NSFileManager defaultManager];
   for (NSString *dir in @[ @"Model", @"Commands", @"Engine", @"Workers",
-                           @"Views", @"Controllers", @"Panels" ])
+                           @"Views", @"Controllers", @"Panels", @"Agent" ])
     {
       NSString *base = [@"../.." stringByAppendingPathComponent: dir];
       for (NSString *file in [fm contentsOfDirectoryAtPath: base error: NULL])

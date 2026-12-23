@@ -134,7 +134,7 @@ static const long long kMaxAnalysisSeconds = 30 * 60;
       return NO;
     }
 
-  NSTask *task = [NSTask new];
+  NSTask *task = [[NSTask new] autorelease];
   task.launchPath = ffmpeg;
   task.arguments = @[
     @"-nostdin", @"-v", @"quiet",

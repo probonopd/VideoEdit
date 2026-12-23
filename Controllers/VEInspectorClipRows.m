@@ -14,6 +14,7 @@
 #import "MainWindowController.h"
 #import "TimelineController+ClipSettings.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip+Frame.h"
 #import "VEDuckingEffect.h"
 #import "VEEditingCommands.h"
 #import "VEKeyframes.h"
@@ -659,6 +660,25 @@ static const double kCustomSpeed = 0.0;
 
 #pragma mark - Picture
 
+/* A motion preset travels over a picture that fills the frame. */
+- (VEInspectorRow *)conformRowForClip:(VEClip *)clip
+{
+  VEInspectorRow *row =
+    [VEInspectorRow rowWithIdentifier: @"conform" kind: VEInspectorRowPopup
+                                label: _(@"Spatial Conform:")];
+  row.undoName = _(@"Spatial Conform");
+  row.toolTip =
+    _(@"How a picture with other proportions than the film is shown. Fit shows all of it with black bars beside it. Fill (Crop) covers the whole frame and cuts off the rest; Position under Transform chooses what is seen. With a Motion it always fills the frame");
+  row.choices = @[ @[ _(@"Fit"), @NO ], @[ _(@"Fill (Crop)"), @YES ] ];
+  row.defaultValue = @NO;
+  row.enabled = clip.autoMotionPreset == VEAutoMotionPresetNone;
+  row.value = ^id (VEClip *target) { return @([target coversFrame]); };
+  row.change = ^(VEClip *target, id value) {
+    target.fillsFrame = [value boolValue];
+  };
+  return row;
+}
+
 - (NSArray<VEInspectorSection *> *)pictureSectionsForClip:(VEClip *)clip
 {
   VEInspectorSection *section =
@@ -683,6 +703,10 @@ static const double kCustomSpeed = 0.0;
                       label: _(@"Video Fade Out:")
                    undoName: _(@"Video Fade Out")
                     toolTip: _(@"How long the video takes to disappear at the end of the clip, to black or to the track below")]];
+
+  if (clip.fillsFrame
+      || [_document.timelineController clipHasOtherShape: clip])
+    [section.rows addObject: [self conformRowForClip: clip]];
 
   BOOL overlay = [self kindOfTrackWithClip: clip] == VETrackKindOverlay;
   if ([self clipIsStill: clip])
@@ -744,7 +768,7 @@ static const double kCustomSpeed = 0.0;
   /* A title is placed in the Title Editor. */
   if (clip.isTitleClip)
     return @[ section, more ];
-  return @[ section, [self placementSectionOpen: overlay
+  return @[ section, [self placementSectionOpen: overlay forClip: clip
                                          within: section.identifier], more ];
 }
 
@@ -824,11 +848,29 @@ static const double kCustomSpeed = 0.0;
   return row;
 }
 
+/* How far the sliders move the picture: once across the frame, or as far
+ * as there is more of one that fills it. */
+- (NSSize)reachOfClip:(VEClip *)clip
+{
+  VEProjectSettings *settings = _document.project.settings;
+  NSSize frame = NSMakeSize(settings.width, settings.height);
+  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+  if (![clip coversFrame] || asset.width <= 0 || asset.height <= 0)
+    return frame;
+  double scale =
+    [VEClip scaleOfPictureOfSize: NSMakeSize(asset.width, asset.height)
+                         inFrame: frame covering: YES];
+  return NSMakeSize(
+    MAX(frame.width, ceil((asset.width * scale - frame.width) / 2.0)),
+    MAX(frame.height, ceil((asset.height * scale - frame.height) / 2.0)));
+}
+
 - (VEInspectorSection *)placementSectionOpen:(BOOL)open
+                                     forClip:(VEClip *)clip
                                       within:(NSString *)parent
 {
-  double width = _document.project.settings.width;
-  double height = _document.project.settings.height;
+  NSSize reach = [self reachOfClip: clip];
+  double width = reach.width, height = reach.height;
   /* Of a clip above the storyline this is what matters most; the storyline
    * normally fills the frame. */
   VEInspectorSection *section = [VEInspectorSection

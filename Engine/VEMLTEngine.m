@@ -93,8 +93,9 @@
    * of each other's way at the cost of one extra graph build per press
    * of Play. */
   VEMLTEngine *_audioEngine;
-  /* That engine shows nothing, so it needs no titles and no layers. */
-  BOOL _soundOnly;
+  /* An engine for the sound shows nothing, so it needs no titles and no
+   * layers. */
+  VEMediaPurpose _purpose;
   mlt_consumer _audioConsumer;
   double _playbackVolume;
 
@@ -327,6 +328,25 @@ static NSError *VEMissingServiceError(NSString *service)
 
 #pragma mark - Profile
 
+/* 23.976, 29.97 and 59.94 are short for a whole number over 1.001. */
+static void VEFractionOfFrameRate(double fps, int *num, int *den)
+{
+  double whole = round(fps * 1.001);
+  if (fabs(fps - whole / 1.001) < 0.001)
+    {
+      *num = (int) whole * 1000;
+      *den = 1001;
+      return;
+    }
+  *num = (int) llround(fps * 1000.0);
+  *den = 1000;
+  while (*num % 2 == 0 && *den % 2 == 0 && *num > 0)
+    {
+      *num /= 2;
+      *den /= 2;
+    }
+}
+
 - (BOOL)ensureProfileWithSettings:(VEProjectSettings *)settings
                             error:(NSError **)error
 {
@@ -343,12 +363,13 @@ static NSError *VEMissingServiceError(NSString *service)
       return NO;
     }
 
+  int num, den;
+  VEFractionOfFrameRate(settings.fps, &num, &den);
   BOOL matches = NO;
   if (_profile)
     {
-      double currentFPS = (double) _profile->frame_rate_num /
-                          (double) _profile->frame_rate_den;
-      matches = fabs(currentFPS - settings.fps) < 1e-9 &&
+      matches = _profile->frame_rate_num == num &&
+                _profile->frame_rate_den == den &&
                 _profile->width == settings.width &&
                 _profile->height == settings.height;
     }
@@ -379,13 +400,6 @@ static NSError *VEMissingServiceError(NSString *service)
     }
   memset(_profile, 0, sizeof(*_profile));
   _profile->description = strdup("VideoEdit");
-  int num = (int) llround(settings.fps * 1000.0);
-  int den = 1000;
-  while (num % 2 == 0 && den % 2 == 0 && num > 0)
-    {
-      num /= 2;
-      den /= 2;
-    }
   _profile->frame_rate_num = num;
   _profile->frame_rate_den = den;
   _profile->width = settings.width;
@@ -432,6 +446,21 @@ static NSError *VEMissingServiceError(NSString *service)
   [pool release];
 }
 
+/* It takes a picture of the size of the frame five times over, which with
+ * fifty titles would be 2 GB if they stayed until the event is over. */
+- (NSData *)newPNGOfTitle:(NSDictionary *)payload
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSMutableDictionary *order =
+    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
+  [self drawOrderedTitle: order];
+  NSBitmapImageRep *rep = order[@"picture"] == nil ? nil
+    : [NSBitmapImageRep imageRepWithData: order[@"picture"]];
+  NSData *png = rep == nil ? nil : [[VEPictureFile PNGOfBitmap: rep] retain];
+  [pool release];
+  return png;
+}
+
 /* Renders a title payload into a transparent PNG sized to the profile so
  * qtblend can composite it full-frame (PLAN decision 6), or as high as its
  * text when that rolls through the frame. */
@@ -443,31 +472,12 @@ static NSError *VEMissingServiceError(NSString *service)
   if (_titlePictures[payload] != nil)
     return _titlePictures[payload];
 
-  NSMutableDictionary *order =
-    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
-  [self drawOrderedTitle: order];
-  NSBitmapImageRep *rep = order[@"picture"] == nil ? nil
-    : [NSBitmapImageRep imageRepWithData: order[@"picture"]];
-  if (!rep)
+  NSData *png = [[self newPNGOfTitle: payload] autorelease];
+  if (png == nil)
     {
       if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"The title graphic could not be rendered.") }];
-      return nil;
-    }
-
-  NSData *png = [VEPictureFile PNGOfBitmap: rep];
-  if (!png || png.length == 0)
-    {
-      if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"The title graphic could not be rendered.") }];
+        *error = VEEngineError(VEMediaEngineErrorRenderFailed,
+                               _(@"The title graphic could not be rendered."));
       return nil;
     }
   NSString *path = [self pathForNewFile:
@@ -645,7 +655,7 @@ static NSError *VEMissingServiceError(NSString *service)
   NSString *resource = nil;
   NSString *voice = nil;
   BOOL isVoice = NO;
-  if (clip.isTitleClip && _soundOnly)
+  if (clip.isTitleClip && _purpose == VEMediaForSound)
     resource = @"color:#00000000";
   else if (clip.isTitleClip)
     {
@@ -1662,7 +1672,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
   [self destroyGraph];
   if (_media == nil)
-    _media = [[VEMediaPool alloc] initWithProfile: _profile];
+    _media = [[VEMediaPool alloc] initWithProfile: _profile purpose: _purpose];
 
   double totalSeconds = project.timeline.totalDuration;
   if (totalSeconds <= 0.0)
@@ -1738,7 +1748,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
       BOOL silent = track.kind != VETrackKindTitles
         && (track.muted || (anyTrackSoloed && !track.soloed));
       if (track.clips.count == 0
-          || (_soundOnly && track.kind == VETrackKindTitles)
+          || (_purpose == VEMediaForSound && track.kind == VETrackKindTitles)
           || (silent && track.mediaType != VETrackMediaTypeVideo))
         continue;
 
@@ -1766,7 +1776,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                                    "hide", 2);
           else if (![self plantSoundMixAtSlot: slot error: error])
             return NO;
-          if (track.mediaType == VETrackMediaTypeVideo && !_soundOnly
+          if (track.mediaType == VETrackMediaTypeVideo
+              && _purpose != VEMediaForSound
               && ![self compositeClips: clips onTrack: track atSlot: slot
                                  error: error])
             return NO;
@@ -2182,6 +2193,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
       }
 
   VEMLTEngine *engine = [VEMLTEngine new];
+  engine->_purpose = VEMediaForExport;
   engine.useProxies = NO;
   engine->_pixelScale = MIN((double)width / project.settings.width,
                             (double)height / project.settings.height);
@@ -2323,16 +2335,45 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   return @[ @"sdl2_audio", @"sdl_audio", @"rtaudio" ];
 }
 
+/* Reads one frame of sound, which opens the files. Done by the sound output
+ * itself it came late and took the processor away from the first pictures. */
+- (void)openSoundOfFrame:(int)number
+{
+  mlt_frame frame = [self newFrame: number];
+  if (frame == NULL)
+    return;
+  mlt_audio_format format = mlt_audio_s16;
+  int frequency = 48000, channels = 2;
+  int samples = mlt_audio_calculate_frame_samples(_fps, frequency, number);
+  void *audio = NULL;
+  mlt_frame_get_audio(frame, &audio, &format, &frequency, &channels, &samples);
+  mlt_frame_close(frame);
+}
+
+/* Brings the decoder to the first picture after a moment that is not in the
+ * cache yet. The one on the screen is, and often those after it too, while
+ * the decoder is somewhere else in the film. */
+- (void)decodeFirstPictureAfterTime:(double)seconds
+{
+  int frame = [self frameNumberAtTime: seconds] + 1;
+  int last = frame + (int) lrint(10.0 * _fps);
+  while (frame < last && _frameCache[@(frame)] != nil)
+    frame++;
+  if (frame < last)
+    [self renderFrameAtTime: frame / _fps];
+}
+
 - (BOOL)startAudioPlaybackAtTime:(double)seconds
 {
   self.soundError = nil;
   if (_project == nil)
     return NO;
+  [self decodeFirstPictureAfterTime: seconds];
 
   if (_audioEngine == nil)
     {
       _audioEngine = [[VEMLTEngine alloc] init];
-      _audioEngine->_soundOnly = YES;
+      _audioEngine->_purpose = VEMediaForSound;
     }
   NSError *error = nil;
   if (![_audioEngine synchronizeWithProject: _project error: &error])
@@ -2380,6 +2421,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   mlt_properties_set_double(cp, "volume", _playbackVolume);
 
   int frame = VEFrameForSeconds(seconds, _audioEngine->_fps);
+  [_audioEngine openSoundOfFrame: frame];
   mlt_producer_seek(MLT_TRACTOR_PRODUCER(_audioEngine->_tractor), frame);
 
   if (mlt_consumer_connect(consumer,

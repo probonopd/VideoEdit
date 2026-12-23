@@ -163,6 +163,9 @@
     @[ _(@"Solo"),
        _(@"Plays only this track and silences the others, to listen to it "
          @"alone.") ],
+    @[ _(@"Spatial Conform"),
+       _(@"How a clip of another shape stands in the frame: whole, with "
+         @"black bars, or filling it, with its edges cut off.") ],
     @[ _(@"Speed"),
        _(@"Plays the selected clips slower or faster. Slow motion shows what "
          @"was too quick to see, time-lapse shortens a long wait.") ],
@@ -194,6 +197,9 @@
     @[ _(@"Video Fade Out"),
        _(@"The picture goes to black, or to the picture below it. Often the "
          @"last moment of a film.") ],
+    @[ _(@"White Balance"),
+       _(@"Makes white and gray neutral when the light of a shot was too "
+         @"orange or too blue.") ],
     @[ _(@"Wipe Left"),
        _(@"An edge moves to the left across the frame and uncovers the next "
          @"picture.") ],

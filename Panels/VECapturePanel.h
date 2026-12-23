@@ -53,6 +53,8 @@
 - (NSPopUpButton *)frameRatePopup;
 - (NSPopUpButton *)countdownPopup;
 - (VELevelMeterView *)levelMeter;
+/* The words below the choices. */
+- (NSString *)hint;
 - (NSButton *)recordButton;
 - (NSString *)statusText;
 - (NSWindow *)window;

@@ -107,6 +107,11 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 @property (nonatomic, assign) BOOL flipVertical;
 @property (nonatomic, assign) double rotationDegrees;
 
+/* Whether a picture of another shape than the film's frame fills it and is
+ * cropped (YES), or is fitted into it with empty sides (NO, the default).
+ * See -coversFrame. */
+@property (nonatomic, assign) BOOL fillsFrame;
+
 /* Automatic motion preset for still image clips (SPEC 22). Only meaningful
  * when the clip has no source media (title clip) or references an image
  * asset. Defaults to VEAutoMotionPresetNone. */

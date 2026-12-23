@@ -68,6 +68,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
       _autoMotionPreset = VEAutoMotionPresetNone;
       _flipHorizontal = NO;
       _flipVertical = NO;
+      _fillsFrame = NO;
       _rotationDegrees = 0.0;
       /* defaults chosen so a fresh clip is neutral in every dimension:
        * full speed, full loudness, fully opaque, no transitions */
@@ -302,7 +303,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
 - (NSDictionary *)serializedRepresentation
 {
-  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  /* Every edit writes down all clips twice, to know what it changed. */
+  NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity: 24];
   d[@"unique-id"] = _uniqueID;
   if (_assetID != nil)
     d[@"asset-id"] = _assetID;
@@ -340,6 +342,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     d[@"flip-horizontal"] = @(_flipHorizontal);
   if (_flipVertical)
     d[@"flip-vertical"] = @(_flipVertical);
+  if (_fillsFrame)
+    d[@"fills-frame"] = @(_fillsFrame);
   if (_rotationDegrees != 0.0)
     d[@"rotation-degrees"] = @(_rotationDegrees);
   if (_blendMode != VEBlendModeNormal)
@@ -366,22 +370,19 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_duckingEffect != nil)
     d[@"ducking-effect"] = [_duckingEffect serializedRepresentation];
 
-  NSDictionary<NSString *, VEKeyframes *> *tracks =
-    @{ @"volume": _volumeKeyframes,
-       @"opacity": _opacityKeyframes,
-       @"position-x": _positionXKeyframes,
-       @"position-y": _positionYKeyframes,
-       @"scale": _scaleKeyframes,
-       @"rotation": _rotationKeyframes };
-  NSMutableDictionary *kfOut = [NSMutableDictionary dictionary];
-  for (NSString *key in tracks)
-    {
-      VEKeyframes *kf = tracks[key];
-      if (!kf.isEmpty)
-        kfOut[key] = [kf serializedRepresentation];
-    }
-  if ([kfOut count] > 0)
-    d[@"keyframes"] = kfOut;
+  NSString *names[] = { @"volume", @"opacity", @"position-x", @"position-y",
+                        @"scale", @"rotation" };
+  VEKeyframes *tracks[] = { _volumeKeyframes, _opacityKeyframes,
+                            _positionXKeyframes, _positionYKeyframes,
+                            _scaleKeyframes, _rotationKeyframes };
+  NSMutableDictionary *kfOut = nil;
+  for (int i = 0; i < 6; i++)
+    if (!tracks[i].isEmpty)
+      {
+        if (kfOut == nil)
+          d[@"keyframes"] = kfOut = [NSMutableDictionary dictionary];
+        kfOut[names[i]] = [tracks[i] serializedRepresentation];
+      }
 
   if ([_speedKeyframes count] > 0)
     {
@@ -453,6 +454,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   c->_motionOffset = [dict[@"motion-offset"] doubleValue];
   c->_flipHorizontal = [dict[@"flip-horizontal"] boolValue];
   c->_flipVertical = [dict[@"flip-vertical"] boolValue];
+  c->_fillsFrame = [dict[@"fills-frame"] boolValue];
   c->_rotationDegrees = [dict[@"rotation-degrees"] doubleValue];
   NSInteger blendMode = [dict[@"blend-mode"] integerValue];
   if (blendMode >= VEBlendModeNormal && blendMode <= VEBlendModeExclusion)
@@ -556,6 +558,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_motionLength = _motionLength;
   copy->_flipHorizontal = _flipHorizontal;
   copy->_flipVertical = _flipVertical;
+  copy->_fillsFrame = _fillsFrame;
   copy->_rotationDegrees = _rotationDegrees;
   copy->_stabilizationEnabled = _stabilizationEnabled;
   copy->_blendMode = _blendMode;
@@ -644,6 +647,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _motionLength = tmp->_motionLength;
   _flipHorizontal = tmp->_flipHorizontal;
   _flipVertical = tmp->_flipVertical;
+  _fillsFrame = tmp->_fillsFrame;
   _rotationDegrees = tmp->_rotationDegrees;
   _stabilizationEnabled = tmp->_stabilizationEnabled;
   _blendMode = tmp->_blendMode;

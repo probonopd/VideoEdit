@@ -343,8 +343,10 @@ static NSString *VEPercentageInLine(NSString *line)
     [NSMutableArray arrayWithObjects: @"-silent", @"color:black", @"out=4",
           @"-consumer",
           [@"avformat:" stringByAppendingString: probePath], nil];
-  /* The probe has no graph that would say how large the picture is. */
-  for (NSString *name in @[ @"width", @"height" ])
+  /* The probe has no graph that would say how large the picture is, and that
+   * it is progressive: melt starts with interlaced, which H.264 cannot write
+   * at every height. */
+  for (NSString *name in @[ @"width", @"height", @"progressive" ])
     if ([self graphProfile: name] != nil)
       [arguments addObject: [NSString stringWithFormat: @"%@=%@", name,
                                       [self graphProfile: name]]];

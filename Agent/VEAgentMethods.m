@@ -141,6 +141,20 @@ static NSString * const kInstructions =
                        @"An absolute path that ends in .veproject; its own "
                        @"file when left out"] }
         required: @[ @"document" ]],
+    [self method: @"importMedia" tool: @"import_media"
+           title: @"Import Media" changes: YES
+     description: @"Takes films, photos and sounds on this computer into the "
+                  @"media library of the film, as one Undo step. The files "
+                  @"stay where they are. Answers with a job; its result has "
+                  @"the ids of the media, and the files that could not be "
+                  @"read. They are not in the film until a clip is made of "
+                  @"them with apply_changes."
+      properties: @{ @"document": [self document],
+                     @"paths": @{ @"type": @"array", @"minItems": @1,
+                       @"items": @{ @"type": @"string" }, @"description":
+                       @"Absolute paths of the files, no folders; at most "
+                       @"200" } }
+        required: @[ @"document", @"paths" ]],
     [self method: @"transport" tool: @"control_playback"
            title: @"Control Playback" changes: YES
      description: @"Plays the film for the user, stops it, or moves the "
