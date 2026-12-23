@@ -45,3 +45,5 @@ ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 t_Commands_Waiting_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEShortenWaitingCommand.m \
 	$(COMMAND_DIR)/VEHideAreaCommand.m
+t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VESetFormatCommand.m

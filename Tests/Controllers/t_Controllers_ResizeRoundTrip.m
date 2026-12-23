@@ -87,6 +87,22 @@ int main(void)
        NSHeight([[window contentView] frame]),
        [FirstDifference(before, after) UTF8String]);
 
+  NSView *viewer = [controller.viewerController view];
+  CGFloat width = NSWidth([viewer frame]);
+  [controller toggleInspector: nil];
+  PASS(fabs(NSMaxX([viewer frame]) - NSWidth([[viewer superview] bounds]))
+       < 1.0, "without the inspector the picture takes its place (%.0f of %.0f)",
+       NSMaxX([viewer frame]), NSWidth([[viewer superview] bounds]));
+  [window setFrame: NSMakeRect(NSMinX(frame), NSMinY(frame),
+                               NSWidth(frame) + 30, NSHeight(frame))
+           display: YES];
+  [window setFrame: frame display: YES];
+  [controller toggleInspector: nil];
+  after = Frames(laidOut);
+  PASS([before isEqual: after] && NSWidth([viewer frame]) == width,
+       "and gives it back (%s)",
+       [FirstDifference(before, after) UTF8String]);
+
   [document close];
   [document release];
   [controller release];

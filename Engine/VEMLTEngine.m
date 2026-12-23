@@ -328,6 +328,25 @@ static NSError *VEMissingServiceError(NSString *service)
 
 #pragma mark - Profile
 
+/* 23.976, 29.97 and 59.94 are short for a whole number over 1.001. */
+static void VEFractionOfFrameRate(double fps, int *num, int *den)
+{
+  double whole = round(fps * 1.001);
+  if (fabs(fps - whole / 1.001) < 0.001)
+    {
+      *num = (int) whole * 1000;
+      *den = 1001;
+      return;
+    }
+  *num = (int) llround(fps * 1000.0);
+  *den = 1000;
+  while (*num % 2 == 0 && *den % 2 == 0 && *num > 0)
+    {
+      *num /= 2;
+      *den /= 2;
+    }
+}
+
 - (BOOL)ensureProfileWithSettings:(VEProjectSettings *)settings
                             error:(NSError **)error
 {
@@ -344,12 +363,13 @@ static NSError *VEMissingServiceError(NSString *service)
       return NO;
     }
 
+  int num, den;
+  VEFractionOfFrameRate(settings.fps, &num, &den);
   BOOL matches = NO;
   if (_profile)
     {
-      double currentFPS = (double) _profile->frame_rate_num /
-                          (double) _profile->frame_rate_den;
-      matches = fabs(currentFPS - settings.fps) < 1e-9 &&
+      matches = _profile->frame_rate_num == num &&
+                _profile->frame_rate_den == den &&
                 _profile->width == settings.width &&
                 _profile->height == settings.height;
     }
@@ -380,13 +400,6 @@ static NSError *VEMissingServiceError(NSString *service)
     }
   memset(_profile, 0, sizeof(*_profile));
   _profile->description = strdup("VideoEdit");
-  int num = (int) llround(settings.fps * 1000.0);
-  int den = 1000;
-  while (num % 2 == 0 && den % 2 == 0 && num > 0)
-    {
-      num /= 2;
-      den /= 2;
-    }
   _profile->frame_rate_num = num;
   _profile->frame_rate_den = den;
   _profile->width = settings.width;

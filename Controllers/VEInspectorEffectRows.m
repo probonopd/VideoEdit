@@ -425,11 +425,11 @@ typedef struct
   NSMenu *menu = [[[NSMenu alloc] init] autorelease];
   NSArray *groups = @[
     @[ @(VEEffectCategoryColor), _(@"Color") ],
+    @[ @(VEEffectCategoryLook), _(@"Looks") ],
     @[ @(VEEffectCategoryBlur), _(@"Blur") ],
     @[ @(VEEffectCategorySharpen), _(@"Sharpen") ],
     @[ @(VEEffectCategoryDistort), _(@"Distort") ],
     @[ @(VEEffectCategoryTransform), _(@"Transform") ],
-    @[ @(VEEffectCategoryLook), _(@"Looks") ],
     @[ @(VEEffectCategoryOther), _(@"Other") ]
   ];
   for (NSArray *group in groups)
@@ -447,16 +447,11 @@ typedef struct
           [item setToolTip: [self helpOnEffect: effect]];
           [item setEnabled: ![self allClipsHaveEffect: effect.effectID]];
         }
-      if (category == VEEffectCategoryLook)
-        {
-          /* A lookup table is loaded, a look is applied in one click. */
-          if ([submenu numberOfItems] > 0)
-            [submenu addItem: [NSMenuItem separatorItem]];
-          for (VEEffectPreset *look in [VEEffectCatalog allPresets])
-            [[self addItemWithTitle: _(look.label) action: @selector(addLook:)
-                                 to: submenu]
-              setRepresentedObject: look.presetID];
-        }
+      for (VEEffectPreset *look in
+             [VEEffectCatalog presetsInCategory: category])
+        [[self addItemWithTitle: _(look.label) action: @selector(addLook:)
+                             to: submenu]
+          setRepresentedObject: look.presetID];
       if ([submenu numberOfItems] == 0)
         continue;
       id item = [menu addItemWithTitle: group[1] action: NULL
