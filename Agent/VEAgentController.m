@@ -4,10 +4,11 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#import "VEAgentController.h"
+#import "VEAgentControllerPrivate.h"
 #import "MainWindowController.h"
 #import "TimelineController.h"
 #import "VEAgentEditor.h"
+#import "VEAgentImport.h"
 #import "VEAgentJobs.h"
 #import "VEAgentMethods.h"
 #import "VEAgentReader.h"
@@ -269,6 +270,13 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
     return nil;
   if ([name isEqualToString: @"saveDocument"])
     return [self saveDocument: document path: params[@"path"] error: error];
+  if ([name isEqualToString: @"importMedia"])
+    {
+      NSString *job = [VEAgentImport startWithPaths: params[@"paths"]
+                                               film: document
+                                              error: error];
+      return job == nil ? nil : [[VEAgentJobs sharedJobs] answerForJob: job];
+    }
   if ([name isEqualToString: @"transport"])
     return [self transport: document params: params error: error];
   if ([name isEqualToString: @"dryRun"])
@@ -587,7 +595,6 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
 
 #pragma mark - Changes
 
-/* NO with an error when the film is not as the assistant has read it. */
 - (BOOL)film:(VideoDocument *)film
   hasRevision:(NSNumber *)revision
         error:(NSError **)error
@@ -682,6 +689,16 @@ VERefuse (NSError **error, NSInteger code, NSString *format, ...)
       [self showChange: label ofFilm: film];
     }
   return [self answer: answer forFilm: film];
+}
+
+- (void)executeCommand:(VECommand *)command inFilm:(VideoDocument *)film
+{
+  [film.commandStack endCoalescing];
+  [film.commandStack executeCommand: command];
+  [film.commandStack endCoalescing];
+  [[self stepsOfFilm: film] addObject: command];
+  [film.timelineController refreshAfterModelChange: self];
+  [self showChange: command.name ofFilm: film];
 }
 
 - (id)undo:(VideoDocument *)film error:(NSError **)error
