@@ -284,7 +284,8 @@ int main(void)
        "the library shows no more work");
 
   /* Stop. */
-  VEMediaAsset *third = Asset(Film(@"third.mp4", @"red", 30), 30.0);
+  /* Long enough to be in work for seconds on a fast machine too. */
+  VEMediaAsset *third = Asset(Film(@"third.mp4", @"red", 600), 600.0);
   PlaysBadly(third, YES);
   Add(automatic, third);
   PASS(WaitUntil(^BOOL { return manager.fractionInWork > 0.0; }, 60.0)
@@ -313,14 +314,18 @@ int main(void)
   PASS([automatic.viewerController isPlaying] && manager.busyTest()
        && manager.isHeld,
        "the film plays: the proxy in work is held from that moment");
-  /* What it had written before may still arrive. */
-  Spin(0.5);
+  /* What it had written before may still arrive, and a program that had
+   * only just started is stopped at the next look. */
+  Spin(1.2);
   double reached = manager.fractionInWork;
   Spin(1.5);
-  PASS(manager.fractionInWork == reached
-       && [[[automatic.mediaLibraryController browserView] activityText]
-            rangeOfString: @"wait"].location != NSNotFound,
-       "it does not go on, and the library says that it waits");
+  PASS(manager.fractionInWork == reached,
+       "it does not go on (%.4f, %.4f)", reached, manager.fractionInWork);
+  PASS([[[automatic.mediaLibraryController browserView] activityText]
+         rangeOfString: @"wait"].location != NSNotFound,
+       "and the library says that it waits (%s)",
+       [[[automatic.mediaLibraryController browserView] activityText]
+         UTF8String]);
   [automatic.viewerController togglePlayPause: nil];
   PASS(![automatic.viewerController isPlaying] && !manager.isHeld,
        "it goes on when the film stops");

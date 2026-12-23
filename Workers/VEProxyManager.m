@@ -167,9 +167,20 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 
 #pragma mark - What was measured
 
+/* Beside the proxies, not among them: their folder holds what can be
+ * removed, and its size is what the user is told. */
+- (NSString *)speedsDirectory
+{
+  NSString *folder = [VEWaveformStore cacheDirectoryForKind: @"Decoding"];
+  if (folder == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"There is no folder for the caches"];
+  return folder;
+}
+
 - (void)readSpeeds
 {
-  NSString *folder = [self proxyCacheDirectory];
+  NSString *folder = [self speedsDirectory];
   if ([folder isEqualToString: _speedsFolder])
     return;
   ASSIGN(_speedsFolder, folder);
@@ -182,7 +193,7 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 
 - (void)writeSpeeds
 {
-  [_speeds writeToFile: [[self proxyCacheDirectory]
+  [_speeds writeToFile: [[self speedsDirectory]
                           stringByAppendingPathComponent: kSpeedsFile]
             atomically: YES];
 }
@@ -410,17 +421,17 @@ static NSString *VEProxyName(VEMediaAsset *asset)
   BOOL changed = NO;
   @synchronized (self)
     {
-      if (busy != _held)
+      changed = busy != _held;
+      _held = busy;
+      /* Said again at every look while it is held: a program that has
+       * only just been started is not yet in a group of its own, and the
+       * first stop went nowhere then. */
+      if (_task != nil && [_task isRunning] && (changed || busy))
         {
-          _held = busy;
-          changed = YES;
-          if (_task != nil && [_task isRunning])
-            {
-              if (busy)
-                [_task suspend];
-              else
-                [_task resume];
-            }
+          if (busy)
+            [_task suspend];
+          else
+            [_task resume];
         }
     }
   if (changed && _jobName != nil)
@@ -671,8 +682,6 @@ static NSString *VEProxyName(VEMediaAsset *asset)
   for (NSString *file in [[NSFileManager defaultManager]
                            contentsOfDirectoryAtPath: folder error: NULL])
     {
-      if ([file isEqualToString: kSpeedsFile])
-        continue;
       NSString *path = [folder stringByAppendingPathComponent: file];
       struct stat status;
       if (stat([path fileSystemRepresentation], &status) != 0)
