@@ -1066,6 +1066,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                              outHitOnEdge: &hitEdge];
   if (hitEdge)
     {
+      [self selectOnlyClipWithID: clip.uniqueID];
       _dragMode = VEDragModeTrim;
       _trimClipID = [clip.uniqueID retain];
       _trimEdge = edge;
@@ -1165,6 +1166,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
 }
 
+- (void)selectOnlyClipWithID:(NSString *)clipID
+{
+  if ([_selectedClipIDs isEqualToArray: @[ clipID ]])
+    return;
+  self.selectedClipIDs = @[ clipID ];
+  [self notifySelectionChanged];
+}
+
 - (void)mouseUp:(NSEvent *)event
 {
   (void) event;
@@ -1185,8 +1194,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       case VEDragModeMarker:
         [self finishMarkerDrag];
         break;
-      case VEDragModePlayhead:
       case VEDragModeMayMove:
+        /* Several clips stay selected on a press, as they may be dragged
+         * together; a plain click means the one under the pointer. */
+        [self selectOnlyClipWithID: _moveAnchorClipID];
+        break;
+      case VEDragModePlayhead:
       case VEDragModeNone:
         break;
     }
