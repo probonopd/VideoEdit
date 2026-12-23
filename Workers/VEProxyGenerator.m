@@ -5,248 +5,297 @@
  */
 
 #import "VEProxyGenerator.h"
-#import "VEToolLocator.h"
-#import "NSTask+VELaunch.h"
 
-#import <sys/select.h>
-#import <sys/wait.h>
+#import "NSTask+VELaunch.h"
+#import "VEToolLocator.h"
+
+#import <signal.h>
 #import <unistd.h>
 
-@interface VEProxyGenerator ()
-@property (nonatomic, strong) VEMediaAsset *asset;
-@property (nonatomic, copy) NSString *proxyPath;
-@property (nonatomic, copy) NSString *cacheDir;
-@property (nonatomic, strong) NSTask *task;
-@property (nonatomic, strong) NSThread *workerThread;
-@property (nonatomic, assign) BOOL cancelled;
-@end
+static NSError *VEProxyError(NSInteger code, NSString *text)
+{
+  return [NSError errorWithDomain: @"VEProxyGenerator" code: code
+                         userInfo: @{ NSLocalizedDescriptionKey: text }];
+}
 
 @implementation VEProxyGenerator
+{
+  NSString *_source;
+  NSString *_proxyPath;
+  double _duration;
+  double _framesPerSecond;
+  NSTask *_task;
+  BOOL _cancelled;
+}
 
-- (instancetype)initWithAsset:(VEMediaAsset *)asset
+@synthesize started = _started;
+@synthesize progress = _progress;
+
++ (NSString *)extensionForAudioCodec:(NSString *)codec
+{
+  if ([codec length] == 0 || [codec hasPrefix: @"pcm_"]
+      || [@[ @"aac", @"mp3", @"ac3", @"eac3", @"alac" ]
+           containsObject: codec])
+    return @"mov";
+  return @"mkv";
+}
+
++ (NSString *)colorSpaceForNamed:(NSString *)named
+                           width:(int)width
+                          height:(int)height
+{
+  if ([named length] > 0 && ![named isEqualToString: @"unknown"]
+      && ![named isEqualToString: @"reserved"])
+    return named;
+  return (long) width * height > 750000 ? @"bt709" : @"smpte170m";
+}
+
++ (NSArray<NSString *> *)argumentsForFile:(NSString *)source
+                          framesPerSecond:(double)framesPerSecond
+                              colorSpace:(NSString *)colorSpace
+                                   toPath:(NSString *)proxy
+{
+  int keyframes = (int) lrint(framesPerSecond);
+  if (keyframes < 1 || keyframes > 120)
+    keyframes = 25;
+  BOOL matroska = [[proxy pathExtension] isEqualToString: @"mkv"]
+    || [[[proxy stringByDeletingPathExtension] pathExtension]
+         isEqualToString: @"mkv"];
+  return @[
+    @"-nostdin", @"-loglevel", @"error", @"-y",
+    @"-i", source,
+    /* The pictures MLT shows and every sound there is. */
+    @"-map", @"0:v:0", @"-map", @"0:a?",
+    /* The shorter side becomes 540 lines, so an upright film is not a
+     * narrow strip. The scaler keeps the shape of the picture. */
+    /* The note on the colours is only written, the colours stay: asking
+     * the encoder for them would have them converted from what ffmpeg
+     * takes a film without a note for. */
+    @"-vf", [NSString stringWithFormat:
+      @"scale=w='if(gt(iw,ih),-2,540)':h='if(gt(iw,ih),540,-2)',"
+      @"setparams=colorspace=%@", colorSpace],
+    @"-pix_fmt", @"yuv420p",
+    @"-c:v", @"libx264", @"-preset", @"ultrafast", @"-crf", @"26",
+    /* A keyframe every second: with the encoder's own 250 pictures every
+     * step of scrubbing decodes five seconds on average to show one. */
+    @"-g", [NSString stringWithFormat: @"%d", keyframes],
+    /* Every picture at its own time, counted as the file counts it and
+     * not rounded to the frame rate. */
+    @"-fps_mode", @"passthrough", @"-enc_time_base", @"-1",
+    @"-c:a", @"copy", @"-sn", @"-dn",
+    @"-progress", @"pipe:1", @"-nostats",
+    @"-f", matroska ? @"matroska" : @"mov",
+    proxy ];
+}
+
+- (instancetype)initWithFile:(NSString *)source
+             durationSeconds:(double)duration
+             framesPerSecond:(double)framesPerSecond
                    proxyPath:(NSString *)proxyPath
-         proxyCacheDirectory:(NSString *)cacheDir
 {
   self = [super init];
   if (self != nil)
     {
-      _asset = asset;
+      _source = [source copy];
       _proxyPath = [proxyPath copy];
-      _cacheDir = [cacheDir copy];
-      _cancelled = NO;
+      _duration = duration;
+      _framesPerSecond = framesPerSecond;
     }
   return self;
 }
 
-- (void)generateWithCompletion:(void (^)(BOOL, NSError *))completion
+- (void)dealloc
 {
-  if (_asset.fileURL == nil)
-    {
-      if (completion)
-        {
-          NSError *error =
-            [NSError errorWithDomain: @"VEProxyGenerator"
-                                code: 1
-                            userInfo: @{ NSLocalizedDescriptionKey:
-                                           _(@"Asset has no file URL.") }];
-          completion(NO, error);
-        }
-      return;
-    }
-
-  _workerThread =
-    [[NSThread alloc] initWithTarget: self
-                            selector: @selector(workerThreadMain:)
-                              object: [completion copy]];
-  _workerThread.name = @"VEProxyGenerator";
-  [_workerThread start];
+  [_source release];
+  [_proxyPath release];
+  [_started release];
+  [_progress release];
+  [_task release];
+  [super dealloc];
 }
 
-- (void)workerThreadMain:(void (^)(BOOL, NSError *))completion
+- (BOOL)isCancelled
 {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-
-  NSString *ffmpegPath = [VEToolLocator pathOfExecutable: @"ffmpeg"];
-  if (ffmpegPath == nil)
-    {
-      [self deliverCompletionOnMain: NO
-                              error: [NSError errorWithDomain: @"VEProxyGenerator"
-                                                          code: 1
-                                                      userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       _(@"ffmpeg not found on PATH.") }]
-                         completion: completion];
-      [pool release];
-      return;
-    }
-
-  NSString *srcPath = _asset.fileURL.path;
-  NSString *dstPath = _proxyPath;
-
-  if (dstPath == nil)
-    {
-      dstPath =
-        [_cacheDir stringByAppendingPathComponent:
-                      [NSString stringWithFormat: @"%@.mp4", _asset.uniqueID]];
-    }
-
-  NSMutableArray<NSString *> *args = [NSMutableArray array];
-  [args addObject: @"-nostdin"];
-  [args addObject: @"-loglevel"];
-  [args addObject: @"error"];
-  [args addObject: @"-y"];
-  [args addObject: @"-i"];
-  [args addObject: srcPath];
-  [args addObject: @"-vf"];
-  [args addObject: @"scale=-2:540"];
-  [args addObject: @"-c:v"];
-  [args addObject: @"libx264"];
-  [args addObject: @"-preset"];
-  [args addObject: @"ultrafast"];
-  [args addObject: @"-crf"];
-  [args addObject: @"28"];
-  /* A keyframe every second: with the encoder's own 250 frames every
-   * step of scrubbing decodes five seconds on average to show one
-   * picture. Costs four percent of the file. */
-  [args addObject: @"-g"];
-  [args addObject: @"25"];
-  [args addObject: @"-c:a"];
-  [args addObject: @"aac"];
-  [args addObject: @"-b:a"];
-  [args addObject: @"128k"];
-  [args addObject: @"-shortest"];
-  [args addObject: @"-progress"];
-  [args addObject: @"pipe:1"];
-  [args addObject: @"-nostats"];
-  [args addObject: dstPath];
-
-  NSTask *task = [[NSTask new] autorelease];
-  task.launchPath = ffmpegPath;
-  task.arguments = args;
-
-  NSPipe *stdoutPipe = [NSPipe pipe];
-  NSPipe *stderrPipe = [NSPipe pipe];
-  task.standardOutput = stdoutPipe;
-  task.standardError = stderrPipe;
-
-  @try
-    {
-      [task launchRegistered];
-    }
-  @catch (NSException *exception)
-    {
-      [self deliverCompletionOnMain: NO
-                              error: [NSError errorWithDomain: @"VEProxyGenerator"
-                                                          code: 2
-                                                      userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       [NSString stringWithFormat:
-                                                                             _(@"Failed to launch ffmpeg: %@"),
-                                                                             exception.reason ?: exception.name] }]
-                         completion: completion];
-      [pool release];
-      return;
-    }
-
-  /* -cancel comes from another thread. */
   @synchronized (self)
     {
-      self.task = task;
+      return _cancelled;
     }
-
-  [self drainPipe: stdoutPipe.fileHandleForReading];
-  [self drainPipe: stderrPipe.fileHandleForReading];
-
-  [task waitUntilExit];
-
-  @synchronized (self)
-    {
-      self.task = nil;
-    }
-
-  if (_cancelled)
-    {
-      [[NSFileManager defaultManager] removeItemAtPath: dstPath error: nil];
-      [self deliverCompletionOnMain: NO
-                              error: [NSError errorWithDomain: @"VEProxyGenerator"
-                                                          code: 3
-                                                      userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       _(@"Proxy generation was cancelled.") }]
-                         completion: completion];
-      [pool release];
-      return;
-    }
-
-  int status = [task terminationStatus];
-  if (status == 0 && [[NSFileManager defaultManager] fileExistsAtPath: dstPath])
-    {
-      self.proxyPath = dstPath;
-      [self deliverCompletionOnMain: YES error: nil completion: completion];
-    }
-  else
-    {
-      [self deliverCompletionOnMain: NO
-                              error: [NSError errorWithDomain: @"VEProxyGenerator"
-                                                          code: 4
-                                                      userInfo: @{ NSLocalizedDescriptionKey:
-                                                                       [NSString stringWithFormat:
-                                                                             _(@"ffmpeg exited with status %d"),
-                                                                             status] }]
-                         completion: completion];
-    }
-
-  [pool release];
-}
-
-- (void)drainPipe:(NSFileHandle *)handle
-{
-  NSMutableData *buffer = [NSMutableData dataWithCapacity: 4096];
-  fd_set readSet;
-  FD_ZERO(&readSet);
-  int fd = handle.fileDescriptor;
-  FD_SET(fd, &readSet);
-
-  struct timeval timeout = { 0, 100000 };
-  while (select(fd + 1, &readSet, NULL, NULL, &timeout) > 0)
-    {
-      uint8_t chunk[4096];
-      ssize_t got = read(fd, chunk, sizeof(chunk));
-      if (got <= 0)
-        break;
-      [buffer appendBytes: chunk length: (NSUInteger) got];
-      [buffer setLength: 0];
-    }
-}
-
-- (void)deliverCompletionOnMain:(BOOL)success
-                           error:(NSError *)error
-                      completion:(void (^)(BOOL, NSError *))completion
-{
-  if (completion == nil)
-    return;
-  [self performSelectorOnMainThread: @selector(deliverCompletion:)
-                         withObject: @{ @"success": @(success),
-                                        @"error": error ?: [NSNull null],
-                                        @"completion": completion }
-                      waitUntilDone: NO];
-}
-
-- (void)deliverCompletion:(NSDictionary *)info
-{
-  void (^completion)(BOOL, NSError *) = info[@"completion"];
-  BOOL success = [info[@"success"] boolValue];
-  NSError *error = info[@"error"];
-  if ([error isKindOfClass: [NSNull class]])
-    error = nil;
-  completion(success, error);
 }
 
 - (void)cancel
 {
-  _cancelled = YES;
   @synchronized (self)
     {
-      if (_task != nil && _task.isRunning)
-        [_task terminate];
+      _cancelled = YES;
+      if (_task != nil && [_task isRunning])
+        {
+          [_task terminate];
+          /* One that is held only learns of its end when it goes on. */
+          [_task resume];
+        }
     }
+}
+
+/* What ffprobe says about the pictures of a file, or nil. */
+- (NSString *)entries:(NSString *)entries ofFile:(NSString *)path
+{
+  NSTask *task = [[NSTask new] autorelease];
+  task.launchPath = [VEToolLocator pathOfExecutable: @"ffprobe"];
+  task.arguments = @[ @"-v", @"error", @"-select_streams", @"v:0",
+                      @"-show_entries", entries,
+                      @"-of", @"csv=p=0", path ];
+  NSPipe *pipe = [NSPipe pipe];
+  task.standardOutput = pipe;
+  task.standardError = [NSFileHandle fileHandleWithNullDevice];
+  [task launchRegistered];
+  NSData *data = [[pipe fileHandleForReading] readDataToEndOfFile];
+  [task waitForExit];
+  NSString *text = [[[NSString alloc] initWithData: data
+    encoding: NSUTF8StringEncoding] autorelease];
+  text = [text stringByTrimmingCharactersInSet:
+    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([task terminationStatus] != 0 || [text length] == 0)
+    return nil;
+  return text;
+}
+
+- (BOOL)make:(NSError **)error
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSString *ffmpeg = [VEToolLocator pathOfExecutable: @"ffmpeg"];
+  if (ffmpeg == nil || [VEToolLocator pathOfExecutable: @"ffprobe"] == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"ffmpeg is not installed"];
+  NSString *part = [NSString stringWithFormat: @"%@.%d.part",
+                             _proxyPath, (int) getpid()];
+  NSString *log = [part stringByAppendingString: @".log"];
+  [files removeItemAtPath: part error: NULL];
+  [files createFileAtPath: log contents: [NSData data] attributes: nil];
+
+  /* "1280,720,bt709" */
+  NSArray *shape = [[self entries: @"stream=width,height,color_space"
+                           ofFile: _source]
+    componentsSeparatedByString: @","];
+  if ([shape count] < 3)
+    {
+      [files removeItemAtPath: log error: NULL];
+      if (error)
+        *error = VEProxyError(2, [NSString stringWithFormat:
+          @"%@ has no pictures that can be read.", _source]);
+      return NO;
+    }
+  NSString *colors = [VEProxyGenerator
+    colorSpaceForNamed: [shape[2] stringByTrimmingCharactersInSet:
+                          [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                 width: [shape[0] intValue]
+                height: [shape[1] intValue]];
+  NSArray *arguments = [VEProxyGenerator argumentsForFile: _source
+                                          framesPerSecond: _framesPerSecond
+                                               colorSpace: colors
+                                                   toPath: part];
+  NSTask *task = [[NSTask new] autorelease];
+  /* The user's work comes first on every processor. */
+  NSString *nice = [VEToolLocator pathOfExecutable: @"nice"];
+  if (nice != nil)
+    {
+      task.launchPath = nice;
+      task.arguments = [@[ @"-n", @"19", ffmpeg ]
+        arrayByAddingObjectsFromArray: arguments];
+    }
+  else
+    {
+      task.launchPath = ffmpeg;
+      task.arguments = arguments;
+    }
+  NSPipe *output = [NSPipe pipe];
+  task.standardOutput = output;
+  task.standardError = [NSFileHandle fileHandleForWritingAtPath: log];
+
+  BOOL launched = NO;
+  @synchronized (self)
+    {
+      if (!_cancelled)
+        {
+          [task launchRegistered];
+          ASSIGN(_task, task);
+          launched = YES;
+        }
+    }
+  if (launched)
+    {
+      if (_started != nil)
+        _started(task);
+      /* "out_time_us=1234567" once in half a second. */
+      NSFileHandle *reading = [output fileHandleForReading];
+      NSMutableData *line = [NSMutableData data];
+      NSData *chunk;
+      while ([(chunk = [reading availableData]) length] > 0)
+        {
+          [line appendData: chunk];
+          NSString *text = [[[NSString alloc] initWithData: line
+            encoding: NSASCIIStringEncoding] autorelease];
+          NSRange found = [text rangeOfString: @"out_time_us="
+                                      options: NSBackwardsSearch];
+          NSRange end = found.location == NSNotFound
+            ? found
+            : [text rangeOfString: @"\n" options: 0
+                            range: NSMakeRange(found.location,
+                                    [text length] - found.location)];
+          if (end.location == NSNotFound)
+            continue;
+          double seconds =
+            [[text substringFromIndex: NSMaxRange(found)] doubleValue] / 1e6;
+          [line setLength: 0];
+          if (_progress != nil && _duration > 0.0)
+            _progress(MAX(0.0, MIN(1.0, seconds / _duration)));
+        }
+      [task waitForExit];
+      if (_started != nil)
+        _started(nil);
+      @synchronized (self)
+        {
+          DESTROY(_task);
+        }
+    }
+
+  NSError *failure = nil;
+  if (!launched || [self isCancelled])
+    failure = VEProxyError(3, @"The proxy was cancelled.");
+  else if ([task terminationStatus] != 0)
+    {
+      NSString *said = [NSString stringWithContentsOfFile: log
+        encoding: NSUTF8StringEncoding error: NULL];
+      failure = VEProxyError(4, [NSString stringWithFormat:
+        @"ffmpeg could not make the proxy of %@ (%d): %@", _source,
+        [task terminationStatus], said ?: @""]);
+    }
+  else
+    {
+      /* An exit code of 0 is no film: it has to be as long as the
+       * original. */
+      NSString *length = [self entries: @"format=duration" ofFile: part];
+      double made = length != nil ? [length doubleValue] : -1.0;
+      if (made < 0.0 || (_duration > 0.0
+                         && fabs(made - _duration) > MAX(0.5,
+                                                         _duration * 0.01)))
+        failure = VEProxyError(5, [NSString stringWithFormat:
+          @"The proxy of %@ is %.2f s long, the film %.2f s.", _source,
+          made, _duration]);
+    }
+  [files removeItemAtPath: log error: NULL];
+  if (failure == nil
+      && rename([part fileSystemRepresentation],
+                [_proxyPath fileSystemRepresentation]) != 0)
+    failure = VEProxyError(6, [NSString stringWithFormat:
+      @"The proxy could not be moved to %@.", _proxyPath]);
+  if (failure != nil)
+    {
+      [files removeItemAtPath: part error: NULL];
+      if (error)
+        *error = failure;
+      return NO;
+    }
+  return YES;
 }
 
 @end
