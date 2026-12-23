@@ -251,3 +251,20 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
   the build and crashed on its own format string; one button had no translation.
 - B1, B2 and B6 to B8 had red cases written from the source and are fixed. B3 is confirmed: MLT has no such filter.
 - New finding: without the `frei0r` plugins the shape mask is skipped with only a log line. Same class as B3.
+
+### Phase 1, 2026-12-23
+
+- Every edit of the interface goes through undo. `t_Controllers_UndoAudit` tries over 800 of them, redo included, and
+  fails when a new command or a new request of the timeline is not among them; `UNDO.md` lists what is left out and why.
+- Saving to a full disk no longer destroys the project; archiving no longer crashes, shows its progress and can be
+  canceled; a damaged project file is called that.
+- The engine says what it cannot do. A missing file shows as such in the viewer and the timeline instead of turning the
+  film black, and the export names it.
+- Found on the way: music silenced the sound of the film; the renderer sometimes wrote an empty film and reported
+  success; a split or duplicated clip was not the same after redo. All fixed, each with a test.
+
+### Phase 2, 2026-12-23
+
+- `JOURNEYS.md` holds 33 findings. The menus Clip, Playback and Help, the clip's context menu and Speed are in place;
+  the first round is being repeated with the finished parts.
+- Tooltips had been switched off in the application's own code. They work, and explain the terms of the industry.

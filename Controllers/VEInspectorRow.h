@@ -37,6 +37,8 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 @property (nonatomic, readonly) VEInspectorRowKind kind;
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, copy) NSString *toolTip;
+/* Of the Remove button of a heading. */
+@property (nonatomic, copy) NSString *buttonToolTip;
 @property (nonatomic, copy) NSString *undoName;
 @property (nonatomic, assign) BOOL enabled;
 /* NO for what cannot be the same for several clips, such as the start. */

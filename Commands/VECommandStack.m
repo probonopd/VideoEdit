@@ -54,6 +54,11 @@ NSString * const VECommandStackDidChangeNotification =
   return YES;
 }
 
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
+{
+  return NO;
+}
+
 - (BOOL)coalesceWithCommand:(VECommand *)command
 {
   return NO;

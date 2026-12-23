@@ -12,3 +12,4 @@ stamp.make
 Resources/Icons/*.png
 Resources/*.png
 Tests/*/Resources/
+*.o.tmp

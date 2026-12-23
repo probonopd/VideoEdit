@@ -93,7 +93,7 @@
   [_lengthChange moveFollowingClips];
 }
 
-- (BOOL)coalesceWithCommand:(VECommand *)command
+- (BOOL)canCoalesceWithCommand:(VECommand *)command
 {
   if (_coalescingKey == nil
       || ![command isKindOfClass:[VEClipStateCommand class]])
@@ -102,6 +102,14 @@
   if (![other->_coalescingKey isEqualToString:_coalescingKey]
       || ![other->_clipID isEqualToString:_clipID])
     return NO;
+  return YES;
+}
+
+- (BOOL)coalesceWithCommand:(VECommand *)command
+{
+  if (![self canCoalesceWithCommand: command])
+    return NO;
+  VEClipStateCommand *other = (VEClipStateCommand *)command;
   /* The snapshot stays the one from before the first value. */
   void (^newer)(VEClip *clip) = [other->_mutation copy];
   [_mutation release];
