@@ -72,6 +72,15 @@ static NSString *KeyFromCharacter(unichar character)
     }
 }
 
+/* The property list has one description, in English. */
+- (void)showAboutPanel:(id)sender
+{
+  (void)sender;
+  [NSApp orderFrontStandardAboutPanelWithOptions: @{
+    @"ApplicationDescription":
+      _(@"Cut films from your videos, photos and music") }];
+}
+
 - (void)buildMenu
 {
   NSMenu *mainMenu = [[NSMenu alloc] init];
@@ -86,7 +95,7 @@ static NSString *KeyFromCharacter(unichar character)
   [appMenu release];
 
   [appMenu addItemWithTitle: _(@"About VideoEdit")
-                     action: @selector(orderFrontStandardAboutPanel:)
+                     action: @selector(showAboutPanel:)
               keyEquivalent: @""];
   [appMenu addItem: [NSMenuItem separatorItem]];
   [appMenu addItemWithTitle: _(@"Preferences...")
@@ -692,6 +701,12 @@ TO_WINDOW(showSpeedDialog:)
 TO_WINDOW(toggleClipReversed:)
 TO_WINDOW(toggleClipKeepsPitch:)
 TO_WINDOW(addFreezeFrame:)
+TO_WINDOW(addKeystrokeCaptions:)
+TO_WINDOW(zoomToArea:)
+TO_WINDOW(hideArea:)
+TO_WINDOW(zoomToClicks:)
+TO_WINDOW(removeZoom:)
+TO_WINDOW(shortenWaiting:)
 TO_WINDOW(toggleClipMuted:)
 TO_WINDOW(setClipVolume:)
 TO_WINDOW(toggleClipFadeIn:)
@@ -843,6 +858,10 @@ TO_TIMELINE(goToNextMarker:)
    * already been opened by now and needs no empty document beside it. */
   if ([[[NSDocumentController sharedDocumentController] documents] count] == 0)
     [self checkForRecoveryFiles];
+  /* When the first project is on the screen. */
+  [[VECapturePanel sharedPanel]
+    performSelector: @selector(offerUnfinishedRecordings)
+         withObject: nil afterDelay: 1.0];
 }
 
 #pragma mark - Recent projects

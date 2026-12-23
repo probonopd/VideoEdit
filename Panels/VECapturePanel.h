@@ -7,11 +7,14 @@
 #import <AppKit/AppKit.h>
 
 @class VideoDocument;
+@class VECaptureController;
+@class VELevelMeterView;
 
-/* File > Record...: records the screen or a camera, with or without
- * sound, and puts the recording into the project's library when it is
- * stopped. Recordings are kept in a folder of their own, not beside the
- * project, so they outlive a project that is thrown away. */
+/* File > Record...: what is recorded of the screen, or a camera, with
+ * which sound, and the button that starts it. When the recording ends it
+ * goes into the project's library and into the film. Recordings are kept
+ * in a folder of their own, not beside the project, so they outlive a
+ * project that is thrown away. */
 @interface VECapturePanel : NSObject
 
 + (instancetype)sharedPanel;
@@ -27,13 +30,31 @@
 - (void)showVoiceOverForDocument:(VideoDocument *)document;
 /* Starts a recording, or stops the one that is running. */
 - (void)toggleRecording:(id)sender;
+/* From the countdown until the files are complete. */
 - (BOOL)isRecording;
+/* The recording that runs, nil for none. */
+- (VECaptureController *)capture;
 
-/* Sources carry the VECaptureSource as represented object and 0 for the
- * screen, 1 for a camera as tag; sounds the ffmpeg input name, none for
- * no sound. */
+/* Recordings that a crash or a power cut left behind are completed and
+ * offered to the project in front, once, after the start of the
+ * application. */
+- (void)offerUnfinishedRecordings;
+
+/* Sources carry the VECaptureSource as represented object and its kind as
+ * tag; microphones the VESoundInput, none for no microphone. */
 - (NSPopUpButton *)sourcePopup;
-- (NSPopUpButton *)soundPopup;
+- (NSPopUpButton *)microphonePopup;
+- (NSButton *)enhanceVoiceCheckbox;
+- (NSButton *)computerSoundCheckbox;
+- (NSButton *)pointerCheckbox;
+- (NSButton *)clicksCheckbox;
+- (NSButton *)keysCheckbox;
+/* The tag is the number of frames per second, or of seconds. */
+- (NSPopUpButton *)frameRatePopup;
+- (NSPopUpButton *)countdownPopup;
+- (VELevelMeterView *)levelMeter;
+- (NSButton *)recordButton;
+- (NSString *)statusText;
 - (NSWindow *)window;
 
 @end

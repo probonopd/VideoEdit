@@ -20,6 +20,8 @@
 #import "VideoDocument.h"
 #import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Recording.h"
+#import "TimelineController+Suggestions.h"
 #import "InspectorController.h"
 #import "VEInspectorRow.h"
 #import "MediaLibraryController.h"
@@ -40,6 +42,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddRecordingCommand.h"
 #import "VEAddSoundCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
@@ -645,6 +648,16 @@ static void auditLibraryAndPanels(void)
   /* Beside the music, so that it needs a track of its own. */
   VEClip *voice = [[VEClip clipWithAssetID: @"dog"] autorelease];
   voice.sourceOut = 2.0;
+  VEClip *caption = [[VEClip titleClipWithText: @"X" durationSeconds: 1.0]
+                       autorelease];
+  caption.timelineStart = 1.0;
+  auditCommand(@"Keystroke captions", [[VEAddCaptionsCommand alloc]
+    initWithTimeline: project.timeline captions: @[ caption ]]);
+  VEClip *recording = [[VEClip clipWithAssetID: @"beach"] autorelease];
+  recording.sourceOut = 2.0;
+  auditCommand(@"A recording in the film", [[VEAddRecordingCommand alloc]
+    initWithTimeline: project.timeline picture: recording
+              sounds: @[ voice ] captions: @[ caption ] atTime: 3.0]);
   auditCommand(@"Sound under the film", [[VEAddSoundCommand alloc]
     initWithTimeline: project.timeline clips: @[ voice ]
     preferredTrackID: nil atTime: 1.0 name: @"Voice-Over"]);
@@ -667,8 +680,28 @@ static void auditLibraryAndPanels(void)
 }
 
 /* Commands that none of the actions above has run. */
+static void auditRecordingEdits(void)
+{
+  TimelineController *controller = document.timelineController;
+  VEClip *dog = [document.project.timeline clipWithID: @"clip-dog"];
+  double start = dog.timelineStart;
+  audit(@"Shorten Waiting, cut", ^{
+    [controller shortenWaiting: @[ @[ @4.0, @5.0 ], @[ @6.0, @7.0 ] ]
+                        ofClip: dog speed: 0.0]; });
+  audit(@"Shorten Waiting, speed up", ^{
+    [controller shortenWaiting: @[ @[ @4.0, @6.0 ] ] ofClip: dog
+                         speed: 8.0]; });
+  audit(@"Zoom to Area", ^{
+    [[controller timelineView] setPlayheadTime: start + 2.0];
+    [controller zoomToArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
+  audit(@"Hide Area", ^{
+    [[controller timelineView] setPlayheadTime: start + 2.0];
+    [controller hideArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
+}
+
 static void auditRemainingCommands(void)
 {
+  auditRecordingEdits();
   VETimeline *timeline = document.project.timeline;
   auditCommand(@"Volume", [[VESetVolumeCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);

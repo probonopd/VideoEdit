@@ -24,6 +24,7 @@
       _backgroundAlpha = [dict[@"backgroundAlpha"] doubleValue] ?: 1.0;
       _alignment = [dict[@"alignment"] copy] ?: @"center";
       _hasBackground = [dict[@"hasBackground"] boolValue];
+      _hasPlate = [dict[@"plate"] boolValue];
       _positionX = [(dict[@"positionX"] ?: @0.5) doubleValue];
       _positionY = [(dict[@"positionY"] ?: @0.5) doubleValue];
       _fadeIn = [dict[@"fadeIn"] doubleValue];

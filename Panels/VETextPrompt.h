@@ -11,9 +11,11 @@
  * has no accessory view, so this is a small panel of its own. */
 @interface VETextPrompt : NSObject
 
-/* Returns what the user typed, or nil when the panel was cancelled. */
+/* Returns what the user typed, or nil when the panel was cancelled. The
+ * tooltip says what the text is for. */
 + (NSString *)runWithTitle:(NSString *)title
                      label:(NSString *)label
-                      text:(NSString *)text;
+                      text:(NSString *)text
+                   toolTip:(NSString *)toolTip;
 
 @end

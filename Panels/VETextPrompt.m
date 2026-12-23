@@ -13,6 +13,7 @@
 + (NSString *)runWithTitle:(NSString *)title
                      label:(NSString *)label
                       text:(NSString *)text
+                   toolTip:(NSString *)toolTip
 {
   NSWindow *panel =
     [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0,
@@ -35,6 +36,7 @@
                        - labelWidth - METRICS_SPACE_8;
   NSTextField *field = [VEDialogLayout textFieldWithWidth: fieldWidth];
   [field setStringValue: text ?: @""];
+  [field setToolTip: toolTip];
   [layout addRowWithLabel: label controls: @[ field ]];
 
   NSButton *ok = [VEDialogLayout pushButtonWithTitle: _(@"OK")

@@ -200,10 +200,13 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 - (NSString *)structure
 {
-  return [NSString stringWithFormat: @"%@|%ld|%@|%d|%g|%g|%@|%@|%d%d",
+  NSMutableString *offered = [NSMutableString string];
+  for (NSArray *choice in _choices)
+    [offered appendFormat: @"%@,", choice[0]];
+  return [NSString stringWithFormat: @"%@|%ld|%@|%d|%g|%g|%@|%@|%d%d|%@",
                    _identifier, (long)_kind, _label, _enabled, _minimum,
                    _maximum, _defaultValue, _format, _moveUp != nil,
-                   _moveDown != nil];
+                   _moveDown != nil, offered];
 }
 
 #pragma mark - Building

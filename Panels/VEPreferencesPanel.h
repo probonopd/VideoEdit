@@ -6,6 +6,8 @@
 
 #import <AppKit/AppKit.h>
 
+@class VEShortcutButton;
+
 /* What the editor does before a project says otherwise (SPEC 41: the UI
  * has to be adjustable): the format a new film gets, whether proxies are
  * made and how soon unsaved work is written away. */
@@ -20,6 +22,8 @@
   NSTextField *_recoveryLabel;
   NSPopUpButton *_textSizePopup;
   NSButton *_contrastCheckbox;
+  VEShortcutButton *_stopShortcut;
+  VEShortcutButton *_pauseShortcut;
 }
 
 + (instancetype)sharedPanel;

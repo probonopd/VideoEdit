@@ -78,6 +78,37 @@ VEEffectHelpTexts(void)
       @"softness":
         @"How gradually the edge of the mask fades out. A little feather "
         @"hides the edge." },
+    @"mosaic": @{
+      @"":
+        @"Hides a part of the picture behind large squares, for example a "
+        @"name or a password. Make the squares larger than the letters. To "
+        @"hide something only for a while, split the clip.",
+      @"center-x":
+        @"Where the center of the hidden area is from left (0) to right (1).",
+      @"center-y":
+        @"Where the center of the hidden area is from top (0) to bottom (1).",
+      @"width":
+        @"The width of the hidden area as a part of the width of the "
+        @"picture.",
+      @"height":
+        @"The height of the hidden area as a part of the height of the "
+        @"picture.",
+      @"block":
+        @"The size of the squares in percent of the height of the picture. "
+        @"The larger they are, the less can be guessed." },
+    @"clicks": @{
+      @"":
+        @"Draws a ring around the pointer where the mouse was clicked in a "
+        @"screen recording. The clicks come from the file that VideoEdit "
+        @"wrote beside the recording.",
+      @"size":
+        @"The width of a ring in percent of the height of the recording.",
+      @"hue":
+        @"The color of the rings as an angle on the color wheel: 0 is red, "
+        @"50 yellow, 120 green, 240 blue.",
+      @"opacity":
+        @"How much the rings cover of what is under them: 1 covers it, 0 "
+        @"makes them invisible." },
     @"lut": @{
       @"":
         @"A LUT (lookup table) from a .cube or .3dl file replaces every "
@@ -278,7 +309,7 @@ VEEffectHelpTexts(void)
         byName[p.name] = p;
       _byName = [byName retain];
       /* Only the lookup table works from a file so far. */
-      _needsFile = [effectID isEqualToString: @"lut"];
+      _needsFile = [@[ @"lut", @"clicks" ] containsObject: effectID];
     }
   return self;
 }
@@ -473,6 +504,33 @@ static NSArray<VEEffectDefinition *> *VEEffectCatalogBuiltIns(void)
                                          label: @"Opacity"
                                        category: VEEffectCategoryColor
                                     parameters: @[ opacityLevel ]],
+        [[VEEffectDefinition alloc] initWithID: @"mosaic"
+                                         label: @"Mosaic"
+                                       category: VEEffectCategoryBlur
+                                    parameters: @[
+          [[VEEffectParameterSpec alloc] initWithName: @"center-x"
+                                              default: 0.5 min: 0.0 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"center-y"
+                                              default: 0.5 min: 0.0 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"width"
+                                              default: 0.25 min: 0.01 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"height"
+                                              default: 0.25 min: 0.01 max: 1.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"block"
+                                              default: 5.0 min: 2.0 max: 20.0]
+        ]],
+        [[VEEffectDefinition alloc] initWithID: @"clicks"
+                                         label: @"Click Highlights"
+                                       category: VEEffectCategoryOther
+                                    parameters: @[
+          [[VEEffectParameterSpec alloc] initWithName: @"size"
+                                              default: 6.0 min: 2.0 max: 25.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"hue"
+                                              default: 50.0 min: 0.0
+                                                  max: 360.0],
+          [[VEEffectParameterSpec alloc] initWithName: @"opacity"
+                                              default: 0.9 min: 0.0 max: 1.0]
+                                    ]],
         [[VEEffectDefinition alloc] initWithID: @"sharpen"
                                          label: @"Unsharp Mask"
                                        category: VEEffectCategorySharpen

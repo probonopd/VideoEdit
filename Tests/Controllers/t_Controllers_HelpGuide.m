@@ -17,15 +17,21 @@
 #import "MainWindowController.h"
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
+#import "VECaptureOverlay.h"
+#import "VECapturePanel.h"
 #import "VEClip.h"
 #import "VEHelpPanel.h"
 #import "VEMediaAsset.h"
+#import "VEPreferencesPanel.h"
 #import "VEProject.h"
 #import "VERecoveryStore.h"
+#import "VESoundInput.h"
 #import "VETestFixtures.h"
 #import "VETimeline.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
+
+#include <objc/runtime.h>
 
 @interface AppDelegate (UnderTest)
 - (void)buildMenu;
@@ -83,6 +89,33 @@ static VEClip *addClip(VideoDocument *document, VEMediaAsset *asset,
   return clip;
 }
 
+/* No microphone of this machine is opened for the names in a window. */
+static id NoMicrophones(id self, SEL _cmd)
+{
+  return @[];
+}
+
+/* The windows for recording: the voice-over takes the place of the other. */
+static void collectRecording(VideoDocument *document, NSMutableSet *into)
+{
+  VECapturePanel *panel = [VECapturePanel sharedPanel];
+  [panel showForDocument: document];
+  collectNames([[panel window] contentView], into);
+  [panel showVoiceOverForDocument: document];
+  collectNames([[panel window] contentView], into);
+  /* What the button is called while it records. */
+  [into addObject: _(@"Stop Recording")];
+  [[panel window] performClose: nil];
+
+  VECaptureControl *control = [[VECaptureControl alloc]
+    initWithTarget: nil pauseAction: NULL stopAction: NULL];
+  PASS([control showBeside: NSMakeRect(0, 0, 320, 180)],
+       "there is room for Pause and Stop beside a small area");
+  collectNames([[control window] contentView], into);
+  [control hide];
+  [control release];
+}
+
 static void testGuide(BOOL german)
 {
   AppDelegate *delegate = [[AppDelegate alloc] init];
@@ -127,6 +160,8 @@ static void testGuide(BOOL german)
   export.project = document.project;
   export.engine = (id <VEMediaEngine>)document.engine;
   [export showExportPanel];
+  [[VEPreferencesPanel sharedPanel] show];
+  collectRecording(document, names);
   for (NSWindow *window in [NSApp windows])
     if (window != [controller window])
       collectNames([window contentView], names);
@@ -156,6 +191,14 @@ static void testGuide(BOOL german)
              "a first film comes first");
   PASS([[first.answer componentsSeparatedByString: @"\n"] count] == 10,
        "step by step");
+
+  VEHelpTopic *software = topics[1];
+  PASS_EQUAL(software.question,
+             german ? @"Software auf dem Bildschirm zeigen"
+                    : @"Show software on the screen",
+             "then a film about software");
+  PASS([[software.answer componentsSeparatedByString: @"\n"] count] == 10,
+       "step by step, too");
 
   for (VEHelpTopic *topic in topics)
     PASS([topic.answer rangeOfString: @"...."].length == 0
@@ -197,6 +240,9 @@ int main(int argc, char **argv)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   if (argc > 1)
     {
+      method_setImplementation(
+        class_getClassMethod([VESoundInput class], @selector(microphones)),
+        (IMP)NoMicrophones);
       [NSApplication sharedApplication];
       testGuide(strstr(argv[2], "German") != NULL);
     }

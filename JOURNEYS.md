@@ -74,10 +74,10 @@ below.
 
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Show an application without talking | - | - | - | - | - | - | Being built, see section 13 of the plan |
-| Show an application and talk | - | - | - | - | - | - | Being built |
-| Record silently, speak the commentary afterwards | - | - | - | - | - | - | Being built |
-| Cut the waiting, zoom to a button, cover something private | - | - | - | - | - | - | Being built |
+| Show an application without talking | pass | pass | pass | pass | pass | pass | Entire screen, window and area; typed text is in no file (`Tests/EndToEnd/record.sh`) |
+| Show an application and talk | pass | pass | pass | pass | pass | pass | Voice and computer sound have tracks of their own; J39 |
+| Record silently, speak the commentary afterwards | pass | pass | pass | pass | pass | - | The film plays while one speaks |
+| Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; J40 by hand |
 
 ## Titles and transitions
 
@@ -386,3 +386,12 @@ option is off, and behind More Settings, even when the film has markers with nam
 - The error panel cuts off a long first line, as in J7 (panels/import).
 - The preview plays about 10 pictures a second (`ViewerController.m` `playTick:`) (engine).
 - The GOP Size slider counts seconds and means nothing to its audience (panels/import).
+
+**J39. A microphone that a test can use is a private sound server's.** The journeys with a voice were done with tones
+and flashes, never with a person at a real microphone; the choice of names and the level of real devices has to be
+looked at once by the owner. Owner: recording.
+
+**J40. Cutting a piece out of all tracks by hand takes many steps.** Select All, Split at both ends, select the pieces
+in between, Delete. The gap closes on all tracks and the captions follow, but nobody finds out by themselves that Split
+cuts only what is selected. Ripple Delete stays gray with several pieces selected, though Delete does the same. For
+waiting there is Clip > Shorten Waiting, which does it by itself. Owner: menus/timeline.

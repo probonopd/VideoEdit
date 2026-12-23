@@ -5,6 +5,7 @@
  */
 
 #import "VEEditingCommands.h"
+#import "VECaptionTies.h"
 #import "VETrack.h"
 #import "VETransitionModel.h"
 #import "VEKeyframes.h"
@@ -158,6 +159,7 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   double _oldLength;
   double _oldFollowingStart;
   NSDictionary<NSString *, NSNumber *> *_starts;
+  VECaptionTies *_captionTies;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline clip:(VEClip *)clip
@@ -182,6 +184,7 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
       for (VEClip *c in [timeline allClips])
         starts[c.uniqueID] = @(c.timelineStart);
       _starts = [starts copy];
+      _captionTies = [[VECaptionTies alloc] initWithTimeline:timeline];
     }
   return self;
 }
@@ -191,10 +194,17 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
   [_clipID release];
   [_nextID release];
   [_starts release];
+  [_captionTies release];
   [super dealloc];
 }
 
 - (void)moveFollowingClips
+{
+  [self moveClipsAfterChange];
+  [_captionTies follow];
+}
+
+- (void)moveClipsAfterChange
 {
   VEClip *clip = [_timeline clipWithID:_clipID];
   if (clip == nil || fabs([clip timelineDuration] - _oldLength) < VEEps)
@@ -229,6 +239,7 @@ static void RippleOtherTracks(VETimeline *timeline, double atOrAfter,
       if (start != nil)
         c.timelineStart = [start doubleValue];
     }
+  [_captionTies restore];
 }
 
 @end

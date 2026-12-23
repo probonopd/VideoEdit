@@ -220,11 +220,17 @@ static NSString *WrappedText(NSString *text, NSFont *font)
   [okButton setKeyEquivalent: @"\r"];
   NSMutableArray *buttons = [NSMutableArray arrayWithObject: okButton];
   if ([_detailText length] > 0)
-    [buttons addObject:
-      [VEDialogLayout pushButtonWithTitle: _detailsVisible
-                                             ? _(@"Hide Details") : _(@"Details")
-                                   target: self
-                                   action: @selector(toggleDetails:)]];
+    {
+      NSButton *details =
+        [VEDialogLayout pushButtonWithTitle: _detailsVisible
+                                               ? _(@"Hide Details") : _(@"Details")
+                                     target: self
+                                     action: @selector(toggleDetails:)];
+      [details setToolTip:
+        _(@"What the system or a helper program said, for a report or a "
+          @"search")];
+      [buttons addObject: details];
+    }
 
   [layout finishInWindow: _window buttons: buttons];
   [layout release];

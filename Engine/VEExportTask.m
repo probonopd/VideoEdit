@@ -562,7 +562,12 @@ static NSString *VEPercentageInLine(NSString *line)
             [NSString stringWithFormat: @"%@=%@", key, text]];
     };
 
-  emit(@"f", _settings[VEExportFormatKey] ?: @"mp4");
+  NSString *container = _settings[VEExportFormatKey] ?: @"mp4";
+  emit(@"f", container);
+  /* The index goes to the beginning, or a web page shows nothing before the
+   * whole file is there. */
+  if ([@[ @"mp4", @"mov", @"ipod" ] containsObject: container])
+    emit(@"movflags", @"+faststart");
 
   if ([_settings[VEExportAudioOnlyKey] boolValue])
     {
@@ -974,11 +979,70 @@ static NSString *VEPercentageInLine(NSString *line)
     self.completionHandler(_outputURL, error);
 }
 
+/* The files the film is made of, as far as they are there. */
+- (NSArray<NSString *> *)filesOfGraph
+{
+  NSRegularExpression *expression = [NSRegularExpression
+    regularExpressionWithPattern:
+      @"<property name=\"(?:warp_)?resource\">([^<]*)</property>"
+    options: 0 error: NULL];
+  NSMutableSet<NSString *> *files = [NSMutableSet set];
+  for (NSTextCheckingResult *match in
+         [expression matchesInString: _xmlString options: 0
+                               range: NSMakeRange(0, [_xmlString length])])
+    {
+      NSString *path = [_xmlString substringWithRange: [match rangeAtIndex: 1]];
+      NSDictionary *entities = @{ @"&lt;": @"<", @"&gt;": @">",
+        @"&quot;": @"\"", @"&apos;": @"'" };
+      for (NSString *entity in entities)
+        path = [path stringByReplacingOccurrencesOfString: entity
+                                               withString: entities[entity]];
+      path = [path stringByReplacingOccurrencesOfString: @"&amp;"
+                                             withString: @"&"];
+      if ([path isAbsolutePath] && access([path fileSystemRepresentation],
+                                          R_OK) == 0)
+        [files addObject: path];
+    }
+  return [files allObjects];
+}
+
+/* Waits for melt. It writes black for a file it can no longer read and
+ * says nothing, so this looks after the files, and stops it when one is
+ * gone. Returns the names of those. */
+- (NSArray<NSString *> *)filesGoneBeforeMeltExits
+{
+  NSArray<NSString *> *files = [self filesOfGraph];
+  NSMutableArray<NSString *> *gone = [NSMutableArray array];
+  NSDate *next = [[NSDate date] retain];
+  BOOL running = YES;
+  while (running && [gone count] == 0)
+    {
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      running = [_task isRunning];
+      if (!running || [next timeIntervalSinceNow] <= 0.0)
+        {
+          for (NSString *path in files)
+            if (access([path fileSystemRepresentation], R_OK) != 0)
+              [gone addObject: [path lastPathComponent]];
+          [next release];
+          next = [[NSDate alloc] initWithTimeIntervalSinceNow: 1.0];
+        }
+      if (running)
+        [NSThread sleepForTimeInterval: 0.05];
+      [pool release];
+    }
+  [next release];
+  if (running)
+    [_task terminate];
+  [_task waitUntilExit];
+  return gone;
+}
+
 /* Waits for melt to exit and confirms the pipes drained; returns nil on
  * success. */
 - (NSError *)errorAfterMeltExits
 {
-  [_task waitUntilExit];
+  NSArray<NSString *> *gone = [self filesGoneBeforeMeltExits];
 
   /* Pipe EOF normally precedes process exit by microseconds; the bound
    * exists so a descriptor-inheriting plugin cannot wedge completion. */
@@ -1003,6 +1067,13 @@ static NSString *VEPercentageInLine(NSString *line)
       stringByReplacingOccurrencesOfString: @"\r" withString: @"\n"];
   [_stateLock unlock];
 
+  if ([gone count] > 0)
+    return VEExportError(VEMediaEngineErrorMissingMedia,
+      [NSString stringWithFormat: @"%@\n%@",
+        _(@"The film cannot be exported because these files are missing "
+          @"or cannot be read:"),
+        [[gone sortedArrayUsingSelector: @selector(compare:)]
+          componentsJoinedByString: @"\n"]]);
   if (exitCode != 0)
     return
       [NSError errorWithDomain: VEMediaEngineErrorDomain

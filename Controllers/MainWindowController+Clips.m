@@ -8,6 +8,8 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Recording.h"
+#import "TimelineController+Suggestions.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
 #import "VEMediaBrowserView.h"
@@ -201,6 +203,42 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
   [self.veDocument performSelector: @selector(showRelinkDialog)
                         withObject: nil
                         afterDelay: 0.0];
+}
+
+- (void)zoomToArea:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToZoomTo];
+}
+
+- (void)zoomToClicks:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController suggestZoomsToClicks];
+}
+
+- (void)removeZoom:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController removeZoom];
+}
+
+- (void)shortenWaiting:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController suggestShorterWaiting];
+}
+
+- (void)hideArea:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToHide];
+}
+
+- (void)addKeystrokeCaptions:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController addKeystrokeCaptionsToSelectedClip];
 }
 
 - (void)endClipsWithFilm:(id)sender

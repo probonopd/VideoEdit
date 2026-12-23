@@ -23,6 +23,13 @@ extern NSString * const VETitleColorHexKey;
 extern NSString * const VETitleBackgroundColorHexKey;
 extern NSString * const VETitleBackgroundAlphaKey;
 extern NSString * const VETitleAlignmentKey;
+/* YES draws the background as a plate with round corners behind the text
+ * rather than across the frame. */
+extern NSString * const VETitlePlateKey;
+/* What the title was made for: VETitleRoleKeystroke for the caption of a
+ * shortcut, absent for a title the user wrote. */
+extern NSString * const VETitleRoleKey;
+extern NSString * const VETitleRoleKeystroke;
 /* Where the title sits in the frame, as fractions of its width and
  * height, measured from the left and from the top; the middle of the
  * text goes there. Absent means the middle of the frame, which is where

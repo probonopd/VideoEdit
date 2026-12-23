@@ -815,6 +815,29 @@ static const double kFreezeFrameSeconds = 2.0;
 
 #pragma mark - TitlePanelDelegate
 
+- (NSImage *)titlePanel:(TitlePanel *)panel filmWithoutTitleClip:(VEClip *)clip
+{
+  double time = [self playheadTime];
+  if (clip == nil)
+    return time < [_document.engine duration]
+      ? [_document.engine renderFrameAtTime: time] : nil;
+
+  if (time < clip.timelineStart || time >= clip.timelineEnd)
+    time = (clip.timelineStart + clip.timelineEnd) / 2.0;
+  /* The engine of the document shows the old title. A second one gets a
+   * copy of the film without it. */
+  VEProject *film = [[VEProject projectWithPlist:
+    [_document.project plistRepresentation]] autorelease];
+  for (VETrack *track in film.timeline.tracks)
+    [track removeClip: [film.timeline clipWithID: clip.uniqueID]];
+  VEMLTEngine *engine = [[[VEMLTEngine alloc] init] autorelease];
+  [engine setPreviewSize: panel.frameSize];
+  if (![engine synchronizeWithProject: film error: NULL]
+      || time >= [engine duration])
+    return nil;
+  return [engine renderFrameAtTime: time];
+}
+
 /* Over the film at the playhead, on the title track: a title appended to
  * the storyline would lengthen the film and play on its own. */
 - (void)titlePanelDidCreateTitleClip:(VEClip *)clip
@@ -901,7 +924,10 @@ static const double kFreezeFrameSeconds = 2.0;
     return;
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: @""];
+                                          text: @""
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label != nil)
     [self addMarkerAtTime: [time doubleValue] label: label];
 }
@@ -929,7 +955,10 @@ static const double kFreezeFrameSeconds = 2.0;
 
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: marker.label];
+                                          text: marker.label
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label == nil)
     return;
 
