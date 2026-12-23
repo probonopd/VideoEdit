@@ -95,7 +95,10 @@ static NSString *ffprobeDurationSeconds(NSString *path)
   char buf[128] = {0};
   fgets(buf, sizeof(buf), pipe);
   int status = pclose(pipe);
-  if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+  /* NSTask collects every child that ends, so the status of this one can be
+   * gone (-1); what it printed tells whether it worked. */
+  if (buf[0] == '\0'
+      || (status != -1 && (!WIFEXITED(status) || WEXITSTATUS(status) != 0)))
     return nil;
   NSString *raw = @(buf);
   return [raw stringByTrimmingCharactersInSet:
