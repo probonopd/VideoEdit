@@ -323,8 +323,7 @@ VENow (void)
     @{ @"job": job->_identifier, @"name": job->_name, @"state": job->_state,
        @"progress": VEAgentRounded (job->_progress, 3) }];
   if ([job->_result isKindOfClass: [NSError class]])
-    answer[@"error"] = @{ @"code": @([job->_result code]),
-                          @"message": [job->_result localizedDescription] };
+    answer[@"error"] = VEAgentErrorObject (job->_result);
   else if (job->_result != nil)
     answer[@"result"] = job->_result;
   if (job->_question != nil)

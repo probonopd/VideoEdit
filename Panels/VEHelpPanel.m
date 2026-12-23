@@ -241,7 +241,8 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Test Connection") ] ] ],
     @[ _(@"4. What leaves the computer: When the AI is a service on "
          @"the Internet, its provider receives what the assistant "
-         @"reads: names of files and where they are, titles, "
+         @"reads: names of files and where they are, also those of "
+         @"other projects that are open, titles, "
          @"subtitles, the times of all clips, and a description in "
          @"words of what happens in the pictures and the sound, such "
          @"as cuts, silence, windows that open, that something is "
@@ -265,8 +266,9 @@ static const NSUInteger kFewestContents = 5;
     @[ _(@"7. Limits: Undo does not take back files. An assistant can "
          @"save the project to its file, write new files and import "
          @"media, but not replace or delete other files, start a "
-         @"recording or quit. Before it imports from a folder that the "
-         @"film does not use yet, you are asked below the picture. "
+         @"recording or quit. Before it uses files from a folder that is "
+         @"new to it, to import them or to open a project, you are asked "
+         @"below the picture. "
          @"Switch off %@ to end the connection at once."),
        @[ @[ _(@"Allow AI Agent Control") ] ] ]
   ];

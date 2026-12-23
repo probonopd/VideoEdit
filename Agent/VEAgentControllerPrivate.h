@@ -13,6 +13,14 @@
 
 - (VideoDocument *)documentWithID:(NSString *)identifier
                             error:(NSError **)error;
+/* The films that are open, the one in front first. */
+- (NSArray<VideoDocument *> *)films;
+/* @YES for a project from the Movies folder, from the folder of a film that
+ * is open or from one that the user has allowed, @NO when they said no, nil
+ * when they have to be asked. */
+- (NSNumber *)mayOpenFile:(NSString *)path client:(NSString *)client;
+/* Opens it without a question; the answer about the film. */
+- (id)readFilmAtPath:(NSString *)path error:(NSError **)error;
 /* Who asks at the moment, see VEAgentServer. */
 - (NSString *)currentClient;
 /* The answer with the id and the revision of the film. */

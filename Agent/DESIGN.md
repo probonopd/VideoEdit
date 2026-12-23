@@ -28,7 +28,10 @@ nothing refers to another project when it is built or runs.
   `requestId`; the same one twice is carried out once and answered twice.
 - An import from a folder that the film does not use yet waits until the user
   has allowed it in the main window, once for each folder and client. No
-  dialog, and nothing of it is kept in a file.
+  dialog, and nothing of it is kept in a file. So does opening a project,
+  which is not even parsed before; known are the Movies folder and the folders
+  of open projects, but not where an assistant has saved one itself. One
+  answer holds for both.
 - `undo` takes back the assistant's own last step only: compared by command
   object, never by its name.
 - An assistant cannot start a recording, reach a microphone, quit, delete or
