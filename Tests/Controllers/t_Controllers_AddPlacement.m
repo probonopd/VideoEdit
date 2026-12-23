@@ -30,9 +30,11 @@
 #import "VETimelineView.h"
 #import "VETransportBar.h"
 #import "VETestFixtures.h"
+#import "VETimelinePasteboard.h"
 
 /* What the views and buttons call. */
 @interface MainWindowController (UnderTest)
+- (void)replaceMediaOfClipWithID:(NSString *)clipID withFile:(NSURL *)url;
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser;
 @end
 @interface ViewerController (UnderTest)
@@ -323,6 +325,11 @@ int main(void)
   PASS([storyline(document) isEqual: @"a 4, b 4"]
        && [document.project.assets count] == known,
        "one undo brings the old media back");
+  [window replaceMediaOfClipWithID: firstID withFile: b.fileURL];
+  PASS([[timeline clipWithID: firstID].assetID isEqual: b.uniqueID]
+       && [document.project.assets count] == known,
+       "a file that is in the library is not added a second time");
+  [stack undo];
   VEMediaAsset *other = [[VEMediaAsset new] autorelease];
   other.fileURL = [NSURL fileURLWithPath: VETestRedMP4()];
   other.name = @"other";
