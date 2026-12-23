@@ -102,6 +102,11 @@
 
 - (void)syncEngineWithTimeline
 {
+  /* A film that got shorter takes the playhead along to its new end; the
+   * timeline view allows none beyond it. */
+  double before = [self playheadTime];
+  [self setPlayheadTime: before];
+  BOOL moved = [self playheadTime] < before;
   VEMediaEngine *engine = _document.engine;
   if (engine == nil)
     return;
@@ -112,7 +117,7 @@
   /* The engine holds the film now and no longer the media the viewer was
    * showing, so the viewer goes along. */
   ViewerController *viewer = _document.viewerController;
-  if ([viewer showsAsset])
+  if (moved || [viewer showsAsset])
     [viewer showTimelineAtTime: [self playheadTime]];
   else
     [viewer timelineDidChange];
