@@ -147,25 +147,27 @@ static const NSUInteger kFewestContents = 5;
   NSString *file = _(@"File"), *clip = _(@"Clip");
   NSString *playback = _(@"Playback");
   NSArray *steps = @[
-    @[ _(@"1. Choose what to show: Choose %@. Beside %@, %@ is "
-         @"everything you see, %@ is a single program and %@ a part of "
-         @"the screen. You click the window or draw the area when the "
+    @[ _(@"1. Choose what to show: Choose %@. Beside %@ choose %@ for "
+         @"everything you see, %@ for a single program or %@ for a part "
+         @"of the screen. You click the window or draw the area when the "
          @"recording starts."),
        @[ @[ file, _(@"Record...") ], @[ _(@"Record:") ],
           @[ _(@"Entire Screen") ], @[ _(@"Window") ], @[ _(@"Area") ] ] ],
     @[ _(@"2. Microphone: If you want to speak while you show it, choose "
          @"your microphone beside %@ and say something. The bar beside "
          @"%@ should reach the yellow part and stay out of the red, "
-         @"where the sound is distorted (clipping). %@ also records what "
-         @"the computer plays. Each gets an audio track of its own."),
+         @"where the sound is distorted (clipping). Switch on %@ to "
+         @"record what the computer plays as well. Each gets an audio "
+         @"track of its own."),
        @[ @[ _(@"Microphone:") ], @[ _(@"Level:") ],
           @[ _(@"Computer Sound") ] ] ],
-    @[ _(@"3. Clicks and keys: %@ draws a ring where the mouse is "
-         @"clicked. %@ shows shortcuts such as Command-S as captions. "
-         @"Other typing is never recorded as keys and gets no caption, "
-         @"but whatever a program shows on the screen while you type is "
-         @"in the picture. The captions are on a title track of their "
-         @"own; in a small window scroll down in the timeline to see it."),
+    @[ _(@"3. Clicks and keys: With %@ a ring appears where the mouse is "
+         @"clicked. With %@ shortcuts such as Command-S appear as "
+         @"captions. Other typing is never recorded as keys and gets no "
+         @"caption, but whatever a program shows on the screen while you "
+         @"type is in the picture. The captions are on a title track of "
+         @"their own; in a small window scroll down in the timeline to "
+         @"see it."),
        @[ @[ _(@"Clicks") ], @[ _(@"Keys") ] ] ],
     @[ _(@"4. Record: Click %@. After the countdown show what you want "
          @"to show. The countdown names the shortcut that ends the "
@@ -178,7 +180,7 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Stop Recording:") ], @[ _(@"Pause Recording:") ] ] ],
     @[ _(@"5. Voice-Over: You can also speak afterwards. Choose %@ and "
          @"then %@. The film plays while you speak, without its sound; "
-         @"with headphones you can switch on %@. %@ ends it."),
+         @"with headphones you can switch on %@. Click %@ at the end."),
        @[ @[ playback, _(@"Go to Start") ],
           @[ file, _(@"Record Voice-Over...") ], @[ _(@"Hear the Film") ],
           @[ _(@"Stop Recording") ] ] ],
