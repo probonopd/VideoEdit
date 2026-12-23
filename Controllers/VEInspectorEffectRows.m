@@ -67,21 +67,52 @@ typedef struct
   return definition.helpText != nil ? _(definition.helpText) : nil;
 }
 
+/* The name of an effect with its switch, the arrows that change the order,
+ * and Remove. The effects of the picture and those of the sound are lists of
+ * their own: neither works on what the other does. */
 - (VEInspectorRow *)headingNamed:(NSString *)identifier
                            title:(NSString *)title
                             help:(NSString *)help
-                          remove:(void (^)(VEClip *clip))remove
+                         atIndex:(NSUInteger)index
+                          inList:(NSMutableArray *(^)(VEClip *clip))list
 {
   __block InspectorController *inspector = self;
   VEInspectorRow *row =
     [VEInspectorRow rowWithIdentifier: identifier kind: VEInspectorRowHeading
                                 label: title];
-  row.toolTip = help;
-  row.buttonToolTip = _(@"Take this effect off the clip");
+  NSString *hint =
+    _(@"Take the tick away to see the clip without this effect. Its settings are kept.");
+  row.toolTip = help == nil
+    ? hint : [NSString stringWithFormat: @"%@\n%@", help, hint];
+  row.undoName = _(@"Switch Effect On or Off");
+  row.defaultValue = @YES;
+  row.value = ^id (VEClip *clip) {
+    return @([(VEEffect *)list(clip)[index] enabled]);
+  };
+  row.change = ^(VEClip *clip, id value) {
+    [(VEEffect *)list(clip)[index] setEnabled: [value boolValue]];
+  };
   row.perform = ^(id sender) {
     (void)sender;
-    [inspector changeClipsNamed: _(@"Remove Effect") mutation: remove];
+    [inspector changeClipsNamed: _(@"Remove Effect") mutation: ^(VEClip *clip) {
+      [list(clip) removeObjectAtIndex: index];
+    }];
   };
+
+  NSUInteger count = NSUIntegerMax;
+  for (VEClip *clip in [self shownClips])
+    count = MIN(count, [list(clip) count]);
+  void (^exchange)(NSUInteger, NSUInteger) = ^(NSUInteger one,
+                                               NSUInteger other) {
+    [inspector changeClipsNamed: _(@"Move Effect") mutation: ^(VEClip *clip) {
+      [list(clip) exchangeObjectAtIndex: one withObjectAtIndex: other];
+    }];
+  };
+  exchange = [[exchange copy] autorelease];
+  if (index > 0)
+    row.moveUp = ^(id sender) { (void)sender; exchange(index, index - 1); };
+  if (index + 1 < count)
+    row.moveDown = ^(id sender) { (void)sender; exchange(index, index + 1); };
   return row;
 }
 
@@ -183,10 +214,9 @@ typedef struct
     [VEEffectCatalog definitionForEffectID: effectID];
   NSString *title = definition != nil ? _(definition.label) : effectID;
   [section.rows addObject:
-    [self headingNamed: prefix title: title help: [self helpOnEffect: definition]
-                remove: ^(VEClip *clip) {
-      [clip.effects removeObjectAtIndex: index];
-    }]];
+    [self headingNamed: prefix title: title
+                  help: [self helpOnEffect: definition] atIndex: index
+                inList: ^(VEClip *clip) { return clip.effects; }]];
 
   for (VEEffectParameterSpec *spec in definition.parameters)
     {
@@ -274,9 +304,10 @@ typedef struct
     [self headingNamed: prefix
                  title: _([VEAudioEffect humanLabelForType: effect.effectType])
                   help: _([VEAudioEffect helpTextForType: effect.effectType])
-                remove: ^(VEClip *clip) {
-      [clip.audioEffects removeObjectAtIndex: index];
-    }]];
+               atIndex: index
+                inList: ^NSMutableArray *(VEClip *clip) {
+                  return clip.audioEffects;
+                }]];
   VEAudioEffectType type = effect.effectType;
   for (NSString *name in [VEAudioEffect parameterNamesForType: type])
     {

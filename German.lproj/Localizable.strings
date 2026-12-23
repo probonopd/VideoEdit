@@ -1153,3 +1153,8 @@
 "%.0f of %.0f MB" = "%.0f von %.0f MB";
 "%.1f of %.1f GB" = "%.1f von %.1f GB";
 "The file is damaged or not a VideoEdit project." = "Die Datei ist beschädigt oder kein VideoEdit-Projekt.";
+"Take the tick away to see the clip without this effect. Its settings are kept." = "Ohne das Häkchen ist der Clip ohne diesen Effekt zu sehen. Die Einstellungen bleiben erhalten.";
+"Switch Effect On or Off" = "Effekt ein- oder ausschalten";
+"Move Effect" = "Effekt verschieben";
+"Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Diesen Effekt früher anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
+"Apply this effect later. Effects work one after the other, so their order can change the result" = "Diesen Effekt später anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";

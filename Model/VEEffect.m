@@ -35,6 +35,8 @@
       NSDictionary *p = dict[@"params"];
       if (eid != nil)
         e.effectID = eid;
+      if (dict[@"enabled"] != nil)
+        e.enabled = [dict[@"enabled"] boolValue];
       NSString *file = dict[@"file"];
       if ([file isKindOfClass: [NSString class]])
         e.filePath = file;
@@ -55,6 +57,7 @@
     {
       _effectID = @"";
       _params = [@{} copy];
+      _enabled = YES;
     }
   return self;
 }
@@ -66,21 +69,21 @@
 
 - (void)setNumber:(double)value forParameterNamed:(NSString *)name
 {
-  NSMutableDictionary *p = [_params mutableCopy];
-  if (p == nil)
-    p = [NSMutableDictionary dictionary];
+  NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:
+    _params ?: @{}];
   p[name] = @(value);
-  [p retain];
-  [_params release];
-  _params = p;
+  self.params = p;
 }
 
 - (NSDictionary *)serializedRepresentation
 {
+  NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithDictionary:
+    @{ @"effect-id": _effectID, @"params": _params }];
   if ([_filePath length] > 0)
-    return @{ @"effect-id": _effectID, @"params": _params,
-              @"file": _filePath };
-  return @{ @"effect-id": _effectID, @"params": _params };
+    dict[@"file"] = _filePath;
+  if (!_enabled)
+    dict[@"enabled"] = @NO;
+  return dict;
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -89,6 +92,7 @@
   copy->_effectID = [_effectID copy];
   copy->_params = [_params copy];
   copy->_filePath = [_filePath copy];
+  copy->_enabled = _enabled;
   return copy;
 }
 
@@ -105,7 +109,10 @@
     return NO;
   VEEffect *o = object;
   return [_effectID isEqual: o->_effectID]
-         && [_params isEqual: o->_params];
+         && [_params isEqual: o->_params]
+         && (_filePath == o->_filePath
+             || [_filePath isEqualToString: o->_filePath])
+         && _enabled == o->_enabled;
 }
 
 @end
