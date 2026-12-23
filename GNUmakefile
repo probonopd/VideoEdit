@@ -82,3 +82,9 @@ Resources/Icons/%.png: Resources/Icons/src/%.svg
 Resources/%.png: Resources/%.svg
 	$(REQUIRE_SVGCONVERT)
 	$(SVGCONVERT) -background none $< -resize 256x256! $@
+
+# A build without the upload must not keep the texts of an earlier one.
+ifeq ($(youtube),no)
+before-all::
+	@rm -f VideoEdit.app/Resources/*.lproj/Upload.strings
+endif

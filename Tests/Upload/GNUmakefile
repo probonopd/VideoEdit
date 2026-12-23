@@ -7,6 +7,11 @@ include $(APP_ROOT)/GNUmakefile.options
 TEST_TOOL_NAME = t_Upload_Rules t_Upload_SignIn t_Upload_Transfer \
 	t_Upload_Texts
 
+# Nothing of it in a build with youtube=no, which may have no libcurl.
+ifeq ($(youtube),no)
+TEST_TOOL_NAME =
+endif
+
 UPLOAD_LAYER = $(wildcard ../../Upload/*.m)
 HELPERS = VEUploadTestServer.m ../../Model/NSTask+VELaunch.m
 

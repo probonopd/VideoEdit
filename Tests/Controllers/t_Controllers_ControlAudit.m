@@ -483,10 +483,18 @@ int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [VEApplication sharedApplication];
-  german = [[[NSString stringWithContentsOfFile:
-    @"../../German.lproj/Localizable.strings"
-    encoding: NSUTF8StringEncoding error: NULL]
-    propertyListFromStringsFileFormat] retain];
+  NSMutableDictionary *table = [NSMutableDictionary dictionaryWithDictionary:
+    [[NSString stringWithContentsOfFile:
+      @"../../German.lproj/Localizable.strings"
+      encoding: NSUTF8StringEncoding error: NULL]
+      propertyListFromStringsFileFormat]];
+  /* The texts of the upload to YouTube have a table of their own, which a
+   * build with youtube=no leaves out. */
+  [table addEntriesFromDictionary:
+    [[NSString stringWithContentsOfFile: @"../../German.lproj/Upload.strings"
+      encoding: NSUTF8StringEncoding error: NULL]
+      propertyListFromStringsFileFormat]];
+  german = [table retain];
   ledger = [NSMutableString new];
 
   VEDocumentController *documents = [[VEDocumentController alloc] init];

@@ -790,6 +790,45 @@ The default export dialog should not expose technical settings unnecessarily.
 
 ---
 
+# 28a. Uploading to YouTube
+
+A build option (`make youtube=no` leaves all of it out). The rules of Google
+that it follows, with their dates, and the design are in `Upload/DESIGN.md`.
+
+* File > Upload to YouTube... sends the film in front: it is exported for the
+  web into a private temporary file, uploaded, and the file removed. The
+  export window offers "Then Upload to YouTube..." beside the file and
+  "Upload to YouTube..." after an export; these upload the file that was
+  exported.
+* VideoEdit carries no client ID. The user enters the one of their own Google
+  Cloud project in Preferences or reads it from the file of the console;
+  without it the menu item answers with a sentence that says what is missing
+  and where the steps are (Help > How Do I...).
+* Signing in happens in the user's browser. VideoEdit listens on 127.0.0.1 on
+  a random port only while it waits, with PKCE and a checked state. The
+  window shows the channel; Sign Out revokes the permission at Google. The
+  refresh token is in a file that only the user can read, never in the
+  defaults, a project, a log or the arguments of a program.
+* The window asks for title, description (chapters from the named markers can
+  be inserted and seen), tags, category, visibility, whether the video is
+  made for children, a thumbnail from the picture at the playhead and the
+  subtitles as captions. Private is the preset. Made for children has no
+  preset and must be answered. Limits are checked before the upload, each
+  with a sentence that says what to change.
+* Nothing is sent before the click on Upload in that window. Public asks once
+  more and names the channel; Return does not publish.
+* The upload is resumable and reads the file in pieces. It shows progress
+  and the time left, can be cancelled, goes on by itself after a lost
+  connection, and is offered again after the application was quit. At the
+  end: the link, Copy Link, Open in Browser, and what YouTube makes of the
+  video.
+* Errors are sentences: quota used up, no channel, permission withdrawn,
+  clock wrong, no network, file too large.
+* An AI assistant is offered neither the upload nor the sign-in
+  (`Agent/DESIGN.md`).
+
+---
+
 # 29. Background Rendering
 
 Long exports must run asynchronously.

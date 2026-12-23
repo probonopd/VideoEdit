@@ -149,6 +149,8 @@ int main(void)
       /* "YouTube Intro" is a title style and was there before. */
       text = [text stringByReplacingOccurrencesOfString: @"YouTube Intro"
                                              withString: @""];
+      text = [text stringByReplacingOccurrencesOfString: @"YouTube-Intro"
+                                             withString: @""];
       if ([text rangeOfString: @"YouTube"].location != NSNotFound
           || [text rangeOfString: @"Google"].location != NSNotFound)
         leaked++;

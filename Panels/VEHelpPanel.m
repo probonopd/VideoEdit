@@ -526,10 +526,10 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
-  [topics addObject: [self assistant]];
 #if VE_UPLOAD
   [topics addObject: [VEUploadPreferences helpTopic]];
 #endif
+  [topics addObject: [self assistant]];
   return topics;
 }
 

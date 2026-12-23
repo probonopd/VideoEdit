@@ -63,6 +63,7 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Zoom to Clicks, Shorten Waiting | ok | ok | ok | ok | ok | n.a. |
 | Rectangle on the picture (Zoom to Area, Hide Area, White Balance) | ok | n.a. | ok | ok | 1 | n.a. |
 | Preferences | ok | ok | n.a. | ok | ok | n.a. |
+| Upload to YouTube, its progress window | ok | ok | n.a. | ok | - | n.a. |
 | New Project | ok | ok | n.a. | ok | ok | n.a. |
 | Speed, Duration, Custom Size | ok | ok | ok | ok | ok | n.a. |
 | Marker, Rename Media | ok | ok | ok | ok | ok | n.a. |

@@ -169,12 +169,13 @@
           @".apps.googleusercontent.com, into the field."),
        @[ @[ @"VideoEdit", _(@"Preferences...") ],
           @[ UL(@"Read From File...") ] ] ],
-    @[ UL(@"5. Sign in: In the upload window, click %@. Your browser "
+    /* The button is Sign In or Sign Out, never both: named in the text. */
+    @[ UL(@"5. Sign in: In the upload window, click Sign In. Your browser "
           @"shows Google's page. While your project is in \"Testing\", "
           @"Google warns that the app is not verified: that is your own "
           @"project, so continue. Allow uploading. VideoEdit never sees "
-          @"your password, and %@ takes the permission back."),
-       @[ @[ UL(@"Sign In...") ], @[ UL(@"Sign Out") ] ] ],
+          @"your password, and Sign Out takes the permission back."),
+       @[] ],
     @[ UL(@"6. Limits: In \"Testing\" Google ends every sign-in after "
           @"seven days and you sign in again; \"Publish app\" on the "
           @"audience page ends that. A client ID can upload 100 videos "
