@@ -11,7 +11,10 @@
 #import "VESubtitleFile.h"
 #import "VEPreferences.h"
 #import "VEAssetCommands.h"
+#import "VEClipStateCommand.h"
 #import "VECommandStack.h"
+#import "VEEditingCommands.h"
+#import "VEEffect.h"
 #import "VEMediaEngine.h"
 #import "VEMLTEngine.h"
 #import "MainWindowController.h"
@@ -154,7 +157,7 @@
   [loaded release];
   /* Asking here would stop a project that is not even on screen yet;
    * the question waits until its window is up. */
-  _needsRelinkPrompt = [_project hasMissingAssets];
+  _needsRelinkPrompt = [[self missingFiles] count] > 0;
   return YES;
 }
 
@@ -365,9 +368,46 @@
                                   error: error];
 }
 
+- (NSArray<VEMediaAsset *> *)missingFiles
+{
+  NSMutableArray<VEMediaAsset *> *missing =
+    [NSMutableArray arrayWithArray: [_project missingAssets]];
+  for (NSString *path in [_project missingEffectFiles])
+    {
+      VEMediaAsset *file = [[VEMediaAsset new] autorelease];
+      file.name = [path lastPathComponent];
+      file.fileURL = [NSURL fileURLWithPath: path];
+      [missing addObject: file];
+    }
+  return missing;
+}
+
+/* All clips that use the LUT, in one step. */
+- (BOOL)relinkEffectFile:(NSString *)path to:(NSString *)place
+{
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  for (VEClip *clip in [_project.timeline allClips])
+    if ([[clip.effects valueForKey: @"filePath"] containsObject: path])
+      [parts addObject: [[[VEClipStateCommand alloc]
+        initWithTimeline: _project.timeline
+                  clipID: clip.uniqueID
+                    name: _(@"Choose LUT")
+                mutation: ^(VEClip *changed) {
+                  for (VEEffect *effect in changed.effects)
+                    if ([effect.filePath isEqualToString: path])
+                      effect.filePath = place;
+                }] autorelease]];
+  if ([parts count] == 0)
+    return NO;
+  VEGroupCommand *cmd =
+    [[[VEGroupCommand alloc] initWithName: _(@"Choose LUT")
+                                 commands: parts] autorelease];
+  return [_commandStack executeCommand: cmd];
+}
+
 - (void)showRelinkDialog
 {
-  NSArray *missing = [_project missingAssets];
+  NSArray *missing = [self missingFiles];
   if ([missing count] == 0)
     return;
   [VERelinkDialog presentWithAssets: missing delegate: self];
@@ -378,9 +418,16 @@
 - (void)relinkDialog:(VERelinkDialog *)dialog didRelinkAsset:(VEMediaAsset *)asset toURL:(NSURL *)url
 {
   (void)dialog;
-  if (![_project relinkAsset: asset withURL: url])
+  if ([_project assetWithID: asset.uniqueID] == nil)
+    {
+      if (![self relinkEffectFile: [asset.fileURL path] to: [url path]])
+        return;
+      asset.fileURL = url;   /* for the list in the dialog */
+    }
+  else if ([_project relinkAsset: asset withURL: url])
+    [self setDirty: YES];
+  else
     return;
-  [self setDirty: YES];
   /* Once for all files that were found together, and while the dialog is
    * still up. */
   [NSObject cancelPreviousPerformRequestsWithTarget: self

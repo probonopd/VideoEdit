@@ -37,6 +37,10 @@ typedef NS_ENUM(NSInteger, VERelinkResult)
 @property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *results;
 @property (nonatomic, assign) id<VERelinkDialogDelegate> relinkDelegate;
 
+/* Whether a file is a LUT; anything else is media. LUTs are no assets of
+ * the project, but the dialog is given one for each that is missing. */
++ (BOOL)isLookupTable:(NSURL *)url;
+
 + (void)presentWithAssets:(NSArray<VEMediaAsset *> *)missingAssets
                 delegate:(id<VERelinkDialogDelegate>)delegate;
 

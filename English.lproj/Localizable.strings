@@ -1158,6 +1158,7 @@
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video.";
 "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now." = "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now.";
 "No media is missing." = "No media is missing.";
+"The missing file is a LUT; this one is not." = "The missing file is a LUT; this one is not.";
 "Choose LUT" = "Choose LUT";
 "Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Choose a video effect for the clip, such as Brightness, Blur or a LUT";
 "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look.";

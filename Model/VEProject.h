@@ -60,6 +60,8 @@ typedef NS_ENUM(NSInteger, VEProjectError)
 @property (nonatomic, readonly) BOOL hasMissingAssets;
 @property (nonatomic, readonly) NSArray<VEMediaAsset *> *missingAssets;
 
+/* The files that effects read, such as LUTs, which are not there. */
+- (NSArray<NSString *> *)missingEffectFiles;
 /* Relinks asset to newURL and returns YES on success. */
 - (BOOL)relinkAsset:(VEMediaAsset *)asset withURL:(NSURL *)newURL;
 

@@ -1158,6 +1158,7 @@
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "Die Loudness, die erreicht werden soll, in LUFS: -23 ist der Standard im europäischen Fernsehen, -14 ist für Webvideos üblich.";
 "The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now." = "Die Datei dieses Clips fehlt: %@. Wählen Sie im Menü „Clip“ den Befehl „Fehlende Medien suchen“, um zu zeigen, wo sie jetzt ist.";
 "No media is missing." = "Es fehlen keine Medien.";
+"The missing file is a LUT; this one is not." = "Die fehlende Datei ist eine LUT, diese nicht.";
 "Choose LUT" = "LUT wählen";
 "Choose a video effect for the clip, such as Brightness, Blur or a LUT" = "Einen Videoeffekt für den Clip wählen, etwa Helligkeit, Weichzeichnen oder eine LUT";
 "Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look." = "Lookup-Tabelle: eine Datei, die für jede Farbe angibt, welche an ihre Stelle tritt. Kameras und Koloristen geben damit einen Look weiter.";
