@@ -44,6 +44,11 @@ extern NSString * const VEExportAudioOnlyKey;         /* NSNumber BOOL */
  * starts the export adds them to the finished file. */
 extern NSString * const VEExportIncludeChaptersKey;
 
+/* NSArray of "name=value" NSStrings that are given to melt's consumer after
+ * all others as they are, for a caller that renders a part of a film (its
+ * sound alone, some of its frames) and joins the parts itself. */
+extern NSString * const VEExportConsumerArgumentsKey;
+
 typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
 {
   VEExportWatermarkPositionTopLeft = 0,

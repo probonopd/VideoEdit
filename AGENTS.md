@@ -452,6 +452,40 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   13 pt, so titles ignored the chosen size.
   `t_Controllers_TitlePreview` checks the size and fails with such a theme.
 
+## Export without encoding (smart copy)
+
+- `VEFilmExport` asks `VECopyPlan` (Model, Foundation only) which frames of
+  the film are the pictures of a file as they are; `VESmartCopy` copies those
+  packets with ffmpeg, lets melt render only the others and joins all. The
+  plan's header lists every reason against a copy; `t_Model_CopyPlan` holds
+  them, `t_Controllers_SmartCopy` compares whole films with the slow export.
+- Anything new that changes a picture (an effect, an overlay, a setting of
+  the export) needs a rule in `VECopyPlan`, or it is missing in copied
+  stretches. When in doubt the plan says no.
+- The film is checked before it gets its name (frame count, strict decoding
+  over every seam, the first picture of every copied stretch against its
+  file). A film that fails is rendered whole, and the log says why.
+- Frames of our encoder go between copied ones only when it writes the
+  file's parameter sets byte for byte (`VECopyProbe` tries); otherwise only
+  cuts at group borders are copied. `defaults write VideoEdit
+  SmartCopyMixesEncoders YES` allows parameter sets that change on the way
+  (`avc3`), which not every player reads; never for HEVC.
+- A copy begins only at an IDR picture; the key flag of a container is not
+  enough, later pictures may look behind such a picture. `VECopyProbe` lists
+  the IDR pictures and all parameter sets in one pass without decoding. A
+  file with an edit list that hides pictures, a turned one, one with a
+  variable frame rate, open groups or a second set of parameters is never
+  copied.
+- Not every key picture of a Matroska file is in its index: a jump with
+  `-noaccurate_seek` can land a group early. Check pictures with an exact
+  jump.
+- Compare pictures of two files by their order (`settb=1/30,setpts=N`), not
+  by time: a Matroska file counts in milliseconds and every third pair is a
+  neighbour.
+- A transport stream of two or three small pictures cannot be read back
+  unless its tables are repeated (`pat_period`), and `-ss` before a copy
+  needs `-copypriorss 0`, or the copy begins a group early.
+
 ## Git
 
 - Commit directly to `main` (this repo has no `dev` branch). Commit and
