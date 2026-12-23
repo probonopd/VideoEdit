@@ -365,7 +365,7 @@ static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
              @selector(relinkDialogDidIgnoreAsset:asset:)])
         [self.relinkDelegate relinkDialogDidIgnoreAsset: self asset: asset];
     }
-  [self.tableView reloadData];
+  [self close];
 }
 
 - (void)done:(id)sender

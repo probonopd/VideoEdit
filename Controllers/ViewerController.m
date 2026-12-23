@@ -86,6 +86,7 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)stepForward:(id)sender;
 - (void)gotoEnd:(id)sender;
 - (void)seekChanged:(id)sender;
+- (double)frameNearest:(double)time;
 - (void)volumeChanged:(id)sender;
 - (void)toggleFullscreen:(id)sender;
 - (void)setInPointAction:(id)sender;
@@ -936,7 +937,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)seekChanged:(id)sender
 {
   (void)sender;
-  double position = [_seekBar doubleValue];
+  double position = [self frameNearest: [_seekBar doubleValue]];
   if ([self isPlaying])
     {
       /* Restart the clock from the new spot instead of fighting the drag. */
@@ -958,14 +959,24 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
 #pragma mark - Range actions
 
+/* The picture that is shown lasts one frame; a mark or a seek between two
+ * frames would cut where nothing begins. */
+- (double)frameNearest:(double)time
+{
+  double fps = [_engine frameRate];
+  return round(time * fps) / fps;
+}
+
 - (void)setInPointAction:(id)sender
 {
   (void)sender;
   if (!_sourceMode)
     return;
-  /* Toggle: clicking Set In again unsets the point. A set flag (not the
-   * value) tracks this, so position 0 remains a valid in point. */
-  if (_inPointSet)
+  /* Pressed again at the same place it takes the mark away, elsewhere it
+   * moves it. A set flag (not the value) tracks this, so position 0
+   * remains a valid in point. */
+  double mark = MIN([self frameNearest: _position], _outPoint);
+  if (_inPointSet && fabs(mark - _inPoint) < 0.001)
     {
       _inPointSet = NO;
       _inPoint = 0.0;
@@ -973,7 +984,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   else
     {
       _inPointSet = YES;
-      _inPoint = MIN(_position, _outPoint);
+      _inPoint = mark;
     }
   [self rememberMarkedRange];
   [self updateRangeDisplay];
@@ -986,9 +997,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   (void)sender;
   if (!_sourceMode)
     return;
-  /* Toggle: clicking Set Out again unsets the point. A set flag (not the
-   * value) tracks this, so the clip end remains a valid out point. */
-  if (_outPointSet)
+  double mark = MAX([self frameNearest: _position], _inPoint);
+  if (_outPointSet && fabs(mark - _outPoint) < 0.001)
     {
       _outPointSet = NO;
       _outPoint = _duration;
@@ -996,7 +1006,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   else
     {
       _outPointSet = YES;
-      _outPoint = MAX(_position, _inPoint);
+      _outPoint = MIN(mark, _duration);
     }
   [self rememberMarkedRange];
   [self updateRangeDisplay];

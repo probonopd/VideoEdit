@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "InspectorController.h"
 #import "MainWindowController.h"
 #import "MediaLibraryController.h"
 #import "TimelineController+Adding.h"
@@ -163,9 +164,16 @@ int main(void)
   [viewer showAsset: a];
   PASS(fabs([viewer inPoint] - 1.0) < 1e-9 && fabs([viewer outPoint] - 2.0)
          < 1e-9, "and the marks are still there when it is shown again");
+  [viewer setPosition: 1.417];
   press(viewer, @"Set In");
+  PASS(fabs([viewer inPoint] * 30.0 - 43.0) < 1e-6,
+       "Set In somewhere else moves the mark, onto a frame (%g)",
+       [viewer inPoint]);
+  press(viewer, @"Set In");
+  [viewer setPosition: 2.0];
   press(viewer, @"Set Out");
-  PASS([viewer markedRangeForAsset: a] == nil, "until they are taken away");
+  PASS([viewer markedRangeForAsset: a] == nil,
+       "and pressed again at the same place takes it away");
 
   /* --- one after the other --- */
   [browser selectAssets: @[ a ]];
@@ -404,6 +412,19 @@ int main(void)
   b.fileURL = [NSURL fileURLWithPath: blue];
   [document showRelinkedMedia];
   PASS([film.missingFiles count] == 0, "once found it is marked no more");
+
+  /* --- a deleted clip leaves the inspector --- */
+  InspectorController *inspector = document.inspectorController;
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  film.selectedClipIDs = [timeline.mainTrack.clips valueForKey: @"uniqueID"];
+  [controller timelineViewDidChangeSelection: film];
+  PASS([[inspector shownClips] count] == 2, "the inspector shows the selected clips");
+  [controller timelineViewDidRequestDeleteSelected: film];
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  PASS([[inspector shownClips] count] == 0, "and no longer when they are deleted");
+  [stack undo];
 
   [document close];
   [document release];
