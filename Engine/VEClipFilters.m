@@ -296,6 +296,12 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out)
       service = @"avfilter.lut3d";
       settings = @{ @"av.file": effect.filePath };
     }
+  else if ([eid isEqualToString: @"clicks"])
+    {
+      /* The file is the one with the rings, see VEClickRings. */
+      service = @"avfilter.subtitles";
+      settings = @{ @"av.filename": effect.filePath ?: @"" };
+    }
   else if ([eid isEqualToString: @"grade"])
     {
       /* The nine numbers of a grade are named the same way in the model
