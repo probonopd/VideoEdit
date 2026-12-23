@@ -61,6 +61,9 @@
   /* What cannot be shown because its file is gone or unreadable. */
   NSMutableArray<NSString *> *_clipsWithoutMedia;
   NSMutableArray<NSString *> *_missingFiles;
+  /* The files of the film, and whether they were there for this graph. */
+  NSMutableDictionary<NSString *, NSNumber *> *_filesThere;
+  NSTimeInterval _filesLookedAt;
 
   double _fps;
   int _width;
@@ -129,6 +132,7 @@ static NSError *VEMissingServiceError(NSString *service)
       _listeners = [[NSMutableArray alloc] init];
       _clipsWithoutMedia = [[NSMutableArray alloc] init];
       _missingFiles = [[NSMutableArray alloc] init];
+      _filesThere = [[NSMutableDictionary alloc] init];
       _titlePictures = [[NSMutableDictionary alloc] init];
       _titlesInUse = [[NSMutableSet alloc] init];
       _lumaMaps = [[NSMutableDictionary alloc] init];
@@ -158,6 +162,7 @@ static NSError *VEMissingServiceError(NSString *service)
   [_subtitleFilePath release];
   [_clipsWithoutMedia release];
   [_missingFiles release];
+  [_filesThere release];
   [_titlePictures release];
   [_titlesInUse release];
   [_lumaMaps release];
@@ -201,6 +206,7 @@ static NSError *VEMissingServiceError(NSString *service)
   [_titlesInUse removeAllObjects];
   [_clipsWithoutMedia removeAllObjects];
   [_missingFiles removeAllObjects];
+  [_filesThere removeAllObjects];
   [self invalidateFrameCache];
   _durationSeconds = 0.0;
 }
@@ -533,6 +539,8 @@ static NSError *VEMissingServiceError(NSString *service)
       /* Pictures of a file that is gone would open and show nothing. */
       BOOL there = [[NSFileManager defaultManager]
         isReadableFileAtPath: asset.fileURL.path ?: @""];
+      if (asset.fileURL.path != nil)
+        _filesThere[asset.fileURL.path] = @(there);
       if (_useProxies)
         {
           NSString *proxyPath = [[VEProxyManager sharedManager] proxyPathForAsset: asset];
@@ -1923,8 +1931,25 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   _frameCacheBytes += bytes;
 }
 
+/* A disk can be taken away, and come back, while the film is open. */
+- (void)lookAfterFiles
+{
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (fabs(now - _filesLookedAt) < 2.0)
+    return;
+  _filesLookedAt = now;
+  for (NSString *path in _filesThere)
+    if ((access([path fileSystemRepresentation], R_OK) == 0)
+          != [_filesThere[path] boolValue])
+      {
+        [self projectDidChange];
+        return;
+      }
+}
+
 - (NSImage *)renderFrameAtTime:(double)seconds
 {
+  [self lookAfterFiles];
   if (![self graphIsReady])
     return nil;
   int frame = [self frameNumberAtTime: seconds];
