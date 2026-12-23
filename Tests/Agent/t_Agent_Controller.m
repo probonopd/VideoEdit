@@ -572,6 +572,14 @@ TestPreferences (VideoDocument *film)
                   @"Preferences"),
         "the tools are there all the same, and say it too");
 
+  [ButtonTitled (content, _(@"Copy Connection Command")) performClick: nil];
+  NSString *command = [[NSPasteboard generalPasteboard]
+    stringForType: NSStringPboardType];
+  PASS ([[command lastPathComponent] isEqual: @"videoedit-mcp"]
+          && [[NSFileManager defaultManager]
+               isExecutableFileAtPath: command],
+        "the command that is copied can be run (%s)", [command UTF8String]);
+
   [control performClick: nil];
   PASS (agent.serving && [VEPreferences sharedPreferences].agentControlAllowed
           && [pictures isEnabled], "a click turns it on");
