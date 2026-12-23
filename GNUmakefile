@@ -54,15 +54,22 @@ include $(GNUSTEP_MAKEFILES)/application.make
 
 #
 # Toolbar icons: SVG sources in Resources/Icons/src, PNGs generated at 32x32.
-# The PNGs are not kept in git because ImageMagick embeds dates, so every
-# rebuild would change them; building therefore needs convert.
+# The PNGs are not kept in git because converters may embed dates, so every
+# rebuild would change them; building therefore needs svgconvert, which is
+# part of gershwin-components. Without it the build stops, so that no
+# application is made without its icons.
 # before-all is the gnustep-make hook that runs ahead of the resource copy.
 # Declared after application.make so before-all is not the default target.
 #
+SVGCONVERT := $(shell command -v svgconvert 2>/dev/null || { test -x /System/Library/Tools/svgconvert && echo /System/Library/Tools/svgconvert; })
+REQUIRE_SVGCONVERT = @test -n "$(SVGCONVERT)" || { echo "error: svgconvert not found in PATH or /System/Library/Tools; build and install svgconvert/ from gershwin-components first" >&2; exit 1; }
+
 before-all:: $(ICONS) $(patsubst Resources/Icons/src/%.svg,Resources/Icons/%.png,$(wildcard Resources/Icons/src/*.svg))
 
 Resources/Icons/%.png: Resources/Icons/src/%.svg
-	convert -background none -define png:color-type=6 $< -resize 32x32! $@
+	$(REQUIRE_SVGCONVERT)
+	$(SVGCONVERT) -background none $< -resize 32x32! $@
 
 Resources/%.png: Resources/%.svg
-	rsvg-convert -w 256 -h 256 $< -o $@
+	$(REQUIRE_SVGCONVERT)
+	$(SVGCONVERT) -background none $< -resize 256x256! $@
