@@ -129,7 +129,7 @@ int main(int argc, char **argv)
         @"ultrafast -g 250 -c:a aac -ac 2 '%@'", rates[i], minutes * 60,
         i ? 44100 : 48000, minutes * 60, source]);
       check(minutes, 25.0, source, values[i], 1);
-      check(minutes, i ? 29.97 : 30.0, source, values[i], minutes * 2);
+      check(minutes, i ? 29.97 : 30.0, source, values[i], 120);
     }
   VETestCleanupFixtures();
   [arp release];

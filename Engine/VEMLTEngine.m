@@ -829,6 +829,23 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
   return producer;
 }
 
+/* A clip begins and ends on the frames nearest to its times. Its length is
+ * what lies between: rounded by itself it would move everything after it
+ * by a part of a frame, clip by clip, away from the titles, the music and
+ * the subtitles. */
+- (int)framesOfClip:(VEClip *)clip
+{
+  return MAX(1, VEFrameForSeconds(clip.timelineEnd, _fps)
+                - VEFrameForSeconds(clip.timelineStart, _fps));
+}
+
+/* How many frames two clips of the storyline have in common. */
+- (int)framesOfClip:(VEClip *)clip before:(VEClip *)next
+{
+  return MAX(0, VEFrameForSeconds(clip.timelineEnd, _fps)
+                - VEFrameForSeconds(next.timelineStart, _fps));
+}
+
 /* A clip is a small playlist of its own with everything that is set on
  * the clip attached to it, so its settings count from the clip's first
  * frame and stay with it wherever its frames are used: a mix takes them
@@ -838,7 +855,7 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
                      heldFrames:(int)heldFrames
                           error:(NSError **)error
 {
-  int lengthFrames = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+  int lengthFrames = [self framesOfClip: clip];
   mlt_producer media = [self mediaOfClip: clip onTrack: track
                             lengthFrames: lengthFrames error: error];
   if (media == NULL)
@@ -1269,17 +1286,15 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
                               toPlaylist:(mlt_playlist)playlist
                                    error:(NSError **)error
 {
-  VETimeline *timeline = _project.timeline;
   int count = (int) [clips count];
   for (int i = count - 1; i >= 0; i--)
     {
       VEClip *clip = clips[i];
-      int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      int length = [self framesOfClip: clip];
       VETransitionModel *out = VEVisibleTransition(clip.transitionOut);
       if (out != nil && i + 1 < count && [out overlapsClips])
         {
-          int frames =
-            VEFrameForSeconds([timeline overlapAfterClip: clip], _fps);
+          int frames = [self framesOfClip: clip before: clips[i + 1]];
           if (frames > 0
               && ![self mixEntry: i withNextFor: frames transition: out
                      colourFirst: NO inPlaylist: playlist error: error])
@@ -1287,8 +1302,7 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
         }
       else if (out != nil && i + 1 < count)
         {
-          int nextLength =
-            MAX(1, VEFrameForSeconds(clips[i + 1].timelineDuration, _fps));
+          int nextLength = [self framesOfClip: clips[i + 1]];
           int half = MIN(VEFrameForSeconds(out.durationSeconds / 2.0, _fps),
                          MIN(length, nextLength) / 2);
           if (half > 0
@@ -1329,23 +1343,24 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
 }
 
 /* How many frames of a clip's end lie under a picture that moves in. */
-- (int)heldFramesOfClip:(VEClip *)clip
+- (int)heldFramesOfClip:(VEClip *)clip before:(VEClip *)next
 {
-  if (![VETransitionModel isMoveTransitionID: clip.transitionOut.transitionID])
+  if (next == nil || ![VETransitionModel
+                        isMoveTransitionID: clip.transitionOut.transitionID])
     return 0;
-  return VEFrameForSeconds([_project.timeline overlapAfterClip: clip], _fps);
+  return [self framesOfClip: clip before: next];
 }
 
 - (BOOL)append:(VEClip *)clip
+        before:(VEClip *)next
        onTrack:(VETrack *)track
             to:(mlt_playlist)playlist
          error:(NSError **)error
 {
-  BOOL storyline = track.kind == VETrackKindMain;
   mlt_producer producer =
     [self producerForClip: clip
                   onTrack: track
-               heldFrames: storyline ? [self heldFramesOfClip: clip] : 0
+               heldFrames: [self heldFramesOfClip: clip before: next]
                     error: error];
   if (producer == NULL)
     return NO;
@@ -1362,10 +1377,13 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
   mlt_playlist playlist = [self playlist: error];
   if (playlist == NULL)
     return NULL;
-  for (VEClip *clip in track.clips)
-    if (![self append: clip onTrack: track to: playlist error: error])
+  NSArray<VEClip *> *clips = track.clips;
+  NSUInteger count = [clips count];
+  for (NSUInteger i = 0; i < count; i++)
+    if (![self append: clips[i] before: i + 1 < count ? clips[i + 1] : nil
+              onTrack: track to: playlist error: error])
       return NULL;
-  if (![self applyStorylineTransitionsOfClips: track.clips
+  if (![self applyStorylineTransitionsOfClips: clips
                                    toPlaylist: playlist
                                         error: error])
     return NULL;
@@ -1388,7 +1406,8 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
                           mlt_playlist_producer(playlist));
       if (gap > 0)
         mlt_playlist_blank(playlist, gap - 1);
-      if (![self append: clip onTrack: track to: playlist error: error])
+      if (![self append: clip before: nil onTrack: track to: playlist
+                  error: error])
         return NULL;
     }
   return playlist;
@@ -1482,7 +1501,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   for (VEClip *clip in clips)
     {
       int first = VEFrameForSeconds(clip.timelineStart, _fps);
-      int length = MAX(1, VEFrameForSeconds(clip.timelineDuration, _fps));
+      int length = [self framesOfClip: clip];
       if (![self plantCompositorAtSlot: slot blendMode: clip.blendMode
                                   from: first to: first + length - 1
                                  error: error])
