@@ -117,7 +117,10 @@ TestImport (VideoDocument *film)
                                        VETestWAV (), VETestRedMP4 () ]);
   PASS (job[@"job"] != nil && [film.project.assets count] == 0,
         "an import is a job");
+  PASS ([job[@"document"] isEqual: film.identifier]
+          && [job[@"filmName"] length] > 0, "of a film that it names");
   NSDictionary *end = Wait (job);
+  PASS_EQUAL (end[@"document"], film.identifier, "until its end");
   NSDictionary *result = end[@"result"];
   PASS ([end[@"state"] isEqual: @"done"]
           && [result[@"imported"] count] == 2
@@ -531,7 +534,7 @@ TestNewProject (void)
          [[NSDocumentController sharedDocumentController] documents])
     if ([document.identifier isEqual: entry[@"document"]])
       made = document;
-  PASS_EQUAL (entry[@"name"], @"Holiday", "a new film has its name");
+  PASS_EQUAL (entry[@"filmName"], @"Holiday", "a new film has its name");
   PASS_EQUAL ([[made.mainWindowController window] title], @"Holiday",
               "which its window shows");
   PASS (made.project.settings.width == 1080

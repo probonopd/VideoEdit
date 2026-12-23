@@ -189,7 +189,7 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
       VEMediaAsset *asset = [film.mediaLibraryController assetForFile: path];
       if (asset != nil)
         [[added containsObject: asset] ? imported : there addObject:
-          @{ @"id": asset.uniqueID, @"name": asset.name ?: @"",
+          @{ @"id": asset.uniqueID, @"filmText": asset.name ?: @"",
              @"path": path }];
       else
         [failed addObject: @{ @"path": path, @"reason":

@@ -22,6 +22,12 @@
                            from:(double)from to:(double)to
                      characters:(NSUInteger)most;
 
+/* Where nothing is heard; what is not in the sounds counts as heard. */
++ (NSArray<NSArray<NSNumber *> *> *)
+    silenceOfFootage:(NSArray<VEAgentFootage *> *)footage
+              sounds:(NSDictionary<NSString *, NSDictionary *> *)sounds
+                from:(double)from to:(double)to;
+
 /* "upper right" for an area of the frame. */
 + (NSString *)wordsForArea:(NSArray<NSNumber *> *)area;
 

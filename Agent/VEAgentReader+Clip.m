@@ -140,7 +140,12 @@
 
 + (NSDictionary *)titleOfClip:(VEClip *)clip
 {
-  /* The keys of the project file are the names here too. */
+  /* The keys of the project file are the names here too, but for the words.
+   * Any other text is a color or a word such as "left". */
+  NSCharacterSet *no =
+    [[NSCharacterSet characterSetWithCharactersInString:
+      @"#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]
+        invertedSet];
   NSMutableDictionary *title = [NSMutableDictionary dictionary];
   for (NSString *key in clip.titlePayload)
     {
@@ -149,7 +154,14 @@
         title[key] = value;
       else if ([value isKindOfClass: [NSNumber class]])
         title[key] = VEAgentValue ([value doubleValue]);
-      else if ([value isKindOfClass: [NSString class]])
+      else if (![value isKindOfClass: [NSString class]])
+        continue;
+      else if ([key isEqualToString: VETitleTextKey])
+        title[@"filmText"] = value;
+      else if ([key isEqualToString: VETitleFontNameKey])
+        title[@"filmFont"] = value;
+      else if ([value length] <= 20
+               && [value rangeOfCharacterFromSet: no].location == NSNotFound)
         title[key] = value;
     }
   return title;
@@ -187,7 +199,7 @@
     {
       NSMutableDictionary *media = [NSMutableDictionary
         dictionaryWithDictionary: @{ @"id": asset.uniqueID,
-          @"name": asset.name ?: @"", 
+          @"filmText": asset.name ?: @"",
           @"missing": asset.fileExists ? @NO : @YES }];
       if (asset.mediaType != VEMediaTypeImage)
         {

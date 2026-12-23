@@ -942,14 +942,17 @@ static double VETitleMoveSeconds(NSDictionary *payload)
   return [payload[VETitleAnimationDurationKey] doubleValue];
 }
 
-/* Several lines that move are credits: they pass through the frame while
- * the clip lasts. A single one comes into its place and stays there. */
 static BOOL VETitleRolls(NSDictionary *payload)
 {
   NSString *text = payload[VETitleTextKey];
   return VETitleMoveSeconds(payload) > 0.0
     && [text isKindOfClass: [NSString class]]
     && [text rangeOfString: @"\n"].location != NSNotFound;
+}
+
++ (BOOL)titlePayloadRolls:(NSDictionary *)payload
+{
+  return VETitleRolls(payload);
 }
 
 + (NSSize)sizeOfTitlePayload:(NSDictionary *)payload

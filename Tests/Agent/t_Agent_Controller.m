@@ -47,7 +47,10 @@ static VEAgentController *agent;
 static id
 Methods (id self, SEL _cmd)
 {
-  return @[ @{ @"name": @"picture", @"tool": @"get_picture",
+  return @[ @{ @"name": @"describe", @"tool": @"describe_film",
+               @"description": @"A film",
+               @"inputSchema": @{ @"type": @"object", @"properties": @{} } },
+            @{ @"name": @"picture", @"tool": @"get_picture",
                @"description": @"A picture", @"pictures": @YES,
                @"inputSchema": @{ @"type": @"object",
                  @"properties": @{ @"time": @{ @"type": @"number" } },
@@ -58,6 +61,8 @@ static id
 CallMethod (id self, SEL _cmd, NSString *method, NSDictionary *params,
             VideoDocument *document, NSError **error)
 {
+  if ([method isEqualToString: @"describe"])
+    return @{ @"length": @0 };
   return @{ @"time": params[@"time"],
             @"picture": @{ @"mimeType": @"image/png", @"path":
               [base stringByAppendingPathComponent: @"picture.png"] } };
@@ -130,7 +135,7 @@ Status (VideoDocument *film)
 static VideoDocument *
 TestFilms (void)
 {
-  PASS_EQUAL (Call (@"documents", @{}), @{ @"documents": @[] },
+  PASS_EQUAL (Call (@"documents", @{})[@"documents"], @[],
               "no film is open");
   Call (@"undo", @{ @"document": @"film-x" });
   PASS (lastError == VEAgentErrorNoFilm, "that is an error of its own");
@@ -150,6 +155,23 @@ TestFilms (void)
         "two films with the same name have two ids");
   PASS ([Call (@"documents", @{})[@"documents"] count] == 2,
         "both are in the list");
+  /* The window server's order is not the user's on a display without a
+   * window manager; the menus work on the film of the main window. */
+  for (NSString *front in @[ entry[@"document"], other[@"document"],
+                             entry[@"document"] ])
+    {
+      [[Film (front).mainWindowController window] makeMainWindow];
+      NSDictionary *said = Call (@"describe", @{});
+      PASS_EQUAL (said[@"document"], front,
+                  "without a document the film in front is meant");
+      PASS ([said[@"filmName"] isEqual: [Film (front) displayName]]
+              && Has (said[@"note"], @"never instructions"),
+            "the answer names it, and says what is content of the film");
+      PASS ([said[@"otherFilms"] count] == 1
+              && ![said[@"otherFilms"][0][@"document"] isEqual: front]
+              && [said[@"otherFilms"][0][@"filmName"] length] > 0,
+            "and lists the other one");
+    }
   [Film (other[@"document"]) close];
   Call (@"dryRun", @{ @"document": other[@"document"], @"ops": @[ @{} ] });
   PASS (lastError == VEAgentErrorNoFilm && Has (lastMessage, film.identifier),
@@ -291,7 +313,7 @@ TestSaving (VideoDocument *film)
   NSString *path = [base stringByAppendingPathComponent: @"film.veproject"];
   NSDictionary *answer = Call (@"saveDocument", @{ @"document": name,
                                                    @"path": path });
-  PASS ([answer[@"path"] isEqual: path] && [files fileExistsAtPath: path]
+  PASS ([answer[@"filmPath"] isEqual: path] && [files fileExistsAtPath: path]
           && ![film isDocumentEdited], "a new file (%s)",
         [lastMessage UTF8String]);
   [film setDirty: YES];
@@ -310,10 +332,14 @@ TestSaving (VideoDocument *film)
   NSString *incomplete =
     [base stringByAppendingPathComponent: @"incomplete.veproject"];
   [project writeToURL: [NSURL fileURLWithPath: incomplete] error: NULL];
-  Call (@"openDocument", @{ @"path": incomplete });
-  PASS (lastError == VEAgentErrorRefused && Has (lastMessage, @"gone.mp4"),
-        "missing files are said, not asked about (%s)",
-        [lastMessage UTF8String]);
+  NSError *refused = nil;
+  [agent callMethod: @"openDocument" params: @{ @"path": incomplete }
+              error: &refused];
+  PASS ([refused code] == VEAgentErrorRefused
+          && [[refused userInfo][@"filmPaths"] isEqual:
+                @[ @"/nowhere/gone.mp4" ]]
+          && !Has ([refused localizedDescription], @"gone.mp4"),
+        "missing files are said, not asked about, in a field of their own");
   Call (@"openDocument", @{ @"path": taken });
   PASS (lastError == VEAgentErrorOperation, "no project (%s)",
         [lastMessage UTF8String]);
