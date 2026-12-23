@@ -145,6 +145,12 @@ static const NSUInteger kManyFiles = 20;
 
 - (void)importFiles:(NSArray<NSURL *> *)urls
 {
+  [self importFiles: urls thenPlace: nil];
+}
+
+- (void)importFiles:(NSArray<NSURL *> *)urls
+          thenPlace:(void (^)(NSArray<VEMediaAsset *> *assets))place
+{
   if ([urls count] == 0 || _document == nil)
     return;
 
@@ -174,17 +180,45 @@ static const NSUInteger kManyFiles = 20;
   if ([known count] > 0)
     [_browserView selectAssets: known];
   if ([unknown count] == 0)
-    return;
+    {
+      if (place != nil)
+        place(known);
+      return;
+    }
+  void (^done)(NSArray<VEMediaAsset *> *) = nil;
+  if (place != nil)
+    done = [[^(NSArray<VEMediaAsset *> *imported)
+      {
+        [self place: place assets: [known arrayByAddingObjectsFromArray:
+                                      imported]
+            ofFiles: files];
+      } copy] autorelease];
 
   /* The files of one folder in such number may be the wrong folder. Asked
    * only when the file dialog or the drag this comes from is over. */
   NSString *folder = [[urls firstObject] path];
   if ([urls count] < [files count] && [unknown count] > kManyFiles)
     [self performSelector: @selector(importManyFiles:)
-               withObject: @[ unknown, [folder lastPathComponent] ]
+               withObject: [NSArray arrayWithObjects: unknown,
+                              [folder lastPathComponent], done, nil]
                afterDelay: 0.0];
   else
-    [self startImport: unknown];
+    [self startImport: unknown thenPlace: done];
+}
+
+- (void)place:(void (^)(NSArray<VEMediaAsset *> *))place
+       assets:(NSArray<VEMediaAsset *> *)assets
+      ofFiles:(NSArray<NSURL *> *)files
+{
+  NSMutableArray<VEMediaAsset *> *ordered = [NSMutableArray array];
+  for (NSURL *file in files)
+    for (VEMediaAsset *asset in assets)
+      if ([[[asset.fileURL path] stringByStandardizingPath]
+            isEqualToString: [[file path] stringByStandardizingPath]]
+          && ![ordered containsObject: asset])
+        [ordered addObject: asset];
+  if ([ordered count] > 0)
+    place(ordered);
 }
 
 - (void)importManyFiles:(NSArray *)filesAndFolder
@@ -192,7 +226,8 @@ static const NSUInteger kManyFiles = 20;
   NSArray<NSURL *> *files = filesAndFolder[0];
   if (_document != nil
       && [self confirmImportOfCount: [files count] from: filesAndFolder[1]])
-    [self startImport: files];
+    [self startImport: files
+            thenPlace: [filesAndFolder count] > 2 ? filesAndFolder[2] : nil];
 }
 
 - (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder
@@ -210,13 +245,20 @@ static const NSUInteger kManyFiles = 20;
 }
 
 - (void)startImport:(NSArray<NSURL *> *)unknown
+          thenPlace:(void (^)(NSArray<VEMediaAsset *> *))place
 {
   [self prepareToShowProgress];
   [_importQueue importFiles: unknown
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,
                           NSDictionary<NSURL *, NSError *> *errors)
     {
-      [self handleImportCompletion: assets errors: errors];
+      if (place == nil || _document == nil)
+        {
+          [self handleImportCompletion: assets errors: errors];
+          return;
+        }
+      place(assets);
+      [self finishImportOfCount: [assets count] errors: errors];
     }];
 }
 
@@ -319,12 +361,17 @@ static const NSUInteger kManyFiles = 20;
   /* The project may have been closed in the meantime. */
   if (_document == nil)
     return;
+  [self addImportedAssets: assets];
+  [self finishImportOfCount: [assets count] errors: errors];
+}
+
+- (void)finishImportOfCount:(NSUInteger)count
+                     errors:(NSDictionary<NSURL *, NSError *> *)errors
+{
   if (![_importQueue isImporting])
     [_browserView showActivity: nil fraction: 0.0];
-
-  [self addImportedAssets: assets];
   if ([errors count] > 0)
-    [self tellAboutFailures: errors imported: [assets count]];
+    [self tellAboutFailures: errors imported: count];
 }
 
 /* Files that could not be read are said out loud by name, not only

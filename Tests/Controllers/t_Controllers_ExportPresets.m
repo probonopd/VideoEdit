@@ -161,6 +161,9 @@ int main(void)
   Choose(panel, @"Screen Recording");
   PASS_EQUAL(Size(panel), @"2560x1440@25",
              "a recorded screen is not made smaller, which blurs its text");
+  PASS([[[panel valueForKey: @"estimateLabel"] stringValue]
+         rangeOfString: @"at most"].location != NSNotFound,
+       "a screen that stands still needs less than is announced");
   project.settings.width = 1080;
   project.settings.height = 1920;
 

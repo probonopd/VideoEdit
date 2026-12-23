@@ -36,6 +36,8 @@ enum
 - (void)addKeystrokeCaptions:(id)sender;
 - (void)zoomToArea:(id)sender;
 - (void)hideArea:(id)sender;
+- (void)matchColor:(id)sender;
+- (void)setWhiteBalance:(id)sender;
 - (void)hideAreaFromPlayhead:(id)sender;
 - (void)zoomToClicks:(id)sender;
 - (void)removeZoom:(id)sender;
@@ -45,6 +47,8 @@ enum
 
 - (void)rotateClip:(id)sender;
 - (void)flipClip:(id)sender;
+/* The tag is whether the picture fills the frame. */
+- (void)setClipFillsFrame:(id)sender;
 - (void)resetClipRotation:(id)sender;
 
 - (void)toggleClipEffect:(id)sender;

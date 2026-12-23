@@ -136,7 +136,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] Secondary tracks: multi-track model (V1, V2, A1, A2), addTrackOfKind:mediaType,
        VEAddTrackCommand with undo, Add Track toolbar button with dropdown,
        Inspector positioning for overlay clips (X/Y), VEMLTEngine multitrack playlist
-- [x] Audio ducking: VEDuckingEffect model, VEDuckingCommand, MLT volume filter
+- [x] Audio ducking: VEDuckingEffect model, VEClipStateCommand, MLT volume filter
        with animated level, Inspector controls (enable checkbox, reduction slider,
        transition duration slider), auto-applied to background clips during playback
 - [x] Photo auto-motion: VEAutoMotionPreset with 6 presets (none, slowZoomIn,

@@ -34,6 +34,8 @@
  * a part of it that the user draws. All selected clips get it, so that a
  * recording in several pieces is treated as one. */
 - (VEClip *)clipToHideIn;
+/* And the moment of the film at which it is shown for that. */
+- (VEClip *)clipToHideInAtTime:(double *)time;
 /* Hides from the playhead on, and cuts a clip there; or in all of them. */
 - (void)chooseAreaToHideFromPlayhead:(BOOL)fromPlayhead;
 - (void)hideArea:(NSRect)area fromPlayhead:(BOOL)fromPlayhead;

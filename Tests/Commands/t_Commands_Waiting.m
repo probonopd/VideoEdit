@@ -85,6 +85,8 @@ int main(void)
              "eight times as fast");
   PASS_EQUAL(Places(VETrackKindMusic),
              @"5-7(0) 7.25-13.25(4) 13.75-19.75(14)", "and silently");
+  PASS([timeline trackForKind: VETrackKindMain].clips[2].muted
+       && !recording.muted, "the picture that passes quickly is silent, too");
   VEClip *part = [timeline trackForKind: VETrackKindMain].clips[4];
   PASS(fabs([part.scaleKeyframes valueAtTime: 0.0] - 2.0) < 1e-6
        && fabs([part.scaleKeyframes valueAtTime: 0.5] - 2.0) < 1e-6,

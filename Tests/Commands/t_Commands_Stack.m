@@ -11,6 +11,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "VECommandStack.h"
+#import "VEEditingCommands.h"
 
 static NSMutableArray *gLog;
 
@@ -406,6 +407,24 @@ int main(void)
     PASS(gSpyDeallocated == NO, "undo keeps a command only the stack owns");
     [st redo];
     PASS(gSpyDeallocated == NO, "redo keeps it as well");
+  }
+
+  /* --- a group asks each part whether it can be done, at the moment when
+   * the parts before it have been --- */
+  {
+    TestCommand *first =
+      [[[TestCommand alloc] initWithName: @"A" succeeds: YES tag: 301]
+        autorelease];
+    InvalidCommand *invalid =
+      [[[InvalidCommand alloc] initWithName: @"B"] autorelease];
+    VEGroupCommand *group = [[[VEGroupCommand alloc]
+      initWithName: @"Both" commands: @[ first, invalid ]] autorelease];
+    VECommandStack *st = [[VECommandStack new] autorelease];
+    [gLog removeAllObjects];
+    PASS(![st executeCommand: group] && ![st canUndo],
+         "a group with a part that cannot be done is refused");
+    PASS_EQUAL(gLog, (@[ @"exec-301", @"undo-301" ]),
+               "and takes back what it had done");
   }
 
   [arp release];

@@ -127,6 +127,8 @@ int main(void)
 
   VEMediaAsset *video = addAsset(document, @"beach", VEMediaTypeVideo, YES);
   VEMediaAsset *photo = addAsset(document, @"photo", VEMediaTypeImage, NO);
+  photo.width = 400;
+  photo.height = 300;
   VEMediaAsset *song = addAsset(document, @"song", VEMediaTypeAudio, YES);
   VEClip *a = newClip(video, 4.0), *b = newClip(video, 6.0);
   VEClip *c = newClip(photo, 5.0);
@@ -217,6 +219,17 @@ int main(void)
        && NSContainsRect([view.layout clipRectForClip: CLIP(idA) inTrack: main],
                          badge),
        "a slow one has, inside of it");
+  PASS(NSIsEmptyRect([view voiceBadgeRectForClip: CLIP(idA) inTrack: main]),
+       "Enhance Voice is off and shows nothing");
+  [controller setEnhancesVoiceForSelectedClips: YES];
+  NSRect voice = [view voiceBadgeRectForClip: CLIP(idA) inTrack: main];
+  PASS(!NSIsEmptyRect(voice) && NSMaxX(voice) < NSMinX(badge),
+       "switched on it has a badge beside the one for the speed");
+  PASS([[view view: view stringForToolTip: 0
+             point: NSMakePoint(NSMidX(voice), NSMidY(voice)) userData: NULL]
+         rangeOfString: @"Enhance Voice"].length > 0, "that says what it is");
+  [view display];
+  [stack undo];
   [stack undo];
 
   /* --- the speed dialog --- */
@@ -283,6 +296,37 @@ int main(void)
   PASS(!possible(window, @selector(matchDurations:), 0),
        "clips of one length have nothing to match");
   [stack undo];
+
+  /* --- a photo of another shape than the film --- */
+  NSMenuItem *fit = [[[NSMenuItem alloc] initWithTitle: @""
+    action: @selector(setClipFillsFrame:) keyEquivalent: @""] autorelease];
+  NSMenuItem *fill = [[fit copy] autorelease];
+  [fill setTag: YES];
+  view.selectedClipIDs = @[ idA ];
+  PASS(!possible(window, @selector(setClipFillsFrame:), YES),
+       "a clip with the shape of the film cannot fill it more");
+  view.selectedClipIDs = @[ idC, idA ];
+  PASS(possible(window, @selector(setClipFillsFrame:), YES)
+       && [window stateOfItem: fit] == NSOnState,
+       "a photo of 4:3 is fitted into a film of 16:9");
+  [window setClipFillsFrame: fill];
+  PASS(CLIP(idC).fillsFrame && !CLIP(idA).fillsFrame
+       && [window stateOfItem: fill] == NSOnState, "or fills it");
+  [stack undo];
+  PASS(!CLIP(idC).fillsFrame, "and back");
+
+  /* --- one look takes the place of another --- */
+  view.selectedClipIDs = @[ idA ];
+  [controller addEffectWithIDToSelectedClips: @"blur" file: nil];
+  [controller addEffectWithIDToSelectedClips: @"sepia" file: nil];
+  [controller addEffectWithIDToSelectedClips: @"contrast" file: nil];
+  [controller addEffectWithIDToSelectedClips: @"black-white" file: nil];
+  PASS_EQUAL([[CLIP(idA).effects valueForKey: @"effectID"]
+               componentsJoinedByString: @" "], @"blur black-white contrast",
+             "black and white replaces sepia");
+  for (int i = 0; i < 4; i++)
+    [stack undo];
+  PASS([CLIP(idA).effects count] == 0, "and all are undone");
 
   /* --- music that ends with the film --- */
   view.selectedClipIDs = @[ idMusic ];
@@ -361,7 +405,9 @@ int main(void)
   view.selectedClipIDs = @[ idA ];
   for (VEEffectDefinition *effect in [VEEffectCatalog allEffects])
     {
+      /* A look is there completely when it is new. */
       if ([effect.parameters count] == 0
+          || effect.category == VEEffectCategoryLook
           || [@[ @"mask", @"mosaic", @"clicks" ]
                containsObject: effect.effectID])
         continue;

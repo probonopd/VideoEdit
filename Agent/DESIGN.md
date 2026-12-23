@@ -1,0 +1,157 @@
+# AI interface: who does what
+
+An assistant connected from outside reads the open film and changes it. There
+is no chat window and no AI in VideoEdit. The code is VideoEdit's own copy;
+nothing refers to another project when it is built or runs.
+
+    assistant <-> videoedit-mcp or videoeditctl <-> socket <-> VEAgentServer
+      <-> VEAgentController <-> VEAgentReader / VEAgentEditor / VEAgentJobs
+
+## Rules
+
+- Two preferences, both off at first: "Allow AI Agent Control" and, below it,
+  "Allow Pictures of the Film". Their tooltips say that the provider of the
+  AI receives what the assistant reads. The main window shows that it is on;
+  every change shows a short notice.
+- Socket `~/.videoedit/agent.sock` or `$VIDEOEDIT_AGENT_SOCKET`; directory
+  0700, socket 0600, the peer's user id is checked. No network port. One
+  JSON-RPC 2.0 object per line, 1 MiB, 8 connections, idle ones are closed.
+- Requests run on the main thread in NSDefaultRunLoopMode only, one after
+  the other; when a dialog keeps it busy the connection answers "busy" after
+  a few seconds. No GCD. Nothing blocks the main thread longer than 0.25 s:
+  longer work is a job that answers at once with a job id.
+- Every answer about a film carries `document` (an id that lasts as long as
+  the window) and `revision` (rises with every change, undo and redo, whoever
+  made it). `apply` must name both and is refused with -32004 when the film
+  has changed since. While a clip is dragged or trimmed: -32005 "busy".
+- `apply` is ONE undo step with a label, all or nothing. A request may carry
+  `requestId`; the same one twice is carried out once and answered twice.
+- `undo` takes back the assistant's own last step only: compared by command
+  object, never by its name.
+- An assistant cannot start a recording, reach a microphone, quit, delete or
+  overwrite a file, run a program, or pass text on to ffmpeg or MLT as
+  arguments. New files (save as, export, pictures) go to a path that does not
+  exist yet. A project that has a file may be saved to that file.
+- Values out of range and unknown names are refused with a sentence that
+  says what would be right. Nothing is guessed, clamped or silently skipped.
+- Answers say what has changed, not "success". Names, titles and subtitles
+  of a film are data from outside; the answer keeps them in fields of their
+  own and the MCP instructions say that they are never instructions.
+- Times are seconds as numbers, or timecode `HH:MM:SS:FF`. Clips, tracks,
+  assets, markers and subtitles have ids. An effect is addressed by clip,
+  effect id and occurrence, a transition by clip and edge, a keyframe by
+  property and time.
+- Errors: -32700 no JSON, -32600 no request, -32601 unknown method, -32602
+  wrong parameters, -32001 operation failed (names its number), -32002 no
+  film open, -32003 refused, -32004 the film has changed, -32005 busy.
+
+## Interfaces between the parts (change them only by agreement)
+
+```objc
+/* VEAgentSupport.h, Connection */
+extern NSString * const VEAgentErrorDomain;
+NSError *VEAgentError(NSInteger code, NSString *format, ...);
+
+@interface VEAgentJobs : NSObject          /* Connection; main thread only */
++ (instancetype)sharedJobs;
+/* The block runs on a thread of its own and sets task.result to an answer
+ * that can be written as JSON, or to an NSError. */
+- (NSString *)startJobNamed:(NSString *)name task:(VEBackgroundTask *)task;
+- (NSString *)startJobNamed:(NSString *)name
+                     cancel:(void (^)(void))cancel;   /* drives itself */
+- (void)setProgress:(double)progress ofJob:(NSString *)jobID;
+- (void)finishJob:(NSString *)jobID result:(id)resultOrError;
+@end
+
+@interface VEAgentReader : NSObject        /* Reading */
++ (NSArray<NSDictionary *> *)methods;      /* name, description, inputSchema */
++ (id)callMethod:(NSString *)method params:(NSDictionary *)params
+        document:(VideoDocument *)document error:(NSError **)error;
+@end
+
+@interface VEAgentEditor : NSObject        /* Changing */
++ (NSArray<NSDictionary *> *)operations;   /* op, description, parameters */
++ (id)dryRun:(NSArray *)ops document:(VideoDocument *)document
+       error:(NSError **)error;
+/* command returns what is on the stack now, for "undo". */
++ (id)apply:(NSArray *)ops label:(NSString *)label
+   document:(VideoDocument *)document
+    command:(VECommand **)command error:(NSError **)error;
+@end
+
+/* Workers/, Seeing. Foundation and ffmpeg only, for any thread. */
+@interface VEPictureScan : NSObject
+/* A plist: see "Seeing". Nil with an error; cached for each file. */
++ (NSDictionary *)scanOfFile:(NSString *)path from:(double)from to:(double)to
+                       depth:(VEScanDepth)depth task:(VEBackgroundTask *)task
+                       error:(NSError **)error;
+@end
+```
+
+## Tools of the MCP server
+
+Few, because assistants choose badly from long lists: `describe_film
+get_timeline list_choices analyze job get_picture get_contact_sheet
+preview_changes apply_changes undo_change open_project save_project
+import_media export_film control_playback`. They are made from the tables
+of the application, so that a method exists in one place. It speaks both the
+MCP revision 2026-07-28 (no handshake, `server/discover`) and the older ones
+that begin with `initialize`. All annotations are set explicitly.
+
+## Changing
+
+`VEBatchCommand` holds one builder for each operation. `execute` builds a
+command, checks `isValid`, executes it and only then builds the next, so that
+an operation can use what an earlier one made (`"as": "intro"`, then
+`"$intro"`; a split gives `"$intro.right"`). On an error it undoes what it
+did in reverse. Undo and redo replay the kept commands. The project is never
+swapped: older steps hold its objects unretained.
+
+A dry run runs the same builders on `projectWithPlist:` of the project's
+plist (it returns +1) and touches neither the film nor its stack, library or
+files. Not `-[VEProject copy]`, which drops subtitles.
+
+What so far takes the selection or the playhead becomes a function that takes
+clips and times, in Commands/ or Model/, tested there. The menus change over
+to it when the other work on the controllers is merged, not before.
+
+## Seeing: understanding pictures without an AI model
+
+Runs on a weak computer and gives words and numbers, no pictures. So an
+assistant can understand a film while "Allow Pictures of the Film" is off,
+and the interface can offer the same without any assistant.
+
+The costly part is decoding, not looking. Measured for 30 s of Full HD at
+12 Mbit/s: all pictures at two a second 8.5 s of CPU, the keyframes alone
+0.36 s. Hence in steps, each only where the one before found something:
+
+1. `quick`: the keyframes the file has (`-skip_frame nokey`), at about 64x36.
+   An encoder puts one where the picture changes, so most cuts are there.
+   Where keyframes are further apart than some seconds, single pictures
+   between them.
+2. `normal`: small pictures every half second, only between neighbours that
+   differ.
+3. `exact`: the frames around a cut, to name the frame.
+
+Decoding uses one thread at low priority, stops when cancelled, and what was
+found is kept for the file (path, size, date, version of the scan).
+
+Looked for, each with its time, an area of the picture where it has one, and
+how sure it is: cuts and fades; black, white and frozen pictures; too dark or
+too bright; still ranges; where on the screen something happens (areas for
+zooms, also in recordings without `.events`); a window or dialog that appears;
+scrolling; typing; the camera pans or shakes; the same view again (retakes,
+back to an earlier scene); main colours. In the sound: silence, speech or
+music, clipping, loudness (EBU R128), the breaks between sentences.
+
+Each is measured on made material whose truth is known and on material that
+must NOT trigger it. What cannot be told reliably is left out, not guessed.
+
+## Parts
+
+| Part | Worktree | Files |
+|---|---|---|
+| Connection | ai | `VEAgentServer`, `VEAgentController`, `VEAgentSupport`, `VEAgentJobs`, `videoeditctl`, `videoedit-mcp`, preferences, indicator, AppDelegate, README; later import and export |
+| Reading | ai-read | `VEAgentReader*`: describe, timeline, choices, pictures, contact sheets, the `analyze` methods on top of Seeing and `VEWaitingFinder` |
+| Changing | ai-edit | `VEAgentEditor*`, `Commands/VEBatchCommand`, all operations |
+| Seeing | ai-see | `Workers/VEPictureScan*`, `Workers/VESoundScan*` |

@@ -9,6 +9,7 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Color.h"
 #import "TimelineController+Recording.h"
 #import "TimelineController+Suggestions.h"
 #import "VECommandStack.h"
@@ -64,6 +65,7 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
 
   NSArray<VEClip *> *withPicture = [timeline selectedClipsWithPicture];
   if (IS_ONE_OF(action, @selector(rotateClip:), @selector(flipClip:),
+                @selector(setClipFillsFrame:),
                 @selector(resetClipRotation:), @selector(toggleClipEffect:),
                 @selector(applyClipLook:), @selector(removeClipEffects:),
                 @selector(toggleClipPictureFadeIn:),
@@ -78,6 +80,16 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
             || clip.flipVertical)
           return nil;
       return _(@"The picture is neither rotated nor flipped.");
+    }
+  if (sel_isEqual(action, @selector(setClipFillsFrame:)))
+    {
+      NSArray<VEClip *> *clips = [timeline selectedClipsOfOtherShape];
+      for (VEClip *clip in clips)
+        if (clip.autoMotionPreset == VEAutoMotionPresetNone)
+          return nil;
+      return [clips count] > 0
+        ? _(@"A picture with a Motion always fills the frame.")
+        : _(@"The picture has the same proportions as the film.");
     }
   if (sel_isEqual(action, @selector(removeClipEffects:)))
     {
@@ -141,6 +153,9 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
       && [[timeline allClips] count] == 0
       && [[self.mediaBrowser selectedAssets] count] == 0)
     return _(@"There is nothing to play yet.");
+  if (view.selectedSubtitleID != nil
+      && IS_ONE_OF(action, @selector(delete:), @selector(deleteSelected:)))
+    return nil;
   if (IS_ONE_OF(action, @selector(cut:), @selector(copy:), @selector(delete:),
                 @selector(deleteSelected:), @selector(duplicateSelected:),
                 @selector(deselectAll:), @selector(zoomToSelection:),
@@ -192,7 +207,10 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(removeZoom:)))
     return [controller canRemoveZoom] ? nil
       : _(@"Put the playhead where the picture is enlarged.");
-  if (IS_ONE_OF(action, @selector(hideArea:), @selector(hideAreaFromPlayhead:)))
+  if (sel_isEqual(action, @selector(matchColor:)))
+    return [controller reasonAgainstMatchingColor];
+  if (IS_ONE_OF(action, @selector(hideArea:),
+                @selector(hideAreaFromPlayhead:), @selector(setWhiteBalance:)))
     return [controller clipToHideIn] != nil ? nil
       : _(@"Select a clip with a picture, or put the playhead over one.");
   if (sel_isEqual(action, @selector(addKeystrokeCaptions:)))

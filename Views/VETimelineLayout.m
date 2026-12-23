@@ -13,6 +13,7 @@ static const CGFloat kRulerHeight = 26.0;
 static const CGFloat kMainRowHeight = 60.0;
 static const CGFloat kRowHeight = 46.0;
 static const CGFloat kTrackGap = 3.0;
+static const CGFloat kSubtitleRowHeight = 20.0;
 static const CGFloat kTrimHandleWidth = 6.0;
 static const CGFloat kHeaderWidth = 84.0;
 static const CGFloat kSnapScreenTolerance = 7.0;
@@ -140,7 +141,14 @@ static const NSInteger kTickStepCount =
   CGFloat total = 0.0;
   for (VETrack *row in [self tracksTopToBottom])
     total += row.effectiveHeight + kTrackGap;
+  if (_showsSubtitles)
+    total += kSubtitleRowHeight + kTrackGap;
   return total;
+}
+
+- (CGFloat)subtitleRowHeight
+{
+  return _showsSubtitles ? kSubtitleRowHeight : 0.0;
 }
 
 /* The track headers occupy the left edge of the timeline, so the film

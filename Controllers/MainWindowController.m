@@ -5,6 +5,7 @@
  */
 
 #import "MainWindowController.h"
+#import "VEAgentStatusView.h"
 #import "MainWindowController+Validation.h"
 #import "VEClipMenu.h"
 #import "VEErrorPanel.h"
@@ -71,6 +72,9 @@
 @end
 
 static void *VESnappingObservationContext = &VESnappingObservationContext;
+
+/* About the height of a title bar. */
+static const CGFloat kCascade = 22.0;
 
 @implementation MainWindowController
 
@@ -202,6 +206,43 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   return _mainWindow != nil;
 }
 
+- (BOOL)coversTitleOfProjectAt:(NSPoint)topLeft
+{
+  for (NSWindow *window in [NSApp windows])
+    if (window != _mainWindow && [window isVisible]
+        && [[window windowController] isKindOfClass:
+             [MainWindowController class]]
+        && fabs(NSMinX([window frame]) - topLeft.x) < kCascade - 1.0
+        && fabs(NSMaxY([window frame]) - topLeft.y) < kCascade - 1.0)
+      return YES;
+  return NO;
+}
+
+/* In the middle, and beside the projects that are open, down to the right,
+ * so that the title of each stays in sight. Where the screen ends it goes
+ * on at its upper left corner. */
+- (void)placeWindow
+{
+  [_mainWindow center];
+  NSRect frame = [_mainWindow frame];
+  NSRect screen = [[_mainWindow screen] visibleFrame];
+  BOOL fits = NSWidth(frame) + kCascade <= NSWidth(screen)
+              && NSHeight(frame) + kCascade <= NSHeight(screen);
+  NSPoint topLeft = NSMakePoint(NSMinX(frame), NSMaxY(frame));
+  /* With more projects than there are places, two share one after all. */
+  for (int tries = 0; tries < 50 && [self coversTitleOfProjectAt: topLeft];
+       tries++)
+    {
+      topLeft.x += kCascade;
+      topLeft.y -= kCascade;
+      if (fits && (topLeft.x + NSWidth(frame) > NSMaxX(screen)
+                   || topLeft.y - NSHeight(frame) < NSMinY(screen)))
+        topLeft = NSMakePoint(NSMinX(screen), NSMaxY(screen));
+    }
+  [_mainWindow setFrameOrigin:
+    NSMakePoint(topLeft.x, topLeft.y - NSHeight(frame))];
+}
+
 - (void)showWindow:(id)sender
 {
   if (_mainWindow == nil)
@@ -227,8 +268,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
       [self setupToolbar];
       [self buildWindowContent];
       [_mainWindow setInitialFirstResponder: _timelineView];
+      [self placeWindow];
     }
-  [_mainWindow center];
   [_mainWindow makeKeyAndOrderFront: sender];
   [self layoutContentStrips];
 }
@@ -430,6 +471,12 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   [strip addSubview: zoomInButton];
   [zoomInButton release];
 
+  VEAgentStatusView *agentStatus = [[VEAgentStatusView alloc] initWithFrame:
+    NSMakeRect(METRICS_SPACE_8, 0, zoomOutX - 2 * METRICS_SPACE_8, height)];
+  [agentStatus setAutoresizingMask: NSViewWidthSizable];
+  [strip addSubview: agentStatus];
+  [agentStatus release];
+
   [content addSubview: strip];
   _zoomStrip = strip;
 }
@@ -439,7 +486,8 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 /* NSSplitView shares a change of width out among all panes and rounds each
  * share, so a window made wider and back left the panes a pixel off, and
  * the viewer's rows moved. Editors keep their side panes as the user sized
- * them and let the picture take the change. */
+ * them and let the picture take the change. A hidden pane waits beside the
+ * others, out of sight, and keeps its width. */
 - (void)splitView:(NSSplitView *)splitView
   resizeSubviewsWithOldSize:(NSSize)oldSize
 {
@@ -447,17 +495,29 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   NSArray *panes = [splitView subviews];
   NSView *viewer = [self.viewerController view];
   NSRect bounds = [splitView bounds];
-  CGFloat available = NSWidth(bounds)
-    - [splitView dividerThickness] * ([panes count] - 1);
+  CGFloat available = NSWidth(bounds) + [splitView dividerThickness];
   CGFloat sides = 0;
   for (NSView *pane in panes)
-    if (pane != viewer)
-      sides += NSWidth([pane frame]);
+    {
+      if ([pane isHidden])
+        continue;
+      available -= [splitView dividerThickness];
+      if (pane != viewer)
+        sides += NSWidth([pane frame]);
+    }
   /* Only a window narrower than both side panes squeezes them. */
   CGFloat sideScale = sides > available ? available / sides : 1;
   CGFloat x = 0;
   for (NSView *pane in panes)
     {
+      if ([pane isHidden])
+        {
+          [pane setFrame: NSMakeRect(NSWidth(bounds)
+                                       + [splitView dividerThickness], 0,
+                                     NSWidth([pane frame]),
+                                     NSHeight(bounds))];
+          continue;
+        }
       CGFloat width = pane == viewer
         ? MAX(0, available - sides * sideScale)
         : floor(NSWidth([pane frame]) * sideScale);
@@ -772,6 +832,9 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   (void)sender;
   _inspectorVisible = !_inspectorVisible;
   [_inspectorPanel setHidden: !_inspectorVisible];
+  [self splitView: _contentSplitView
+    resizeSubviewsWithOldSize: [_contentSplitView bounds].size];
+  [_contentSplitView setNeedsDisplay: YES];
 }
 
 - (void)findClip:(id)sender

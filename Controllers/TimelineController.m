@@ -28,12 +28,15 @@
 #import "VETrackStateCommand.h"
 #import "VEClipMenu.h"
 #import "MainWindowController.h"
+#import "MediaLibraryController.h"
 #import "VEMLTEngine.h"
 #import "VEEffect.h"
 #import "VEAudioSync.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
 #import "TitlePanel.h"
+#import "VESubtitle.h"
+#import "VESubtitlePanel.h"
 #import "TransitionPicker.h"
 
 @interface TimelineController () <VETimelineViewDelegate, TitlePanelDelegate, TransitionPickerDelegate>
@@ -61,12 +64,16 @@
   _timelineView.delegate = nil;
   [_waveformStore release];
   [_transitionPlaces release];
+  [_trimClipID release];
+  [_trimProject release];
   [super dealloc];
 }
 
-/* The picker outlives the project it was opened for. */
+/* The picker and the subtitles outlive the project they were opened for. */
 - (void)setDocument:(VideoDocument *)document
 {
+  if (document == nil)
+    [[VESubtitlePanel sharedPanel] forgetDocument: _document];
   _document = document;
   TransitionPicker *picker = [TransitionPicker sharedPicker];
   if (document == nil && picker.delegate == self)
@@ -122,6 +129,7 @@
   else
     [viewer timelineDidChange];
   [self timelineView].missingFiles = [self missingFiles];
+  [[self timelineView] reloadSubtitles];
 }
 
 /* The clips that the engine shows a placeholder for or without one of
@@ -171,6 +179,9 @@
   (void)sender;
   [[self timelineView] reloadData];
   [self syncEngineWithTimeline];
+  VESubtitlePanel *subtitles = [VESubtitlePanel sharedPanel];
+  if (subtitles.document == _document)
+    [subtitles reload];
   /* The inspector shows values the change may have altered. It is rebuilt
    * only after the control that caused the change has finished its action,
    * because rebuilding removes that control. */
@@ -516,6 +527,11 @@ static const double kFreezeFrameSeconds = 2.0;
 {
   (void)view;
   NSArray<NSString *> *selectedIDs = [self timelineView].selectedClipIDs;
+  if ([self timelineView].selectedSubtitleID != nil)
+    {
+      [self removeSelectedSubtitle];
+      return;
+    }
   if ([selectedIDs count] == 0)
     return;
 
@@ -527,6 +543,34 @@ static const double kFreezeFrameSeconds = 2.0;
 
   [[self timelineView] deselectAll];
   [self refreshAfterModelChange: self];
+}
+
+- (void)removeSelectedSubtitle
+{
+  NSString *subtitleID = [self timelineView].selectedSubtitleID;
+  NSMutableArray *kept = [NSMutableArray array];
+  for (VESubtitle *subtitle in _document.project.subtitles)
+    if (![subtitle.uniqueID isEqualToString: subtitleID])
+      [kept addObject: subtitle];
+  VESetSubtitlesCommand *cmd =
+    [[VESetSubtitlesCommand alloc] initWithProject: _document.project
+                                         subtitles: kept
+                                              name: _(@"Remove Subtitle")];
+  [_document.commandStack executeCommand: cmd];
+  [cmd release];
+  [self refreshAfterModelChange: self];
+}
+
+- (void)timelineView:(id)view
+    didSelectSubtitleWithID:(NSString *)subtitleID
+                      opens:(BOOL)opens
+{
+  (void)view;
+  VESubtitlePanel *panel = [VESubtitlePanel sharedPanel];
+  if (opens)
+    [panel showForDocument: _document];
+  if (panel.document == _document)
+    [panel selectSubtitleWithID: subtitleID];
 }
 
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view
@@ -708,16 +752,43 @@ static const double kFreezeFrameSeconds = 2.0;
                    onTrackWithID:(NSString *)trackID
 {
   (void)view;
+  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
+  for (NSString *assetID in assetIDs)
+    {
+      VEMediaAsset *asset = [_document.project assetWithID: assetID];
+      if (asset != nil)
+        [assets addObject: asset];
+    }
+  [self placeAssets: assets atTime: time onTrackWithID: trackID];
+}
+
+- (void)timelineView:(id)view
+    requestInsertOfFiles:(NSArray<NSURL *> *)files
+                  atTime:(double)time
+           onTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [_document.mediaLibraryController importFiles: files
+    thenPlace: ^(NSArray<VEMediaAsset *> *assets)
+    {
+      [self placeAssets: assets atTime: time onTrackWithID: trackID];
+    }];
+}
+
+/* Media dropped at a place in the film. */
+- (void)placeAssets:(NSArray<VEMediaAsset *> *)dropped
+             atTime:(double)time
+      onTrackWithID:(NSString *)trackID
+{
   VETimeline *timeline = _document.project.timeline;
   BOOL onSoundTrack = [timeline trackWithID: trackID].kind == VETrackKindMusic;
   NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
-  for (NSString *assetID in assetIDs)
+  for (VEMediaAsset *asset in dropped)
     {
-      VEMediaAsset *asset = [_document.project assetWithID: assetID];
       /* Nothing of a silent film or a photo belongs on a sound track. */
       BOOL silent = asset.mediaType != VEMediaTypeAudio && !asset.hasAudio;
-      if (asset == nil || (onSoundTrack && silent))
+      if (onSoundTrack && silent)
         continue;
       [assets addObject: asset];
       [clips addObject: [self clipForAsset: asset]];
@@ -725,13 +796,18 @@ static const double kFreezeFrameSeconds = 2.0;
   if ([clips count] == 0)
     {
       NSBeep();
+      /* What was read for it is worth keeping. */
+      [_document.mediaLibraryController addImportedAssets:
+        [self assetsNewToLibrary: dropped]];
       return;
     }
 
-  if ([trackID isEqualToString: timeline.mainTrack.uniqueID])
+  /* The track may be gone after a long import. */
+  if ([timeline trackWithID: trackID] == nil
+      || [trackID isEqualToString: timeline.mainTrack.uniqueID])
     {
       [self setPlayheadTime: time];
-      [self addAssets: assets placement: VEAddAtNearestCut];
+      [self addAssets: assets placement: VEAddWhereDropped];
       return;
     }
   /* Sound among the pictures goes under the film all the same. */
@@ -741,6 +817,7 @@ static const double kFreezeFrameSeconds = 2.0;
     [(onSoundTrack || assets[i].mediaType == VEMediaTypeAudio
        ? sounds : pictures) addObject: clips[i]];
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  [parts addObjectsFromArray: [self commandsToImport: dropped]];
   if ([sounds count] > 0)
     [parts addObject: [[[VEAddSoundCommand alloc]
       initWithTimeline: timeline clips: sounds

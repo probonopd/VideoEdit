@@ -5,6 +5,7 @@
  */
 
 #import "AppDelegate.h"
+#import "VEAgentController.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
 #import "VEArchivePanel.h"
@@ -704,6 +705,8 @@ TO_WINDOW(addFreezeFrame:)
 TO_WINDOW(addKeystrokeCaptions:)
 TO_WINDOW(zoomToArea:)
 TO_WINDOW(hideArea:)
+TO_WINDOW(matchColor:)
+TO_WINDOW(setWhiteBalance:)
 TO_WINDOW(hideAreaFromPlayhead:)
 TO_WINDOW(zoomToClicks:)
 TO_WINDOW(removeZoom:)
@@ -717,6 +720,7 @@ TO_WINDOW(toggleClipNormalized:)
 TO_WINDOW(resetClipVolume:)
 TO_WINDOW(rotateClip:)
 TO_WINDOW(flipClip:)
+TO_WINDOW(setClipFillsFrame:)
 TO_WINDOW(resetClipRotation:)
 TO_WINDOW(toggleClipEffect:)
 TO_WINDOW(applyClipLook:)
@@ -859,6 +863,7 @@ TO_TIMELINE(goToNextMarker:)
    * already been opened by now and needs no empty document beside it. */
   if ([[[NSDocumentController sharedDocumentController] documents] count] == 0)
     [self checkForRecoveryFiles];
+  [[VEAgentController sharedController] startIfAllowed];
   /* When the first project is on the screen. */
   [[VECapturePanel sharedPanel]
     performSelector: @selector(offerUnfinishedRecordings)

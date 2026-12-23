@@ -328,6 +328,25 @@ static NSError *VEMissingServiceError(NSString *service)
 
 #pragma mark - Profile
 
+/* 23.976, 29.97 and 59.94 are short for a whole number over 1.001. */
+static void VEFractionOfFrameRate(double fps, int *num, int *den)
+{
+  double whole = round(fps * 1.001);
+  if (fabs(fps - whole / 1.001) < 0.001)
+    {
+      *num = (int) whole * 1000;
+      *den = 1001;
+      return;
+    }
+  *num = (int) llround(fps * 1000.0);
+  *den = 1000;
+  while (*num % 2 == 0 && *den % 2 == 0 && *num > 0)
+    {
+      *num /= 2;
+      *den /= 2;
+    }
+}
+
 - (BOOL)ensureProfileWithSettings:(VEProjectSettings *)settings
                             error:(NSError **)error
 {
@@ -344,12 +363,13 @@ static NSError *VEMissingServiceError(NSString *service)
       return NO;
     }
 
+  int num, den;
+  VEFractionOfFrameRate(settings.fps, &num, &den);
   BOOL matches = NO;
   if (_profile)
     {
-      double currentFPS = (double) _profile->frame_rate_num /
-                          (double) _profile->frame_rate_den;
-      matches = fabs(currentFPS - settings.fps) < 1e-9 &&
+      matches = _profile->frame_rate_num == num &&
+                _profile->frame_rate_den == den &&
                 _profile->width == settings.width &&
                 _profile->height == settings.height;
     }
@@ -380,13 +400,6 @@ static NSError *VEMissingServiceError(NSString *service)
     }
   memset(_profile, 0, sizeof(*_profile));
   _profile->description = strdup("VideoEdit");
-  int num = (int) llround(settings.fps * 1000.0);
-  int den = 1000;
-  while (num % 2 == 0 && den % 2 == 0 && num > 0)
-    {
-      num /= 2;
-      den /= 2;
-    }
   _profile->frame_rate_num = num;
   _profile->frame_rate_den = den;
   _profile->width = settings.width;
@@ -405,25 +418,32 @@ static NSError *VEMissingServiceError(NSString *service)
 
 #pragma mark - Title rendering
 
-/* Offscreen drawing initializes the GUI backend on first use; without an
- * application instance the backend cannot set up and drawing hangs or
- * raises, so make sure one exists before rendering titles. */
-- (BOOL)canRenderTitles:(NSError **)error
+/* Draws a title on the main thread, also for an engine of another thread,
+ * which then does the rest itself: one title for each turn of the main run
+ * loop, so that a film with hundreds of them does not hold it up. The order
+ * has the payload, and gets the picture. */
+- (void)drawOrderedTitle:(NSMutableDictionary *)order
 {
-  if ([NSThread isMainThread] == NO)
+  if (![NSThread isMainThread])
     {
-      if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"Titles can only be rendered on the main thread.")
-                      }];
-      return NO;
+      [self performSelectorOnMainThread: _cmd withObject: order
+                          waitUntilDone: YES];
+      return;
     }
+  /* Without an application the backend cannot set up, and drawing hangs. */
   if (NSApp == nil)
     [NSApplication sharedApplication];
-  return YES;
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSDictionary *payload = order[@"payload"];
+  NSImage *canvas =
+    [VETitleRenderer imageForTitlePayload: payload
+                                frameSize:
+      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
+                               pixelScale: _pixelScale];
+  NSData *picture = [canvas TIFFRepresentation];
+  if (picture != nil)
+    order[@"picture"] = picture;
+  [pool release];
 }
 
 /* It takes a picture of the size of the frame five times over, which with
@@ -431,13 +451,11 @@ static NSError *VEMissingServiceError(NSString *service)
 - (NSData *)newPNGOfTitle:(NSDictionary *)payload
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  NSImage *canvas =
-    [VETitleRenderer imageForTitlePayload: payload
-                                frameSize:
-      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
-                               pixelScale: _pixelScale];
-  NSBitmapImageRep *rep =
-    [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
+  NSMutableDictionary *order =
+    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
+  [self drawOrderedTitle: order];
+  NSBitmapImageRep *rep = order[@"picture"] == nil ? nil
+    : [NSBitmapImageRep imageRepWithData: order[@"picture"]];
   NSData *png = rep == nil ? nil : [[VEPictureFile PNGOfBitmap: rep] retain];
   [pool release];
   return png;
@@ -453,8 +471,6 @@ static NSError *VEMissingServiceError(NSString *service)
   [_titlesInUse addObject: payload];
   if (_titlePictures[payload] != nil)
     return _titlePictures[payload];
-  if (![self canRenderTitles: error])
-    return nil;
 
   NSData *png = [[self newPNGOfTitle: payload] autorelease];
   if (png == nil)

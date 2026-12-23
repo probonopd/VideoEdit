@@ -371,6 +371,19 @@ static const NSUInteger kFewestContents = 5;
          @"sliders for it."),
        @[ @[ clip, effects, _(@"Color"), _(@"Brightness") ],
           @[ clip, effects, _(@"Transform"), _(@"Crop") ] ] ],
+    @[ _(@"Make two shots look alike"),
+       _(@"Put the better shot first, click the one after it and choose %@. "
+         @"If white looks orange or blue, put the playhead over the clip, "
+         @"choose %@ and draw a rectangle on something white or gray. Both "
+         @"add an effect whose numbers you can change in the inspector."),
+       @[ @[ clip, effects, _(@"Match Color to Previous Clip") ],
+          @[ clip, effects, _(@"White Balance...") ] ] ],
+    @[ _(@"Make an upright or square film"),
+       _(@"Click an empty place in the timeline and choose %@ in the "
+         @"inspector. A clip of another shape gets black bars; click it and "
+         @"choose %@ to fill the frame and cut off what does not fit."),
+       @[ @[ _(@"Frame Size:") ],
+          @[ clip, _(@"Spatial Conform"), _(@"Fill (Crop)") ] ] ],
     @[ _(@"Calm a shaky shot"),
        _(@"Click the clip and switch on %@ in the inspector. Stabilization "
          @"evens out the movements of a camera that was held in the hand."),

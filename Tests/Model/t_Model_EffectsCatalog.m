@@ -171,36 +171,28 @@ int main(void)
          "Sharpen category has at least 1 effect");
   }
 
-  /* --- presets exist and create bundled effects --- */
+  /* --- presets make effects that are set already --- */
   {
-    NSArray *presets = [VEEffectCatalog allPresets];
-    PASS(presets.count >= 10,
-         "catalog has at least 10 presets");
-
-    VEEffectPreset *warmTone = [VEEffectCatalog presetForPresetID: @"warm-tone"];
-    PASS(warmTone != nil, "warm-tone preset exists");
-    PASS([warmTone.label isEqualToString: @"Warm Tone"],
-         "warm-tone has correct label");
-    PASS(warmTone.effectSpecs.count >= 3,
-         "warm-tone has bundled effects");
-
-    NSArray *warmEffects = [VEEffectCatalog effectsFromPresetID: @"warm-tone"];
-    PASS(warmEffects.count == 3,
-         "warm-tone creates 3 effects");
-    BOOL hasSaturation = NO;
-    for (VEEffect *e in warmEffects)
-      {
-        if ([e.effectID isEqualToString: @"saturation"])
-          hasSaturation = YES;
-      }
-    PASS(hasSaturation, "warm-tone includes saturation effect");
+    NSArray *effects = [VEEffectCatalog effectsFromPresetID: @"soft-blur"];
+    PASS([effects count] == 1
+         && [[effects firstObject] valueForParameterNamed: @"radius"] == 5.0,
+         "a preset is an effect with its numbers");
   }
 
-  /* --- presetsInCategory filters correctly --- */
+  /* --- looks have one number, how much of them there is --- */
   {
-    NSArray *looksPresets = [VEEffectCatalog presetsInCategory: VEEffectCategoryLook];
-    PASS(looksPresets.count >= 6,
-         "Looks category has at least 6 presets");
+    for (NSString *effectID in @[ @"black-white", @"sepia", @"warm", @"cool",
+                                  @"faded", @"vintage", @"dramatic",
+                                  @"vivid" ])
+      {
+        VEEffectDefinition *look =
+          [VEEffectCatalog definitionForEffectID: effectID];
+        VEEffectParameterSpec *amount = [look parameterNamed: @"amount"];
+        PASS(look.category == VEEffectCategoryLook
+             && [look.parameters count] == 1 && amount.minimumValue == 0.0
+             && amount.maximumValue == 1.0 && amount.defaultValue == 1.0,
+             "%s is a look with an amount", effectID.UTF8String);
+      }
   }
 
   /* --- the names are those of the industry, and each is explained --- */

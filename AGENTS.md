@@ -32,6 +32,8 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
 | `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
 | `Tests/Workers` | | |
+| `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
+| `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh

@@ -57,6 +57,11 @@
 - (CGFloat)yForTrack:(VETrack *)track;
 - (CGFloat)trackAreaHeight;
 
+/* The slim row of the subtitles between the tracks and the ruler, which is
+ * there while the film has any. It counts as part of the track area. */
+@property (nonatomic, assign) BOOL showsSubtitles;
+- (CGFloat)subtitleRowHeight;
+
 - (CGFloat)xForTime:(double)time;
 - (double)timeForX:(CGFloat)x;
 

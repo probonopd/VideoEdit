@@ -241,16 +241,21 @@ static const double kDefaultDuration = 2.0;
 
   /* A line is put down to be written: select it and wait for its words.
    * The list is sorted by time, so it is found by its ID. */
+  [self selectSubtitleWithID: addedID];
+  [[_textField window] makeFirstResponder: _textField];
+}
+
+- (void)selectSubtitleWithID:(NSString *)subtitleID
+{
   NSArray<VESubtitle *> *shown = [self subtitles];
   for (NSUInteger row = 0; row < [shown count]; row++)
-    if ([shown[row].uniqueID isEqualToString: addedID])
+    if ([shown[row].uniqueID isEqualToString: subtitleID])
       {
         [_tableView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
                 byExtendingSelection: NO];
         [_tableView scrollRowToVisible: row];
         [self showSelection];
-        [[_textField window] makeFirstResponder: _textField];
-        break;
+        return;
       }
 }
 
@@ -347,6 +352,19 @@ static const double kDefaultDuration = 2.0;
 {
   _document = document;
   [self reload];
+}
+
+- (VideoDocument *)document
+{
+  return _document;
+}
+
+- (void)forgetDocument:(VideoDocument *)document
+{
+  if (_document == nil || _document != document)
+    return;
+  [self setDocument: nil];
+  [_window orderOut: nil];
 }
 
 - (void)showForDocument:(VideoDocument *)document
