@@ -21,6 +21,10 @@
 /* Where the picture is now, for a window that moves. */
 @property (nonatomic, assign) NSPoint origin;
 
+/* Where the control of the recording is on the screen: what is clicked there
+ * is not part of the demonstration. */
+@property (nonatomic, assign) NSRect ignoredFrame;
+
 /* The shortcuts that work the recording itself. */
 @property (nonatomic, copy) NSArray<VEShortcut *> *ignoredShortcuts;
 

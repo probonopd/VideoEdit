@@ -23,6 +23,9 @@ extern NSString * const VECaptureErrorDomain;
 /* Seconds at the beginning in which the countdown may still be seen. The
  * film begins after them. */
 @property (nonatomic, assign) double unusableStart;
+/* Seconds at the end in which the pointer was on its way to Stop. The film
+ * ends before them. */
+@property (nonatomic, assign) double unusableEnd;
 /* What the user wants to see of the events in the film. */
 @property (nonatomic, assign) BOOL showsKeys;
 @property (nonatomic, assign) BOOL showsClicks;
@@ -61,6 +64,9 @@ extern NSString * const VECaptureErrorDomain;
 /* How long before the film begins FFmpeg should be started, so that its
  * first picture and its first sound are there in time. */
 + (double)leadIn;
+/* The same for the beginning of this recording, when there is time for more.
+ * After a pause it goes on as fast as it can. */
+@property (nonatomic, assign) double firstLeadIn;
 /* What FFmpeg does with each sound, to keep it with the picture. */
 + (NSString *)soundFilter;
 
@@ -94,6 +100,9 @@ extern NSString * const VECaptureErrorDomain;
  * much film came before it. */
 @property (nonatomic, readonly) double partStart;
 @property (nonatomic, readonly) double partOffset;
+
+/* How much film there was at a moment, in seconds since 1970. */
+- (double)filmTimeAt:(double)epoch;
 
 /* The peak level of the microphone (or else of the computer's sound) in dB,
  * and how many seconds ago the last sound arrived. */

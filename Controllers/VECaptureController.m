@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureController.h"
+#import "VECaptureControl.h"
 #import "VECaptureOverlay.h"
 #import "VEInputRecorder.h"
 #import "VEScreenChooser.h"
@@ -17,14 +18,24 @@ static NSString * const kPauseKey = @"VECapturePauseShortcut";
 static NSString * const kStopDefault = @"control+command+Escape";
 static NSString * const kPauseDefault = @"control+command+p";
 
-/* The message is gone this long before the film begins, so that it is not
+/* The countdown is gone this long before the film begins, so that it is not
  * in the first picture. */
-static const double kMessageLeaves = 0.2;
+static const double kPlateLeaves = 0.3;
 /* What was behind it needs a moment to be drawn again, and a machine that is
  * late with this is late with the next picture too. */
-static const double kRedraw = 0.1;
+static const double kRedraw = 0.2;
+/* Starting FFmpeg takes some of its lead-in, and the countdown still has to
+ * fly into its place after that. */
+static const double kLeadInWithCountdown = 1.4;
 static const double kLatePicture = 0.5;
 static const double kTick = 0.05;
+/* The menu bar shows the menus of the next application this long after
+ * VideoEdit went away. */
+static const double kBarSettles = 0.4;
+/* No more than this is cut off for the way to Stop: who left the pointer
+ * there and went on speaking wants to keep what was said. */
+static const double kWayToStop = 2.0;
+static const double kLeastFilm = 1.0;
 /* Below this much room the recording ends while there is still enough to
  * complete the files. */
 static const unsigned long long kLeastRoom = 200ULL * 1024 * 1024;
@@ -51,14 +62,18 @@ static const double kSoundNeverCame = 8.0;
   VEGlobalShortcuts *_shortcuts;
   VEInputRecorder *_input;
   VEScreenOutline *_outline;
-  VECaptureMessage *_message;
+  VECountdownPlate *_plate;
   VECaptureControl *_control;
-  BOOL _controlIsShown;
   NSRect _frame;
   VEHiddenWindows *_hidden;
   NSString *_problem;
   unsigned int _ticks;
   double _unusableStart;
+  double _unusableEnd;
+  /* When the pointer went into the control, in seconds since 1970; 0 while
+   * it is elsewhere. */
+  double _entered;
+  BOOL _stoppedByClick;
   BOOL _hasWritten;
 }
 
@@ -122,7 +137,7 @@ static const double kSoundNeverCame = 8.0;
   [_shortcuts release];
   [_input release];
   [_outline release];
-  [_message release];
+  [_plate release];
   [_control release];
   [_connection release];
   [_session release];
@@ -176,7 +191,17 @@ static const double kSoundNeverCame = 8.0;
   if (onScreen)
     {
       _hidden = [VEHiddenWindows new];
-      _message = [VECaptureMessage new];
+      _control = [[VECaptureControl alloc]
+                   initWithTarget: self pauseAction: @selector(togglePause:)
+                       stopAction: @selector(stopWithMouse:)];
+      if (_countdown > 0)
+        {
+          _plate = [[VECountdownPlate alloc] initWithTarget: self
+                                                     action: @selector(stop:)];
+          _session.firstLeadIn = kLeadInWithCountdown;
+        }
+      else if ([_control chooseForFrame: _frame] != VEControlPlaceBeside)
+        wait += kBarSettles;
       /* The edge of the whole screen has no outside. */
       if (_setup.source.kind != VECaptureKindScreen)
         {
@@ -208,9 +233,13 @@ static const double kSoundNeverCame = 8.0;
 - (BOOL)launchInTime:(NSError **)error
 {
   if (_launched
-      || [_filmStart timeIntervalSinceNow] > [VECaptureSession leadIn])
+      || [_filmStart timeIntervalSinceNow] > _session.firstLeadIn)
     return YES;
   _launched = YES;
+  /* The last moment in which the menu bar can be seen as it is. */
+  [_control chooseForFrame: _frame];
+  _setup.cover = _control.cover;
+  _setup.coverOrigin = _control.coverOrigin;
   if (![_session start: error])
     return NO;
   [_filmStart release];
@@ -222,6 +251,9 @@ static const double kSoundNeverCame = 8.0;
                  initWithFile: _session.liveEventsPath frame: _frame];
       _input.ignoredShortcuts = @[ [VECaptureController stopShortcut],
                                    [VECaptureController pauseShortcut] ];
+      _input.ignoredFrame = _control.frame;
+      if (_plate == nil)
+        [_control show];
     }
   return YES;
 }
@@ -229,23 +261,24 @@ static const double kSoundNeverCame = 8.0;
 - (void)showCountdown
 {
   double left = [_filmStart timeIntervalSinceNow];
-  if (_message == nil)
+  if (_plate == nil)
     return;
-  if (left <= kMessageLeaves || _countdown == 0)
+  if (_launched
+      && left <= kPlateLeaves + [VECountdownPlate secondsOfFlight])
     {
-      if (![_message isVisible])
-        return;
-      [_message hide];
+      [_plate flyTo: [_control stopFrame] within: left - kPlateLeaves];
+      [_control show];
+      [_plate hide];
+      [_plate release];
+      _plate = nil;
       /* On a busy machine the film has begun before that. */
       double late = kRedraw - [_filmStart timeIntervalSinceNow];
       _unusableStart = late > 0.0 ? late + kLatePicture : 0.0;
       return;
     }
-  [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]
-               text: [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
-                       [[VECaptureController stopShortcut] notation],
-                       [[VECaptureController pauseShortcut] notation]]
-             within: _frame atTop: NO];
+  [_plate showNumber: MAX(1, (int)ceil(left))
+            shortcut: [[VECaptureController stopShortcut] notation]
+              within: _frame];
 }
 
 #pragma mark - While it runs
@@ -277,7 +310,17 @@ static const double kSoundNeverCame = 8.0;
   _frame = frame;
   _input.origin = frame.origin;
   [_outline showAround: frame];
-  _controlIsShown = [_control showBeside: frame];
+  if ([[_control window] isVisible])
+    [_control followFrame: frame];
+  _input.ignoredFrame = _control.frame;
+}
+
+- (void)watchPointer
+{
+  if (!NSPointInRect([_connection pointerPosition], _control.frame))
+    _entered = 0.0;
+  else if (_entered == 0.0)
+    _entered = [[NSDate date] timeIntervalSince1970];
 }
 
 - (BOOL)hasRoom
@@ -361,48 +404,25 @@ static const double kSoundNeverCame = 8.0;
         }
       [self showCountdown];
       if ([_filmStart timeIntervalSinceNow] <= 0.0)
-        [self beginFilm];
+        _state = VECaptureStateRecording;
     }
   else if (_state == VECaptureStateRecording)
     {
       [self followWindow];
+      if (_state == VECaptureStateRecording && _control != nil)
+        [self watchPointer];
       if (_state == VECaptureStateRecording)
         [self watchForTrouble];
     }
-  else if (_state == VECaptureStatePaused)
-    [self showPause];
+  /* A menu bar may come to the front again by itself. */
+  if (_ticks % 20 == 0)
+    [_control raise];
   if (_ticks % 2 == 0)
     {
       [_control showTime: [self timeText] level: _session.level
                   paused: _state == VECaptureStatePaused];
       [_delegate captureDidChange: self];
     }
-}
-
-/* Where no control says it one would go on talking to nobody. */
-- (void)showPause
-{
-  if (_message == nil || _controlIsShown || [_message isVisible]
-      || ![_session hasEndedPart])
-    return;
-  [_message showBig: nil
-               text: [NSString stringWithFormat:
-                       _(@"Paused at %1$@. %2$@ continues, %3$@ stops"),
-                       [self timeText],
-                       [[VECaptureController pauseShortcut] notation],
-                       [[VECaptureController stopShortcut] notation]]
-             within: _frame atTop: YES];
-}
-
-- (void)beginFilm
-{
-  _state = VECaptureStateRecording;
-  if (!_setup.source.isOnScreen || _control != nil)
-    return;
-  _control = [[VECaptureControl alloc]
-               initWithTarget: self pauseAction: @selector(togglePause:)
-                   stopAction: @selector(stop:)];
-  _controlIsShown = [_control showBeside: _frame];
 }
 
 - (NSString *)timeText
@@ -419,12 +439,12 @@ static const double kSoundNeverCame = 8.0;
     {
       [_session pause];
       _state = VECaptureStatePaused;
+      _entered = 0.0;
       [_delegate captureDidChange: self];
     }
   else if (_state == VECaptureStatePaused)
     {
       NSError *error = nil;
-      [_message hide];
       if (![_session resume: &error])
         {
           [self noteProblem: [error localizedDescription]];
@@ -435,8 +455,6 @@ static const double kSoundNeverCame = 8.0;
       _filmStart =
         [[NSDate dateWithTimeIntervalSince1970: _session.partStart] retain];
       _state = VECaptureStateCountdown;
-      /* A number would be in the picture of the part that begins. */
-      _countdown = 0;
       _hasWritten = NO;
     }
 }
@@ -451,7 +469,7 @@ static const double kSoundNeverCame = 8.0;
   _timer = nil;
   [_shortcuts unregisterAll];
   [_input stop];
-  [_message hide];
+  [_plate hide];
   [_outline hide];
   [_control hide];
 }
@@ -476,6 +494,23 @@ static const double kSoundNeverCame = 8.0;
   [_delegate capture: self didEndWithRecording: nil problem: _problem];
 }
 
+- (void)stopWithMouse:(id)sender
+{
+  _stoppedByClick = _state == VECaptureStateRecording;
+  [self stop: sender];
+}
+
+/* The pointer on its way to Stop is not part of the demonstration. */
+- (void)cutWayToStop
+{
+  double now = [[NSDate date] timeIntervalSince1970];
+  double from = _entered > 0.0 ? MAX(_entered, now - kWayToStop) : now;
+  double whole = _session.elapsed;
+  double kept = [_session filmTimeAt: MAX(from, _session.partStart)];
+  if (kept - _unusableStart >= kLeastFilm)
+    _unusableEnd = MAX(0.0, whole - kept);
+}
+
 - (void)stop:(id)sender
 {
   (void)sender;
@@ -497,6 +532,8 @@ static const double kSoundNeverCame = 8.0;
     }
   _state = VECaptureStateFinishing;
   [_session pause];
+  if (_stoppedByClick)
+    [self cutWayToStop];
   [self clearScreen];
   [_delegate captureDidChange: self];
   /* Joining the parts of a long recording takes a while. */
@@ -517,6 +554,7 @@ static const double kSoundNeverCame = 8.0;
   if (recording != nil)
     {
       recording.unusableStart = _unusableStart;
+      recording.unusableEnd = _unusableEnd;
       outcome[@"recording"] = recording;
     }
   if (error != nil && recording == nil)

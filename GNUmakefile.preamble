@@ -7,7 +7,7 @@ ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
 ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib)
 
 # Recording: windows of other applications, keys that work everywhere.
-ADDITIONAL_GUI_LIBS += -lX11 -lXi -lXrandr
+ADDITIONAL_GUI_LIBS += -lX11 -lXi -lXrandr -lXext
 
 # Whether a JACK server runs; libjack itself is loaded only when it is there.
 ADDITIONAL_GUI_LIBS += -lSoundBackend

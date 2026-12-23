@@ -5,6 +5,7 @@
  */
 
 #import "VECaptureSession.h"
+#import "VEScreenPixels.h"
 #import "VECaptureProcess.h"
 #import "VECaptureTools.h"
 #import "VEInputEvents.h"
@@ -57,6 +58,8 @@ static NSString *PartPath(NSString *folder, int number, NSString *what)
 @synthesize computerSoundPath = _computerSoundPath;
 @synthesize eventsPath = _eventsPath;
 @synthesize duration = _duration;
+@synthesize unusableStart = _unusableStart;
+@synthesize unusableEnd = _unusableEnd;
 @synthesize showsKeys = _showsKeys;
 @synthesize showsClicks = _showsClicks;
 @synthesize problem = _problem;
@@ -101,6 +104,7 @@ static NSString *PartPath(NSString *folder, int number, NSString *what)
 }
 
 @synthesize isPaused = _paused;
+@synthesize firstLeadIn = _firstLeadIn;
 
 + (double)leadIn
 {
@@ -184,6 +188,7 @@ static NSString *Place(NSPoint origin)
 {
   return [NSString stringWithFormat: @"%.0f.%05.0f", origin.x, origin.y];
 }
+static NSString * const kCoverName = @"cover.ppm";
 static NSString * const kTopFromPlace = @"(x-floor(x))*100000";
 /* More often than this and the commands would queue up, and the picture
  * would follow seconds later. */
@@ -200,6 +205,17 @@ static const double kBetweenMoves = 0.15;
       ? @"crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0," : @"";
   return [NSString stringWithFormat: @"%@%@,%@", crop,
                    [self gridAtRate: setup.framesPerSecond], kToVideoColors];
+}
+
+/* Laid over it last, in the colors of the film, so that only the small place
+ * itself is worked on. */
++ (NSString *)filterForSetup:(VECaptureSetup *)setup cover:(int)input
+{
+  return [NSString stringWithFormat:
+    @"[0:v]%@[picture];[%d:v]%@[cover];"
+    @"[picture][cover]overlay=%.0f:%.0f:format=yuv420[film]",
+    [self pictureFilterForSetup: setup], input, kToVideoColors,
+    setup.coverOrigin.x, setup.coverOrigin.y];
 }
 
 + (NSArray<NSString *> *)argumentsForSetup:(VECaptureSetup *)setup
@@ -234,6 +250,12 @@ static const double kBetweenMoves = 0.15;
       [arguments addObjectsFromArray: [sound[0] inputArguments]];
     }
 
+  int cover = hasPicture && setup.cover != nil
+    ? input + (int)[sounds count] : 0;
+  if (cover > 0)
+    [arguments addObjectsFromArray: @[
+      @"-i", [folder stringByAppendingPathComponent: kCoverName] ]];
+
   /* A crash loses no more than the last second. */
   NSArray *container = @[ @"-cluster_time_limit", @"1000",
                           @"-flush_packets", @"1" ];
@@ -242,8 +264,10 @@ static const double kBetweenMoves = 0.15;
       NSString *distance =
         [NSString stringWithFormat: @"%d", setup.framesPerSecond * 2];
       [arguments addObjectsFromArray: @[
-        @"-map", @"0:v",
-        @"-filter:v", [self pictureFilterForSetup: setup],
+        cover > 0 ? @"-filter_complex" : @"-filter:v",
+        cover > 0 ? [self filterForSetup: setup cover: cover]
+                  : [self pictureFilterForSetup: setup],
+        @"-map", cover > 0 ? @"[film]" : @"0:v",
         /* Fast enough for any machine, good enough for the finest text;
          * the file is large, but it is not what is given away. */
         @"-c:v", @"libx264", @"-preset", @"ultrafast", @"-crf", @"16",
@@ -283,6 +307,7 @@ static const double kBetweenMoves = 0.15;
       _path = [path copy];
       _folder = [[path stringByAppendingPathExtension: kFolderExtension]
                   retain];
+      _firstLeadIn = [VECaptureSession leadIn];
       _starts = [NSMutableArray new];
       _ends = [NSMutableArray new];
       _origin = setup.source.frame.origin;
@@ -335,7 +360,8 @@ static const double kBetweenMoves = 0.15;
 
 - (BOOL)launchPart:(NSError **)error
 {
-  double start = Now() + [VECaptureSession leadIn];
+  double start = Now() + ([_starts count] == 0 ? _firstLeadIn
+                                               : [VECaptureSession leadIn]);
   int number = (int)[_starts count] + 1;
   VECaptureProcess *part = [VECaptureProcess new];
   VECaptureSource *source = _setup.source;
@@ -387,7 +413,11 @@ static const double kBetweenMoves = 0.15;
   if (![fm createDirectoryAtPath: _folder withIntermediateDirectories: YES
                       attributes: nil error: error])
     return NO;
-  if ([self launchPart: error])
+  if ((_setup.cover == nil
+       || [[_setup.cover portablePixmap]
+            writeToFile: [_folder stringByAppendingPathComponent: kCoverName]
+                options: 0 error: error])
+      && [self launchPart: error])
     return YES;
   [fm removeItemAtPath: _folder error: NULL];
   return NO;
@@ -477,6 +507,18 @@ static const double kBetweenMoves = 0.15;
   double until = [_ends count] == [_starts count]
     ? [[_ends lastObject] doubleValue] : Now();
   return [self partOffset] + until - [self partStart];
+}
+
+- (double)filmTimeAt:(double)epoch
+{
+  double film = 0.0;
+  for (NSUInteger i = 0; i < [_starts count]; i++)
+    {
+      double start = [_starts[i] doubleValue];
+      double end = i < [_ends count] ? [_ends[i] doubleValue] : Now();
+      film += MAX(0.0, MIN(epoch, end) - start);
+    }
+  return film;
 }
 
 - (double)level

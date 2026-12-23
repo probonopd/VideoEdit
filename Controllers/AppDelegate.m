@@ -20,6 +20,7 @@
 #import "MainWindowController+Clips.h"
 #import "VEClipMenu.h"
 #import "VEHelpPanel.h"
+#import "VECaptureController.h"
 #import "VECapturePanel.h"
 #import "ViewerController.h"
 #import "VETimelineView.h"
@@ -798,8 +799,11 @@ TO_TIMELINE(goToNextMarker:)
 
 - (void)showRecordPanel:(id)sender
 {
-  (void)sender;
-  [[VECapturePanel sharedPanel] showForDocument: [self currentVideoDocument]];
+  VECapturePanel *panel = [VECapturePanel sharedPanel];
+  if ([panel isRecording])
+    [panel toggleRecording: sender];
+  else
+    [panel showForDocument: [self currentVideoDocument]];
 }
 
 #pragma mark - Help
@@ -855,6 +859,21 @@ TO_TIMELINE(goToNextMarker:)
                             @"showKeyboardShortcuts:" ])
     if (sel_isEqual(action, NSSelectorFromString(name)))
       return YES;
+
+  /* Whoever comes back to VideoEdit during a recording finds the end of it
+   * here, also while its windows are out of the way. */
+  if (sel_isEqual(action, @selector(showRecordPanel:)))
+    {
+      BOOL recording = [[VECapturePanel sharedPanel] isRecording];
+      NSString *title = recording
+        ? [NSString stringWithFormat: _(@"Stop Recording (%@)"),
+                    [[VECaptureController stopShortcut] notation]]
+        : _(@"Record...");
+      if (![[item title] isEqualToString: title])
+        [item setTitle: title];
+      if (recording)
+        return YES;
+    }
 
   VideoDocument *document = [self currentVideoDocument];
   if (document == nil)

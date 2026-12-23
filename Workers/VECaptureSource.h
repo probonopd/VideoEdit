@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 @class VESoundInput;
+@class VEScreenPixels;
 
 typedef NS_ENUM(NSInteger, VECaptureKind)
 {
@@ -57,6 +58,11 @@ typedef NS_ENUM(NSInteger, VECaptureKind)
 @property (nonatomic, strong) VESoundInput *microphone;
 @property (nonatomic, strong) VESoundInput *computerSound;
 @property (nonatomic, assign) BOOL showsPointer;
+/* What is laid over a place of the picture instead of what is on the screen
+ * there: the bare menu bar over the control that stands in it. The place is
+ * in pixels of the picture and, like the size, even. Nil for nothing. */
+@property (nonatomic, strong) VEScreenPixels *cover;
+@property (nonatomic, assign) NSPoint coverOrigin;
 /* 30 unless set. */
 @property (nonatomic, assign) int framesPerSecond;
 
