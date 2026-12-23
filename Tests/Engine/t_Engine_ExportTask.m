@@ -212,6 +212,10 @@ static BOOL contains(NSString *haystack, NSString *needle)
   return haystack && [haystack rangeOfString: needle].location != NSNotFound;
 }
 
+@interface VEExportTask (Patience)
++ (void)setPatience:(NSTimeInterval)seconds;
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -467,6 +471,75 @@ int main(void)
                error ? error.localizedDescription.UTF8String : "-");
           }
       }
+    [engine release];
+  }
+
+  /* --- a renderer that never begins and never ends --- */
+  {
+    VEMLTEngine *engine = [VEMLTEngine new];
+    [engine synchronizeWithProject: makeProject(0) error: NULL];
+    NSString *xml = engine.mltXMLString;
+    NSString *realMelt = [VEExportTask pathOfExecutable: @"melt"];
+    NSString *logPath = [outDir stringByAppendingPathComponent: @"melt.log"];
+    NSString *outPath = [outDir stringByAppendingPathComponent: @"hung.mp4"];
+    NSString *mark = [outDir stringByAppendingPathComponent: @"hung-"];
+    NSDictionary *settings =
+      @{ VEExportWidthKey: @640, VEExportHeightKey: @360,
+         VEExportFPSKey: @25, VEExportVideoBitrateKey: @2000 };
+    BOOL completed = NO;
+    [VEExportTask setPatience: 2.0];
+    NSString *oldPath = installFakeTools(outDir, realMelt, logPath,
+      [NSString stringWithFormat:
+        @"avformat:*) k=film; case \"$a\" in *probe) k=probe ;; esac; "
+        @"if mkdir '%@'$k 2>/dev/null; then : > \"${a#avformat:}\"; "
+        @"exec sleep 600; fi ;;", mark]);
+    NSError *error = runExport(xml, outPath, settings, &completed);
+    setenv("PATH", oldPath.UTF8String, 1);
+    PASS(completed && error == nil
+         && fabs([ffprobeDurationSeconds(outPath) doubleValue] - 2.0) < 0.2
+         && [loggedMeltCalls(logPath) count] == 4,
+         "an export that never begins is started again, and so is the trial "
+         "of its encoder (%s, %s s, %lu runs)",
+         error ? error.localizedDescription.UTF8String : "-",
+         ffprobeDurationSeconds(outPath).UTF8String,
+         (unsigned long)[loggedMeltCalls(logPath) count]);
+
+    /* It may be silent for long once it has begun, for example while it
+     * moves the index of a large file to the front. */
+    oldPath = installFakeTools(outDir, realMelt, logPath,
+      @"avformat:*hung.mp4) echo 'Current Frame: 3, percentage: 6' >&2; "
+      @"sleep 5 ;;");
+    error = runExport(xml, outPath, settings, &completed);
+    setenv("PATH", oldPath.UTF8String, 1);
+    PASS(completed && error == nil && [loggedMeltCalls(logPath) count] == 2,
+         "one that has begun is left alone (%s, %lu runs)",
+         error ? error.localizedDescription.UTF8String : "-",
+         (unsigned long)[loggedMeltCalls(logPath) count]);
+
+    /* One that takes long to its first frame, but works on it. */
+    [VEExportTask setPatience: 4.0];
+    oldPath = installFakeTools(outDir, realMelt, logPath,
+      @"avformat:*hung.mp4) i=0; while [ $i -lt 12000000 ]; do "
+      @"i=$((i+1)); done ;;");
+    error = runExport(xml, outPath, settings, &completed);
+    setenv("PATH", oldPath.UTF8String, 1);
+    PASS(completed && error == nil && [loggedMeltCalls(logPath) count] == 2,
+         "and so is one that calculates (%s, %lu runs)",
+         error ? error.localizedDescription.UTF8String : "-",
+         (unsigned long)[loggedMeltCalls(logPath) count]);
+
+    /* One that always waits long, as for a slow disk, is given the time. */
+    [VEExportTask setPatience: 0.2];
+    oldPath = installFakeTools(outDir, realMelt, logPath,
+      @"avformat:*hung.mp4) sleep 5 ;;");
+    error = runExport(xml, outPath, settings, &completed);
+    setenv("PATH", oldPath.UTF8String, 1);
+    PASS(completed && error == nil
+         && fabs([ffprobeDurationSeconds(outPath) doubleValue] - 2.0) < 0.2,
+         "one that begins late every time writes the film (%s, %lu runs)",
+         error ? error.localizedDescription.UTF8String : "-",
+         (unsigned long)[loggedMeltCalls(logPath) count]);
+    [VEExportTask setPatience: 15.0];
     [engine release];
   }
 

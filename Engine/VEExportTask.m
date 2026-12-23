@@ -10,6 +10,7 @@
 
 #import <ctype.h>
 #import <errno.h>
+#import <signal.h>
 #import <sys/select.h>
 #import <sys/wait.h>
 #import <unistd.h>
@@ -130,6 +131,105 @@ static NSString *VEPercentageInLine(NSString *line)
   return [line substringWithRange: NSMakeRange(start, i - start)];
 }
 
+/* How long melt may stand still before its first frame until it is started
+ * again. Every further run may twice as long and the last one forever, so
+ * that no computer is too slow for its film. */
+static NSTimeInterval VEPatience = 15.0;
+static const int kMostRuns = 5;
+
+/* The processor time that a process has used, in seconds; 0 if it is gone.
+ * ps writes it as [[days-]hours:]minutes:seconds, some with fractions. */
+static double VEProcessorTime(int process)
+{
+  NSTask *ps = [[NSTask new] autorelease];
+  NSPipe *output = [NSPipe pipe];
+  ps.launchPath = [VEToolLocator pathOfExecutable: @"ps"];
+  if (ps.launchPath == nil)
+    [NSException raise: NSInternalInconsistencyException
+                format: @"ps was not found"];
+  ps.arguments = @[ @"-o", @"time=", @"-p",
+                    [NSString stringWithFormat: @"%d", process] ];
+  ps.standardOutput = output;
+  ps.standardError = [NSFileHandle fileHandleWithNullDevice];
+  [ps launchRegistered];
+  NSData *data = [[output fileHandleForReading] readDataToEndOfFile];
+  [ps waitUntilExit];
+  NSString *text = [[[NSString alloc] initWithData: data
+    encoding: NSASCIIStringEncoding] autorelease];
+  double days = 0.0, seconds = 0.0;
+  NSRange dash = [text rangeOfString: @"-"];
+  if (dash.location != NSNotFound)
+    {
+      days = [[text substringToIndex: dash.location] doubleValue];
+      text = [text substringFromIndex: NSMaxRange(dash)];
+    }
+  for (NSString *part in [text componentsSeparatedByString: @":"])
+    seconds = seconds * 60.0 + [part doubleValue];
+  return days * 86400.0 + seconds;
+}
+
+/* Sees whether a melt that has just been started does anything. */
+@interface VEStartWatch : NSObject
+{
+  NSTask *_task;
+  NSString *_path;
+  NSTimeInterval _patience;
+  NSDate *_since;
+  double _processorTime;
+  unsigned long long _size;
+}
+- (id)initWithTask:(NSTask *)task file:(NSString *)path
+          patience:(NSTimeInterval)patience;
+
+/* YES when it has neither calculated nor written for as long as the
+ * patience lasts. */
+- (BOOL)standsStill;
+@end
+
+@implementation VEStartWatch
+
+- (id)initWithTask:(NSTask *)task file:(NSString *)path
+          patience:(NSTimeInterval)patience
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _task = [task retain];
+      _path = [path copy];
+      _patience = patience;
+      _since = [NSDate new];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_task release];
+  [_path release];
+  [_since release];
+  [super dealloc];
+}
+
+- (BOOL)standsStill
+{
+  if (-[_since timeIntervalSinceNow] < _patience)
+    return NO;
+  unsigned long long size = [[[NSFileManager defaultManager]
+    attributesOfItemAtPath: _path error: NULL] fileSize];
+  double processorTime = VEProcessorTime([_task processIdentifier]);
+  /* A melt that waits for its end looks around now and then, which takes a
+   * thousandth of the time. */
+  BOOL still = size == _size
+    && processorTime - _processorTime < _patience * 0.02;
+  _size = size;
+  _processorTime = processorTime;
+  [_since release];
+  _since = [NSDate new];
+  return still;
+}
+
+@end
+
 @implementation VEExportTask
 {
   NSString *_xmlString;
@@ -153,6 +253,8 @@ static NSString *VEPercentageInLine(NSString *line)
 
   NSString *_workingDirectory;
   NSArray<NSString *> *_meltArguments;
+  BOOL _begun;   /* melt has told of a frame */
+  BOOL _hung;    /* it never did, and was ended */
 }
 
 - (instancetype)initWithXMLString:(NSString *)xmlString
@@ -330,6 +432,20 @@ static NSString *VEPercentageInLine(NSString *line)
   return candidates;
 }
 
+/* For tests. */
++ (void)setPatience:(NSTimeInterval)seconds
+{
+  VEPatience = seconds;
+}
+
+- (BOOL)isCancelled
+{
+  [_stateLock lock];
+  BOOL cancelled = _cancelled;
+  [_stateLock unlock];
+  return cancelled;
+}
+
 /* Encodes a few black frames through the export's own consumer arguments
  * with audio off, so only the video encoder is judged. melt exits 0 with
  * a file when the encoder opened; otherwise it crashes or fails. */
@@ -353,28 +469,42 @@ static NSString *VEPercentageInLine(NSString *line)
   [arguments addObjectsFromArray: consumerArguments];
   [arguments addObject: @"an=1"];
 
-  NSTask *probe = [[NSTask new] autorelease];
-  probe.launchPath = meltPath;
-  probe.arguments = arguments;
-  probe.standardOutput = [NSFileHandle fileHandleWithNullDevice];
-  probe.standardError = [NSFileHandle fileHandleWithNullDevice];
-  @try
+  /* It can hang, or write nothing, as the export can (see -wroteNothing). */
+  for (int run = 0; run < kMostRuns && ![self isCancelled]; run++)
     {
-      [probe launchRegistered];
-    }
-  @catch (NSException *exception)
-    {
-      return NO;
-    }
-  [probe waitUntilExit];
+      NSTask *probe = [[NSTask new] autorelease];
+      probe.launchPath = meltPath;
+      probe.arguments = arguments;
+      probe.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+      probe.standardError = [NSFileHandle fileHandleWithNullDevice];
+      @try
+        {
+          [probe launchRegistered];
+        }
+      @catch (NSException *exception)
+        {
+          return NO;
+        }
+      VEStartWatch *watch = [[[VEStartWatch alloc] initWithTask: probe
+        file: probePath patience: VEPatience * (1 << run)] autorelease];
+      while ([probe isRunning] && ![watch standsStill]
+             && ![self isCancelled])
+        [NSThread sleepForTimeInterval: 0.02];
+      BOOL ended = ![probe isRunning];
+      if (!ended)
+        kill([probe processIdentifier], SIGKILL);
+      [probe waitUntilExit];
 
-  /* A crash reports the signal number as status, so 0 means a clean
-   * exit. */
-  NSFileManager *fm = [NSFileManager defaultManager];
-  BOOL encoded = [probe terminationStatus] == 0
-    && [fm fileExistsAtPath: probePath];
-  [fm removeItemAtPath: probePath error: nil];
-  return encoded;
+      /* A crash reports the signal number as status, so 0 means a clean
+       * exit. */
+      NSFileManager *fm = [NSFileManager defaultManager];
+      BOOL wrote = [[fm attributesOfItemAtPath: probePath error: NULL]
+                     fileSize] > 0;
+      [fm removeItemAtPath: probePath error: nil];
+      if (ended && ([probe terminationStatus] != 0 || wrote))
+        return wrote && [probe terminationStatus] == 0;
+    }
+  return NO;
 }
 
 /* Consumer arguments with the video encoder this export will use. A
@@ -772,6 +902,8 @@ static NSString *VEPercentageInLine(NSString *line)
   _partialLines[0] = [NSMutableString new];
   _partialLines[1] = [NSMutableString new];
   _stderrTail = [NSMutableString new];
+  _begun = NO;
+  _hung = NO;
   if (_startedAt == nil)
     _startedAt = [[NSDate date] retain];
   [_stateLock unlock];
@@ -868,7 +1000,12 @@ static NSString *VEPercentageInLine(NSString *line)
         {
           NSString *percent = VEPercentageInLine(line);
           if (percent)
-            [self publishProgressFraction: percent.intValue / 100.0];
+            {
+              [_stateLock lock];
+              _begun = YES;
+              [_stateLock unlock];
+              [self publishProgressFraction: percent.intValue / 100.0];
+            }
           if (isStderr)
             {
               [_stateLock lock];
@@ -1011,14 +1148,17 @@ static NSString *VEPercentageInLine(NSString *line)
 
 /* Waits for melt. It writes black for a file it can no longer read and
  * says nothing, so this looks after the files, and stops it when one is
- * gone. Returns the names of those. */
-- (NSArray<NSString *> *)filesGoneBeforeMeltExits
+ * gone. Returns the names of those. It also ends a melt that stands still
+ * before its first frame for longer than patience, unless that is 0. */
+- (NSArray<NSString *> *)filesGoneBeforeMeltExits:(NSTimeInterval)patience
 {
+  VEStartWatch *watch = [[VEStartWatch alloc]
+    initWithTask: _task file: _outputURL.path patience: patience];
   NSArray<NSString *> *files = [self filesOfGraph];
   NSMutableArray<NSString *> *gone = [NSMutableArray array];
   NSDate *next = [[NSDate date] retain];
   BOOL running = YES;
-  while (running && [gone count] == 0)
+  while (running && [gone count] == 0 && !_hung)
     {
       NSAutoreleasePool *pool = [NSAutoreleasePool new];
       running = [_task isRunning];
@@ -1030,22 +1170,29 @@ static NSString *VEPercentageInLine(NSString *line)
           [next release];
           next = [[NSDate alloc] initWithTimeIntervalSinceNow: 1.0];
         }
+      [_stateLock lock];
+      BOOL begun = _begun;
+      [_stateLock unlock];
+      _hung = running && !begun && patience > 0.0 && [watch standsStill];
       if (running)
         [NSThread sleepForTimeInterval: 0.05];
       [pool release];
     }
   [next release];
-  if (running)
+  [watch release];
+  if (_hung)
+    kill([_task processIdentifier], SIGKILL);
+  else if (running)
     [_task terminate];
   [_task waitUntilExit];
   return gone;
 }
 
 /* Waits for melt to exit and confirms the pipes drained; returns nil on
- * success. */
-- (NSError *)errorAfterMeltExits
+ * success, and also when melt was hanging. */
+- (NSError *)errorAfterMeltExits:(NSTimeInterval)patience
 {
-  NSArray<NSString *> *gone = [self filesGoneBeforeMeltExits];
+  NSArray<NSString *> *gone = [self filesGoneBeforeMeltExits: patience];
 
   /* Pipe EOF normally precedes process exit by microseconds; the bound
    * exists so a descriptor-inheriting plugin cannot wedge completion. */
@@ -1077,6 +1224,8 @@ static NSString *VEPercentageInLine(NSString *line)
           @"or cannot be read:"),
         [[gone sortedArrayUsingSelector: @selector(compare:)]
           componentsJoinedByString: @"\n"]]);
+  if (_hung)
+    return nil;
   if (exitCode != 0)
     return
       [NSError errorWithDomain: VEMediaEngineErrorDomain
@@ -1103,7 +1252,8 @@ static NSString *VEPercentageInLine(NSString *line)
 /* Whether melt said that all is well and yet wrote no film. Its encoder
  * thread starts before melt notes that it is running; on a busy machine
  * the thread can look first, takes it that it was stopped, and closes a
- * film without a single picture (MLT 7.30, consumer_start). */
+ * film without a single picture (MLT 7.30, consumer_start). When melt notes
+ * it only after that, it waits forever for the thread: then it was hanging. */
 - (BOOL)wroteNothing
 {
   NSDictionary *attributes = [[NSFileManager defaultManager]
@@ -1129,23 +1279,19 @@ static NSString *VEPercentageInLine(NSString *line)
 /* Runs melt until it has written something, or has failed. */
 - (NSError *)errorAfterRuns
 {
-  NSError *error = [self errorAfterMeltExits];
-  for (int run = 1; run < 5; run++)
+  for (int run = 0; run < kMostRuns; run++)
     {
-      [_stateLock lock];
-      BOOL cancelled = _cancelled;
-      [_stateLock unlock];
-      if (error != nil || cancelled || ![self wroteNothing])
+      NSError *error = nil;
+      if (run > 0 && ![self runMelt: &error])
         return error;
-      if (![self runMelt: &error])
+      error = [self errorAfterMeltExits:
+                run + 1 < kMostRuns ? VEPatience * (1 << run) : 0.0];
+      if (error != nil || [self isCancelled]
+          || (!_hung && ![self wroteNothing]))
         return error;
-      error = [self errorAfterMeltExits];
     }
-  if (error == nil && [self wroteNothing])
-    error = VEExportError(VEMediaEngineErrorRenderFailed,
-      _(@"The exporter reported success but wrote no picture and no "
-        @"sound."));
-  return error;
+  return VEExportError(VEMediaEngineErrorRenderFailed,
+    _(@"The exporter reported success but wrote no picture and no sound."));
 }
 
 /* Owns the whole export off the main thread so that every outcome, a
