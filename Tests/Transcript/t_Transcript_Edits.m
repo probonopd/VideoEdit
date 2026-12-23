@@ -222,22 +222,26 @@ static void testPauses(void)
   [(AppDelegate *)[NSApp delegate] shortenPauses: nil];
   [VETestFilm run: 0.1];
   double gone = whole - length();
-  PASS(gone > 5.0, "all pauses are shorter (%.2f s)", gone);
+  PASS(gone > 4.0 && gone < 8.0, "the pauses are shorter (%.2f s)", gone);
   NSString *expected = [NSString stringWithFormat:
     @"The film gets %.1f seconds shorter:", gone];
   PASS([said isEqualToString: expected],
        "by as much as the dialog said (%s)", [said UTF8String]);
-  BOOL left = NO;
+  int left = 0;
   for (VETranscriptItem *item in film.text.transcript.items)
     if (item.isPause)
-      left = YES;
-  PASS(!left, "none is long enough to be shown");
+      left += item.duration > 20.0 ? 1 : 100;
+  PASS(left == 1, "but not the long one, in which something may be shown");
   PASS([[film.document.project.timeline trackForKind: VETrackKindMain].clips
-         count] >= 4 && onlyPictures(), "each was cut on its own");
+         count] >= 3 && onlyPictures(), "each was cut on its own");
   undo();
   PASS_EQUAL(saved(), before, "one step takes all of them back");
 
   /* --- only the selected one --- */
+  /* The text follows the undo a moment later, on a busy machine much later. */
+  for (int i = 0; i < 100 && ([film.text.transcript.items count] < 7
+                       || ![film.text.transcript.items[6] isPause]); i++)
+    [VETestFilm run: 0.1];
   [film clickItem: 6 times: 1 shift: NO];
   [Answer with: ^(NSWindow *window) {
     NSTableView *table =
@@ -247,6 +251,74 @@ static void testPauses(void)
   }];
   [(AppDelegate *)[NSApp delegate] shortenPauses: nil];
   PASS_EQUAL(saved(), before, "Cancel changes nothing");
+}
+
+/* A second voice of which nothing is known, over the middle of the film. */
+static void testUnknown(void)
+{
+  VideoDocument *document = film.document;
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSString *path = [film.folder stringByAppendingPathComponent: @"Voice.mkv"];
+  [files copyItemAtPath: [film.asset.fileURL path] toPath: path error: NULL];
+  VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+  asset.name = @"Voice";
+  asset.fileURL = [NSURL fileURLWithPath: path];
+  asset.mediaType = VEMediaTypeAudio;
+  asset.hasAudio = YES;
+  asset.durationSeconds = 40.0;
+  [document.project addAsset: asset];
+  VEClip *voice = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+  voice.sourceOut = 10.0;
+  voice.timelineStart = 15.0;
+  VETrack *track =
+    [document.project.timeline trackForKind: VETrackKindOverlay];
+  [track addClip: voice];
+  [document.speech update];
+  [document.timelineController refreshAfterModelChange: nil];
+  [VETestFilm run: 0.2];
+  NSDictionary *before = saved();
+  [VETestFilm wait: ^BOOL {
+    for (VETranscriptItem *item in film.text.transcript.items)
+      if (item.isUnknown)
+        return YES;
+    return NO; }];
+  NSArray<VETranscriptItem *> *items = film.text.transcript.items;
+  NSUInteger where = NSNotFound;
+  for (NSUInteger i = 0; i < [items count]; i++)
+    if (items[i].isPause && items[i].start < 15.0 && items[i].end > 25.0)
+      where = i;
+  PASS(where != NSNotFound && items[where].isUnknown,
+       "where nobody has listened is no pause");
+  [film clickItem: where times: 1 shift: NO];
+  [film pressKey: NSDeleteCharacter];
+  PASS_EQUAL(saved(), before, "and Delete does not cut it");
+  [film.text setSelection: NSMakeRange(0, 0)];
+
+  __block NSInteger rows = 0;
+  __block BOOL named = NO;
+  NSUInteger asked = [film.service.recognizers count];
+  [Answer with: ^(NSWindow *window) {
+    [film shot: @"pauses-unknown.png"];
+    rows = [viewOfClass([window contentView], [NSTableView class], nil)
+             numberOfRows];
+    for (NSView *view in [[window contentView] subviews])
+      if ([view isKindOfClass: [NSTextField class]]
+          && [[(NSTextField *)view stringValue] hasSuffix: @": Voice"])
+        named = YES;
+    press(window, @"Recognize Speech");
+  }];
+  [(AppDelegate *)[NSApp delegate] shortenPauses: nil];
+  PASS(rows == 3 && named, "Shorten Pauses leaves it out and names the clip");
+  PASS_EQUAL(saved(), before, "its button changes nothing");
+  PASS([VETestFilm wait: ^BOOL {
+         return [film.service.recognizers count] > asked; }]
+       && [[film.service last].path isEqualToString: path],
+       "but has it recognized");
+  [document.speech cancel];
+  [track removeClip: voice];
+  [document.speech update];
+  [document.timelineController refreshAfterModelChange: nil];
+  [VETestFilm run: 0.2];
 }
 
 static void testSubtitles(void)
@@ -335,6 +407,7 @@ int main(void)
   testCutting();
   testRetakes();
   testPauses();
+  testUnknown();
   testSubtitles();
   testChapters();
   [film end];

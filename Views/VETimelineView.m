@@ -155,7 +155,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   CGFloat _resizeCurrentHeight;
 
   NSMutableDictionary<NSString *, NSImage *> *_thumbnailCache;
-  NSMutableDictionary<NSString *, NSDictionary *> *_waveforms;
+  NSMutableDictionary<NSString *, VEPeaks *> *_waveforms;
 }
 
 @synthesize delegate = _delegate;
@@ -2928,35 +2928,22 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   if (!asset)
     return nil;
 
-  double rate = 0.0;
-  NSArray<NSNumber *> *peaks = nil;
-
   /* Reading the file of a long recording again for every drawing would
    * make scrolling stop. */
   NSString *file = asset.fileURL.path;
-  NSDictionary *waveform = file != nil ? _waveforms[file] : nil;
-  if (waveform == nil)
+  VEPeaks *peaks = file != nil ? _waveforms[file] : nil;
+  if (peaks == nil)
     {
-      NSData *data = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
-      if (data != nil)
-        waveform = [NSPropertyListSerialization
-          propertyListWithData: data
-                       options: NSPropertyListImmutable
-                        format: NULL
-                         error: NULL];
-      if (waveform != nil && file != nil)
-        _waveforms[file] = waveform;
+      peaks = [VEPeaks peaksWithData:
+        [[VEWaveformCache sharedCache] waveformDataForAsset: asset]];
+      if (peaks == nil && _waveformStore != nil)
+        peaks = [_waveformStore peaksOfAssetID: clip.assetID];
+      if (peaks != nil && file != nil)
+        _waveforms[file] = peaks;
     }
-  if (waveform != nil)
-    {
-      rate = [waveform[@"rate"] doubleValue];
-      peaks = waveform[@"peaks"];
-    }
-  if ((peaks == nil || rate <= 0.0) && _waveformStore != nil)
-    peaks = [_waveformStore peaksForAssetID: clip.assetID
-                          outPeaksPerSecond: &rate];
-
-  if (peaks == nil || [peaks count] == 0 || rate <= 0.0)
+  double rate = peaks.rate;
+  NSUInteger count = peaks.count;
+  if (count == 0 || rate <= 0.0)
     return nil;
 
   NSRect seen = [self visibleRect];
@@ -2968,33 +2955,35 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   CGFloat centerY = NSMidY(inner);
   CGFloat amplitude = inner.size.height * 0.42;
 
-  NSMutableArray<NSValue *> *upper =
-    [NSMutableArray arrayWithCapacity: (NSUInteger) (x1 - x0 + 1)];
-  for (CGFloat x = x0; x <= x1; x += 1.0)
+  /* One height for every column of pixels that is in sight. */
+  NSUInteger columns = (NSUInteger) (x1 - x0 + 2);
+  CGFloat *heights = malloc(columns * sizeof(CGFloat));
+  NSUInteger found = 0;
+  for (CGFloat x = x0; x <= x1 && found < columns; x += 1.0)
     {
       double t = [clip sourceTimeAtTimelineTime: [_layout timeForX: x]];
       NSInteger index = (NSInteger) (t * rate);
       if (index < 0)
         index = 0;
-      if (index >= (NSInteger) [peaks count])
+      if (index >= (NSInteger) count)
         break;
-      CGFloat v = (CGFloat) [peaks[index] doubleValue] * amplitude;
-      [upper addObject:
-        [NSValue valueWithPoint: NSMakePoint(x, centerY + v)]];
+      heights[found++] = (CGFloat) [peaks valueAtIndex: (NSUInteger) index]
+        * amplitude;
     }
-  if ([upper count] < 2)
-    return nil;
+  if (found < 2)
+    {
+      free(heights);
+      return nil;
+    }
 
   NSBezierPath *path = [NSBezierPath bezierPath];
-  [path moveToPoint: [[upper objectAtIndex: 0] pointValue]];
-  for (NSUInteger i = 1; i < [upper count]; i++)
-    [path lineToPoint: [[upper objectAtIndex: i] pointValue]];
+  [path moveToPoint: NSMakePoint(x0, centerY + heights[0])];
+  for (NSUInteger i = 1; i < found; i++)
+    [path lineToPoint: NSMakePoint(x0 + i, centerY + heights[i])];
   /* Back along the mirrored half, so the envelope closes into a shape. */
-  for (NSInteger i = (NSInteger) [upper count] - 1; i >= 0; i--)
-    {
-      NSPoint p = [[upper objectAtIndex: (NSUInteger) i] pointValue];
-      [path lineToPoint: NSMakePoint(p.x, centerY - (p.y - centerY))];
-    }
+  for (NSInteger i = (NSInteger) found - 1; i >= 0; i--)
+    [path lineToPoint: NSMakePoint(x0 + i, centerY - heights[i])];
+  free(heights);
   [path closePath];
   return path;
 }

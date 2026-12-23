@@ -18,6 +18,10 @@
 @property (nonatomic, readonly) unsigned long long size;
 @property (nonatomic, readonly) BOOL isInstalled;
 @property (nonatomic, readonly) BOOL isEnglishOnly;
+/* Whether another application uses the same file, and whether VideoEdit has
+ * downloaded it and may remove it. */
+@property (nonatomic, assign) BOOL isShared;
+@property (nonatomic, assign) BOOL canBeRemoved;
 
 + (instancetype)modelWithIdentifier:(NSString *)identifier
                                name:(NSString *)name
@@ -77,6 +81,7 @@
 - (NSArray<NSString *> *)languages;
 /* Owned by the caller only as long as it is used. */
 - (id<VESpeechRecognizer>)recognizerWithModelID:(NSString *)modelID;
+- (BOOL)removeModelWithID:(NSString *)modelID error:(NSError **)error;
 /* Only ever called because the user asked for it. */
 - (id<VESpeechDownload>)downloadModelWithID:(NSString *)modelID
   delegate:(id<VESpeechDownloadDelegate>)delegate;

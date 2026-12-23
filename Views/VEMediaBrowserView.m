@@ -11,6 +11,7 @@
 #import "VEMediaAsset.h"
 #import "VEThumbnailCache.h"
 #import "VEWaveformCache.h"
+#import "VEWaveformStore.h"
 
 NSString * const VEMediaBrowserAssetsPasteboardType =
   @"org.gnustep.videomedia.browser-assets";
@@ -767,21 +768,20 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
     return bars;
 
   NSMutableArray<NSNumber *> *loudest = [NSMutableArray array];
-  NSData *data = [[VEWaveformCache sharedCache] waveformDataForAsset: asset];
-  NSArray<NSNumber *> *peaks = data == nil ? nil
-    : [NSPropertyListSerialization propertyListWithData: data
-                                                options: NSPropertyListImmutable
-                                                 format: NULL
-                                                  error: NULL][@"peaks"];
-  NSUInteger count = [peaks count];
+  VEPeaks *peaks = [VEPeaks peaksWithData:
+    [[VEWaveformCache sharedCache] waveformDataForAsset: asset]];
+  NSUInteger count = peaks.count;
   for (NSUInteger bar = 0; count >= kSoundBars && bar < kSoundBars; bar++)
     {
       double loud = 0.0;
       for (NSUInteger i = bar * count / kSoundBars;
            i < (bar + 1) * count / kSoundBars; i++)
-        loud = MAX(loud, [peaks[i] doubleValue]);
+        loud = MAX(loud, [peaks valueAtIndex: i]);
       [loudest addObject: @(loud)];
     }
+  /* Not kept while the sound has not been read: it will be. */
+  if ([loudest count] == 0)
+    return loudest;
   _soundBars[asset.uniqueID] = loudest;
   return loudest;
 }

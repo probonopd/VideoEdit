@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 @class VEMediaAsset;
+@class VEFolderSize;
 
 /* Persistent waveform cache for timeline rendering. Stores peak data in
  * ~/Library/Caches/VideoEdit/Waveforms/ using asset uniqueID as filename.
@@ -23,7 +24,11 @@
 
 - (void)cacheWaveformData:(NSData *)data forAsset:(VEMediaAsset *)asset;
 
+/* Counts every file, each time. */
 - (unsigned long long)cacheSize;
+
+/* The same for showing it: kept, and counted in the background. */
+@property (nonatomic, readonly) VEFolderSize *folderSize;
 
 @property (nonatomic, assign) unsigned long long maxCacheSize;
 

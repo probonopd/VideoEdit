@@ -29,6 +29,17 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
   from gershwin-components.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
+- `make youtube=no` leaves out the upload to YouTube (`Upload/`,
+  `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes
+  only when speech is left out as well, whose models are fetched with it. The
+  choice is written to `VEBuildOptions.h` only when it changes, so switching
+  rebuilds what looks at it without `make clean`. The test tools read that
+  file: build the application first, then the tests, with the same choice.
+  Shared sources ask `#if VE_UPLOAD`; texts of the upload use `UL()` and
+  `Upload.strings`, never `_()`, or a build without it carries them.
+  Check both builds after a change near it:
+  `strings VideoEdit.app/VideoEdit | grep -c 'Upload to YouTube'` is 0
+  with `youtube=no`.
 
 ## Tests
 
@@ -46,6 +57,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
 | `Speech/Tests` | `Speech/*.m` | Foundation, libcurl and ffmpeg only, to be copied like `Voice/`; `SPEECH_MODELS=<folder with ggml-base-q8_0.bin>` lets `t_SpeechReal` really recognize something, otherwise it only says that there is no model. `measure.py` makes the numbers of `Speech/README.md` |
+| `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh

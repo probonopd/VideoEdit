@@ -42,6 +42,9 @@ extern NSString * const VEFilmSpeechDidChangeNotification;
 - (void)recordingDidArrive:(VEMediaAsset *)voice;
 /* Because the user asked for it. */
 - (void)recognizeAssets:(NSArray<VEMediaAsset *> *)assets;
+/* Recognizes files anew that are complete, with the model and the language that
+ * are chosen now. Their words stay until all of the new ones are there. */
+- (void)recognizeAssetsAgain:(NSArray<VEMediaAsset *> *)assets;
 - (void)cancel;
 
 /* The media that is heard in the film and whose words are not known yet, the
@@ -55,5 +58,9 @@ extern NSString * const VEFilmSpeechDidChangeNotification;
 /* Whether the computer is needed for something more important than
  * recognizing speech: a film that plays, an export or a recording. */
 + (BOOL)isComputerBusy;
+
+/* The media that is heard in the film and of which not everything was
+ * recognized. What is said there is not in the transcript. */
+- (NSArray<VEMediaAsset *> *)assetsNotKnown;
 
 @end

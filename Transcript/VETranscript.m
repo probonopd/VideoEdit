@@ -33,11 +33,17 @@ static const double kRetakeAlike = 0.72;
 static const NSUInteger kRetakeWords = 4;
 static const NSUInteger kBrokenOffWords = 3;
 
+/* How far a correction may go to its word after a file was recognized again,
+ * in seconds. One that takes a word out only goes to about the same place: at
+ * the wrong word it would do harm. */
+static const double kNearWord = 1.0;
+static const double kSameWord = 0.25;
+
 @implementation VETranscriptItem
 {
 @public
-  BOOL _isPause, _isCorrected, _isUnknown, _endsSentence;
-  NSString *_text, *_clipID, *_assetID, *_key;
+  BOOL _isPause, _isCorrected, _isUnknown, _isRemoved, _endsSentence;
+  NSString *_text, *_recognizedText, *_clipID, *_assetID, *_key;
   double _start, _end, _confidence, _sourceStart, _sourceEnd;
 }
 
@@ -52,12 +58,15 @@ static const NSUInteger kBrokenOffWords = 3;
 @synthesize sourceStart = _sourceStart;
 @synthesize sourceEnd = _sourceEnd;
 @synthesize isCorrected = _isCorrected;
+@synthesize isRemoved = _isRemoved;
+@synthesize recognizedText = _recognizedText;
 @synthesize isUnknown = _isUnknown;
 @synthesize endsSentence = _endsSentence;
 
 - (void)dealloc
 {
   [_text release];
+  [_recognizedText release];
   [_clipID release];
   [_assetID release];
   [_key release];
@@ -82,9 +91,46 @@ static const NSUInteger kBrokenOffWords = 3;
 
 #pragma mark - Making it
 
++ (NSDictionary<NSString *, NSArray<NSString *> *> *)
+    corrections:(NSDictionary<NSString *, NSString *> *)corrections
+       inSpeech:(VESpeech *)speech
+{
+  NSMutableDictionary<NSString *, NSArray<NSString *> *> *found =
+    [NSMutableDictionary dictionary];
+  if ([corrections count] == 0)
+    return found;
+  NSArray<VESpokenWord *> *words = speech.words;
+  for (VESpokenWord *word in words)
+    if (corrections[[word key]] != nil)
+      found[[word key]] = @[ [word key], corrections[[word key]] ];
+  /* Before that the right word may still come. */
+  if (!speech.isComplete || [found count] == [corrections count])
+    return found;
+  for (NSString *key in [[corrections allKeys] sortedArrayUsingComparator:
+         ^NSComparisonResult(NSString *a, NSString *b) {
+           return [@([a doubleValue]) compare: @([b doubleValue])];
+         }])
+    {
+      if (found[key] != nil)
+        continue;
+      double time = [key doubleValue] / 1000.0;
+      double least = [corrections[key] length] > 0 ? kNearWord : kSameWord;
+      VESpokenWord *nearest = nil;
+      for (VESpokenWord *word in words)
+        if (fabs(word.start - time) < least && found[[word key]] == nil)
+          {
+            nearest = word;
+            least = fabs(word.start - time);
+          }
+      if (nearest != nil)
+        found[[nearest key]] = @[ key, corrections[key] ];
+    }
+  return found;
+}
+
 /* The words of one clip, in the order of the film. */
 - (void)addWordsOfClip:(VEClip *)clip speech:(VESpeech *)speech
-           corrections:(NSDictionary<NSString *, NSString *> *)corrections
+           corrections:(NSDictionary<NSString *, NSArray *> *)corrections
                     to:(NSMutableArray<VETranscriptItem *> *)words
 {
   double rate = [clip mediaSecondsPerSecond];
@@ -98,14 +144,15 @@ static const NSUInteger kBrokenOffWords = 3;
       double middle = (word.start + word.end) / 2.0;
       if (middle < clip.sourceIn || middle >= clip.sourceOut)
         continue;
-      NSString *key = [word key];
-      NSString *correction = corrections[key];
-      if (correction != nil && [correction length] == 0)
-        continue;
+      NSString *key = corrections[[word key]][0] ?: [word key];
+      NSString *correction = corrections[[word key]][1];
+      BOOL removed = correction != nil && [correction length] == 0;
       double from = MAX(word.start, clip.sourceIn);
       double to = MIN(word.end, clip.sourceOut);
       VETranscriptItem *item = [[VETranscriptItem new] autorelease];
-      item->_text = [correction ?: word.text copy];
+      item->_text = [(removed ? nil : correction) ?: word.text copy];
+      item->_recognizedText = [word.text copy];
+      item->_isRemoved = removed;
       item->_isCorrected = correction != nil;
       item->_confidence = correction != nil ? 1.0 : word.confidence;
       item->_clipID = [clip.uniqueID copy];
@@ -116,19 +163,20 @@ static const NSUInteger kBrokenOffWords = 3;
       item->_start = clip.timelineStart + (clip.isReversed
         ? clip.sourceOut - to : from - clip.sourceIn) / rate;
       item->_end = item->_start + (to - from) / rate;
-      item->_endsSentence = [VESpokenWord textEndsSentence: item->_text];
+      item->_endsSentence = !removed && [VESpokenWord textEndsSentence: item->_text];
       [words addObject: item];
     }
 }
 
-/* Where something may be said that was not recognized yet: pairs of seconds
- * of the film. */
+/* Where something may be said that was not recognized: pairs of seconds of the
+ * film. Without any speech that is all of the clip. */
 - (void)addUnknownOfClip:(VEClip *)clip speech:(VESpeech *)speech
                       to:(NSMutableArray<NSArray<NSNumber *> *> *)unknown
 {
   double rate = [clip mediaSecondsPerSecond];
   for (NSArray<NSNumber *> *range in
-         [speech missingInLength: clip.sourceOut])
+         speech != nil ? [speech missingInLength: clip.sourceOut]
+                       : @[ @[ @(clip.sourceIn), @(clip.sourceOut) ] ])
     {
       double from = MAX([range[0] doubleValue], clip.sourceIn);
       double to = MIN([range[1] doubleValue], clip.sourceOut);
@@ -147,6 +195,11 @@ static const NSUInteger kBrokenOffWords = 3;
   NSMutableArray<VETranscriptItem *> *kept = [NSMutableArray array];
   for (VETranscriptItem *word in words)
     {
+      if (word->_isRemoved)
+        {
+          [kept addObject: word];
+          continue;
+        }
       BOOL echo = NO;
       NSString *plain = nil;
       for (NSInteger i = (NSInteger)[kept count] - 1; i >= 0 && !echo; i--)
@@ -154,7 +207,8 @@ static const NSUInteger kBrokenOffWords = 3;
           VETranscriptItem *before = kept[i];
           if (word->_start - before->_start > kSameMoment)
             break;
-          if ([before->_clipID isEqualToString: word->_clipID])
+          if (before->_isRemoved
+              || [before->_clipID isEqualToString: word->_clipID])
             continue;
           if (plain == nil)
             plain = [VESpokenWord plainText: word->_text];
@@ -199,11 +253,15 @@ static const NSUInteger kBrokenOffWords = 3;
     {
       VESpeech *said = speech[clip.assetID];
       if (said == nil)
-        continue;
+        {
+          [self addUnknownOfClip: clip speech: nil to: unknown];
+          continue;
+        }
       clips++;
       NSUInteger before = [words count];
       [self addWordsOfClip: clip speech: said
-               corrections: project.spokenCorrections[clip.assetID]
+               corrections: [VETranscript
+        corrections: project.spokenCorrections[clip.assetID] inSpeech: said]
                         to: words];
       [self addUnknownOfClip: clip speech: said to: unknown];
       if (said.language != nil)
@@ -230,7 +288,7 @@ static const NSUInteger kBrokenOffWords = 3;
       [items addObject: word];
       reached = MAX(reached, word->_end);
     }
-  if ([heard count] > 0 || [unknown count] > 0)
+  if (clips > 0)
     {
       VETranscriptItem *pause =
         [self pauseFrom: reached to: [project.timeline totalDuration]
@@ -263,7 +321,7 @@ static const NSUInteger kBrokenOffWords = 3;
 {
   NSMutableArray<VETranscriptItem *> *words = [NSMutableArray array];
   for (VETranscriptItem *item in _items)
-    if (!item->_isPause)
+    if (!item->_isPause && !item->_isRemoved)
       [words addObject: item];
   return words;
 }
@@ -312,11 +370,16 @@ static const NSUInteger kBrokenOffWords = 3;
   NSMutableArray<NSString *> *plain = [NSMutableArray array];
   NSMutableArray<NSNumber *> *places = [NSMutableArray array];
   for (NSUInteger i = 0; i < [_items count]; i++)
-    for (NSString *word in [VETranscript plainWordsOf: [_items[i] text]])
-      {
-        [plain addObject: word];
-        [places addObject: @(i)];
-      }
+    {
+      id item = _items[i];
+      if ([item isKindOfClass: [VETranscriptItem class]] && [item isRemoved])
+        continue;
+      for (NSString *word in [VETranscript plainWordsOf: [item text]])
+        {
+          [plain addObject: word];
+          [places addObject: @(i)];
+        }
+    }
   NSMutableArray<NSValue *> *found = [NSMutableArray array];
   for (NSUInteger i = 0; i + count <= [plain count]; i++)
     {
@@ -343,8 +406,14 @@ static const NSUInteger kBrokenOffWords = 3;
 
 - (BOOL)paragraphBeginsAtIndex:(NSUInteger)index
 {
-  if (index < 2 || index >= [_items count] || [_items[index] isPause]
-      || ![_items[index - 1] isPause])
+  if (index < 1 || index >= [_items count] || [_items[index] isPause]
+      || [_items[index] isRemoved])
+    return NO;
+  VETranscriptItem *before = _items[index - 1];
+  if (!before.isPause)
+    return before.endsSentence
+      && ![before.clipID isEqualToString: [_items[index] clipID]];
+  if (index < 2)
     return NO;
   return [_items[index - 1] duration] >= kParagraphPause
     || [_items[index - 2] endsSentence];
@@ -357,12 +426,15 @@ static const NSUInteger kBrokenOffWords = 3;
   for (NSUInteger i = 0; i < [_items count]; i++)
     {
       VETranscriptItem *item = _items[i];
-      if (item->_isPause)
+      if (item->_isPause || item->_isRemoved)
         continue;
       if (begin == NSNotFound)
         begin = i;
-      BOOL ends = item->_endsSentence || i + 1 == [_items count]
-        || [_items[i + 1] isPause];
+      NSUInteger next = i + 1;
+      while (next < [_items count] && [_items[next] isRemoved])
+        next++;
+      BOOL ends = item->_endsSentence || next == [_items count]
+        || [_items[next] isPause];
       if (ends)
         {
           [sentences addObject:
@@ -387,7 +459,7 @@ static const NSUInteger kBrokenOffWords = 3;
   for (NSUInteger i = range.location;
        i < NSMaxRange(range) && i < [_items count]; i++)
     {
-      if ([_items[i] isPause])
+      if ([_items[i] isPause] || [_items[i] isRemoved])
         continue;
       if ([text length] > 0)
         [text appendString: [self paragraphBeginsAtIndex: i] ? @"\n" : @" "];

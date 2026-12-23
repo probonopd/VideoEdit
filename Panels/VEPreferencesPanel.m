@@ -15,6 +15,13 @@
 #import "VEUtilityPanel.h"
 #import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
+#import "VEBuildOptions.h"
+#if VE_SPEECH
+#import "VESpeechPreferences.h"
+#endif
+#if VE_UPLOAD
+#import "VEUploadPreferences.h"
+#endif
 
 static const CGFloat kPanelWidth = 470.0;
 
@@ -143,6 +150,9 @@ static const NSUInteger kTextSizeCount = 4;
                  controls: @[ _stopShortcut ]];
   [layout addRowWithLabel: _(@"Pause Recording:")
                  controls: @[ _pauseShortcut ]];
+#if VE_SPEECH
+  [[VESpeechPreferences sharedPreferences] addRowsToLayout: layout];
+#endif
 
   [layout beginGroup];
   [layout addGroupTitle: _(@"AI Agents")];
@@ -178,6 +188,13 @@ static const NSUInteger kTextSizeCount = 4;
     _(@"Shows step by step what your AI application needs to find "
          @"VideoEdit, and tests the connection")];
   [layout addRowWithLabel: @"" controls: @[ _agentConnectButton ]];
+#if VE_SPEECH
+  [_agentCheckbox setToolTip: [NSString stringWithFormat: @"%@ %@",
+    [_agentCheckbox toolTip], [VESpeechPreferences whatAssistantsRead]]];
+#endif
+#if VE_UPLOAD
+  [[VEUploadPreferences sharedPreferences] addRowsToLayout: layout];
+#endif
 
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
@@ -234,6 +251,12 @@ static const NSUInteger kTextSizeCount = 4;
   [_agentPicturesCheckbox setState: preferences.agentPicturesAllowed
                                       ? NSOnState : NSOffState];
   [_agentPicturesCheckbox setEnabled: preferences.agentControlAllowed];
+#if VE_SPEECH
+  [[VESpeechPreferences sharedPreferences] load];
+#endif
+#if VE_UPLOAD
+  [[VEUploadPreferences sharedPreferences] load];
+#endif
 }
 
 - (void)allowAgent:(id)sender

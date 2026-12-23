@@ -104,6 +104,11 @@
   [args addObject: @"ultrafast"];
   [args addObject: @"-crf"];
   [args addObject: @"28"];
+  /* A keyframe every second: with the encoder's own 250 frames every
+   * step of scrubbing decodes five seconds on average to show one
+   * picture. Costs four percent of the file. */
+  [args addObject: @"-g"];
+  [args addObject: @"25"];
   [args addObject: @"-c:a"];
   [args addObject: @"aac"];
   [args addObject: @"-b:a"];

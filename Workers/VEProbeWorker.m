@@ -10,7 +10,29 @@
 
 NSString * const VEImportErrorDomain = @"VEImportErrorDomain";
 
+/* Under this key in an asset's metadata, for sound with a cover. */
+static NSString * const kCoverKey = @"cover_art";
+
 @implementation VEProbeWorker
+
++ (BOOL)assetHasPicture:(VEMediaAsset *)asset
+{
+  return asset.mediaType != VEMediaTypeAudio
+    || asset.metadata[kCoverKey] != nil;
+}
+
++ (NSSet<NSString *> *)pictureExtensions
+{
+  static NSSet<NSString *> *extensions = nil;
+  @synchronized (self)
+    {
+      if (extensions == nil)
+        extensions = [[NSSet alloc] initWithObjects: @"png", @"jpg",
+          @"jpeg", @"tiff", @"tif", @"bmp", @"gif", @"heic", @"heif",
+          @"avif", @"webp", nil];
+    }
+  return extensions;
+}
 
 static NSError *ProbeError(VEImportError code, NSString *message)
 {
@@ -46,7 +68,7 @@ static NSError *ProbeError(VEImportError code, NSString *message)
 
   [task launchRegistered];
   NSData *output = [[stdoutPipe fileHandleForReading] readDataToEndOfFile];
-  [task waitUntilExit];
+  [task waitForExit];
 
   if ([task terminationStatus] != 0)
     {
@@ -84,7 +106,7 @@ static NSError *ProbeError(VEImportError code, NSString *message)
   task.standardError = pipe;
   [task launchRegistered];
   NSData *output = [[pipe fileHandleForReading] readDataToEndOfFile];
-  [task waitUntilExit];
+  [task waitForExit];
   NSString *text = [[[NSString alloc] initWithData: output
                        encoding: NSISOLatin1StringEncoding] autorelease];
   double end = 0.0;
@@ -134,18 +156,32 @@ static int RotationOfSideData(NSArray *sideData)
  * held: in the stream of a video, in the first frame of a photo. */
 - (BOOL)isTurnedOnItsSide:(NSDictionary *)videoStream
                     image:(BOOL)isImage
+                   frames:(NSArray *)frames
                       url:(NSURL *)url
 {
   int rotation = RotationOfSideData(videoStream[@"side_data_list"]);
   if (isImage)
     {
-      NSDictionary *report =
-        [self runFFProbe: url
-               arguments: @[ @"-select_streams", @"v:0", @"-read_intervals",
-                             @"%+#1", @"-show_frames" ]
-                   error: NULL];
-      rotation = RotationOfSideData(
-        [report[@"frames"] firstObject][@"side_data_list"]);
+      /* The first report already has the frame when the file was taken
+       * for a photo by its name, and when that frame is of this stream. */
+      NSDictionary *frame = nil;
+      for (NSDictionary *candidate in frames)
+        if ([candidate[@"stream_index"] isEqual: videoStream[@"index"]])
+          {
+            frame = candidate;
+            break;
+          }
+      if (frame == nil)
+        {
+          NSDictionary *report =
+            [self runFFProbe: url
+                   arguments: @[ @"-select_streams", @"v:0",
+                                 @"-read_intervals", @"%+#1",
+                                 @"-show_frames" ]
+                       error: NULL];
+          frame = [report[@"frames"] firstObject];
+        }
+      rotation = RotationOfSideData(frame[@"side_data_list"]);
     }
   return abs(rotation) % 180 == 90;
 }
@@ -219,10 +255,19 @@ static double FrameRateOfStream(NSDictionary *videoStream)
       return NO;
     }
 
+  /* A photo is asked for its first frame in the same go: that is where a
+   * phone notes how it was held, and every start of ffprobe costs more
+   * than the question. Of anything else the first frame says nothing
+   * that is needed. */
+  NSArray<NSString *> *questions = @[ @"-show_format", @"-show_streams" ];
+  if ([[VEProbeWorker pictureExtensions] containsObject:
+         [[path pathExtension] lowercaseString]])
+    questions = [questions arrayByAddingObjectsFromArray:
+      @[ @"-read_intervals", @"%+#1", @"-show_frames" ]];
   NSError *probeError = nil;
   NSDictionary *report =
     [self runFFProbe: asset.fileURL
-           arguments: @[ @"-show_format", @"-show_streams" ]
+           arguments: questions
                error: &probeError];
   if (!report)
     {
@@ -238,12 +283,15 @@ static double FrameRateOfStream(NSDictionary *videoStream)
 
   NSDictionary *videoStream = nil;
   NSDictionary *audioStream = nil;
+  BOOL hasCover = NO;
   for (NSDictionary *stream in streams)
     {
       NSString *type = stream[@"codec_type"];
       /* The cover of a song is no film. */
-      if ([type isEqual: @"video"] && !videoStream
-          && ![stream[@"disposition"][@"attached_pic"] boolValue])
+      if ([type isEqual: @"video"]
+          && [stream[@"disposition"][@"attached_pic"] boolValue])
+        hasCover = YES;
+      else if ([type isEqual: @"video"] && !videoStream)
         videoStream = stream;
       else if ([type isEqual: @"audio"] && !audioStream)
         audioStream = stream;
@@ -313,6 +361,7 @@ static double FrameRateOfStream(NSDictionary *videoStream)
       int height = [videoStream[@"height"] intValue];
       BOOL turned = [self isTurnedOnItsSide: videoStream
                                       image: mediaType == VEMediaTypeImage
+                                     frames: report[@"frames"]
                                         url: asset.fileURL];
       asset.width = turned ? height : width;
       asset.height = turned ? width : height;
@@ -347,6 +396,8 @@ static double FrameRateOfStream(NSDictionary *videoStream)
     metadata[@"audio_codec"] = audioStream[@"codec_name"];
   if (format[@"bit_rate"])
     metadata[@"bit_rate"] = format[@"bit_rate"];
+  if (hasCover && mediaType == VEMediaTypeAudio)
+    metadata[kCoverKey] = @"1";
   asset.metadata = metadata;
 
   return YES;

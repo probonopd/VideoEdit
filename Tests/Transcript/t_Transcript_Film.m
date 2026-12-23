@@ -10,6 +10,7 @@
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
+#import "VEMediaAsset.h"
 #import "VEProject.h"
 #import "VEProject+Speech.h"
 #import "VESpeech.h"
@@ -188,6 +189,16 @@ int main(void)
   PASS_EQUAL(text(transcript(project, known)), @"w1 w2 Gershwin. w4",
              "also after a trim");
   project.spokenCorrections = [project correctionsWithText: @"" forItem: w3];
+  made = transcript(project, known);
+  VETranscriptItem *removed = nil;
+  for (VETranscriptItem *item in made.items)
+    if (item.isRemoved)
+      removed = item;
+  PASS([removed.text isEqualToString: @"w3"]
+       && [[made rangesOfText: @"w3"] count] == 0
+       && [[made textOfItems: NSMakeRange(0, [made.items count])]
+            isEqualToString: @"w1 w2 w4"],
+       "a word that was taken out is there to be seen, and only that");
   PASS_EQUAL(text(transcript(project, known)), @"w1 w2 w4",
              "an empty one takes the word away");
   project.spokenCorrections = [project correctionsWithText: nil forItem: w3];
@@ -217,6 +228,40 @@ int main(void)
        "the sentence of a word is found");
   PASS_EQUAL([made textOfItems: NSMakeRange(0, 7)],
              @"Hello there. This is\na film.", "it can be read as a text");
+
+  /* Another clip that is heard, of which nothing is known. */
+  VEClip *other = [[VEClip clipWithAssetID: @"second"] autorelease];
+  sound(project, @"second", 1.5);
+  other.sourceIn = 0.0;
+  other.sourceOut = 1.5;
+  other.timelineStart = 2.0;
+  VETrack *more = [project.timeline trackForKind: VETrackKindMusic];
+  [more addClip: other];
+  VETranscript *partly = transcript(project, known);
+  NSUInteger unknown = 0;
+  for (VETranscriptItem *item in partly.items)
+    if (item.isUnknown)
+      {
+        unknown++;
+        PASS(item.start < 3.5 && item.end > 2.0, "where the other one is");
+      }
+  PASS(unknown > 0, "where a clip is heard that nobody recognized is no pause");
+  PASS([transcript(project, @{}).items count] == 0,
+       "without any speech there is no transcript");
+  [more removeClip: other];
+
+  /* --- corrections after it was recognized again --- */
+  VESpeech *anew = [[[VESpeech alloc] initWithWords: @[
+    [VESpokenWord wordWithText: @"one" start: 1.1 end: 1.4 confidence: 1.0],
+    [VESpokenWord wordWithText: @"two" start: 2.0 end: 2.3 confidence: 1.0],
+    [VESpokenWord wordWithText: @"six" start: 6.0 end: 6.3 confidence: 1.0] ]
+         language: @"en" covered: @[] complete: YES] autorelease];
+  NSDictionary *placed = [VETranscript corrections:
+    @{ @"1000": @"won", @"2600": @"", @"9000": @"nine", @"6000": @"sicks" }
+                                          inSpeech: anew];
+  NSDictionary *expected = @{ @"1100": @[ @"1000", @"won" ],
+                              @"6000": @[ @"6000", @"sicks" ] };
+  PASS_EQUAL(placed, expected, "corrections go to the word nearest in time");
 
   /* What was not recognized yet is no pause. */
   VESpeech *half = [[[VESpeech new] autorelease] speechByAddingWords:

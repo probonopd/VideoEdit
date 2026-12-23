@@ -93,3 +93,107 @@
 }
 
 @end
+
+@implementation VEWorkGang
+{
+  NSUInteger _itemCount;
+  NSUInteger _workers;
+  void (^_work)(NSUInteger);
+  void (^_done)(void);
+  /* For what follows. */
+  NSLock *_lock;
+  NSUInteger _next;
+  NSUInteger _running;
+  BOOL _cancelled;
+}
+
++ (NSUInteger)workerCountForProcessors:(NSUInteger)processors
+{
+  if (processors <= 2)
+    return MAX(processors, (NSUInteger)1);
+  return MIN(processors - 1, (NSUInteger)4);
+}
+
++ (NSUInteger)workerCount
+{
+  return [self workerCountForProcessors:
+    [[NSProcessInfo processInfo] activeProcessorCount]];
+}
+
+- (instancetype)initWithItemCount:(NSUInteger)items
+                          workers:(NSUInteger)workers
+                             work:(void (^)(NSUInteger))work
+                             done:(void (^)(void))done
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _itemCount = items;
+      _workers = MAX((NSUInteger)1, MIN(workers, items));
+      _work = [work copy];
+      _done = [done copy];
+      _lock = [NSLock new];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_work release];
+  [_done release];
+  [_lock release];
+  [super dealloc];
+}
+
+- (void)start
+{
+  [_lock lock];
+  _running = _workers;
+  [_lock unlock];
+  /* Each thread holds the gang until it ends. */
+  for (NSUInteger i = 0; i < _workers; i++)
+    [NSThread detachNewThreadSelector: @selector(runOnThread)
+                             toTarget: self
+                           withObject: nil];
+}
+
+- (void)cancel
+{
+  [_lock lock];
+  _cancelled = YES;
+  [_lock unlock];
+}
+
+- (void)runOnThread
+{
+  signal(SIGPIPE, SIG_IGN);
+  for (;;)
+    {
+      [_lock lock];
+      NSUInteger index = _cancelled || _next >= _itemCount
+        ? NSNotFound : _next++;
+      [_lock unlock];
+      if (index == NSNotFound)
+        break;
+      /* A helper's pipes are only closed with the pool. */
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      _work(index);
+      [pool release];
+    }
+  [_lock lock];
+  BOOL last = --_running == 0;
+  [_lock unlock];
+  if (last)
+    [self performSelectorOnMainThread: @selector(deliverDone)
+                           withObject: nil
+                        waitUntilDone: NO];
+}
+
+/* Main thread. */
+- (void)deliverDone
+{
+  if (_done != nil)
+    _done();
+}
+
+@end

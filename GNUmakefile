@@ -18,10 +18,15 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Workers/*.m) \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
-	$(wildcard Panels/*.m) \
+	$(filter-out $(UPLOAD_PANELS),$(wildcard Panels/*.m)) \
 	$(wildcard Voice/*.m) \
 	$(wildcard Agent/*.m) \
 	$(SPEECH_SOURCES)
+
+# Uploading to YouTube, unless built with youtube=no.
+ifneq ($(youtube),no)
+VideoEdit_OBJC_FILES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS)
+endif
 
 #
 # The application and document icons are drawn in Resources/*.svg; the
@@ -52,6 +57,9 @@ VideoEdit_LANGUAGES =		English German
 VideoEdit_LOCALIZED_RESOURCE_FILES =	Localizable.strings
 ifneq ($(speech),no)
 VideoEdit_LOCALIZED_RESOURCE_FILES += Transcript.strings
+endif
+ifneq ($(youtube),no)
+VideoEdit_LOCALIZED_RESOURCE_FILES += Upload.strings
 endif
 
 #
@@ -102,4 +110,9 @@ ifeq ($(speech),no)
 after-all::
 	rm -f VideoEdit.app/Resources/*.lproj/Transcript.strings
 	rm -rf VideoEdit.app/Resources/SpeechEngine
+endif
+# A build without the upload must not keep the texts of an earlier one.
+ifeq ($(youtube),no)
+before-all::
+	@rm -f VideoEdit.app/Resources/*.lproj/Upload.strings
 endif

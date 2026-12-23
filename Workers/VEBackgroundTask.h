@@ -41,3 +41,29 @@ typedef void (^VEBackgroundCompletionBlock)(VEBackgroundTask *task);
 - (BOOL)isCancelled;
 
 @end
+
+/* Several threads that share out a list of things to do: each takes the
+ * next one that nobody has begun. For work that mostly waits for helper
+ * programs, where one thread would leave the other processor cores idle. */
+@interface VEWorkGang : NSObject
+
+/* As many threads as suit work that runs beside the interface and a film
+ * that may be playing: one core is left to those when there are more than
+ * two, and more than four helpers at once only fight over the disk. */
++ (NSUInteger)workerCountForProcessors:(NSUInteger)processors;
++ (NSUInteger)workerCount;
+
+/* The work block gets the index of an item and runs on one of the
+ * threads; items are begun in order. The done block runs once on the main
+ * thread when every thread has finished. */
+- (instancetype)initWithItemCount:(NSUInteger)items
+                          workers:(NSUInteger)workers
+                             work:(void (^)(NSUInteger index))work
+                             done:(void (^)(void))done;
+
+- (void)start;
+
+/* Items that were not begun are left out; done still runs. */
+- (void)cancel;
+
+@end

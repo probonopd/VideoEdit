@@ -47,7 +47,8 @@ static const CGFloat kSpace = 4.0;
   for (; i < [items count] && items[i].start < end; i++)
     {
       VETranscriptItem *item = items[i];
-      if (item.isPause || ![item.clipID isEqualToString: clip.uniqueID])
+      if (item.isPause || item.isRemoved
+          || ![item.clipID isEqualToString: clip.uniqueID])
         continue;
       CGFloat x = MAX(floor([self.layout xForTime: item.start]), free);
       free = x + kSpace

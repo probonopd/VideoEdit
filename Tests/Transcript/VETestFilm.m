@@ -206,6 +206,11 @@
 
 - (void)shot:(NSString *)name
 {
+  [VETestFilm shotNamed: name];
+}
+
++ (void)shotNamed:(NSString *)name
+{
   NSString *folder = [[[NSProcessInfo processInfo] environment]
                        objectForKey: @"VE_SHOTS"];
   if (folder == nil)

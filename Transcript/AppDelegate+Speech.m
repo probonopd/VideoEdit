@@ -20,12 +20,27 @@
   [[self transcriptInFront] method]; \
 }
 
+/* The same for what asks something: from a menu it waits until the menu is
+ * closed, which would otherwise stay open behind the dialog. Only in the
+ * default mode, or it would begin once more inside its own dialog. */
+#define ASKS_IN_TRANSCRIPT(action, method) \
+- (void)action(id)sender \
+{ \
+  if (sender == nil) \
+    [[self transcriptInFront] method]; \
+  else \
+    [[self transcriptInFront] performSelector: @selector(method) \
+                                   withObject: nil afterDelay: 0.0]; \
+}
+
 @implementation AppDelegate (Speech)
 
 + (void)addSpeechItemsToMenu:(NSMenu *)menu
 {
   [menu addItemWithTitle: TL(@"Recognize Speech")
                   action: @selector(recognizeSpeech:) keyEquivalent: @""];
+  [menu addItemWithTitle: TL(@"Recognize Again...")
+                  action: @selector(recognizeSpeechAgain:) keyEquivalent: @""];
   [menu addItem: [NSMenuItem separatorItem]];
   [menu addItemWithTitle: TL(@"Subtitles from Speech")
                   action: @selector(subtitlesFromSpeech:) keyEquivalent: @""];
@@ -52,10 +67,11 @@
 }
 
 TO_TRANSCRIPT(showTranscript:, showTranscript)
-TO_TRANSCRIPT(recognizeSpeech:, recognizeSpeech)
-TO_TRANSCRIPT(subtitlesFromSpeech:, makeSubtitles)
-TO_TRANSCRIPT(chaptersFromPauses:, suggestChapters)
-TO_TRANSCRIPT(shortenPauses:, suggestShorterPauses)
+ASKS_IN_TRANSCRIPT(recognizeSpeech:, recognizeSpeech)
+ASKS_IN_TRANSCRIPT(recognizeSpeechAgain:, recognizeAgain)
+ASKS_IN_TRANSCRIPT(subtitlesFromSpeech:, makeSubtitles)
+ASKS_IN_TRANSCRIPT(chaptersFromPauses:, suggestChapters)
+ASKS_IN_TRANSCRIPT(shortenPauses:, suggestShorterPauses)
 TO_TRANSCRIPT(cutWords:, cutSelection)
 TO_TRANSCRIPT(keepOnlyThisTake:, keepOnlyThisTake)
 

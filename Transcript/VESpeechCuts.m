@@ -16,6 +16,16 @@ static const double kReach = 0.25;
 static const double kDistanceCost = 9.0;
 /* Beside a word that stays or goes when a pause is at the other side. */
 static const double kMargin = 0.06;
+/* The recognizer can be wrong by this much where a word begins after a pause,
+ * or ends before one. The sound tells it better. */
+static const double kWordError = 0.6;
+/* Sound is what is louder than the quiet part of a pause by this, in dB. */
+static const double kSound = 10.0;
+/* Unless it is quieter than the speech beside it by this: in a very quiet
+ * room even a faint rustle stands out. */
+static const double kFaint = 30.0;
+/* How far beside a pause the speech is measured, in seconds. */
+static const double kBeside = 1.5;
 /* A pause is shortened by no less than this. */
 static const double kLeastGain = 0.1;
 /* Two cuts with less than this between them are one: nothing can be said
@@ -81,6 +91,65 @@ static double Middle(VETranscriptItem *item)
   return (item.start + item.end) / 2.0;
 }
 
+/* The level that is still quiet in a pause: its quieter quarter and a bit,
+ * or what is faint beside the speech around it. NAN when the sound is not known. */
+- (double)quietLevelOfPause:(VETranscriptItem *)pause
+{
+  if (_level == nil)
+    return NAN;
+  NSMutableArray<NSNumber *> *levels = [NSMutableArray array];
+  for (double frame = ceil(pause.start * _fps); frame < pause.end * _fps;
+       frame += 1.0)
+    {
+      double level = _level(frame / _fps);
+      if (!isnan(level))
+        [levels addObject: @(level)];
+    }
+  if ([levels count] == 0)
+    return NAN;
+  [levels sortUsingSelector: @selector(compare:)];
+  double speech = -INFINITY;
+  for (double frame = ceil((pause.start - kBeside) * _fps);
+       frame < (pause.end + kBeside) * _fps; frame += 1.0)
+    {
+      double time = frame / _fps;
+      double level = time < 0.0 || time > _length
+          || (time > pause.start && time < pause.end) ? NAN : _level(time);
+      if (!isnan(level))
+        speech = MAX(speech, level);
+    }
+  return MAX([levels[[levels count] / 4] doubleValue] + kSound,
+             speech - kFaint);
+}
+
+/* Where the word before a pause has really ended. */
+- (double)beginningOfPause:(VETranscriptItem *)pause
+{
+  double quiet = [self quietLevelOfPause: pause];
+  double begin = pause.start;
+  double last = MIN(pause.start + kWordError, Middle(pause));
+  if (!isnan(quiet))
+    for (double frame = ceil(pause.start * _fps); frame <= last * _fps;
+         frame += 1.0)
+      if (_level(frame / _fps) > quiet)
+        begin = (frame + 1.0) / _fps;
+  return begin;
+}
+
+/* Where the word after a pause really begins. */
+- (double)endOfPause:(VETranscriptItem *)pause
+{
+  double quiet = [self quietLevelOfPause: pause];
+  double end = pause.end;
+  double first = MAX(pause.end - kWordError, Middle(pause));
+  if (!isnan(quiet))
+    for (double frame = floor(pause.end * _fps); frame >= first * _fps;
+         frame -= 1.0)
+      if (_level(frame / _fps) > quiet)
+        end = MIN(end, (frame - 1.0) / _fps);
+  return end;
+}
+
 /* Where one item ends for a cut and the next begins. */
 - (double)borderBetween:(VETranscriptItem *)before
                     and:(VETranscriptItem *)after
@@ -88,10 +157,10 @@ static double Middle(VETranscriptItem *item)
   if (before.isPause && after.isPause)
     return round(after.start * _fps) / _fps;
   if (before.isPause)
-    return [self placeNear: after.start - kMargin
+    return [self placeNear: [self endOfPause: before] - kMargin
                       from: Middle(before) to: Middle(after)];
   if (after.isPause)
-    return [self placeNear: before.end + kMargin
+    return [self placeNear: [self beginningOfPause: after] + kMargin
                       from: Middle(before) to: Middle(after)];
   return [self placeNear: (before.end + after.start) / 2.0
                     from: Middle(before) to: Middle(after)];
@@ -104,12 +173,37 @@ static double Middle(VETranscriptItem *item)
   return [self rangesOfItemGroups: @[ [NSValue valueWithRange: items] ]];
 }
 
+/* Without what was not recognized: nobody knows what would be cut there. */
+- (NSArray<NSValue *> *)knownPartsOf:(NSArray<NSValue *> *)groups
+{
+  NSMutableArray<NSValue *> *parts = [NSMutableArray array];
+  for (NSValue *group in groups)
+    {
+      NSRange part = NSMakeRange([group rangeValue].location, 0);
+      for (NSUInteger i = part.location; i < NSMaxRange([group rangeValue]);
+           i++)
+        {
+          if (![_transcript.items[i] isUnknown])
+            {
+              part.length++;
+              continue;
+            }
+          if (part.length > 0)
+            [parts addObject: [NSValue valueWithRange: part]];
+          part = NSMakeRange(i + 1, 0);
+        }
+      if (part.length > 0)
+        [parts addObject: [NSValue valueWithRange: part]];
+    }
+  return parts;
+}
+
 - (NSArray<NSArray<NSNumber *> *> *)
     rangesOfItemGroups:(NSArray<NSValue *> *)groups
 {
   NSArray<VETranscriptItem *> *all = _transcript.items;
   NSMutableArray<NSArray<NSNumber *> *> *ranges = [NSMutableArray array];
-  for (NSValue *group in groups)
+  for (NSValue *group in [self knownPartsOf: groups])
     {
       NSRange items = [group rangeValue];
       VETranscriptItem *first = all[items.location];
@@ -177,8 +271,11 @@ static double Middle(VETranscriptItem *item)
       if (pause.isUnknown)
         continue;
       double from =
-        ceil((pause.start + seconds / 2.0) * _fps - 1e-6) / _fps;
-      double to = floor((pause.end - seconds / 2.0) * _fps + 1e-6) / _fps;
+        ceil(([self beginningOfPause: pause] + seconds / 2.0) * _fps - 1e-6)
+          / _fps;
+      double to =
+        floor(([self endOfPause: pause] - seconds / 2.0) * _fps + 1e-6)
+          / _fps;
       if (to - from >= kLeastGain)
         [ranges addObject: @[ @(from), @(to) ]];
     }

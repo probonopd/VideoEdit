@@ -42,5 +42,6 @@
 - (void)pressKey:(unichar)key;
 /* The window as a picture, when VE_SHOTS names a folder for it. */
 - (void)shot:(NSString *)name;
++ (void)shotNamed:(NSString *)name;
 
 @end

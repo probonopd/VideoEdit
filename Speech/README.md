@@ -88,9 +88,10 @@ Times of words, from the same recording (its alignment was made by others with t
 beginnings are off by less than 0.04 s and nine of ten by less than 0.14 s with base and small, 0.08 and 0.18 s with tiny.
 The times whisper.cpp gives without the time warping were off by 0.12 and 0.44 s with tiny.
 
-What is no speech: silence, pink, brown and white noise and a synthetic tune, 45 s each (`t_SpeechReal`), and three minutes
-of street noise, dogs, horns, playing children and air conditioners (UrbanSound8K) give no text at all. Without the
-detector of speech the same noise gave "Hello, welcome to my channel. Today I will show you how to make a simple recipe."
+What is no speech: silence, pink, brown and white noise and a synthetic tune, 45 s each (`t_SpeechReal`), and three
+minutes of street noise, dogs, horns, playing children and air conditioners (UrbanSound8K) give no text at all. Without
+the detector of speech, tiny made "Hello, welcome to my channel. Today I will show you how to make a simple recipe." out
+of a minute of pink noise.
 
 ## whisper.cpp
 

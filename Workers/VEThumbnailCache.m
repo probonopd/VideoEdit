@@ -37,6 +37,9 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
       _memoryCache = [[NSCache alloc] init];
       _memoryCache.countLimit = 200;
       _maxCacheSize = kDefaultMaxCacheSize;
+      _folderSize = [[VEFolderSize alloc] initWithFolder: ^{
+        return [VEThumbnailCache cacheDirectory];
+      }];
     }
   return self;
 }
@@ -153,6 +156,7 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
   _accessTimes[assetID] = [NSDate date];
   [_memoryCache setObject: image forKey: assetID];
+  [_folderSize contentsDidChange];
 }
 
 - (unsigned long long)cacheSize
@@ -236,6 +240,7 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
   [_accessTimes removeAllObjects];
   [_memoryCache removeAllObjects];
+  [_folderSize setEmpty];
 }
 
 @end

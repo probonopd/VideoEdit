@@ -35,6 +35,7 @@ static const NSTimeInterval kSecondsBetweenReports = 0.2;
   unsigned long long _have, _told;
   NSTimeInterval _reported;
   volatile BOOL _cancelled;
+  BOOL _ended;
 }
 - (instancetype)initWithModel:(SRModel *)model;
 - (void)cancel;
@@ -45,6 +46,10 @@ static void SRStartCurl(void)
 {
   curl_global_init(CURL_GLOBAL_DEFAULT);
 }
+
+/* The files of transfers that were cancelled and are not at their end yet;
+ * curl looks only now and then whether it should stop. */
+static NSCountedSet *gStopping = nil;
 
 @implementation SRTransfer
 
@@ -77,7 +82,38 @@ static void SRStartCurl(void)
 
 - (void)cancel
 {
-  _cancelled = YES;
+  @synchronized ([SRTransfer class])
+    {
+      if (_cancelled)
+        return;
+      _cancelled = YES;
+      if (_ended)
+        return;
+      if (gStopping == nil)
+        gStopping = [NSCountedSet new];
+      [gStopping addObject: _part];
+    }
+}
+
+/* Whether another one of this program is about to let go of the file. */
+- (BOOL)isStopping
+{
+  @synchronized ([SRTransfer class])
+    {
+      return [gStopping countForObject: _part] > (_cancelled ? 1u : 0u);
+    }
+}
+
+- (void)end
+{
+  if (_file >= 0)
+    close(_file);
+  @synchronized ([SRTransfer class])
+    {
+      _ended = YES;
+      if (_cancelled)
+        [gStopping removeObject: _part];
+    }
 }
 
 #pragma mark On the thread of the owner
@@ -244,9 +280,21 @@ static int SRLook(void *context, curl_off_t all, curl_off_t now,
                O_RDWR | O_CREAT | O_CLOEXEC, 0644);
   if (_file < 0)
     return [self errorOfDisk: errno];
-  if (flock(_file, LOCK_EX | LOCK_NB) != 0)
-    return SRMakeError(SRErrorDownload,
-      @"The speech model is already being downloaded.", _part);
+  /* Asked before the lock is tried: it is let go of first. */
+  BOOL stopping = [self isStopping];
+  while (flock(_file, LOCK_EX | LOCK_NB) != 0)
+    {
+      if (_cancelled)
+        return [self cancelledError];
+      if (stopping)
+        {
+          usleep(50000);
+          stopping = [self isStopping];
+          continue;
+        }
+      return SRMakeError(SRErrorDownload,
+        @"The speech model is already being downloaded.", _part);
+    }
   off_t end = lseek(_file, 0, SEEK_END);
   _have = end > 0 ? end : 0;
   if (_have > _model.size && (error = [self startOver]) != nil)
@@ -285,8 +333,7 @@ static int SRLook(void *context, curl_off_t all, curl_off_t now,
   @autoreleasepool
     {
       NSError *error = [self load];
-      if (_file >= 0)
-        close(_file);
+      [self end];
       [self performSelector: @selector(tellEnd:) onThread: _owner
                  withObject: error != nil ? @[ error ] : @[]
               waitUntilDone: NO modes: SRRunLoopModes()];

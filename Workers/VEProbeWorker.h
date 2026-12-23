@@ -35,4 +35,13 @@ typedef NS_ENUM(NSInteger, VEImportError)
 
 - (BOOL)probeAsset:(VEMediaAsset *)asset error:(NSError **)error;
 
+/* Whether a preview picture can be made of an asset: of films and photos,
+ * and of a song that carries its cover, which the probe notes in the
+ * metadata. Asking ffmpeg for the picture of plain sound starts it only
+ * to hear that there is none. */
++ (BOOL)assetHasPicture:(VEMediaAsset *)asset;
+
+/* File name endings of still pictures, in small letters. */
++ (NSSet<NSString *> *)pictureExtensions;
+
 @end
