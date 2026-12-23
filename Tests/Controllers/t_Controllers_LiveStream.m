@@ -133,6 +133,11 @@ static VELiveQuality *Lightest(void)
   return [[VELiveQuality allQualities] firstObject];
 }
 
+/* NO in a build without JACK: there the test has neither a microphone nor
+ * the computer's sound that is not a real one, and a stream of the picture
+ * alone is measured. */
+static BOOL withSound = YES;
+
 static VECaptureSetup *SetupWithSound(VELiveFeed *feed)
 {
   VECaptureSetup *setup = [[VECaptureSetup new] autorelease];
@@ -141,8 +146,11 @@ static VECaptureSetup *SetupWithSound(VELiveFeed *feed)
                                                              320, 240)
                                             name: @"Area"];
   setup.showsPointer = NO;
-  setup.microphone = [[VESoundInput microphones] firstObject];
-  setup.computerSound = [VESoundInput computerSound];
+  if (withSound)
+    {
+      setup.microphone = [[VESoundInput microphones] firstObject];
+      setup.computerSound = [VESoundInput computerSound];
+    }
   setup.feed = feed;
   return setup;
 }
@@ -153,7 +161,7 @@ static void CheckArguments(void)
 {
   VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [folder stringByAppendingPathComponent: @"f0"]
-          hasSound: YES] autorelease];
+          hasSound: withSound] autorelease];
   VELiveQuality *quality = [VELiveQuality qualityWithID: @"1080p30-14"];
   NSArray *arguments = [VELiveSender
     argumentsForFeed: feed quality: quality
@@ -216,7 +224,7 @@ static void CheckMeasuredRun(double seconds)
   NSError *error = nil;
   VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [store.directory stringByAppendingPathComponent: @"feed"]
-          hasSound: YES] autorelease];
+          hasSound: withSound] autorelease];
   PASS([store prepare: &error] && [feed open: &error], "the feed opens (%s)",
        error ? [[error localizedDescription] UTF8String] : "-");
   Paint(NO);
@@ -250,8 +258,9 @@ static void CheckMeasuredRun(double seconds)
   Wait(sender, 30.0, ^BOOL { return [session elapsed] >= 3.0; });
   Paint(YES);
   Wait(sender, 30.0, ^BOOL { return [session elapsed] >= 5.0; });
-  NSTask *player = Launch(@"melt", @[ @"tone:", @"out=5000",
-                                      @"-consumer", @"jack" ]);
+  NSTask *player = withSound
+    ? Launch(@"melt", @[ @"tone:", @"out=5000", @"-consumer", @"jack" ])
+    : nil;
   PASS(!KeyIsInArguments(), "nor while the film runs");
   Wait(sender, seconds + 30.0,
        ^BOOL { return [session elapsed] >= seconds; });
@@ -342,21 +351,33 @@ static void CheckMeasuredRun(double seconds)
   double flashFilm = NumberAfter(Output([NSString stringWithFormat:
     @"ffmpeg -hide_banner -i \"%@\" -vf blackdetect=d=0.5:pix_th=0.2 -an "
     @"-f null -", recording.picturePath]), @"black_end:");
-  double toneFilm = NumberAfter(Output([NSString stringWithFormat:
-    @"ffmpeg -hide_banner -i \"%@\" -af silencedetect=n=-40dB:d=0.5 "
-    @"-f null -", recording.computerSoundPath]), @"silence_end: ");
   NSString *stream = Output([NSString stringWithFormat:
     @"ffmpeg -hide_banner -i \"%@\" -vf blackdetect=d=0.5:pix_th=0.2 "
-    @"-af silencedetect=n=-40dB:d=0.5 -f null -", got]);
+    @"%@-f null -", got,
+    withSound ? @"-af silencedetect=n=-40dB:d=0.5 " : @""]);
   double flash = NumberAfter(stream, @"black_end:");
-  double tone = NumberAfter(stream, @"silence_end: ");
-  PASS(!isnan(flashFilm) && !isnan(toneFilm) && !isnan(flash) && !isnan(tone),
-       "the flash and the tone are found in the recording (%.2f, %.2f s) "
-       "and in the stream (%.2f, %.2f s)", flashFilm, toneFilm, flash, tone);
-  double apart = (tone - flash) - (toneFilm - flashFilm);
-  PASS(fabs(apart) < 0.1,
-       "sound and picture of the stream are together (%+.0f ms against "
-       "the recording)", apart * 1000.0);
+  if (withSound)
+    {
+      double toneFilm = NumberAfter(Output([NSString stringWithFormat:
+        @"ffmpeg -hide_banner -i \"%@\" -af silencedetect=n=-40dB:d=0.5 "
+        @"-f null -", recording.computerSoundPath]), @"silence_end: ");
+      double tone = NumberAfter(stream, @"silence_end: ");
+      PASS(!isnan(flashFilm) && !isnan(toneFilm) && !isnan(flash)
+           && !isnan(tone),
+           "the flash and the tone are found in the recording (%.2f, %.2f s) "
+           "and in the stream (%.2f, %.2f s)", flashFilm, toneFilm, flash,
+           tone);
+      double apart = (tone - flash) - (toneFilm - flashFilm);
+      PASS(fabs(apart) < 0.1,
+           "sound and picture of the stream are together (%+.0f ms against "
+           "the recording)", apart * 1000.0);
+    }
+  else
+    {
+      PASS(!isnan(flashFilm) && !isnan(flash),
+           "the flash is found in the recording (%.2f s) and in the stream "
+           "(%.2f s)", flashFilm, flash);
+    }
 
   NSString *frames = Output([NSString stringWithFormat:
     @"ffprobe -v error -select_streams v -count_packets -show_entries "
@@ -378,7 +399,7 @@ static void CheckTrouble(void)
   NSError *error = nil;
   VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [store.directory stringByAppendingPathComponent: @"feed"]
-          hasSound: YES] autorelease];
+          hasSound: withSound] autorelease];
   [store prepare: NULL];
   [feed open: NULL];
   [feed showStillOfFile: nil size: NSMakeSize(320, 240) rate: 30];
@@ -462,8 +483,11 @@ static void CheckTrouble(void)
   NSString *sound = Output([NSString stringWithFormat:
     @"ffprobe -v error -show_entries format=duration -of csv=p=0 \"%@\"",
     recording.voicePath]);
-  PASS(fabs([sound doubleValue] - recording.duration) < 0.3,
-       "and all of its sound (%.1f s)", [sound doubleValue]);
+  if (withSound)
+    {
+      PASS(fabs([sound doubleValue] - recording.duration) < 0.3,
+           "and all of its sound (%.1f s)", [sound doubleValue]);
+    }
   [gate command: @"resume"];
   [NSThread sleepForTimeInterval: 1.0];
   NSUInteger readable = 0;
@@ -572,13 +596,25 @@ int main(int argc, char **argv)
                             withIntermediateDirectories: YES
                                              attributes: nil error: NULL];
   CheckArguments();
-  NSTask *server = Launch(@"jackd", @[ @"--no-realtime",
-    @"-n", [NSString stringWithUTF8String: getenv("JACK_DEFAULT_SERVER")],
-    @"-d", @"dummy", @"-r", @"44100", @"-p", @"1024" ]);
-  for (int i = 0; i < 50 && ![VEJackLink canPlay]; i++)
-    usleep(100000);
-  PASS([VEJackLink canPlay] && [VESoundInput computerSound] != nil,
-       "a JACK server of the test's own runs");
+  NSTask *server = nil;
+  withSound = [VEJackLink isBuiltIn];
+  if (withSound)
+    {
+      server = Launch(@"jackd", @[ @"--no-realtime",
+        @"-n", [NSString stringWithUTF8String: getenv("JACK_DEFAULT_SERVER")],
+        @"-d", @"dummy", @"-r", @"44100", @"-p", @"1024" ]);
+      for (int i = 0; i < 50 && ![VEJackLink canPlay]; i++)
+        usleep(100000);
+      PASS([VEJackLink canPlay] && [VESoundInput computerSound] != nil,
+           "a JACK server of the test's own runs");
+    }
+  else
+    {
+      printf("This build has no JACK: the stream is measured without "
+             "sound.\n");
+      PASS([VESoundInput computerSound] == nil,
+           "a build without JACK offers no sound of the computer");
+    }
   const char *wanted = getenv("VE_LIVE_SECONDS");
   const char *only = getenv("VE_LIVE_ONLY");
   if (only == NULL || strcmp(only, "run") == 0)
