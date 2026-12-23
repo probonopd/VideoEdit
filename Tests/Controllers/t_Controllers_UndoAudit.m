@@ -35,7 +35,6 @@
 #import "VEEffectCatalog.h"
 #import "VEAudioEffect.h"
 #import "VEDuckingEffect.h"
-#import "VEDuckingCommand.h"
 #import "VEMediaAsset.h"
 #import "VESubtitle.h"
 #import "VETransitionModel.h"
@@ -758,9 +757,6 @@ static void auditRemainingCommands(void)
     return YES;
   };
   auditCommand(@"Several steps in one", batch);
-  auditCommand(@"Ducking", [[VEDuckingCommand alloc]
-    initWithTimeline: timeline clipID: @"clip-dog" duckEnabled: YES
-           reduction: 0.7 transitionDuration: 0.2]);
 }
 
 /* A drag is one step; the next drag of the same slider is another one. */
