@@ -1292,3 +1292,5 @@
 "The width of the hidden area as a part of the width of the picture." = "Die Breite des verborgenen Bereichs als Teil der Bildbreite.";
 "The height of the hidden area as a part of the height of the picture." = "Die Höhe des verborgenen Bereichs als Teil der Bildhöhe.";
 "The size of the squares in percent of the height of the picture. The larger they are, the less can be guessed." = "Die Größe der Quadrate in Prozent der Bildhöhe. Je größer sie sind, desto weniger lässt sich erraten.";
+"Hear the Film" = "Film anhören";
+"The film plays while you speak. Let it be heard only with headphones, or the microphone records it a second time." = "Der Film läuft, während Sie sprechen. Lassen Sie ihn nur mit Kopfhörern hören, sonst nimmt ihn das Mikrofon ein zweites Mal auf.";

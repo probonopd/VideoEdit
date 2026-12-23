@@ -1292,3 +1292,5 @@
 "The width of the hidden area as a part of the width of the picture." = "The width of the hidden area as a part of the width of the picture.";
 "The height of the hidden area as a part of the height of the picture." = "The height of the hidden area as a part of the height of the picture.";
 "The size of the squares in percent of the height of the picture. The larger they are, the less can be guessed." = "The size of the squares in percent of the height of the picture. The larger they are, the less can be guessed.";
+"Hear the Film" = "Hear the Film";
+"The film plays while you speak. Let it be heard only with headphones, or the microphone records it a second time." = "The film plays while you speak. Let it be heard only with headphones, or the microphone records it a second time.";

@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "ViewerController.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VECapturePanel.h"
@@ -271,6 +272,14 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   [document.commandStack undo];
 }
 
+static NSRect PictureOnScreen(VideoDocument *document)
+{
+  NSView *view = [document.viewerController view];
+  NSRect rect = [view convertRect: [view bounds] toView: nil];
+  rect.origin = [[view window] convertBaseToScreen: rect.origin];
+  return rect;
+}
+
 static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
 {
   /* A film with music under all of it. */
@@ -293,11 +302,21 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
        && ![[panel sourcePopup] isEnabled]
        && ![[panel computerSoundCheckbox] state],
        "a voice-over starts with the microphone and no screen");
+  PASS([[panel sourcePopup] superview] == nil
+       && [[panel microphonePopup] superview] != nil,
+       "what it does not need is not shown");
+  PASS(!NSIntersectsRect([[panel window] frame], PictureOnScreen(document)),
+       "the panel does not cover the film");
   Record(panel, 1.5);
   PASS([[panel window] isVisible], "the panel stays, it is not recorded");
-  [document.timelineController setPlayheadTime: 7.0];
+  PASS([document.viewerController isPlaying],
+       "the film plays, so that one can speak to it");
   StopAndWait(panel, document);
 
+  PASS(![document.viewerController isPlaying]
+       && [document.timelineController playheadTime] > 4.8,
+       "and stops with the recording (%g)",
+       [document.timelineController playheadTime]);
   VETrack *voice = nil;
   for (VETrack *track in timeline.tracks)
     if (track.kind == VETrackKindMusic && track != music

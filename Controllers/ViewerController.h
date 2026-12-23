@@ -91,6 +91,10 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
  * brings it back from there. */
 - (void)toggleFullscreen:(id)sender;
 
+/* Plays without sound, whatever the volume is set to, for as long as a
+ * microphone would hear it. */
+- (void)setMuted:(BOOL)muted;
+
 /* YES while playback is running. */
 - (BOOL)isPlaying;
 
