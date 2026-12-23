@@ -184,6 +184,15 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
   [self.veDocument.timelineController showDurationDialog];
 }
 
+/* After the menu's own tracking has ended; the dialog is modal. */
+- (void)locateMissingMedia:(id)sender
+{
+  (void)sender;
+  [self.veDocument performSelector: @selector(showRelinkDialog)
+                        withObject: nil
+                        afterDelay: 0.0];
+}
+
 - (void)endClipsWithFilm:(id)sender
 {
   (void)sender;

@@ -134,6 +134,31 @@ int main(void)
   [view mouseDown: mouseEvent(view, soloPoint, NSLeftMouseDown)];
   [view mouseUp: mouseEvent(view, soloPoint, NSLeftMouseUp)];
 
+  /* Titles make no sound. */
+  VETrack *titles = [project.timeline trackForKind: VETrackKindTitles];
+  PASS(NSIsEmptyRect([view muteButtonRectForTrack: titles])
+       && NSIsEmptyRect([view soloButtonRectForTrack: titles])
+       && !NSIsEmptyRect([view muteButtonRectForTrack: main]),
+       "a title track has nothing to mute");
+  NSString *mute = [view view: view stringForToolTip: 0 point: mutePoint
+                     userData: NULL];
+  NSString *solo = [view view: view stringForToolTip: 0 point: soloPoint
+                     userData: NULL];
+  PASS([mute hasPrefix: @"Mute"] && [solo hasPrefix: @"Solo"],
+       "the tooltips say what M and S are");
+
+  /* --- a clip whose file is gone --- */
+  VEClip *film = main.clips.firstObject;
+  NSPoint inside = NSMakePoint(NSMidX(clipRect), NSMidY(clipRect));
+  PASS([view view: view stringForToolTip: 0 point: inside userData: NULL]
+       == nil, "a clip that has its file has no tooltip");
+  view.missingFiles = @{ film.uniqueID: @"/films/beach.mp4" };
+  NSString *gone = [view view: view stringForToolTip: 0 point: inside
+                     userData: NULL];
+  PASS([gone rangeOfString: @"/films/beach.mp4"].length > 0,
+       "one without names it");
+  view.missingFiles = nil;
+
   /* A click in the header selects the track it belongs to, and a click
    * on the film still selects the clip under it. */
   NSPoint namePoint = NSMakePoint(NSMidX([view headerRectForTrack: main]),

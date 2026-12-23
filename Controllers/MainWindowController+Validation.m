@@ -182,6 +182,9 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(editClipTitle:)))
     return [selected count] == 1 && first.isTitleClip ? nil
       : _(@"Select one title.");
+  if (sel_isEqual(action, @selector(locateMissingMedia:)))
+    return [self.veDocument.project hasMissingAssets] ? nil
+      : _(@"No media is missing.");
   if (sel_isEqual(action, @selector(replaceMedia:)))
     return [selected count] == 1 && !first.isTitleClip ? nil
       : _(@"Select one clip that is not a title.");

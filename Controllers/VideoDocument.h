@@ -57,6 +57,8 @@
 
 /* Asks where the media is that was not found, if there is any. */
 - (void)showRelinkDialog;
+/* Makes the film and the library again with files that were found. */
+- (void)showRelinkedMedia;
 
 /* Subtitles of the finished film, read from and written back to the SRT
  * files everything else uses. Taking a set in goes on the command stack

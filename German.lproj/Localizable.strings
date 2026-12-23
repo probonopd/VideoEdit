@@ -1174,3 +1174,5 @@
 "How far the gate turns the sound down while it is closed: 100 percent is 30 dB." = "Wie weit das Gate den Ton absenkt, solange es geschlossen ist: 100 Prozent sind 30 dB.";
 "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together." = "Bringt den Clip auf eine Ziel-Loudness, gemessen nach EBU R128, damit Musik und Stimmen aus verschiedenen Quellen zusammenpassen.";
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "Die Loudness, die erreicht werden soll, in LUFS: -23 ist der Standard im europäischen Fernsehen, -14 ist für Webvideos üblich.";
+"The file of this clip is missing: %@. Choose Locate Missing Media in the Clip menu to show where it is now." = "Die Datei dieses Clips fehlt: %@. Wählen Sie im Menü „Clip“ den Befehl „Fehlende Medien suchen“, um zu zeigen, wo sie jetzt ist.";
+"No media is missing." = "Es fehlen keine Medien.";

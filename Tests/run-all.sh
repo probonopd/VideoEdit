@@ -34,6 +34,8 @@ run_tool() {
   # The soak test alone needs most of a minute of processor time.
   limit=120
   [ "$layer" = Soak ] && limit=400
+  # It makes every edit there is, and each is drawn.
+  [ "$tool" = t_Controllers_UndoAudit ] && limit=900
   timeout -s KILL $limit "./obj/$tool" >"$log" 2>&1
   code=$?
   passed=$(grep -c '^Passed test' "$log")

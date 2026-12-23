@@ -97,6 +97,16 @@
 /* The text on clips, in the size the preferences ask for. */
 - (NSFont *)clipLabelFont;
 
+/* The clips, by their unique IDs, whose file is gone, and its path. They
+ * are drawn in stripes and have a tooltip that names the file. */
+@property (nonatomic, copy)
+  NSDictionary<NSString *, NSString *> *missingFiles;
+
+- (NSString *)view:(NSView *)view
+  stringForToolTip:(NSToolTipTag)tag
+             point:(NSPoint)point
+          userData:(void *)data;
+
 /* The marker the user clicked on the ruler, or nil. */
 @property (nonatomic, copy) NSString *selectedMarkerID;
 

@@ -147,6 +147,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 @synthesize delegate = _delegate;
 @synthesize layout = _layout;
 @synthesize playheadTime = _playheadTime;
+@synthesize missingFiles = _missingFiles;
 @synthesize selectedClipIDs = _selectedClipIDs;
 @synthesize snappingEnabled = _snappingEnabled;
 @synthesize gridInterval = _gridInterval;
@@ -200,6 +201,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [_currentTrack release];
   [_thumbnailCache release];
   [_waveforms release];
+  [_missingFiles release];
   [super dealloc];
 }
 
@@ -229,7 +231,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   /* The track names stay at the left edge while the film scrolls past, so
    * what was drawn before cannot be shifted along. */
   if ([[self superview] isKindOfClass: [NSClipView class]])
-    [(NSClipView *)[self superview] setCopiesOnScroll: NO];
+    {
+      [(NSClipView *)[self superview] setCopiesOnScroll: NO];
+      [[self superview] setPostsBoundsChangedNotifications: YES];
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(updateToolTips:)
+               name: NSViewBoundsDidChangeNotification
+             object: [self superview]];
+    }
   [self resizeToContent];
 }
 
@@ -268,8 +278,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (void)setPlayheadTime:(double)playheadTime
 {
+  /* Only where it was and where it is now: during playback it moves with
+   * every frame. */
+  [self setNeedsDisplayInRect: [self playheadStrip]];
   _playheadTime = MAX(0.0, MIN(playheadTime, [self displayedDuration]));
-  [self setNeedsDisplay: YES];
+  [self setNeedsDisplayInRect: [self playheadStrip]];
 }
 
 - (void)setSnappingEnabled:(BOOL)snappingEnabled
@@ -314,7 +327,73 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     self.currentTrack = nil;
 
   [self resizeToContent];
+  [self updateToolTips: nil];
   [self setNeedsDisplay: YES];
+}
+
+- (void)setMissingFiles:(NSDictionary<NSString *, NSString *> *)missingFiles
+{
+  if ([_missingFiles ?: @{} isEqual: missingFiles ?: @{}])
+    return;
+  [_missingFiles release];
+  _missingFiles = [missingFiles copy];
+  [self updateToolTips: nil];
+  [self setNeedsDisplay: YES];
+}
+
+/* The places that have a tooltip: the buttons of the tracks, which stay at
+ * the left edge of what is visible, and the clips without their file. */
+- (void)updateToolTips:(NSNotification *)notification
+{
+  (void)notification;
+  [self removeAllToolTips];
+  for (VETrack *track in [_layout tracksTopToBottom])
+    {
+      [self addToolTipRect: [self muteButtonRectForTrack: track]
+                     owner: self userData: NULL];
+      [self addToolTipRect: [self soloButtonRectForTrack: track]
+                     owner: self userData: NULL];
+      for (VEClip *clip in track.clips)
+        if (_missingFiles[clip.uniqueID] != nil)
+          [self addToolTipRect:
+                  NSIntersectionRect([_layout clipRectForClip: clip
+                                                      inTrack: track],
+                                     [self filmRect])
+                         owner: self userData: NULL];
+    }
+}
+
+/* What is visible of the film, right of the track headers. */
+- (NSRect)filmRect
+{
+  NSRect film = [self visibleRect];
+  film.origin.x += [self headerWidth];
+  film.size.width = MAX(0.0, film.size.width - [self headerWidth]);
+  return film;
+}
+
+- (NSString *)view:(NSView *)view
+  stringForToolTip:(NSToolTipTag)tag
+             point:(NSPoint)point
+          userData:(void *)data
+{
+  (void)view;
+  (void)tag;
+  (void)data;
+  if ([self isMuteButtonAtPoint: point outTrack: NULL])
+    return _(@"Mute: silences this track, in the exported film too");
+  if ([self isSoloButtonAtPoint: point outTrack: NULL])
+    return _(@"Solo: only this track and others set to solo are heard");
+  for (VETrack *track in [_layout tracksTopToBottom])
+    for (VEClip *clip in track.clips)
+      if (_missingFiles[clip.uniqueID] != nil
+          && NSPointInRect(point, [_layout clipRectForClip: clip
+                                                   inTrack: track]))
+        return [NSString stringWithFormat:
+          _(@"The file of this clip is missing: %@. Choose Locate Missing "
+            @"Media in the Clip menu to show where it is now."),
+          _missingFiles[clip.uniqueID]];
+  return nil;
 }
 
 /* Grows the view to its natural content width (duration * zoom) so the
@@ -781,8 +860,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                     [self headerWidth], track.effectiveHeight);
 }
 
+/* Titles make no sound, so their tracks have neither button. */
 - (NSRect)muteButtonRectForTrack:(VETrack *)track
 {
+  if (track.kind == VETrackKindTitles)
+    return NSZeroRect;
   NSRect header = [self headerRectForTrack: track];
   return NSMakeRect(NSMinX(header) + 8,
                     NSMaxY(header) - kMuteSoloButtonSize - 5,
@@ -792,6 +874,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (NSRect)soloButtonRectForTrack:(VETrack *)track
 {
   NSRect mute = [self muteButtonRectForTrack: track];
+  if (NSIsEmptyRect(mute))
+    return NSZeroRect;
   return NSOffsetRect(mute, kMuteSoloButtonSize + 5, 0);
 }
 
@@ -2074,6 +2158,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [name drawAtPoint: NSMakePoint(NSMinX(header) + 8, NSMinY(header) + 5)
          withAttributes: current ? currentAttributes : nameAttributes];
 
+      if (track.kind == VETrackKindTitles)
+        continue;
       [self drawTrackButton: [self muteButtonRectForTrack: track]
                       title: @"M"
                          on: track.muted
@@ -2233,6 +2319,37 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     withAttributes: [self speedBadgeAttributes]];
 }
 
+/* Red and black like a barrier, for a clip that shows only a placeholder. */
+- (void)drawStripesInRect:(NSRect)rect
+{
+  const CGFloat step = 16.0;
+  CGFloat height = NSHeight(rect);
+  /* A long clip has more stripes than anybody can see. */
+  NSRect seen = NSIntersectionRect(rect, [self visibleRect]);
+  if (NSIsEmptyRect(seen))
+    return;
+  [NSGraphicsContext saveGraphicsState];
+  [[NSBezierPath bezierPathWithRoundedRect: rect xRadius: 4 yRadius: 4]
+    addClip];
+  [[NSColor colorWithCalibratedRed: 0.75 green: 0.1 blue: 0.1 alpha: 1.0]
+    setFill];
+  NSRectFill(seen);
+  NSBezierPath *stripes = [NSBezierPath bezierPath];
+  CGFloat x = NSMinX(rect)
+    + floor((NSMinX(seen) - height - NSMinX(rect)) / step) * step;
+  for (; x < NSMaxX(seen); x += step)
+    {
+      [stripes moveToPoint: NSMakePoint(x, NSMaxY(rect))];
+      [stripes lineToPoint: NSMakePoint(x + height, NSMinY(rect))];
+      [stripes lineToPoint: NSMakePoint(x + height + step / 2.0, NSMinY(rect))];
+      [stripes lineToPoint: NSMakePoint(x + step / 2.0, NSMaxY(rect))];
+      [stripes closePath];
+    }
+  [[NSColor colorWithCalibratedWhite: 0.1 alpha: 1.0] setFill];
+  [stripes fill];
+  [NSGraphicsContext restoreGraphicsState];
+}
+
 - (void)drawClip:(VEClip *)clip rect:(NSRect)rect kind:(VETrackKind)kind
 {
   BOOL selected = [_selectedClipIDs containsObject: clip.uniqueID];
@@ -2253,6 +2370,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSBezierPath *path = [NSBezierPath
     bezierPathWithRoundedRect: inner xRadius: 4 yRadius: 4];
   [path fill];
+  BOOL missing = _missingFiles[clip.uniqueID] != nil;
+  if (missing)
+    [self drawStripesInRect: inner];
 
   VEMediaAsset *asset =
     clip.assetID == nil ? nil : [_project assetWithID: clip.assetID];
@@ -2301,12 +2421,15 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     ? [NSString stringWithFormat: @"T: %@",
               clip.titlePayload[VETitleTextKey] ?: @""]
     : (asset.name ?: @"?");
+  if (missing)
+    label = [NSString stringWithFormat: @"%@: %@", _(@"Media not found"),
+                      [_missingFiles[clip.uniqueID] lastPathComponent]];
   CGFloat labelWidth = inner.size.width - (textLeft - inner.origin.x) - 8;
   NSRect badgeRect = [self speedBadgeRectForClip: clip inClipRect: rect];
   if (!NSIsEmptyRect(badgeRect))
     labelWidth = NSMinX(badgeRect) - textLeft - 4;
   NSString *visible = VETruncatedText(label, labelWidth, labelAttributes);
-  if (contrast)
+  if (contrast || missing)
     {
       /* A thumbnail or waveform under the text must not eat into it. */
       NSSize textSize = [visible sizeWithAttributes: labelAttributes];
@@ -2868,6 +2991,13 @@ static const CGFloat kMarkerHalfWidth = 6.0;
       [label drawAtPoint: NSMakePoint(x + 3, rulerY + 16)
           withAttributes: labelAttrs];
     }
+}
+
+/* The line and its handle, with room for soft edges. */
+- (NSRect)playheadStrip
+{
+  CGFloat x = floor([_layout xForTime: _playheadTime]);
+  return NSMakeRect(x - 7.0, 0.0, 15.0, NSHeight([self bounds]));
 }
 
 - (void)drawPlayhead

@@ -33,6 +33,7 @@ enum
 /* For clips without a speed; the others have -showSpeedDialog:. */
 - (void)showDurationDialog:(id)sender;
 - (void)endClipsWithFilm:(id)sender;
+- (void)locateMissingMedia:(id)sender;
 
 - (void)rotateClip:(id)sender;
 - (void)flipClip:(id)sender;
