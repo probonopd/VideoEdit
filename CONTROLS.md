@@ -57,6 +57,7 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Subtitles | ok | ok | ok | ok | ok | - |
 | Record, Record Voice-Over | ok | ok | ok | ok | ok | n.a. |
 | Small control during a recording: Pause, Stop | ok | ok | n.a. | ok | n.a. | n.a. |
+| Zoom to Clicks, Shorten Waiting | ok | ok | ok | ok | ok | n.a. |
 | Rectangle on the picture (Zoom to Area, Hide Area) | ok | n.a. | ok | ok | 3 | n.a. |
 | Preferences | ok | ok | n.a. | ok | ok | n.a. |
 | New Project | ok | ok | n.a. | ok | ok | n.a. |

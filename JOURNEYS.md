@@ -74,7 +74,7 @@ below.
 | Show an application without talking | pass | pass | pass | pass | pass | pass | Entire screen, window and area; typed text is in no file (`Tests/EndToEnd/record.sh`) |
 | Show an application and talk | pass | pass | pass | pass | pass | pass | Voice and computer sound have tracks of their own; J34 |
 | Record silently, speak the commentary afterwards | pass | pass | pass | pass | pass | - | The film plays while one speaks |
-| Cut the waiting, zoom to a button, cover something private | part | pass | pass | pass | pass | pass | J35; zoom and cover are found at once in the Clip menu |
+| Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; J35 by hand |
 
 ## Titles and transitions
 
@@ -332,7 +332,7 @@ menus/timeline.
 and flashes, never with a person at a real microphone; the choice of names and the level of real devices has to be
 looked at once by the owner. Owner: recording.
 
-**J35. Cutting the waiting takes many steps.** Select All, Split at both ends, select the three pieces in between,
-Delete. The gap closes on all tracks and the captions follow, but nobody finds out by themselves that Split cuts only
-what is selected. Ripple Delete stays gray with the three pieces selected, though Delete does the same. Owner: recording
-(finding the waiting by itself) and menus/timeline (Ripple Delete).
+**J35. Cutting a piece out of all tracks by hand takes many steps.** Select All, Split at both ends, select the pieces
+in between, Delete. The gap closes on all tracks and the captions follow, but nobody finds out by themselves that Split
+cuts only what is selected. Ripple Delete stays gray with several pieces selected, though Delete does the same. For
+waiting there is Clip > Shorten Waiting, which does it by itself. Owner: menus/timeline.

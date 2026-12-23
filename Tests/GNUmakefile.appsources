@@ -24,6 +24,6 @@ APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT)/Panels \
 	-I$(APP_ROOT)/Voice
 
-APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3)
-APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3) \
+APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
+APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lX11 -lXi -lXrandr -lgnustep-gui -lgnustep-base

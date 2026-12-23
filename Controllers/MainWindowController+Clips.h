@@ -36,6 +36,9 @@ enum
 - (void)addKeystrokeCaptions:(id)sender;
 - (void)zoomToArea:(id)sender;
 - (void)hideArea:(id)sender;
+- (void)zoomToClicks:(id)sender;
+- (void)removeZoom:(id)sender;
+- (void)shortenWaiting:(id)sender;
 - (void)endClipsWithFilm:(id)sender;
 - (void)locateMissingMedia:(id)sender;
 

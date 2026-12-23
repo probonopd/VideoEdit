@@ -3,7 +3,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
-	t_Workers_Archive t_Workers_Capture t_VEProxyManager \
+	t_Workers_Archive t_Workers_Capture t_Workers_Waiting t_VEProxyManager \
 	t_Workers_ExportFinisher t_Workers_ImportOddFiles \
 	t_Workers_VoiceCache
 
@@ -41,6 +41,9 @@ t_Workers_ExportFinisher_OBJC_FILES = t_Workers_ExportFinisher.m VETestFixtures.
 t_Workers_Archive_OBJC_FILES = t_Workers_Archive.m \
 	$(wildcard ../../Model/*.m) ../../Workers/VEArchiveWriter.m
 
+t_Workers_Waiting_OBJC_FILES = t_Workers_Waiting.m \
+	../../Model/VEToolLocator.m ../../Model/VEInputEvents.m \
+	../../Workers/VEBackgroundTask.m ../../Workers/VEWaitingFinder.m
 t_Workers_Capture_OBJC_FILES = t_Workers_Capture.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m \
 	../../Model/VEInputEvents.m ../../Workers/VEProbeWorker.m \

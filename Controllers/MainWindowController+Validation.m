@@ -10,6 +10,7 @@
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
 #import "TimelineController+Recording.h"
+#import "TimelineController+Suggestions.h"
 #import "VECommandStack.h"
 #import "VEMediaBrowserView.h"
 #import "VEMulticamCommands.h"
@@ -185,6 +186,12 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
     return [controller clipToZoom] != nil ? nil
       : _(@"Put the playhead over a clip, at least a second before its "
           @"end.");
+  if (IS_ONE_OF(action, @selector(zoomToClicks:), @selector(shortenWaiting:)))
+    return [controller recordingAtPlayhead] != nil ? nil
+      : _(@"Select a screen recording that was made with VideoEdit.");
+  if (sel_isEqual(action, @selector(removeZoom:)))
+    return [controller canRemoveZoom] ? nil
+      : _(@"Put the playhead where the picture is enlarged.");
   if (sel_isEqual(action, @selector(hideArea:)))
     return [controller clipToHideIn] != nil ? nil
       : _(@"Put the playhead over a clip with a picture.");

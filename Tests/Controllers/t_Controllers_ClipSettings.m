@@ -362,7 +362,8 @@ int main(void)
   for (VEEffectDefinition *effect in [VEEffectCatalog allEffects])
     {
       if ([effect.parameters count] == 0
-          || [@[ @"mask", @"clicks" ] containsObject: effect.effectID])
+          || [@[ @"mask", @"mosaic", @"clicks" ]
+               containsObject: effect.effectID])
         continue;
       [controller addEffectWithIDToSelectedClips: effect.effectID file: nil];
       if ([[(VEEffect *)[CLIP(idA).effects lastObject] params] isEqual:

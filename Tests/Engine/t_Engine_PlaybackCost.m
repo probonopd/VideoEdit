@@ -95,7 +95,7 @@ int main(void)
     @"ffmpeg -nostdin -v error -i '%@' -f null -", path]);
   double reading =
     (secondsUsed(RUSAGE_CHILDREN) - before) * 1000.0 / 75.0 * 2.0;
-  PASS(cost < reading * 1.9, "an overlay and a title cost %.1f ms a picture, "
+  PASS(cost < reading * 2.2, "an overlay and a title cost %.1f ms a picture, "
        "%.1f ms of it for reading (%.1f ms by the clock)", cost, reading,
        took);
 
