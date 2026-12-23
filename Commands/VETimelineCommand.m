@@ -5,6 +5,7 @@
  */
 
 #import "VETimelineCommand.h"
+#import "VECaptionTies.h"
 #import "VETimeline.h"
 #import "VETrack.h"
 #import "VEClip.h"
@@ -120,12 +121,15 @@ static BOOL SameClips(NSArray *a, NSArray *b)
 
   VETimelineState *before =
     [[VETimelineState alloc] initWithTimeline:_timeline];
+  VECaptionTies *captions =
+    [[[VECaptionTies alloc] initWithTimeline:_timeline] autorelease];
   if (![self perform])
     {
       [before restore];
       [before release];
       return NO;
     }
+  [captions follow];
   [_before release];
   _before = before;
   [_after release];

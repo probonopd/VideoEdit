@@ -44,6 +44,18 @@
                        NSParagraphStyleAttributeName: style }] autorelease];
 }
 
+/* The size of the plate goes by the text, not by its number of lines. */
++ (double)lineHeightOfPayload:(NSDictionary *)payload
+                  frameHeight:(double)frameHeight
+                   pixelScale:(double)pixelScale
+{
+  NSMutableDictionary *line =
+    [NSMutableDictionary dictionaryWithDictionary: payload];
+  line[VETitleTextKey] = @"X";
+  return [[self textOfPayload: line frameHeight: frameHeight
+                   pixelScale: pixelScale] size].height;
+}
+
 + (int)heightOfTextInTitlePayload:(NSDictionary *)payload
                         frameSize:(NSSize)frameSize
                        pixelScale:(double)pixelScale
@@ -74,13 +86,15 @@
   [canvas lockFocus];
 
   NSColor *bg = VEColorFromHexString(payload[VETitleBackgroundColorHexKey]);
+  BOOL hasPlate = [payload[VETitlePlateKey] boolValue];
   if (bg)
     {
       NSNumber *alpha = payload[VETitleBackgroundAlphaKey];
       if ([alpha isKindOfClass: [NSNumber class]])
         bg = [bg colorWithAlphaComponent: [alpha doubleValue]];
       [bg setFill];
-      NSRectFillUsingOperation(NSMakeRect(0, 0, w, h), NSCompositeCopy);
+      if (!hasPlate)
+        NSRectFillUsingOperation(NSMakeRect(0, 0, w, h), NSCompositeCopy);
     }
 
   NSAttributedString *attributed = [self textOfPayload: payload
@@ -109,8 +123,22 @@
     origin.y = h * (1.0 - [placeY doubleValue]) - tsz.height / 2.0;
   /* Never off the canvas, whatever was asked for. A text that is too high
    * begins at the top. */
-  origin.x = MAX(0.0, MIN(origin.x, w - tsz.width));
-  origin.y = MIN(MAX(0.0, origin.y), h - tsz.height);
+  double lineHeight = [self lineHeightOfPayload: payload frameHeight: h
+                                     pixelScale: pixelScale];
+  NSSize edge = hasPlate ? NSMakeSize(lineHeight * 0.45, lineHeight * 0.15)
+                         : NSZeroSize;
+  origin.x = MAX(edge.width, MIN(origin.x, w - tsz.width - edge.width));
+  origin.y = MIN(MAX(edge.height, origin.y), h - tsz.height - edge.height);
+
+  if (bg && hasPlate && tsz.width > 0.0)
+    {
+      NSRect plate = NSInsetRect(NSMakeRect(origin.x, origin.y, tsz.width,
+                                            tsz.height),
+                                 -edge.width, -edge.height);
+      double radius = lineHeight * 0.3;
+      [[NSBezierPath bezierPathWithRoundedRect: plate xRadius: radius
+                                       yRadius: radius] fill];
+    }
 
   /* Several lines are aligned with each other in their own rectangle. */
   if ([[attributed string] rangeOfString: @"\n"].location == NSNotFound)

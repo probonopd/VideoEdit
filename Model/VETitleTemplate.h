@@ -20,6 +20,8 @@
 @property (nonatomic, assign, readonly) CGFloat backgroundAlpha;
 @property (nonatomic, copy, readonly) NSString *alignment;
 @property (nonatomic, assign, readonly) BOOL hasBackground;
+/* The background is a plate behind the text, see VETitlePlateKey. */
+@property (nonatomic, assign, readonly) BOOL hasPlate;
 /* Where the middle of the text goes, as fractions from the left and from
  * the top; the middle of the frame when the style does not say. */
 @property (nonatomic, assign, readonly) CGFloat positionX;

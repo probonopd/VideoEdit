@@ -31,7 +31,7 @@ if grep -E '\.(m|h):[0-9]+:[0-9]+: warning:' "$LOGS/build.log"; then
 fi
 
 (
-  for script in Tests/EndToEnd/{e2e,overdraw,speed}.sh; do
+  for script in Tests/EndToEnd/{e2e,overdraw,speed,record}.sh; do
     [ -f "$script" ] || continue
     "$script" $((number + 1)) "$user" || echo "FAIL $script"
   done

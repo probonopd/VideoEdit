@@ -202,6 +202,20 @@ static void checkEffects(void)
        && light(colourIn(picture, 0.5, 0.0, 1.0, 1.0)) < 0.02
        && light(colourIn(picture, 0.0, 0.0, 1.0, 0.15)) < 0.02,
        "a mask shows its shape where it was put");
+  /* The place is one of the picture, also when the frame has bars. */
+  double sharp = 0.0, hidden = 0.0;
+  for (int i = 0; i < 2; i++)
+    {
+      picture = pictureOf(VETestCornersMP4(), i == 0 ? @[] : @[
+        effect(@"mosaic", @{ @"center-x": @0.5, @"center-y": @0.2,
+                             @"width": @0.2, @"height": @0.2,
+                             @"block": @15.0 }) ]);
+      *(i ? &hidden : &sharp) = colourIn(picture, 0.487, 0.15, 0.497, 0.25).r;
+    }
+  PASS(sharp > 0.9 && hidden < 0.7, "a mosaic hides what is there (%.2f, "
+       "%.2f)", sharp, hidden);
+  PASS(is(colourIn(picture, 0.487, 0.4, 0.497, 0.45).r, sharp, 0.1),
+       "and nothing else");
   double plain = 0.0, soft = 0.0;
   for (int i = 0; i < 2; i++)
     {
@@ -233,12 +247,17 @@ static void checkEveryNumber(void)
          @"../../Resources/PluginExamples"] == 1, "the example plugin is read");
   for (VEEffectDefinition *definition in [VEEffectCatalog allEffects])
     for (VEEffectParameterSpec *spec in definition.parameters)
+      /* Clicks need a recording, t_Engine_ClickRings has one. */
+      if (![definition.effectID isEqualToString: @"clicks"])
       {
         NSMutableDictionary *low = [NSMutableDictionary dictionary];
         /* The other side of a frame limits a picture that keeps its shape. */
         if ([definition.effectID isEqualToString: @"resize"])
           for (VEEffectParameterSpec *other in definition.parameters)
             low[other.name] = @320.0;
+        /* The picture is black at the sides, where nothing can be hidden. */
+        if ([definition.effectID isEqualToString: @"mosaic"])
+          low[@"width"] = low[@"height"] = @0.8;
         NSMutableDictionary *high = [[low mutableCopy] autorelease];
         low[spec.name] = @(spec.minimumValue);
         high[spec.name] = @(spec.maximumValue);

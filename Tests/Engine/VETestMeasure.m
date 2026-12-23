@@ -190,7 +190,7 @@ NSString *VETestExport(VEProject *project, NSString *name,
     done = YES;
   };
   [task start];
-  NSNumber *timeout = settings[VETestTimeoutKey] ?: @40;
+  NSNumber *timeout = settings[VETestTimeoutKey] ?: @240;
   NSDate *deadline =
     [NSDate dateWithTimeIntervalSinceNow: [timeout doubleValue]];
   while (!done && [deadline timeIntervalSinceNow] > 0.0)

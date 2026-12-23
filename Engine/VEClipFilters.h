@@ -81,6 +81,10 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
 /* A picture of noise, by which a random dissolve chooses its pixels. */
 @property (nonatomic, copy) NSString *grainMap;
 
+/* The files with the rings of the clip's click highlights, by the place of
+ * the effect among the clip's. An effect without one draws nothing. */
+@property (nonatomic, copy) NSDictionary<NSNumber *, NSString *> *clickRings;
+
 /* What has to be drawn of a title: all of it, or without the background
  * when the text moves over it. */
 + (NSDictionary *)titlePayloadToDraw:(VEClip *)clip;

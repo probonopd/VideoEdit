@@ -110,6 +110,30 @@ int main(void)
   Choose(panel, @"4K 2160p");
   PASS_EQUAL(Size(panel), @"2160x3840@25", "4K is 2160 lines");
 
+  /* Small text of a recorded screen suffers when the film gets smaller. */
+  {
+    int width = project.settings.width, height = project.settings.height;
+    NSTextField *estimate = [panel valueForKey: @"estimateLabel"];
+    project.settings.width = 2560;
+    project.settings.height = 1440;
+    Choose(panel, @"Web");
+    PASS([[estimate stringValue] hasSuffix: @"scaled down from 2560 x 1440"],
+         "a film that gets smaller says so (%s)",
+         [[estimate stringValue] UTF8String]);
+    Choose(panel, @"Best Quality");
+    PASS([[estimate stringValue] rangeOfString: @"scaled"].location
+         == NSNotFound, "one that keeps its size does not");
+    project.settings.width = width;
+    project.settings.height = height;
+  }
+  project.settings.width = 2560;
+  project.settings.height = 1440;
+  Choose(panel, @"Screen Recording");
+  PASS_EQUAL(Size(panel), @"2560x1440@25",
+             "a recorded screen is not made smaller, which blurs its text");
+  project.settings.width = 1080;
+  project.settings.height = 1920;
+
   /* Mail: 25 MB less what the mail adds. */
   for (NSNumber *seconds in @[ @20, @60, @300, @480 ])
     {

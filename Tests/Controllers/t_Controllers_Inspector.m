@@ -810,6 +810,20 @@ int main(void)
   selectClips(document, @[ title ]);
   PASS_EQUAL([inspector sections][0].identifier, @"title",
              "a title's text comes first");
+  NSPopUpButton *motion = [inspector rowNamed: @"motion"].popup;
+  PASS_EQUAL([motion titleOfSelectedItem], @"None",
+             "a title that stands still has no motion");
+  NSDictionary *standing = [[title.titlePayload retain] autorelease];
+  NSMutableDictionary *rolling =
+    [NSMutableDictionary dictionaryWithDictionary: standing];
+  rolling[VETitleTextKey] = @"Ada\nGrace";
+  rolling[VETitleAnimationDurationKey] = @5.0;
+  title.titlePayload = rolling;
+  selectClips(document, @[ title ]);
+  PASS_EQUAL([[inspector rowNamed: @"motion"].popup titleOfSelectedItem],
+             @"Roll", "credits that roll say so here too");
+  title.titlePayload = standing;
+  selectClips(document, @[ title ]);
   VEClip *overlay =
     [[document.project.timeline trackForKind: VETrackKindOverlay].clips
       firstObject];

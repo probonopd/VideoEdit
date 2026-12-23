@@ -102,6 +102,11 @@
 
 - (void)syncEngineWithTimeline
 {
+  /* A film that got shorter takes the playhead along to its new end; the
+   * timeline view allows none beyond it. */
+  double before = [self playheadTime];
+  [self setPlayheadTime: before];
+  BOOL moved = [self playheadTime] < before;
   VEMediaEngine *engine = _document.engine;
   if (engine == nil)
     return;
@@ -112,7 +117,7 @@
   /* The engine holds the film now and no longer the media the viewer was
    * showing, so the viewer goes along. */
   ViewerController *viewer = _document.viewerController;
-  if ([viewer showsAsset])
+  if (moved || [viewer showsAsset])
     [viewer showTimelineAtTime: [self playheadTime]];
   else
     [viewer timelineDidChange];
@@ -810,6 +815,29 @@ static const double kFreezeFrameSeconds = 2.0;
 
 #pragma mark - TitlePanelDelegate
 
+- (NSImage *)titlePanel:(TitlePanel *)panel filmWithoutTitleClip:(VEClip *)clip
+{
+  double time = [self playheadTime];
+  if (clip == nil)
+    return time < [_document.engine duration]
+      ? [_document.engine renderFrameAtTime: time] : nil;
+
+  if (time < clip.timelineStart || time >= clip.timelineEnd)
+    time = (clip.timelineStart + clip.timelineEnd) / 2.0;
+  /* The engine of the document shows the old title. A second one gets a
+   * copy of the film without it. */
+  VEProject *film = [[VEProject projectWithPlist:
+    [_document.project plistRepresentation]] autorelease];
+  for (VETrack *track in film.timeline.tracks)
+    [track removeClip: [film.timeline clipWithID: clip.uniqueID]];
+  VEMLTEngine *engine = [[[VEMLTEngine alloc] init] autorelease];
+  [engine setPreviewSize: panel.frameSize];
+  if (![engine synchronizeWithProject: film error: NULL]
+      || time >= [engine duration])
+    return nil;
+  return [engine renderFrameAtTime: time];
+}
+
 /* Over the film at the playhead, on the title track: a title appended to
  * the storyline would lengthen the film and play on its own. */
 - (void)titlePanelDidCreateTitleClip:(VEClip *)clip
@@ -896,7 +924,10 @@ static const double kFreezeFrameSeconds = 2.0;
     return;
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: @""];
+                                          text: @""
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label != nil)
     [self addMarkerAtTime: [time doubleValue] label: label];
 }
@@ -924,7 +955,10 @@ static const double kFreezeFrameSeconds = 2.0;
 
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: marker.label];
+                                          text: marker.label
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label == nil)
     return;
 
@@ -1519,16 +1553,17 @@ static const double kSyncMinimumConfidence = 0.3;
   return done;
 }
 
-- (BOOL)canCutToAngle:(NSInteger)angle
+/* nil when the cut can be made. */
+- (NSString *)reasonAgainstCutToAngle:(NSInteger)angle
 {
   VECutToAngleCommand *cmd =
-    [[VECutToAngleCommand alloc]
+    [[[VECutToAngleCommand alloc]
         initWithTimeline: _document.project.timeline
                    angle: angle
-                  atTime: [self timelineView].playheadTime];
-  BOOL possible = [cmd isValid];
-  [cmd release];
-  return possible;
+                  atTime: [self timelineView].playheadTime] autorelease];
+  if (![cmd hasCamera])
+    return _(@"There is no camera on a track of that number.");
+  return [cmd isValid] ? nil : _(@"This angle is shown already.");
 }
 
 - (void)cutToAngle:(NSInteger)angle

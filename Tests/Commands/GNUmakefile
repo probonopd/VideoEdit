@@ -6,7 +6,8 @@ TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
 	t_Commands_TransitionsAndPasteboard t_Commands_UndoManager \
 	t_Commands_MultiTrack t_Commands_BoundaryTransitions t_Commands_Markers \
 	t_Commands_Geometry t_Commands_LengthChange t_Commands_Assets \
-	t_Commands_TrackState t_Commands_Coalescing
+	t_Commands_TrackState t_Commands_Coalescing \
+	t_Commands_Captions t_Commands_Waiting
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
 	-I../../Model -I../../Commands
@@ -23,6 +24,8 @@ t_Commands_TransitionsAndPasteboard_OBJC_FILES = \
 t_Commands_UndoManager_OBJC_FILES = t_Commands_UndoManager.m
 t_Commands_Markers_OBJC_FILES = t_Commands_Markers.m
 t_Commands_LengthChange_OBJC_FILES = t_Commands_LengthChange.m
+t_Commands_Captions_OBJC_FILES = t_Commands_Captions.m
+t_Commands_Waiting_OBJC_FILES = t_Commands_Waiting.m
 t_Commands_Geometry_OBJC_FILES = t_Commands_Geometry.m
 t_Commands_BoundaryTransitions_OBJC_FILES = t_Commands_BoundaryTransitions.m
 t_Commands_MultiTrack_OBJC_FILES = t_Commands_MultiTrack.m

@@ -51,30 +51,31 @@ Keys means Tab to every control, Return for the default button and Escape to lea
 | Window | Does | Tip | Undo | German | Keys | Nothing |
 | --- | --- | --- | --- | --- | --- | --- |
 | Export, More Settings with all its tabs | ok | ok | n.a. | ok | ok | ok |
-| Title Editor | ok | 3 | ok | ok | ok | n.a. |
+| Title Editor | ok | ok | ok | ok | ok | n.a. |
 | Transition | ok | ok | ok | ok | ok | n.a. |
 | Mixer | ok | ok | ok | ok | ok | ok |
-| Subtitles | ok | ok | ok | ok | 4 | - |
-| Record, Record Voice-Over | - | ok | ok | ok | - | n.a. |
-| Preferences | ok | ok | n.a. | ok | 4 | n.a. |
-| New Project | ok | 3 | n.a. | ok | ok | n.a. |
+| Subtitles | ok | ok | ok | ok | ok | - |
+| Record, Record Voice-Over | ok | ok | ok | ok | ok | n.a. |
+| Small control during a recording: Pause, Stop | ok | ok | n.a. | ok | n.a. | n.a. |
+| Zoom to Clicks, Shorten Waiting | ok | ok | ok | ok | ok | n.a. |
+| Rectangle on the picture (Zoom to Area, Hide Area) | ok | n.a. | ok | ok | 3 | n.a. |
+| Preferences | ok | ok | n.a. | ok | ok | n.a. |
+| New Project | ok | ok | n.a. | ok | ok | n.a. |
 | Speed, Duration | ok | ok | ok | ok | ok | n.a. |
-| Marker, Rename Media | ok | 3 | ok | ok | ok | n.a. |
-| Locate Missing Media | ok | 3 | ok | ok | 4 | n.a. |
-| Error message | ok | 3 | n.a. | ok | ok | n.a. |
+| Marker, Rename Media | ok | ok | ok | ok | ok | n.a. |
+| Locate Missing Media | ok | ok | ok | ok | ok | n.a. |
+| Error message | ok | ok | n.a. | ok | ok | n.a. |
 | Archive Project | - | - | n.a. | - | - | n.a. |
-| Help, Keyboard Shortcuts, Glossary | ok | 3 | n.a. | ok | - | n.a. |
+| Help, Keyboard Shortcuts, Glossary | ok | ok | n.a. | ok | - | n.a. |
 
 ## Open
 
-1. M and S are drawn by the timeline, so Tab does not reach them. The Mixer has the same two, and there it does.
-2. Cut to Angle > Angle 1 and Angle 2 can be chosen in an empty film and then only beep.
-3. No tooltip: the text of the Title Editor, Create, the name field of the marker and rename dialogs, the list and Done
-   of Locate Missing Media, Details of the error message, the list of topics in the Help window.
-4. Escape does not close Subtitles and Preferences while a field is being typed in, and Locate Missing Media has no
-   key for leaving. The Mixer, which has no field, closes.
+1. The rectangle of Zoom to Area and Hide Area can only be drawn with the mouse; the numbers that it sets can be typed in
+   the inspector. Escape leaves it. It is there only while it is drawn, so the audit does not see it.
+
+In the timeline Tab goes through the M and S buttons of the tracks, and Space or Return presses them.
 
 "Does" rests on the audits and on the tests of each panel; the viewer, the effects and the opening, Tab and Escape of
 Speed, Mixer, Subtitles, Preferences, Title Editor, Export, Transition and New Project were also tried with the mouse and
-keys. Duration, Marker, Rename Media, Locate Missing Media and the error message were opened by the audit only. Not tried
-here: recording, which needs a device, and archiving, which has a test of its own (`t_Controllers_ArchivePanel`).
+keys. Duration, Marker, Rename Media, Locate Missing Media and the error message were opened by the audit only. Recording
+was tried with mouse and keys against a private sound server. Not tried here: archiving, which has a test of its own (`t_Controllers_ArchivePanel`).

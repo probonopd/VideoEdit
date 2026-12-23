@@ -33,7 +33,8 @@ static NSString *answer = nil;
 static BOOL asked = NO;
 
 static NSString *answered(id self, SEL cmd, NSString *title, NSString *label,
-                          NSString *text)
+                          NSString *text,
+                          NSString *toolTip)
 {
   asked = YES;
   return answer;
@@ -109,7 +110,7 @@ int main(void)
   /* --- a marker with a name is one step --- */
   method_setImplementation(
     class_getClassMethod([VETextPrompt class],
-                         @selector(runWithTitle:label:text:)), (IMP)answered);
+                         @selector(runWithTitle:label:text:toolTip:)), (IMP)answered);
   answer = @"Chorus";
   [timelineDelegate timelineView: [controller timelineView]
           requestAddMarkerAtTime: 9.0];

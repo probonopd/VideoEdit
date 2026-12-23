@@ -133,6 +133,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   /* What was marked with Set In and Set Out, by asset ID. */
   NSMutableDictionary<NSString *, VETimeRange *> *_markedRanges;
   double _volume;
+  BOOL _muted;
 
   NSTimer *_playTimer;
   double _playbackStartPosition;
@@ -760,7 +761,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   /* Started at the same moment the picture's own clock is; a failure
    * here (no audio device, e.g. in a headless test) leaves the picture
    * playing silently rather than stopping playback altogether. */
-  [_engine setPlaybackVolume: _volume];
+  [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
   [_engine startAudioPlaybackAtTime: _position];
   [self updateProblem];
 
@@ -817,9 +818,15 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     [_engine audioFrequencyBandsAtTime: _position]];
   [self updateTransportRange];
 
-  if (_delegate
-      && [_delegate respondsToSelector:
-            @selector(viewerDidChangePosition:)])
+  [self tellPosition];
+}
+
+/* The playhead of the timeline goes along. Media from the library has a time
+ * of its own, which says nothing about the film. */
+- (void)tellPosition
+{
+  if (!_sourceMode
+      && [_delegate respondsToSelector: @selector(viewerDidChangePosition:)])
     [_delegate viewerDidChangePosition: _position];
 }
 
@@ -856,6 +863,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _position = MAX(0.0, MIN(position, _duration));
   [self updateTransportRange];
   [self renderAtPosition: _position];
+  [self tellPosition];
 }
 
 - (void)ensureEngine
@@ -954,7 +962,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)volumeChanged:(id)sender
 {
   _volume = [(NSSlider *) sender doubleValue];
-  [_engine setPlaybackVolume: _volume];
+  [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
+}
+
+- (void)setMuted:(BOOL)muted
+{
+  _muted = muted;
+  [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
 }
 
 #pragma mark - Range actions

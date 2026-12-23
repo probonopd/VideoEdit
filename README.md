@@ -11,7 +11,7 @@ a video channel, or a demonstration of software with or without a spoken explana
 - **Picture:** transitions, Transform, picture in picture, color, Crop, Stabilization, effects with Keyframes.
 - **Sound:** any number of tracks, a mixer, fades, Normalize Loudness, Audio Ducking, and Enhance Voice, which takes noise out of a spoken recording, levels and limits it.
 - **Words:** titles, lower thirds, credits that roll, subtitles.
-- **Record:** the screen, a camera, or a voice-over while the film plays.
+- **Record:** the screen, a window or an area of it, with your voice, the computer's sound, rings around clicks and captions for shortcuts; a camera; a voice-over while the film plays.
 - **Export:** choose what the film is for, or set container, codec and bitrate yourself.
 
 It speaks English and German.
@@ -34,6 +34,21 @@ It needs the programs `ffmpeg`, `ffprobe`, `melt` and, to archive projects, `zip
 
 The same way in more detail, with everything explained, is in the application: **Help > How Do I...**
 
+## Show software on the screen
+
+1. **File > Record...**, choose the entire screen, a window or an area, and a microphone if you want to speak.
+2. **Start Recording**, show it, and stop with the shortcut that the countdown names. The recording is then in the film,
+   with every sound on a track of its own. Shortcuts become captions; other typing is not recorded as keys, but what a
+   program shows of it on the screen is in the picture.
+3. To speak afterwards, **File > Record Voice-Over...** plays the film meanwhile. **Clip > Volume > Enhance Voice** makes
+   a voice clear.
+4. **Clip > Zoom to Clicks...** and **Clip > Zoom to Area...** enlarge what is hard to see, **Clip > Shorten Waiting...**
+   takes out the places where nothing happens, **Clip > Hide Area...** covers something private.
+5. **File > Export...** with **Screen Recording** keeps small text sharp.
+
+Recordings are kept in the folder VideoEdit Recordings in your Movies folder. Hiding an area changes the film, not the
+recording there.
+
 ## Formats
 
 **Import:** what the installed `ffmpeg` can read. That includes MP4, MOV, MKV, WebM and AVI for video, MP3, M4A, WAV,
@@ -47,7 +62,7 @@ are, or use **File > Archive Project...** to put the project and all its media i
 
 ## Help
 
-- **Help > How Do I...** has the first film and a short page for each common question.
+- **Help > How Do I...** has the first film, a software demonstration step by step and a short page for each common question.
 - **Help > Glossary** explains the proper terms, from Bitrate to Wipe. Tooltips do the same for each control.
 - **Help > Keyboard Shortcuts** lists all keys.
 

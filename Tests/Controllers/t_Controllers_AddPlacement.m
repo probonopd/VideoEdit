@@ -87,6 +87,21 @@ static id find(NSView *view, Class kind, NSString *title)
   return nil;
 }
 
+/* The viewer's "position / length". */
+static NSTextField *clockField(NSView *view)
+{
+  if ([view isKindOfClass: [NSTextField class]] && ![view isHidden]
+      && [[(NSTextField *)view stringValue] rangeOfString: @" / "].length > 0)
+    return (NSTextField *)view;
+  for (NSView *sub in [view subviews])
+    {
+      NSTextField *found = clockField(sub);
+      if (found != nil)
+        return found;
+    }
+  return nil;
+}
+
 static BOOL shows(NSView *view, NSString *text)
 {
   if ([view isKindOfClass: [NSTextField class]] && ![view isHidden]
@@ -424,7 +439,28 @@ int main(void)
   [[NSRunLoop currentRunLoop] runUntilDate:
     [NSDate dateWithTimeIntervalSinceNow: 0.1]];
   PASS([[inspector shownClips] count] == 0, "and no longer when they are deleted");
-  [stack undo];
+  [controller handleUndo: nil];
+
+  /* --- a film that gets shorter takes the playhead along --- */
+  double length = [timeline totalDuration];
+  film.selectedClipIDs =
+    @[ [[timeline.mainTrack.clips lastObject] uniqueID] ];
+  [controller timelineViewDidRequestDuplicateSelected: film];
+  double extended = [timeline totalDuration];
+  PASS(extended > length + 0.5, "the film gets longer (%g, %g)", length, extended);
+  [viewer showTimelineAtTime: extended - 0.2];
+  [controller setPlayheadTime: extended - 0.2];
+  [controller handleUndo: nil];
+  double end = [timeline totalDuration];
+  NSArray *clock = [[clockField([viewer view])
+    stringValue] componentsSeparatedByString: @" / "];
+  PASS(fabs([controller playheadTime] - end) < 1e-6
+       && fabs([viewer position] - end) < 0.5 / 25.0
+       && [clock count] == 2 && [clock[0] isEqualToString: clock[1]],
+       "after the undo playhead, viewer and timecode are at its end "
+       "(%g, %g, %g, %s)", end, [controller playheadTime],
+       [viewer position],
+       [[clock componentsJoinedByString: @" of "] UTF8String]);
 
   [document close];
   [document release];

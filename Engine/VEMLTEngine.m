@@ -9,7 +9,9 @@
 #import <fftw3.h>
 #import <math.h>
 #import "VESubtitleFile.h"
+#import "VEClickRings.h"
 #import "VEClipFilters.h"
+#import "VEInputEvents.h"
 #import "VEMediaPool.h"
 #import "VEPictureFile.h"
 #import "VEHexColor.h"
@@ -281,6 +283,35 @@ static NSError *VEMissingServiceError(NSString *service)
   [fm createDirectoryAtPath: _filesDirectory
       withIntermediateDirectories: YES attributes: nil error: NULL];
   return [_filesDirectory stringByAppendingPathComponent: name];
+}
+
+/* Named after what is in them: the filter reads a file only once, and an
+ * edit that changes no ring needs no new one. */
+- (NSDictionary<NSNumber *, NSString *> *)clickRingsOfClip:(VEClip *)clip
+{
+  NSMutableDictionary *paths = [NSMutableDictionary dictionary];
+  for (NSUInteger i = 0; i < [clip.effects count]; i++)
+    {
+      VEEffect *effect = clip.effects[i];
+      if (![effect.effectID isEqualToString: @"clicks"])
+        continue;
+      NSString *script = [VEClickRings scriptForClip: clip
+        events: [VEInputEvents eventsWithContentsOfFile: effect.filePath]
+        effect: effect];
+      if (script == nil)
+        continue;
+      NSString *path = [self pathForNewFile: [NSString stringWithFormat:
+        @"clicks-%@.ass", [[[script dataUsingEncoding:
+                                        NSUTF8StringEncoding] md5Digest]
+                                        hexadecimalRepresentation]]];
+      if (![[NSFileManager defaultManager] fileExistsAtPath: path]
+          && ![script writeToFile: path atomically: YES
+                         encoding: NSUTF8StringEncoding error: NULL])
+        [NSException raise: NSGenericException
+                    format: @"Cannot write %@", path];
+      paths[@(i)] = path;
+    }
+  return paths;
 }
 
 - (void)removeUnusedTitles
@@ -750,9 +781,10 @@ static NSError *VEMissingServiceError(NSString *service)
             lengthFrames:(int)lengthFrames
                    error:(NSError **)error
 {
-  NSColor *colour =
-    [VEColorFromHexString(payload[VETitleBackgroundColorHexKey])
-      colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  /* A plate is a part of the text's picture. */
+  NSColor *colour = [payload[VETitlePlateKey] boolValue] ? nil
+    : [VEColorFromHexString(payload[VETitleBackgroundColorHexKey])
+        colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
   NSNumber *alpha = payload[VETitleBackgroundAlphaKey];
   NSString *resource = colour == nil ? @"#00000000"
     : [NSString stringWithFormat: @"#%02x%02x%02x%02x",
@@ -887,6 +919,7 @@ static NSError *VEMissingServiceError(NSString *service)
           filters.grainMap = [self lumaMapForID: VETransitionRandomDissolve];
       for (NSString *name in [VEClipFilters unreadableEffectFilesOfClip: clip])
         [self noteClip: clip withoutFile: name];
+      filters.clickRings = [self clickRingsOfClip: clip];
       NSArray<VEFilterSpec *> *picture = [filters pictureFilters: error];
       if (picture == nil
           || ![self attachAll: picture to: service error: error])

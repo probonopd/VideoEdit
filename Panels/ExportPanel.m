@@ -36,6 +36,7 @@ typedef NS_ENUM(NSInteger, VEExportPurpose)
 {
   VEExportPurposeBest = 0,
   VEExportPurposeWeb,
+  VEExportPurposeScreen,
   VEExportPurposeUpright,
   VEExportPurposeMail,
   VEExportPurposeSound,
@@ -67,6 +68,9 @@ static const VEExportPurposeSpec kPurposes[] = {
   { VEExportPurposeWeb, @"Web",
     @"Plays in every browser and is accepted by every video site.",
     1080, NO, 0.12, 1 },
+  { VEExportPurposeScreen, @"Screen Recording",
+    @"Keeps every pixel of the project, so that text stays sharp, in a "
+    @"small file.", 0, NO, 0.10, 1 },
   { VEExportPurposeUpright, @"Vertical Video 9:16",
     @"Fills the screen of a phone held upright. A film that is wider than "
     @"high gets black bars above and below.", 1080, YES, 0.12, 1 },
@@ -630,6 +634,13 @@ static NSString *BitrateText(NSInteger kbps)
       _(@"This film is too long to mail: %@ long, %@"), length, size];
   else
     text = [NSString stringWithFormat: _(@"%@ long, %@"), length, size];
+  VEProjectSettings *project = _project.settings;
+  if (_selectedPreset != VEExportPurposePicture
+      && _selectedPreset != VEExportPurposeSound
+      && MIN([_widthField integerValue], [_heightField integerValue])
+           < MIN(project.width, project.height))
+    text = [NSString stringWithFormat: _(@"%@, scaled down from %d x %d"),
+             text, project.width, project.height];
   [_estimateLabel setStringValue: text];
 }
 
@@ -1282,7 +1293,10 @@ static NSString *BitrateText(NSInteger kbps)
 
   _estimateLabel = [[self noteWithWidth: mainWidth lines: 1] retain];
   [_estimateLabel setToolTip:
-    _(@"How long and at most how large the exported film will be")];
+    _(@"How long and at most how large the exported film will be. Scaling "
+      @"down saves space, but small text, as in a recording of the screen, "
+      @"gets harder to read; Screen Recording and Best Quality keep the "
+      @"size of the project")];
   [layout addRowWithLabel: nil controls: @[_estimateLabel]];
 
   NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];

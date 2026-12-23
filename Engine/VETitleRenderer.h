@@ -11,7 +11,8 @@
  * in pixels of the project's frame, the text sits where the payload's
  * place says or, without one, centred vertically and placed by its
  * alignment, and the background (only when the payload has a background
- * color) covers the frame at the payload's opacity. */
+ * color) covers the frame at the payload's opacity, or as a plate with
+ * round corners only what is behind the text. */
 @interface VETitleRenderer : NSObject
 
 /* Main thread only: drawing uses the AppKit backend. */

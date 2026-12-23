@@ -6,6 +6,7 @@
 
 #import "MediaLibraryController.h"
 
+#import "VEVoiceCache.h"
 #import "VideoDocument.h"
 #import "VEMediaBrowserView.h"
 #import "VEImportQueue.h"
@@ -218,6 +219,7 @@ static const NSUInteger kManyFiles = 20;
 }
 
 - (void)importVoiceOver:(NSURL *)url atTime:(double)time
+          enhancesVoice:(BOOL)enhances
 {
   if (_document == nil)
     return;
@@ -237,6 +239,8 @@ static const NSUInteger kManyFiles = 20;
         [[VEClip clipWithAssetID: recording.uniqueID] autorelease];
       clip.sourceIn = 0.0;
       clip.sourceOut = recording.durationSeconds;
+      if (enhances)
+        [VEVoiceRequest setEnhancesVoice: YES ofClip: clip];
       VEAddAssetsCommand *import =
         [[[VEAddAssetsCommand alloc] initWithProject: _document.project
                                               assets: @[ recording ]]
@@ -447,7 +451,9 @@ static const NSUInteger kManyFiles = 20;
 {
   NSString *name = [VETextPrompt runWithTitle: _(@"Rename Media")
                                         label: _(@"Name:")
-                                         text: asset.name];
+                                         text: asset.name
+                                      toolTip:
+    _(@"The name in the library. The file on the disk keeps its own")];
   if (name != nil)
     [self renameAsset: asset to: name];
 }

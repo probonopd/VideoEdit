@@ -289,9 +289,36 @@ int main(void)
         PASS([style isEqual: @"Subtitle"]
              || [[panel createOrUpdateClip].titlePayload[VETitlePositionXKey]
                   doubleValue] < 0.3, "a Lower Third is at the left");
+        NSUInteger covered = 0, dark = 0;
+        for (NSInteger x = 0; x < [drawn pixelsWide]; x += 8)
+          {
+            NSColor *c = [drawn colorAtX: x
+              y: rows.location + rows.length / 2];
+            if ([c alphaComponent] > 0.3)
+              covered++;
+            if ([c alphaComponent] > 0.3 && [c brightnessComponent] < 0.4)
+              dark++;
+          }
+        PASS(dark > 0 && covered * 8 < (NSUInteger)[drawn pixelsWide] * 0.6,
+             "on a plate that is no wider than the words need (%lu of %ld)",
+             (unsigned long)covered * 8, (long)[drawn pixelsWide]);
         PASS([[drawn colorAtX: 5 y: 5] alphaComponent] < 0.01,
              "and does not darken the picture");
       }
+    NSPopUpButton *background = [panel valueForKey: @"backgroundPopup"];
+    PASS_EQUAL([background titleOfSelectedItem], @"Behind the Text",
+               "the background says where it is");
+    [background selectItemWithTitle: @"Full Frame"];
+    [background sendAction: [background action] to: [background target]];
+    NSDictionary *chosen = [panel createOrUpdateClip].titlePayload;
+    PASS(![chosen[VETitlePlateKey] boolValue]
+         && chosen[VETitleBackgroundColorHexKey] != nil
+         && [[BitmapOf([panel renderTitlePreview]) colorAtX: 5 y: 5]
+              alphaComponent] > 0.3, "and can fill the frame");
+    [background selectItemWithTitle: @"No Background"];
+    [background sendAction: [background action] to: [background target]];
+    PASS([panel createOrUpdateClip].titlePayload[VETitleBackgroundColorHexKey]
+         == nil, "or be left away");
     [styles selectItemWithTitle: @"Centered Title"];
     [styles sendAction: [styles action] to: [styles target]];
     PASS([[panel createOrUpdateClip].titlePayload[VETitlePositionYKey]
