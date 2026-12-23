@@ -7,6 +7,7 @@
 #import "TimelineController+ClipSettings.h"
 
 #import "TimelineController+Recording.h"
+#import "VEClip+Frame.h"
 #import "VEErrorPanel.h"
 #import "VideoDocument.h"
 #import "VETimelineView.h"
@@ -74,6 +75,14 @@ static NSDictionary *StartingValues(NSString *effectID, VEProjectSettings *film)
                   @"height": @(film.height / 2.0) }
   };
   return values[effectID];
+}
+
+/* A look that is made of colors; a LUT is a file that can go with it. */
+static BOOL IsLook(NSString *effectID)
+{
+  VEEffectDefinition *definition =
+    [VEEffectCatalog definitionForEffectID: effectID];
+  return definition.category == VEEffectCategoryLook && !definition.needsFile;
 }
 
 static BOOL HasEffect(VEClip *clip, NSString *effectID)
@@ -424,6 +433,30 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
            }];
 }
 
+- (BOOL)clipHasOtherShape:(VEClip *)clip
+{
+  VEProject *project = self.document.project;
+  VEMediaAsset *asset = [project assetWithID: clip.assetID];
+  return asset.width > 0 && asset.height > 0
+    && ![VEClip pictureOfSize: NSMakeSize(asset.width, asset.height)
+              hasShapeOfFrame: NSMakeSize(project.settings.width,
+                                          project.settings.height)];
+}
+
+- (NSArray<VEClip *> *)selectedClipsOfOtherShape
+{
+  return [self selectedClipsPassing: ^BOOL(VEClip *clip, VEMediaAsset *asset) {
+    return [self clipHasOtherShape: clip];
+  }];
+}
+
+- (void)setFillsFrameForSelectedClips:(BOOL)fills
+{
+  [self changeClips: [self selectedClipsOfOtherShape]
+              named: _(@"Spatial Conform")
+           mutation: ^(VEClip *clip) { clip.fillsFrame = fills; }];
+}
+
 - (void)setFlippedHorizontallyForSelectedClips:(BOOL)flipped
 {
   [self changeClips: [self selectedClipsWithPicture]
@@ -499,7 +532,18 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
                }
              if (path != nil)
                effect.filePath = path;
+             /* One look takes the place of another. */
+             if (IsLook(effectID))
+               for (NSUInteger i = 0; i < [clip.effects count]; i++)
+                 if (IsLook(clip.effects[i].effectID))
+                   {
+                     [clip.effects replaceObjectAtIndex: i
+                                             withObject: effect];
+                     [effect release];
+                     return;
+                   }
              [clip.effects addObject: effect];
+             [effect release];
            }];
 }
 

@@ -34,7 +34,8 @@
 
 /* The part of the clip's own picture that is seen in an area of the frame
  * at a moment of the film, in parts of the picture from its top left. The
- * picture is fitted into the frame and then moved and enlarged. */
+ * picture is fitted into the frame, or covers it, and is then moved and
+ * enlarged. */
 - (NSRect)areaOfPictureOfSize:(NSSize)pictureSize
                     seenInArea:(NSRect)area
                         atTime:(double)time
@@ -43,7 +44,8 @@
 /* The other way round, for a picture that is neither moved nor enlarged. */
 + (NSRect)areaOfFrameOfSize:(NSSize)frameSize
              showingPicture:(NSRect)part
-                     ofSize:(NSSize)pictureSize;
+                     ofSize:(NSSize)pictureSize
+                   covering:(BOOL)covers;
 
 /* Whether there is time enough for one. */
 - (BOOL)canZoomAtTime:(double)time;

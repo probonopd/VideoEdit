@@ -7,7 +7,7 @@ TEST_TOOL_NAME = t_Commands_Stack t_Commands_AddRemove \
 	t_Commands_MultiTrack t_Commands_BoundaryTransitions t_Commands_Markers \
 	t_Commands_Geometry t_Commands_LengthChange t_Commands_Assets \
 	t_Commands_TrackState t_Commands_Coalescing \
-	t_Commands_Captions t_Commands_Waiting \
+	t_Commands_Captions t_Commands_Waiting t_Commands_Format \
 	t_Commands_Batch t_Commands_FilmEdits
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
@@ -29,6 +29,7 @@ t_Commands_Captions_OBJC_FILES = t_Commands_Captions.m
 t_Commands_Waiting_OBJC_FILES = t_Commands_Waiting.m
 t_Commands_Batch_OBJC_FILES = t_Commands_Batch.m
 t_Commands_FilmEdits_OBJC_FILES = t_Commands_FilmEdits.m
+t_Commands_Format_OBJC_FILES = t_Commands_Format.m
 t_Commands_Geometry_OBJC_FILES = t_Commands_Geometry.m
 t_Commands_BoundaryTransitions_OBJC_FILES = t_Commands_BoundaryTransitions.m
 t_Commands_MultiTrack_OBJC_FILES = t_Commands_MultiTrack.m

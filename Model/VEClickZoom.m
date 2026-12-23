@@ -5,6 +5,7 @@
  */
 
 #import "VEClickZoom.h"
+#import "VEClip+Frame.h"
 #import "VEClip+Keystrokes.h"
 #import "VEClip+Zoom.h"
 #import "VEInputEvents.h"
@@ -44,7 +45,7 @@ static const double kInner = 0.7;
       NSRect place = [VEClip areaOfFrameOfSize: frameSize
         showingPicture: NSMakeRect(click.x / picture.width,
                                    click.y / picture.height, 1e-6, 1e-6)
-                ofSize: picture];
+                ofSize: picture covering: [clip coversFrame]];
       NSRect both = NSUnionRect(places, place);
       if (zoom != nil && time - last <= kLongestBreak
           && MAX(NSWidth(both), NSHeight(both)) <= side * kInner)

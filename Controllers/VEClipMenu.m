@@ -101,6 +101,15 @@ static NSDictionary *Short(NSDictionary *entry)
   ];
 }
 
+/* The tag is whether the picture fills the frame. */
++ (NSArray<NSDictionary *> *)conformEntries
+{
+  return @[
+    Tagged(_(@"Fit"), @selector(setClipFillsFrame:), NO),
+    Tagged(_(@"Fill (Crop)"), @selector(setClipFillsFrame:), YES)
+  ];
+}
+
 /* One submenu for each category that has something in it: single effects,
  * by their ID, then the ready-made looks, by theirs. */
 + (NSArray<NSDictionary *> *)effectEntries
@@ -136,6 +145,11 @@ static NSDictionary *Short(NSDictionary *entry)
         [entries addObject: @{ kTitle: _(VEEffectCategoryDisplayName(which)),
                                kItems: items }];
     }
+  [entries addObject: @{}];
+  [entries addObject: Item(_(@"Match Color to Previous Clip"),
+                           @selector(matchColor:))];
+  [entries addObject: Item(_(@"White Balance..."),
+                           @selector(setWhiteBalance:))];
   [entries addObject: @{}];
   [entries addObject: Item(_(@"Remove All Effects"),
                            @selector(removeClipEffects:))];
@@ -174,6 +188,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Short(Item(_(@"Add Freeze Frame"), @selector(addFreezeFrame:))),
     Short(@{ kTitle: _(@"Volume"), kItems: [self volumeEntries] }),
     Short(@{ kTitle: _(@"Rotate and Flip"), kItems: [self rotationEntries] }),
+    Short(@{ kTitle: _(@"Spatial Conform"), kItems: [self conformEntries] }),
     Short(@{ kTitle: _(@"Effects"), kItems: [self effectEntries] }),
     Short(@{ kTitle: _(@"Transition"), kItems: [self transitionEntries] }),
     Short(@{}),

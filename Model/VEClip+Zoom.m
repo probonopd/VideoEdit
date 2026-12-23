@@ -5,6 +5,7 @@
  */
 
 #import "VEClip+Zoom.h"
+#import "VEClip+Frame.h"
 #import "VEKeyframes.h"
 
 #include <math.h>
@@ -130,9 +131,10 @@ static double ValueAt(VEKeyframes *track, double time, double standard)
 + (NSRect)areaOfFrameOfSize:(NSSize)frameSize
              showingPicture:(NSRect)part
                      ofSize:(NSSize)pictureSize
+                   covering:(BOOL)covers
 {
-  double fit = MIN(frameSize.width / pictureSize.width,
-                   frameSize.height / pictureSize.height);
+  double fit = [VEClip scaleOfPictureOfSize: pictureSize inFrame: frameSize
+                                   covering: covers];
   double width = pictureSize.width * fit / frameSize.width;
   double height = pictureSize.height * fit / frameSize.height;
   return NSMakeRect((1.0 - width) / 2.0 + NSMinX(part) * width,
@@ -146,8 +148,8 @@ static double ValueAt(VEKeyframes *track, double time, double standard)
                      frameSize:(NSSize)frameSize
 {
   time -= self.timelineStart;
-  double fit = MIN(frameSize.width / pictureSize.width,
-                   frameSize.height / pictureSize.height)
+  double fit = [VEClip scaleOfPictureOfSize: pictureSize inFrame: frameSize
+                                   covering: [self coversFrame]]
                * ValueAt(self.scaleKeyframes, time, 1.0);
   double width = pictureSize.width * fit, height = pictureSize.height * fit;
   double left = (frameSize.width - width) / 2.0

@@ -8,10 +8,12 @@
 
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Color.h"
 #import "TimelineController+Recording.h"
 #import "TimelineController+Suggestions.h"
 #import "InspectorController.h"
 #import "ViewerController.h"
+#import "VEClip+Frame.h"
 #import "VEMediaBrowserView.h"
 #import "VETimelineView.h"
 #import "VEEffectCatalog.h"
@@ -86,6 +88,11 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     return StateOfClips([timeline selectedClipsWithPicture], ^BOOL(VEClip *clip) {
       return tag == VEClipFlipHorizontal ? clip.flipHorizontal
                                          : clip.flipVertical;
+    });
+  if (sel_isEqual(action, @selector(setClipFillsFrame:)))
+    return StateOfClips([timeline selectedClipsOfOtherShape],
+                        ^BOOL(VEClip *clip) {
+      return [clip coversFrame] == (tag != 0);
     });
   if (sel_isEqual(action, @selector(toggleClipEffect:)))
     return StateOfClips([timeline selectedClipsWithPicture], ^BOOL(VEClip *clip) {
@@ -271,6 +278,12 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
       setFlippedVerticallyForSelectedClips: flipped];
 }
 
+- (void)setClipFillsFrame:(id)sender
+{
+  [self.veDocument.timelineController
+    setFillsFrameForSelectedClips: [sender tag] != 0];
+}
+
 - (void)resetClipRotation:(id)sender
 {
   (void)sender;
@@ -304,6 +317,18 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
 {
   [self.veDocument.timelineController
     addLookWithIDToSelectedClips: [sender representedObject]];
+}
+
+- (void)matchColor:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController matchColorToPreviousClip];
+}
+
+- (void)setWhiteBalance:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController chooseAreaToBalance];
 }
 
 - (void)removeClipEffects:(id)sender
