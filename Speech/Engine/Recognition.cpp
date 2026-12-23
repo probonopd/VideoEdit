@@ -353,14 +353,12 @@ bool Recognition::findLanguage(const std::vector<float> &samples)
   return true;
 }
 
-bool Recognition::recognize(const std::vector<float> &samples,
-                            const std::vector<float> &probabilities,
-                            std::vector<Segment> &segments)
+/* The words of one piece, just as whisper.cpp hears them. remarked: it found
+ * sounds that are no words. */
+bool Recognition::listen(const std::vector<float> &samples,
+                         const std::vector<float> &probabilities,
+                         std::vector<Segment> &segments, bool &remarked)
 {
-  if (!languageIsGiven && languageConfidence < kSureOfLanguage
-      && !findLanguage(samples))
-    return false;
-
   whisper_full_params parameters
     = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
   parameters.n_threads = threads;
@@ -420,11 +418,111 @@ bool Recognition::recognize(const std::vector<float> &samples,
           open = !isComplete(word.text);
           before = end;
         }
-      if (!segment.words.empty() && !isRemark(segment.text()))
+      if (segment.words.empty())
+        continue;
+      if (isRemark(segment.text()))
+        remarked = true;
+      else
         segments.push_back(segment);
     }
   trimToSpeech(segments, probabilities);
   giveTimeToAll(segments);
+  return true;
+}
+
+/* Speech without words that is longer than this was passed over. */
+static const double kLongestHole = 1.5;
+/* A word that seems longer covers something that was passed over. */
+static const double kLongestWord = 1.5;
+
+/* The first stretch from the time after on where somebody speaks and there
+ * are no words. */
+static bool findHole(const std::vector<Segment> &segments,
+                     const std::vector<float> &probabilities, double after,
+                     Stretch &hole)
+{
+  std::vector<Word> words;
+  for (const Segment &segment : segments)
+    words.insert(words.end(), segment.words.begin(), segment.words.end());
+  double length = probabilities.size() * kFrameSeconds;
+  words.push_back({ "", length, length, 0 });
+  double begin = 0;
+  for (const Word &word : words)
+    {
+      double from = std::max(begin, after);
+      size_t speaking = 0;
+      size_t first = (size_t)(from / kFrameSeconds + 0.5);
+      size_t last = std::min(probabilities.size(),
+                             (size_t)(word.start / kFrameSeconds + 0.5));
+      for (size_t i = first; i < last; i++)
+        if (probabilities[i] >= 0.5)
+          speaking++;
+      if (speaking * kFrameSeconds > kLongestHole)
+        {
+          hole = { first, last };
+          return true;
+        }
+      begin = std::min(word.end, word.start + kLongestWord);
+    }
+  return false;
+}
+
+/* whisper.cpp sometimes writes one sentence and passes over all that follows
+ * in a piece, up to 20 seconds. The detector of speech knows of it; by
+ * itself the missing part is recognized. */
+bool Recognition::recognize(const std::vector<float> &samples,
+                            const std::vector<float> &probabilities,
+                            std::vector<Segment> &segments)
+{
+  if (!languageIsGiven && languageConfidence < kSureOfLanguage
+      && !findLanguage(samples))
+    return false;
+  bool remarked = false;
+  if (!listen(samples, probabilities, segments, remarked))
+    return false;
+  Stretch hole;
+  double after = 0;
+  while (!remarked && findHole(segments, probabilities, after, hole))
+    {
+      std::vector<float> part(
+        samples.begin() + std::min(samples.size(), hole.begin * kFrameSamples),
+        samples.begin() + std::min(samples.size(), hole.end * kFrameSamples));
+      std::vector<float> speaking(probabilities.begin() + hole.begin,
+                                  probabilities.begin() + hole.end);
+      std::vector<Segment> found;
+      if (!listen(part, speaking, found, remarked))
+        return false;
+      double offset = hole.begin * kFrameSeconds;
+      after = hole.end * kFrameSeconds;
+      for (Segment &segment : found)
+        for (Word &word : segment.words)
+          {
+            word.start += offset;
+            word.end += offset;
+          }
+      if (found.empty())
+        continue;
+      /* What it said last in there; after it there may be another hole. */
+      after = found.back().end();
+
+      /* The sentence before the hole may go on after it. */
+      std::vector<Segment> all;
+      for (const Segment &segment : segments)
+        for (const Word &word : segment.words)
+          {
+            if (!found.empty() && word.start >= offset)
+              {
+                all.insert(all.end(), found.begin(), found.end());
+                found.clear();
+                all.push_back(Segment());
+              }
+            else if (&word == &segment.words.front())
+              all.push_back(Segment());
+            all.back().words.push_back(word);
+          }
+      all.insert(all.end(), found.begin(), found.end());
+      segments.swap(all);
+    }
   return true;
 }
 

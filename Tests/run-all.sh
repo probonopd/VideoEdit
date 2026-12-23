@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Speech Model Commands Soak Engine Workers Views Controllers Transcript Agent AgentReading)
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
@@ -42,8 +42,9 @@ for ((slot = 0; slot < jobs; slot++)); do
   DISPLAYS+="$(tr -d '\n' <"$TEMP/display") "
 done
 
-# Voice/ can be copied to other applications, so its tests are inside it.
-folder() { [ "$1" = Voice ] && echo Voice/Tests || echo "Tests/$1"; }
+# Voice/ and Speech/ can be copied to other applications, so their tests are
+# inside them.
+folder() { case $1 in Voice|Speech) echo "$1/Tests";; *) echo "Tests/$1";; esac; }
 export -f folder
 
 run_tool() {
@@ -67,14 +68,20 @@ run_tool() {
 export -f run_tool
 
 for layer in "${layers[@]}"; do
+  # A build with speech=no has nothing of these.
+  case $layer in Speech|Transcript)
+    grep -qs 'define VE_SPEECH 0' VEBuildOptions.h && continue;;
+  esac
   # The tools of a layer share object files, so a parallel build can leave a
   # truncated dependency file behind. Those go before the serial second try.
   (cd "$(folder "$layer")" && { make -j"$jobs" \
       || { find . -name '*.m.d' -delete; make; }; }) \
     >"$LOGS/build-$layer.log" 2>&1 \
     || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
-  for source in "$(folder "$layer")"/t_*.m; do
-    echo "$layer $(basename "$source" .m)"
+  for source in "$(folder "$layer")"/t_*.m "$(folder "$layer")"/t_*.mm; do
+    [ -f "$source" ] || continue
+    source=${source##*/}
+    echo "$layer ${source%.*}"
   done
 done >"$LOGS/list"
 # Where 1.5 is written 1,5 exports lost their sound. German number rules are

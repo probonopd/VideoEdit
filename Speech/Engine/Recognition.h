@@ -71,6 +71,9 @@ public:
                  std::vector<Segment> &segments);
 private:
   bool findLanguage(const std::vector<float> &samples);
+  bool listen(const std::vector<float> &samples,
+              const std::vector<float> &probabilities,
+              std::vector<Segment> &segments, bool &remarked);
   struct whisper_context *context;
 };
 

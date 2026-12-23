@@ -32,7 +32,7 @@ jobs:
           sudo mount --bind "$GITHUB_WORKSPACE" /gershwin/work/main
           sudo gershwin apt-get update -qq
           sudo gershwin env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            libmlt-dev libmlt++-dev melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
+            libmlt-dev libmlt++-dev melt libmlt-data ffmpeg libfftw3-dev libcurl4-openssl-dev frei0r-plugins \
             imagemagick xvfb xauth zip unzip pkg-config sudo x11-utils \
             fonts-dejavu-core
           sudo gershwin useradd -m -s /bin/bash uitest81
