@@ -81,7 +81,10 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 @implementation VEProject
 {
   NSMutableArray<VESubtitle *> *_subtitles;
+  NSDictionary *_spokenCorrections;
 }
+
+@synthesize spokenCorrections = _spokenCorrections;
 
 - (instancetype)init
 {
@@ -144,6 +147,7 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 {
   [_settings release];
   [_subtitles release];
+  [_spokenCorrections release];
   [_metadata release];
   [_assets release];
   _timeline.owner = nil;
@@ -309,12 +313,17 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   for (VESubtitle *subtitle in _subtitles)
     [subtitleList addObject: [subtitle serializedRepresentation]];
 
-  return @{ kVEProjectVersionKey: @(kVEProjectVersion),
+  NSMutableDictionary *plist = [NSMutableDictionary dictionary];
+  if ([_spokenCorrections count] > 0)
+    plist[@"spoken-corrections"] = _spokenCorrections;
+  [plist addEntriesFromDictionary:
+         @{ kVEProjectVersionKey: @(kVEProjectVersion),
             @"settings": [_settings serializedRepresentation],
             @"metadata": [_metadata serializedRepresentation],
             @"assets": assetList,
             @"subtitles": subtitleList,
-            @"timeline": [_timeline serializedRepresentation] };
+            @"timeline": [_timeline serializedRepresentation] }];
+  return plist;
 }
 
 - (NSDictionary *)plistRepresentationWithFiles:
@@ -373,6 +382,16 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
               [subtitle release];   /* factory returns a +1 object */
             }
         }
+    }
+
+  id corrections = plist[@"spoken-corrections"];
+  if ([corrections isKindOfClass: [NSDictionary class]])
+    {
+      BOOL sound = YES;
+      for (id words in [corrections allValues])
+        sound = sound && [words isKindOfClass: [NSDictionary class]];
+      if (sound)
+        p.spokenCorrections = corrections;
     }
 
   return p;
@@ -483,6 +502,7 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
     [copy addAsset: [[a copyWithZone: zone] autorelease]];
   for (VESubtitle *subtitle in _subtitles)
     [copy addSubtitle: [[subtitle copyWithZone: zone] autorelease]];
+  copy.spokenCorrections = _spokenCorrections;
   return copy;
 }
 
