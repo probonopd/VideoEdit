@@ -194,16 +194,7 @@ int main(void)
            [@"Speed > " stringByAppendingString: [entry[0] title]]],
          "the badge offers %s as well", [[entry[0] title] UTF8String]);
 
-  /* --- the guide names what is there --- */
-  NSMutableSet *paths = [NSMutableSet set];
-  for (NSArray *entry in all)
-    [paths addObject: entry[1]];
-  for (VEHelpTopic *topic in [VEHelpPanel topics])
-    for (NSArray *path in topic.menuPaths)
-      PASS([paths containsObject: path]
-           && [topic.answer rangeOfString: joined(path)].length > 0,
-           "\"%s\" leads to %s", [topic.question UTF8String],
-           [joined(path) UTF8String]);
+  /* --- the list of keys; t_Controllers_HelpGuide reads the guide --- */
   NSArray *shortcuts = [VEHelpPanel shortcutsInMenu: mainMenu];
   PASS([shortcuts count] == [keys count],
        "every key of the menus is in the list of keys");

@@ -725,6 +725,11 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
   return added;
 }
 
++ (NSArray<NSString *> *)lookupTableFileTypes
+{
+  return @[ @"cube", @"3dl", @"dat", @"m3d" ];
+}
+
 + (NSArray<VEEffectDefinition *> *)allEffects
 {
   return VEEffectCatalogDefinitions();

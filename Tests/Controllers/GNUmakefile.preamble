@@ -62,6 +62,8 @@ t_Controllers_ProjectDocumentType_HAS_RESOURCE_BUNDLE = yes
 # The built application's Info plist becomes the tool's own, so that
 # NSDocumentController sees exactly the document types the application has.
 t_Controllers_ProjectDocumentType_RESOURCE_FILES = ../../Resources/Icons \
+	../../VideoEdit.app/Resources/VideoEdit.png \
+	../../VideoEdit.app/Resources/VideoEditProject.png \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
 t_Controllers_DocumentRecovery_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_DocumentRecovery_RESOURCE_FILES = ../../Resources/Icons \
@@ -126,6 +128,8 @@ t_Controllers_PlaybackRate_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_PlaybackRate_RESOURCE_FILES = ../../Resources/Icons
 t_Controllers_TransportLayout_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_TransportLayout_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_FullScreen_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_FullScreen_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_ResizeRoundTrip_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_ResizeRoundTrip_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_Mixer_OBJC_FILES += $(APP_SOURCES)
@@ -156,6 +160,8 @@ t_Controllers_UndoAudit_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_UndoAudit_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_UndoAudit_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_UndoAudit_RESOURCE_FILES = ../../Resources/Icons
+t_Controllers_ToolTips_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_ToolTips_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_ExportRun_OBJC_FILES += $(APP_SOURCES)
 t_Controllers_ExportRun_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_MenuAudit_OBJC_FILES += $(APP_SOURCES)
@@ -193,3 +199,12 @@ t_Controllers_ArchivePanel_TOOL_LIBS += $(APP_LIBS)
 t_Controllers_ArchivePanel_HAS_RESOURCE_BUNDLE = yes
 t_Controllers_ArchivePanel_RESOURCE_FILES = ../../Resources/Icons \
 	../../VideoEdit.app/Resources/Info-gnustep.plist
+
+t_Controllers_HelpGuide_OBJC_FILES += $(APP_SOURCES)
+t_Controllers_HelpGuide_TOOL_LIBS += $(APP_LIBS)
+t_Controllers_HelpGuide_HAS_RESOURCE_BUNDLE = yes
+t_Controllers_HelpGuide_RESOURCE_FILES = ../../Resources/Icons \
+	../../English.lproj ../../German.lproj \
+	../../Resources/TitleTemplates \
+	../../VideoEdit.app/Resources/Info-gnustep.plist
+t_Controllers_HelpGuide_INCLUDE_DIRS += -I../Engine

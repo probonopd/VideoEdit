@@ -100,7 +100,6 @@ static NSString *difference(id a, id b)
   return [NSString stringWithFormat: @" %@ and %@", a, b];
 }
 
-/* The inspector follows an edit once the action that made it is over. */
 /* What was put off until later has happened, and what that put off. */
 static void letTheApplicationFollow(void)
 {
@@ -113,14 +112,6 @@ static void letTheApplicationFollow(void)
         [[NSRunLoop currentRunLoop]
           runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.001]];
     }
-}
-
-/* Redo or undo of these is known to be inexact; UNDO.md says how. They
- * count as hopes, so that the test tells when one is repaired. */
-static BOOL isKnownToFail(NSString *name)
-{
-  return [@[ @"timelineView:requestCutToAngle:",
-             @"Removing media in use" ] containsObject: name];
 }
 
 static void recordCommand(id command)
@@ -153,7 +144,6 @@ static void audit(NSString *name, void (^edit)(void))
         [document.timelineController handleUndo: nil];
       letTheApplicationFollow();
       id undone = snapshot();
-      testHopeful = isKnownToFail(name);
       PASS(steps == 1, "%s is one step (%lu)", [name UTF8String],
            (unsigned long)steps);
       PASS([undone isEqual: before], "undo takes %s back (%s)",
@@ -172,7 +162,6 @@ static void audit(NSString *name, void (^edit)(void))
       PASS([undone isEqual: before], "and %s can be undone again (%s)",
            [name UTF8String],
            [difference(before, undone) UTF8String] ?: "equal");
-      testHopeful = NO;
     }
   [pool release];
 }

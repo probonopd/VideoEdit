@@ -18,6 +18,7 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEAssetCommands.h"
+#import "VEAddSoundCommand.h"
 #import "VEClipStateCommand.h"
 
 /* A clip is not cut nearer to one of its ends than this. */
@@ -119,11 +120,12 @@ static const double kSmallestPiece = 0.11;
       if (placement == VEAddAtEnd)
         time = [[[timeline trackForKind: VETrackKindMusic].clips
                   valueForKeyPath: @"@max.timelineEnd"] doubleValue];
-      VEAddClipsCommand *part =
-        [[VEAddClipsCommand alloc] initWithTimeline: timeline
+      VEAddSoundCommand *part =
+        [[VEAddSoundCommand alloc] initWithTimeline: timeline
                                               clips: sounds
-                                            onTrack: VETrackKindMusic
-                                             atTime: time];
+                                   preferredTrackID: nil
+                                             atTime: time
+                                               name: _(@"Add to Film")];
       [parts addObject: part];
       [part release];
     }
@@ -153,8 +155,10 @@ static const double kSmallestPiece = 0.11;
     return;
   NSString *assetID = asset.uniqueID;
   double media = asset.durationSeconds;
-  VEAddAssetsCommand *join =
-    [[VEAddAssetsCommand alloc] initWithProject: project assets: @[ asset ]];
+  NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  if ([project assetWithID: assetID] == nil)
+    [parts addObject: [[[VEAddAssetsCommand alloc]
+      initWithProject: project assets: @[ asset ]] autorelease]];
   VEClipStateCommand *swap =
     [[VEClipStateCommand alloc]
         initWithTimeline: project.timeline
@@ -177,8 +181,7 @@ static const double kSmallestPiece = 0.11;
                   clip.sourceIn = MAX(0.0, clip.sourceIn - surplus);
                   clip.sourceOut = MIN(clip.sourceOut, media);
                 }];
-  NSArray<VECommand *> *parts = @[ join, swap ];
-  [join release];
+  [parts addObject: swap];
   [swap release];
   VEGroupCommand *cmd =
     [[VEGroupCommand alloc] initWithName: _(@"Replace Media")

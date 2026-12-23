@@ -503,8 +503,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   VEInspectorRow *row = [self rowOfControl: sender];
   /* The action may take the row away. */
   [[row retain] autorelease];
-  if (row.perform != nil)
-    row.perform(sender);
+  [row performActionOfButton: sender];
 }
 
 #pragma mark - Notes

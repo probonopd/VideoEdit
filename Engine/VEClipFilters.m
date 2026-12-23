@@ -703,6 +703,14 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
     }
 }
 
+- (BOOL)hasEffectSwitchedOn
+{
+  for (VEEffect *effect in _clip.effects)
+    if (effect.enabled)
+      return YES;
+  return NO;
+}
+
 /* Where the picture is in the frame, how it is turned and how much of it
  * shows, all from the clip's settings, its keys and its motion preset
  * together. */
@@ -793,7 +801,7 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
    * the frame with its empty sides without, so any of them asks for it. */
   if (!turned && [rect isEqualToString: untouched]
       && arriving.kind == VEEdgeNone && leaving.kind == VEEdgeNone
-      && [_clip.effects count] == 0
+      && ![self hasEffectSwitchedOn]
       && !_clip.flipHorizontal && !_clip.flipVertical)
     return nil;
   NSMutableDictionary *settings =
@@ -819,7 +827,7 @@ static BOOL VEEffectLacksItsFile(VEEffect *effect)
 {
   NSMutableArray<NSString *> *names = [NSMutableArray array];
   for (VEEffect *effect in clip.effects)
-    if (VEEffectLacksItsFile(effect))
+    if (effect.enabled && VEEffectLacksItsFile(effect))
       [names addObject: [effect.filePath length] > 0
         ? [effect.filePath lastPathComponent]
         : [NSString stringWithFormat: _(@"%@ (no file was chosen)"),
@@ -904,7 +912,7 @@ static BOOL VETitleRolls(NSDictionary *payload)
   for (NSUInteger i = 0; i < [_clip.effects count]; i++)
     {
       VEEffect *effect = _clip.effects[i];
-      if (VEEffectLacksItsFile(effect))
+      if (!effect.enabled || VEEffectLacksItsFile(effect))
         continue;
       if ([effect.effectID isEqualToString: @"clicks"])
         {
@@ -987,12 +995,23 @@ static BOOL VETitleRolls(NSDictionary *payload)
                                      settings: @{ @"gain": @"0" }] ];
 
   NSMutableArray<VEFilterSpec *> *filters = [NSMutableArray array];
+  /* One channel is spread to both speakers 3 dB lower, and would leave the
+   * film quieter than it came. Surround sound is mixed down in the format
+   * that the first filter asks for: as whole numbers, which the export
+   * takes otherwise, FFmpeg makes it 8 dB quieter to be sure that it fits;
+   * as fractions it stays as loud as it is, and the film's limiter takes
+   * care of the peaks. */
+  int channels = [_project assetWithID: _clip.assetID].audioChannels;
+  if (channels == 1 || channels > 2)
+    [filters addObject: [VEFilterSpec filterWithService: @"volume" settings:
+      @{ @"gain": channels == 1 ? VENum(sqrt(2.0)) : @"1" }]];
   if (fabs(_clip.audioGain - 1.0) > 1e-9)
     [filters addObject:
       [VEFilterSpec filterWithService: @"volume"
                              settings: @{ @"gain": VENum(_clip.audioGain) }]];
   for (VEAudioEffect *effect in _clip.audioEffects)
-    [filters addObject: [VEClipFilters filterForAudioEffect: effect]];
+    if (effect.enabled)
+      [filters addObject: [VEClipFilters filterForAudioEffect: effect]];
 
   NSMutableIndexSet *bends =
     [self bendsOfKeyframes: @[ _clip.volumeKeyframes ]];

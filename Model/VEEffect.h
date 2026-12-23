@@ -19,6 +19,9 @@
  * table, for instance. Empty for all the others. */
 @property (nonatomic, copy) NSString *filePath;
 
+/* YES unless somebody switched the effect off to compare; its numbers stay. */
+@property (nonatomic, assign) BOOL enabled;
+
 + (instancetype)effectWithID:(NSString *)effectID
                       params:(NSDictionary<NSString *, NSNumber *> *)params;
 + (instancetype)effectWithSerializedRepresentation:(NSDictionary *)dict;

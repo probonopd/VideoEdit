@@ -1,0 +1,14 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import <AppKit/AppKit.h>
+
+/* The toolkit takes a tooltip down when the pointer leaves what it explains.
+ * It does not notice when that scrolls away under a pointer that rests, or
+ * when the pointer jumps onto the tooltip itself, which then also takes the
+ * click. This application takes it down in both cases. */
+@interface VEApplication : NSApplication
+@end

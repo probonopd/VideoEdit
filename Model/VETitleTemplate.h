@@ -22,9 +22,10 @@
 @property (nonatomic, assign, readonly) BOOL hasBackground;
 /* The background is a plate behind the text, see VETitlePlateKey. */
 @property (nonatomic, assign, readonly) BOOL hasPlate;
-/* Where the text sits, from the top of the frame as a fraction of its
- * height. */
-@property (nonatomic, assign, readonly) double positionY;
+/* Where the middle of the text goes, as fractions from the left and from
+ * the top; the middle of the frame when the style does not say. */
+@property (nonatomic, assign, readonly) CGFloat positionX;
+@property (nonatomic, assign, readonly) CGFloat positionY;
 @property (nonatomic, assign, readonly) double fadeIn;
 @property (nonatomic, assign, readonly) double fadeOut;
 @property (nonatomic, assign, readonly) double animationDuration;

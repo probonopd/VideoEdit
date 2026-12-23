@@ -358,7 +358,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (BOOL)isNormalized:(VEClip *)clip
 {
   for (VEAudioEffect *effect in clip.audioEffects)
-    if (effect.effectType == VEAudioEffectTypeNormalize)
+    if (effect.enabled && effect.effectType == VEAudioEffectTypeNormalize)
       return YES;
   return NO;
 }
@@ -545,7 +545,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
-  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  [panel setAllowedFileTypes: [VEEffectCatalog lookupTableFileTypes]];
   if ([panel runModal] == NSOKButton && [panel URL] != nil)
     [self addEffectWithIDToSelectedClips: effectID file: [[panel URL] path]];
 }
