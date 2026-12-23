@@ -310,9 +310,10 @@ static const NSUInteger kFewestContents = 5;
           @[ _(@"Vertical Video 9:16") ], @[ _(@"Small Enough to Mail") ],
           @[ _(@"Audio Only") ], @[ _(@"More Settings") ] ] ],
     @[ _(@"Give the film chapters or a watermark"),
-       _(@"For chapters put the playhead where one begins and choose %@. In "
-         @"the export window click %@ and switch on %@. Under %@ there you "
-         @"can switch on %@, a text or logo over the whole film."),
+       _(@"For chapters put the playhead where one begins, choose %@ and "
+         @"type its name. In the export window %@ shows %@, which is on for "
+         @"markers with names. Under %@ there you can switch on %@, a text or "
+         @"logo over the whole film."),
        @[ @[ timeline, _(@"Add Marker") ], @[ _(@"More Settings") ],
           @[ _(@"Include Chapter Markers") ], @[ _(@"Watermark") ],
           @[ _(@"Add Watermark") ] ] ],

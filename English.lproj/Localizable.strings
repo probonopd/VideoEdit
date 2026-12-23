@@ -1185,7 +1185,7 @@
 "Export for a phone, a web page or a mail" = "Export for a phone, a web page or a mail";
 "Choose %@. Beside %@ there is a choice for each, with a line that explains it: %@ fills a phone that is held upright, %@ keeps the file small, %@ leaves out the pictures. %@ shows the technical side: the container, the codec and the bitrate." = "Choose %@. Beside %@ there is a choice for each, with a line that explains it: %@ fills a phone that is held upright, %@ keeps the file small, %@ leaves out the pictures. %@ shows the technical side: the container, the codec and the bitrate.";
 "Give the film chapters or a watermark" = "Give the film chapters or a watermark";
-"For chapters put the playhead where one begins and choose %@. In the export window click %@ and switch on %@. Under %@ there you can switch on %@, a text or logo over the whole film." = "For chapters put the playhead where one begins and choose %@. In the export window click %@ and switch on %@. Under %@ there you can switch on %@, a text or logo over the whole film.";
+"For chapters put the playhead where one begins, choose %@ and type its name. In the export window %@ shows %@, which is on for markers with names. Under %@ there you can switch on %@, a text or logo over the whole film." = "For chapters put the playhead where one begins, choose %@ and type its name. In the export window %@ shows %@, which is on for markers with names. Under %@ there you can switch on %@, a text or logo over the whole film.";
 "Add subtitles" = "Add subtitles";
 "Choose %@ and write them, or %@ to read a file that has them." = "Choose %@ and write them, or %@ to read a file that has them.";
 "Find a file that has been moved" = "Find a file that has been moved";
@@ -1194,3 +1194,4 @@
 "Start VideoEdit again. It asks whether to recover the unsaved changes, which it writes down a few seconds after each of them." = "Start VideoEdit again. It asks whether to recover the unsaved changes, which it writes down a few seconds after each of them.";
 "Work faster" = "Work faster";
 "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade." = "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade.";
+"Beginning" = "Beginning";

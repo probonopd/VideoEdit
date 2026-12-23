@@ -1185,7 +1185,7 @@
 "Export for a phone, a web page or a mail" = "Für ein Telefon, eine Webseite oder eine Mail exportieren";
 "Choose %@. Beside %@ there is a choice for each, with a line that explains it: %@ fills a phone that is held upright, %@ keeps the file small, %@ leaves out the pictures. %@ shows the technical side: the container, the codec and the bitrate." = "Wählen Sie %@. Neben %@ gibt es für jedes eine Wahl mit einer Zeile, die sie erklärt: %@ füllt ein hochkant gehaltenes Telefon, %@ hält die Datei klein, %@ lässt die Bilder weg. %@ zeigt die technische Seite: Container, Codec und Bitrate.";
 "Give the film chapters or a watermark" = "Dem Film Kapitel oder ein Wasserzeichen geben";
-"For chapters put the playhead where one begins and choose %@. In the export window click %@ and switch on %@. Under %@ there you can switch on %@, a text or logo over the whole film." = "Setzen Sie für Kapitel die Abspielposition an den Anfang eines Kapitels und wählen Sie %@. Klicken Sie im Exportfenster auf %@ und schalten Sie %@ ein. Unter %@ gibt es dort %@, einen Text oder ein Logo über dem ganzen Film.";
+"For chapters put the playhead where one begins, choose %@ and type its name. In the export window %@ shows %@, which is on for markers with names. Under %@ there you can switch on %@, a text or logo over the whole film." = "Setzen Sie für Kapitel die Abspielposition an den Anfang eines Kapitels, wählen Sie %@ und geben Sie den Namen ein. Im Exportfenster zeigt %@ die Einstellung %@, die bei Markern mit Namen eingeschaltet ist. Unter %@ gibt es dort %@, einen Text oder ein Logo über dem ganzen Film.";
 "Add subtitles" = "Untertitel hinzufügen";
 "Choose %@ and write them, or %@ to read a file that has them." = "Wählen Sie %@ und schreiben Sie sie, oder %@, um eine Datei mit Untertiteln einzulesen.";
 "Find a file that has been moved" = "Eine verschobene Datei wiederfinden";
@@ -1194,3 +1194,4 @@
 "Start VideoEdit again. It asks whether to recover the unsaved changes, which it writes down a few seconds after each of them." = "Starten Sie VideoEdit wieder. Es fragt, ob die ungesicherten Änderungen wiederhergestellt werden sollen; jede davon wird nach wenigen Sekunden aufgezeichnet.";
 "Work faster" = "Schneller arbeiten";
 "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade." = "Die Leertaste startet und hält an. %@ und %@ springen von Schnitt zu Schnitt. Alle Tasten stehen unter %@, und %@ erklärt die Fachwörter.";
+"Beginning" = "Anfang";
