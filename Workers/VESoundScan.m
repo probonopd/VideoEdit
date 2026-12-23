@@ -36,9 +36,9 @@ static const double kShortestSilence = 0.5;
 static const double kShortestBreak = 0.3;
 static const double kNothing = -120.0;
 /* So much does the evenness of the spectrum of a voice change at least. */
-static const double kVoice = 1.42;
+static const double kVoice = 1.28;
 /* And that of music at most; in between the neighbours decide. */
-static const double kMusic = 1.25;
+static const double kMusic = 1.1;
 
 /* What one spectrum says. */
 typedef struct
@@ -175,10 +175,12 @@ static int CompareFloats(const void *a, const void *b)
       if (i >= 5 && i < BINS)
         {
           sum += power[i];
-          logs += log(power[i]);
         }
     }
   double mean = sum / (BINS - 5);
+  /* What is 40 dB below the rest does not count, it may be missing. */
+  for (int i = 5; i < BINS; i++)
+    logs += log(power[i] + mean * 1e-4);
   VESoundTones tones = { 0.0, 0.0, exp(logs / (BINS - 5)) / mean };
   unsigned char *peaks = _peaks[_toneCount % 8];
   const unsigned char *before = _peaks[(_toneCount + 3) % 8];
@@ -439,7 +441,7 @@ static int CompareFloats(const void *a, const void *b)
   NSMutableArray *found = [NSMutableArray array];
   void (^add)(double, double, double) = ^(double from, double to,
                                           double certain) {
-    if (to - from >= 2.0)
+    if (to - from >= 3.0)
       [found addObject: @{ @"from": Rounded(_from + from),
         @"to": Rounded(_from + to), @"sure": Rounded(certain) }];
   };
