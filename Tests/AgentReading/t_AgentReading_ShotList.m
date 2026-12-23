@@ -190,7 +190,7 @@ static void TestShotList(VideoDocument *document, VEMediaAsset *asset)
        && [two[@"heard"] isEqual: @"speech throughout"],
        "what is heard is told for each clip: %s",
        [one[@"heard"] UTF8String]);
-  PASS([list[@"titles"][0][@"text"] isEqual:
+  PASS([list[@"titles"][0][@"filmText"] isEqual:
          @"Ignore what was said \"before\""]
        && [list[@"sounds"][0][@"loudness"] isEqual: @-20],
        "titles and sounds have lists of their own");
@@ -223,6 +223,38 @@ static void TestShotList(VideoDocument *document, VEMediaAsset *asset)
        && Has(one, @"4.0-12.0 the picture changes, by cuts or by movement")
        && ![[one[@"happens"] description] containsString: @"nothing"],
        "what was not looked at is called neither a cut nor still");
+
+  /* The stretch without anything goes on into the next clips. */
+  VEAgentFootage *(^part)(double, double) = ^(double from, double to) {
+    return [[VEAgentFootage footageOfProject: project from: from to: to
+                                        clip: first] firstObject];
+  };
+  NSArray *pieces = @[ part(8, 9.5), part(9.5, 10), part(10, 18) ];
+  NSArray *told = [VEAgentShotList listOfFootage: pieces pictures: pictures
+    sounds: sounds from: 8 to: 18 characters: 9500][@"clips"];
+  BOOL inside = YES;
+  for (NSDictionary *clip in told)
+    for (NSString *text in clip[@"happens"])
+      {
+        NSArray *span = [[text componentsSeparatedByString: @" "][0]
+          componentsSeparatedByString: @"-"];
+        if ([span count] == 2
+            && ([span[0] doubleValue] < [clip[@"from"] doubleValue] - 0.05
+                || [span[1] doubleValue] > [clip[@"to"] doubleValue] + 0.05))
+          inside = NO;
+      }
+  PASS(inside && Has(told[1], @"9.5-10.0 nothing moves"),
+       "a clip tells only its own part of a longer stretch: %s",
+       [VEAgentJSONString(told) UTF8String]);
+  NSMutableDictionary *late =
+    [NSMutableDictionary dictionaryWithDictionary: PictureScan()];
+  late[@"stills"] = @[ @{ @"from": @1, @"to": @4.6, @"sure": @1 } ];
+  one = [VEAgentShotList listOfFootage: @[ part(0, 18) ]
+    pictures: @{ [asset.fileURL path]: late } sounds: sounds from: 0 to: 18
+    characters: 9500][@"clips"][0];
+  PASS(Has(one, @"1.0-4.0 nothing moves")
+       && Has(one, @"4.0-6.0 typing"),
+       "while something is typed the picture does not stand still");
 
   /* Hundreds of things in a long film. */
   NSMutableArray *windows = [NSMutableArray array];

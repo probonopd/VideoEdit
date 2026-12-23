@@ -8,10 +8,15 @@
 #import "VETransitionModel.h"
 #import "VETimelineMarker.h"
 
-/* Who knows the media of the clips. */
-@protocol VETimelineMedia
+@class VESubtitle;
+
+/* The film that a timeline is part of, as far as edits have to know it. */
+@protocol VETimelineOwner
 /* The seconds of a clip's media; 0 for what can last for any time. */
 - (double)mediaLengthOfClip:(VEClip *)clip;
+/* They keep to their pictures like the markers. */
+- (NSArray<VESubtitle *> *)subtitles;
+- (void)setSubtitles:(NSArray<VESubtitle *> *)subtitles;
 @end
 
 /* Multi-track model (SPEC 11): starts with one track of each kind - overlay
@@ -21,7 +26,7 @@
 @interface VETimeline : NSObject <NSCopying>
 
 /* The project that the timeline is part of, which sets it. */
-@property (nonatomic, assign) id<VETimelineMedia> media;
+@property (nonatomic, assign) id<VETimelineOwner> owner;
 /* 0 as well for a timeline that is part of no project. */
 - (double)mediaLengthOfClip:(VEClip *)clip;
 
@@ -154,6 +159,17 @@
 
 /* How far the next storyline clip overlaps this one, in seconds. */
 - (double)overlapAfterClip:(VEClip *)clip;
+
+/* How many seconds the transition at an edge of a clip plays; 0 for a cut.
+ * It gets shorter with its clips and becomes longer again with them, so this
+ * can be less than what it was set to. */
+- (double)playedLengthOfTransitionAtEdge:(VETransitionEdge)edge
+                                  ofClip:(VEClip *)clip;
+
+/* What to tell the user when it plays shorter than it was set to; nil when
+ * it does not. */
+- (NSString *)noteOnTransitionAtEdge:(VETransitionEdge)edge
+                              ofClip:(VEClip *)clip;
 
 /* --- queries --- */
 

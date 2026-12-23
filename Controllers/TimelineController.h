@@ -34,6 +34,9 @@
 
 - (void)setTimelineView:(VETimelineView *)view;
 - (VETimelineView *)timelineView;
+
+/* Moves the playhead, and shows the film there. */
+- (void)movePlayheadTo:(double)time;
 - (void)setPlayheadTime:(double)seconds;
 - (double)playheadTime;
 - (void)syncEngineWithTimeline;

@@ -38,6 +38,8 @@
   if (![NSThread isMainThread])
     [NSException raise: NSGenericException format: @"not the main thread"];
   carriedOut++;
+  if ([method isEqualToString: @"who"])
+    return @{ @"who": server.currentClient };
   if ([method isEqualToString: @"echo"])
     return params;
   if ([method isEqualToString: @"spin"])
@@ -111,6 +113,20 @@ TestRequests (NSString *path, Echo *echo, VEAgentServer *server)
           && Has (VETestReadLine (other, 5), @"\"id\":10")
           && echo->deepest == 1,
         "two clients are answered one after the other (%d)", echo->deepest);
+  close (other);
+
+  other = VETestConnect (path);
+  NSString *who = VETestAsk (fd, @"{\"id\":1,\"method\":\"who\"}");
+  PASS (Has (who, @"connection-")
+          && [who isEqual: VETestAsk (fd, @"{\"id\":1,\"method\":\"who\"}")]
+          && ![who isEqual:
+                VETestAsk (other, @"{\"id\":1,\"method\":\"who\"}")]
+          && server.currentClient == nil, "each connection is a client");
+  PASS (Has (VETestAsk (other, @"{\"id\":1,\"method\":\"who\",\"session\":"
+                        @"\"0123456789abcdef\"}"), @"0123456789abcdef")
+          && Has (VETestAsk (other, @"{\"id\":1,\"method\":\"who\","
+                             @"\"session\":\"1\"}"), @"connection-"),
+        "unless it names a session that cannot be guessed");
   close (other);
 
   server.maximumRequestBytes = 4096;

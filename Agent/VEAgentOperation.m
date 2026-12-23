@@ -13,6 +13,7 @@
 #import "VEProject.h"
 #import "VEProject+Clips.h"
 #import "VESubtitle.h"
+#import "VETimeMap.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
 
@@ -22,13 +23,13 @@ static NSString * const kAs = @"as";
 
 NSString *VESeconds(double seconds)
 {
-  return [NSString stringWithFormat: @"%@ s", VEAgentRounded(seconds, 2)];
+  return [NSString stringWithFormat: @"%@ s", VEAgentNumberText(seconds, 2)];
 }
 
 NSString *VEPercent(double part)
 {
   return [NSString stringWithFormat: @"%@ %%",
-                   VEAgentRounded(part * 100.0, 1)];
+                   VEAgentNumberText(part * 100.0, 1)];
 }
 
 NSString *VECount(NSUInteger count, NSString *what)
@@ -206,9 +207,9 @@ static NSString *Shown(id value)
 {
   if (_hasRange && !(value >= _minimum - 1e-9 && value <= _maximum + 1e-9))
     VERefuse(@"%@ has to be from %@ to %@%@%@, not %@.", _name,
-             VEAgentRounded(_minimum, 4), VEAgentRounded(_maximum, 4),
+             VEAgentNumberText(_minimum, 4), VEAgentNumberText(_maximum, 4),
              [_unit length] > 0 ? @" " : @"", _unit ?: @"",
-             VEAgentRounded(value, 4));
+             VEAgentNumberText(value, 4));
   return @(value);
 }
 
@@ -236,7 +237,7 @@ static BOOL IsNumber(id value)
              Shown(value));
   if (seconds < 0.0)
     VERefuse(@"%@ cannot be before the film begins at 0, and is %@.", _name,
-             VEAgentRounded(seconds, 4));
+             VEAgentNumberText(seconds, 4));
   return @(seconds);
 }
 
@@ -534,6 +535,11 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
   VEProject *_project;
   NSMutableDictionary<NSString *, NSArray<NSString *> *> *_names;
   NSMutableArray<VEAgentStep *> *_steps;
+  NSMutableArray<NSString *> *_warnings;
+  VETimeMap *_storyline;
+  /* By the id of the clip: its map, its start and end in the
+   * film and in its media. */
+  NSMutableDictionary<NSString *, NSArray *> *_clipMaps;
 }
 
 @synthesize project = _project;
@@ -547,6 +553,16 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
       _project = [project retain];
       _names = [NSMutableDictionary new];
       _steps = [NSMutableArray new];
+      _warnings = [NSMutableArray new];
+      VETimeline *timeline = project.timeline;
+      _storyline = [[VETimeMap alloc] initWithTrack: timeline.mainTrack];
+      _clipMaps = [NSMutableDictionary new];
+      NSSet *clipIDs = [NSSet setWithArray:
+        [[timeline allClips] valueForKey: @"uniqueID"]];
+      for (VEClip *clip in [timeline allClips])
+        _clipMaps[clip.uniqueID] = @[ [[[VETimeMap alloc] initWithClip: clip
+          inTimeline: timeline besides: clipIDs] autorelease], @(clip.timelineStart),
+          @(clip.timelineEnd), @(clip.sourceIn), @(clip.sourceOut) ];
     }
   return self;
 }
@@ -556,7 +572,102 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
   [_project release];
   [_names release];
   [_steps release];
+  [_warnings release];
+  [_storyline release];
+  [_clipMaps release];
   [super dealloc];
+}
+
+- (NSArray *)mapOfClip:(VEClip *)clip
+{
+  NSArray *own = _clipMaps[clip.uniqueID];
+  if (own != nil)
+    {
+      [own[0] update];
+      return own;
+    }
+  for (NSString *clipID in [_clipMaps allKeys])
+    {
+      /* Only a clip that lost something has parts elsewhere. */
+      NSArray *map = _clipMaps[clipID];
+      VEClip *same = [_project.timeline clipWithID: clipID];
+      if (same != nil && same.sourceIn <= [map[3] doubleValue]
+          && same.sourceOut >= [map[4] doubleValue])
+        continue;
+      [map[0] update];
+      if ([map[0] holdsClipWithID: clip.uniqueID])
+        {
+          /* Found at once the next time. */
+          _clipMaps[clip.uniqueID] = map;
+          return map;
+        }
+    }
+  return nil;
+}
+
+static BOOL HasTimes(VEClip *clip, NSArray<NSNumber *> *times)
+{
+  for (NSNumber *time in times)
+    if ([time doubleValue] < clip.timelineStart - 1e-6
+        || [time doubleValue] > clip.timelineEnd + 1e-6)
+      return NO;
+  return YES;
+}
+
+- (VEClip *)partOfClip:(VEClip *)clip atTimes:(NSArray<NSNumber *> *)times
+{
+  if ([_steps count] == 0 || HasTimes(clip, times))
+    return clip;
+  VETimeMap *map = [self mapOfClip: clip][0];
+  for (VEClip *other in [_project.timeline allClips])
+    if ([map holdsClipWithID: other.uniqueID] && HasTimes(other, times))
+      return other;
+  return clip;
+}
+
+- (NSNumber *)timeNow:(double)time inClip:(VEClip *)clip
+                named:(NSString *)name error:(NSError **)error
+{
+  VETimeMap *map = _storyline;
+  /* Nothing has been changed yet. */
+  if ([_steps count] == 0)
+    return @(time);
+  if (clip != nil)
+    {
+      NSArray *own = [self mapOfClip: clip];
+      if (own == nil)
+        return @(time);
+      double start = [own[1] doubleValue], end = [own[2] doubleValue];
+      if (time < start - 1e-6 || time > end + 1e-6)
+        VERefuse(@"%@: %@ is not in the clip, which lasted from %@ to %@ in "
+                 @"the film as it was read. The times of one request are "
+                 @"those of the film before its first operation.", name,
+                 VESeconds(time), VESeconds(start), VESeconds(end));
+      map = own[0];
+    }
+  else
+    [map update];
+  /* Another film: nothing of the one that was read is left. */
+  if (![map isUsable] || [map isGone])
+    return @(time);
+  BOOL cut = NO;
+  double now = [map timeNow: time wasCut: &cut];
+  if (cut)
+    VERefuse(@"%@: %@ is not in the film any more, an operation before this "
+             @"one took it out. The times of one request are those of the "
+             @"film before its first operation.", name, VESeconds(time));
+  return @(now);
+}
+
+- (void)warn:(NSString *)sentence
+{
+  if (![_warnings containsObject: sentence])
+    [_warnings addObject: sentence];
+}
+
+- (NSArray<NSString *> *)warnings
+{
+  return _warnings;
 }
 
 - (void)end
@@ -634,8 +745,95 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
       [self release];
       return nil;
     }
+  if (![self findTimes: error])
+    {
+      [self release];
+      return nil;
+    }
   _clipsBefore = [[self clipIDs] retain];
   return self;
+}
+
+/* Every time of the film that was given, as a time of the film that the
+ * operations before have made of it. */
+- (BOOL)findTimes:(NSError **)error
+{
+  NSMutableDictionary *values =
+    [NSMutableDictionary dictionaryWithDictionary: _values];
+  VEClip *clip = nil;
+  for (VEAgentParameter *parameter in _operation.parameters)
+    if (parameter.type == VEAgentClip
+        && [parameter.name isEqualToString: @"clip"])
+      {
+        clip = [self clip: @"clip" error: error];
+        if (clip == nil)
+          return NO;
+      }
+  NSMutableArray<NSNumber *> *times = [NSMutableArray array];
+  for (VEAgentParameter *parameter in _operation.parameters)
+    {
+      NSString *name = parameter.name;
+      if (values[name] == nil)
+        continue;
+      id found = [self find: values[name] of: parameter inClip: clip
+                      times: times error: error];
+      if (found == nil)
+        return NO;
+      values[name] = found;
+    }
+  /* What was given stays as it is, "$name" has a meaning of its own. */
+  VEClip *part = clip == nil || [times count] == 0 ? clip
+    : [_run partOfClip: clip atTimes: times];
+  if (part != clip)
+    values[@"clip"] = part.uniqueID;
+  [_values release];
+  _values = [values copy];
+  return YES;
+}
+
+- (id)find:(id)value of:(VEAgentParameter *)parameter inClip:(VEClip *)clip
+     times:(NSMutableArray<NSNumber *> *)times error:(NSError **)error
+{
+  NSNumber *(^now)(NSNumber *) = ^NSNumber *(NSNumber *time) {
+    NSNumber *found = [_run timeNow: [time doubleValue] inClip: clip
+                              named: parameter.name error: error];
+    if (found != nil)
+      [times addObject: found];
+    return found;
+  };
+  if (parameter.type == VEAgentMoment)
+    return now(value);
+  NSMutableArray *found = [NSMutableArray array];
+  if (parameter.type == VEAgentRanges)
+    {
+      for (NSArray<NSNumber *> *range in value)
+        {
+          NSNumber *from = now(range[0]);
+          NSNumber *to = from == nil ? nil : now(range[1]);
+          if (to == nil)
+            return nil;
+          [found addObject: @[ from, to ]];
+        }
+      return found;
+    }
+  if (parameter.type != VEAgentRecords)
+    return value;
+  for (NSDictionary *record in value)
+    {
+      NSMutableDictionary *changed =
+        [NSMutableDictionary dictionaryWithDictionary: record];
+      for (VEAgentParameter *field in parameter->_fields)
+        if (record[field.name] != nil)
+          {
+            id time = [self find: record[field.name] of: field inClip: clip
+                           times: times error: error];
+            if (time == nil)
+              return nil;
+            changed[field.name] = time;
+          }
+      [found addObject: changed];
+    }
+  return found;
 }
 
 - (void)dealloc

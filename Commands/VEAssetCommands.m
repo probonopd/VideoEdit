@@ -5,6 +5,7 @@
  */
 
 #import "VEAssetCommands.h"
+#import "VEEditingCommands.h"
 
 #import "VEProject.h"
 #import "VEMediaAsset.h"
@@ -124,8 +125,11 @@
   [_assets release];
   _assets = [[_project.assets objectsAtIndexes:_places] retain];
 
+  VEPictureTies *ties =
+    [[[VEPictureTies alloc] initWithTimeline:_timeline] autorelease];
   for (NSString *assetID in _assetIDs)
     [_project forceRemoveAsset:assetID];
+  [ties followStorylineWithMovedClips:nil];
   return YES;
 }
 

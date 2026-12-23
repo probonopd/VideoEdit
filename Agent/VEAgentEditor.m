@@ -9,6 +9,7 @@
 #import "VEAgentControllerPrivate.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
+#import "VEEditingCommands.h"
 #import "VEProject.h"
 #import "VideoDocument.h"
 
@@ -188,26 +189,140 @@ const NSUInteger VEMostOperations = 500;
   return VEAgentOperationError((NSInteger)batch.failedIndex, @"%@", text);
 }
 
-/* Clips that lie over each other on a track other than the storyline: where,
- * by the ids of both. */
-+ (NSDictionary<NSString *, NSString *> *)overlapsIn:(VETimeline *)timeline
+/* Where clips lie over each other on tracks other than the storyline: pairs
+ * of times, in order and apart from each other, by the id of the track. */
++ (NSDictionary<NSString *, NSArray *> *)overlapsIn:(VETimeline *)timeline
 {
   NSMutableDictionary *overlaps = [NSMutableDictionary dictionary];
   for (VETrack *track in timeline.tracks)
     {
-      NSArray<VEClip *> *clips = track == timeline.mainTrack ? @[]
-                                                             : track.clips;
-      for (NSUInteger i = 0; i < [clips count]; i++)
-        for (NSUInteger j = i + 1; j < [clips count]
-             && clips[j].timelineStart < clips[i].timelineEnd - 1e-6; j++)
-          overlaps[[NSString stringWithFormat: @"%@ %@", clips[i].uniqueID,
-                             clips[j].uniqueID]] =
-            [NSString stringWithFormat: @"Two clips now lie over each other "
-              @"on %@ at %@, because clips moved along with their pictures. "
-              @"Move or trim one of them.", [timeline nameForTrack: track],
-              VESeconds(clips[j].timelineStart)];
+      if (track == timeline.mainTrack)
+        continue;
+      NSMutableArray<NSArray<NSNumber *> *> *places = [NSMutableArray array];
+      double reached = 0.0;
+      for (VEClip *clip in [track.clips sortedArrayUsingComparator:
+             ^NSComparisonResult(VEClip *a, VEClip *b) {
+               return [@(a.timelineStart) compare: @(b.timelineStart)];
+             }])
+        {
+          double from = clip.timelineStart;
+          double to = MIN(reached, clip.timelineEnd);
+          reached = MAX(reached, clip.timelineEnd);
+          if (from >= to - 1e-6)
+            continue;
+          if ([places count] > 0
+              && from <= [[places lastObject][1] doubleValue] + 1e-6)
+            {
+              from = [[places lastObject][0] doubleValue];
+              to = MAX(to, [[places lastObject][1] doubleValue]);
+              [places removeLastObject];
+            }
+          [places addObject: @[ @(from), @(to) ]];
+        }
+      if ([places count] > 0)
+        overlaps[track.uniqueID] = places;
     }
   return overlaps;
+}
+
+static double Total(NSArray<NSArray<NSNumber *> *> *places)
+{
+  double total = 0.0;
+  for (NSArray<NSNumber *> *place in places)
+    total += [place[1] doubleValue] - [place[0] doubleValue];
+  return total;
+}
+
+/* One sentence for each track on which more lies over each other now. */
++ (NSArray<NSString *> *)textsOfOverlapsIn:(VETimeline *)timeline
+                                     since:(NSDictionary *)before
+{
+  NSDictionary *overlaps = [self overlapsIn: timeline];
+  NSMutableArray *texts = [NSMutableArray array];
+  for (VETrack *track in timeline.tracks)
+    {
+      NSArray *places = overlaps[track.uniqueID];
+      if (Total(places) <= Total(before[track.uniqueID]) + 1e-3)
+        continue;
+      NSMutableArray *words = [NSMutableArray array];
+      for (NSArray<NSNumber *> *place in places)
+        [words addObject: [NSString stringWithFormat: @"from %@ to %@",
+          VESeconds([place[0] doubleValue]), VESeconds([place[1] doubleValue])]];
+      [texts addObject: [NSString stringWithFormat: @"Clips on %@ now lie "
+        @"over each other, %@. Move or trim one of them.",
+        [timeline nameForTrack: track],
+        [words componentsJoinedByString: @" and "]]];
+    }
+  return texts;
+}
+
+/* How long every transition plays, by its clip and edge. */
++ (NSDictionary<NSString *, NSNumber *> *)transitionsIn:(VETimeline *)timeline
+{
+  NSMutableDictionary *played = [NSMutableDictionary dictionary];
+  for (VEClip *clip in [timeline allClips])
+    {
+      if (clip.transitionIn != nil)
+        played[[clip.uniqueID stringByAppendingString: @" start"]] =
+          @([timeline playedLengthOfTransitionAtEdge: VETransitionEdgeIn
+                                              ofClip: clip]);
+      if (clip.transitionOut != nil)
+        played[[clip.uniqueID stringByAppendingString: @" end"]] =
+          @([timeline playedLengthOfTransitionAtEdge: VETransitionEdgeOut
+                                              ofClip: clip]);
+    }
+  return played;
+}
+
+/* Transitions that play shorter than before and than they were set to. */
++ (NSArray<NSString *> *)textsOfTransitionsIn:(VETimeline *)timeline
+                                 shorterThan:(NSDictionary *)before
+{
+  NSMutableArray *texts = [NSMutableArray array];
+  for (VEClip *clip in [timeline allClips])
+    for (NSNumber *edge in @[ @(VETransitionEdgeIn), @(VETransitionEdgeOut) ])
+      {
+        BOOL begins = [edge integerValue] == VETransitionEdgeIn;
+        VETransitionModel *transition =
+          begins ? clip.transitionIn : clip.transitionOut;
+        if (transition == nil
+            || [timeline noteOnTransitionAtEdge: [edge integerValue]
+                                         ofClip: clip] == nil)
+          continue;
+        double played = [timeline
+          playedLengthOfTransitionAtEdge: [edge integerValue] ofClip: clip];
+        NSNumber *old = before[[clip.uniqueID stringByAppendingString:
+                                 begins ? @" start" : @" end"]];
+        if (old != nil && played > [old doubleValue] - 1e-6)
+          continue;
+        [texts addObject: [NSString stringWithFormat: @"The transition %@ at "
+          @"the %@ of the clip at %@ on %@ now plays for %@ instead of %@, "
+          @"because a clip became too short for it.", transition.transitionID,
+          begins ? @"start" : @"end", VESeconds(clip.timelineStart),
+          [timeline nameForTrack:
+            [timeline trackContainingClipID: clip.uniqueID]],
+          VESeconds(played), VESeconds(transition.durationSeconds)]];
+      }
+  return texts;
+}
+
+/* Clips that moved along with the storyline and could not stay over their
+ * picture, with the seconds that they begin later. */
++ (NSArray<NSString *> *)textsOfDelays:(NSDictionary<NSString *, NSNumber *> *)
+  delays in:(VETimeline *)timeline
+{
+  NSMutableArray *texts = [NSMutableArray array];
+  for (NSString *clipID in delays)
+    {
+      VEClip *clip = [timeline clipWithID: clipID];
+      if (clip != nil)
+        [texts addObject: [NSString stringWithFormat: @"A clip on %@ now "
+          @"begins at %@, %@ later than its picture, because the clip before "
+          @"it ends there.",
+          [timeline nameForTrack: [timeline trackContainingClipID: clipID]],
+          VESeconds(clip.timelineStart), VESeconds([delays[clipID] doubleValue])]];
+    }
+  return [texts sortedArrayUsingSelector: @selector(compare:)];
 }
 
 + (NSDictionary *)answerForOperations:(NSArray *)ops
@@ -222,11 +337,24 @@ const NSUInteger VEMostOperations = 500;
                       autorelease];
   double before = [project.timeline totalDuration];
   NSDictionary *overlapsBefore = [self overlapsIn: project.timeline];
+  NSDictionary *playedBefore = [self transitionsIn: project.timeline];
   VEBatchCommand *batch = [self commandForOperations: ops label: label
     project: project changes: changes run: run error: error];
   if (batch == nil)
     return nil;
+  NSMutableDictionary<NSString *, NSNumber *> *delays =
+    [NSMutableDictionary dictionary];
+  id listener = [[NSNotificationCenter defaultCenter]
+    addObserverForName: VEClipsGaveWayNotification
+                object: project.timeline
+                 queue: nil
+            usingBlock: ^(NSNotification *note) {
+    for (NSString *clipID in [note userInfo])
+      delays[clipID] = @([delays[clipID] doubleValue]
+                         + [[note userInfo][clipID] doubleValue]);
+  }];
   BOOL done = execute(batch);
+  [[NSNotificationCenter defaultCenter] removeObserver: listener];
   [run end];
   if (!done)
     {
@@ -240,12 +368,15 @@ const NSUInteger VEMostOperations = 500;
   answer[@"length"] = @{
     @"before": VEAgentRounded(before, 3),
     @"after": VEAgentRounded([project.timeline totalDuration], 3) };
-  NSMutableDictionary *overlaps = [NSMutableDictionary
-    dictionaryWithDictionary: [self overlapsIn: project.timeline]];
-  [overlaps removeObjectsForKeys: [overlapsBefore allKeys]];
-  if ([overlaps count] > 0)
-    answer[@"warnings"] = [[overlaps allValues]
-      sortedArrayUsingSelector: @selector(compare:)];
+  NSArray<NSString *> *warnings =
+    [[[self textsOfOverlapsIn: project.timeline since: overlapsBefore]
+      arrayByAddingObjectsFromArray:
+        [self textsOfDelays: delays in: project.timeline]]
+      arrayByAddingObjectsFromArray: [run warnings]];
+  warnings = [warnings arrayByAddingObjectsFromArray:
+    [self textsOfTransitionsIn: project.timeline shorterThan: playedBefore]];
+  if ([warnings count] > 0)
+    answer[@"warnings"] = warnings;
   if ([[run names] count] > 0)
     answer[@"names"] = [run names];
   return answer;

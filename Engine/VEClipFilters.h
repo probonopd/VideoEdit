@@ -102,6 +102,10 @@ void VEMosaicGeometry(char *text, size_t length, VEMosaicArea area,
  * when the text moves over it. */
 + (NSDictionary *)titlePayloadToDraw:(VEClip *)clip;
 
+/* Several lines that move are credits: they pass through the frame while the
+ * clip lasts. A single one comes into its place and stays there. */
++ (BOOL)titlePayloadRolls:(NSDictionary *)payload;
+
 /* The size of the picture that this is drawn on: the frame, or for a text
  * that rolls through it as high as the text is. */
 + (NSSize)sizeOfTitlePayload:(NSDictionary *)payload

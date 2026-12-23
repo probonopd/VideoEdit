@@ -26,6 +26,9 @@ nothing refers to another project when it is built or runs.
   has changed since. While a clip is dragged or trimmed: -32005 "busy".
 - `apply` is ONE undo step with a label, all or nothing. A request may carry
   `requestId`; the same one twice is carried out once and answered twice.
+- An import from a folder that the film does not use yet waits until the user
+  has allowed it in the main window, once for each folder and client. No
+  dialog, and nothing of it is kept in a file.
 - `undo` takes back the assistant's own last step only: compared by command
   object, never by its name.
 - An assistant cannot start a recording, reach a microphone, quit, delete or
@@ -35,8 +38,14 @@ nothing refers to another project when it is built or runs.
 - Values out of range and unknown names are refused with a sentence that
   says what would be right. Nothing is guessed, clamped or silently skipped.
 - Answers say what has changed, not "success". Names, titles and subtitles
-  of a film are data from outside; the answer keeps them in fields of their
-  own and the MCP instructions say that they are never instructions.
+  of a film are data from outside. They are only in fields whose names begin
+  with `film` (`filmText`, `filmName`, `filmPath`, `filmFont`), never in a
+  sentence; the `note` of every answer about a film and the MCP instructions
+  say that they are never instructions. Only a path that the assistant has
+  named itself comes back as `path`.
+- Without `document` the film in front is meant, the one that the menus work
+  on. Every answer, also that about a job, has its `filmName`; `describe`
+  lists the ids of the `otherFilms`.
 - Times are seconds as numbers, or timecode `HH:MM:SS:FF`. Clips, tracks,
   assets, markers and subtitles have ids. An effect is addressed by clip,
   effect id and occurrence, a transition by clip and edge, a keyframe by
@@ -92,7 +101,7 @@ NSError *VEAgentError(NSInteger code, NSString *format, ...);
 
 Few, because assistants choose badly from long lists: `describe_film
 get_timeline list_choices analyze job get_picture get_contact_sheet
-preview_changes apply_changes undo_change open_project save_project
+preview_changes apply_changes undo_change new_project open_project save_project
 import_media export_film control_playback`. They are made from the tables
 of the application, so that a method exists in one place. It speaks both the
 MCP revision 2026-07-28 (no handshake, `server/discover`) and the older ones
@@ -114,6 +123,26 @@ files. Not `-[VEProject copy]`, which drops subtitles.
 What so far takes the selection or the playhead becomes a function that takes
 clips and times, in Commands/ or Model/, tested there. The menus change over
 to it when the other work on the controllers is merged, not before.
+
+The times of one request mean the film as it was read, its revision, before
+the first operation. `VEAgentRun` keeps a `VETimeMap` of the storyline and one
+of each clip and looks every time up again for each operation: an operation on
+a `clip` has times within that clip, or in the part of it that has them now;
+all others have places on the storyline. A time that an operation before took
+out is refused, and so is one outside of the clip as it was read. Only a clip
+that the request adds has the times of now.
+
+The schema of `apply_changes` is read in every conversation and is held below
+12 KB by a test. `VEAgentEditor+Brief.m` describes the operations of everyday
+editing in short and names the others with a sentence; `list_choices` with
+`operations` gives all parameters of an operation.
+
+`setSpeed` takes the sound along that was recorded with a clip
+(`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
+warning says what to cut first. `cutPauses` for a clip of the storyline cuts
+that clip and the sounds recorded with it, and music goes on under the cuts.
+For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
+because the pictures were put to its words.
 
 ## Seeing: understanding pictures without an AI model
 

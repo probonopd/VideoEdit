@@ -26,7 +26,7 @@
   VEShortcutButton *_pauseShortcut;
   NSButton *_agentCheckbox;
   NSButton *_agentPicturesCheckbox;
-  NSButton *_agentCommandButton;
+  NSButton *_agentConnectButton;
 }
 
 + (instancetype)sharedPanel;

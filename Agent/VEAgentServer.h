@@ -34,6 +34,11 @@
 @property (nonatomic, readonly, copy) NSString *socketPath;
 @property (nonatomic, readonly) BOOL running;
 
+/* While the delegate answers: who asks. The "session" that a request names,
+ * which videoedit-mcp makes up anew each time it is started, or else a name
+ * for the connection that it came over. */
+@property (nonatomic, readonly, copy) NSString *currentClient;
+
 /* The longest request, 1 MiB. */
 @property (nonatomic, assign) NSUInteger maximumRequestBytes;
 /* How long a request waits for the main thread, which has no time while a

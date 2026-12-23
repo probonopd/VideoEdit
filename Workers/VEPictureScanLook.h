@@ -22,6 +22,9 @@ typedef struct
   /* Parts of the picture: as dark as black, as bright as white, and of one
    * of the four most frequent shades, but not black, without any noise. */
   double black, white, flat;
+  /* So many points to the right and down it moved as a whole since the one
+   * before; only where that is measured. */
+  double right, down;
 } VEScanLook;
 
 typedef struct

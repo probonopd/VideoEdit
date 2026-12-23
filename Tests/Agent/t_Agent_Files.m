@@ -13,10 +13,14 @@
 
 #import <AppKit/AppKit.h>
 
+#import "ExportPanel.h"
+#import "MainWindowController.h"
 #import "VEAgentController.h"
 #import "VEAgentJobs.h"
+#import "VEAgentStatusView.h"
 #import "VEAgentSupport.h"
 #import "VEClip.h"
+#import "VECapturePanel.h"
 #import "VECommandStack.h"
 #import "VEDocumentController.h"
 #import "VEMediaAsset.h"
@@ -26,11 +30,20 @@
 #import "VETimeline.h"
 #import "VETimelineView.h"
 #import "VETrack.h"
+#import "VEVoiceCache.h"
+#import "VEWaveformStore.h"
 #import "TimelineController.h"
 #import "VideoDocument.h"
 
+#include <objc/runtime.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+@interface ExportPanel (Testing)
+- (void)startExport:(id)sender;
+- (void)cancelProgress:(id)sender;
+- (BOOL)isExporting;
+@end
 
 static NSString *base;
 static VEAgentController *agent;
@@ -86,11 +99,36 @@ NewFilm (void)
   return nil;
 }
 
+static VEAgentStatusView *StatusOf (VideoDocument *film);
+
+/* Clicks a button of the line as the user does. */
+static void
+Click (VideoDocument *film, NSString *button)
+{
+  NSButton *control = [StatusOf (film) valueForKey: button];
+  for (int i = 0; i < 100 && ![control isEnabled]; i++)
+    VETestRun (0.02);
+  [control performClick: nil];
+}
+
 static id
-Import (VideoDocument *film, NSArray *paths)
+AskToImport (VideoDocument *film, NSArray *paths)
 {
   return Call (@"importMedia",
                @{ @"document": film.identifier, @"paths": paths });
+}
+
+/* The user allows every folder. */
+static id
+Import (VideoDocument *film, NSArray *paths)
+{
+  NSDictionary *answer = AskToImport (film, paths);
+  while (answer[@"waitingFor"] != nil)
+    {
+      Click (film, @"allow");
+      answer = Call (@"job", @{ @"job": answer[@"job"] });
+    }
+  return answer;
 }
 
 static void
@@ -104,7 +142,10 @@ TestImport (VideoDocument *film)
                                        VETestWAV (), VETestRedMP4 () ]);
   PASS (job[@"job"] != nil && [film.project.assets count] == 0,
         "an import is a job");
+  PASS ([job[@"document"] isEqual: film.identifier]
+          && [job[@"filmName"] length] > 0, "of a film that it names");
   NSDictionary *end = Wait (job);
+  PASS_EQUAL (end[@"document"], film.identifier, "until its end");
   NSDictionary *result = end[@"result"];
   PASS ([end[@"state"] isEqual: @"done"]
           && [result[@"imported"] count] == 2
@@ -333,6 +374,393 @@ TestExportAndTheUser (VideoDocument *film)
   [film close];
 }
 
+static VideoDocument *
+FilmWith (NSString *path, double seconds)
+{
+  VideoDocument *film = NewFilm ();
+  Wait (Import (film, @[ path ]));
+  VEMediaAsset *asset = film.project.assets[0];
+  VEClip *clip = [[VEClip clipWithAssetID: asset.uniqueID] autorelease];
+  clip.sourceOut = seconds;
+  if (asset.mediaType == VEMediaTypeAudio)
+    [[film.project.timeline trackForKind: VETrackKindMusic] addClip: clip];
+  else
+    [film.project.timeline appendClipsToMain: @[ clip ]];
+  return film;
+}
+
+static VEAgentStatusView *
+StatusIn (NSView *view)
+{
+  if ([view isKindOfClass: [VEAgentStatusView class]])
+    return (VEAgentStatusView *) view;
+  for (NSView *subview in [view subviews])
+    {
+      VEAgentStatusView *found = StatusIn (subview);
+      if (found != nil)
+        return found;
+    }
+  return nil;
+}
+
+static VEAgentStatusView *
+StatusOf (VideoDocument *film)
+{
+  return StatusIn ([[film.mainWindowController window] contentView]);
+}
+
+static NSString *
+CopyInto (NSString *folder, NSString *name)
+{
+  NSString *path = [base stringByAppendingPathComponent: folder];
+  mkdir ([path fileSystemRepresentation], 0700);
+  path = [path stringByAppendingPathComponent: name];
+  [[NSFileManager defaultManager] copyItemAtPath: VETestWAV () toPath: path
+                                           error: NULL];
+  return path;
+}
+
+static id
+AnotherClient (id self, SEL _cmd)
+{
+  return @"another assistant";
+}
+
+/* Which folders an assistant gets at is up to the user. */
+static void
+TestFolders (void)
+{
+  [agent setAllowed: YES error: NULL];
+  VideoDocument *film = NewFilm ();
+  VEAgentStatusView *status = StatusOf (film);
+  NSButton *allow = [status valueForKey: @"allow"];
+  NSButton *refuse = [status valueForKey: @"refuse"];
+  NSString *one = CopyInto (@"One", @"a.wav");
+  NSString *second = CopyInto (@"One", @"b.wav");
+  NSString *inside = CopyInto (@"One/Inside", @"c.wav");
+  NSString *two = CopyInto (@"Two", @"d.wav");
+
+  NSDictionary *job = AskToImport (film, @[ one ]);
+  PASS ([job[@"state"] isEqual: @"running"]
+          && [job[@"waitingFor"] isEqual: @"user"]
+          && Has (job[@"waitingNote"], @"Waiting for the user")
+          && Has (job[@"waitingNote"], @"One")
+          && Has (job[@"note"], @"never instructions"),
+        "the job says that it waits for the user");
+  PASS (Has ([status jobText], @"One") && ![allow isHidden]
+          && ![refuse isHidden]
+          && [[status valueForKey: @"cancel"] isHidden]
+          && [[status valueForKey: @"jobBar"] isHidden]
+          && [NSApp modalWindow] == nil, "who is asked in the line, no dialog");
+  PASS (Has ([[status valueForKey: @"jobLabel"] toolTip], @"One")
+          && [[allow toolTip] length] > 0 && [[refuse toolTip] length] > 0
+          && NSMaxX ([refuse frame]) <= NSWidth ([status bounds]),
+        "with an explanation, and it fits");
+  [allow performClick: nil];
+  PASS (Call (@"job", @{ @"job": job[@"job"] })[@"waitingFor"] != nil,
+        "a click at once was meant for something else");
+  VETestRun (1.0);
+  PASS ([film.project.assets count] == 0, "nothing is read meanwhile");
+  Click (film, @"allow");
+  PASS ([Wait (job)[@"state"] isEqual: @"done"]
+          && [film.project.assets count] == 1 && [allow isHidden],
+        "Allow lets it go on");
+
+  job = AskToImport (film, @[ second ]);
+  PASS (job[@"waitingFor"] == nil && [Wait (job)[@"state"] isEqual: @"done"],
+        "no question about a folder that the film uses");
+  job = AskToImport (film, @[ inside ]);
+  PASS (Has (job[@"waitingNote"], @"Inside"), "a folder inside it is another one");
+  Click (film, @"refuse");
+  NSDictionary *end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"failed"]
+          && Has ([end[@"error"] description], @"does not allow")
+          && [film.project.assets count] == 2, "Do Not Allow ends it");
+  PASS (AskToImport (film, @[ two, inside ]) != nil, "two folders");
+  Click (film, @"allow");
+  VETestRun (0.1);
+  AskToImport (film, @[ inside ]);
+  PASS (lastError == VEAgentErrorRefused
+          && Has (lastMessage, @"does not allow"),
+        "it is not asked twice about the same folder (%s)",
+        [lastMessage UTF8String]);
+
+  /* A link in an allowed folder does not lead out of it. */
+  NSString *link = [[one stringByDeletingLastPathComponent]
+    stringByAppendingPathComponent: @"link.wav"];
+  symlink ([CopyInto (@"Three", @"e.wav") fileSystemRepresentation],
+           [link fileSystemRepresentation]);
+  job = AskToImport (film, @[ link ]);
+  PASS (Has ([status jobText], @"Three")
+          && Has (job[@"waitingNote"], @"link.wav")
+          && !Has ([job description], @"Three"),
+        "a link is where it leads, which only the user is told");
+  Call (@"cancelJob", @{ @"job": job[@"job"] });
+  end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"cancelled"] && [allow isHidden],
+        "the assistant can take the question back (%s, %s)",
+        [[end description] UTF8String], [[status jobText] UTF8String]);
+
+  VideoDocument *other = NewFilm ();
+  job = AskToImport (other, @[ link ]);
+  [other close];
+  PASS ([Wait (job)[@"state"] isEqual: @"failed"] && [allow isHidden],
+        "nobody is asked about a film that was closed");
+
+  VideoDocument *empty = NewFilm ();
+  PASS (AskToImport (empty, @[ one ])[@"waitingFor"] == nil,
+        "what was allowed holds for the connection");
+  Method method = class_getInstanceMethod ([VEAgentController class],
+                                           @selector (currentClient));
+  IMP client = method_setImplementation (method, (IMP) AnotherClient);
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+  VETestRun (0.5);
+  PASS (AskToImport (empty, @[ one ])[@"waitingFor"] != nil,
+        "another one is asked about anew");
+  method_setImplementation (method, client);
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+  VETestRun (0.5);
+  job = AskToImport (empty, @[ link ]);
+  [agent setAllowed: NO error: NULL];
+  VETestRun (0.1);
+  PASS ([allow isHidden] && [[[VEAgentJobs sharedJobs]
+          answerForJob: job[@"job"]][@"state"] isEqual: @"cancelled"],
+        "turning it off takes the question away");
+  [agent setAllowed: YES error: NULL];
+  job = AskToImport (empty, @[ one ]);
+  PASS ([empty.project.assets count] == 0 && job[@"waitingFor"] != nil,
+        "and forgets what was allowed");
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+  [empty close];
+  [film close];
+  [agent setAllowed: NO error: NULL];
+}
+
+static NSTimeInterval
+AtOnce (id self, SEL _cmd)
+{
+  return 0.0;
+}
+
+static void
+TestAnalysisIsShown (void)
+{
+  [agent setAllowed: YES error: NULL];
+  VideoDocument *film = FilmWith (VETestToneMP4 (), 4.0);
+  Method method = class_getClassMethod ([VEAgentJobs class],
+                                        @selector (secondsBeforeShown));
+  IMP real = method_setImplementation (method, (IMP) AtOnce);
+  NSDictionary *job = Call (@"analyze", @{ @"document": film.identifier,
+                                           @"depth": @"exact" });
+  PASS_EQUAL ([StatusOf (film) jobText], @"Analyzing the film",
+              "an analysis says what it is");
+  PASS ([Wait (job)[@"state"] isEqual: @"done"]
+          && [[StatusOf (film) jobText] length] == 0, "until it is over");
+  method_setImplementation (method, real);
+
+  /* Turned off in the middle of an export. */
+  NSString *folder = [base stringByAppendingPathComponent: @"off"];
+  mkdir ([folder fileSystemRepresentation], 0700);
+  job = Export (film, [folder stringByAppendingPathComponent: @"off.mp4"],
+                @{ @"purpose": @"2160p" });
+  VETestRun (0.8);
+  [agent setAllowed: NO error: NULL];
+  PASS ([[StatusOf (film) statusText] length] == 0, "turned off, it is hidden");
+  NSDictionary *end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"cancelled"]
+          && [end[@"cancelledBy"] isEqual: @"user"]
+          && [FilesIn (folder) count] == 0,
+        "and an export ends without leaving anything");
+  [agent setAllowed: YES error: NULL];
+  job = Export (film, [folder stringByAppendingPathComponent: @"on.mp4"], @{});
+  PASS ([Wait (job)[@"state"] isEqual: @"done"], "turned on, all works again");
+  [film close];
+  [agent setAllowed: NO error: NULL];
+}
+
+/* What the person sees of it, and that they can stop it. */
+static void
+TestStoppedByTheUser (void)
+{
+  [agent setAllowed: YES error: NULL];
+  VideoDocument *film = FilmWith (VETestToneMP4 (), 4.0);
+  VideoDocument *other = NewFilm ();
+  VEAgentStatusView *status =
+    StatusIn ([[film.mainWindowController window] contentView]);
+  VEAgentStatusView *elsewhere =
+    StatusIn ([[other.mainWindowController window] contentView]);
+  NSButton *cancel = [status valueForKey: @"cancel"];
+  NSProgressIndicator *bar = [status valueForKey: @"jobBar"];
+  PASS ([cancel isHidden] && [bar isHidden], "nothing runs, nothing shows");
+
+  NSDictionary *job = Export (film, @"stop.mp4", @{ @"purpose": @"2160p" });
+  VETestRun (0.8);
+  PASS_EQUAL ([status jobText], @"Exporting stop.mp4", "it says what it is");
+  PASS (![cancel isHidden] && ![bar isHidden] && [cancel isEnabled]
+          && [[cancel toolTip] length] > 0,
+        "with a bar and a button that explains itself");
+  PASS (NSMaxX ([cancel frame]) <= NSWidth ([status bounds])
+          && NSWidth ([[status valueForKey: @"jobLabel"] frame]) > 50,
+        "that fit into the line");
+  PASS_EQUAL ([elsewhere jobText], @"Exporting stop.mp4",
+              "in every window, as one can cover the other");
+  [cancel performClick: nil];
+  PASS ([[status jobText] isEqual: @""] || ![cancel isEnabled],
+        "a click counts once");
+  NSDictionary *end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"cancelled"]
+          && [end[@"cancelledBy"] isEqual: @"user"]
+          && Has ([end[@"error"] description], @"user stopped"),
+        "the assistant learns that the user did it");
+  PASS ([cancel isHidden] && [[status jobText] length] == 0,
+        "and the line is empty again");
+  PASS (agent.serving, "while the agent stays on");
+
+  job = Export (film, @"closed2.mp4", @{ @"purpose": @"2160p" });
+  VETestRun (0.8);
+  [film close];
+  PASS_EQUAL ([elsewhere jobText], @"Exporting closed2.mp4",
+              "also when its film was closed");
+  [[elsewhere valueForKey: @"cancel"] performClick: nil];
+  PASS ([Wait (job)[@"cancelledBy"] isEqual: @"user"], "and stopped there");
+  [other close];
+  [agent setAllowed: NO error: NULL];
+}
+
+static void
+TestVoices (void)
+{
+  [VEWaveformStore setCacheBaseDirectory:
+    [base stringByAppendingPathComponent: @"Cache"]];
+  [VEVoiceCache sharedCache].modelPath =
+    [[[NSFileManager defaultManager] currentDirectoryPath]
+      stringByAppendingPathComponent: @"../../Voice/VoiceModel/std.rnnn"];
+  NSString *talk = [base stringByAppendingPathComponent: @"talk.wav"];
+  VETestRunShell ([NSString stringWithFormat: @"ffmpeg -nostdin -v error -y "
+    @"-stream_loop 20 -i '%@' '%@'", VETestNoiseWAV (3, 0.0), talk]);
+  VideoDocument *film = FilmWith (talk, 3.0);
+  VETrack *music = [film.project.timeline trackForKind: VETrackKindMusic];
+  [VEVoiceRequest setEnhancesVoice: YES ofClip: music.clips[0]];
+
+  VEAgentStatusView *status =
+    StatusIn ([[film.mainWindowController window] contentView]);
+  NSDictionary *job = Export (film, @"voice.m4a", @{ @"purpose": @"audio" });
+  BOOL said = NO;
+  double before = 0.0;
+  NSDictionary *end = job;
+  while ([end[@"state"] isEqual: @"running"])
+    {
+      VETestRun (0.02);
+      said = said || Has ([status jobText], @"Preparing voices for");
+      end = Call (@"job", @{ @"job": job[@"job"] });
+      if ([end[@"progress"] doubleValue] < before)
+        before = 100.0;
+      before = MAX (before, [end[@"progress"] doubleValue]);
+    }
+  VEVoiceRequest *request = [VEVoiceRequest requestForClip: music.clips[0]
+                                                 inProject: film.project];
+  PASS ([end[@"state"] isEqual: @"done"]
+          && [[VEVoiceCache sharedCache] stateOfRequest: request]
+               == VEVoiceStateReady,
+        "an export waits for the enhanced voice (%s)",
+        [[end[@"error"] description] UTF8String]);
+  PASS (said, "and says so");
+  PASS (before <= 1.0, "its progress never goes back");
+  PASS (IsFilm (end[@"result"][@"path"], @"aac"), "it is the film");
+
+  [[NSFileManager defaultManager] removeItemAtPath:
+    [[VEVoiceCache sharedCache] pathOfRequest: request] error: NULL];
+  job = Export (film, @"voice2.m4a", @{ @"purpose": @"audio" });
+  VETestRun (0.2);
+  Call (@"cancelJob", @{ @"job": job[@"job"] });
+  end = Wait (job);
+  PASS ([end[@"state"] isEqual: @"cancelled"]
+          && [end[@"cancelledBy"] isEqual: @"assistant"]
+          && ![[NSFileManager defaultManager] fileExistsAtPath:
+                [base stringByAppendingPathComponent: @"voice2.m4a"]],
+        "it can be cancelled while it waits");
+  [film close];
+}
+
+static BOOL
+Yes (id self, SEL _cmd)
+{
+  return YES;
+}
+
+static void
+TestExportWhileTheUserIsAtWork (void)
+{
+  VideoDocument *film = FilmWith (VETestToneMP4 (), 4.0);
+  Method method = class_getInstanceMethod ([VECapturePanel class],
+                                           @selector (isRecording));
+  IMP real = method_setImplementation (method, (IMP) Yes);
+  Export (film, @"busy.mp4", @{});
+  PASS (lastError == VEAgentErrorBusy && Has (lastMessage, @"recording"),
+        "no export during a recording");
+  method_setImplementation (method, real);
+
+  ExportPanel *panel = [ExportPanel sharedPanel];
+  panel.project = film.project;
+  panel.suggestedName = @"Mine";
+  [panel showExportPanel];
+  [[panel valueForKey: @"outputPathField"] setStringValue:
+    [base stringByAppendingPathComponent: @"mine.mp4"]];
+  [panel startExport: nil];
+  PASS ([panel isExporting], "the user exports");
+  Export (film, @"busy.mp4", @{});
+  PASS (lastError == VEAgentErrorBusy && Has (lastMessage, @"export"),
+        "no export beside that of the user");
+  [panel cancelProgress: nil];
+  for (int i = 0; i < 400 && [panel isExporting]; i++)
+    VETestRun (0.05);
+  [[panel valueForKey: @"exportWindow"] close];
+  PASS (Export (film, @"busy.mp4", @{}) != nil, "it can when that is over");
+  [[VEAgentJobs sharedJobs] cancelAllJobs];
+  VETestRun (1.0);
+  panel.project = nil;
+  [film close];
+}
+
+static void
+TestNewProject (void)
+{
+  VideoDocument *film = FilmWith (VETestRedMP4 (), 1.0);
+  NSString *before = film.identifier;
+  NSDictionary *entry = Call (@"newDocument",
+    @{ @"name": @"Holiday", @"preset": @"social-9-16" });
+  VideoDocument *made = nil;
+  for (VideoDocument *document in
+         [[NSDocumentController sharedDocumentController] documents])
+    if ([document.identifier isEqual: entry[@"document"]])
+      made = document;
+  PASS_EQUAL (entry[@"filmName"], @"Holiday", "a new film has its name");
+  PASS_EQUAL ([[made.mainWindowController window] title], @"Holiday",
+              "which its window shows");
+  PASS (made.project.settings.width == 1080
+          && made.project.settings.height == 1920
+          && made.project.settings.fps == 30.0, "and the size of the preset");
+  PASS ([[film.mainWindowController window] isVisible]
+          && [film isDocumentEdited] && [film.project.assets count] == 1
+          && [film.identifier isEqual: before],
+        "the film with unsaved changes stays as it is");
+  Call (@"newDocument", @{ @"preset": @"cinema" });
+  PASS (lastError == VEAgentErrorParameters && Has (lastMessage, @"blank"),
+        "an unknown preset is refused, the others are named");
+  for (NSString *name in @[ @"", @"a/b", @"a\nb", @".hidden" ])
+    {
+      Call (@"newDocument", @{ @"name": name });
+      PASS (lastError == VEAgentErrorParameters, "no name for a film");
+    }
+  NSString *path = [base stringByAppendingPathComponent: @"other.veproject"];
+  Call (@"saveDocument", @{ @"document": entry[@"document"], @"path": path });
+  PASS (![[made displayName] isEqual: @"Holiday"]
+          && Has ([made displayName], @"other"),
+        "a film that has a file is called as the file");
+  [made close];
+  [film close];
+}
+
 int
 main (void)
 {
@@ -359,6 +787,12 @@ main (void)
   TestRefusedExports (film);
   TestExport (film);
   TestExportAndTheUser (film);
+  TestStoppedByTheUser ();
+  TestFolders ();
+  TestAnalysisIsShown ();
+  TestVoices ();
+  TestExportWhileTheUserIsAtWork ();
+  TestNewProject ();
 
   VETestRun (0.1);
   [[VEPreferences sharedPreferences] resetToDefaults];

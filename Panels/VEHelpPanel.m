@@ -221,6 +221,59 @@ static const NSUInteger kFewestContents = 5;
                            steps: steps];
 }
 
+/* What an AI application can do here, and what it learns. */
++ (VEHelpTopic *)assistant
+{
+  NSArray *steps = @[
+    @[ _(@"1. What it is: There is no AI in VideoEdit. An AI "
+         @"application that you use already can read the film that is "
+         @"open and change it, while you watch. It has to be one that "
+         @"works with MCP servers, which is how such applications reach "
+         @"other programs."),
+       @[] ],
+    @[ _(@"2. Switch it on: Choose %@ and switch on %@."),
+       @[ @[ @"VideoEdit", _(@"Preferences...") ],
+          @[ _(@"Allow AI Agent Control") ] ] ],
+    @[ _(@"3. Connect: Click %@ there. It shows what your AI "
+         @"application needs and what to do with it, and %@ says "
+         @"whether it works."),
+       @[ @[ _(@"Connect an Assistant...") ],
+          @[ _(@"Test Connection") ] ] ],
+    @[ _(@"4. What leaves the computer: When the AI is a service on "
+         @"the Internet, its provider receives what the assistant "
+         @"reads: names of files and where they are, titles, "
+         @"subtitles, the times of all clips, and a description in "
+         @"words of what happens in the pictures and the sound, such "
+         @"as cuts, silence, windows that open, that something is "
+         @"typed but not what, clicks and shortcuts. It gets pictures "
+         @"of the film only if you switch on %@. VideoEdit does not "
+         @"hand out your video and sound files."),
+       @[ @[ _(@"Allow Pictures of the Film") ] ] ],
+    @[ _(@"5. Ask: Say what you want in your own words, for example: "
+         @"Shorten the places in this screen recording where nothing "
+         @"happens. Zoom in where something is clicked. Write a title "
+         @"with my name at the beginning. Make the music quieter while "
+         @"somebody speaks. Export the film for the web. An assistant "
+         @"makes mistakes, so watch the result before you pass it on."),
+       @[] ],
+    @[ _(@"6. Undo: Below the picture you read what was changed. The "
+         @"assistant can carry out several changes in one step, and may "
+         @"need several steps for one wish. %@ takes back one step at a "
+         @"time. What takes longer, such as an export, has a Cancel "
+         @"button there."),
+       @[ @[ _(@"Edit"), _(@"Undo") ] ] ],
+    @[ _(@"7. Limits: Undo does not take back files. An assistant can "
+         @"save the project to its file, write new files and import "
+         @"media, but not replace or delete other files, start a "
+         @"recording or quit. Before it imports from a folder that the "
+         @"film does not use yet, you are asked below the picture. "
+         @"Switch off %@ to end the connection at once."),
+       @[ @[ _(@"Allow AI Agent Control") ] ] ]
+  ];
+  return [self topicWithQuestion: _(@"Working with an AI assistant")
+                           steps: steps];
+}
+
 + (VEHelpTopic *)topicWithQuestion:(NSString *)question
                              steps:(NSArray *)steps
 {
@@ -278,6 +331,14 @@ static const NSUInteger kFewestContents = 5;
          @"moves together."),
        @[ @[ clip, _(@"Split at Playhead") ],
           @[ clip, _(@"Ripple Delete") ] ] ],
+    @[ _(@"Cut something out of all tracks"),
+       _(@"Put the playhead where the part begins and press I, then where it "
+         @"ends and press O. The range is blue in the timeline. Choose %@ to "
+         @"take it out of the pictures, the sound, the titles and the "
+         @"subtitles together and close the gap, or %@ to leave the gap for "
+         @"something else."),
+       @[ @[ timeline, _(@"Ripple Delete Range") ],
+          @[ timeline, _(@"Lift Range") ] ] ],
     @[ _(@"Trim a clip"),
        _(@"Drag its left or right end in the timeline. Or click the clip, put "
          @"the playhead where it should begin or end and choose %@ or %@."),
@@ -459,6 +520,7 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
+  [topics addObject: [self assistant]];
   return topics;
 }
 
@@ -519,6 +581,8 @@ static const NSUInteger kFewestContents = 5;
     @[ @"D", _(@"Duplicate") ],
     @[ _(@"Delete"), _(@"Delete") ],
     @[ @"M", _(@"Add Marker") ],
+    @[ @"I", _(@"Mark In") ],
+    @[ @"O", _(@"Mark Out") ],
     @[ @"N", _(@"Toggle Snapping") ],
     @[ _(@"Left Arrow"), _(@"Previous Frame") ],
     @[ _(@"Right Arrow"), _(@"Next Frame") ],

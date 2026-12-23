@@ -44,7 +44,7 @@ named in it.
 | --- | --- | --- | --- | --- | --- | --- |
 | VideoEdit, File, Edit, Clip, Playback, View, Window, Help | ok | n.a. | ok | ok | ok | ok |
 | Timeline | ok | n.a. | ok | ok | ok | ok |
-| Of a clip, a cut, a subtitle, the ruler, a track, the empty timeline | ok | n.a. | ok | ok | n.a. | ok |
+| Of a clip, a cut, a subtitle, the ruler (with the range from In to Out), a track, the empty timeline | ok | n.a. | ok | ok | n.a. | ok |
 | Of the library | ok | n.a. | ok | ok | n.a. | ok |
 
 ## Panels and dialogs

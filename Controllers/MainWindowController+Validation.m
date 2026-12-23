@@ -10,6 +10,7 @@
 #import "VideoDocument.h"
 #import "TimelineController+ClipSettings.h"
 #import "TimelineController+Color.h"
+#import "TimelineController+Range.h"
 #import "TimelineController+Recording.h"
 #import "TimelineController+Suggestions.h"
 #import "VECommandStack.h"
@@ -250,6 +251,10 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
     return [controller canAddTransition] ? nil
       : _(@"Put a clip on the storyline first.");
 
+  if (IS_ONE_OF(action, @selector(markIn:), @selector(markOut:),
+                @selector(clearInAndOut:), @selector(rippleDeleteRange:),
+                @selector(liftRange:)))
+    return [controller reasonAgainstRangeAction: action];
   if (sel_isEqual(action, @selector(removeCurrentTrack:)))
     return view.currentTrack != nil
            && [controller canRemoveTrackWithID: view.currentTrack.uniqueID]
@@ -270,12 +275,32 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   return reason != nil ? reason : [self reasonAgainstPlayheadMove: action];
 }
 
+/* What the terms mean that the title alone does not explain, or nil. */
+- (NSString *)explanationOfAction:(SEL)action
+{
+  if (sel_isEqual(action, @selector(markIn:)))
+    return _(@"In point: the range begins at the playhead (I). Again at the "
+             @"same place takes it away.");
+  if (sel_isEqual(action, @selector(markOut:)))
+    return _(@"Out point: the range ends at the playhead (O). Again at the "
+             @"same place takes it away.");
+  if (sel_isEqual(action, @selector(clearInAndOut:)))
+    return _(@"Takes both points away. The film stays as it is.");
+  if (sel_isEqual(action, @selector(rippleDeleteRange:)))
+    return _(@"Takes everything between the In point and the Out point out of "
+             @"all tracks. What comes after it moves up.");
+  if (sel_isEqual(action, @selector(liftRange:)))
+    return _(@"Takes everything between the In point and the Out point out of "
+             @"all tracks and leaves the gap. Nothing else moves.");
+  return nil;
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
   NSString *reason = [self reasonAgainstAction: [item action]
                                            tag: [item tag]];
   [item setState: [self stateOfItem: item]];
-  [item setToolTip: reason];
+  [item setToolTip: reason ?: [self explanationOfAction: [item action]]];
   return reason == nil;
 }
 

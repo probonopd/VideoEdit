@@ -11,6 +11,8 @@
 #import "VEClip.h"
 #import "VEEffect.h"
 
+@class VETimeMap;
+
 /* Which edge of a clip a trim command moves (SPEC 12). */
 typedef NS_ENUM(NSInteger, VETrimEdge)
 {
@@ -35,8 +37,49 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
 /* Call after the clip changed; does nothing when it kept its length. */
 - (void)moveFollowingClips;
 
+/* Whether the clip got another length. */
+- (BOOL)hasMovedClips;
+
 /* Puts every clip back where it was; call after the clip was restored. */
 - (void)restore;
+
+@end
+
+/* Posted with the timeline when clips had to begin later than their picture
+ * would have them: userInfo has the seconds by the id of the clip. */
+extern NSString * const VEClipsGaveWayNotification;
+
+/* Clips of the other tracks move along with the storyline. Those that lay
+ * one behind the other do so afterwards as well: where the picture became
+ * too short for both, the later one begins when the other ends. Clips that
+ * lay over each other before were put there on purpose and stay together. */
+@interface VEClipRoom : NSObject
+
+/* Create it before the clips move. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline;
+
+/* Call after they moved. Clips that were taken somewhere by hand stay
+ * exactly there. */
+- (void)makeRoomExceptForClips:(NSArray<VEClip *> *)moved;
+
+@end
+
+/* Titles, overlays and sounds belong to the picture they were placed over:
+ * each keeps to the moment of the picture that it began with. When that is
+ * taken out, it begins at the cut and keeps its length. Two stay where they
+ * are: what begins with the film and lies under several pictures, such as
+ * music, and what lies under several pictures of which the first is taken
+ * elsewhere. The clips make room for one another as VEClipRoom says. */
+@interface VEPictureTies : NSObject
+
+/* Create it before the storyline changes. */
+- (instancetype)initWithTimeline:(VETimeline *)timeline;
+
+/* The storyline from before. */
+- (VETimeMap *)map;
+
+/* Call after it changed. The clips in moved were taken somewhere by hand. */
+- (void)followStorylineWithMovedClips:(NSArray<VEClip *> *)moved;
 
 @end
 

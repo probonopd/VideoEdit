@@ -24,7 +24,9 @@ static const double kFarApart = 6.0;
  * processor for each second of film. It is reckoned from the size of the
  * pictures, not measured, so that an answer does not depend on the machine
  * or on what else it does. */
-static const double kNormalBudget = 36.0;
+static const double kNormalBudget = 31.0;
+/* And as much for any film, however short. */
+static const double kShortBudget = 1000.0;
 /* How long the pictures after a keyframe are followed to see the camera
  * move. */
 static const double kBurst = 0.35;
@@ -35,7 +37,7 @@ static const double kClearlyOther = 0.7;
 
 /* How far the middle of a dissolve may be from a mixture; without a dissolve
  * it is hardly ever below this, but it is above when much moves. */
-static const double kMixture = 0.25;
+static const double kMixture = 0.235;
 
 static const double kShortestStill = 1.5;
 static const double kShortestLight = 1.0;
@@ -88,11 +90,11 @@ typedef struct
 
 enum { kMostSteps = 24 };
 
-/* How the picture moved in the moments after a keyframe, from one to the
- * next, in parts of its size. */
+/* How the picture moved for a moment, from one to the next, in parts of its
+ * size. */
 typedef struct
 {
-  NSUInteger part;
+  double from;
   int count, lost;
   double seconds;
   double right[kMostSteps], down[kMostSteps];
@@ -173,6 +175,10 @@ static NSNumber *Rounded(double value)
   NSMutableArray *_fades;
   VEScanMove *_moves;
   NSUInteger _moveCount;
+  NSUInteger _followPart;
+  /* Of each packet of a camera: 0 not looked at, 1 as before, 2 changed. */
+  char *_calm;
+  VEScanLook _calmLook;
   VEScanLight *_lights;
   NSUInteger _lightCount;
   NSMutableData *_colorBins;
@@ -192,6 +198,7 @@ static NSNumber *Rounded(double value)
   free(_dissolves);
   free(_run);
   free(_moves);
+  free(_calm);
   free(_lights);
   [_colorBins release];
   [_fades release];
@@ -448,10 +455,12 @@ static double Overlap(VEScanBox a, VEScanBox b)
             / ((double)width * picture->height);
           int gone = 0, new = 0;
           VEScanBorders(&_lastPicture, picture, boxes[i], &gone, &new);
-          if (part > 0.004 && part < 0.85)
+          if (part > 0.004 && part < 0.85
+              && boxes[i].bottom - boxes[i].top >= picture->height * 0.035)
             event.windows = new >= 3 && gone <= 1 ? 1
               : gone >= 3 && new <= 1 ? -1 : 0;
-          if (boxes[i].bottom - boxes[i].top >= picture->height * 0.15
+          if (event.windows == 0
+              && boxes[i].bottom - boxes[i].top >= picture->height * 0.15
               && boxes[i].right - boxes[i].left >= width * 0.08)
             event.scrolled = VEScanScrolled(&_lastPicture, picture,
                                             boxes[i]);
@@ -514,6 +523,21 @@ static double Overlap(VEScanBox a, VEScanBox b)
   return low;
 }
 
+/* A camera that turns away from something even mixes its pictures too, but
+ * from one to the next they are only shifted. */
+- (BOOL)isTurnFrom:(NSUInteger)from to:(NSUInteger)to
+{
+  int left = 0, right = 0, up = 0, down = 0;
+  for (NSUInteger i = from + 1; i <= to; i++)
+    {
+      left += _run[i].right < -1.4;
+      right += _run[i].right > 1.4;
+      up += _run[i].down < -1.4;
+      down += _run[i].down > 1.4;
+    }
+  return MAX(MAX(left, right), MAX(up, down)) * 2 > (int)(to - from);
+}
+
 /* Finds what only every picture of a stretch can tell. */
 - (void)judgeRun
 {
@@ -538,10 +562,11 @@ static double Overlap(VEScanBox a, VEScanBox b)
       for (NSUInteger j = i > 5 ? i - 5 : 1; j <= i + 5 && j < _runCount; j++)
         if (j <= a || j > b)
           around = MAX(around, steps[j]);
-      if (steps[i] < around * 2.5)
-        continue;
       double tones = VEScanToneLikeness(_run + a, _run + b);
       double forms = VEScanFormLikeness(_run + a, _run + b);
+      /* With nothing in common it needs to stand out less. */
+      if (steps[i] < around * (tones < 0.6 && forms < 0.4 ? 1.8 : 2.5))
+        continue;
       if (forms > 0.9 || (tones > 0.88 && forms > 0.5)
           || (tones > kOtherView && forms > 0.7))
         continue;
@@ -574,7 +599,9 @@ static double Overlap(VEScanBox a, VEScanBox b)
           double far = VEScanDifference(_run + a, _run + b);
           if (far < 12.0 || far < best * 1.15
               || _run[a].black > 0.97 || _run[b].black > 0.97
-              || _run[a].white > 0.97 || _run[b].white > 0.97)
+              || _run[a].white > 0.97 || _run[b].white > 0.97
+              /* From or to the dark is a fade. */
+              || _run[a].high < 40.0 || _run[b].high < 40.0)
             continue;
           double error = VEScanMixtureError(_run + a, _run + i, _run + b);
           BOOL jump = NO;
@@ -582,7 +609,8 @@ static double Overlap(VEScanBox a, VEScanBox b)
             jump = jump || steps[j] > far * 0.5;
           if (jump || error > kMixture
               || (best > 0.0 && error > leastError + 0.03)
-              || VEScanFormLikeness(_run + a, _run + b) > 0.55)
+              || VEScanFormLikeness(_run + a, _run + b) > 0.55
+              || [self isTurnFrom: a to: b])
             continue;
           best = far;
           leastError = MIN(leastError, error);
@@ -677,6 +705,17 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
   if (!next)
     [self endRun];
   VEScanAppend(_run, _runCount, *look);
+  if (next)
+    {
+      /* Frozen is what neither changes from one to the next nor little by
+       * little. A keyframe draws the same picture anew. */
+      BOOL key = _reader.packets[packet].key && !_allKeys;
+      _calm[packet] = VEScanDifference(_run + _runCount - 2, look)
+        < (key ? 0.3 : 0.02) && VEScanDifference(&_calmLook, look) < 0.3
+          ? 1 : 2;
+    }
+  if (_calm[packet] != 1)
+    _calmLook = *look;
   if (_runCount >= 900)
     {
       [self judgeRun];
@@ -692,42 +731,51 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
       _run = room;
     }
 
-  NSUInteger part = 0;
-  if (_moveCount > 0)
-    part = _moves[_moveCount - 1].part;
-  while (part + 1 < _partCount
-         && _reader.packets[_parts[part + 1].packet].time
+  while (_followPart + 1 < _partCount
+         && _reader.packets[_parts[_followPart + 1].packet].time
               <= picture->time + 0.0005)
-    part++;
-  double since = picture->time - _reader.packets[_parts[part].packet].time;
-  if (since <= kBurst + 0.001)
+    _followPart++;
+  /* The movement is measured for a moment after a keyframe, and each second
+   * where everything is looked at. */
+  const VEScanPart *part = _parts + _followPart;
+  VEScanMove *move = _moveCount > 0 ? _moves + _moveCount - 1 : NULL;
+  double since = move != NULL ? picture->time - move->from : HUGE_VAL;
+  BOOL begins = part->followed || (part->seen > 0 && _reader.packets
+                                     [part->packet + part->seen].time
+                                       > picture->time)
+    ? since > 0.999 || !next
+    : picture->time - _reader.packets[part->packet].time < 0.0005;
+  if (begins)
     {
-      if (_moveCount == 0 || _moves[_moveCount - 1].part != part)
-        {
-          VEScanMove move;
-          memset(&move, 0, sizeof move);
-          move.part = part;
-          VEScanAppend(_moves, _moveCount, move);
-        }
-      else if (next && _moves[_moveCount - 1].count < kMostSteps)
-        {
-          VEScanMove *move = _moves + _moveCount - 1;
-          double right = 0.0, down = 0.0;
-          /* A flash is no motion. */
-          if (_runCount > 1
-              && fabs(look->mean - _run[_runCount - 2].mean) > 10.0)
-            move->lost += kMostSteps;
-          else
-            move->lost += !VEScanMotion(&_lastPicture, picture, &right,
-                                        &down);
-          move->right[move->count] = right / picture->width;
-          move->down[move->count] = down / picture->height;
-          move->count++;
-          move->seconds = since;
-        }
-      [self rememberPicture: picture];
+      VEScanMove first;
+      memset(&first, 0, sizeof first);
+      first.from = picture->time;
+      VEScanAppend(_moves, _moveCount, first);
+      since = 0.0;
     }
-  else if (_last == NULL)
+  BOOL burst = since <= kBurst + 0.001 && (begins || next);
+  double right = 0.0, down = 0.0;
+  BOOL moved = NO;
+  if (next && ((burst && !begins) || _depth == VEScanExact))
+    {
+      moved = VEScanMotion(&_lastPicture, picture, &right, &down);
+      _run[_runCount - 1].right = right;
+      _run[_runCount - 1].down = down;
+    }
+  if (burst && !begins && move->count < kMostSteps)
+    {
+      /* A flash is no motion. */
+      if (_runCount > 1
+          && fabs(look->mean - _run[_runCount - 2].mean) > 10.0)
+        move->lost += kMostSteps;
+      else
+        move->lost += !moved;
+      move->right[move->count] = right / picture->width;
+      move->down[move->count] = down / picture->height;
+      move->count++;
+      move->seconds = since;
+    }
+  if (burst || _last == NULL || _depth == VEScanExact)
     [self rememberPicture: picture];
   _lastPacket = packet;
 }
@@ -760,8 +808,8 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
   return count;
 }
 
-/* Whether a keyframe alone proves a cut: the encoder put it out of turn, and
- * no motion changes the tones and the forms so much. */
+/* Whether a keyframe alone tells of a cut: the encoder put it out of turn, and
+ * motion seldom changes the tones and the forms so much. */
 - (BOOL)isClearCut:(NSUInteger)index
 {
   const VEScanPart *part = _parts + index - 1;
@@ -778,12 +826,17 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
     if (packets[i].size > usual * 5.0
         && packets[i].size > packets[0].size * 0.3)
       return NO;
-  return YES;
+  /* Where every picture needs many bytes, a new beginning says little. */
+  double busy = 0.0;
+  NSUInteger last = MIN(8, part->packets - 1);
+  for (NSUInteger i = part->packets - last; i < part->packets; i++)
+    busy += packets[i].size / (double)last;
+  return busy < _reader.packets[_parts[index].packet].size * 0.42;
 }
 
 /* What may be hidden between a keyframe and the next: 0 nothing, 1 something
- * in the middle or too much time for nothing, 2 the next keyframe shows
- * another view. "Exact" looks at everything. */
+ * in the middle, too much time for nothing or a turn of the camera where a
+ * cut seems to be, 2 the next keyframe shows another view. "Exact" looks at everything. */
 - (int)doubtInPart:(NSUInteger)index
 {
   const VEScanPart *part = _parts + index;
@@ -795,9 +848,8 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
       const VEScanPart *next = part + 1;
       double tones = VEScanToneLikeness(&part->look, &next->look);
       double forms = VEScanFormLikeness(&part->look, &next->look);
-      if ((tones < 0.88 || forms < 0.5)
-          && ![self isClearCut: index + 1])
-        return 2;
+      if (tones < 0.88 || forms < 0.5)
+        return [self isClearCut: index + 1] ? 1 : 2;
     }
   if (part->look.black > 0.98 || part->look.white > 0.98
       || packets[part->packets - 1].time - packets[0].time > kFarApart)
@@ -903,7 +955,7 @@ static int CompareWishes(const void *a, const void *b)
     }
   qsort(wishes, count, sizeof *wishes, CompareWishes);
   double budget = _depth == VEScanExact ? HUGE_VAL
-    : kNormalBudget * (_to - _from);
+    : MAX(kShortBudget, kNormalBudget * (_to - _from));
   for (NSUInteger i = 0; i < count; i++)
     {
       NSUInteger part = wishes[i].part;
@@ -918,8 +970,15 @@ static int CompareWishes(const void *a, const void *b)
       if (part + 1 < _partCount)
         wanted[part + 1] = MAX(wanted[part + 1], 1);
     }
+  /* What came with a keyframe is seen only beside the one before it. */
   if (_partCount > 0)
     wanted[0] = MAX(wanted[0], 1);
+  for (NSUInteger i = 1; i < _partCount; i++)
+    if (_parts[i].changed > 0.0)
+      {
+        wanted[i - 1] = MAX(wanted[i - 1], 1);
+        wanted[i] = MAX(wanted[i], 1);
+      }
   if (_allKeys)
     for (NSUInteger i = 0; i < _partCount; i++)
       wanted[i] = 1;
@@ -937,8 +996,8 @@ static int CompareWishes(const void *a, const void *b)
 {
   NSUInteger *wanted = calloc(_partCount + 1, sizeof *wanted);
   double budget = _depth == VEScanExact ? HUGE_VAL
-    : kNormalBudget * (_to - _from);
-  double lastBurst = -HUGE_VAL, forBursts = budget * 0.6;
+    : MAX(kShortBudget, kNormalBudget * (_to - _from));
+  double lastBurst = -HUGE_VAL, forBursts = budget * 0.4;
   for (NSUInteger i = 0; i < _partCount; i++)
     {
       double time = _reader.packets[_parts[i].packet].time;
@@ -987,7 +1046,8 @@ static int CompareWishes(const void *a, const void *b)
                   wanted[part] = MAX(wanted[part], some);
                   _parts[part].seen = some;
                 }
-              _parts[part].coarse = YES;
+              _parts[part].coarse = part + 1 >= _partCount
+                || ![self isClearCut: part + 1];
               continue;
             }
           budget -= wishes[i].cost;
@@ -1025,7 +1085,7 @@ static int CompareWishes(const void *a, const void *b)
       if ([self isClearCut: i])
         {
           VEScanCut cut = { packets[next->packet].time, 0.0,
-            tones < 0.6 ? 0.9 : 0.8, NO };
+            tones < 0.6 ? 0.8 : 0.7, NO };
           VEScanAppend(_cuts, _cutCount, cut);
           continue;
         }
@@ -1076,6 +1136,18 @@ static int CompareLights(const void *a, const void *b)
 {
   if (_cutCount > 1)
     qsort(_cuts, _cutCount, sizeof *_cuts, CompareCuts);
+  /* A step in the middle of a mixture was the only thing in it. */
+  NSUInteger left = 0;
+  for (NSUInteger j = 0; j < _dissolveCount; j++)
+    {
+      BOOL cut = NO;
+      for (NSUInteger i = 0; i < _cutCount; i++)
+        cut = cut || (_cuts[i].exact && _cuts[i].time > _dissolves[j].from + 0.1
+                      && _cuts[i].time < _dissolves[j].to - 0.1);
+      if (!cut)
+        _dissolves[left++] = _dissolves[j];
+    }
+  _dissolveCount = left;
   NSMutableArray *found = [NSMutableArray array];
   double before = -HUGE_VAL;
   for (NSUInteger i = 0; i < _cutCount; i++)
@@ -1225,8 +1297,10 @@ static int CompareLights(const void *a, const void *b)
           all = count > 1 ? Union(all, box) : box;
           last = j;
         }
-      double from = _events[i].first, to = _events[last].last;
-      if (count < 3 || to - from < 1.0)
+      if (count < 3)
+        continue;
+      double from = _events[chain[0]].first, to = _events[last].last;
+      if (to - from < 1.0)
         continue;
       for (int j = 0; j < count; j++)
         _events[chain[j]].typed = YES;
@@ -1279,7 +1353,7 @@ static int CompareLights(const void *a, const void *b)
   for (NSUInteger i = 0; i < _eventCount; i++)
     {
       VEScanEvent *event = _events + i;
-      if (event->windows == 0 || event->scrolled != 0.0)
+      if (event->windows == 0)
         continue;
       /* A film that plays there changes before and after as well. */
       BOOL moving = NO;
@@ -1380,10 +1454,12 @@ static int CompareLights(const void *a, const void *b)
       while (part + 1 < _partCount && _parts[part + 1].packet <= i)
         part++;
       double time = packets[i].time;
-      if (![self isLoud: i])
+      BOOL loud = _calm[i] == 0 ? [self isLoud: i] : _calm[i] == 2;
+      if (!loud)
         {
           /* A keyframe can bring another picture without being loud. */
-          if (i == _parts[part].packet && part > 0 && !_allKeys
+          if (_calm[i] == 0
+              && i == _parts[part].packet && part > 0 && !_allKeys
               && _parts[part].changed > 0.0005 && bySize)
             {
               BOOL louder = NO;
@@ -1465,7 +1541,7 @@ static int CompareLights(const void *a, const void *b)
         what = @"shake";
       if (what == nil)
         continue;
-      double from = _reader.packets[_parts[move->part].packet].time;
+      double from = move->from;
       double to = from + move->seconds;
       NSMutableDictionary *before = [found lastObject];
       if (before != nil && [before[@"what"] isEqual: what]
@@ -1555,6 +1631,10 @@ static int CompareLights(const void *a, const void *b)
       double least = 1.0;
       for (NSUInteger j = i + 1; j < count; j++)
         {
+          /* Before and after a dissolve lies the same view when it was none. */
+          if (j == i + 1 && ![[cuts valueForKey: @"time"]
+                               containsObject: borders[i]])
+            continue;
           double best = 0.0;
           for (int a = 0; a < shots[i].count; a++)
             for (int b = 0; b < shots[j].count; b++)
@@ -1647,7 +1727,7 @@ static int CompareLights(const void *a, const void *b)
       answer[@"camera"] = [self movesForAnswer];
       answer[@"fades"] = _fades;
     }
-  if (_depth == VEScanExact)
+  if (_depth > VEScanQuick)
     {
       NSMutableArray *dissolves = [NSMutableArray array];
       for (NSUInteger i = 0; i < _dissolveCount; i++)
@@ -1772,6 +1852,7 @@ static int CompareDoubles(const void *a, const void *b)
   _to = _to > _from ? MIN(_to, end) : end;
   _fades = [NSMutableArray new];
   _colorBins = [[NSMutableData alloc] initWithLength: 4096 * sizeof(Bin)];
+  _calm = calloc(count, 1);
   [self divide];
 
   /* As if it were a screen, until its pictures tell. */

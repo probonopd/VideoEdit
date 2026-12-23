@@ -282,6 +282,20 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 - Media lands where it belongs: sound on the music track at the playhead,
   titles on the title track at the playhead, pictures on the storyline.
 
+## Recognizing without a model
+
+- `VEPictureScan` and `VESoundScan` read the sizes of the packets first, then
+  small pictures of the keyframes, then only what is left open. Their headers
+  document the answers. What was not looked at is `coarse`: never turn it
+  into a statement about the film.
+- Raise `kVersion` in the source when answers change, or kept ones go on.
+- A new rule needs material where it must hold and material where it must
+  not: long takes with much movement, a turning camera, noise, flicker, two
+  encodings of the same film (`t_Workers_PictureScan`, `t_Workers_SoundScan`).
+  Prefer to say nothing to a wrong answer.
+- Measure processor time of the children as well (`getrusage`): ffmpeg does
+  nearly all the work.
+
 ## Extending VideoEdit
 
 - Effects can be added as `.veeffect` plists in `Library/VideoEdit/Effects`

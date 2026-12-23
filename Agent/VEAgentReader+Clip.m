@@ -30,14 +30,21 @@
          @[ @"clip" ]) } ];
 }
 
-+ (NSDictionary *)answerForTransition:(VETransitionModel *)transition
++ (NSDictionary *)answerForTransitionAtEdge:(VETransitionEdge)edge
+                                     ofClip:(VEClip *)clip
+                                 inTimeline:(VETimeline *)timeline
 {
+  VETransitionModel *transition = edge == VETransitionEdgeIn
+    ? [timeline transitionBeforeClip: clip] : clip.transitionOut;
   if (transition == nil
       || [transition.transitionID isEqualToString: VETransitionCut])
     return nil;
   NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:
     @{ @"id": transition.transitionID,
        @"duration": VEAgentTime (transition.durationSeconds) }];
+  if ([timeline noteOnTransitionAtEdge: edge ofClip: clip] != nil)
+    answer[@"plays"] = VEAgentTime (
+      [timeline playedLengthOfTransitionAtEdge: edge ofClip: clip]);
   if (transition.borderWidth > 0.0)
     {
       answer[@"borderWidth"] = VEAgentValue (transition.borderWidth);
@@ -133,7 +140,12 @@
 
 + (NSDictionary *)titleOfClip:(VEClip *)clip
 {
-  /* The keys of the project file are the names here too. */
+  /* The keys of the project file are the names here too, but for the words.
+   * Any other text is a color or a word such as "left". */
+  NSCharacterSet *no =
+    [[NSCharacterSet characterSetWithCharactersInString:
+      @"#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]
+        invertedSet];
   NSMutableDictionary *title = [NSMutableDictionary dictionary];
   for (NSString *key in clip.titlePayload)
     {
@@ -142,7 +154,14 @@
         title[key] = value;
       else if ([value isKindOfClass: [NSNumber class]])
         title[key] = VEAgentValue ([value doubleValue]);
-      else if ([value isKindOfClass: [NSString class]])
+      else if (![value isKindOfClass: [NSString class]])
+        continue;
+      else if ([key isEqualToString: VETitleTextKey])
+        title[@"filmText"] = value;
+      else if ([key isEqualToString: VETitleFontNameKey])
+        title[@"filmFont"] = value;
+      else if ([value length] <= 20
+               && [value rangeOfCharacterFromSet: no].location == NSNotFound)
         title[key] = value;
     }
   return title;
@@ -174,13 +193,13 @@
        @"effects": [self effectsOfClip: clip],
        @"audioEffects": [self audioEffectsOfClip: clip],
        @"keyframes": [self keyframesOfClip: clip] }];
-  if (clip.isTitleClip)
+  if (clip.isTitleClip && ![clip isGap])
     answer[@"title"] = [self titleOfClip: clip];
   if (asset != nil)
     {
       NSMutableDictionary *media = [NSMutableDictionary
         dictionaryWithDictionary: @{ @"id": asset.uniqueID,
-          @"name": asset.name ?: @"", 
+          @"filmText": asset.name ?: @"",
           @"missing": asset.fileExists ? @NO : @YES }];
       if (asset.mediaType != VEMediaTypeImage)
         {
@@ -246,9 +265,10 @@
 
   /* The storyline keeps a transition with the clip before the cut. */
   NSMutableDictionary *transitions = [NSMutableDictionary dictionary];
-  NSDictionary *begins = [self answerForTransition:
-    [timeline transitionBeforeClip: clip] ?: clip.transitionIn];
-  NSDictionary *ends = [self answerForTransition: clip.transitionOut];
+  NSDictionary *begins = [self answerForTransitionAtEdge: VETransitionEdgeIn
+    ofClip: clip inTimeline: timeline];
+  NSDictionary *ends = [self answerForTransitionAtEdge: VETransitionEdgeOut
+    ofClip: clip inTimeline: timeline];
   if (begins != nil)
     transitions[@"in"] = begins;
   if (ends != nil)

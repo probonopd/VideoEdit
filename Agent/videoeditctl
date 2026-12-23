@@ -55,12 +55,17 @@ class Client:
     So VideoEdit can be quit and started again meanwhile, and no silent
     connection takes a place."""
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, session=None):
         self.path = path or socket_path()
+        # What the user has allowed holds for a session; without one, for a
+        # single request.
+        self.session = session
 
     def call(self, method, params=None):
-        line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
-                           "params": params or {}}).encode("utf-8") + b"\n"
+        request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+        if self.session is not None:
+            request["session"] = self.session
+        line = json.dumps(request).encode("utf-8") + b"\n"
         if len(line) > MAXIMUM_REQUEST_BYTES:
             raise VideoEditError(-32600, "The request has %d bytes; %d are the most." %
                                  (len(line), MAXIMUM_REQUEST_BYTES))

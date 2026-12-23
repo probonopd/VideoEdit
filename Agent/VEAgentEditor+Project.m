@@ -128,7 +128,7 @@ static NSString *Place(VETrack *track, VEAgentStep *step)
                               (long)width, (long)height]];
   if (rate)
     [how addObject: [NSString stringWithFormat: @"%@ fps",
-                              VEAgentRounded(fps, 3)]];
+                              VEAgentNumberText(fps, 3)]];
   step.text = [NSString stringWithFormat: @"The film has %@.",
                         [how componentsJoinedByString: @" at "]];
   return [[[VESetFormatCommand alloc] initWithProject: step.project

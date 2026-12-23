@@ -8,7 +8,10 @@
 
 #import "VEClip.h"
 #import "VEClip+Keystrokes.h"
+#import "VESubtitle.h"
+#import "VETimeMap.h"
 #import "VETimeline.h"
+#import "VETimelineMarker.h"
 #import "VETrack.h"
 
 #include <math.h>
@@ -184,6 +187,94 @@ static const double kSame = 1e-4;
   for (VETrack *track in _timeline.tracks)
     if (track.kind == VETrackKindTitles)
       [self sortClipsOn: track];
+}
+
+@end
+
+@implementation VENoteTies
+{
+  VETimeline *_timeline;
+  VETimeMap *_map;
+  NSArray<VETimelineMarker *> *_markers;
+  NSArray<NSNumber *> *_times;
+  NSArray<VESubtitle *> *_subtitles;
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline
+{
+  return [self initWithTimeline: timeline map: nil];
+}
+
+- (instancetype)initWithTimeline:(VETimeline *)timeline map:(VETimeMap *)map
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _timeline = timeline;
+      _markers = [timeline.markers copy];
+      _times = [[timeline.markers valueForKey: @"time"] copy];
+      _subtitles = [[timeline.owner subtitles] copy];
+      if ([_markers count] + [_subtitles count] > 0)
+        _map = map != nil ? [map retain]
+          : [[VETimeMap alloc] initWithTrack: timeline.mainTrack];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_map release];
+  [_markers release];
+  [_times release];
+  [_subtitles release];
+  [super dealloc];
+}
+
+- (void)follow
+{
+  [_map update];
+  if (![_map isUsable])
+    return;
+  for (NSUInteger i = 0; i < [_markers count]; i++)
+    {
+      double old = [_times[i] doubleValue];
+      double time = [_map timeNow: old wasCut: NULL];
+      _markers[i].time = fabs(time - old) < kSame ? old : time;
+    }
+  if ([_subtitles count] == 0)
+    return;
+  NSMutableArray<VESubtitle *> *now = [NSMutableArray array];
+  BOOL changed = NO;
+  for (VESubtitle *subtitle in _subtitles)
+    {
+      double length = subtitle.endTime - subtitle.startTime;
+      double left = [_map lengthNowFrom: subtitle.startTime
+                                     to: subtitle.endTime];
+      double start = [_map timeNow: subtitle.startTime wasCut: NULL];
+      if (fabs(left - length) < kSame
+          && fabs(start - subtitle.startTime) < kSame)
+        {
+          [now addObject: subtitle];
+          continue;
+        }
+      changed = YES;
+      if (left < MIN(kShortest, length) - kSame)
+        continue;
+      VESubtitle *moved = [[subtitle copy] autorelease];
+      moved.startTime = start;
+      moved.endTime = start + left;
+      [now addObject: moved];
+    }
+  if (changed)
+    [_timeline.owner setSubtitles: now];
+}
+
+- (void)restore
+{
+  for (NSUInteger i = 0; i < [_markers count]; i++)
+    _markers[i].time = [_times[i] doubleValue];
+  if ([_subtitles count] > 0)
+    [_timeline.owner setSubtitles: _subtitles];
 }
 
 @end

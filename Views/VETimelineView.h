@@ -7,6 +7,7 @@
 #import <AppKit/AppKit.h>
 
 #import "VETimelineLayout.h"
+#import "VETimeRange.h"
 #import "VETransitionModel.h"
 
 @class VEProject;
@@ -41,6 +42,8 @@
 - (void)timelineViewDidRequestPreviousEdit:(id)view;
 - (void)timelineViewDidRequestTrimStartToPlayhead:(id)view;
 - (void)timelineViewDidRequestTrimEndToPlayhead:(id)view;
+- (void)timelineViewDidRequestMarkIn:(id)view;
+- (void)timelineViewDidRequestMarkOut:(id)view;
 /* Moves the selected clips on their tracks by whole frames. */
 - (void)timelineView:(id)view requestNudgeByFrames:(NSInteger)frames;
 /* Multicam: the number keys cut to the camera on V1, V2, ... */
@@ -160,6 +163,14 @@
                                   atX:(CGFloat)startX;
 
 @property (nonatomic, assign) double playheadTime;
+
+/* Where the range that is worked on begins and ends; NAN when not set. Like
+ * the playhead and the selection they are no part of the film. */
+@property (nonatomic, assign) double inPoint;
+@property (nonatomic, assign) double outPoint;
+/* From one to the other; a missing one is the beginning or the end of the
+ * film. nil when none is set or nothing of the film is between them. */
+- (VETimeRange *)markedRange;
 @property (nonatomic, copy) NSArray<NSString *> *selectedClipIDs;
 @property (nonatomic, assign, getter=isSnappingEnabled) BOOL snappingEnabled;
 @property (nonatomic, assign) double gridInterval;

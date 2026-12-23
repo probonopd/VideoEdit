@@ -5,6 +5,7 @@
  */
 
 #import "TimelineController.h"
+#import "TimelineController+Range.h"
 #import "TimelineController+Adding.h"
 #import "TimelineController+ClipSettings.h"
 
@@ -1363,6 +1364,16 @@ static const double kFreezeFrameSeconds = 2.0;
 
 - (void)transitionPickerDidCancel
 {
+}
+
+- (void)timelineViewDidRequestMarkIn:(id)view
+{
+  [self markIn: view];
+}
+
+- (void)timelineViewDidRequestMarkOut:(id)view
+{
+  [self markOut: view];
 }
 
 - (void)timelineViewDidRequestTrimStartToPlayhead:(id)view

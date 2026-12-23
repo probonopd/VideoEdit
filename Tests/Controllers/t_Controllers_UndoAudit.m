@@ -27,6 +27,7 @@
 #import "MediaLibraryController.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VERemoveRangeCommand.h"
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
 #import "VETrack.h"
@@ -58,6 +59,12 @@
 
 static VideoDocument *document = nil;
 static NSMutableSet *auditedCommands = nil;
+@interface TimelineController (Audited)
+- (void)placeAssets:(NSArray<VEMediaAsset *> *)dropped
+             atTime:(double)time
+      onTrackWithID:(NSString *)trackID;
+@end
+
 static NSMutableSet *auditedRequests = nil;
 
 /* A copy of the project that later edits cannot reach. */
@@ -527,10 +534,38 @@ static void auditTimeline(void)
   auditRequest(@"timelineView:requestTrimClipWithID:edge:toTime:", ^{
     [controller timelineView: view requestTrimClipWithID: beach
                         edge: VETrimEdgeRight toTime: 4.0]; });
+  /* What the drop of files does once they are read. */
+  VEMediaAsset *dropped = [[[VEMediaAsset alloc] init] autorelease];
+  dropped.uniqueID = @"dropped";
+  dropped.name = @"dropped";
+  dropped.mediaType = VEMediaTypeVideo;
+  dropped.durationSeconds = 3.0;
+  auditRequest(@"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", ^{
+    [controller placeAssets: @[ dropped ] atTime: 4.0
+              onTrackWithID: timeline.mainTrack.uniqueID]; });
   auditRequest(@"timelineView:requestInsertOfAssetsWithIDs:"
                @"atTime:onTrackWithID:", ^{
     [controller timelineView: view requestInsertOfAssetsWithIDs: @[ @"dog" ]
                       atTime: 9.0 onTrackWithID: overlayTrack]; });
+  /* Files are read before they come into the film. */
+  NSString *photo = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-undo-audit-%d.png", (int)getpid()]];
+  NSBitmapImageRep *dots = [[[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL pixelsWide: 64 pixelsHigh: 36
+               bitsPerSample: 8 samplesPerPixel: 3 hasAlpha: NO isPlanar: NO
+              colorSpaceName: NSCalibratedRGBColorSpace
+                 bytesPerRow: 0 bitsPerPixel: 0] autorelease];
+  memset([dots bitmapData], 128, [dots bytesPerRow] * 36);
+  [[dots representationUsingType: NSPNGFileType properties: @{}]
+    writeToFile: photo atomically: YES];
+  auditRequest(@"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", ^{
+    [controller timelineView: view
+        requestInsertOfFiles: @[ [NSURL fileURLWithPath: photo] ]
+                      atTime: 9.0 onTrackWithID: overlayTrack];
+    for (int i = 0; i < 600 && ![document.commandStack canUndo]; i++)
+      [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow: 0.1]]; });
+  [[NSFileManager defaultManager] removeItemAtPath: photo error: NULL];
 
   selectClips(@[ @"dog" ]);
   audit(@"A transition from the picker", ^{
@@ -672,6 +707,10 @@ static void auditLibraryAndPanels(void)
                                                text: @"Hello"];
   auditCommand(@"Subtitles", [[VESetSubtitlesCommand alloc]
     initWithProject: project subtitles: @[ hello ] name: @"Subtitles"]);
+  auditCommand(@"Ripple Delete Range", [[VERemoveRangeCommand alloc]
+    initWithProject: project from: 1.0 to: 2.0 closesGap: YES]);
+  auditCommand(@"Lift Range", [[VERemoveRangeCommand alloc]
+    initWithProject: project from: 1.0 to: 2.0 closesGap: NO]);
   auditCommand(@"The mixer", [[VETrackStateCommand alloc]
     initWithTimeline: project.timeline
              trackID: [project.timeline trackForKind: VETrackKindMusic].uniqueID
@@ -802,10 +841,7 @@ static void auditDragsOfClips(NSArray *names)
 
 #pragma mark - Nothing left out
 
-/* Requests of the timeline view that are not edits, see UNDO.md. While an
- * edge is dragged the viewer shows a copy of the film; the edit comes with
- * the release. Files that are dropped are read in the background first;
- * t_Controllers_MediaDrop undoes and redoes that. */
+/* Requests of the timeline view that are not edits, see UNDO.md. */
 static NSSet *requestsThatAreNoEdits(void)
 {
   return [NSSet setWithObjects:
@@ -815,12 +851,16 @@ static NSSet *requestsThatAreNoEdits(void)
     @"timelineViewDidRequestSelectAll:", @"timelineViewDidRequestUndo:",
     @"timelineViewDidRequestRedo:", @"timelineViewDidRequestZoomToFit:",
     @"timelineViewDidRequestNextEdit:", @"timelineViewDidRequestPreviousEdit:",
-    @"timelineView:requestResizeTrackWithID:toHeight:",
-    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:",
     @"timelineView:isTrimmingClipWithID:edge:toTime:",
     @"timelineViewDidEndTrimming:",
     @"timelineView:didSelectSubtitleWithID:opens:",
-    @"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", nil];
+    @"timelineViewDidRequestMarkIn:", @"timelineViewDidRequestMarkOut:",
+    @"timelineView:requestResizeTrackWithID:toHeight:",
+    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:",
+    /* Only the viewer shows where the end would be. */
+    @"timelineView:isTrimmingClipWithID:edge:toTime:",
+    @"timelineViewDidEndTrimming:",
+    @"timelineView:didSelectSubtitleWithID:opens:", nil];
 }
 
 static NSArray *requestsLeftOut(void)
