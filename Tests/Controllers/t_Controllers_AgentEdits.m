@@ -373,9 +373,13 @@ static void testSpeedAndSound(void)
   NSDictionary *faster = Alone(@"Speed", @[
     @{ @"op": @"setSpeed", @"clips": @[ @"rec" ], @"speed": @4,
        @"keepPitch": @NO } ]);
-  PASS([faster[@"warnings"] count] == 2 && [faster[@"warnings"][1]
-         rangeOfString: @"on A1 at 7 s"].location != NSNotFound,
-       "clips that run into each other are mentioned");
+  PASS_EQUAL([faster[@"warnings"] componentsJoinedByString: @"/"],
+    @"A clip on A1 now begins at 20 s, 13 s later than its picture, because "
+    @"the clip before it ends there./A clip on A1 now begins at 26 s, 11 s "
+    @"later than its picture, because the clip before it ends there.",
+    "clips that give way to others are mentioned");
+  PASS_EQUAL(Places(VETrackKindMusic), @"0-20 20-26 26-36",
+             "instead of lying under them");
   PASS_EQUAL(Places(VETrackKindMain), @"0-5 5-15 15-19", "");
   PASS(!Find(@"rec").keepsPitch, "with the pitch");
   MakeProject();

@@ -9,6 +9,7 @@
 #import "VEAgentControllerPrivate.h"
 #import "VEAgentSupport.h"
 #import "VEBatchCommand.h"
+#import "VEEditingCommands.h"
 #import "VEProject.h"
 #import "VideoDocument.h"
 
@@ -203,11 +204,30 @@ const NSUInteger VEMostOperations = 500;
           overlaps[[NSString stringWithFormat: @"%@ %@", clips[i].uniqueID,
                              clips[j].uniqueID]] =
             [NSString stringWithFormat: @"Two clips now lie over each other "
-              @"on %@ at %@, because clips moved along with their pictures. "
-              @"Move or trim one of them.", [timeline nameForTrack: track],
+              @"on %@ at %@. Move or trim one of them.",
+              [timeline nameForTrack: track],
               VESeconds(clips[j].timelineStart)];
     }
   return overlaps;
+}
+
+/* Clips that moved along with the storyline and could not stay over their
+ * picture, with the seconds that they begin later. */
++ (NSArray<NSString *> *)textsOfDelays:(NSDictionary<NSString *, NSNumber *> *)
+  delays in:(VETimeline *)timeline
+{
+  NSMutableArray *texts = [NSMutableArray array];
+  for (NSString *clipID in delays)
+    {
+      VEClip *clip = [timeline clipWithID: clipID];
+      if (clip != nil)
+        [texts addObject: [NSString stringWithFormat: @"A clip on %@ now "
+          @"begins at %@, %@ later than its picture, because the clip before "
+          @"it ends there.",
+          [timeline nameForTrack: [timeline trackContainingClipID: clipID]],
+          VESeconds(clip.timelineStart), VESeconds([delays[clipID] doubleValue])]];
+    }
+  return [texts sortedArrayUsingSelector: @selector(compare:)];
 }
 
 + (NSDictionary *)answerForOperations:(NSArray *)ops
@@ -226,7 +246,19 @@ const NSUInteger VEMostOperations = 500;
     project: project changes: changes run: run error: error];
   if (batch == nil)
     return nil;
+  NSMutableDictionary<NSString *, NSNumber *> *delays =
+    [NSMutableDictionary dictionary];
+  id listener = [[NSNotificationCenter defaultCenter]
+    addObserverForName: VEClipsGaveWayNotification
+                object: project.timeline
+                 queue: nil
+            usingBlock: ^(NSNotification *note) {
+    for (NSString *clipID in [note userInfo])
+      delays[clipID] = @([delays[clipID] doubleValue]
+                         + [[note userInfo][clipID] doubleValue]);
+  }];
   BOOL done = execute(batch);
+  [[NSNotificationCenter defaultCenter] removeObserver: listener];
   [run end];
   if (!done)
     {
@@ -243,9 +275,12 @@ const NSUInteger VEMostOperations = 500;
   NSMutableDictionary *overlaps = [NSMutableDictionary
     dictionaryWithDictionary: [self overlapsIn: project.timeline]];
   [overlaps removeObjectsForKeys: [overlapsBefore allKeys]];
-  if ([overlaps count] > 0)
-    answer[@"warnings"] = [[overlaps allValues]
-      sortedArrayUsingSelector: @selector(compare:)];
+  NSArray<NSString *> *warnings =
+    [[[overlaps allValues] sortedArrayUsingSelector: @selector(compare:)]
+      arrayByAddingObjectsFromArray:
+        [self textsOfDelays: delays in: project.timeline]];
+  if ([warnings count] > 0)
+    answer[@"warnings"] = warnings;
   if ([[run names] count] > 0)
     answer[@"names"] = [run names];
   return answer;

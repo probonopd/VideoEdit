@@ -6,6 +6,7 @@
 
 #import "VEShortenWaitingCommand.h"
 #import "VEClip.h"
+#import "VEEditingCommands.h"
 #import "VEKeyframes.h"
 #import "VETimeline.h"
 #import "VETrack.h"
@@ -160,6 +161,8 @@
       [self fadeAround: clipID];
   for (NSString *sound in silenced)
     [_timeline dropClipWithID: sound];
+  VEClipRoom *room =
+    [[[VEClipRoom alloc] initWithTimeline: _timeline] autorelease];
   for (VETrack *track in _timeline.tracks)
     if (track != _timeline.mainTrack)
       for (VEClip *clip in track.clips)
@@ -172,6 +175,7 @@
     }
   else
     [_timeline removeClipsClosingGap: pictures];
+  [room makeRoomExceptForClips: nil];
   return YES;
 }
 
