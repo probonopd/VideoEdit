@@ -1052,7 +1052,6 @@
 "Add Video Effect" = "Videoeffekt hinzufügen";
 "Add Audio Effect" = "Audioeffekt hinzufügen";
 "Change Audio Effect" = "Audioeffekt ändern";
-"Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction" = "Einen Audioeffekt für den Clip wählen, etwa Kompressor, Hall oder Rauschminderung";
 "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue" = "Farbkorrektur mit Lift, Gamma und Gain. Sie stellen Schatten, Mitteltöne und Lichter für Rot, Grün und Blau ein";
 "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera" = "Die Datei der Lookup-Tabelle (LUT) wählen. Sie ersetzt jede Farbe durch eine andere, für einen fertigen Look oder für Log-Aufnahmen einer Kamera";
 "Still Duration:" = "Standbilddauer:";
@@ -1085,7 +1084,6 @@
 "Group of pictures: the frames from one complete picture in a file to the next. Short ones are easier to seek in, long ones make smaller files." = "Group of Pictures: die Bilder von einem vollständigen Bild einer Datei bis zum nächsten. In kurzen lässt sich leichter springen, lange machen kleinere Dateien.";
 "Raises or lowers the level of the audio, in decibels, before the volume. Use it for a recording that is too quiet." = "Hebt oder senkt den Pegel des Tons in Dezibel, noch vor der Lautstärke. Für Aufnahmen, die zu leise sind.";
 "A title at the bottom of the picture, usually with the name of the person who speaks." = "Ein Titel am unteren Bildrand, meist mit dem Namen der Person, die spricht.";
-"Removes steady noise such as hiss or hum from a recording. Too much makes voices sound hollow." = "Entfernt gleichmäßige Geräusche wie Rauschen oder Brummen aus einer Aufnahme. Zu viel davon lässt Stimmen hohl klingen.";
 "The echo of a room. Makes a dry recording sound as if it was made in a hall." = "Der Nachhall eines Raums. Lässt eine trockene Aufnahme klingen, als wäre sie in einem Saal entstanden.";
 "Several cameras filmed the same scene. Synchronize them by their sound, then cut from one angle to the other while watching." = "Mehrere Kameras haben dieselbe Szene gefilmt. Synchronisieren Sie sie über den Ton und schneiden Sie dann beim Ansehen von einem Blickwinkel zum anderen.";
 "The clips could not be synchronized." = "Die Clips konnten nicht synchronisiert werden.";

@@ -1052,7 +1052,6 @@
 "Add Video Effect" = "Add Video Effect";
 "Add Audio Effect" = "Add Audio Effect";
 "Change Audio Effect" = "Change Audio Effect";
-"Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction" = "Choose an audio effect for the clip, such as a Compressor, Reverb or Noise Reduction";
 "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue" = "Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue";
 "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera" = "Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera";
 "Still Duration:" = "Still Duration:";
@@ -1085,7 +1084,6 @@
 "Group of pictures: the frames from one complete picture in a file to the next. Short ones are easier to seek in, long ones make smaller files." = "Group of pictures: the frames from one complete picture in a file to the next. Short ones are easier to seek in, long ones make smaller files.";
 "Raises or lowers the level of the audio, in decibels, before the volume. Use it for a recording that is too quiet." = "Raises or lowers the level of the audio, in decibels, before the volume. Use it for a recording that is too quiet.";
 "A title at the bottom of the picture, usually with the name of the person who speaks." = "A title at the bottom of the picture, usually with the name of the person who speaks.";
-"Removes steady noise such as hiss or hum from a recording. Too much makes voices sound hollow." = "Removes steady noise such as hiss or hum from a recording. Too much makes voices sound hollow.";
 "The echo of a room. Makes a dry recording sound as if it was made in a hall." = "The echo of a room. Makes a dry recording sound as if it was made in a hall.";
 "Several cameras filmed the same scene. Synchronize them by their sound, then cut from one angle to the other while watching." = "Several cameras filmed the same scene. Synchronize them by their sound, then cut from one angle to the other while watching.";
 "The clips could not be synchronized." = "The clips could not be synchronized.";
