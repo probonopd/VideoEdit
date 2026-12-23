@@ -39,6 +39,12 @@ int main(int argc, char **argv)
       [pool drain];
       return 0;
     }
+  /* The released GNUstep (base 1.31.1) can stop for good at the start: a
+   * worker thread that is first to use a file handle sets up the classes
+   * behind it, which read the defaults, while the main thread writes the
+   * defaults and tells one of those classes. Each waits for the other. So
+   * the classes are set up here, before there is a second thread. */
+  [NSFileHandle fileHandleWithNullDevice];
   AppDelegate *delegate = [[AppDelegate alloc] init];
 
   /* The first document controller created becomes the shared one, and

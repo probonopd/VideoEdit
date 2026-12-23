@@ -58,7 +58,7 @@ launch_app -VECaptureSource "screen Entire Screen" \
   -VECaptureShowsKeys YES -VECaptureCountdown 0 \
   -VECaptureFramesPerSecond 30 -VECaptureStopShortcut control+command+Escape
 
-choose_item 1 "Record..."
+choose_item File "Record..."
 drive wait_until --class NSButton --text "Start Recording" --timeout 10 \
   >/dev/null || fail "the recording panel did not open"
 sleep 1
@@ -167,13 +167,13 @@ look_for_secret
 pass "the typed text is in no file, the three shortcuts are"
 
 # All of it is one step.
-drive menu_invoke 2 0 >/dev/null
+choose_item Edit Undo
 i=0
 until [ "$(film_seconds)" -eq 0 ]; do
   i=$((i + 1)); [ $i -lt 20 ] || fail "undo left something in the film"
   sleep 0.5
 done
-drive menu_invoke 2 1 >/dev/null
+choose_item Edit Redo
 i=0
 until [ "$(film_seconds)" -eq "$FILM" ]; do
   i=$((i + 1)); [ $i -lt 20 ] || fail "redo did not bring it back"
@@ -181,7 +181,7 @@ until [ "$(film_seconds)" -eq "$FILM" ]; do
 done
 pass "one undo takes the recording out and redo brings it back"
 
-choose_item 1 Export...
+choose_item File Export...
 drive wait_until --class NSButton --text Export --window "Export Movie" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 FIELD=$(drive get_full_tree | awk -F'\t' \

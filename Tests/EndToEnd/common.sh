@@ -95,13 +95,15 @@ hidden_flag() {
     '$2 == "NSButton" && $3 == t { print $7; exit }'
 }
 
-# Chooses an item of a top level menu by its place in the menu bar and its
-# title; the place of an item changes with every new command.
+# Chooses an item of a top level menu by the titles of both. Their places
+# differ: every new command moves the items, and where the menu is not a bar
+# GNUstep takes the application's own menu apart, so that File comes first.
 choose_item() {
-  item=$(drive menu | awk -F'\t' -v m="$1" -v t="$2" \
-    '$1 == 0 { top = $2 } $1 == 1 && top == m && $3 == t { print $2; exit }')
-  [ -n "$item" ] || fail "no menu item \"$2\""
-  drive menu_invoke "$1" "$item" >/dev/null
+  places=$(drive menu | awk -F'\t' -v m="$1" -v t="$2" \
+    '$1 == 0 { top = $3; place = $2 }
+     $1 == 1 && top == m && $3 == t { print place, $2; exit }')
+  [ -n "$places" ] || fail "no menu item \"$2\" in \"$1\""
+  drive menu_invoke $places >/dev/null
 }
 
 # X11 coordinates of the centre of a widget's screen_frame; GNUstep's y

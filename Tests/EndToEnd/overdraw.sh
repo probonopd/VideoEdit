@@ -59,7 +59,7 @@ capture() {
 
 redisplay_unchanged() {
   for i in 1 2 3 4 5; do
-    choose_item 2 "Deselect All"
+    choose_item Edit "Deselect All"
     sleep 0.5
   done
   sleep 2
