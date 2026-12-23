@@ -15,7 +15,7 @@ APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Model/*.m) \
 	$(wildcard $(APP_ROOT)/Commands/*.m) \
 	$(wildcard $(APP_ROOT)/Engine/*.m) \
-	$(wildcard $(APP_ROOT)/Workers/*.m) \
+	$(filter-out $(UPLOAD_WORKERS),$(wildcard $(APP_ROOT)/Workers/*.m)) \
 	$(wildcard $(APP_ROOT)/Views/*.m) \
 	$(wildcard $(APP_ROOT)/Controllers/*.m) \
 	$(filter-out $(UPLOAD_PANELS),$(wildcard $(APP_ROOT)/Panels/*.m)) \
@@ -23,7 +23,7 @@ APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Agent/*.m)
 
 ifneq ($(youtube),no)
-APP_SOURCES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS)
+APP_SOURCES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS) $(UPLOAD_WORKERS)
 endif
 
 APP_INCLUDE_DIRS = \

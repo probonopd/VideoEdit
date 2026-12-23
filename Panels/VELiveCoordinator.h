@@ -6,7 +6,7 @@
 
 #import <AppKit/AppKit.h>
 
-@class VECaptureFeed;
+@class VELiveFeed;
 @class VELivePlan;
 @class VELiveSender;
 
@@ -36,7 +36,7 @@
                    rate:(int)framesPerSecond
                hasSound:(BOOL)hasSound
                progress:(void (^)(NSString *sentence))progress
-             completion:(void (^)(VECaptureFeed *feed,
+             completion:(void (^)(VELiveFeed *feed,
                                   NSError *error))completion;
 /* Gives up a stream that is being connected or that runs, without a
  * report: the recording did not begin. */

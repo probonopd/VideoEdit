@@ -16,7 +16,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "VECaptureController.h"
-#import "VECaptureFeed.h"
+#import "VELiveFeed.h"
 #import "VECapturePanel.h"
 #import "VECaptureSession.h"
 #import "VECaptureSource.h"

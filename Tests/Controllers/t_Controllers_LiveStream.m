@@ -17,7 +17,7 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
-#import "VECaptureFeed.h"
+#import "VELiveFeed.h"
 #import "VECaptureSession.h"
 #import "VEJackLink.h"
 #import "VELiveSender.h"
@@ -132,7 +132,7 @@ static VELiveQuality *Lightest(void)
   return [[VELiveQuality allQualities] firstObject];
 }
 
-static VECaptureSetup *SetupWithSound(VECaptureFeed *feed)
+static VECaptureSetup *SetupWithSound(VELiveFeed *feed)
 {
   VECaptureSetup *setup = [[VECaptureSetup new] autorelease];
   setup.source = [VECaptureSource sourceWithKind: VECaptureKindArea
@@ -150,7 +150,7 @@ static VECaptureSetup *SetupWithSound(VECaptureFeed *feed)
 
 static void CheckArguments(void)
 {
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [folder stringByAppendingPathComponent: @"f0"]
           hasSound: YES] autorelease];
   VELiveQuality *quality = [VELiveQuality qualityWithID: @"1080p30-14"];
@@ -213,7 +213,7 @@ static void CheckMeasuredRun(double seconds)
                                                  tls: NO];
   VEUploadStore *store = VEUploadTestStore();
   NSError *error = nil;
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [store.directory stringByAppendingPathComponent: @"feed"]
           hasSound: YES] autorelease];
   PASS([store prepare: &error] && [feed open: &error], "the feed opens (%s)",
@@ -375,7 +375,7 @@ static void CheckTrouble(void)
                                                  tls: NO];
   VEUploadStore *store = VEUploadTestStore();
   NSError *error = nil;
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [store.directory stringByAppendingPathComponent: @"feed"]
           hasSound: YES] autorelease];
   [store prepare: NULL];
@@ -479,10 +479,10 @@ static void CheckTrouble(void)
 #pragma mark - A wrong key, a wrong certificate
 
 static VELiveSender *SenderTo(VELiveTestGate *gate, NSString *key,
-                              VECaptureFeed **feedOut)
+                              VELiveFeed **feedOut)
 {
   VEUploadStore *store = VEUploadTestStore();
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [store.directory stringByAppendingPathComponent: @"feed"]
           hasSound: NO] autorelease];
   [store prepare: NULL];
@@ -497,7 +497,7 @@ static VELiveSender *SenderTo(VELiveTestGate *gate, NSString *key,
 
 static void CheckRefusals(void)
 {
-  VECaptureFeed *feed = nil;
+  VELiveFeed *feed = nil;
   VELiveTestGate *gate = [VELiveTestGate gateWithKey: kKey
     directory: [folder stringByAppendingPathComponent: @"wrong"] tls: NO];
   VELiveSender *sender = SenderTo(gate, @"another-key", &feed);

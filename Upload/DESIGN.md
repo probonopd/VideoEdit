@@ -306,9 +306,9 @@ Key, which needs no request at all.
 
 ### What is where
 
-- `Workers/VECaptureFeed`: named pipes in a folder for the user alone and
-  a thread that empties them. Built always; does nothing unless a
-  `VECaptureSetup` has a `feed`.
+- `Workers/VELiveFeed`: named pipes in a folder for the user alone and
+  a thread that empties them. `VECaptureSession` uses it, inside
+  `#if VE_UPLOAD`, only when a `VECaptureSetup` has a `feed`.
 - `Workers/VELiveSender`: the FFmpeg that encodes and sends, started
   again when it dies.
 - `Upload/VELiveSettings`: qualities, the suggestion, the checks of server
@@ -472,8 +472,8 @@ Record window does, when it is visible.
 ## Build option
 
 `make youtube=no` builds VideoEdit without any of this: no `Upload/*.m`, no
-`Panels/VEUpload*.m`, no `Panels/VELive*.m`, no live sender, no button in
-the Record window, no libcurl, no menu item, no texts (they are in the
+`Panels/VEUpload*.m`, no `Panels/VELive*.m`, no `Workers/VELive*.m`, no
+button in the Record window, no libcurl, no menu item, no texts (they are in the
 table `Upload.strings`, which is then not installed). The option is written
 into `VEBuildOptions.h` whenever it changes, and the few shared sources that
 look at `VE_UPLOAD` include that file, so switching rebuilds exactly them.

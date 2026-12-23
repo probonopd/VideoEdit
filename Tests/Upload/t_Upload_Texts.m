@@ -48,10 +48,10 @@ static NSSet *Keys(void)
                        @"../../Panels/VEHelpPanel.m",
                        @"../../Controllers/AppDelegate.m",
                        /* The live stream. */
-                       @"../../Panels/VECapturePanel.m",
-                       @"../../Workers/VELiveSender.m" ];
+                       @"../../Panels/VECapturePanel.m" ];
   shared = [shared arrayByAddingObjectsFromArray:
-    Sources(@[ @"../../Upload", @"../../Panels" ], @"VELive")];
+    Sources(@[ @"../../Upload", @"../../Panels", @"../../Workers" ],
+            @"VELive")];
   for (NSString *path in [Sources(@[ @"../../Upload", @"../../Panels" ],
                                   @"VEUpload")
          arrayByAddingObjectsFromArray: shared])

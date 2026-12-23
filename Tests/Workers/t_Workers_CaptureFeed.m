@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The copy of a recording for another program (VECaptureFeed), as a live
+/* The copy of a recording for another program (VELiveFeed), as a live
  * stream needs it. Above all: a recording without one is asked for with
  * exactly the arguments it had before there was such a thing, and a
  * recording with one loses nothing, whatever the reader of the copy does:
@@ -13,7 +13,10 @@
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
-#import "VECaptureFeed.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VELiveFeed.h"
+#endif
 #import "VECaptureSession.h"
 #import "VEToolLocator.h"
 #import "NSTask+VELaunch.h"
@@ -168,10 +171,12 @@ static void CheckSameAsBefore(void)
     }
 }
 
+/* The rest only in a build with the live stream. */
+#if VE_UPLOAD
 static void CheckArgumentsWithFeed(void)
 {
   NSString *place = [folder stringByAppendingPathComponent: @"args"];
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: place hasSound: YES] autorelease];
   NSArray *setups = Setups();
   VECaptureSetup *screen = setups[0];
@@ -225,7 +230,7 @@ static void CheckArgumentsWithFeed(void)
   PASS([Arguments(audio) isEqual: alone],
        "sound alone has no feed: there is no picture to send");
 
-  PASS([[VECaptureFeed teeEscaped: @"/a b/it's [x]|y\\z"]
+  PASS([[VELiveFeed teeEscaped: @"/a b/it's [x]|y\\z"]
          isEqualToString: @"/a\\ b/it\\'s\\ \\[x\\]\\|y\\\\z"],
        "a file name is escaped for tee");
 }
@@ -308,7 +313,7 @@ static double Span(NSString *path)
   return most > least ? most - least : 0.0;
 }
 
-static NSTask *StartReader(VECaptureFeed *feed, NSString *into)
+static NSTask *StartReader(VELiveFeed *feed, NSString *into)
 {
   NSTask *task = [[NSTask new] autorelease];
   [task setLaunchPath: [VEToolLocator pathOfExecutable: @"ffmpeg"]];
@@ -324,7 +329,7 @@ static NSTask *StartReader(VECaptureFeed *feed, NSString *into)
 static void Record(Reader reader, const char *name, NSString *place)
 {
   NSString *private = [place stringByAppendingPathComponent: @"feed"];
-  VECaptureFeed *feed = nil;
+  VELiveFeed *feed = nil;
   NSTask *task = nil;
   NSString *copy = [place stringByAppendingPathComponent: @"copy.mkv"];
   NSError *error = nil;
@@ -332,7 +337,7 @@ static void Record(Reader reader, const char *name, NSString *place)
     withIntermediateDirectories: YES attributes: nil error: NULL];
   if (reader != NoFeed)
     {
-      feed = [[[VECaptureFeed alloc] initWithFolder: private hasSound: NO]
+      feed = [[[VELiveFeed alloc] initWithFolder: private hasSound: NO]
                autorelease];
       /* So that it is full within the seconds of this test. */
       feed.room = 1024 * 1024;
@@ -413,7 +418,7 @@ static void CheckPause(void)
   NSString *place = [folder stringByAppendingPathComponent: @"pause it's"];
   NSString *copy = [place stringByAppendingPathComponent: @"copy.mkv"];
   NSError *error = nil;
-  VECaptureFeed *feed = [[[VECaptureFeed alloc]
+  VELiveFeed *feed = [[[VELiveFeed alloc]
     initWithFolder: [place stringByAppendingPathComponent: @"feed [1]"]
           hasSound: NO] autorelease];
   PASS([feed open: &error], "a feed in a folder with an odd name opens");
@@ -469,6 +474,8 @@ static void CheckPause(void)
        "with pictures all the way (%lu)", (unsigned long)copied);
 }
 
+#endif
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -478,6 +485,7 @@ int main(void)
                             withIntermediateDirectories: YES
                                              attributes: nil error: NULL];
   CheckSameAsBefore();
+#if VE_UPLOAD
   CheckArgumentsWithFeed();
   drawing = YES;
   [NSThread detachNewThreadSelector: @selector(draw) toTarget: [Noise class]
@@ -493,6 +501,7 @@ int main(void)
   CheckPause();
   drawing = NO;
   [NSThread sleepForTimeInterval: 0.2];
+#endif
   [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
   [arp release];
   return 0;

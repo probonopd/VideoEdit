@@ -5,7 +5,10 @@
  */
 
 #import "VECaptureSession.h"
-#import "VECaptureFeed.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VELiveFeed.h"
+#endif
 #import "VECaptureProcess.h"
 #import "VECaptureTools.h"
 #import "VEInputEvents.h"
@@ -99,8 +102,10 @@ static NSString *PartPath(NSString *folder, int number, NSString *what)
   NSPoint _origin;
   /* When FFmpeg was told; 0 when the window never moved. */
   double _movedAt;
+#if VE_UPLOAD
   /* Counts the pauses, for the still picture of a feed. */
   int _stills;
+#endif
 }
 
 @synthesize isPaused = _paused;
@@ -253,11 +258,13 @@ static const double kBetweenMoves = 0.15;
         @"-g", distance,
         @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
         @"-colorspace", @"bt709", @"-color_range", @"tv" ]];
+#if VE_UPLOAD
       if (setup.feed != nil)
         [arguments addObjectsFromArray: [setup.feed
           pictureOutputForFile: PartPath(folder, number, kPicture)
                      container: container startingAt: epoch]];
       else
+#endif
         {
           [arguments addObjectsFromArray: container];
           [arguments addObject: PartPath(folder, number, kPicture)];
@@ -280,10 +287,12 @@ static const double kBetweenMoves = 0.15;
       [numbers addObject: @(input)];
       input++;
     }
+#if VE_UPLOAD
   if (setup.feed != nil && hasPicture)
     [arguments addObjectsFromArray: [setup.feed
       soundOutputForInputs: numbers filter: [self soundFilter]
                 startingAt: epoch]];
+#endif
   return arguments;
 }
 
@@ -438,6 +447,7 @@ static const double kBetweenMoves = 0.15;
     return;
   [self endPart];
   _paused = YES;
+#if VE_UPLOAD
   if (_setup.feed != nil && _setup.source.kind != VECaptureKindAudio)
     {
       int number;
@@ -448,9 +458,12 @@ static const double kBetweenMoves = 0.15;
       [NSThread detachNewThreadSelector: @selector(showStill:)
                                toTarget: self withObject: @(number)];
     }
+#endif
 }
 
 #pragma mark - The still picture of a feed
+
+#if VE_UPLOAD
 
 /* Whoever reads the feed gets the last picture of the part with silence
  * while the recording is paused, so that it need not end. In a thread: the
@@ -478,8 +491,12 @@ static const double kBetweenMoves = 0.15;
   [pool release];
 }
 
+#endif
+
+/* Only a build with the live stream has a feed. */
 - (void)endStill
 {
+#if VE_UPLOAD
   if (_setup.feed == nil)
     return;
   @synchronized (self)
@@ -487,6 +504,7 @@ static const double kBetweenMoves = 0.15;
       _stills++;
       [_setup.feed endStill];
     }
+#endif
 }
 
 - (BOOL)hasEndedPart

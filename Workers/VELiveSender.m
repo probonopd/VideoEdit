@@ -9,7 +9,7 @@
 
 #import "VELiveSender.h"
 #import "VELiveSettings.h"
-#import "VECaptureFeed.h"
+#import "VELiveFeed.h"
 #import "VECaptureProcess.h"
 #import "VEUploadErrors.h"
 #import "VEUploadStore.h"
@@ -30,7 +30,7 @@ static const double kLongestWait = 15.0;
 
 @implementation VELiveSender
 {
-  VECaptureFeed *_feed;
+  VELiveFeed *_feed;
   VELiveQuality *_quality;
   VELiveTarget *_target;
   VEUploadStore *_store;
@@ -68,7 +68,7 @@ static double Now(void)
   return [NSDate timeIntervalSinceReferenceDate];
 }
 
-- (instancetype)initWithFeed:(VECaptureFeed *)feed
+- (instancetype)initWithFeed:(VELiveFeed *)feed
                      quality:(VELiveQuality *)quality
                       target:(VELiveTarget *)target
                        store:(VEUploadStore *)store
@@ -99,7 +99,7 @@ static double Now(void)
 
 #pragma mark - What FFmpeg is asked for
 
-+ (NSArray<NSString *> *)argumentsForFeed:(VECaptureFeed *)feed
++ (NSArray<NSString *> *)argumentsForFeed:(VELiveFeed *)feed
                                   quality:(VELiveQuality *)quality
                                    server:(NSString *)server
                                   keyFile:(NSString *)keyFile

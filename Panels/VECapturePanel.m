@@ -822,7 +822,7 @@ static const CGFloat kControlWidth = 280.0;
            hasSound: setup.microphone != nil || setup.computerSound != nil
            progress: ^(NSString *sentence) {
       [_statusLabel setStringValue: sentence];
-    } completion: ^(VECaptureFeed *feed, NSError *error) {
+    } completion: ^(VELiveFeed *feed, NSError *error) {
       if (!_connecting)
         return;
       _connecting = NO;

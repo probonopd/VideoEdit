@@ -9,7 +9,7 @@
 
 #import <Foundation/Foundation.h>
 
-@class VECaptureFeed;
+@class VELiveFeed;
 @class VELiveQuality;
 @class VELiveTarget;
 @class VEUploadStore;
@@ -26,7 +26,7 @@ typedef NS_ENUM(NSInteger, VELiveSenderState)
   VELiveSenderGaveUp
 };
 
-/* Sends the copy of a recording (VECaptureFeed) as a live stream: an FFmpeg
+/* Sends the copy of a recording (VELiveFeed) as a live stream: an FFmpeg
  * of its own, which gives way to the one that records (nice), codes the
  * picture again at the constant bitrate the service asks for, and speaks
  * RTMPS. When it ends or the connection stands still it is started again,
@@ -37,7 +37,7 @@ typedef NS_ENUM(NSInteger, VELiveSenderState)
  * argument (ps shows those to everybody), no log and no error text. */
 @interface VELiveSender : NSObject
 
-- (instancetype)initWithFeed:(VECaptureFeed *)feed
+- (instancetype)initWithFeed:(VELiveFeed *)feed
                      quality:(VELiveQuality *)quality
                       target:(VELiveTarget *)target
                        store:(VEUploadStore *)store;
@@ -47,7 +47,7 @@ typedef NS_ENUM(NSInteger, VELiveSenderState)
 @property (nonatomic, copy) NSString *certificatesFile;
 
 /* What FFmpeg is asked for. The key is not among it. */
-+ (NSArray<NSString *> *)argumentsForFeed:(VECaptureFeed *)feed
++ (NSArray<NSString *> *)argumentsForFeed:(VELiveFeed *)feed
                                   quality:(VELiveQuality *)quality
                                    server:(NSString *)server
                                   keyFile:(NSString *)keyFile

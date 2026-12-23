@@ -6,7 +6,7 @@
 
 #import "VEBuildOptions.h"
 #import "VELiveCoordinator.h"
-#import "VECaptureFeed.h"
+#import "VELiveFeed.h"
 #import "VEErrorPanel.h"
 #import "VELiveBroadcast.h"
 #import "VELivePanel.h"
@@ -41,7 +41,7 @@ static const double kHolds = 3.0;
 {
   VELivePlan *_plan;
   VELiveEvent *_event;
-  VECaptureFeed *_feed;
+  VELiveFeed *_feed;
   VELiveSender *_sender;
   NSTimer *_timer;
   NSDate *_since;
@@ -59,7 +59,7 @@ static const double kHolds = 3.0;
   int _endings;
   NSTimeInterval _patience;
   void (^_progress)(NSString *);
-  void (^_completion)(VECaptureFeed *, NSError *);
+  void (^_completion)(VELiveFeed *, NSError *);
   VELiveReport *_shown;
   BOOL _showing;
 }
@@ -112,7 +112,7 @@ static const double kHolds = 3.0;
                    rate:(int)framesPerSecond
                hasSound:(BOOL)hasSound
                progress:(void (^)(NSString *))progress
-             completion:(void (^)(VECaptureFeed *, NSError *))completion
+             completion:(void (^)(VELiveFeed *, NSError *))completion
 {
   if (_active)
     [NSException raise: NSInternalInconsistencyException
@@ -210,7 +210,7 @@ static const double kHolds = 3.0;
   NSError *error = nil;
   VEUploadStore *store = [self upload].store;
   [self say: UL(@"Connecting to the server...")];
-  _feed = [[VECaptureFeed alloc]
+  _feed = [[VELiveFeed alloc]
     initWithFolder: [self feedFolder] hasSound: _hasSound];
   if (![store prepare: &error] || ![_feed open: &error])
     {
@@ -293,7 +293,7 @@ static const double kHolds = 3.0;
   if (holds && (_event == nil || _sawActive))
     {
       _connecting = NO;
-      void (^completion)(VECaptureFeed *, NSError *) =
+      void (^completion)(VELiveFeed *, NSError *) =
         [[_completion retain] autorelease];
       [_completion release];
       _completion = nil;
@@ -321,7 +321,7 @@ static const double kHolds = 3.0;
   [_timer invalidate];
   _timer = nil;
   VELiveSender *sender = _sender;
-  VECaptureFeed *feed = _feed;
+  VELiveFeed *feed = _feed;
   VELiveEvent *event = _event;
   _sender = nil;
   _feed = nil;
@@ -357,7 +357,7 @@ static const double kHolds = 3.0;
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   VELiveSender *sender = parts[@"sender"];
-  VECaptureFeed *feed = parts[@"feed"];
+  VELiveFeed *feed = parts[@"feed"];
   /* The feed first: its end is the end of the sender's inputs, which
    * then sends what it has and closes the stream as the server expects.
    * Asked to end while it waits for pictures it would not answer. */
@@ -372,7 +372,7 @@ static const double kHolds = 3.0;
 
 - (void)failWith:(NSError *)error
 {
-  void (^completion)(VECaptureFeed *, NSError *) =
+  void (^completion)(VELiveFeed *, NSError *) =
     [[_completion retain] autorelease];
   [_completion release];
   _completion = nil;
@@ -453,7 +453,7 @@ static NSString *Minutes(double seconds)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   VELiveSender *sender = parts[@"sender"];
-  VECaptureFeed *feed = parts[@"feed"];
+  VELiveFeed *feed = parts[@"feed"];
   VELiveEvent *event = parts[@"event"];
   VELivePlan *plan = parts[@"plan"];
   /* The feed first, see -endParts:. */

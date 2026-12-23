@@ -26,7 +26,7 @@
  * The copy is MPEG-TS: H.264 as it is recorded, and the sounds mixed as
  * AAC. Its times count from the moment the feed was made and go on through
  * pauses, in which a still picture with silence is sent. */
-@interface VECaptureFeed : NSObject
+@interface VELiveFeed : NSObject
 
 /* The folder is made for the user alone if it is not there. */
 - (instancetype)initWithFolder:(NSString *)folder hasSound:(BOOL)hasSound;

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#import "VECaptureFeed.h"
+#import "VELiveFeed.h"
 #import "VECaptureProcess.h"
 #import "VECaptureSession.h"
 #import "VEToolLocator.h"
@@ -44,7 +44,7 @@ static NSString *Seconds(double value)
   return [NSString stringWithUTF8String: text];
 }
 
-@implementation VECaptureFeed
+@implementation VELiveFeed
 {
   NSString *_folder;
   BOOL _hasSound;
@@ -347,7 +347,7 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
     [output appendFormat: @":%@=%@", dropping[i], dropping[i + 1]];
   /* Whatever happens to it, the file goes on. */
   [output appendFormat: @":onfail=ignore]%@",
-          [VECaptureFeed teeEscaped: [self pathOfPipe: name]]];
+          [VELiveFeed teeEscaped: [self pathOfPipe: name]]];
   return output;
 }
 
@@ -359,7 +359,7 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
   for (NSUInteger i = 0; i + 1 < [options count]; i += 2)
     [first appendFormat: @":%@=%@",
            [options[i] substringFromIndex: 1], options[i + 1]];
-  [first appendFormat: @"]%@", [VECaptureFeed teeEscaped: file]];
+  [first appendFormat: @"]%@", [VELiveFeed teeEscaped: file]];
 
   NSString *second = [self teeOutputIntoPipe: @"picture.in"
                                       offset: epoch - _epoch];
