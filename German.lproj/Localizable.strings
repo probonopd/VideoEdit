@@ -116,7 +116,8 @@
 "Entire Screen" = "Ganzer Bildschirm";
 "Exclusion" = "Ausschluss";
 "Exit Full Screen" = "Vollbild beenden";
-"Exit PiP" = "Bild-in-Bild beenden";
+"Drag the playhead to look through the film" = "Die Abspielposition ziehen, um den Film durchzusehen";
+"How loud the film plays here. The film itself and the export stay as they are" = "Wie laut der Film hier abgespielt wird. Der Film selbst und der Export bleiben, wie sie sind";
 "Export" = "Exportieren";
 "Export Complete!" = "Export abgeschlossen!";
 "Export Movie" = "Film exportieren";

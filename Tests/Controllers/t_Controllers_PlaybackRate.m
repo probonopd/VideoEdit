@@ -23,6 +23,7 @@
   double fullSeconds;
   NSSize size;
   NSSize smallest;
+  double volume;
   NSMutableArray<NSNumber *> *frames;
 }
 @end
@@ -76,6 +77,7 @@
   (void)seconds;
   return NO;
 }
+- (void)setPlaybackVolume:(double)newVolume { volume = newVolume; }
 - (void)stopAudioPlayback {}
 @end
 
