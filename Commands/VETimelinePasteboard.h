@@ -19,6 +19,10 @@ extern NSString * const VETimelinePasteboardType;
 
 @interface VETimelinePasteboard : NSObject
 
+/* Uses another pasteboard than the general one, so that tests that run at
+ * the same time do not paste each other's clips; nil goes back. */
++ (void)setPasteboardName:(NSString *)name;
+
 /* Serializes the given clips onto the general pasteboard, and with them
  * the media they use, so that they can go into another project. */
 + (void)copyClips:(NSArray<VEClip *> *)clips

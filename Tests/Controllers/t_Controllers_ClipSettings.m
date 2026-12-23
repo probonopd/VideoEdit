@@ -90,6 +90,8 @@ static void type(NSTextField *field, NSString *text)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [VETimelinePasteboard setPasteboardName:
+    [NSString stringWithFormat: @"VideoEditTest%d", getpid()]];
   [NSApplication sharedApplication];
 
   VideoDocument *document = [VideoDocument new];
