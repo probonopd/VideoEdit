@@ -76,7 +76,7 @@ static const CGFloat kVolumeSliderWidth = 90.0;
 static const CGFloat kFullscreenButtonWidth = 96.0;
 static const CGFloat kRangeButtonWidth = 64.0;
 
-@interface ViewerController ()
+@interface ViewerController () <VEViewerDropTarget>
 - (void)playTick:(NSTimer *)timer;
 - (void)adaptPreviewToFrameTime:(double)seconds;
 - (void)showPictureAtPosition:(double)seconds;
@@ -148,6 +148,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
   NSWindow *_fullscreenWindow;
   VEMediaAsset *_currentAsset;
+
+  /* See -showForNow:atTime:. */
+  id <VEMediaEngine> _momentEngine;
+  VEProject *_momentProject;
+  double _momentTime;
+  BOOL _momentIsDue;
+  BOOL _showsMoment;
 }
 
 @synthesize delegate = _delegate;
@@ -366,6 +373,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)shutdown
 {
   [self pausePlayback];
+  [self forgetMoment];
   if (_fullscreenWindow)
     [self exitFullscreen];
   [[NSNotificationCenter defaultCenter] removeObserver: self];
@@ -423,6 +431,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _frameView = [[VEViewerFrameView alloc]
     initWithFrame: [_stageView bounds]];
   [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  _frameView.dropTarget = self;
   _frameView.keyTarget = self;   // arrow-key frame stepping
   [_frameView retain];          // our ivar claim; hierarchy holds another
   [_stageView addSubview: _frameView];
@@ -886,6 +895,12 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)showPictureAtPosition:(double)seconds
 {
   [self ensureEngine];
+  [self showPictureOf: _engine atTime: seconds];
+  [self updateProblem];
+}
+
+- (void)showPictureOf:(id <VEMediaEngine>)engine atTime:(double)seconds
+{
   NSRect bounds = _frameView.bounds;
   /* Cap the pull resolution so previews stay cheap even when the pane is
    * huge (SPEC 25: reduced preview quality beats a stalled UI). */
@@ -896,12 +911,76 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       w = 320;
       h = 180;
     }
-  [_engine setPreviewSize: NSMakeSize(floor(w * _previewScale),
-                                      floor(h * _previewScale))];
+  [engine setPreviewSize: NSMakeSize(floor(w * _previewScale),
+                                     floor(h * _previewScale))];
+  [_frameView setFrameImage: [engine renderFrameAtTime: seconds]];
+}
 
-  NSImage *frame = [_engine renderFrameAtTime: seconds];
-  [_frameView setFrameImage: frame];
-  [self updateProblem];
+#pragma mark - Another picture for a moment
+
+- (void)showForNow:(VEProject *)project atTime:(double)seconds
+{
+  [self pausePlayback];
+  if (project != _momentProject)
+    {
+      [_momentProject release];
+      _momentProject = [project retain];
+      [_momentEngine release];
+      _momentEngine = nil;
+    }
+  _momentTime = seconds;
+  _showsMoment = YES;
+  /* One picture when the pointer rests or the events are worked off, not
+   * one for every event. */
+  if (_momentIsDue)
+    return;
+  _momentIsDue = YES;
+  [self performSelector: @selector(showMoment) withObject: nil afterDelay: 0.0];
+}
+
+- (void)showMoment
+{
+  _momentIsDue = NO;
+  if (_momentProject == nil)
+    {
+      [self showPictureAtPosition: _momentTime];
+      return;
+    }
+  if (_momentEngine == nil)
+    {
+      VEMLTEngine *engine = [[VEMLTEngine alloc] init];
+      NSError *error = nil;
+      if (![engine synchronizeWithProject: _momentProject error: &error])
+        {
+          NSLog(@"ViewerController: no picture of the clip (%@)",
+                [error localizedDescription]);
+          [engine release];
+          return;
+        }
+      _momentEngine = engine;
+    }
+  [self showPictureOf: _momentEngine atTime: _momentTime];
+}
+
+- (void)forgetMoment
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(showMoment)
+                                             object: nil];
+  _momentIsDue = NO;
+  _showsMoment = NO;
+  [_momentProject release];
+  _momentProject = nil;
+  [_momentEngine release];
+  _momentEngine = nil;
+}
+
+- (void)showAgain
+{
+  if (!_showsMoment)
+    return;
+  [self forgetMoment];
+  [self showPictureAtPosition: _position];
 }
 
 #pragma mark - Transport actions
@@ -1050,6 +1129,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   (void)sender;
   if (_delegate && [_delegate respondsToSelector: @selector(viewerDidRequestAddToTimeline:)])
     [_delegate viewerDidRequestAddToTimeline: self];
+}
+
+- (void)frameView:(VEViewerFrameView *)view didAcceptDrop:(VEMediaDrop *)drop
+{
+  (void)view;
+  if ([_delegate respondsToSelector: @selector(viewer:didAcceptDrop:)])
+    [_delegate viewer: self didAcceptDrop: drop];
 }
 
 - (void)updateRangeDisplay

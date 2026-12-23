@@ -24,6 +24,10 @@
   VEWaveformStore *_waveformStore;
   /* What the transition picker was opened for, see -placeAtEdge:ofClip:. */
   NSArray<NSArray *> *_transitionPlaces;
+  /* The clip whose edge is being dragged, see the category Trimming. */
+  NSString *_trimClipID;
+  VEProject *_trimProject;
+  double _trimBegins;
 }
 
 @property (nonatomic, assign) VideoDocument *document;

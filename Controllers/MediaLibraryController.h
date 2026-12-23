@@ -28,6 +28,12 @@
 /* Takes everything in, folders as well as files. What is in the library
  * already is chosen there instead of being added a second time. */
 - (void)importFiles:(NSArray<NSURL *> *)urls;
+/* For files that go straight into the film: hands over what the library has
+ * of them already and what was read from the others, in the order of the
+ * files. The new ones are not in the library yet, so that they get there in
+ * the same step as into the film. */
+- (void)importFiles:(NSArray<NSURL *> *)urls
+          thenPlace:(void (^)(NSArray<VEMediaAsset *> *assets))place;
 /* Asks before a folder with many files is imported; it may not be the one
  * the user meant. */
 - (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder;

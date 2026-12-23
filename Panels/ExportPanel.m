@@ -1145,6 +1145,8 @@ static NSString *BitrateText(NSInteger kbps)
   [_cancelButton setEnabled: YES];
   [_revealButton setEnabled: YES];
   [_playButton setEnabled: YES];
+  /* In sight of whoever went on working, who keeps the keyboard. */
+  [_progressWindow orderFront: nil];
   if (warning != nil)
     [VEErrorPanel presentMessage: [warning localizedDescription]
                      explanation: _(@"The film itself is complete and can be used.")
@@ -1227,8 +1229,10 @@ static NSString *BitrateText(NSInteger kbps)
 - (void)revealOutput:(id)sender
 {
   (void)sender;
-  [[NSWorkspace sharedWorkspace] selectFile: [_outputURL path]
-                   inFileViewerRootedAtPath: @""];
+  /* Without the folder the file manager shows the top of the disk. */
+  NSString *path = [_outputURL path];
+  [[NSWorkspace sharedWorkspace] selectFile: path
+    inFileViewerRootedAtPath: [path stringByDeletingLastPathComponent]];
 }
 
 - (void)playOutput:(id)sender

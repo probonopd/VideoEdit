@@ -778,7 +778,7 @@
 "Anything you want to remember about this project" = "Alles, was man sich zu diesem Projekt merken möchte";
 "Frees the space on the disk. Your media and your project stay as they are" = "Gibt den Platz auf der Festplatte frei. Medien und Projekt bleiben, wie sie sind";
 "Keyframes" = "Keyframes";
-"%.2f s" = "%.2f s";
+"%.2f s (%+.2f s)" = "%.2f s (%+.2f s)";
 "The hardware encoder %@ cannot encode with these settings on this system." = "Der Hardware-Encoder %@ kann auf diesem System mit diesen Einstellungen nicht kodieren.";
 "The selected GPU acceleration has no encoder for this codec." = "Die gewählte GPU-Beschleunigung hat keinen Encoder für diesen Codec.";
 "No %@ encoder on this system can write these settings." = "Kein Encoder für %@ auf diesem System kann mit diesen Einstellungen schreiben.";
@@ -1184,6 +1184,7 @@
 "Move Effect" = "Effekt verschieben";
 "Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Diesen Effekt früher anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
 "Apply this effect later. Effects work one after the other, so their order can change the result" = "Diesen Effekt später anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
+"This angle is shown already." = "Dieser Kamerawinkel ist schon zu sehen.";
 "Right Click" = "Rechtsklick";
 "Click" = "Klick";
 "Keystroke Captions" = "Tastenkürzel-Titel";
@@ -1388,7 +1389,6 @@
 "Makes your voice clear after the recording: takes out hiss and hum, evens out the level and brings it to the usual loudness. The file on the disk stays as it was recorded, and the Inspector can switch it off again." = "Macht die Stimme nach der Aufnahme klar: entfernt Rauschen und Brummen, gleicht den Pegel aus und bringt sie auf die übliche Lautheit. Die Datei auf dem Datenträger bleibt, wie sie aufgenommen wurde, und unter Informationen lässt es sich wieder ausschalten.";
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "Das Mikrofon „%@“ sendet nichts, nicht einmal Stille, daher konnte die Aufnahme nicht beginnen. Prüfen Sie, ob es angeschlossen und eingeschaltet ist, oder wählen Sie ein anderes.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Weder Bild noch Ton kamen an, daher konnte die Aufnahme nicht beginnen.";
-"This angle is shown already." = "Dieser Kamerawinkel ist schon zu sehen.";
 "Spatial Conform" = "Räumliche Anpassung";
 "Spatial Conform:" = "Räumliche Anpassung:";
 "Fit" = "Einpassen";
@@ -1450,6 +1450,8 @@
 "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit." = "Klicken Sie auf eine leere Stelle in der Zeitleiste und wählen Sie %@ in den Informationen. Ein Clip mit anderer Form bekommt schwarze Balken; klicken Sie darauf und wählen Sie %@, um das Bild zu füllen und abzuschneiden, was nicht hineinpasst.";
 "Makes white and gray neutral when the light of a shot was too orange or too blue." = "Macht Weiß und Grau neutral, wenn das Licht einer Aufnahme zu orange oder zu blau war.";
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "Wie ein Clip mit anderer Form im Bild steht: ganz, mit schwarzen Balken, oder bildfüllend, mit abgeschnittenen Rändern.";
+"Edit Subtitle..." = "Untertitel bearbeiten …";
+"Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "„Stimme verbessern“ ist eingeschaltet: Rauschen wird entfernt, leise und laute Worte werden einander angeglichen. Mit Clip > Lautstärke > Stimme verbessern wird es ausgeschaltet.";
 "Select a clip, or put the playhead over one, at least a second before its end." = "Wählen Sie einen Clip aus oder setzen Sie die Abspielposition darauf, mindestens eine Sekunde vor seinem Ende.";
 "Select a clip with a picture, or put the playhead over one." = "Wählen Sie einen Clip mit Bild aus oder setzen Sie die Abspielposition darauf.";
 "Hide Area from Playhead..." = "Bereich ab Abspielposition verbergen …";

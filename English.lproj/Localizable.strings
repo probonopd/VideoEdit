@@ -778,7 +778,7 @@
 "Anything you want to remember about this project" = "Anything you want to remember about this project";
 "Frees the space on the disk. Your media and your project stay as they are" = "Frees the space on the disk. Your media and your project stay as they are";
 "Keyframes" = "Keyframes";
-"%.2f s" = "%.2f s";
+"%.2f s (%+.2f s)" = "%.2f s (%+.2f s)";
 "The hardware encoder %@ cannot encode with these settings on this system." = "The hardware encoder %@ cannot encode with these settings on this system.";
 "The selected GPU acceleration has no encoder for this codec." = "The selected GPU acceleration has no encoder for this codec.";
 "No %@ encoder on this system can write these settings." = "No %@ encoder on this system can write these settings.";
@@ -1184,6 +1184,7 @@
 "Move Effect" = "Move Effect";
 "Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Apply this effect earlier. Effects work one after the other, so their order can change the result";
 "Apply this effect later. Effects work one after the other, so their order can change the result" = "Apply this effect later. Effects work one after the other, so their order can change the result";
+"This angle is shown already." = "This angle is shown already.";
 "Right Click" = "Right Click";
 "Click" = "Click";
 "Keystroke Captions" = "Keystroke Captions";
@@ -1388,7 +1389,6 @@
 "Makes your voice clear after the recording: takes out hiss and hum, evens out the level and brings it to the usual loudness. The file on the disk stays as it was recorded, and the Inspector can switch it off again." = "Makes your voice clear after the recording: takes out hiss and hum, evens out the level and brings it to the usual loudness. The file on the disk stays as it was recorded, and the Inspector can switch it off again.";
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Neither picture nor sound arrived, so the recording could not begin.";
-"This angle is shown already." = "This angle is shown already.";
 "Spatial Conform" = "Spatial Conform";
 "Spatial Conform:" = "Spatial Conform:";
 "Fit" = "Fit";
@@ -1450,6 +1450,8 @@
 "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit." = "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit.";
 "Makes white and gray neutral when the light of a shot was too orange or too blue." = "Makes white and gray neutral when the light of a shot was too orange or too blue.";
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off.";
+"Edit Subtitle..." = "Edit Subtitle...";
+"Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off.";
 "Select a clip, or put the playhead over one, at least a second before its end." = "Select a clip, or put the playhead over one, at least a second before its end.";
 "Select a clip with a picture, or put the playhead over one." = "Select a clip with a picture, or put the playhead over one.";
 "Hide Area from Playhead..." = "Hide Area from Playhead...";

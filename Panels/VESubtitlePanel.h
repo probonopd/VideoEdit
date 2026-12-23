@@ -24,9 +24,15 @@
 + (instancetype)sharedPanel;
 
 - (void)setDocument:(VideoDocument *)document;
+- (VideoDocument *)document;
+/* For a project that closes: the panel, which does not retain it, goes too
+ * when it shows its subtitles. */
+- (void)forgetDocument:(VideoDocument *)document;
 - (void)showForDocument:(VideoDocument *)document;
 - (NSWindow *)window;
 - (void)reload;
+/* Chooses this one in the list. */
+- (void)selectSubtitleWithID:(NSString *)subtitleID;
 
 /* What the buttons do, each one a command. */
 - (void)addSubtitleAtTime:(double)time;

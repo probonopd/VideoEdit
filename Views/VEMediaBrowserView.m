@@ -5,6 +5,7 @@
  */
 
 #import "VEMediaBrowserView.h"
+#import "VEMediaDrop.h"
 
 #import <Foundation/Foundation.h>
 #import "VEMediaAsset.h"
@@ -982,8 +983,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
   _dragArmed = YES;
   NSPasteboard *board = [NSPasteboard pasteboardWithName: NSDragPboard];
-  [board declareTypes: @[ VEMediaBrowserAssetsPasteboardType ]
-                owner: self];
+  [board declareTypes: [VEMediaDrop pasteboardTypes] owner: self];
   [self writeAssets: selected toPasteboard: board];
 
   NSImage *image = [self dragImageForAssets: selected];
@@ -1036,8 +1036,9 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)isLocal
 {
-  (void) isLocal;
-  return NSDragOperationCopy | NSDragOperationMove;
+  /* Nothing may take the user's file away from where it is. */
+  return isLocal ? NSDragOperationCopy | NSDragOperationMove
+                 : NSDragOperationCopy;
 }
 
 - (void)writeAssets:(NSArray<VEMediaAsset *> *)assets

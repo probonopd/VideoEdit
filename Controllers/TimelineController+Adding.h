@@ -7,11 +7,14 @@
 #import "TimelineController.h"
 
 @class VEMediaAsset;
+@class VECommand;
 
 typedef NS_ENUM(NSInteger, VEAddPlacement) {
   /* At the cut nearest to the playhead while that is inside the film,
    * after the last clip otherwise. */
   VEAddAtNearestCut,
+  /* The same at the beginning of the film too, for what is dropped there. */
+  VEAddWhereDropped,
   /* Exactly at the playhead; a clip under it is cut in two. */
   VEAddAtPlayhead,
   /* After the last clip. */
@@ -23,12 +26,18 @@ typedef NS_ENUM(NSInteger, VEAddPlacement) {
  * that the same thing always happens. */
 @interface TimelineController (Adding)
 
-/* Pictures go into the storyline, one after the other, and the playhead
+/* Media that the library does not have goes there too.
+ * Pictures go into the storyline, one after the other, and the playhead
  * moves behind them, so that what is added next follows; sound goes onto
  * the music track. Media that was marked with Set In and Set Out comes
  * with that part of it only. One undo step; the viewer shows the film. */
 - (void)addAssets:(NSArray<VEMediaAsset *> *)assets
         placement:(VEAddPlacement)placement;
+
+/* What of this media the library does not have yet, and the commands that
+ * put it there, which go into the same step as its clips. */
+- (NSArray<VEMediaAsset *> *)assetsNewToLibrary:(NSArray<VEMediaAsset *> *)assets;
+- (NSArray<VECommand *> *)commandsToImport:(NSArray<VEMediaAsset *> *)assets;
 
 /* A clip of the media as it is added: the marked part or all of it, a
  * photo as long as the project says. */

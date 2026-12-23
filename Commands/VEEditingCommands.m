@@ -683,7 +683,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       for (NSString *cid in _companionIDs)
         {
           VEClip *c = [_timeline clipWithID:cid];
-          if (c != nil && c != clip && TrackOfClip(_timeline, c) != main)
+          if (c != nil && ![moved containsObject:c]
+              && TrackOfClip(_timeline, c) != main)
             [moved addObject:c];
         }
       /* Together as far as the first of them can go. */

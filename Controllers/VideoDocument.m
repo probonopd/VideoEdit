@@ -9,6 +9,7 @@
 #import <AppKit/AppKit.h>
 #import "VEProject.h"
 #import "VESubtitleFile.h"
+#import "VESubtitlePanel.h"
 #import "VEPreferences.h"
 #import "VEAssetCommands.h"
 #import "VEClipStateCommand.h"
@@ -473,6 +474,7 @@
 {
   [self discardRecoveryRecord];
   [_voicePreparation stop];
+  [[VESubtitlePanel sharedPanel] forgetDocument: self];
   [super close];
 }
 

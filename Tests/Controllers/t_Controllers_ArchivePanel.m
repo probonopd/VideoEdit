@@ -8,6 +8,7 @@
  * application goes on working, and Cancel leaves nothing behind. */
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 #import "Testing.h"
 #import "VEArchivePanel.h"
 #import "VEMediaAsset.h"
@@ -62,6 +63,25 @@ static double run(BOOL (^until)(void))
       [pool release];
     }
   return longest;
+}
+
+/* What the file manager was asked to show. */
+static NSString *shownFile = nil;
+static NSString *shownFolder = nil;
+
+static BOOL NoteShown(id self, SEL _cmd, NSString *file, NSString *folder)
+{
+  [shownFile release];
+  shownFile = [file copy];
+  [shownFolder release];
+  shownFolder = [folder copy];
+  return YES;
+}
+
+static void NoteWhatIsShown(void)
+{
+  method_setImplementation(class_getInstanceMethod([NSWorkspace class],
+    @selector(selectFile:inFileViewerRootedAtPath:)), (IMP)NoteShown);
 }
 
 int main(void)
@@ -142,6 +162,10 @@ int main(void)
   PASS([close isEnabled] && [[close keyEquivalent] isEqual: @"\r"]
        && [find(content, [NSButton class], @"Show in Folder") isEnabled],
        "and shows where the archive is");
+  NoteWhatIsShown();
+  [find(content, [NSButton class], @"Show in Folder") performClick: nil];
+  PASS_EQUAL(shownFile, [archive path], "which it selects");
+  PASS_EQUAL(shownFolder, out, "in its folder");
   [close performClick: nil];
   PASS(![panel.window isVisible], "Close closes it");
   [panel release];

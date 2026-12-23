@@ -12,6 +12,7 @@
 @class VEProject;
 @class VEClip;
 @class VETimeline;
+@class VESubtitle;
 @class VEWaveformStore;
 
 /* The timeline asks its delegate to perform every model change so all
@@ -54,10 +55,22 @@
        requestTrimClipWithID:(NSString *)clipID
                         edge:(VETrimEdge)edge
                        toTime:(double)time;
+/* Sent while the edge is dragged, and when it is over whether it was let go
+ * or given up. */
+- (void)timelineView:(id)view
+     isTrimmingClipWithID:(NSString *)clipID
+                     edge:(VETrimEdge)edge
+                   toTime:(double)time;
+- (void)timelineViewDidEndTrimming:(id)view;
 - (void)timelineView:(id)view
     requestInsertOfAssetsWithIDs:(NSArray<NSString *> *)assetIDs
                           atTime:(double)time
                    onTrackWithID:(NSString *)trackID;
+/* Files from another application, or from the library of another project. */
+- (void)timelineView:(id)view
+    requestInsertOfFiles:(NSArray<NSURL *> *)files
+                  atTime:(double)time
+           onTrackWithID:(NSString *)trackID;
 /* The menu for the selected clips, and the choices for their speed. */
 - (NSMenu *)menuForClipsInTimelineView:(id)view;
 - (NSMenu *)speedMenuForTimelineView:(id)view;
@@ -72,6 +85,10 @@
                     toHeight:(CGFloat)height;
 - (void)timelineView:(id)view
     didDoubleClickTitleClipWithID:(NSString *)clipID;
+/* A subtitle was clicked; opens is set for a double click. */
+- (void)timelineView:(id)view
+    didSelectSubtitleWithID:(NSString *)subtitleID
+                      opens:(BOOL)opens;
 - (void)timelineView:(id)view requestAddMarkerAtTime:(double)time;
 - (void)timelineView:(id)view requestRenameMarkerWithID:(NSString *)markerID;
 - (void)timelineView:(id)view requestRemoveMarkerWithID:(NSString *)markerID;
@@ -112,6 +129,17 @@
   stringForToolTip:(NSToolTipTag)tag
              point:(NSPoint)point
           userData:(void *)data;
+
+/* The subtitles have a slim row above the ruler, always in sight like it,
+ * while the film has any. One of them can be selected, which deselects the
+ * clips. */
+@property (nonatomic, copy) NSString *selectedSubtitleID;
+- (NSRect)subtitleRow;
+- (NSRect)rectForSubtitle:(VESubtitle *)subtitle;
+/* The one drawn under this point, or nil. */
+- (VESubtitle *)subtitleAtPoint:(NSPoint)point;
+/* What is shown when the subtitles of the film have changed. */
+- (void)reloadSubtitles;
 
 /* The marker the user clicked on the ruler, or nil. */
 @property (nonatomic, copy) NSString *selectedMarkerID;
@@ -182,6 +210,8 @@
 /* The badge that shows a clip's speed and opens the choices when clicked;
  * empty when the clip plays as filmed or is too short for it. */
 - (NSRect)speedBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
+/* The microphone on a clip with Enhance Voice, empty on others. */
+- (NSRect)voiceBadgeRectForClip:(VEClip *)clip inTrack:(VETrack *)track;
 
 /* Asks the enclosing scroll view to bring the playhead into view. */
 - (void)revealPlayhead;

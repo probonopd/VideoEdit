@@ -86,6 +86,32 @@ static NSString *Explained(ExportPanel *panel, NSString *reason)
   return explained;
 }
 
+static NSWindow *broughtForward = nil;
+
+static void NoteOrderFront(id self, SEL _cmd, id sender)
+{
+  broughtForward = self;
+}
+
+/* What the file manager was asked to show. */
+static NSString *shownFile = nil;
+static NSString *shownFolder = nil;
+
+static BOOL NoteShown(id self, SEL _cmd, NSString *file, NSString *folder)
+{
+  [shownFile release];
+  shownFile = [file copy];
+  [shownFolder release];
+  shownFolder = [folder copy];
+  return YES;
+}
+
+static void NoteWhatIsShown(void)
+{
+  method_setImplementation(class_getInstanceMethod([NSWorkspace class],
+    @selector(selectFile:inFileViewerRootedAtPath:)), (IMP)NoteShown);
+}
+
 /* Starts and waits; "" or what the window says at the end. */
 static NSString *Export(ExportPanel *panel)
 {
@@ -258,6 +284,36 @@ int main(void)
       PASS(![format[2] isEqual: @"mov"] || StartsAtOnce(file),
            "chapters leave the index at the beginning");
     }
+
+  /* Whoever works on another film meanwhile is told when it is done. */
+  NSWindow *other = [[NSWindow alloc]
+    initWithContentRect: NSMakeRect(0, 0, 900, 700)
+              styleMask: NSTitledWindowMask
+                backing: NSBackingStoreBuffered
+                  defer: NO];
+  NSString *last = [out stringByAppendingPathComponent: @"last.mkv"];
+  [path setStringValue: last];
+  [panel startExport: nil];
+  [other makeKeyAndOrderFront: nil];
+  /* The application of a test is never active, and its windows then stay
+   * below the key window: what was asked for has to do. */
+  Method orderFront =
+    class_getInstanceMethod([NSWindow class], @selector(orderFront:));
+  IMP real = method_setImplementation(orderFront, (IMP)NoteOrderFront);
+  while ([panel isExporting])
+    RunLoop(0.05);
+  RunLoop(0.3);
+  method_setImplementation(orderFront, real);
+  NSWindow *progress = [panel valueForKey: @"progressWindow"];
+  PASS(broughtForward == progress,
+       "a finished export comes in front of the window worked in");
+  PASS([NSApp keyWindow] != progress, "but does not take the keyboard");
+  NoteWhatIsShown();
+  [[panel valueForKey: @"revealButton"] performClick: nil];
+  PASS_EQUAL(shownFile, last, "Show in Folder shows the film");
+  /* With an empty path the file manager shows the disk instead. */
+  PASS_EQUAL(shownFolder, out, "in its folder");
+  [other close];
 
   /* Canceling leaves the film that was there, and nothing else. */
   Choose(panel, @"presetPopup", @"4K 2160p");

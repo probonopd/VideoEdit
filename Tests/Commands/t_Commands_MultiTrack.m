@@ -14,6 +14,7 @@
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VEEditingCommands.h"
+#import "VEAddSoundCommand.h"
 
 static VEClip *clipOfLength(double duration)
 {
@@ -188,6 +189,40 @@ int main(void)
       [[[VERemoveTrackCommand alloc] initWithTimeline: tl
                                               trackID: music.uniqueID] autorelease];
     PASS([lastMusic isValid] == NO, "the last music track cannot be removed");
+  }
+
+  /* --- a title or sound that is added, moves with a later edit, and is
+   * undone and redone together with it, is where it was --- */
+  {
+    VETimeline *tl = [[VETimeline new] autorelease];
+    VEClip *first = clipOfLength(2.0), *second = clipOfLength(4.0);
+    [[[[VEAddClipsCommand alloc] initWithTimeline: tl
+                                            clips: @[ first, second ]]
+      autorelease] execute];
+    VEClip *sound = clipOfLength(1.0);
+    VEAddSoundCommand *add =
+      [[[VEAddSoundCommand alloc] initWithTimeline: tl
+                                             clips: @[ sound ]
+                                  preferredTrackID: nil
+                                            atTime: 3.0
+                                              name: @"Add"] autorelease];
+    PASS([add execute], "a sound is added over the second clip");
+    VERippleDeleteCommand *cut =
+      [[[VERippleDeleteCommand alloc] initWithTimeline: tl
+        clipID: [[tl mainTrack].clips[0] uniqueID]] autorelease];
+    PASS([cut execute]
+         && fabs([tl clipWithID: sound.uniqueID].timelineStart - 1.0) < 1e-6,
+         "it moves along when the first clip is cut out");
+    [cut undo];
+    [add undo];
+    PASS([tl clipWithID: sound.uniqueID] == nil, "undo takes it away");
+    [add redo];
+    PASS(fabs([tl clipWithID: sound.uniqueID].timelineStart - 3.0) < 1e-6,
+         "redo puts it back over the second clip");
+    [cut redo];
+    PASS(fabs([tl clipWithID: sound.uniqueID].timelineStart - 1.0) < 1e-6,
+         "redoing the cut moves it along again (%g)",
+         [tl clipWithID: sound.uniqueID].timelineStart);
   }
 
   [arp release];

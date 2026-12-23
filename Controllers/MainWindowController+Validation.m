@@ -153,6 +153,9 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
       && [[timeline allClips] count] == 0
       && [[self.mediaBrowser selectedAssets] count] == 0)
     return _(@"There is nothing to play yet.");
+  if (view.selectedSubtitleID != nil
+      && IS_ONE_OF(action, @selector(delete:), @selector(deleteSelected:)))
+    return nil;
   if (IS_ONE_OF(action, @selector(cut:), @selector(copy:), @selector(delete:),
                 @selector(deleteSelected:), @selector(duplicateSelected:),
                 @selector(deselectAll:), @selector(zoomToSelection:),
