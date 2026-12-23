@@ -20,6 +20,24 @@
 #import "VETransitionModel.h"
 #import "VEEditingCommands.h"
 
+/* Remembers how much of it was drawn. */
+@interface WatchedTimeline : VETimelineView
+{
+@public
+  CGFloat drawnWidth;
+}
+@end
+
+@implementation WatchedTimeline
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+  drawnWidth = MAX(drawnWidth, NSWidth(dirtyRect));
+  [super drawRect: dirtyRect];
+}
+
+@end
+
 static double Milliseconds(int times, void (^block)(void))
 {
   NSDate *start = [NSDate date];
@@ -76,8 +94,8 @@ int main(void)
   NSScrollView *scroll =
     [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 1200, 300)];
   [scroll setHasHorizontalScroller: YES];
-  VETimelineView *view =
-    [[VETimelineView alloc] initWithFrame: NSMakeRect(0, 0, 1200, 300)];
+  WatchedTimeline *view =
+    [[WatchedTimeline alloc] initWithFrame: NSMakeRect(0, 0, 1200, 300)];
   [scroll setDocumentView: view];
   [window setContentView: scroll];
   view.project = project;
@@ -91,6 +109,20 @@ int main(void)
     [window display];
   });
   PASS(took < 50.0, "the timeline is drawn in time (%.1f ms)", took);
+
+  /* While the film plays the playhead moves with every picture. */
+  view.playheadTime = 1.0;
+  [window display];
+  view->drawnWidth = 0.0;
+  __block double playing = 1.0;
+  took = Milliseconds(20, ^{
+    playing += 0.04;
+    view.playheadTime = playing;
+    [window displayIfNeeded];
+  });
+  PASS(view->drawnWidth > 0.0 && view->drawnWidth < 40.0 && took < 15.0,
+       "only the strip around the playhead is drawn again (%g wide, %.1f ms)",
+       view->drawnWidth, took);
 
   [view zoomToFit];
   took = Milliseconds(10, ^{

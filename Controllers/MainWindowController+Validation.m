@@ -182,6 +182,9 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(editClipTitle:)))
     return [selected count] == 1 && first.isTitleClip ? nil
       : _(@"Select one title.");
+  if (sel_isEqual(action, @selector(locateMissingMedia:)))
+    return [self.veDocument.project hasMissingAssets] ? nil
+      : _(@"No media is missing.");
   if (sel_isEqual(action, @selector(replaceMedia:)))
     return [selected count] == 1 && !first.isTitleClip ? nil
       : _(@"Select one clip that is not a title.");
@@ -217,7 +220,7 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
       ? nil : _(@"Click the name of an added track first.");
   if (sel_isEqual(action, @selector(synchronizeClipsByAudio:)))
     return [selected count] > 1 ? nil
-      : _(@"Select the clips of the cameras to put in step.");
+      : _(@"Select the clips of the cameras to synchronize.");
   if (sel_isEqual(action, @selector(cutToAngle:)))
     return [controller canCutToAngle: tag] ? nil
       : _(@"There is no camera on a track of that number.");

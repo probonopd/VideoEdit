@@ -129,7 +129,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   BOOL _sourceMode;
   double _position;
   double _duration;
-  double _fps;
   double _inPoint;
   double _outPoint;
   BOOL _inPointSet;
@@ -163,7 +162,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   self = [super init];
   if (self)
     {
-      _fps = 30.0;
       _previewScale = 1.0;
       _volume = 1.0;
       _engine = nil;
@@ -274,7 +272,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       _inPointSet = _inPoint > 0.0;
       _outPointSet = _outPoint < _duration;
     }
-  _fps = tempProject.settings.fps > 0.0 ? tempProject.settings.fps : 30.0;
 
   [tempProject release];
 
@@ -910,7 +907,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   (void)sender;
   [self pausePlayback];
-  [self setPosition: _position - 1.0 / _fps];
+  [self setPosition: _position - 1.0 / [_engine frameRate]];
 }
 
 - (void)togglePlayPause:(id)sender
@@ -926,7 +923,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   (void)sender;
   [self pausePlayback];
-  [self setPosition: _position + 1.0 / _fps];
+  [self setPosition: _position + 1.0 / [_engine frameRate]];
 }
 
 - (void)gotoEnd:(id)sender
@@ -1033,7 +1030,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   _rangeField.stringValue =
     [NSString stringWithFormat: _(@"In %@ / Out %@"),
-              VEFormatClock(_inPoint, _fps), VEFormatClock(_outPoint, _fps)];
+              VEFormatClock(_inPoint, [_engine frameRate]),
+              VEFormatClock(_outPoint, [_engine frameRate])];
 }
 
 #pragma mark - Fullscreen
@@ -1101,8 +1099,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   _timeField.stringValue =
     [NSString stringWithFormat: @"%@ / %@",
-              VEFormatClock(_position, _fps),
-              VEFormatClock(_duration, _fps)];
+              VEFormatClock(_position, [_engine frameRate]),
+              VEFormatClock(_duration, [_engine frameRate])];
 
   [_seekBar setMaxValue: _duration];
   [_seekBar setDoubleValue: _position];

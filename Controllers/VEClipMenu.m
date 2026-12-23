@@ -178,6 +178,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Short(Item(_(@"Edit Title..."), @selector(editClipTitle:))),
     With(Short(Item(_(@"Replace Media..."), @selector(replaceMedia:))),
          @{ kKey: @"r" }),
+    Short(Item(_(@"Locate Missing Media..."), @selector(locateMissingMedia:))),
     Short(Item(_(@"Duration..."), @selector(showDurationDialog:))),
     Item(_(@"Match Durations"), @selector(matchDurations:)),
     Short(Item(_(@"End with Film"), @selector(endClipsWithFilm:))),

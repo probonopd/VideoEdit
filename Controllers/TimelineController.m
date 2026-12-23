@@ -27,6 +27,8 @@
 #import "VETrackStateCommand.h"
 #import "VEClipMenu.h"
 #import "MainWindowController.h"
+#import "VEMLTEngine.h"
+#import "VEEffect.h"
 #import "VEAudioSync.h"
 #import "VETimelinePasteboard.h"
 #import "VEMediaEngine.h"
@@ -113,6 +115,32 @@
     [viewer showTimelineAtTime: [self playheadTime]];
   else
     [viewer timelineDidChange];
+  [self timelineView].missingFiles = [self missingFiles];
+}
+
+/* The clips that the engine shows a placeholder for or without one of
+ * their effects, and the file that would be needed. */
+- (NSDictionary<NSString *, NSString *> *)missingFiles
+{
+  if (![_document.engine respondsToSelector: @selector(clipIDsWithoutMedia)])
+    return nil;
+  NSMutableDictionary<NSString *, NSString *> *files =
+    [NSMutableDictionary dictionary];
+  NSFileManager *manager = [NSFileManager defaultManager];
+  for (NSString *clipID in [(VEMLTEngine *)_document.engine
+                             clipIDsWithoutMedia])
+    {
+      VEClip *clip = [_document.project.timeline clipWithID: clipID];
+      NSString *file =
+        [_document.project assetWithID: clip.assetID].fileURL.path;
+      if (file == nil || [manager isReadableFileAtPath: file])
+        for (VEEffect *effect in clip.effects)
+          if (effect.filePath != nil
+              && ![manager isReadableFileAtPath: effect.filePath])
+            file = effect.filePath;
+      files[clipID] = file ?: _(@"unknown media");
+    }
+  return files;
 }
 
 #pragma mark - Command helpers
@@ -181,6 +209,8 @@
   [self syncEngineWithTimeline];
 }
 
+/* Titles make no sound; a title track set to solo would silence the film
+ * without anything to be seen of it. */
 - (void)changeAllTracksNamed:(NSString *)name
                     mutation:(void (^)(VETrack *track))mutation
 {
@@ -188,6 +218,8 @@
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
   for (VETrack *track in timeline.tracks)
     {
+      if (track.kind == VETrackKindTitles)
+        continue;
       VETrackStateCommand *part =
         [[VETrackStateCommand alloc] initWithTimeline: timeline
                                               trackID: track.uniqueID
@@ -206,7 +238,7 @@
 {
   BOOL mute = NO;
   for (VETrack *track in _document.project.timeline.tracks)
-    if (!track.muted)
+    if (track.kind != VETrackKindTitles && !track.muted)
       mute = YES;
   [self changeAllTracksNamed: mute ? _(@"Mute All") : _(@"Unmute")
                     mutation: ^(VETrack *track) {
@@ -219,7 +251,7 @@
 {
   BOOL solo = NO;
   for (VETrack *track in _document.project.timeline.tracks)
-    if (!track.soloed)
+    if (track.kind != VETrackKindTitles && !track.soloed)
       solo = YES;
   [self changeAllTracksNamed: _(@"Solo All")
                     mutation: ^(VETrack *track) {
@@ -1340,7 +1372,7 @@ static const double kSyncMinimumConfidence = 0.3;
     {
       if (error)
         *error = [self syncErrorWithMessage:
-                   _(@"Select the clips of the cameras to put in step.")];
+                   _(@"Select the clips of the cameras to synchronize.")];
       return NO;
     }
 
@@ -1363,7 +1395,7 @@ static const double kSyncMinimumConfidence = 0.3;
           if (error)
             *error = [self syncErrorWithMessage:
               _(@"Only clips with sound that play at normal speed can be "
-                @"put in step by their sound.")];
+                @"synchronized by their sound.")];
           return NO;
         }
       if (clip != reference

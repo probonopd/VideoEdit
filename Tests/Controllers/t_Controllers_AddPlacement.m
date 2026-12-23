@@ -26,6 +26,7 @@
 #import "VEProjectSettings.h"
 #import "VERecoveryStore.h"
 #import "VETimeline.h"
+#import "MainWindowController+Validation.h"
 #import "VETimelineView.h"
 #import "VETransportBar.h"
 #import "VETestFixtures.h"
@@ -35,6 +36,8 @@
 - (void)mediaBrowserDidRequestAddToTimeline:(id)browser;
 @end
 @interface ViewerController (UnderTest)
+- (void)stepForward:(id)sender;
+- (void)stepBackward:(id)sender;
 - (void)setPosition:(double)position;
 @end
 
@@ -294,6 +297,38 @@ int main(void)
   PASS(engine.graphError == nil
        && NSHeight([stage frame]) == height,
        "and is gone as soon as the film is well again");
+
+  /* --- one frame at a time, 25 to a second --- */
+  document.project.settings.fps = 25.0;
+  [controller refreshAfterModelChange: nil];
+  [viewer showTimelineAtTime: 1.0];
+  [viewer stepForward: nil];
+  PASS(fabs([viewer position] - 1.04) < 1e-9, "a step is a frame of the film "
+       "(%g)", [viewer position]);
+  [viewer stepBackward: nil];
+  PASS(fabs([viewer position] - 1.0) < 1e-9, "in both directions");
+  PASS(shows([viewer view], @"00:00:01:00 / 00:00:06:00"),
+       "and the timecode counts them");
+
+  /* --- a file that is gone --- */
+  VETimelineView *film = [controller timelineView];
+  PASS([film.missingFiles count] == 0
+       && [window reasonAgainstAction: @selector(locateMissingMedia:) tag: 0]
+          != nil, "nothing is missing and there is nothing to locate");
+  NSString *moved = [folder stringByAppendingPathComponent: @"moved.mp4"];
+  [[NSFileManager defaultManager] copyItemAtPath: blue toPath: moved
+                                           error: NULL];
+  b.fileURL = [NSURL fileURLWithPath: moved];
+  [[NSFileManager defaultManager] removeItemAtPath: moved error: NULL];
+  [controller refreshAfterModelChange: nil];
+  VEClip *lost = [timeline.mainTrack.clips lastObject];
+  PASS_EQUAL(film.missingFiles, @{ lost.uniqueID: moved },
+             "the timeline marks the clip whose file is gone");
+  PASS([window reasonAgainstAction: @selector(locateMissingMedia:) tag: 0]
+       == nil, "and the menu helps to find it");
+  b.fileURL = [NSURL fileURLWithPath: blue];
+  [document showRelinkedMedia];
+  PASS([film.missingFiles count] == 0, "once found it is marked no more");
 
   [document close];
   [document release];

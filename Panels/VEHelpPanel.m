@@ -94,7 +94,7 @@ static const CGFloat kWindowHeight = 520.0;
          @"moves together."),
        @[ @[ clip, _(@"Split at Playhead") ],
           @[ clip, _(@"Ripple Delete") ] ] ],
-    @[ _(@"Make a clip shorter"),
+    @[ _(@"Trim a clip"),
        _(@"Drag its left or right end in the timeline. Or click the clip, put "
          @"the playhead where it should begin or end and choose %@ or %@."),
        @[ @[ clip, _(@"Trim Start to Playhead") ],
