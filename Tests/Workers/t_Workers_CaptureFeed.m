@@ -474,11 +474,93 @@ static void CheckPause(void)
        "with pictures all the way (%lu)", (unsigned long)copied);
 }
 
+/* The application dies while it records with a feed: nobody reads the
+ * pipes any more, and FFmpeg must still come to its end. This tool starts
+ * itself a second time to be that application. */
+static void BeTheApplication(NSString *place)
+{
+  VELiveFeed *feed = [[VELiveFeed alloc]
+    initWithFolder: [place stringByAppendingPathComponent: @"feed"]
+          hasSound: NO];
+  [feed open: NULL];
+  VECaptureSource *area =
+    [VECaptureSource sourceWithKind: VECaptureKindArea
+                              frame: NSMakeRect(100, 100, 320, 240)
+                               name: @"Area"];
+  VECaptureSetup *setup = Setup(area, 30, NO, NO, NO);
+  setup.feed = feed;
+  VECaptureSession *session = [[VECaptureSession alloc]
+    initWithSetup: setup
+             path: [place stringByAppendingPathComponent: @"Film"]];
+  [session start: NULL];
+  for (;;)
+    pause();
+}
+
+static int Running(NSString *place)
+{
+  int count = 0;
+  for (NSString *name in [[NSFileManager defaultManager]
+         contentsOfDirectoryAtPath: @"/proc" error: NULL])
+    {
+      if ([name intValue] <= 0 || [name intValue] == getpid())
+        continue;
+      NSData *data = [NSData dataWithContentsOfFile:
+        [NSString stringWithFormat: @"/proc/%@/cmdline", name]];
+      if (data != nil
+          && [data rangeOfData: [place dataUsingEncoding: NSUTF8StringEncoding]
+                       options: 0
+                         range: NSMakeRange(0, [data length])].location
+               != NSNotFound
+          && [data rangeOfData: [@"ffmpeg" dataUsingEncoding:
+                                             NSUTF8StringEncoding]
+                       options: 0
+                         range: NSMakeRange(0, [data length])].location
+               != NSNotFound)
+        count++;
+    }
+  return count;
+}
+
+static void CheckDeath(const char *tool)
+{
+  NSString *place = [folder stringByAppendingPathComponent: @"death"];
+  [[NSFileManager defaultManager] createDirectoryAtPath: place
+    withIntermediateDirectories: YES attributes: nil error: NULL];
+  NSTask *application = [[NSTask new] autorelease];
+  [application setLaunchPath: [NSString stringWithUTF8String: tool]];
+  [application setArguments: @[ @"application", place ]];
+  [application launchRegistered];
+  for (int i = 0; i < 100 && Running(place) == 0; i++)
+    [NSThread sleepForTimeInterval: 0.1];
+  [NSThread sleepForTimeInterval: 3.0];
+  PASS(Running(place) > 0, "an application records with a feed");
+  kill([application processIdentifier], SIGKILL);
+  [application waitUntilExit];
+  NSDate *patience = [NSDate dateWithTimeIntervalSinceNow: 15.0];
+  while (Running(place) > 0 && [patience timeIntervalSinceNow] > 0)
+    [NSThread sleepForTimeInterval: 0.1];
+  PASS(Running(place) == 0,
+       "killed, its FFmpeg ends by itself in %.1f s although nobody reads "
+       "the feed any more", 15.0 - [patience timeIntervalSinceNow]);
+  NSString *film = nil;
+  for (NSString *name in [[NSFileManager defaultManager]
+         subpathsAtPath: place])
+    if ([name hasSuffix: @"picture.mkv"])
+      film = [place stringByAppendingPathComponent: name];
+  PASS(film != nil && Count(film, @"pts_time") > 60,
+       "and what was recorded until then can be read (%lu pictures)",
+       (unsigned long)(film ? Count(film, @"pts_time") : 0));
+}
 #endif
 
-int main(void)
+int main(int argc, char **argv)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+#if VE_UPLOAD
+  if (argc == 3 && strcmp(argv[1], "application") == 0)
+    BeTheApplication([NSString stringWithUTF8String: argv[2]]);
+#endif
   folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-feed-%d", (int)getpid()]];
   [[NSFileManager defaultManager] createDirectoryAtPath: folder
@@ -499,6 +581,7 @@ int main(void)
   Record(Nobody, "no reader",
          [folder stringByAppendingPathComponent: @"d"]);
   CheckPause();
+  CheckDeath(argv[0]);
   drawing = NO;
   [NSThread sleepForTimeInterval: 0.2];
 #endif

@@ -94,6 +94,13 @@ static NSString *Seconds(double value)
   return [_folder stringByAppendingPathComponent: name];
 }
 
+- (NSArray<NSString *> *)inputPaths
+{
+  return _hasSound
+    ? @[ [self pathOfPipe: @"picture.in"], [self pathOfPipe: @"sound.in"] ]
+    : @[ [self pathOfPipe: @"picture.in"] ];
+}
+
 - (NSString *)picturePath
 {
   return [self pathOfPipe: @"picture.out"];
@@ -477,6 +484,7 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
           @"-f", @"tee",
           [self teeOutputIntoPipe: @"sound.in" offset: offset] ]];
       _still = [VECaptureProcess new];
+      _still.orphanPipes = [self inputPaths];
       if (![_still launch: arguments log: nil])
         {
           [_still release];

@@ -398,7 +398,12 @@ the report says it afterwards. The sender tries again by itself with
 pauses of 2 to 15 s.
 
 If VideoEdit dies, the pipes close with it, the sender ends, and YouTube
-ends the broadcast by auto stop about a minute later. At the next start
+ends the broadcast by auto stop about a minute later. The recording's
+FFmpeg would wait for ever for somebody to read its pipes; the shell
+around it notices that the application is gone and empties them until
+FFmpeg has ended (`-[VECaptureProcess orphanPipes]`), so the recording is
+offered at the next start as after any crash. Found by `kill -9` on a
+test display; `t_Workers_CaptureFeed` repeats it. At the next start
 `live-event.plist` is found, the broadcast is asked to end, and the user
 is told.
 

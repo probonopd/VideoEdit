@@ -32,6 +32,7 @@
 
 @synthesize niceness = _niceness;
 @synthesize keepsValues = _keepsValues;
+@synthesize orphanPipes = _orphanPipes;
 
 #pragma mark - The level
 
@@ -75,6 +76,7 @@
   [_link release];
   [_lock release];
   [_values release];
+  [_orphanPipes release];
   [super dealloc];
 }
 
@@ -102,6 +104,20 @@ static NSString * const kWrapper =
          withString: [NSString stringWithFormat: @"{ nice -n %d \"$0\"",
                                _niceness]]
     : kWrapper;
+  if ([_orphanPipes count] > 0)
+    {
+      /* $PPID is this application. While it lives it reads the pipes. */
+      NSMutableString *names = [NSMutableString string];
+      for (NSString *path in _orphanPipes)
+        [names appendFormat: @" '%@'",
+          [path stringByReplacingOccurrencesOfString: @"'"
+                                          withString: @"'\\''"]];
+      wrapper = [wrapper stringByReplacingOccurrencesOfString:
+        @"(cat; printf q)" withString: [NSString stringWithFormat:
+        @"(cat; printf q; kill -0 $PPID 2>/dev/null || { for f in%@; do "
+        @"[ -p \"$f\" ] && timeout 20 cat \"$f\" >/dev/null 2>&1 & done; "
+        @"wait; })", names]];
+    }
   [_task setArguments: [@[ @"-c", wrapper, ffmpeg ]
                           arrayByAddingObjectsFromArray: arguments]];
   [_task setStandardInput: _input];

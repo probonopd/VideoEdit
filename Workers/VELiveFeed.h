@@ -40,6 +40,9 @@
 
 @property (nonatomic, readonly) BOOL hasSound;
 /* Where the reader reads; the sound is nil without sound. */
+/* The pipes that FFmpeg writes into; see -[VECaptureProcess
+ * orphanPipes]. */
+- (NSArray<NSString *> *)inputPaths;
 @property (nonatomic, readonly) NSString *picturePath;
 @property (nonatomic, readonly) NSString *soundPath;
 

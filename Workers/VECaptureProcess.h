@@ -20,6 +20,11 @@
 /* Keeps the last value of every "name=value" line that FFmpeg prints, as
  * its -progress does. */
 @property (nonatomic, assign) BOOL keepsValues;
+/* Named pipes that FFmpeg writes into besides its files. Should this
+ * application die, nobody reads them any more and FFmpeg would never
+ * end; its shell then empties them until it has. Nil for none, and then
+ * nothing is different. */
+@property (nonatomic, copy) NSArray<NSString *> *orphanPipes;
 - (NSString *)valueNamed:(NSString *)name;
 
 /* Something typed at FFmpeg while it runs. */

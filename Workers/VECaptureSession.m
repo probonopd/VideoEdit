@@ -365,6 +365,10 @@ static const double kBetweenMoves = 0.15;
   double start = Now() + [VECaptureSession leadIn];
   int number = (int)[_starts count] + 1;
   VECaptureProcess *part = [VECaptureProcess new];
+#if VE_UPLOAD
+  /* Should this application die, FFmpeg still has to come to its end. */
+  part.orphanPipes = [_setup.feed inputPaths];
+#endif
   VECaptureSource *source = _setup.source;
   if (source.window != 0)
     {
