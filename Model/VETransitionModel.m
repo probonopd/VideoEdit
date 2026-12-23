@@ -124,6 +124,7 @@ static void VEApplyBorderDefaults(VETransitionModel *transition)
 
 - (void)dealloc
 {
+  [_transitionID release];
   [_borderColorHex release];
   [super dealloc];
 }

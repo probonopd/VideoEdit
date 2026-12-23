@@ -533,9 +533,11 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
 {
   VEProject *_project;
   NSMutableDictionary<NSString *, NSArray<NSString *> *> *_names;
+  NSMutableArray<VEAgentStep *> *_steps;
 }
 
 @synthesize project = _project;
+@synthesize steps = _steps;
 
 - (instancetype)initWithProject:(VEProject *)project
 {
@@ -544,6 +546,7 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
     {
       _project = [project retain];
       _names = [NSMutableDictionary new];
+      _steps = [NSMutableArray new];
     }
   return self;
 }
@@ -552,7 +555,15 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
 {
   [_project release];
   [_names release];
+  [_steps release];
   [super dealloc];
+}
+
+- (void)end
+{
+  for (VEAgentStep *step in _steps)
+    step.afterwards = nil;
+  [_steps removeAllObjects];
 }
 
 - (BOOL)setIDs:(NSArray<NSString *> *)ids forName:(NSString *)name

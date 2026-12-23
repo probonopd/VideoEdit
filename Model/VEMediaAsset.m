@@ -62,13 +62,13 @@
 {
   NSString *uid = d[@"unique-id"];
   if (uid != nil)
-    _uniqueID = [uid copy];
-  _name = [d[@"name"] copy];
+    self.uniqueID = uid;
+  self.name = d[@"name"];
   NSString *path = d[@"file-path"];
   if (path != nil)
-    _fileURL = [[NSURL fileURLWithPath: path] copy];
+    self.fileURL = [NSURL fileURLWithPath: path];
   else if (d[@"file-url"] != nil)
-    _fileURL = [[NSURL URLWithString: d[@"file-url"]] copy];
+    self.fileURL = [NSURL URLWithString: d[@"file-url"]];
   _mediaType = (VEMediaType)[d[@"media-type"] integerValue];
 
   _durationSeconds = [d[@"duration-seconds"] doubleValue];
@@ -78,29 +78,28 @@
   _hasAudio = [d[@"has-audio"] boolValue];
   _audioSampleRate = [d[@"audio-sample-rate"] intValue];
   _audioChannels = [d[@"audio-channels"] intValue];
-  _thumbnailPath = [d[@"thumbnail-path"] copy];
+  self.thumbnailPath = d[@"thumbnail-path"];
   _fileSizeBytes = [d[@"file-size-bytes"] longLongValue];
 
   NSNumber *created = d[@"creation-date"];
   if (created != nil)
-    _creationDate =
-      [[NSDate dateWithTimeIntervalSinceReferenceDate:
-                       created.doubleValue] copy];
+    self.creationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:
+      created.doubleValue];
 
   NSString *proxyPath = d[@"proxy-path"];
   if (proxyPath != nil)
-    _proxyURL = [[NSURL fileURLWithPath: proxyPath] copy];
+    self.proxyURL = [NSURL fileURLWithPath: proxyPath];
 
   /* stored verbatim; importer guarantees plist-safe values */
   NSDictionary *meta = d[@"metadata"];
   if (meta == nil)
-    _metadata = [@{} copy];
+    self.metadata = @{};
   else
     {
       NSMutableDictionary *clean = [NSMutableDictionary dictionary];
       for (id key in meta)
         clean[[key description]] = meta[key];
-      _metadata = [clean copy];
+      self.metadata = clean;
     }
 }
 
@@ -137,9 +136,9 @@
 - (id)copyWithZone:(NSZone *)zone
 {
   VEMediaAsset *copy = [[VEMediaAsset allocWithZone: zone] init];
-  copy->_uniqueID = [_uniqueID copy];
-  copy->_name = [_name copy];
-  copy->_fileURL = [_fileURL copy];
+  copy.uniqueID = _uniqueID;
+  copy.name = _name;
+  copy.fileURL = _fileURL;
   copy->_mediaType = _mediaType;
   copy->_durationSeconds = _durationSeconds;
   copy->_width = _width;
@@ -148,11 +147,11 @@
   copy->_hasAudio = _hasAudio;
   copy->_audioSampleRate = _audioSampleRate;
   copy->_audioChannels = _audioChannels;
-  copy->_thumbnailPath = [_thumbnailPath copy];
+  copy.thumbnailPath = _thumbnailPath;
   copy->_fileSizeBytes = _fileSizeBytes;
-  copy->_creationDate = [_creationDate copy];
-  copy->_proxyURL = [_proxyURL copy];
-  copy->_metadata = [_metadata copy];
+  copy.creationDate = _creationDate;
+  copy.proxyURL = _proxyURL;
+  copy.metadata = _metadata;
   return copy;
 }
 

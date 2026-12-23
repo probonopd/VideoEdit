@@ -201,12 +201,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_keyframeAnimations == nil)
     {
       _keyframeAnimations = [[NSMutableDictionary alloc] init];
-      _keyframeAnimations[@"volume"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"volume"];
-      _keyframeAnimations[@"opacity"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"opacity"];
-      _keyframeAnimations[@"positionX"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"positionX"];
-      _keyframeAnimations[@"positionY"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"positionY"];
-      _keyframeAnimations[@"scale"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"scale"];
-      _keyframeAnimations[@"rotation"] = [[VEKeyframeAnimation alloc] initWithPropertyName: @"rotation"];
+      for (NSString *name in @[ @"volume", @"opacity", @"positionX",
+                                @"positionY", @"scale", @"rotation" ])
+        _keyframeAnimations[name] = [[[VEKeyframeAnimation alloc]
+          initWithPropertyName: name] autorelease];
     }
   return _keyframeAnimations;
 }
@@ -409,6 +407,15 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   return d;
 }
 
+/* In the place of the empty ones of -init. */
+static void ReadKeyframes(id plist, VEKeyframes **keyframes)
+{
+  if (![plist isKindOfClass: [NSArray class]])
+    return;
+  [*keyframes release];
+  *keyframes = [VEKeyframes keyframesWithSerializedRepresentation: plist];
+}
+
 + (instancetype)clipWithSerializedRepresentation:(NSDictionary *)dict
 {
   VEClip *c = [[self alloc] init];
@@ -417,7 +424,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   NSString *uid = dict[@"unique-id"];
   if (uid != nil)
-    c->_uniqueID = [uid copy];
+    c.uniqueID = uid;
 
   c->_assetID = [dict[@"asset-id"] copy];
   if (c->_assetID == nil)
@@ -462,47 +469,36 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
   for (NSDictionary *ed in dict[@"effects"])
     [c->_effects addObject:
-        [VEEffect effectWithSerializedRepresentation: ed]];
+        [[VEEffect effectWithSerializedRepresentation: ed] autorelease]];
 
   for (NSDictionary *aed in dict[@"audio-effects"])
     [c->_audioEffects addObject:
-        [VEAudioEffect audioEffectWithSerializedRepresentation: aed]];
+        [[VEAudioEffect audioEffectWithSerializedRepresentation: aed]
+          autorelease]];
 
   id tin = dict[@"transition-in"];
   if ([tin isKindOfClass: [NSDictionary class]])
-    c->_transitionIn = [[VETransitionModel
-                          transitionWithSerializedRepresentation: tin] retain];
+    c->_transitionIn = [VETransitionModel
+      transitionWithSerializedRepresentation: tin];
   id tout = dict[@"transition-out"];
   if ([tout isKindOfClass: [NSDictionary class]])
-    c->_transitionOut = [[VETransitionModel
-                           transitionWithSerializedRepresentation: tout] retain];
+    c->_transitionOut = [VETransitionModel
+      transitionWithSerializedRepresentation: tout];
 
   id de = dict[@"ducking-effect"];
   if ([de isKindOfClass: [NSDictionary class]])
-    c->_duckingEffect = [[VEDuckingEffect
-                          duckingEffectWithSerializedRepresentation: de] retain];
+    c->_duckingEffect = [VEDuckingEffect
+      duckingEffectWithSerializedRepresentation: de];
 
   NSDictionary *kfs = dict[@"keyframes"];
   if ([kfs isKindOfClass: [NSDictionary class]])
     {
-      id v = kfs[@"volume"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_volumeKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
-      v = kfs[@"opacity"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_opacityKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
-      v = kfs[@"position-x"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_positionXKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
-      v = kfs[@"position-y"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_positionYKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
-      v = kfs[@"scale"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_scaleKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
-      v = kfs[@"rotation"];
-      if ([v isKindOfClass: [NSArray class]])
-        c->_rotationKeyframes = [[VEKeyframes keyframesWithSerializedRepresentation: v] retain];
+      ReadKeyframes(kfs[@"volume"], &c->_volumeKeyframes);
+      ReadKeyframes(kfs[@"opacity"], &c->_opacityKeyframes);
+      ReadKeyframes(kfs[@"position-x"], &c->_positionXKeyframes);
+      ReadKeyframes(kfs[@"position-y"], &c->_positionYKeyframes);
+      ReadKeyframes(kfs[@"scale"], &c->_scaleKeyframes);
+      ReadKeyframes(kfs[@"rotation"], &c->_rotationKeyframes);
     }
 
   NSArray *skfs = dict[@"speed-keyframes"];

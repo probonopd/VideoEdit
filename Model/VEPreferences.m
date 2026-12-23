@@ -156,7 +156,8 @@ static const double kMaxTextSize = 18.0;
 
 - (VEProjectSettings *)settingsForNewProject
 {
-  VEProjectSettings *settings = [VEProjectSettings defaultSettings];
+  VEProjectSettings *settings =
+    [[VEProjectSettings defaultSettings] autorelease];
   settings.width = [self defaultWidth];
   settings.height = [self defaultHeight];
   settings.fps = [self defaultFPS];

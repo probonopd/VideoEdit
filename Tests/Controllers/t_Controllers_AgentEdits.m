@@ -9,6 +9,8 @@
  * cannot be done. The whole project is compared each time. */
 
 #import <AppKit/AppKit.h>
+#import <Foundation/NSDebug.h>
+#include <malloc.h>
 #include <math.h>
 #include <time.h>
 #include <unistd.h>
@@ -985,6 +987,66 @@ static void testSpeed(void)
        [[error localizedDescription] UTF8String] ?: "");
 }
 
+/* Every dry run makes a film of its own; an assistant tries many. */
+static void testDryRunsLeaveNothing(void)
+{
+  project = MakeProject();
+  NSArray *ops = @[
+    @{ @"op": @"splitClip", @"clip": @"rec", @"at": @6, @"as": @"half" },
+    @{ @"op": @"applyLook", @"clips": @[ @"$half.right" ],
+       @"look": @"sepia" },
+    @{ @"op": @"addTitle", @"text": @"Hello", @"at": @1, @"seconds": @2 },
+    @{ @"op": @"setSpeed", @"clips": @[ @"dog" ], @"speed": @2 },
+    @{ @"op": @"setKeyframes", @"clip": @"rec", @"property": @"opacity",
+       @"keyframes": @[ @{ @"at": @1, @"value": @0 },
+                        @{ @"at": @2, @"value": @1 } ] },
+    @{ @"op": @"addTransition", @"clips": @[ @"rec" ], @"kind": @"dissolve",
+       @"seconds": @0.5 },
+    @{ @"op": @"addMarker", @"at": @3, @"name": @"Here" },
+    @{ @"op": @"deleteClips", @"clips": @[ @"music" ] } ];
+  NSArray *refused = [ops arrayByAddingObject:
+    @{ @"op": @"addMarker", @"at": @-1 }];
+  GSDebugAllocationActive(YES);
+  NSArray<Class> *classes = @[ [VEProject class], [VETimeline class],
+    [VETrack class], [VEClip class], [VEKeyframes class], [VEEffect class],
+    [VEMediaAsset class], [VEBatchCommand class], [VEAgentStep class] ];
+  NSMutableArray<NSNumber *> *before = [NSMutableArray array];
+  long bytes = 0;
+  BOOL done = YES;
+  for (int i = 0; i < 300; i++)
+    {
+      if (i == 100)
+        {
+          for (Class class in classes)
+            [before addObject: @(GSDebugAllocationCount(class))];
+          bytes = (long)mallinfo2().uordblks;
+        }
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      NSError *error = nil;
+      done = done && [VEAgentEditor dryRun: ops project: project
+                                     error: &error] != nil
+        && [VEAgentEditor dryRun: refused project: project
+                           error: &error] == nil;
+      if (!done && error != nil)
+        printf("%s\n", [[error localizedDescription] UTF8String]);
+      [pool release];
+    }
+  bytes = (long)mallinfo2().uordblks - bytes;
+  NSMutableArray *grown = [NSMutableArray array];
+  for (NSUInteger i = 0; i < [classes count]; i++)
+    {
+      int more = GSDebugAllocationCount(classes[i]) - [before[i] intValue];
+      if (more != 0)
+        [grown addObject: [NSString stringWithFormat: @"%@ %+d", classes[i],
+                                    more]];
+    }
+  GSDebugAllocationActive(NO);
+  PASS(done && [grown count] == 0,
+       "200 dry runs and 200 refused ones leave no object behind (%s)",
+       [[grown componentsJoinedByString: @", "] UTF8String]);
+  PASS(bytes < 200 * 64, "and memory stays level (%ld bytes more)", bytes);
+}
+
 static void testDocument(void)
 {
   VideoDocument *document = [VideoDocument new];
@@ -1086,6 +1148,7 @@ int main(void)
   testFailures();
   testTable();
   testSpeed();
+  testDryRunsLeaveNothing();
   testDocument();
   [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
   [arp release];

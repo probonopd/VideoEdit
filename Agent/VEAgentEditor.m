@@ -140,14 +140,13 @@ const NSUInteger VEMostOperations = 500;
       return nil;
     }
 
-  NSMutableArray<VEAgentStep *> *steps = [NSMutableArray array];
   NSMutableArray<VECommandBuilder> *builders = [NSMutableArray array];
   for (id op in ops)
     [builders addObject: [[^VECommand *(NSError **problem) {
       VEAgentStep *step = [self stepFor: op run: run error: problem];
       if (step == nil)
         return nil;
-      [steps addObject: step];
+      [run.steps addObject: step];
       return step.operation.builder(step, problem);
     } copy] autorelease]];
 
@@ -158,7 +157,7 @@ const NSUInteger VEMostOperations = 500;
   batch.didExecute = ^BOOL(NSUInteger index, VECommand *command,
                            NSError **problem) {
     (void)command;
-    NSDictionary *answer = [steps[index] finishWithError: problem];
+    NSDictionary *answer = [run.steps[index] finishWithError: problem];
     if (answer == nil)
       return NO;
     [changes addObject: answer];
@@ -227,7 +226,9 @@ const NSUInteger VEMostOperations = 500;
     project: project changes: changes run: run error: error];
   if (batch == nil)
     return nil;
-  if (!execute(batch))
+  BOOL done = execute(batch);
+  [run end];
+  if (!done)
     {
       *error = [self errorOfCommand: batch];
       return nil;

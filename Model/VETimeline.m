@@ -728,7 +728,7 @@ static const double kMarkerTimeSlack = 1e-6;
           NSMutableArray *restored = [NSMutableArray array];
           for (NSDictionary *td in trackDicts)
             [restored addObject:
-              [VETrack trackWithSerializedRepresentation: td]];
+              [[VETrack trackWithSerializedRepresentation: td] autorelease]];
           /* The storyline primitives, the view and the engine rely on one
            * track of each kind; older projects may lack some. */
           for (VETrack *fallbackKind in tl->_tracks)
@@ -753,7 +753,8 @@ static const double kMarkerTimeSlack = 1e-6;
         {
           for (NSDictionary *md in markerDicts)
             {
-              VETimelineMarker *marker = [VETimelineMarker markerWithSerializedRepresentation: md];
+              VETimelineMarker *marker = [[VETimelineMarker
+                markerWithSerializedRepresentation: md] autorelease];
               if (marker != nil)
                 [tl->_markers addObject: marker];
             }
@@ -779,10 +780,14 @@ static const double kMarkerTimeSlack = 1e-6;
   NSMutableArray *copiedTracks =
     [NSMutableArray arrayWithCapacity: [_tracks count]];
   for (VETrack *t in _tracks)
-    [copiedTracks addObject: [t copyWithZone: zone]];
+    [copiedTracks addObject: [[t copyWithZone: zone] autorelease]];
   [copy setTrackList: copiedTracks];
   for (VETimelineMarker *m in _markers)
-    [copy->_markers addObject: [m copyWithZone: zone]];
+    {
+      VETimelineMarker *marker = [[m copyWithZone: zone] autorelease];
+      marker.uniqueID = m.uniqueID;
+      [copy->_markers addObject: marker];
+    }
   return copy;
 }
 

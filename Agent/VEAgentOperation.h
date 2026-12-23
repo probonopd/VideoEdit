@@ -100,6 +100,11 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
 - (NSArray<NSString *> *)idsForName:(NSString *)name;
 - (NSDictionary<NSString *, NSArray<NSString *> *> *)names;
 
+/* The steps so far. What a step does afterwards holds on to the step, and
+ * with it to the whole film, until -end lets go of all of them. */
+@property (nonatomic, readonly) NSMutableArray<VEAgentStep *> *steps;
+- (void)end;
+
 @end
 
 /* One operation while it is carried out. */
