@@ -10,9 +10,6 @@
  * wrote down beside a screen recording. */
 @interface TimelineController (Recording)
 
-/* The file beside the clip's media; nil when there is none. */
-- (NSString *)eventsFileOfClip:(VEClip *)clip;
-
 /* Why there can be no captions for the selected clip, for the interface;
  * nil when there can. */
 - (NSString *)reasonAgainstKeystrokeCaptions;
