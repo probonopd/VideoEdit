@@ -1328,6 +1328,7 @@
 "Something happens all the time in this clip." = "In diesem Clip geschieht ständig etwas.";
 "Nothing happens here, %.0f seconds in all:" = "Hier geschieht nichts, zusammen %.0f Sekunden:";
 "%@ cannot be read." = "%@ kann nicht gelesen werden.";
+"%@ has no picture." = "%@ hat kein Bild.";
 
 /* Enhance Voice */
 "Enhance Voice" = "Stimme verbessern";

@@ -1328,6 +1328,7 @@
 "Something happens all the time in this clip." = "Something happens all the time in this clip.";
 "Nothing happens here, %.0f seconds in all:" = "Nothing happens here, %.0f seconds in all:";
 "%@ cannot be read." = "%@ cannot be read.";
+"%@ has no picture." = "%@ has no picture.";
 
 /* Enhance Voice */
 "Enhance Voice" = "Enhance Voice";
