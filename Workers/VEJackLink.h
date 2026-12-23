@@ -20,6 +20,11 @@ typedef NS_ENUM(NSInteger, VEJackRole) {
  * for as long as that FFmpeg runs. */
 @interface VEJackLink : NSObject
 
+/* NO in an application that was built without the library that finds a JACK
+ * server (make jack=no). Nothing below finds a server then: the computer's
+ * own sound cannot be recorded, and the interface has to say so. */
++ (BOOL)isBuiltIn;
+
 + (BOOL)canPlay;
 + (BOOL)canRecord;
 

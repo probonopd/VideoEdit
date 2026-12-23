@@ -5,8 +5,11 @@
  */
 
 #import "VEJackLink.h"
+#import "VEBuildOptions.h"
 
+#if VE_JACK
 #import <SoundBackend/JackSupport.h>
+#endif
 
 #include <stdlib.h>
 #include <unistd.h>
@@ -21,6 +24,12 @@ static NSString * const kSpeakersClient = @"VideoEdit-speakers-";
   BOOL _stopped;
 }
 
++ (BOOL)isBuiltIn
+{
+  return VE_JACK ? YES : NO;
+}
+
+#if VE_JACK
 /* libjack's own programs follow this variable, the probe has to as well. */
 + (JackConnection *)connection
 {
@@ -40,6 +49,13 @@ static NSString * const kSpeakersClient = @"VideoEdit-speakers-";
   [connection close];
   return found;
 }
+#else
++ (BOOL)serverHasPhysicalPort:(NSString *)direction
+{
+  (void)direction;
+  return NO;
+}
+#endif
 
 /* Seen from JACK, a speaker takes sound in and a microphone puts it out. */
 + (BOOL)canPlay
@@ -150,6 +166,7 @@ static NSString * const kSpeakersClient = @"VideoEdit-speakers-";
  * to play during the recording has to be heard too, so this goes on. */
 - (void)keepConnected
 {
+#if VE_JACK
   NSAutoreleasePool *outer = [NSAutoreleasePool new];
   JackConnection *connection = [VEJackLink connection];
   NSMutableSet *made = [NSMutableSet set];
@@ -177,6 +194,7 @@ static NSString * const kSpeakersClient = @"VideoEdit-speakers-";
     }
   [connection close];
   [outer release];
+#endif
 }
 
 @end

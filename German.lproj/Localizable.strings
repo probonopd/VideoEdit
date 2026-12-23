@@ -1183,6 +1183,7 @@
 "FFmpeg ended without saying why." = "FFmpeg endete ohne Angabe von Gründen.";
 "Voice" = "Stimme";
 "Computer Sound" = "Computerton";
+"This build of VideoEdit cannot record the computer's own sound: it was made without JACK support." = "Diese Fassung von VideoEdit kann den Ton des Computers nicht aufnehmen: Sie wurde ohne Unterstützung für JACK gebaut.";
 "The recording is empty." = "Die Aufnahme ist leer.";
 "The parts of the recording could not be joined. They are in %@." = "Die Teile der Aufnahme konnten nicht zusammengefügt werden. Sie liegen in %@.";
 "Entire Screen %lu (%@, %.0f x %.0f)" = "Ganzer Bildschirm %lu (%@, %.0f x %.0f)";

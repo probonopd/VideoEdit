@@ -10,7 +10,8 @@ ADDITIONAL_GUI_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib)
 ADDITIONAL_GUI_LIBS += -lX11 -lXi -lXrandr
 
 # Whether a JACK server runs; libjack itself is loaded only when it is there.
-ADDITIONAL_GUI_LIBS += -lSoundBackend
+# Nothing with jack=no.
+ADDITIONAL_GUI_LIBS += $(JACK_LIBS)
 
 # Headers live in per-layer directories; sources import them flat as
 # #import "VEFoo.h".

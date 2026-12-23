@@ -35,6 +35,7 @@
 #import "VETrack.h"
 #import <objc/runtime.h>
 #import "VERecoveryStore.h"
+#import "VEJackLink.h"
 
 @interface VECapturePanel (CaptureTestAccess)
 @end
@@ -80,6 +81,18 @@ static id FakeMicrophones(id self, SEL _cmd)
 static id FakeComputerSound(id self, SEL _cmd)
 {
   return Tone(@"Test Speakers", 660);
+}
+
+static id NoComputerSound(id self, SEL _cmd)
+{
+  return nil;
+}
+
+static BOOL jackIsBuiltIn = YES;
+
+static BOOL FakeBuiltIn(id self, SEL _cmd)
+{
+  return jackIsBuiltIn;
 }
 
 static void RunUntil(double seconds, BOOL (^done)(void))
@@ -515,6 +528,43 @@ static void CheckDeadMicrophone(VideoDocument *document, VECapturePanel *panel)
   unlink([pipe fileSystemRepresentation]);
 }
 
+/* An application built with jack=no has to say that it cannot record what
+ * the computer plays, where the box for it is. */
+static void CheckBuildWithoutJack(VideoDocument *document,
+                                  VECapturePanel *panel)
+{
+  Class sound = object_getClass([VESoundInput class]);
+  Replace(sound, @selector(computerSound), (IMP)NoComputerSound);
+  jackIsBuiltIn = NO;
+  [panel showVoiceOverForDocument: document];
+  PASS([panel computerSoundNote] == nil,
+       "a voice-over has no box for the computer's sound and no note");
+  [panel showForDocument: document];
+  NSTextField *note = [panel computerSoundNote];
+  NSButton *box = [panel computerSoundCheckbox];
+  PASS(![box isEnabled] && ![box state],
+       "without JACK in the build the computer's sound cannot be chosen");
+  PASS(note != nil && [note window] == [panel window]
+       && [[note stringValue] rangeOfString: @"JACK"].location != NSNotFound
+       && [[box toolTip] isEqualToString: [note stringValue]],
+       "and the window says why (%s)", [[note stringValue] UTF8String]);
+  NSRect frame = [note frame];
+  NSRect content = [[[panel window] contentView] bounds];
+  PASS(NSContainsRect(content, frame) && [[note cell] wraps]
+       && NSHeight(frame) >= 3 * 14.0
+       && NSMaxY(frame) <= NSMinY([box frame]),
+       "the sentence has three lines below the box (%s)",
+       [NSStringFromRect(frame) UTF8String]);
+
+  jackIsBuiltIn = YES;
+  Replace(sound, @selector(computerSound), (IMP)FakeComputerSound);
+  [panel showVoiceOverForDocument: document];
+  [panel showForDocument: document];
+  PASS([panel computerSoundNote] == nil
+       && [[panel computerSoundCheckbox] isEnabled],
+       "a build with JACK has no such note");
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -525,6 +575,9 @@ int main(void)
           (IMP)FakeMicrophones);
   Replace(object_getClass([VESoundInput class]), @selector(computerSound),
           (IMP)FakeComputerSound);
+  /* The checks below are about a build that has JACK. */
+  Replace(object_getClass([VEJackLink class]), @selector(isBuiltIn),
+          (IMP)FakeBuiltIn);
 
   CheckPlaces();
   CheckShortcuts();
@@ -589,6 +642,7 @@ int main(void)
   CheckVoiceOver(document, panel);
   CheckFailure(document, panel);
   CheckDeadMicrophone(document, panel);
+  CheckBuildWithoutJack(document, panel);
 
   [[panel window] performClose: nil];
   [document close];

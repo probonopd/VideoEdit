@@ -5,6 +5,7 @@
  */
 
 #import "VECapturePanel.h"
+#import "VEJackLink.h"
 #import "VEBuildOptions.h"
 #import "VECaptureController.h"
 #import "VECaptureOverlay.h"
@@ -62,6 +63,8 @@ static const CGFloat kControlWidth = 280.0;
   VELevelMeterView *_levelMeter;
   NSButton *_enhanceVoice;
   NSButton *_computerSound;
+  /* Only in a build without JACK. */
+  NSTextField *_computerSoundNote;
   NSButton *_hearFilm;
   NSButton *_pointer;
   NSButton *_clicks;
@@ -219,6 +222,21 @@ static const CGFloat kControlWidth = 280.0;
                @"headphones, or the microphone records it a second time.")];
   [layout addToggleRowWithLabel: @""
                        controls: @[ all ? _computerSound : _hearFilm ]];
+  /* A box that can never be ticked needs its reason where it is seen. */
+  _computerSoundNote = nil;
+  if (all && ![VEJackLink isBuiltIn])
+    {
+      NSString *reason = _(@"This build of VideoEdit cannot record the "
+        @"computer's own sound: it was made without JACK support.");
+      [_computerSound setToolTip: reason];
+      _computerSoundNote = [VEDialogLayout valueLabelWithString: reason
+                                                          width: kControlWidth];
+      [_computerSoundNote setFont: METRICS_FONT_SYSTEM_REGULAR_11];
+      [[_computerSoundNote cell] setWraps: YES];
+      [_computerSoundNote setFrameSize:
+        NSMakeSize(kControlWidth, 3 * 15.0 + 2.0)];
+      [layout addRowWithLabel: @"" controls: @[ _computerSoundNote ]];
+    }
 
   [layout beginGroup];
   _pointer = [self checkboxWithTitle: _(@"Pointer")
@@ -1037,6 +1055,11 @@ static const CGFloat kControlWidth = 280.0;
 - (NSButton *)computerSoundCheckbox
 {
   return _computerSound;
+}
+
+- (NSTextField *)computerSoundNote
+{
+  return _computerSoundNote;
 }
 
 - (NSButton *)pointerCheckbox

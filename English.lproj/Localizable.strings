@@ -1183,6 +1183,7 @@
 "FFmpeg ended without saying why." = "FFmpeg ended without saying why.";
 "Voice" = "Voice";
 "Computer Sound" = "Computer Sound";
+"This build of VideoEdit cannot record the computer's own sound: it was made without JACK support." = "This build of VideoEdit cannot record the computer's own sound: it was made without JACK support.";
 "The recording is empty." = "The recording is empty.";
 "The parts of the recording could not be joined. They are in %@." = "The parts of the recording could not be joined. They are in %@.";
 "Entire Screen %lu (%@, %.0f x %.0f)" = "Entire Screen %lu (%@, %.0f x %.0f)";

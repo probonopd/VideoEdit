@@ -142,6 +142,20 @@ static void CheckJack(void)
   NSTask *server = Launch(@"jackd", @[ @"--no-realtime",
     @"-n", [NSString stringWithUTF8String: getenv("JACK_DEFAULT_SERVER")],
     @"-d", @"dummy", @"-r", @"44100", @"-p", @"1024" ]);
+  if (![VEJackLink isBuiltIn])
+    {
+      /* Long enough for the server to have its ports. */
+      sleep(3);
+      PASS(![VEJackLink canPlay] && ![VEJackLink canRecord]
+           && [VESoundInput computerSound] == nil,
+           "a build without JACK does not use a server that runs");
+      for (VESoundInput *input in [VESoundInput microphones])
+        PASS(![input.system isEqualToString: @"jack"],
+             "nor take a microphone from it (%s)", [input.device UTF8String]);
+      [server terminate];
+      [server waitUntilExit];
+      return;
+    }
   for (int i = 0; i < 50 && ![VEJackLink canPlay]; i++)
     usleep(100000);
   PASS([VEJackLink canPlay] && [VEJackLink canRecord],

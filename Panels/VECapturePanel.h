@@ -47,6 +47,9 @@
 - (NSPopUpButton *)microphonePopup;
 - (NSButton *)enhanceVoiceCheckbox;
 - (NSButton *)computerSoundCheckbox;
+/* Says why that box cannot be ticked in a build without JACK; nil in a
+ * build with it. */
+- (NSTextField *)computerSoundNote;
 - (NSButton *)pointerCheckbox;
 - (NSButton *)clicksCheckbox;
 - (NSButton *)keysCheckbox;
