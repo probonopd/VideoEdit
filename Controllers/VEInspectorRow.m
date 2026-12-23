@@ -496,6 +496,8 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
       [_button setState: value == nil ? NSMixedState
                           : [value boolValue] ? NSOnState : NSOffState];
     }
+  if (_kind == VEInspectorRowNote)
+    [_labelField setStringValue: value ?: @""];
   if (_textView != nil && ![[_textView string] isEqualToString: value ?: @""])
     [_textView setString: value ?: @""];
 }

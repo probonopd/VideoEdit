@@ -9,7 +9,7 @@ a video channel, or a demonstration of software with or without a spoken explana
 - **Cut:** trim, split, reorder, ripple delete; everything can be undone, and your files are never changed.
 - **Speed:** 2x and slow motion with one click, any other speed typed in, reverse, freeze frames.
 - **Picture:** transitions, Transform, picture in picture, color, Crop, Stabilization, effects with Keyframes.
-- **Sound:** any number of tracks, a mixer, fades, Normalize Loudness, Audio Ducking.
+- **Sound:** any number of tracks, a mixer, fades, Normalize Loudness, Audio Ducking, and Enhance Voice, which takes noise out of a spoken recording, levels and limits it.
 - **Words:** titles, lower thirds, credits that roll, subtitles.
 - **Record:** the screen, a camera, or a voice-over while the film plays.
 - **Export:** choose what the film is for, or set container, codec and bitrate yourself.

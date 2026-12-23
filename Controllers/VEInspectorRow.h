@@ -22,7 +22,8 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
   /* A checkbox with a name in bold that switches on and off what it stands
    * for, and buttons to move it among its like and to remove it. */
   VEInspectorRowHeading,
-  /* A sentence to read, wrapped to the width. */
+  /* A sentence to read, wrapped to the width. With a value it shows that
+   * in the place of its label. */
   VEInspectorRowNote
 };
 

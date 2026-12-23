@@ -69,7 +69,9 @@ extern const double VEMenuFadeSeconds;
 - (void)setFadeOutForSelectedClips:(double)seconds;
 - (BOOL)isNormalized:(VEClip *)clip;
 - (void)setNormalizedForSelectedClips:(BOOL)normalized;
-/* Whether any of the above is different from what a new clip has. */
+/* The voice cleaned, leveled and limited, or as it was recorded. */
+- (void)setEnhancesVoiceForSelectedClips:(BOOL)enhances;
+/* Whether volume, mute or fades are different from what a new clip has. */
 - (BOOL)hasChangedVolume:(VEClip *)clip;
 /* Full volume, not muted, no fades. */
 - (void)resetVolumeForSelectedClips;

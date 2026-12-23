@@ -221,6 +221,12 @@ static const NSUInteger kFewestContents = 5;
          @"Ducking lowers the music by itself as long as there is speech and "
          @"lets it come back afterwards."),
        @[ @[ _(@"Audio Ducking") ] ] ],
+    @[ _(@"Make a spoken recording clear"),
+       _(@"Click the clip and choose %@. Noise becomes quieter, and quiet and "
+         @"loud words come closer together. The clip plays that way as soon as "
+         @"it is prepared; choosing it again lets you hear the difference. The "
+         @"inspector has the strength and the single steps."),
+       @[ @[ clip, volume, _(@"Enhance Voice") ] ] ],
     @[ _(@"Even out clips that are not equally loud"),
        _(@"Select the clips and choose %@. Normalizing measures how loud each "
          @"of them sounds and brings them all to the same level."),

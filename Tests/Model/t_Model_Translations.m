@@ -181,6 +181,12 @@ static NSSet *modelNames(void)
       if (plist[@"name"] != nil)
         [names addObject: plist[@"name"]];
     }
+  /* All that the folder Voice can say, errors as well. */
+  NSString *voice = [NSString
+    stringWithContentsOfFile: @"../../Voice/VoiceEnhanceTexts.strings"
+                    encoding: NSUTF8StringEncoding error: NULL];
+  [names addObjectsFromArray:
+    [[voice propertyListFromStringsFileFormat] allKeys]];
   for (VEProjectTemplate *project in [VEProjectTemplate builtInTemplates])
     {
       [names addObject: project.name];

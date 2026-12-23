@@ -32,7 +32,7 @@ named in it.
 | Title | ok | ok | ok | ok | ok | n.a. |
 | Clip, Speed | ok | ok | ok | ok | ok | n.a. |
 | Video, Transform, Keyframes | ok | ok | ok | ok | ok | n.a. |
-| Audio, Gain and Keyframes, Audio Ducking | ok | ok | ok | ok | ok | n.a. |
+| Audio, Enhance Voice and its details, Gain and Keyframes, Audio Ducking | ok | ok | ok | ok | ok | n.a. |
 | Effects: on and off, up, down, Remove, every number | ok | ok | ok | ok | ok | n.a. |
 
 ## Menus

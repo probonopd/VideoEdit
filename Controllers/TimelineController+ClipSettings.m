@@ -22,6 +22,7 @@
 #import "VEClipStateCommand.h"
 #import "VESpeedDialog.h"
 #import "VEDurationDialog.h"
+#import "VEVoiceCache.h"
 
 const double VEMinimumSpeed = 0.1;
 const double VEMaximumSpeed = 20.0;
@@ -361,6 +362,15 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
     if (effect.enabled && effect.effectType == VEAudioEffectTypeNormalize)
       return YES;
   return NO;
+}
+
+- (void)setEnhancesVoiceForSelectedClips:(BOOL)enhances
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Enhance Voice")
+           mutation: ^(VEClip *clip) {
+             [VEVoiceRequest setEnhancesVoice: enhances ofClip: clip];
+           }];
 }
 
 - (void)setNormalizedForSelectedClips:(BOOL)normalized

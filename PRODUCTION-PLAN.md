@@ -315,25 +315,23 @@ Edit and export:
 
 One switch that makes a spoken recording sound right: a checkbox "Enhance Voice" on the clip with the presets Light,
 Medium and Strong. The stages behind it are named and explained in its tooltip and under Details, where each can be
-switched off: High-Pass Filter, Noise Reduction, Leveler, Compressor, De-Esser, Loudness, Limiter.
+switched off: High-Pass Filter, Noise Reduction, Expander, Leveler, Compressor, De-Esser, Loudness,
+Limiter.
 
-Measured on 2026-12-23 with three synthetic sentences 17 dB apart in level, under pink noise and hum, FFmpeg 7.1, one
-2.1 GHz server core:
+Built and measured on 2026-12-23 with 13 noisy recordings of three sentences at different distances (real and synthetic
+voices; hiss, hum, fan, keyboard, echo, street) and 4 clean ones, FFmpeg 7.1:
 
-| | Before | Medium |
-| --- | --- | --- |
-| Difference between the loudest and the quietest sentence | 17.4 dB | 5.2 dB |
-| Loudness | -25.3 LUFS | -16.0 LUFS |
-| Highest peak | -8.7 dB | -1.5 dB |
-| Noise reduction alone, noise in the pauses | -43 dB | -66 to -69 dB |
-| Processor time for 10 minutes of sound, without the last two stages | | 12 s, 2 percent of the core |
+| | Before | Light | Medium | Strong |
+| --- | --- | --- | --- | --- |
+| Difference between the loudest and the quietest sentence | 15.0 dB | 3.5 dB | 2.1 dB | 1.2 dB |
+| Loudest pause | -41.7 dB | -50.0 dB | -54.4 dB | -59.2 dB |
+| Likeness to the clean voice (PESQ, 1 to 4.6) | 1.89 | 2.34 | 2.37 | 2.36 |
+| The same for a voice that was clean already | 4.64 | 4.40 | 4.37 | 4.28 |
 
-The starting point, in this order; the noise goes first, because every later stage would raise it:
-
-`highpass=f=80, arnndn (RNNoise), dynaudnorm=f=300:g=15:m=6:t=0.02, acompressor=threshold=-20dB:ratio=3:attack=8:
-release=180:knee=6, deesser=i=0.3`, then the loudness is measured, a fixed gain brings it to -16 LUFS, and `alimiter`
-keeps the peaks at -1.5 dB. A fixed gain, because single-pass `loudnorm` raises the pauses. Light mixes some of the
-original back in and levels less, Strong levels and compresses more.
+The loudness is -16 LUFS as heard from two loudspeakers, the highest peak -1.5 dB, and nothing is moved or longer. Ten
+minutes of mono take about 17 s of one 2.1 GHz server core, 19 s on the clock of a busy machine, which is 32 times real
+time; 70 percent of it is the noise reduction. Real stereo, with different sound on both sides, takes twice that. The stages and their numbers are in `Voice/README.md` and `Voice/VoiceEnhanceChain.m`.
+FFmpeg's `deesser` changed nothing that could be measured, so the De-Esser is a compressor for what lies above 5 kHz.
 
 Decisions:
 
@@ -344,13 +342,12 @@ Decisions:
   run inside of playback, and like this playback costs nothing, seeking is exact and slow computers can keep up.
 - Until the file is ready the original is heard and the clip says so. Export waits for it, and a failure is an error, never
   a film with unprocessed sound.
-- Fast: at least 20 times real time on the machine above, and the part being listened to is processed first if that is not
-  enough to feel immediate.
+- Fast: at least 20 times real time on the machine above for the usual mono recording.
 - While recording (a plus, not a must): the same chain without the measured gain can run in the recording's FFmpeg. The
   untouched microphone sound is always kept as well.
 - Reuse: everything that is not about VideoEdit lives in `Voice/`, a folder that another application can copy: settings,
-  presets, the stages, the FFmpeg arguments, the two passes, progress and cancelling, the model file with its licence, its
+  presets, the stages, the FFmpeg arguments, the passes, progress and cancelling, the model file with its licence, its
   own tests and a README. It uses Foundation and the `ffmpeg` program, and no class of VideoEdit and nothing of MLT. The
   clip setting, the cache, the inspector and the engine are connected to it from outside.
 
-Still to be judged with real voices: the settings above come from a synthetic voice, and nobody has listened yet.
+Still to be judged by ear: everything above is measured, and nobody has listened yet.

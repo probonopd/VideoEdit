@@ -11,6 +11,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "../../Model/VEClip.h"
+#import "../../Model/VETimeline.h"
 #import "../../Model/VETransitionModel.h"
 
 #define PASS_NEAR(v, want, desc) \
@@ -48,6 +49,35 @@ int main(void)
          && c.scaleKeyframes.isEmpty && c.rotationKeyframes.isEmpty,
          "all keyframe tracks start empty");
     PASS(c.isTitleClip == YES, "nil assetID means title clip");
+  }
+
+  /* --- Enhance Voice --- */
+  {
+    VEClip *c = [VEClip new];
+    PASS(!c.enhancesVoice && c.voiceSettings == nil,
+         "a clip plays its sound as it was recorded");
+    c.assetID = @"voice";
+    c.sourceOut = 4.0;
+    NSDictionary *strong = @{ @"preset": @"strong", @"off": @[ @"limiter" ] };
+    c.voiceSettings = strong;
+    c.enhancesVoice = YES;
+    VEClip *twin = [[c copy] autorelease];
+    PASS(twin.enhancesVoice && [twin.voiceSettings isEqual: strong],
+         "a copy of a clip has the same Enhance Voice");
+    VEClip *read = [VEClip clipWithSerializedRepresentation:
+                             [c serializedRepresentation]];
+    PASS(read.enhancesVoice && [read.voiceSettings isEqual: strong],
+         "and so has one that was saved");
+    twin.enhancesVoice = NO;
+    [twin restoreFromSerializedRepresentation: [c serializedRepresentation]];
+    PASS(twin.enhancesVoice, "undo brings it back");
+    VETimeline *timeline = [[VETimeline new] autorelease];
+    [timeline appendClipsToMain: @[ c ]];
+    VEClip *second = [timeline clipWithID:
+      [timeline splitClipWithID: c.uniqueID atTime: 1.5]];
+    PASS(second != nil && second.enhancesVoice
+         && [second.voiceSettings isEqual: strong],
+         "both parts of a split clip have it");
   }
 
   /* --- timeline duration with speed --- */
