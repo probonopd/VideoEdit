@@ -434,13 +434,13 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   switch (mode)
     {
       case VEAddClipsAppendToMain:
-        name = @"Add Clips";
+        name = _(@"Add Clips");
         break;
       case VEAddClipsInsertIntoMain:
-        name = @"Insert Clips";
+        name = _(@"Insert Clips");
         break;
       case VEAddClipsSecondaryTrack:
-        name = @"Add Overlay Clip";
+        name = _(@"Add Overlay Clip");
         break;
     }
   self = [super initWithName:name];
@@ -1902,8 +1902,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                        parameter:(VEClipGeometryParameter)parameter
                            value:(double)value
 {
-  static NSString * const names[] = { @"Move Clip", @"Move Clip",
-                                      @"Scale Clip", @"Rotate Clip" };
+  NSString *names[] = { _(@"Move Clip"), _(@"Move Clip"),
+                        _(@"Scale Clip"), _(@"Rotate Clip") };
   self = [super initWithName:names[parameter]];
   if (self != nil)
     {

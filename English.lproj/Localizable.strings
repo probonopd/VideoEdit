@@ -1501,3 +1501,8 @@
 /* Export */
 "at most %.0f MB" = "at most %.0f MB";
 "The frame could not be drawn." = "The frame could not be drawn.";
+
+/* Names of steps in the Edit menu */
+"Insert Clips" = "Insert Clips";
+"Add Overlay Clip" = "Add Overlay Clip";
+"Apply Motion" = "Apply Motion";

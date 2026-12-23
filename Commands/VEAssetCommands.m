@@ -156,7 +156,7 @@
                       subtitles:(NSArray *)subtitles
                            name:(NSString *)name
 {
-  self = [super initWithName: name ?: @"Subtitles"];
+  self = [super initWithName: name ?: _(@"Subtitles")];
   if (self != nil)
     {
       _project = project;
@@ -269,7 +269,7 @@ static const double kPanPixels = 60.0;
                           clipID:(NSString *)clipID
                           preset:(VEMotionPreset)preset
 {
-  NSString *name = @"Apply Motion";
+  NSString *name = _(@"Apply Motion");
   self = [super initWithName:name];
   if (self == nil)
     return self;
@@ -278,7 +278,6 @@ static const double kPanPixels = 60.0;
   switch (preset)
     {
       case VEMotionPresetNone:
-        name = @"Remove Motion";
         mutation = ^(VEClip *clip)
         {
           for (VEKeyframes *track in @[ clip.scaleKeyframes,
@@ -292,7 +291,6 @@ static const double kPanPixels = 60.0;
         break;
 
       case VEMotionPresetZoomIn:
-        name = @"Zoom In Motion";
         mutation = ^(VEClip *clip)
         {
           double d = clip.timelineDuration;
@@ -302,7 +300,6 @@ static const double kPanPixels = 60.0;
         break;
 
       case VEMotionPresetZoomOut:
-        name = @"Zoom Out Motion";
         mutation = ^(VEClip *clip)
         {
           double d = clip.timelineDuration;
@@ -312,7 +309,6 @@ static const double kPanPixels = 60.0;
         break;
 
       case VEMotionPresetPanLeft:
-        name = @"Pan Left Motion";
         mutation = ^(VEClip *clip)
         {
           double d = clip.timelineDuration;
@@ -322,7 +318,6 @@ static const double kPanPixels = 60.0;
         break;
 
       case VEMotionPresetPanRight:
-        name = @"Pan Right Motion";
         mutation = ^(VEClip *clip)
         {
           double d = clip.timelineDuration;

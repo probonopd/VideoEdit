@@ -210,6 +210,34 @@ static NSArray *placeholders(NSString *text)
   return found;
 }
 
+/* Words in Commands/ that are not marked with _(). A command has no other
+ * words than its name, which stands in the Edit menu, and what it says when
+ * it refuses something. */
+static NSArray *unmarkedNames(void)
+{
+  NSMutableArray *found = [NSMutableArray array];
+  NSRegularExpression *words = [NSRegularExpression
+    regularExpressionWithPattern: @"(_\\(\\s*)?@\"[A-Z][a-z][^\"]*\""
+                         options: 0
+                           error: NULL];
+  NSString *base = @"../../Commands";
+  for (NSString *file in [[NSFileManager defaultManager]
+         contentsOfDirectoryAtPath: base error: NULL])
+    {
+      if (![[file pathExtension] isEqualToString: @"m"])
+        continue;
+      NSString *source = [NSString stringWithContentsOfFile:
+        [base stringByAppendingPathComponent: file]
+        encoding: NSUTF8StringEncoding error: NULL];
+      for (NSTextCheckingResult *m in
+             [words matchesInString: source options: 0
+                              range: NSMakeRange(0, [source length])])
+        if ([m rangeAtIndex: 1].location == NSNotFound)
+          [found addObject: [source substringWithRange: [m range]]];
+    }
+  return found;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -240,6 +268,11 @@ int main(void)
   PASS([unmeasured count] == 0,
        "every dialog row label is measured for the label column (not: %s)",
        [[unmeasured componentsJoinedByString: @", "] UTF8String]);
+
+  NSArray *unmarked = unmarkedNames();
+  PASS([unmarked count] == 0,
+       "the name of every command is translated in the Edit menu (not: %s)",
+       [[unmarked componentsJoinedByString: @", "] UTF8String]);
 
   NSMutableSet *needed = [NSMutableSet setWithSet: sourceKeys()];
   PASS([needed count] > 400, "the sources mark their texts (%lu)",

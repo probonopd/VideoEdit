@@ -1501,3 +1501,8 @@
 /* Export */
 "at most %.0f MB" = "höchstens %.0f MB";
 "The frame could not be drawn." = "Das Bild konnte nicht gezeichnet werden.";
+
+/* Names of steps in the Edit menu */
+"Insert Clips" = "Clips einfügen";
+"Add Overlay Clip" = "Overlay-Clip hinzufügen";
+"Apply Motion" = "Bewegung anwenden";
