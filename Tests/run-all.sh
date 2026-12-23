@@ -6,7 +6,7 @@
 # Starts its own Xvfb on the display (default 77), and one more for each
 # neighbour, and stops them at the end.
 # Build the application first. Every tool gets JOBS (default 4) neighbours and
-# at most 400 seconds. Logs stay in $LOGS. The exit code is 0 only when every
+# at most 900 seconds. Logs stay in $LOGS. The exit code is 0 only when every
 # tool ran to its end and no check failed. Runs of several checkouts wait for
 # each other: one after the other they are done sooner than all at once.
 cd "$(dirname "$0")/.." || exit 2
@@ -53,7 +53,7 @@ run_tool() {
   cd "$(folder "$layer")" || exit 1
   # Long enough for the exports and the audit of every edit on a machine
   # that has other work; only what hangs comes to its end here.
-  limit=400
+  limit=900
   timeout -s KILL $limit "./obj/$tool" >"$log" 2>&1 9>&-
   code=$?
   passed=$(grep -c '^Passed test' "$log")

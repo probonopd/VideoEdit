@@ -8,6 +8,7 @@
 #import "VEBackgroundTask.h"
 #import "VEInputEvents.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -136,7 +137,7 @@ static const int kNoticeable = 24;
       [process setStandardInput: [NSFileHandle fileHandleWithNullDevice]];
       [process setStandardOutput: pipe];
       [process setStandardError: [NSFileHandle fileHandleWithNullDevice]];
-      [process launch];
+      [process launchRegistered];
       while (![task isCancelled])
         {
           NSAutoreleasePool *pool = [NSAutoreleasePool new];

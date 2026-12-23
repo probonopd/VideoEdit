@@ -6,6 +6,7 @@
 
 #import "VECaptureTools.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 @implementation VECaptureTools
 
@@ -27,7 +28,7 @@
   [task setStandardInput: nowhere];
   [task setStandardOutput: wantsErrors ? (id)nowhere : (id)pipe];
   [task setStandardError: wantsErrors ? (id)pipe : (id)nowhere];
-  [task launch];
+  [task launchRegistered];
   NSData *data = [[pipe fileHandleForReading] readDataToEndOfFile];
   [task waitUntilExit];
   if (status != NULL)

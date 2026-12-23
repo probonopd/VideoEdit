@@ -6,6 +6,7 @@
 
 #import "VEExportTask.h"
 #import "VEToolLocator.h"
+#import "NSTask+VELaunch.h"
 
 #import <ctype.h>
 #import <errno.h>
@@ -357,7 +358,7 @@ static NSString *VEPercentageInLine(NSString *line)
   probe.standardError = [NSFileHandle fileHandleWithNullDevice];
   @try
     {
-      [probe launch];
+      [probe launchRegistered];
     }
   @catch (NSException *exception)
     {
@@ -775,7 +776,7 @@ static NSString *VEPercentageInLine(NSString *line)
 
   @try
     {
-      [task launch];
+      [task launchRegistered];
     }
   @catch (NSException *exception)
     {
@@ -1117,7 +1118,7 @@ static NSString *VEPercentageInLine(NSString *line)
     @"-show_entries", @"packet=size", @"-of", @"csv=p=0", _outputURL.path ];
   probe.standardOutput = output;
   probe.standardError = [NSFileHandle fileHandleWithNullDevice];
-  [probe launch];
+  [probe launchRegistered];
   NSData *packets = [[output fileHandleForReading] readDataToEndOfFile];
   [probe waitUntilExit];
   return [packets length] == 0;
