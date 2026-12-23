@@ -27,7 +27,9 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   document type. Without `NSTypes` there, File > Open cannot open anything.
 - The application and document icons are drawn in `Resources/VideoEdit.svg`
   and `VideoEditProject.svg`; make turns them into PNGs with `svgconvert`
-  from gershwin-components.
+  from gershwin-components, or with `rsvg-convert` where that is missing
+  (`make svg=rsvg` asks for it). `Tests/Icons/compare.sh` checks that both
+  draw the same.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
 - `make youtube=no` leaves out the upload to YouTube (`Upload/`,
   `Panels/VEUpload*`, `Upload.strings`); the default is yes. libcurl goes

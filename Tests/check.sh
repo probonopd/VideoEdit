@@ -30,6 +30,14 @@ if grep -E '\.(m|h):[0-9]+:[0-9]+: warning:' "$LOGS/build.log"; then
   result=1
 fi
 
+# Only where both converters are installed is there anything to compare.
+Tests/Icons/compare.sh >"$LOGS/icons.log" 2>&1
+case $? in
+  0) ;;
+  2) echo "note: $(cat "$LOGS/icons.log")";;
+  *) cat "$LOGS/icons.log"; result=1;;
+esac
+
 (
   for script in Tests/EndToEnd/{e2e,overdraw,speed,record}.sh; do
     [ -f "$script" ] || continue

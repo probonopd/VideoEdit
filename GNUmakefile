@@ -74,24 +74,41 @@ include $(GNUSTEP_MAKEFILES)/application.make
 #
 # Toolbar icons: SVG sources in Resources/Icons/src, PNGs generated at 32x32.
 # The PNGs are not kept in git because converters may embed dates, so every
-# rebuild would change them; building therefore needs svgconvert, which is
-# part of gershwin-components. Without it the build stops, so that no
-# application is made without its icons.
+# rebuild would change them; building therefore needs a converter: svgconvert
+# of gershwin-components, or rsvg-convert of librsvg where that one is not
+# installed. `make svg=rsvg` or `make svg=svgconvert` asks for one of them;
+# Tests/Icons/compare.sh checks that both draw the same pictures. Without
+# either the build stops, so that no application is made without its icons.
 # before-all is the gnustep-make hook that runs ahead of the resource copy.
 # Declared after application.make so before-all is not the default target.
 #
-SVGCONVERT := $(shell command -v svgconvert 2>/dev/null || { test -x /System/Library/Tools/svgconvert && echo /System/Library/Tools/svgconvert; })
-REQUIRE_SVGCONVERT = @test -n "$(SVGCONVERT)" || { echo "error: svgconvert not found in PATH or /System/Library/Tools; build and install svgconvert/ from gershwin-components first" >&2; exit 1; }
+SVGCONVERT := $(shell command -v svgconvert 2>/dev/null || { test -x $(GNUSTEP_SYSTEM_TOOLS)/svgconvert && echo $(GNUSTEP_SYSTEM_TOOLS)/svgconvert; })
+RSVGCONVERT := $(shell command -v rsvg-convert 2>/dev/null)
+ifeq ($(svg),)
+  svg := $(if $(SVGCONVERT),svgconvert,$(if $(RSVGCONVERT),rsvg,))
+endif
+ifeq ($(svg),svgconvert)
+  REQUIRE_SVG = @test -n "$(SVGCONVERT)" || { echo "error: svgconvert not found in PATH or $(GNUSTEP_SYSTEM_TOOLS); build and install svgconvert/ from gershwin-components first" >&2; exit 1; }
+  # $(call SVG_TO_PNG,<svg>,<png>,<pixels>)
+  SVG_TO_PNG = $(SVGCONVERT) -background none $(1) -resize $(3)x$(3)! $(2)
+else ifeq ($(svg),rsvg)
+  REQUIRE_SVG = @test -n "$(RSVGCONVERT)" || { echo "error: rsvg-convert not found in PATH; install the tools of librsvg first" >&2; exit 1; }
+  SVG_TO_PNG = $(RSVGCONVERT) --width $(3) --height $(3) --output $(2) $(1)
+else ifeq ($(svg),)
+  REQUIRE_SVG = @echo "error: no SVG converter: install svgconvert from gershwin-components or rsvg-convert from librsvg" >&2; exit 1
+else
+  $(error svg=$(svg): choose svgconvert or rsvg)
+endif
 
 before-all:: $(ICONS) $(patsubst Resources/Icons/src/%.svg,Resources/Icons/%.png,$(wildcard Resources/Icons/src/*.svg))
 
 Resources/Icons/%.png: Resources/Icons/src/%.svg
-	$(REQUIRE_SVGCONVERT)
-	$(SVGCONVERT) -background none $< -resize 32x32! $@
+	$(REQUIRE_SVG)
+	$(call SVG_TO_PNG,$<,$@,32)
 
 Resources/%.png: Resources/%.svg
-	$(REQUIRE_SVGCONVERT)
-	$(SVGCONVERT) -background none $< -resize 256x256! $@
+	$(REQUIRE_SVG)
+	$(call SVG_TO_PNG,$<,$@,256)
 
 ifneq ($(speech),no)
 before-all::
