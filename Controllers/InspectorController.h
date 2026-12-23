@@ -64,3 +64,8 @@
 - (void)addEffectWithID:(NSString *)effectID;
 - (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index;
 @end
+
+@interface InspectorController (Voice)
+/* The sound of a clip with Enhance Voice is further than it was. */
+- (void)voiceDidChange;
+@end

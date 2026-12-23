@@ -25,6 +25,7 @@
 #import "VERecoveryStore.h"
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
+#import "VEVoicePreparation.h"
 
 /* Long enough to write once for a burst of edits such as a slider drag,
  * short enough that little is lost in a crash. */
@@ -61,6 +62,8 @@
            selector: @selector(commandStackDidChange:)
                name: VECommandStackDidChangeNotification
              object: _commandStack];
+      _voicePreparation =
+        [[VEVoicePreparation alloc] initWithDocument: self];
     }
   return self;
 }
@@ -74,6 +77,8 @@
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [_voicePreparation stop];
+  [_voicePreparation release];
   /* An update that is still due keeps its controller alive beyond the
    * document; it must neither run nor find a freed document. */
   [NSObject cancelPreviousPerformRequestsWithTarget: _timelineController];
@@ -324,6 +329,7 @@
   VETimelineView *tlView = [_timelineController timelineView];
   if (tlView != nil)
     tlView.project = _project;
+  [_voicePreparation update];
 }
 
 - (BOOL)importSubtitlesFromURL:(NSURL *)url error:(NSError **)error
@@ -396,6 +402,7 @@
  * library have to learn about the new place. */
 - (void)showRelinkedMedia
 {
+  [_voicePreparation update];
   [_timelineController syncEngineWithTimeline];
   [_viewerController showTimelineAtTime: [_viewerController position]];
   [_mediaLibraryController refreshBrowserAssets];
@@ -418,6 +425,7 @@
 - (void)close
 {
   [self discardRecoveryRecord];
+  [_voicePreparation stop];
   [super close];
 }
 

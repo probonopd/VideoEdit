@@ -1,6 +1,6 @@
 # Include paths and extra libs for the workers tests.
 ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_MAKEFILES)/TestFramework \
-	-I../../Workers -I../../Model
+	-I../../Workers -I../../Model -I../../Voice -I../../Voice/Tests
 
 # VEThumbnailer writes PNGs through NSImage, so only the tools linking it
 # need gui.
@@ -10,3 +10,4 @@ t_Workers_ImportOddFiles_TOOL_LIBS += -lgnustep-gui
 t_Workers_PrepareAssets_TOOL_LIBS += -lgnustep-gui
 t_Workers_Archive_TOOL_LIBS += -lgnustep-gui
 t_VEProxyManager_TOOL_LIBS += -lgnustep-gui
+t_Workers_VoiceCache_TOOL_LIBS += -lgnustep-gui

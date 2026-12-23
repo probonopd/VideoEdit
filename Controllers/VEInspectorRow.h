@@ -21,7 +21,8 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
   VEInspectorRowButton,
   /* A name in bold, with a button to remove what it stands for. */
   VEInspectorRowHeading,
-  /* A sentence to read, wrapped to the width. */
+  /* A sentence to read, wrapped to the width. With a value it shows that
+   * in the place of its label. */
   VEInspectorRowNote
 };
 

@@ -957,6 +957,7 @@ static const double kCustomSpeed = 0.0;
 {
   VEInspectorSection *section =
     [VEInspectorSection sectionWithIdentifier: @"sound" title: _(@"Audio")];
+  [self addVoiceRowsForClip: clip to: section];
   VEInspectorRow *volume = [self numberOfProperty: @"volume" named: @"volume"
     label: _(@"Volume:") factor: 100.0 minimum: 0.0 maximum: 200.0
     neutral: 100.0 format: @"%.0f %%"];
@@ -1009,6 +1010,8 @@ static const double kCustomSpeed = 0.0;
     [more.rows addObject:
       [self keyframeStyleRowForTracks: @[ @"volumeKeyframes" ]
                                 named: @"sound.style"]];
+  if (clip.enhancesVoice)
+    return @[ section, [self voiceStagesSectionBelow: section], more ];
   return @[ section, more ];
 }
 

@@ -14,11 +14,14 @@ ALL_SOURCES = \
 	$(WORKERS_DIR)/VEProxyManager.m \
 	$(WORKERS_DIR)/VEProxyGenerator.m \
 	$(WORKERS_DIR)/VEWaveformStore.m \
-	$(WORKERS_DIR)/VEProbeWorker.m
+	$(WORKERS_DIR)/VEProbeWorker.m \
+	$(WORKERS_DIR)/VEVoiceCache.m \
+	$(wildcard ../../Voice/*.m)
 
 ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags mlt-framework-7 fftw3) \
-	-I$(WORKERS_DIR)
+	-I$(WORKERS_DIR) -I../../Voice -I../../Voice/Tests
 
+t_Engine_EnhanceVoice_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Probe_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_GraphRender_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_OverlaysEffects_OBJC_FILES += $(ALL_SOURCES)
@@ -51,6 +54,8 @@ t_Engine_EffectCheck_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Features_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ExportFilm_OBJC_FILES += $(ALL_SOURCES)
 
+t_Engine_EnhanceVoice_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
+	-lgnustep-gui
 t_Engine_Probe_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_GraphRender_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3) \

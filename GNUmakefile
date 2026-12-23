@@ -17,12 +17,14 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Workers/*.m) \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
-	$(wildcard Panels/*.m)
+	$(wildcard Panels/*.m) \
+	$(wildcard Voice/*.m)
 
 #
 # Resources: everything under Resources/, except VCS-only files.
 #
-VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*))
+VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*)) \
+				Voice/VoiceModel
 
 #
 # Translations: <Language>.lproj/Localizable.strings; English also gives

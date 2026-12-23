@@ -17,6 +17,7 @@
 @class ViewerController;
 @class VERecoveryStore;
 @class VERecoveryRecord;
+@class VEVoicePreparation;
 
 @interface VideoDocument : NSDocument <VERelinkDialogDelegate>
 {
@@ -30,6 +31,7 @@
   ViewerController *_viewerController;
   VERecoveryStore *_recoveryStore;
   NSString *_recoveryIdentifier;
+  VEVoicePreparation *_voicePreparation;
   BOOL _isDirty;
   BOOL _needsRelinkPrompt;
   BOOL _savePanelIsUp;

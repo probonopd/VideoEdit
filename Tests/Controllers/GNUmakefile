@@ -22,11 +22,14 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
 	t_Controllers_UndoAudit \
-	t_Controllers_AddPlacement t_Controllers_TransitionPlaces
+	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
+	t_Controllers_EnhanceVoice
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
+t_Controllers_EnhanceVoice_OBJC_FILES = t_Controllers_EnhanceVoice.m \
+	../../Voice/Tests/VoiceTestSound.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
 t_Controllers_PlaybackRate_OBJC_FILES = t_Controllers_PlaybackRate.m
 t_Controllers_TransportLayout_OBJC_FILES = t_Controllers_TransportLayout.m

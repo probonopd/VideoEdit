@@ -225,7 +225,8 @@ int main(void)
   NSMutableArray *mute = [NSMutableArray array];
   for (NSString *term in @[ @"Reverse", @"Ripple Delete", @"Stabilization",
                             @"Transform", @"Video Fade In", @"Audio Fade Out",
-                            @"Normalize Loudness", @"Keyframe", @"Split",
+                            @"Normalize Loudness", @"Enhance Voice",
+                            @"Keyframe", @"Split",
                             @"Speed", @"Transition", @"In Point" ])
     if ([[VEGlossary explanationOfTerm: term] length] == 0)
       [mute addObject: term];
