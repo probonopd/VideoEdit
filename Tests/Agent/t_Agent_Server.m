@@ -180,7 +180,7 @@ TestConnections (NSString *path, VEAgentServer *server)
 /* What another user on this computer gets, once the folder and the socket
  * let them in: 0 when the connection is closed on them. */
 static int
-AskAsSomebodyElse (const char *path)
+AskAsSomebodyElse (const char *folder, const char *name)
 {
   static const char request[] = "{\"id\":1,\"method\":\"echo\"}\n";
   struct sockaddr_un address;
@@ -188,10 +188,11 @@ AskAsSomebodyElse (const char *path)
   char answer;
   memset (&address, 0, sizeof address);
   address.sun_family = AF_UNIX;
-  strncpy (address.sun_path, path, sizeof address.sun_path - 1);
+  strncpy (address.sun_path, name, sizeof address.sun_path - 1);
   int fd = socket (AF_UNIX, SOCK_STREAM, 0);
   setsockopt (fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
-  if (setuid (65534) != 0
+  /* From inside: the folders above are closed to others, too. */
+  if (chdir (folder) != 0 || setuid (65534) != 0
       || connect (fd, (struct sockaddr *) &address, sizeof address) != 0)
     return 2;
   /* It may be closed already. */
@@ -217,7 +218,8 @@ TestOtherUser (NSString *folder, NSString *path, Echo *echo)
   int before = echo->carriedOut, status = -1;
   pid_t child = fork ();
   if (child == 0)
-    _exit (AskAsSomebodyElse (name));
+    _exit (AskAsSomebodyElse ([folder fileSystemRepresentation],
+                              [[path lastPathComponent] UTF8String]));
   while (waitpid (child, &status, WNOHANG) == 0)
     VETestRun (0.02);
   PASS (WIFEXITED (status) && WEXITSTATUS (status) == 0,
