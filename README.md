@@ -110,8 +110,8 @@ VideoEdit is written in Objective-C for GNUstep and uses MLT 7 to play and rende
 
 ## Building
 
-You need the GNUstep development files with clang and gnustep-make, `pkg-config`, the development files of MLT 7 and
-FFTW 3, and `svgconvert` and `libSoundBackend` from gershwin-components.
+You need the GNUstep development files with clang and gnustep-make, a C++17 compiler, `pkg-config`, the development
+files of MLT 7, FFTW 3 and libcurl, and `svgconvert` and `libSoundBackend` from gershwin-components.
 
 ```sh
 make
@@ -122,6 +122,7 @@ To try it without installing: `./VideoEdit.app/VideoEdit`
 
 VideoEdit writes down what is said in a film, on the computer itself, so that the film can be searched and cut like a
 text. `make speech=no` builds it without that. Pass the same option to every `make`; switching needs no `make clean`.
+The recognition is built from included sources (`Speech/README.md`), which takes a few minutes the first time.
 
 `make youtube=no` builds VideoEdit without the upload to YouTube: no menu item, no window and no texts. The default is
 `youtube=yes`. Both the speech and the upload need the development files of libcurl; without both it is not used.

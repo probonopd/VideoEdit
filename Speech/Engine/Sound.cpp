@@ -138,6 +138,24 @@ std::string Program::complaint() const
   return said.substr(begin, end - begin + 1);
 }
 
+bool canReadSound(std::string &message)
+{
+  for (const char *name : { "ffprobe", "ffmpeg" })
+    {
+      Program program({ name, "-version" });
+      char buffer[1024];
+      ssize_t n;
+      while ((n = program.read(buffer, sizeof buffer)) > 0)
+        ;
+      if (n < 0 || !program.succeeded())
+        {
+          message = std::string(name) + " does not work";
+          return false;
+        }
+    }
+  return true;
+}
+
 /* A name that begins with a dash or looks like an address is a file, too. */
 static std::string fileArgument(const std::string &path)
 {

@@ -215,7 +215,12 @@ int main(int count, char **arguments)
   double length;
   std::string message;
   if (!soundLength(job.file, length, message))
-    fail("unreadable", message);
+    {
+      std::string missing;
+      if (!canReadSound(missing))
+        fail("notavailable", missing);
+      fail("unreadable", message);
+    }
   SpeechDetector detector(folder + "/speech-or-not.bin");
   if (!detector.isLoaded())
     fail("notavailable", "speech-or-not.bin cannot be read");

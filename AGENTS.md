@@ -19,6 +19,9 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
   with. Everything about speech lies in `Transcript/`; the few places in the
   shared sources are in `#if VE_SPEECH` after `#import "VEBuildOptions.h"`
   (without the import the condition is silently false).
+- `Speech/Engine` builds the helper program of the recognition from the
+  sources in `Speech/ThirdParty` with plain make: about four minutes of
+  processor time, once. `make clean` leaves it, `make distclean` does not.
 - `VideoEditInfo.plist` (XML) is merged by gnustep-make into
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
@@ -53,6 +56,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Transcript` | Model or the whole app | speech: transcript, queue, pane; `VETestSpeech` stands in for the recognizer, `VETestFilm` makes a film with a narrated recording; empty with `speech=no` |
 | `Tests/Agent` | server and jobs alone; the rest the whole app | build the application first: its `videoeditctl` and `videoedit-mcp` are run |
 | `Tests/AgentReading` | whole app | what an assistant reads, pictures and the shot list; needs `DISPLAY` |
+| `Speech/Tests` | `Speech/*.m` | Foundation, libcurl and ffmpeg only, to be copied like `Voice/`; `SPEECH_MODELS=<folder with ggml-base-q8_0.bin>` lets `t_SpeechReal` really recognize something, otherwise it only says that there is no model. `measure.py` makes the numbers of `Speech/README.md` |
 | `Tests/Upload` | `Upload/*.m` | Foundation and libcurl; `standin.py` plays Google and YouTube on 127.0.0.1. Never contact the real service in a test |
 | `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
@@ -162,7 +166,7 @@ and install:
 
 ```sh
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
-  melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
+  melt libmlt-data ffmpeg libfftw3-dev libcurl4-openssl-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
   fonts-dejavu-core jackd2 jack-example-tools locales
 gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
