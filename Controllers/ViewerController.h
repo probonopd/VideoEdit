@@ -87,6 +87,13 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 /* Whether the viewer shows media from the library instead of the film. */
 - (BOOL)showsAsset;
 
+/* The points of the media that is shown, set at the playhead; again at the
+ * same place takes one away. */
+- (void)setInPointAction:(id)sender;
+- (void)setOutPointAction:(id)sender;
+- (BOOL)hasInOrOutPoint;
+- (void)clearInAndOut;
+
 /* Current asset being previewed in source mode. */
 - (VEMediaAsset *)currentAsset;
 

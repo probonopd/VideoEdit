@@ -324,6 +324,14 @@ static const NSUInteger kFewestContents = 5;
          @"moves together."),
        @[ @[ clip, _(@"Split at Playhead") ],
           @[ clip, _(@"Ripple Delete") ] ] ],
+    @[ _(@"Cut something out of all tracks"),
+       _(@"Put the playhead where the part begins and press I, then where it "
+         @"ends and press O. The range is blue in the timeline. Choose %@ to "
+         @"take it out of the pictures, the sound, the titles and the "
+         @"subtitles together and close the gap, or %@ to leave the gap for "
+         @"something else."),
+       @[ @[ timeline, _(@"Ripple Delete Range") ],
+          @[ timeline, _(@"Lift Range") ] ] ],
     @[ _(@"Trim a clip"),
        _(@"Drag its left or right end in the timeline. Or click the clip, put "
          @"the playhead where it should begin or end and choose %@ or %@."),
@@ -566,6 +574,8 @@ static const NSUInteger kFewestContents = 5;
     @[ @"D", _(@"Duplicate") ],
     @[ _(@"Delete"), _(@"Delete") ],
     @[ @"M", _(@"Add Marker") ],
+    @[ @"I", _(@"Mark In") ],
+    @[ @"O", _(@"Mark Out") ],
     @[ @"N", _(@"Toggle Snapping") ],
     @[ _(@"Left Arrow"), _(@"Previous Frame") ],
     @[ _(@"Right Arrow"), _(@"Next Frame") ],

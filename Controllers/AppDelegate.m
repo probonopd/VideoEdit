@@ -24,6 +24,7 @@
 #import "ViewerController.h"
 #import "VETimelineView.h"
 #import "TimelineController.h"
+#import "TimelineController+Range.h"
 
 @implementation AppDelegate
 
@@ -247,6 +248,23 @@ static NSString *KeyFromCharacter(unichar character)
                          action: @selector(addMarkerAtPlayhead:)
                             key: @"M"
                              to: timelineMenu];
+  [timelineMenu addItem: [NSMenuItem separatorItem]];
+  /* The timeline takes a bare I and O. */
+  [timelineMenu addItemWithTitle: _(@"Mark In")
+                          action: @selector(markIn:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Mark Out")
+                          action: @selector(markOut:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Clear In and Out")
+                          action: @selector(clearInAndOut:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Ripple Delete Range")
+                          action: @selector(rippleDeleteRange:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Lift Range")
+                          action: @selector(liftRange:)
+                   keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* The tag is the track kind; a video track is an overlay layer, as the
    * storyline stays the one main track. */
@@ -761,6 +779,11 @@ TO_WINDOW(toggleInspector:)
 TO_WINDOW(setSafeAreaMode:)
 TO_WINDOW(sortByTag:)
 TO_TIMELINE(addMarkerAtPlayhead:)
+TO_TIMELINE(markIn:)
+TO_TIMELINE(markOut:)
+TO_TIMELINE(clearInAndOut:)
+TO_TIMELINE(rippleDeleteRange:)
+TO_TIMELINE(liftRange:)
 
 /* Playback */
 TO_WINDOW(toggleTimelinePlayback:)

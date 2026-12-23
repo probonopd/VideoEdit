@@ -77,7 +77,7 @@ below.
 | Show an application without talking | pass | pass | pass | pass | pass | pass | Entire screen, window and area; typed text is in no file (`Tests/EndToEnd/record.sh`) |
 | Show an application and talk | pass | pass | pass | pass | pass | pass | Voice and computer sound have tracks of their own; J39 |
 | Record silently, speak the commentary afterwards | pass | pass | pass | pass | pass | - | The film plays while one speaks |
-| Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; J40 by hand |
+| Cut the waiting, zoom to a button, cover something private | pass | pass | pass | pass | pass | pass | Clip > Shorten Waiting, Zoom to Area, Zoom to Clicks, Hide Area; by hand I, O and Timeline > Ripple Delete Range |
 
 ## Titles and transitions
 
@@ -396,10 +396,11 @@ Status 2026-12-23: fixed. Eight looks, each with an amount; a new one takes the 
 and flashes, never with a person at a real microphone; the choice of names and the level of real devices has to be
 looked at once by the owner. Owner: recording.
 
-**J40. Cutting a piece out of all tracks by hand takes many steps.** Select All, Split at both ends, select the pieces
-in between, Delete. The gap closes on all tracks and the captions follow, but nobody finds out by themselves that Split
-cuts only what is selected. Ripple Delete stays gray with several pieces selected, though Delete does the same. For
-waiting there is Clip > Shorten Waiting, which does it by itself. Owner: menus/timeline.
+**J40. Cutting a piece out of all tracks by hand takes many steps.** Owner: menus/timeline. Status 2026-12-23: fixed,
+tried (`t_Commands_Range`, `t_Controllers_Range`, `t_Controllers_UndoAudit`, `t_Soak_Editing`). It took Select All, Split
+at both ends, selecting the pieces in between and Delete. Now I and O mark a range in the timeline, and Timeline > Ripple
+Delete Range takes it out of all tracks with its subtitles and markers; Lift Range leaves the gap, black on the
+storyline. Either is one step for Undo.
 
 **J41. A title moves back when edits are redone.** Owner: timeline. Status 2026-12-23: fixed, tried
 (`t_Commands_MultiTrack`, `t_Soak_Editing`).

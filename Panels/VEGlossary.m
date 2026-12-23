@@ -79,6 +79,9 @@
     @[ _(@"Gain"),
        _(@"Raises or lowers the level of the audio, in decibels, before "
          @"the volume. Use it for a recording that is too quiet.") ],
+    @[ _(@"Gap"),
+       _(@"An empty place on the storyline, shown in black. Delete closes "
+         @"it.") ],
     @[ _(@"Grow In"),
        _(@"The next picture grows out of the middle until it fills the "
          @"frame.") ],
@@ -90,7 +93,8 @@
          @"footsteps and wind.") ],
     @[ _(@"In Point"),
        _(@"Where the part of a shot begins that goes into the film. Set it "
-         @"in the viewer before adding the shot.") ],
+         @"in the viewer before adding the shot. In the timeline it is where a "
+         @"range begins.") ],
     @[ _(@"Keep Pitch"),
        _(@"Voices and music keep their pitch when the speed changes, instead "
          @"of getting higher or lower.") ],
@@ -101,6 +105,9 @@
        _(@"Slowly turns the volume up and down so that a speaker stays "
          @"equally loud over minutes. A compressor does the same within "
          @"a word.") ],
+    @[ _(@"Lift"),
+       _(@"Takes a range out of all tracks and leaves the gap, so that "
+         @"nothing after it moves.") ],
     @[ _(@"Limiter"),
        _(@"Holds back the highest peaks so that nothing gets louder "
          @"than a fixed level and distorts.") ],
@@ -133,7 +140,8 @@
          @"nothing shines through.") ],
     @[ _(@"Out Point"),
        _(@"Where the part of a shot ends that goes into the film. Set it in "
-         @"the viewer before adding the shot.") ],
+         @"the viewer before adding the shot. In the timeline it is where a "
+         @"range ends.") ],
     @[ _(@"Overlay Track"),
        _(@"A track above the storyline. A picture on it covers what is below "
          @"it, or shows in front of it when it is made smaller.") ],
@@ -153,7 +161,8 @@
        _(@"Plays the clip backwards, picture and sound.") ],
     @[ _(@"Ripple Delete"),
        _(@"Deletes a clip and lets everything after it move up, so that no "
-         @"gap is left.") ],
+         @"gap is left. Ripple Delete Range does it with a range, on all "
+         @"tracks.") ],
     @[ _(@"Safe Areas"),
        _(@"Lines in the viewer that show how much some televisions cut off "
          @"at the edges. Keep titles inside of them.") ],

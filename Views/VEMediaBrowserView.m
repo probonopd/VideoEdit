@@ -1330,6 +1330,15 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
       case NSF2FunctionKey:
         [self renameAction: self];
         return;
+      /* The media chosen here is in the viewer, where its points are set. */
+      case 'i':
+      case 'I':
+        [NSApp sendAction: @selector(markIn:) to: nil from: self];
+        return;
+      case 'o':
+      case 'O':
+        [NSApp sendAction: @selector(markOut:) to: nil from: self];
+        return;
       default:
         [super keyDown: event];
         return;

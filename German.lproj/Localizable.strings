@@ -846,7 +846,6 @@
 "Clips that are moved or trimmed stick to cuts, markers and the playhead when they come close." = "Clips, die verschoben oder getrimmt werden, haften an Schnitten, Markern und der Abspielposition, wenn sie ihnen nahe kommen.";
 "Cuts a clip in two at the playhead. Nothing is lost; the parts can then be moved, changed or deleted on their own." = "Zerschneidet einen Clip an der Abspielposition. Nichts geht verloren; die Teile lassen sich danach einzeln verschieben, ändern oder löschen.";
 "Cuts off the edges of the picture, for example to leave out something at the side." = "Schneidet die Ränder des Bildes ab, zum Beispiel um etwas an der Seite wegzulassen.";
-"Deletes a clip and lets everything after it move up, so that no gap is left." = "Löscht einen Clip und lässt alles danach aufrücken, sodass keine Lücke bleibt.";
 "Dip to Black" = "Schwarzblende";
 "Dip to White" = "Weißblende";
 "Ducking" = "Ducking";
@@ -978,8 +977,6 @@
 "Video Fade In" = "Video-Einblendung";
 "Video Fade Out" = "Video-Ausblendung";
 "Voices and music keep their pitch when the speed changes, instead of getting higher or lower." = "Stimmen und Musik behalten ihre Tonhöhe, wenn sich das Tempo ändert, statt höher oder tiefer zu werden.";
-"Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot." = "Wo der Teil einer Aufnahme beginnt, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen.";
-"Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot." = "Wo der Teil einer Aufnahme endet, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen.";
 "Threshold:" = "Schwelle:";
 "Attack:" = "Ansprechzeit:";
 "Release:" = "Rücklaufzeit:";
@@ -1528,3 +1525,28 @@
 
 /* A transition that its clips have no room for */
 "Plays for %.2f s instead of %.2f s, because a clip is too short for it." = "Dauert %.2f s statt %.2f s, weil ein Clip dafür zu kurz ist.";
+
+/* In and Out points of the film */
+"An empty place on the storyline, shown in black. Delete closes it." = "Eine leere Stelle auf der Hauptspur, schwarz im Film. Löschen schließt sie.";
+"Clear In and Out" = "In und Out entfernen";
+"Cut something out of all tracks" = "Etwas aus allen Spuren herausschneiden";
+"Deletes a clip and lets everything after it move up, so that no gap is left. Ripple Delete Range does it with a range, on all tracks." = "Löscht einen Clip und lässt alles danach aufrücken, sodass keine Lücke bleibt. „Bereich löschen und aufrücken“ tut das mit einem Bereich auf allen Spuren.";
+"Gap" = "Lücke";
+"In point: the range begins at the playhead (I). Again at the same place takes it away." = "In-Punkt: Der Bereich beginnt an der Abspielposition (I). Noch einmal an derselben Stelle entfernt ihn.";
+"Lift" = "Herausheben";
+"Lift Range" = "Bereich herausheben";
+"Mark In" = "In-Punkt setzen";
+"Mark Out" = "Out-Punkt setzen";
+"Out point: the range ends at the playhead (O). Again at the same place takes it away." = "Out-Punkt: Der Bereich endet an der Abspielposition (O). Noch einmal an derselben Stelle entfernt ihn.";
+"Put the playhead where the part begins and press I, then where it ends and press O. The range is blue in the timeline. Choose %@ to take it out of the pictures, the sound, the titles and the subtitles together and close the gap, or %@ to leave the gap for something else." = "Setzen Sie die Abspielposition an den Anfang der Stelle und drücken Sie I, dann an das Ende und drücken Sie O. Der Bereich ist in der Zeitleiste blau. Wählen Sie %@, um ihn aus Bildern, Ton, Titeln und Untertiteln zugleich zu entfernen und die Lücke zu schließen, oder %@, um die Lücke für etwas anderes zu lassen.";
+"Ripple Delete Range" = "Bereich löschen und aufrücken";
+"Set an In point and an Out point in the timeline first." = "Setzen Sie zuerst einen In-Punkt und einen Out-Punkt in der Zeitleiste.";
+"Takes a range out of all tracks and leaves the gap, so that nothing after it moves." = "Nimmt einen Bereich aus allen Spuren und lässt die Lücke, sodass sich danach nichts verschiebt.";
+"Takes both points away. The film stays as it is." = "Entfernt beide Punkte. Der Film bleibt, wie er ist.";
+"Takes everything between the In point and the Out point out of all tracks and leaves the gap. Nothing else moves." = "Nimmt alles zwischen In-Punkt und Out-Punkt aus allen Spuren und lässt die Lücke. Sonst verschiebt sich nichts.";
+"Takes everything between the In point and the Out point out of all tracks. What comes after it moves up." = "Nimmt alles zwischen In-Punkt und Out-Punkt aus allen Spuren. Was danach kommt, rückt auf.";
+"The range from the In point to the Out point. Ripple Delete Range and Lift Range in the Timeline menu take it out of all tracks." = "Der Bereich vom In-Punkt zum Out-Punkt. „Bereich löschen und aufrücken“ und „Bereich herausheben“ im Menü Zeitleiste nehmen ihn aus allen Spuren.";
+"There is no In or Out point." = "Es ist kein In- oder Out-Punkt gesetzt.";
+"There is nothing between the In point and the Out point." = "Zwischen In-Punkt und Out-Punkt ist nichts.";
+"Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins." = "Wo der Teil einer Aufnahme beginnt, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen. In der Zeitleiste beginnt dort ein Bereich.";
+"Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends." = "Wo der Teil einer Aufnahme endet, der in den Film kommt. Setzen Sie ihn unter dem Bild, bevor Sie die Aufnahme hinzufügen. In der Zeitleiste endet dort ein Bereich.";

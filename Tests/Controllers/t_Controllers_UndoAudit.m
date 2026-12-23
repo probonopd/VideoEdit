@@ -27,6 +27,7 @@
 #import "MediaLibraryController.h"
 #import "VETimelineView.h"
 #import "VEProject.h"
+#import "VERemoveRangeCommand.h"
 #import "VETimeline.h"
 #import "VETimelineMarker.h"
 #import "VETrack.h"
@@ -58,6 +59,12 @@
 
 static VideoDocument *document = nil;
 static NSMutableSet *auditedCommands = nil;
+@interface TimelineController (Audited)
+- (void)placeAssets:(NSArray<VEMediaAsset *> *)dropped
+             atTime:(double)time
+      onTrackWithID:(NSString *)trackID;
+@end
+
 static NSMutableSet *auditedRequests = nil;
 
 /* A copy of the project that later edits cannot reach. */
@@ -527,6 +534,15 @@ static void auditTimeline(void)
   auditRequest(@"timelineView:requestTrimClipWithID:edge:toTime:", ^{
     [controller timelineView: view requestTrimClipWithID: beach
                         edge: VETrimEdgeRight toTime: 4.0]; });
+  /* What the drop of files does once they are read. */
+  VEMediaAsset *dropped = [[[VEMediaAsset alloc] init] autorelease];
+  dropped.uniqueID = @"dropped";
+  dropped.name = @"dropped";
+  dropped.mediaType = VEMediaTypeVideo;
+  dropped.durationSeconds = 3.0;
+  auditRequest(@"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", ^{
+    [controller placeAssets: @[ dropped ] atTime: 4.0
+              onTrackWithID: timeline.mainTrack.uniqueID]; });
   auditRequest(@"timelineView:requestInsertOfAssetsWithIDs:"
                @"atTime:onTrackWithID:", ^{
     [controller timelineView: view requestInsertOfAssetsWithIDs: @[ @"dog" ]
@@ -668,6 +684,10 @@ static void auditLibraryAndPanels(void)
                                                text: @"Hello"];
   auditCommand(@"Subtitles", [[VESetSubtitlesCommand alloc]
     initWithProject: project subtitles: @[ hello ] name: @"Subtitles"]);
+  auditCommand(@"Ripple Delete Range", [[VERemoveRangeCommand alloc]
+    initWithProject: project from: 1.0 to: 2.0 closesGap: YES]);
+  auditCommand(@"Lift Range", [[VERemoveRangeCommand alloc]
+    initWithProject: project from: 1.0 to: 2.0 closesGap: NO]);
   auditCommand(@"The mixer", [[VETrackStateCommand alloc]
     initWithTimeline: project.timeline
              trackID: [project.timeline trackForKind: VETrackKindMusic].uniqueID
@@ -808,6 +828,10 @@ static NSSet *requestsThatAreNoEdits(void)
     @"timelineViewDidRequestSelectAll:", @"timelineViewDidRequestUndo:",
     @"timelineViewDidRequestRedo:", @"timelineViewDidRequestZoomToFit:",
     @"timelineViewDidRequestNextEdit:", @"timelineViewDidRequestPreviousEdit:",
+    @"timelineView:isTrimmingClipWithID:edge:toTime:",
+    @"timelineViewDidEndTrimming:",
+    @"timelineView:didSelectSubtitleWithID:opens:",
+    @"timelineViewDidRequestMarkIn:", @"timelineViewDidRequestMarkOut:",
     @"timelineView:requestResizeTrackWithID:toHeight:",
     @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:", nil];
 }

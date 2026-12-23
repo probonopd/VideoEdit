@@ -360,6 +360,24 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     [_markedRanges removeObjectForKey: assetID];
 }
 
+- (BOOL)hasInOrOutPoint
+{
+  return _sourceMode && (_inPointSet || _outPointSet);
+}
+
+- (void)clearInAndOut
+{
+  if (!_sourceMode)
+    return;
+  _inPointSet = _outPointSet = NO;
+  _inPoint = 0.0;
+  _outPoint = _duration;
+  [self rememberMarkedRange];
+  [self updateRangeDisplay];
+  [self updateInOutButtons];
+  [self notifyRangeChanged];
+}
+
 - (BOOL)showsAsset
 {
   return _sourceMode;

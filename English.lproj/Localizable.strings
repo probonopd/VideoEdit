@@ -846,7 +846,6 @@
 "Clips that are moved or trimmed stick to cuts, markers and the playhead when they come close." = "Clips that are moved or trimmed stick to cuts, markers and the playhead when they come close.";
 "Cuts a clip in two at the playhead. Nothing is lost; the parts can then be moved, changed or deleted on their own." = "Cuts a clip in two at the playhead. Nothing is lost; the parts can then be moved, changed or deleted on their own.";
 "Cuts off the edges of the picture, for example to leave out something at the side." = "Cuts off the edges of the picture, for example to leave out something at the side.";
-"Deletes a clip and lets everything after it move up, so that no gap is left." = "Deletes a clip and lets everything after it move up, so that no gap is left.";
 "Dip to Black" = "Dip to Black";
 "Dip to White" = "Dip to White";
 "Ducking" = "Ducking";
@@ -978,8 +977,6 @@
 "Video Fade In" = "Video Fade In";
 "Video Fade Out" = "Video Fade Out";
 "Voices and music keep their pitch when the speed changes, instead of getting higher or lower." = "Voices and music keep their pitch when the speed changes, instead of getting higher or lower.";
-"Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot." = "Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot.";
-"Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot." = "Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot.";
 "Threshold:" = "Threshold:";
 "Attack:" = "Attack:";
 "Release:" = "Release:";
@@ -1528,3 +1525,28 @@
 
 /* A transition that its clips have no room for */
 "Plays for %.2f s instead of %.2f s, because a clip is too short for it." = "Plays for %.2f s instead of %.2f s, because a clip is too short for it.";
+
+/* In and Out points of the film */
+"An empty place on the storyline, shown in black. Delete closes it." = "An empty place on the storyline, shown in black. Delete closes it.";
+"Clear In and Out" = "Clear In and Out";
+"Cut something out of all tracks" = "Cut something out of all tracks";
+"Deletes a clip and lets everything after it move up, so that no gap is left. Ripple Delete Range does it with a range, on all tracks." = "Deletes a clip and lets everything after it move up, so that no gap is left. Ripple Delete Range does it with a range, on all tracks.";
+"Gap" = "Gap";
+"In point: the range begins at the playhead (I). Again at the same place takes it away." = "In point: the range begins at the playhead (I). Again at the same place takes it away.";
+"Lift" = "Lift";
+"Lift Range" = "Lift Range";
+"Mark In" = "Mark In";
+"Mark Out" = "Mark Out";
+"Out point: the range ends at the playhead (O). Again at the same place takes it away." = "Out point: the range ends at the playhead (O). Again at the same place takes it away.";
+"Put the playhead where the part begins and press I, then where it ends and press O. The range is blue in the timeline. Choose %@ to take it out of the pictures, the sound, the titles and the subtitles together and close the gap, or %@ to leave the gap for something else." = "Put the playhead where the part begins and press I, then where it ends and press O. The range is blue in the timeline. Choose %@ to take it out of the pictures, the sound, the titles and the subtitles together and close the gap, or %@ to leave the gap for something else.";
+"Ripple Delete Range" = "Ripple Delete Range";
+"Set an In point and an Out point in the timeline first." = "Set an In point and an Out point in the timeline first.";
+"Takes a range out of all tracks and leaves the gap, so that nothing after it moves." = "Takes a range out of all tracks and leaves the gap, so that nothing after it moves.";
+"Takes both points away. The film stays as it is." = "Takes both points away. The film stays as it is.";
+"Takes everything between the In point and the Out point out of all tracks and leaves the gap. Nothing else moves." = "Takes everything between the In point and the Out point out of all tracks and leaves the gap. Nothing else moves.";
+"Takes everything between the In point and the Out point out of all tracks. What comes after it moves up." = "Takes everything between the In point and the Out point out of all tracks. What comes after it moves up.";
+"The range from the In point to the Out point. Ripple Delete Range and Lift Range in the Timeline menu take it out of all tracks." = "The range from the In point to the Out point. Ripple Delete Range and Lift Range in the Timeline menu take it out of all tracks.";
+"There is no In or Out point." = "There is no In or Out point.";
+"There is nothing between the In point and the Out point." = "There is nothing between the In point and the Out point.";
+"Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins." = "Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins.";
+"Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends." = "Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends.";

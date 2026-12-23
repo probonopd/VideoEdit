@@ -135,6 +135,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   NSString *_dragMarkerID;
   double _dragMarkerTime;
   double _rulerMenuTime;
+  double _inPoint;
+  double _outPoint;
 
   /* The M or S button that the keyboard is on, as [track ID, is solo]. */
   NSArray *_focusedButton;
@@ -166,6 +168,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       _layout = [[VETimelineLayout alloc] init];
       _selectedClipIDs = [[NSArray alloc] init];
       _snappingEnabled = YES;
+      _inPoint = _outPoint = NAN;
       _moveOrigins = [[NSMutableArray alloc] init];
       _thumbnailCache = [[NSMutableDictionary alloc] init];
       _waveforms = [[NSMutableDictionary alloc] init];
@@ -296,6 +299,41 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self setNeedsDisplayInRect: [self playheadStrip]];
 }
 
+- (double)inPoint
+{
+  return _inPoint;
+}
+
+- (void)setInPoint:(double)time
+{
+  _inPoint = time;
+  [self updateToolTips: nil];
+  [self setNeedsDisplay: YES];
+}
+
+- (double)outPoint
+{
+  return _outPoint;
+}
+
+- (void)setOutPoint:(double)time
+{
+  _outPoint = time;
+  [self updateToolTips: nil];
+  [self setNeedsDisplay: YES];
+}
+
+- (VETimeRange *)markedRange
+{
+  if (isnan(_inPoint) && isnan(_outPoint))
+    return nil;
+  double film = [[self timeline] totalDuration];
+  double start = isnan(_inPoint) ? 0.0 : _inPoint;
+  double end = isnan(_outPoint) ? film : MIN(_outPoint, film);
+  return end > start ? [VETimeRange rangeWithStartTime: start
+                                              duration: end - start] : nil;
+}
+
 - (void)setSnappingEnabled:(BOOL)snappingEnabled
 {
   _snappingEnabled = snappingEnabled;
@@ -367,6 +405,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self removeAllToolTips];
   if (NSHeight([self subtitleRow]) > 0.0)
     [self addToolTipRect: [self subtitleRow] owner: self userData: NULL];
+  if (!NSIsEmptyRect([self markedRangeRect]))
+    [self addToolTipRect: NSIntersectionRect([self markedRangeRect],
+                                             [self filmRect])
+                   owner: self userData: NULL];
   for (VETrack *track in [_layout tracksTopToBottom])
     {
       [self addToolTipRect: [self muteButtonRectForTrack: track]
@@ -404,6 +446,10 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return _(@"Mute: silences this track, in the exported film too");
   if ([self isSoloButtonAtPoint: point outTrack: NULL])
     return _(@"Solo: only this track and others set to solo are heard");
+  if (NSPointInRect(point, [self markedRangeRect]))
+    return _(@"The range from the In point to the Out point. Ripple Delete "
+             @"Range and Lift Range in the Timeline menu take it out of all "
+             @"tracks.");
   VESubtitle *subtitle = [self subtitleAtPoint: point];
   if (subtitle != nil)
     return subtitle.text;
@@ -1820,6 +1866,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
               [_delegate timelineView: self
                requestAddMarkerAtTime: _playheadTime];
             return;
+          case 'i':
+          case 'I':
+            [self forwardSelector: @selector(timelineViewDidRequestMarkIn:)];
+            return;
+          case 'o':
+          case 'O':
+            [self forwardSelector: @selector(timelineViewDidRequestMarkOut:)];
+            return;
           case 'n':
           case 'N':
           case 't':
@@ -2184,6 +2238,19 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
   for (NSMenuItem *item in [menu itemArray])
     [item setTarget: self];
+  if ([[self markedRange] containsTime: _rulerMenuTime])
+    {
+      [menu addItem: [NSMenuItem separatorItem]];
+      [menu addItemWithTitle: _(@"Ripple Delete Range")
+                      action: @selector(rippleDeleteRange:)
+               keyEquivalent: @""];
+      [menu addItemWithTitle: _(@"Lift Range")
+                      action: @selector(liftRange:)
+               keyEquivalent: @""];
+      [menu addItemWithTitle: _(@"Clear In and Out")
+                      action: @selector(clearInAndOut:)
+               keyEquivalent: @""];
+    }
   return [menu autorelease];
 }
 
@@ -2298,7 +2365,9 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   [self drawTransitionsInRect: dirtyRect];
   [self drawTrackDividers];
   [self drawRulerArea];
+  [self drawInAndOutPoints];
   [self drawSubtitlesInRect: dirtyRect];
+  [self drawMarkedRange];
   [self drawMarkers];
   [self drawPlayhead];
   [self drawDragOverlays];
@@ -2652,6 +2721,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     text = [[[text substringToIndex: end.location]
       stringByTrimmingCharactersInSet: space]
       stringByAppendingString: @"\u2026"];
+  if ([clip isGap])
+    return _(@"Gap");
   return [@"T: " stringByAppendingString: text];
 }
 
@@ -3488,6 +3559,64 @@ static const CGFloat kMarkerHalfWidth = 6.0;
                           (long) total / 60, (long) total % 60];
       [label drawAtPoint: NSMakePoint(x + 3, rulerY + 16)
           withAttributes: labelAttrs];
+    }
+}
+
+/* The range on the ruler. */
+- (NSRect)markedRangeRect
+{
+  VETimeRange *range = [self markedRange];
+  if (range == nil)
+    return NSZeroRect;
+  CGFloat start = [_layout xForTime: range.startTime];
+  return NSMakeRect(start, [self rulerTop] + 1.0,
+                    [_layout xForTime: [range endTime]] - start,
+                    [_layout rulerHeight] - 1.0);
+}
+
+/* The tracks below the range get its colour, as all of them are cut. */
+- (void)drawMarkedRange
+{
+  NSRect range = [self markedRangeRect];
+  if (NSIsEmptyRect(range))
+    return;
+  range.origin.y = 0.0;
+  range.size.height = [self rulerTop];
+  /* Dark enough to be seen on the blue clips, too. */
+  [[NSColor colorWithCalibratedRed: 0.05 green: 0.15 blue: 0.5
+                             alpha: 0.25] setFill];
+  NSRectFillUsingOperation(range, NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedRed: 0.05 green: 0.15 blue: 0.5
+                             alpha: 0.8] setFill];
+  NSRectFillUsingOperation(NSMakeRect(NSMinX(range), 0.0, 1.0,
+                                      NSHeight(range)),
+                           NSCompositeSourceOver);
+  NSRectFillUsingOperation(NSMakeRect(NSMaxX(range) - 1.0, 0.0, 1.0,
+                                      NSHeight(range)),
+                           NSCompositeSourceOver);
+}
+
+/* A bracket at each point that is set, and a band between them. */
+- (void)drawInAndOutPoints
+{
+  NSColor *color = [NSColor colorWithCalibratedRed: 0.24 green: 0.42
+                                              blue: 0.76 alpha: 1.0];
+  [[color colorWithAlphaComponent: 0.28] setFill];
+  NSRectFillUsingOperation([self markedRangeRect], NSCompositeSourceOver);
+
+  CGFloat top = [self rulerTop] + 1.0;
+  CGFloat height = [_layout rulerHeight] - 2.0;
+  [color setFill];
+  for (int side = 0; side < 2; side++)
+    {
+      double time = side == 0 ? _inPoint : _outPoint;
+      if (isnan(time))
+        continue;
+      CGFloat x = [_layout xForTime: time];
+      CGFloat foot = side == 0 ? x : x - 6.0;
+      NSRectFill(NSMakeRect(side == 0 ? x : x - 2.0, top, 2.0, height));
+      NSRectFill(NSMakeRect(foot, top, 6.0, 2.0));
+      NSRectFill(NSMakeRect(foot, top + height - 2.0, 6.0, 2.0));
     }
 }
 
