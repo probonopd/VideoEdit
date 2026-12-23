@@ -311,10 +311,7 @@ static const double kCustomSpeed = 0.0;
   label.undoName = _(@"Label Color");
   label.toolTip =
     _(@"A color for the clip in the timeline, to group clips or to find one again. It is not part of the film");
-  NSMenu *colors = [[NSMenu alloc] init];
-  [VEMenuChoices addLabelColorsToMenu: colors target: nil action: NULL];
-  label.choices = [VEInspectorRow choicesFromMenu: colors];
-  [colors release];
+  label.choices = [VEMenuChoices labelColorChoices];
   id none = label.choices[0][1];
   label.defaultValue = none;
   label.value = ^id (VEClip *target) {
@@ -720,13 +717,16 @@ static const double kCustomSpeed = 0.0;
       motion.undoName = _(@"Motion");
       motion.toolTip =
         _(@"Slowly pans or zooms over a still image, also known as the Ken Burns effect. Use it to bring life into photos");
-      NSMenu *menu = [[NSMenu alloc] init];
-      [VEMenuChoices addMotionPresetsToMenu: menu];
+      /* A menu made here for every clip of a selection took most of the
+       * time of Select All. */
+      NSMutableArray<NSArray *> *choices = [NSMutableArray arrayWithArray:
+        [VEMenuChoices motionPresetChoices]];
       if (clip.isTitleClip)
-        [[menu itemWithTag: VEAutoMotionPresetNone] setTitle:
-          [VEMenuChoices ownMotionOfTitlePayload: clip.titlePayload]];
-      motion.choices = [VEInspectorRow choicesFromMenu: menu];
-      [menu release];
+        for (NSUInteger i = 0; i < [choices count]; i++)
+          if ([choices[i][1] integerValue] == VEAutoMotionPresetNone)
+            choices[i] = @[ [VEMenuChoices ownMotionOfTitlePayload:
+                               clip.titlePayload], choices[i][1] ];
+      motion.choices = choices;
       motion.defaultValue = @(VEAutoMotionPresetNone);
       motion.value = ^id (VEClip *target) {
         return @(target.autoMotionPreset);

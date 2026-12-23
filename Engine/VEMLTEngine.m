@@ -24,6 +24,7 @@
 #import "VEProject.h"
 #import "VETrack.h"
 #import "VEProxyManager.h"
+#import "VETitleCache.h"
 #import "VEVoiceCache.h"
 
 #include <framework/mlt.h>
@@ -569,25 +570,37 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
   if (_titlePictures[key] != nil)
     return _titlePictures[key];
 
-  NSData *png = [[self newPNGOfTitle: payload] autorelease];
-  if (png == nil)
-    {
-      if (error)
-        *error = VEEngineError(VEMediaEngineErrorRenderFailed,
-                               _(@"The title graphic could not be rendered."));
-      return nil;
-    }
+  /* A picture that was drawn before, for this film or another or for an
+   * earlier run, is not drawn again. The file is the engine's own either
+   * way. */
   NSString *path = [self pathForNewFile:
     [NSString stringWithFormat: @"title-%@.png", [NSUUID UUID].UUIDString]];
-  if (![png writeToFile: path atomically: YES])
+  NSString *name = [VETitleCache nameForTitleKey: key
+                                         payload: payload
+                                           width: _width
+                                          height: _height
+                                      pixelScale: _pixelScale];
+  if (![VETitleCache putPictureNamed: name atPath: path])
     {
-      if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"The title graphic could not be written.") }];
-      return nil;
+      NSData *png = [[self newPNGOfTitle: payload] autorelease];
+      if (png == nil)
+        {
+          if (error)
+            *error = VEEngineError(VEMediaEngineErrorRenderFailed,
+                                   _(@"The title graphic could not be rendered."));
+          return nil;
+        }
+      if (![png writeToFile: path atomically: YES])
+        {
+          if (error)
+            *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
+                                         code: VEMediaEngineErrorRenderFailed
+                                     userInfo:
+                        @{ NSLocalizedDescriptionKey:
+                             _(@"The title graphic could not be written.") }];
+          return nil;
+        }
+      [VETitleCache keepPictureAtPath: path named: name];
     }
   _titlePictures[key] = path;
   return path;

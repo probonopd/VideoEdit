@@ -232,6 +232,57 @@ int main(void)
          music.pan);
   }
 
+  /* --- a long film: clips are found without walking through them --- */
+  {
+    VETimeline *tl = [[VETimeline new] autorelease];
+    VETrack *music = [tl trackForKind: VETrackKindMusic];
+    NSMutableArray<VEClip *> *made = [NSMutableArray array];
+    for (int i = 0; i < 1000; i++)
+      {
+        VEClip *clip = clipNamed(@"a", 1.0);
+        clip.timelineStart = i * 2.0;
+        [music addClip: clip];
+        [made addObject: clip];
+      }
+    /* Copying a thousand clips for every question was most of the time
+     * the timeline took to draw: the list is the same object until the
+     * track changes. */
+    NSArray *once = music.clips;
+    PASS(music.clips == once && [once count] == 1000,
+         "a track hands out one list as long as nothing changes");
+    PASS([tl clipWithID: made[700].uniqueID] == made[700]
+         && [tl trackContainingClipID: made[700].uniqueID] == music
+         && [music clipWithID: made[0].uniqueID] == made[0],
+         "a clip is found by its identifier");
+    PASS([tl clipWithID: @"none"] == nil
+         && [tl trackContainingClipID: @"none"] == nil
+         && [tl clipWithID: nil] == nil, "one that is not there is not");
+
+    [music removeClip: made[700]];
+    PASS(music.clips != once && [music.clips count] == 999
+         && [once count] == 1000,
+         "after a change the list is another, and the old one as it was");
+    PASS([tl clipWithID: made[700].uniqueID] == nil,
+         "a removed clip is no longer found");
+    VEClip *late = clipNamed(@"b", 1.0);
+    late.timelineStart = 5000.0;
+    [music addClip: late];
+    PASS([tl clipWithID: late.uniqueID] == late, "an added one is");
+
+    /* Pasting gives clips new identifiers while they are on a track. */
+    NSString *old = [[made[3].uniqueID copy] autorelease];
+    made[3].uniqueID = @"renamed";
+    PASS([tl clipWithID: @"renamed"] == made[3]
+         && [tl clipWithID: old] == nil,
+         "a clip that got another identifier is found by the new one "
+         "only");
+    VETrack *copy = [[music copy] autorelease];
+    PASS([copy clipWithID: @"renamed"] != nil
+         && [copy clipWithID: @"renamed"] != made[3]
+         && [copy.clips count] == [music.clips count],
+         "a copied track finds its own clips");
+  }
+
   [arp release];
   return 0;
 }

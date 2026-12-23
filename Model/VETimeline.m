@@ -630,11 +630,9 @@ static NSDictionary *PayloadWithout(NSDictionary *payload, NSString *key)
     return nil;
   for (VETrack *t in _tracks)
     {
-      for (VEClip *c in t.clips)
-        {
-          if ([c.uniqueID isEqualToString: clipID])
-            return c;
-        }
+      VEClip *c = [t clipWithID: clipID];
+      if (c != nil)
+        return c;
     }
   return nil;
 }
@@ -644,9 +642,8 @@ static NSDictionary *PayloadWithout(NSDictionary *payload, NSString *key)
   if (clipID == nil)
     return nil;
   for (VETrack *track in _tracks)
-    for (VEClip *clip in track.clips)
-      if ([clip.uniqueID isEqualToString: clipID])
-        return track;
+    if ([track clipWithID: clipID] != nil)
+      return track;
   return nil;
 }
 
