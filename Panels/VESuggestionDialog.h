@@ -23,6 +23,10 @@
 @property (nonatomic, copy) NSArray<NSString *> *(^lines)(NSInteger choice);
 @property (nonatomic, copy) void (^show)(NSUInteger line);
 
+/* Instead of a fixed text: what it says about the lines that have a check
+ * mark, asked again with every change. */
+@property (nonatomic, copy) NSString *(^summary)(NSIndexSet *wanted);
+
 /* The lines are other ones now; all of them are switched on. */
 - (void)reload;
 

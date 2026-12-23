@@ -562,7 +562,8 @@ typedef struct
     return TL(@"This part has not been recognized yet. Its words appear here "
               @"bit by bit.");
   if (item.isPause)
-    return TL(@"A pause: nobody speaks here. Click it to go there.");
+    return TL(@"A pause: nobody speaks here. Click it and press Delete to take "
+              @"it out of the film.");
   if (item.confidence < kUnsure)
     return TL(@"The recognition is not sure about this word. Double-click it "
               @"to write the right one.");

@@ -12,3 +12,15 @@ t_Transcript_Pane_TOOL_LIBS += $(APP_LIBS)
 t_Transcript_Pane_HAS_RESOURCE_BUNDLE = yes
 t_Transcript_Pane_RESOURCE_FILES = ../../Resources/Icons \
 	../../Resources/Templates
+t_Transcript_Edits_TOOL_LIBS += $(APP_LIBS)
+t_Transcript_Edits_HAS_RESOURCE_BUNDLE = yes
+t_Transcript_Edits_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/Templates
+t_Transcript_Words_TOOL_LIBS += $(APP_LIBS)
+t_Transcript_Words_HAS_RESOURCE_BUNDLE = yes
+t_Transcript_Words_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/Templates
+t_Transcript_Agent_TOOL_LIBS += $(APP_LIBS)
+t_Transcript_Agent_HAS_RESOURCE_BUNDLE = yes
+t_Transcript_Agent_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/Templates

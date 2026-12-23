@@ -5,6 +5,7 @@
  */
 
 #import "VETranscriptController.h"
+#import "VETranscriptController+Edits.h"
 
 #import "AppDelegate+Speech.h"
 #import "AppearanceMetrics.h"
@@ -252,7 +253,7 @@ static const CGFloat kFootHeight = 28.0;
   [_transcriptTab setTarget: nil];
 }
 
-- (NSView *)paneWithLibrary:(NSView *)library
+- (NSView *)paneWithLibrary:(VEMediaBrowserView *)library
 {
   _library = library;
   _outer = [[VETranscriptPane alloc] initWithFrame: [library frame]];
@@ -269,6 +270,16 @@ static const CGFloat kFootHeight = 28.0;
   [_outer addSubview: _transcriptTab];
   [_outer addSubview: library];
   [_outer addSubview: _pane];
+  /* Both can outlive the project; its speech then knows nothing more. */
+  VEFilmSpeech *speech = _document.speech;
+  _document.mainWindowController.timelineView.speech = speech;
+  library.alsoFinds = ^BOOL(VEMediaAsset *asset, NSString *text) {
+    return [speech isText: text saidInAsset: asset];
+  };
+  [[library searchField] setToolTip:
+    TL(@"Finds media by name, or by the words that are spoken in it once "
+       @"its speech was recognized")];
+
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center addObserver: self selector: @selector(playheadDidMove:)
                  name: VETimelinePlayheadDidMoveNotification
@@ -280,6 +291,17 @@ static const CGFloat kFootHeight = 28.0;
 - (VETranscriptView *)transcriptView
 {
   return _text;
+}
+
+- (VideoDocument *)document
+{
+  return _document;
+}
+
+/* The one that is shown is the one that the selection belongs to. */
+- (VETranscript *)transcript
+{
+  return _shown ? _text.transcript : [_document.speech transcript];
 }
 
 #pragma mark - Layout
@@ -396,6 +418,7 @@ static const CGFloat kFootHeight = 28.0;
   (void)notification;
   if (_shown)
     [self reload];
+  [_document.mainWindowController.timelineView setNeedsDisplay: YES];
 }
 
 - (void)workDidChange:(NSNotification *)notification
@@ -408,6 +431,7 @@ static const CGFloat kFootHeight = 28.0;
 - (void)reload
 {
   _text.transcript = [_document.speech transcript];
+  _text.retakes = [_text.transcript retakes];
   [self markMatches];
   [self showNotice];
   [self showCurrentWord: NO];
@@ -640,7 +664,7 @@ static const CGFloat kFootHeight = 28.0;
 
 #pragma mark - Recognizing on request
 
-- (NSArray<VEMediaAsset *> *)assetsMeant
+- (NSArray<VEMediaAsset *> *)assetsToRecognizeNow
 {
   NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
   for (VEClip *clip in
@@ -667,7 +691,7 @@ static const CGFloat kFootHeight = 28.0;
 
 - (void)recognizeSpeech
 {
-  [_document.speech recognizeAssets: [self assetsMeant]];
+  [_document.speech recognizeAssets: [self assetsToRecognizeNow]];
   [self showTranscript];
 }
 
@@ -790,7 +814,7 @@ static const CGFloat kFootHeight = 28.0;
 - (void)transcriptViewDidRequestDelete:(id)view
 {
   (void)view;
-  NSBeep();
+  [self cutSelection];
 }
 
 /* Each word is a step of its own to undo. With an empty text the word leaves
@@ -815,40 +839,10 @@ static const CGFloat kFootHeight = 28.0;
 {
   (void)view;
   NSMenu *menu = [[[NSMenu alloc] initWithTitle: @""] autorelease];
+  [AppDelegate addWordItemsToMenu: menu];
+  [menu addItem: [NSMenuItem separatorItem]];
   [AppDelegate addSpeechItemsToMenu: menu];
   return menu;
-}
-
-#pragma mark - Menus
-
-+ (BOOL)handlesAction:(SEL)action
-{
-  return sel_isEqual(action, @selector(showTranscript:))
-    || sel_isEqual(action, @selector(recognizeSpeech:));
-}
-
-- (NSString *)reasonAgainstAction:(SEL)action
-{
-  if (sel_isEqual(action, @selector(recognizeSpeech:))
-      && [[self assetsMeant] count] == 0)
-    return [[_document.speech assetsAtWork] count] > 0
-      ? TL(@"The speech is being recognized.")
-      : [[_document.project clipsHeard] count] > 0
-      ? TL(@"The words of this film are known already.")
-      : TL(@"There is no sound in the film.");
-  return nil;
-}
-
-+ (NSString *)explanationOfAction:(SEL)action
-{
-  if (sel_isEqual(action, @selector(showTranscript:)))
-    return TL(@"The words that are spoken in the film, in their order. Click "
-              @"one to go there.");
-  if (sel_isEqual(action, @selector(recognizeSpeech:)))
-    return TL(@"Speech recognition: writes down what is said in the selected "
-              @"clips, or in the whole film. It works in the background on "
-              @"this computer; nothing is sent anywhere.");
-  return nil;
 }
 
 @end

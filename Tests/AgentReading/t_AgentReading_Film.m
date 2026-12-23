@@ -10,6 +10,7 @@
 
 #import "VEReadingTest.h"
 #import "Testing.h"
+#import "VEBuildOptions.h"
 
 #import "TimelineController.h"
 #import "VEAgentReaderPrivate.h"
@@ -331,6 +332,12 @@ static void TestTextsAndSound(void)
   END_SET("texts over each other, black and silence")
 }
 
+#if VE_SPEECH
+static const NSUInteger kMethods = 11;
+#else
+static const NSUInteger kMethods = 10;
+#endif
+
 static void TestLists(void)
 {
   START_SET("lists")
@@ -367,7 +374,7 @@ static void TestLists(void)
                   @":document:error:"])],
            "%s is described and there", [method[@"name"] UTF8String]);
     }
-  PASS([names count] == [[VEAgentReader methods] count] && [names count] == 10,
+  PASS([names count] == [[VEAgentReader methods] count] && [names count] == kMethods,
        "each method is there once");
   VEAgentJSONString([VEAgentReader methods]);
   VEReadingEnd(document);

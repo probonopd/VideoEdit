@@ -302,8 +302,11 @@ static NSString *KeyFromCharacter(unichar character)
                     choices: angles
                          to: timelineMenu];
 #if VE_SPEECH
-  [AppDelegate addSpeechItemsToMenu:
-    [self addMenuWithTitle: TL(@"Speech") to: timelineMenu]];
+  NSMenu *speechMenu = [self addMenuWithTitle: TL(@"Speech")
+                                           to: timelineMenu];
+  [AppDelegate addSpeechItemsToMenu: speechMenu];
+  [speechMenu addItem: [NSMenuItem separatorItem]];
+  [AppDelegate addWordItemsToMenu: speechMenu];
 #endif
   [timelineMenu addItem: [NSMenuItem separatorItem]];
   /* The bare N other editors use cannot be a menu equivalent: GNUstep

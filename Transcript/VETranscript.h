@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 @class VEProject;
+@class VESpokenWord;
 @class VESpeech;
 
 /* The shortest silence that is shown as a pause. */
@@ -74,6 +75,9 @@ extern const double VEShownPause;
  * last of which can be the beginning of a word. Without regard to capitals
  * and punctuation; pauses in between do not matter. */
 - (NSArray<NSValue *> *)rangesOfText:(NSString *)text;
+
+/* Whether some words are found in the same way. */
++ (BOOL)words:(NSArray<VESpokenWord *> *)words containText:(NSString *)text;
 
 /* The sentences, as ranges of items. A sentence ends with its mark or before
  * a pause. */

@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#import "VEBuildOptions.h"
 
 #import "VETimelineLayout.h"
 #import "VETimeRange.h"
@@ -104,6 +105,10 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
                      toTime:(double)time;
 @end
 
+#if VE_SPEECH
+@class VEFilmSpeech;
+#endif
+
 /* Single custom timeline surface (PLAN decision 9): one view draws one
  * row per track and their clips straight from layout queries over the
  * model - no per-clip GUI objects (SPEC 33). Handles selection, trim,
@@ -117,6 +122,11 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
 @property (nonatomic, retain) VEProject *project;
 
 @property (nonatomic, retain) VETimelineLayout *layout;
+
+#if VE_SPEECH
+/* The words that are written on the clips when there is room. */
+@property (nonatomic, retain) VEFilmSpeech *speech;
+#endif
 
 /* What is written on a clip: the name of its media or the first line of
  * its title. */

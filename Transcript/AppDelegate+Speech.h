@@ -12,8 +12,16 @@
 
 /* What can be done with the words of the film. */
 + (void)addSpeechItemsToMenu:(NSMenu *)menu;
+/* And with those that are selected. */
++ (void)addWordItemsToMenu:(NSMenu *)menu;
 
 - (void)showTranscript:(id)sender;
 - (void)recognizeSpeech:(id)sender;
+- (void)subtitlesFromSpeech:(id)sender;
+- (void)chaptersFromPauses:(id)sender;
+- (void)shortenPauses:(id)sender;
+- (void)cutWords:(id)sender;
+- (void)keepOnlyThisTake:(id)sender;
+- (void)correctWord:(id)sender;
 
 @end

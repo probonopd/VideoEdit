@@ -6,6 +6,9 @@
 
 #import "VETimelineView.h"
 
+#if VE_SPEECH
+#import "VETimelineView+Words.h"
+#endif
 #import "VETimeline.h"
 #import "VENumberText.h"
 #import "VETrack.h"
@@ -216,6 +219,9 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   [_focusedButton release];
   [_waveforms release];
   [_missingFiles release];
+#if VE_SPEECH
+  [_speech release];
+#endif
   [super dealloc];
 }
 
@@ -2833,6 +2839,9 @@ NSString * const VETimelinePlayheadDidMoveNotification =
           below.origin.y += nameHeight;
           below.size.height -= nameHeight;
         }
+#if VE_SPEECH
+      below.size.height -= [self drawWordsOfClip: clip inRect: inner];
+#endif
       [self drawWaveformForClip: clip inRect: below atX: textLeft];
     }
 

@@ -34,6 +34,9 @@ extern NSString * const VEFilmSpeechDidChangeNotification;
  * was. */
 - (VESpeech *)speechOfAsset:(VEMediaAsset *)asset;
 
+/* Whether a text is said in the media, however the film uses it. */
+- (BOOL)isText:(NSString *)text saidInAsset:(VEMediaAsset *)asset;
+
 /* The microphone of a recording that has just come into the film, unless the
  * user turned that off in the preferences. */
 - (void)recordingDidArrive:(VEMediaAsset *)voice;
