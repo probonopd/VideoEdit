@@ -84,7 +84,7 @@ below.
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Opening title | pass | pass | pass | pass | pass | pass | A second title at the same time gets a track of its own |
-| Name of a person | pass | FAIL | FAIL | pass | pass | FAIL | J34 |
+| Name of a person | pass | pass | pass | pass | pass | pass | Lower Third puts the name at the lower left on a band |
 | Rolling credits | pass | pass | pass | pass | pass | pass | |
 | Dissolve or wipe between two clips | pass | pass | pass | pass | pass | pass | J16 when a title is selected; lengths are right |
 | The same transition everywhere | pass | pass | pass | pass | pass | pass | "At all cuts of the film" in the transition picker |
@@ -121,7 +121,7 @@ below.
 | Disk full while saving | n.a. | pass | pass | n.a. | pass | n.a. | Clear message, the old file is untouched, saving works once there is room |
 | Cancel an export | pass | pass | pass | n.a. | n.a. | pass | Nothing is left behind |
 | Close with unsaved work | pass | pass | pass | n.a. | pass | n.a. | |
-| Undo thirty steps and redo them | pass | pass | pass | pass | pass | - | 15 cuts, and 6 edits of different kinds; the saved project is the same before and after |
+| Undo thirty steps and redo them | pass | pass | pass | pass | pass | - | 30 edits of 22 kinds with the mouse, and thousands at random (`t_Soak_Editing`); the saved project is the same before and after. J41 |
 | Crash and recover | pass | pass | pass | n.a. | pass | n.a. | kill -9 with one and with two projects |
 | Move the project to another machine | pass | pass | pass | n.a. | pass | pass | The archive opened from another folder with the originals gone |
 
@@ -397,3 +397,14 @@ looked at once by the owner. Owner: recording.
 in between, Delete. The gap closes on all tracks and the captions follow, but nobody finds out by themselves that Split
 cuts only what is selected. Ripple Delete stays gray with several pieces selected, though Delete does the same. For
 waiting there is Clip > Shorten Waiting, which does it by itself. Owner: menus/timeline.
+
+**J41. A title moves back when edits are redone.** Owner: timeline. Status 2026-12-23: fixed, tried
+(`t_Commands_MultiTrack`, `t_Soak_Editing`).
+Steps: add a title, delete a clip before it with Ripple Delete, undo both, redo both. The title stood where it was added
+and not where the deletion had moved it.
+
+**J42. Show in Folder shows the top of the disk.** Owner: panels/import. Status 2026-12-23: fixed, tried
+(`t_Controllers_ExportRun`, `t_Controllers_ArchivePanel`). The folder of the film opens and the film is selected.
+
+**J43. A finished export hides behind the film one works on.** Owner: panels/import. Status 2026-12-23: fixed, tried
+(`t_Controllers_ExportRun`). Its window comes to the front and leaves the keyboard where it is.
