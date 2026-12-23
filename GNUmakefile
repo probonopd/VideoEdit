@@ -18,7 +18,8 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
 	$(wildcard Panels/*.m) \
-	$(wildcard Voice/*.m)
+	$(wildcard Voice/*.m) \
+	$(wildcard Agent/*.m)
 
 #
 # The application and document icons are drawn in Resources/*.svg; the
