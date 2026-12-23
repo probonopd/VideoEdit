@@ -72,7 +72,7 @@ static BOOL IsTooShort (NSString *text, double seconds, NSUInteger *letters)
           @"explanation": [NSString stringWithFormat:
             @"This title of %lu letters is seen for %@ seconds, which is too "
             @"short to read it.", (unsigned long)letters,
-            VEAgentRounded (clip.timelineDuration, 1)] }];
+            VEAgentNumberText (clip.timelineDuration, 1)] }];
   for (VESubtitle *line in project.subtitles)
     if (IsTooShort (line.text, line.endTime - line.startTime, &letters))
       [found addObject: @{ @"what": @"subtitleTooShort",
@@ -81,7 +81,7 @@ static BOOL IsTooShort (NSString *text, double seconds, NSUInteger *letters)
         @"explanation": [NSString stringWithFormat:
           @"This subtitle of %lu letters is seen for %@ seconds, which is too "
           @"short to read it.", (unsigned long)letters,
-          VEAgentRounded (line.endTime - line.startTime, 1)] }];
+          VEAgentNumberText (line.endTime - line.startTime, 1)] }];
   return found;
 }
 

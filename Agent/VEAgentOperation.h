@@ -100,6 +100,18 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
 - (NSArray<NSString *> *)idsForName:(NSString *)name;
 - (NSDictionary<NSString *, NSArray<NSString *> *> *)names;
 
+/* The times of one request are those of the film as it was read, before the
+ * first operation. Answers where such a time is now: of the storyline, or of
+ * a clip, which can be a part of one that was there. What the request itself
+ * added has only the times of now. Nil with an error for a time that an
+ * operation took out, or that never was in the clip. */
+- (NSNumber *)timeNow:(double)time inClip:(VEClip *)clip
+                named:(NSString *)name error:(NSError **)error;
+
+/* The part of a clip that has these times of now, when operations before have
+ * cut it into pieces; the clip itself when none has all of them. */
+- (VEClip *)partOfClip:(VEClip *)clip atTimes:(NSArray<NSNumber *> *)times;
+
 /* The steps so far. What a step does afterwards holds on to the step, and
  * with it to the whole film, until -end lets go of all of them. */
 @property (nonatomic, readonly) NSMutableArray<VEAgentStep *> *steps;

@@ -179,3 +179,9 @@ VEAgentRounded (double value, NSInteger places)
   double scale = pow (10.0, (double) places);
   return [NSNumber numberWithDouble: round (value * scale) / scale];
 }
+
+NSString *
+VEAgentNumberText (double value, NSInteger places)
+{
+  return VEAgentJSONString (VEAgentRounded (value, places));
+}

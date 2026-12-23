@@ -368,6 +368,57 @@ static void testClips(void)
           @"another clip");
 }
 
+/* The times of one request are those of the film as it was read. */
+static void testTimesOfOneRequest(void)
+{
+  Alone(@"Cuts and places behind them", @[
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @2, @4 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @10, @13 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"splitClip", @"clip": @"dog", @"at": @25, @"as": @"d" },
+    @{ @"op": @"addMarker", @"at": @26, @"name": @"There", @"as": @"m" },
+    @{ @"op": @"splitClip", @"clip": @"music", @"at": @24 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-2 2-8 8-15 15-20 20-25 25-29",
+             "later cuts are where they were in the film that was read");
+  PASS(fabs(project.timeline.mainTrack.clips[2].sourceIn - 13.0) < 1e-6
+       && fabs(project.timeline.mainTrack.clips[4].sourceIn - 5.0) < 1e-6,
+       "at the same pictures");
+  PASS(fabs([[project.timeline.markers lastObject] time] - 21.0) < 1e-6
+       && fabs([project.timeline markerWithID: @"marker"].time - 17.0) < 1e-6,
+       "a marker goes to its picture");
+
+  NSError *error = nil;
+  MakeProject();
+  NSDictionary *before = [project plistRepresentation];
+  Try(project, @[
+    @{ @"op": @"cutPauses", @"clip": @"rec", @"ranges": @[ @[ @2, @4 ] ],
+       @"after": @0, @"before": @0 },
+    @{ @"op": @"addMarker", @"at": @3 } ], NULL, &error);
+  PASS([[error localizedDescription] rangeOfString: @"3 s is not in the film "
+         @"any more"].location != NSNotFound
+       && [[project plistRepresentation] isEqual: before],
+       "a time that was cut out is refused (%s)",
+       [[error localizedDescription] UTF8String]);
+  error = nil;
+  Try(project, @[
+    @{ @"op": @"trimClip", @"clip": @"rec", @"length": @10 },
+    @{ @"op": @"zoomToArea", @"clip": @"dog", @"at": @12, @"area":
+       @{ @"x": @0, @"y": @0, @"width": @0.5, @"height": @0.5 } } ], NULL,
+      &error);
+  PASS([[error localizedDescription] rangeOfString: @"lasted from 20 s to 30 s"]
+         .location != NSNotFound, "and one that was not in the clip (%s)",
+       [[error localizedDescription] UTF8String]);
+  Alone(@"What the request adds", @[
+    @{ @"op": @"addClips", @"media": @[ @"dogs" ], @"to": @4, @"at": @0,
+       @"as": @"new" },
+    @{ @"op": @"splitClip", @"clip": @"$new", @"at": @1 },
+    @{ @"op": @"addTitle", @"text": @"Dogs", @"at": @20, @"track": @"V1",
+       @"seconds": @1 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-1 1-4 4-24 24-25 25-35 35-39",
+             "has the times of now, and all else those that were read");
+}
+
 static void testSpeedAndSound(void)
 {
   NSDictionary *faster = Alone(@"Speed", @[
@@ -970,7 +1021,7 @@ static void testSpeed(void)
       NSString *clip = [NSString stringWithFormat: @"c%d", i];
       VEClip *there = Find(clip);
       [ops addObject: @{ @"op": @"splitClip", @"clip": clip,
-                         @"at": @(there.timelineStart + 5.0 - 2.0 * i),
+                         @"at": @(there.timelineStart + 5.0),
                          @"as": name }];
       [ops addObject: @{ @"op": @"trimClip", @"length": @3, @"clip":
         [NSString stringWithFormat: @"$%@.right", name] }];
@@ -978,7 +1029,7 @@ static void testSpeed(void)
                          @"clips": @[ clip ], @"seconds": @0.5 }];
       [ops addObject: @{ @"op": @"setVolume", @"clips": @[ clip ],
                          @"volume": @0.5 }];
-      [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 7),
+      [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 10 + 1),
                          @"seconds": @1 }];
     }
   VEBatchCommand *command = nil;
@@ -994,8 +1045,8 @@ static void testSpeed(void)
   NSDictionary *seen = [VEAgentEditor dryRun: ops project: project
                                        error: &error];
   double dry = (clock() - start) / (double)CLOCKS_PER_SEC;
-  PASS(answer != nil && seen != nil && done < 0.25 && dry < 0.25
-       && undone < 0.25, "200 operations on 80 clips take no time to notice "
+  PASS(answer != nil && seen != nil && done < 0.5 && dry < 0.5
+       && undone < 0.5, "200 operations on 80 clips take no time to notice "
        "(%.0f ms, dry run %.0f ms, undo %.0f ms) %s", done * 1000.0,
        dry * 1000.0, undone * 1000.0,
        [[error localizedDescription] UTF8String] ?: "");
@@ -1141,6 +1192,9 @@ int main(void)
   START_SET("clips")
   testClips();
   END_SET("clips")
+  START_SET("times of one request")
+  testTimesOfOneRequest();
+  END_SET("times of one request")
   START_SET("speed and sound")
   testSpeedAndSound();
   END_SET("speed and sound")

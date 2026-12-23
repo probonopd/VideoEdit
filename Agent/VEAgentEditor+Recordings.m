@@ -92,7 +92,7 @@ static const double kLargestZoom = 10.0;
   double shortest = ceil(2.0 / fps * 1000.0) / 1000.0;
   if (fade > 0.0 && fade < shortest - kSame)
     VERefuse(@"A fade needs two frames, which is %@ s at %g frames per second, "
-             @"or 0 for none.", VEAgentRounded(shortest, 3), fps);
+             @"or 0 for none.", VEAgentNumberText(shortest, 3), fps);
   return [self shortenForStep: step
     ranges: [VEFilmEdits ranges: [step list: @"ranges"]
                  leavingAtStart: [step number: @"after"]
@@ -138,10 +138,10 @@ static const double kLargestZoom = 10.0;
   if (factor > kLargestZoom + kSame)
     VERefuse(@"The area would be enlarged %@ times, and 10 times is the most: "
              @"its width or its height has to be 0.1 or more.",
-             VEAgentRounded(factor, 1));
+             VEAgentNumberText(factor, 1));
   NSSize frame = step.frameSize;
   step.text = [NSString stringWithFormat: @"Zooms %@ to %@ times its size at "
-    @"%@ for %@.", [step placeOfClip: clip], VEAgentRounded(factor, 2),
+    @"%@ for %@.", [step placeOfClip: clip], VEAgentNumberText(factor, 2),
     VESeconds(at), VESeconds(seconds)];
   return [step changeClips: @[ clip ] name: _(@"Zoom to Area")
                   mutation: ^(VEClip *changed) {
@@ -218,7 +218,7 @@ static const double kLargestZoom = 10.0;
   step.facts[@"zooms"] = list;
   step.text = [NSString stringWithFormat:
     @"Zooms %@ to %@ times its size at %@.", [step placeOfClip: clip],
-    VEAgentRounded(factor, 2), VECount([chosen count], @"click")];
+    VEAgentNumberText(factor, 2), VECount([chosen count], @"click")];
   return [step changeClips: @[ clip ] name: _(@"Zoom to Clicks")
                   mutation: ^(VEClip *changed) {
     for (VEClickZoom *zoom in chosen)

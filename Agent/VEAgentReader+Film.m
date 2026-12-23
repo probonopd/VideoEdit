@@ -149,7 +149,7 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
   double length = [timeline totalDuration];
   return [NSString stringWithFormat:
     @"A film of %@ seconds (%@), %d x %d pixels at %@ frames a second: %@.",
-    VEAgentRounded (length, 1),
+    VEAgentNumberText (length, 1),
     [VETimecode stringFromSeconds: length fps: settings.fps],
     settings.width, settings.height, VEAgentValue (settings.fps),
     [parts componentsJoinedByString: @", "]];

@@ -33,9 +33,9 @@
     if (clip.sourceDuration / speed < VEShortestClip)
       VERefuse(@"%@ would last less than 0.1 s. %@ is the fastest for it.",
                [step placeOfClip: clip],
-               VEAgentRounded(clip.sourceDuration / VEShortestClip, 1));
+               VEAgentNumberText(clip.sourceDuration / VEShortestClip, 1));
   NSString *how = [NSString stringWithFormat: @"at %@ times the speed%@.",
-    VEAgentRounded(speed, 3), pitch == nil ? @""
+    VEAgentNumberText(speed, 3), pitch == nil ? @""
       : [pitch boolValue] ? @", keeping the pitch of the sound"
       : @", with the pitch of the sound changing along"];
   [step sayOfClips: clips one: [@"plays " stringByAppendingString: how]
