@@ -55,7 +55,7 @@ static const double VEEps = 1e-9;
 
 - (double)mediaLengthOfClip:(VEClip *)clip
 {
-  return [_media mediaLengthOfClip: clip];
+  return [_owner mediaLengthOfClip: clip];
 }
 
 - (NSArray<VETrack *> *)tracks

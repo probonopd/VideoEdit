@@ -7,15 +7,21 @@
 #import "VETimelineCommand.h"
 #import "VECaptionTies.h"
 #import "VETimeline.h"
+#import "VETimelineMarker.h"
 #import "VETrack.h"
 #import "VEClip.h"
 
-/* Which clips are on which track, and the state of every clip. */
+/* Which clips are on which track, the state of every clip, and where the
+ * markers and subtitles are. */
 @interface VETimelineState : NSObject
 {
 @public
   NSMapTable *_clipsByTrack;
   NSMapTable *_stateByClip;
+  NSMapTable *_timeByMarker;
+  /* Nil when the edit leaves them alone. */
+  NSArray<VESubtitle *> *_subtitles;
+  VETimeline *_timeline;
 }
 - (instancetype)initWithTimeline:(VETimeline *)timeline;
 - (void)forgetWhatEquals:(VETimelineState *)other;
@@ -39,6 +45,11 @@
             [_stateByClip setObject:[clip serializedRepresentation]
                              forKey:clip];
         }
+      _timeline = timeline;
+      _timeByMarker = [[NSMapTable strongToStrongObjectsMapTable] retain];
+      for (VETimelineMarker *marker in timeline.markers)
+        [_timeByMarker setObject:@(marker.time) forKey:marker];
+      _subtitles = [[timeline.owner subtitles] copy];
     }
   return self;
 }
@@ -47,9 +58,12 @@
 {
   [_clipsByTrack release];
   [_stateByClip release];
+  [_timeByMarker release];
+  [_subtitles release];
   [super dealloc];
 }
 
+/* The same objects in the same order. */
 static BOOL SameClips(NSArray *a, NSArray *b)
 {
   if ([a count] != [b count])
@@ -78,6 +92,20 @@ static BOOL SameClips(NSArray *a, NSArray *b)
         [_stateByClip removeObjectForKey:clip];
         [other->_stateByClip removeObjectForKey:clip];
       }
+  for (VETimelineMarker *marker in [[_timeByMarker keyEnumerator] allObjects])
+    if ([[_timeByMarker objectForKey:marker]
+          isEqual:[other->_timeByMarker objectForKey:marker]])
+      {
+        [_timeByMarker removeObjectForKey:marker];
+        [other->_timeByMarker removeObjectForKey:marker];
+      }
+  if (SameClips(_subtitles, other->_subtitles))
+    {
+      [_subtitles release];
+      _subtitles = nil;
+      [other->_subtitles release];
+      other->_subtitles = nil;
+    }
 }
 
 - (void)restore
@@ -91,6 +119,10 @@ static BOOL SameClips(NSArray *a, NSArray *b)
       for (VEClip *clip in [_clipsByTrack objectForKey:track])
         [track addClip:clip];
     }
+  for (VETimelineMarker *marker in [[_timeByMarker keyEnumerator] allObjects])
+    marker.time = [[_timeByMarker objectForKey:marker] doubleValue];
+  if (_subtitles != nil)
+    [_timeline.owner setSubtitles:_subtitles];
 }
 
 @end
@@ -114,6 +146,11 @@ static BOOL SameClips(NSArray *a, NSArray *b)
   return NO;
 }
 
+- (void)moveNotes:(VENoteTies *)ties
+{
+  [ties follow];
+}
+
 - (BOOL)execute
 {
   if (![self isValid])
@@ -123,6 +160,8 @@ static BOOL SameClips(NSArray *a, NSArray *b)
     [[VETimelineState alloc] initWithTimeline:_timeline];
   VECaptionTies *captions =
     [[[VECaptionTies alloc] initWithTimeline:_timeline] autorelease];
+  VENoteTies *notes =
+    [[[VENoteTies alloc] initWithTimeline:_timeline] autorelease];
   if (![self perform])
     {
       [before restore];
@@ -130,6 +169,7 @@ static BOOL SameClips(NSArray *a, NSArray *b)
       return NO;
     }
   [captions follow];
+  [self moveNotes:notes];
   [_before release];
   _before = before;
   [_after release];
@@ -146,26 +186,6 @@ static BOOL SameClips(NSArray *a, NSArray *b)
 - (void)redo
 {
   [_after restore];
-}
-
-- (void)adoptOutcomeOfCommand:(VETimelineCommand *)later
-{
-  /* What only the later step changed was the same before the first. */
-  for (VETrack *track in [[later->_before->_clipsByTrack keyEnumerator]
-                           allObjects])
-    if ([_before->_clipsByTrack objectForKey:track] == nil)
-      [_before->_clipsByTrack
-        setObject:[later->_before->_clipsByTrack objectForKey:track]
-           forKey:track];
-  for (VEClip *clip in [[later->_before->_stateByClip keyEnumerator]
-                         allObjects])
-    if ([_before->_stateByClip objectForKey:clip] == nil
-        && [_after->_stateByClip objectForKey:clip] == nil)
-      [_before->_stateByClip
-        setObject:[later->_before->_stateByClip objectForKey:clip]
-           forKey:clip];
-  [_after release];
-  _after = [[VETimelineState alloc] initWithTimeline:_timeline];
 }
 
 @end

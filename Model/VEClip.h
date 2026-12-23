@@ -201,6 +201,9 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 
 /* Maps a timeline position onto the source media time. */
 - (double)sourceTimeAtTimelineTime:(double)t;
+
+/* Seconds of the media that pass in a second of the film; 1 for a still. */
+- (double)mediaSecondsPerSecond;
 /* Trims the right edge so that the clip ends at timeline position t. */
 /* How far the ends of the clip can be pulled out before the media ends,
  * which is mediaLength seconds long; 0 for a photo. A title, a photo or a

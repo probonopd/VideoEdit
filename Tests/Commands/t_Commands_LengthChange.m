@@ -59,9 +59,9 @@ static VETimeline *filmWithTwoTitles(void)
   VETimeline *timeline = [[VETimeline new] autorelease];
   addClip(timeline, VETrackKindMain, 0, 10);
   addClip(timeline, VETrackKindMain, 10, 10);
-  addClip(timeline, VETrackKindTitles, 8, 4);
-  addClip(timeline, VETrackKindTitles, 12.5, 1.5);
-  addClip(timeline, VETrackKindTitles, 14, 1);
+  addClip(timeline, VETrackKindTitles, 5, 4);
+  addClip(timeline, VETrackKindTitles, 10.5, 1.5);
+  addClip(timeline, VETrackKindTitles, 12, 1);
   addClip(timeline, VETrackKindTitles, 17, 1);
   return timeline;
 }
@@ -97,35 +97,35 @@ static void testNoNewOverlaps(void)
   VETimeline *film = filmWithTwoTitles();
   VECommandStack *stack = [[VECommandStack new] autorelease];
   [stack executeCommand: trimTo(film, 5.0)];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"5-9 9-10.5 10.5-11.5 12-13",
              "after a trim each clip begins no earlier than the one before "
              "it ends");
-  PASS(listener->count == 3, "and who listens learns which gave way");
+  PASS(listener->count == 2, "and who listens learns which gave way");
   [stack undo];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12.5-14 14-15 17-18",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"5-9 10.5-12 12-13 17-18",
              "undo");
   [stack redo];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"5-9 9-10.5 10.5-11.5 12-13",
              "redo");
   [stack undo];
   listener->count = 0;
   [stack executeCommand: trimTo(film, 9.5)];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 16.5-17.5",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"5-9 10-11.5 11.5-12.5 16.5-17.5",
              "where there is room they stay over their pictures");
   PASS(listener->count == 0, "and nobody hears of it");
   [stack undo];
   [stack executeCommand: speedOf(film, @[ film.mainTrack.clips[0] ], 2.0)];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12-13.5 13.5-14.5 14.5-15.5",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"2.5-6.5 6.5-8 8-9 12-13",
              "after a change of speed the same");
   [stack undo];
-  PASS_EQUAL(describe(film, VETrackKindTitles), @"8-12 12.5-14 14-15 17-18",
+  PASS_EQUAL(describe(film, VETrackKindTitles), @"5-9 10.5-12 12-13 17-18",
              "undo");
 
   /* Put over each other on purpose they stay so. */
   film = filmWithTwoTitles();
-  VEClip *over = addClip(film, VETrackKindTitles, 13, 0.5);
+  VEClip *over = addClip(film, VETrackKindTitles, 11, 0.5);
   [stack executeCommand: trimTo(film, 5.0)];
-  PASS(over.timelineStart == 12.5,
+  PASS(over.timelineStart == 9.5,
        "a clip that lay over another goes on doing so");
 
   /* A removal: the title over the picture that is gone meets the next. */
@@ -186,7 +186,7 @@ static void testSliderThereAndBack(void)
       for (NSNumber *speed in @[ @2.0, @4.0, @1.6, @1.0 ])
         [stack executeCommand: sliderAt(film, clips, [speed doubleValue])];
       PASS_EQUAL(describe(film, VETrackKindTitles),
-                 @"8-12 12.5-14 14-15 17-18",
+                 @"5-9 10.5-12 12-13 17-18",
                  "%d clips: back at its old speed the film is as before",
                  count);
       [stack undo];
@@ -201,7 +201,7 @@ static void testSliderThereAndBack(void)
                  "at another as if set at once");
       [stack undo];
       PASS_EQUAL(describe(film, VETrackKindTitles),
-                 @"8-12 12.5-14 14-15 17-18", "undo");
+                 @"5-9 10.5-12 12-13 17-18", "undo");
       PASS_EQUAL(describe(film, VETrackKindMain), @"0-10 10-20", "");
       [stack redo];
       PASS_EQUAL(describe(film, VETrackKindTitles), dragged, "redo");
@@ -227,7 +227,7 @@ int main(void)
        "two clips change their speed together");
   PASS_EQUAL(describe(timeline, VETrackKindMain), @"0-2 2-5 5-7",
              "the clips behind them move along");
-  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"1-3 5-6",
+  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"0.5-2.5 5-6",
              "a title stays over its picture");
   PASS_EQUAL(describe(timeline, VETrackKindMusic), @"0-12",
              "music that started earlier stays where it is");
@@ -242,7 +242,7 @@ int main(void)
       [stack redo];
       PASS_EQUAL(describe(timeline, VETrackKindMain), @"0-2 2-5 5-7",
                  "redo repeats it");
-      PASS_EQUAL(describe(timeline, VETrackKindTitles), @"1-3 5-6",
+      PASS_EQUAL(describe(timeline, VETrackKindTitles), @"0.5-2.5 5-6",
                  "with the title");
     }
 
@@ -252,10 +252,10 @@ int main(void)
                                           clipID: a.uniqueID
                                            value: 0.5] autorelease];
   [stack executeCommand: slower];
-  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"1-3 11-12",
+  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"2-4 11-12",
              "the speed command moves the title too");
   [stack undo];
-  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"1-3 5-6",
+  PASS_EQUAL(describe(timeline, VETrackKindTitles), @"0.5-2.5 5-6",
              "and takes it back");
 
   /* Redo after a removal was undone meets copies of the clips. */
