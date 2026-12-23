@@ -48,7 +48,6 @@
 "Auto (none)" = "Auto (none)";
 "Automatic" = "Automatic";
 "Background:" = "Background:";
-"Balance" = "Balance";
 "Blank Project" = "Blank Project";
 "Blend Mode" = "Blend Mode";
 "Blue" = "Blue";
@@ -112,11 +111,7 @@
 "Elapsed: %@" = "Elapsed: %@";
 "Elapsed: 00:00" = "Elapsed: 00:00";
 "Empty timeline with default tracks" = "Empty timeline with default tracks";
-"End the part of the media to add here" = "End the part of the media to add here";
-"Enable Ducking" = "Enable Ducking";
-"Enable Stabilization" = "Enable Stabilization";
 "Enter Full Screen" = "Enter Full Screen";
-"Enter title text" = "Enter title text";
 "Enter watermark text" = "Enter watermark text";
 "Entire Screen" = "Entire Screen";
 "Exclusion" = "Exclusion";
@@ -147,8 +142,6 @@
 "Font:" = "Font:";
 "Format:" = "Format:";
 "Frame Rate:" = "Frame Rate:";
-"Frame Size:" = "Frame Size:";
-"From Black:" = "From Black:";
 "From:" = "From:";
 "Full Screen" = "Full Screen";
 "Full Screen (Shift Command F)" = "Full Screen (Shift Command F)";
@@ -181,11 +174,6 @@
 "Include Chapter Markers" = "Include Chapter Markers";
 "Inspector" = "Inspector";
 "Intel GPU detected - VAAPI available" = "Intel GPU detected - VAAPI available";
-"Intel VAAPI (via iHD driver)" = "Intel VAAPI (via iHD driver)";
-"Invalid Settings" = "Invalid Settings";
-"Key the opacity at the playhead" = "Key the opacity at the playhead";
-"Key the volume at the playhead" = "Key the volume at the playhead";
-"Keyframe Style" = "Keyframe Style";
 "Keys:" = "Keys:";
 "Kind" = "Kind";
 "Label Color" = "Label Color";
@@ -250,7 +238,6 @@
 "Open Recent" = "Open Recent";
 "Open..." = "Open...";
 "Orange" = "Orange";
-"Output Path:" = "Output Path:";
 "Out:" = "Out:";
 "Overlay" = "Overlay";
 "Pan Left" = "Pan Left";
@@ -261,8 +248,6 @@
 "Pause" = "Pause";
 "Play" = "Play";
 "Play / Pause" = "Play / Pause";
-"Play Backwards" = "Play Backwards";
-"Play Forwards" = "Play Forwards";
 "Play or Pause (Space)" = "Play or Pause (Space)";
 "Play or pause the timeline" = "Play or pause the timeline";
 "Play/Pause" = "Play/Pause";
@@ -412,9 +397,6 @@
 "This media is still used on the timeline." = "This media is still used on the timeline.";
 "This project has no subtitles." = "This project has no subtitles.";
 "This project was made with a newer version of VideoEdit and cannot be opened here." = "This project was made with a newer version of VideoEdit and cannot be opened here.";
-"Through Black" = "Through Black";
-"Through White" = "Through White";
-"Thresh:" = "Thresh:";
 "Thumbnail cache: %@" = "Thumbnail cache: %@";
 "Timeline" = "Timeline";
 "Title" = "Title";
@@ -466,7 +448,6 @@
 "Window" = "Window";
 "Wipe Left" = "Wipe Left";
 "Wipe Right" = "Wipe Right";
-"Write After:" = "Write After:";
 "X Position" = "X Position";
 "Y Position" = "Y Position";
 "Yellow" = "Yellow";
@@ -835,9 +816,7 @@
 "Anything you want to remember about this project" = "Anything you want to remember about this project";
 "Frees the space on the disk. Your media and your project stay as they are" = "Frees the space on the disk. Your media and your project stay as they are";
 "Keyframes" = "Keyframes";
-"Not Turned" = "Not Turned";
 "Right" = "Right";
-"Upside Down" = "Upside Down";
 "Left" = "Left";
 "%.2f s" = "%.2f s";
 "The hardware encoder %@ cannot encode with these settings on this system." = "The hardware encoder %@ cannot encode with these settings on this system.";
@@ -1173,3 +1152,5 @@
 "How far the gate turns the sound down while it is closed: 100 percent is 30 dB." = "How far the gate turns the sound down while it is closed: 100 percent is 30 dB.";
 "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together." = "Brings the clip to a target loudness as measured by EBU R128, so that music and voices from different sources fit together.";
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video.";
+"Pan" = "Pan";
+"The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture.";
