@@ -6,7 +6,14 @@
 
 #import "NSTask+VELaunch.h"
 
+static NSUInteger launchCount = 0;
+
 @implementation NSTask (VELaunch)
+
++ (NSUInteger)registeredLaunchCount
+{
+  return __sync_fetch_and_add(&launchCount, 0);
+}
 
 - (void)launchRegistered
 {
@@ -27,10 +34,21 @@
     [@[ @"-c", @"IFS= read -r go && exec \"$0\" \"$@\"", program ]
       arrayByAddingObjectsFromArray: [self arguments] ?: @[]]];
   [self launch];
+  __sync_fetch_and_add(&launchCount, 1);
   [[input fileHandleForWriting] writeData:
     [@"\n" dataUsingEncoding: NSASCIIStringEncoding]];
   if (input != given)
     [[input fileHandleForWriting] closeFile];
+}
+
+- (void)waitForExit
+{
+  while ([self isRunning])
+    usleep(2000);
+  /* The toolkit announces the end through the thread's run loop and holds
+   * the task, with its pipes, until that has run once. */
+  [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                           beforeDate: [NSDate date]];
 }
 
 @end

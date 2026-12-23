@@ -11,11 +11,15 @@
 static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
 @interface VEWaveformCache ()
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSDate *> *accessTimes;
 @property (nonatomic, strong) NSCache *memoryCache;
 @end
 
+/* Used by the import's worker threads and the views at once: NSCache
+ * takes that, a dictionary of access times that nothing read did not. */
 @implementation VEWaveformCache
+{
+  NSUInteger _writesSinceEviction;
+}
 
 + (instancetype)sharedCache
 {
@@ -33,7 +37,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
   self = [super init];
   if (self != nil)
     {
-      _accessTimes = [[NSMutableDictionary alloc] init];
       _memoryCache = [[NSCache alloc] init];
       _memoryCache.countLimit = 200;
       _maxCacheSize = kDefaultMaxCacheSize;
@@ -69,10 +72,7 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
 
   NSData *memoryCached = [_memoryCache objectForKey: assetID];
   if (memoryCached)
-    {
-      _accessTimes[assetID] = [NSDate date];
-      return memoryCached;
-    }
+    return memoryCached;
 
   NSString *path = [self cachePathForAssetID: assetID];
   if (!path)
@@ -86,7 +86,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
   if (!data)
     return nil;
 
-  _accessTimes[assetID] = [NSDate date];
   [_memoryCache setObject: data forKey: assetID];
 
   return data;
@@ -114,10 +113,18 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
       return;
     }
 
-  _accessTimes[assetID] = [NSDate date];
   [_memoryCache setObject: data forKey: assetID];
 
-  [self evictIfNeeded];
+  /* Measuring the folder reads the size of every file in it; with the
+   * waveforms of some thousand files that costs more than making one.
+   * Files are small, so looking now and then keeps the limit. */
+  BOOL look;
+  @synchronized (self)
+    {
+      look = _writesSinceEviction++ % 64 == 0;
+    }
+  if (look)
+    [self evictIfNeeded];
 }
 
 - (unsigned long long)cacheSize
@@ -177,7 +184,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
         break;
       [fm removeItemAtPath: entry[@"path"] error: nil];
       NSString *assetID = [[entry[@"path"] lastPathComponent] copy];
-      [_accessTimes removeObjectForKey: assetID];
       [_memoryCache removeObjectForKey: assetID];
       [assetID release];
     }
@@ -198,7 +204,6 @@ static const unsigned long long kDefaultMaxCacheSize = 500 * 1024 * 1024;
       [fm removeItemAtPath: fullPath error: nil];
     }
 
-  [_accessTimes removeAllObjects];
   [_memoryCache removeAllObjects];
 }
 

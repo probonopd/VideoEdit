@@ -17,4 +17,14 @@
  * else empty: a file handle set as standard input is not read. */
 - (void)launchRegistered;
 
+/* Returns when the program has ended, within a few milliseconds of it.
+ * -waitUntilExit looks only ten times a second, which for a helper that
+ * runs for a twentieth of a second doubles the time. For worker threads:
+ * the run loop is run only once, at the end. */
+- (void)waitForExit;
+
+/* How many programs this process has started that way. Starting one costs
+ * more than most of them then do, so tests count them. */
++ (NSUInteger)registeredLaunchCount;
+
 @end

@@ -69,8 +69,13 @@ static const NSUInteger kManyFiles = 20;
     {
       /* Nobody is left to receive the files. */
       [_importQueue stopImporting];
+      [_importQueue stopReadingSound];
       return;
     }
+  [center addObserver: self
+             selector: @selector(soundWasRead:)
+                 name: VEImportQueueDidReadSoundNotification
+               object: _importQueue];
   [center addObserver: self
              selector: @selector(projectDidChange:)
                  name: VECommandStackDidChangeNotification
@@ -95,6 +100,15 @@ static const NSUInteger kManyFiles = 20;
     }
   else
     [self showUsedMedia];
+}
+
+/* The sound of an imported file is read after the file is in the library;
+ * its waveform appears where the file is shown. */
+- (void)soundWasRead:(NSNotification *)notification
+{
+  (void)notification;
+  [_browserView setNeedsDisplay: YES];
+  [[_document.timelineController timelineView] setNeedsDisplay: YES];
 }
 
 - (void)showUsedMedia
