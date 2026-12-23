@@ -35,7 +35,8 @@
 - (VEMediaAsset *)assetForFile:(NSString *)path;
 /* A voice-over that was just recorded: into the library and onto a sound
  * track at this time, as one step. */
-- (void)importVoiceOver:(NSURL *)url atTime:(double)time;
+- (void)importVoiceOver:(NSURL *)url atTime:(double)time
+          enhancesVoice:(BOOL)enhances;
 - (void)importData:(NSData *)data withExtension:(NSString *)extension;
 /* Fills in the thumbnails and waveforms a project opened from disk does
  * not carry, in the background, and shows them as they arrive. */

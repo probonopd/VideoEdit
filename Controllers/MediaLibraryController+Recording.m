@@ -21,6 +21,7 @@
 #import "VEProjectSettings.h"
 #import "VESetProjectValueCommand.h"
 #import "VETimeline.h"
+#import "VEVoiceCache.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
 
@@ -102,8 +103,14 @@
   for (NSString *path in [recording mediaPaths])
     for (VEMediaAsset *asset in assets)
       if (asset != picture && [[asset.fileURL path] isEqualToString: path])
-        [sounds addObject: [self clipForAsset: asset from: begin
-                                             ofLength: length]];
+        {
+          VEClip *sound = [self clipForAsset: asset from: begin
+                                    ofLength: length];
+          if (recording.enhancesVoice
+              && [path isEqualToString: recording.voicePath])
+            [VEVoiceRequest setEnhancesVoice: YES ofClip: sound];
+          [sounds addObject: sound];
+        }
 
   VEClip *film = picture != nil ? [self clipForAsset: picture from: begin
                                             ofLength: 0.0] : nil;

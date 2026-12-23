@@ -44,6 +44,7 @@
  * tag; microphones the VESoundInput, none for no microphone. */
 - (NSPopUpButton *)sourcePopup;
 - (NSPopUpButton *)microphonePopup;
+- (NSButton *)enhanceVoiceCheckbox;
 - (NSButton *)computerSoundCheckbox;
 - (NSButton *)pointerCheckbox;
 - (NSButton *)clicksCheckbox;

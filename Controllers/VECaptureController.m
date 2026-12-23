@@ -29,6 +29,8 @@ static const unsigned long long kLeastRoom = 200ULL * 1024 * 1024;
 /* A microphone that says nothing at all for so long is gone; silence is
  * still sound to it. */
 static const double kSoundIsGone = 3.0;
+/* After this nothing will come any more, even from a busy machine. */
+static const double kNothingCame = 7.0;
 /* A device that slept can take some seconds to begin. */
 static const double kSoundNeverCame = 8.0;
 
@@ -54,6 +56,7 @@ static const double kSoundNeverCame = 8.0;
   NSString *_problem;
   unsigned int _ticks;
   double _unusableStart;
+  BOOL _hasWritten;
 }
 
 @synthesize state = _state;
@@ -301,6 +304,25 @@ static const double kSoundNeverCame = 8.0;
       [self stop: nil];
       return;
     }
+  if (!_hasWritten)
+    {
+      _hasWritten = [_session hasWritten];
+      if (!_hasWritten
+          && -[_filmStart timeIntervalSinceNow] > kNothingCame)
+        {
+          NSBeep();
+          [self noteProblem: _setup.microphone != nil
+            ? [NSString stringWithFormat:
+                _(@"The microphone \"%@\" sends nothing, not even silence, so "
+                  @"the recording could not begin. Check that it is connected "
+                  @"and switched on, or choose another one."),
+                _setup.microphone.name]
+            : _(@"Neither picture nor sound arrived, so the recording could "
+                @"not begin.")];
+          [self stop: nil];
+          return;
+        }
+    }
   if (_setup.microphone != nil
       && _session.secondsSinceSound > ([_session hasHeardSound]
                                          ? kSoundIsGone : kSoundNeverCame)
@@ -393,6 +415,7 @@ static const double kSoundNeverCame = 8.0;
       _state = VECaptureStateCountdown;
       /* A number would be in the picture of the part that begins. */
       _countdown = 0;
+      _hasWritten = NO;
     }
 }
 

@@ -11,6 +11,8 @@
  * a tone that FFmpeg makes. Needs DISPLAY. */
 
 #import <AppKit/AppKit.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #import "Testing.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
@@ -63,8 +65,13 @@ static VESoundInput *Tone(NSString *name, int frequency)
       name: name isDefault: YES];
 }
 
+static NSString *deadMicrophone = nil;
+
 static id FakeMicrophones(id self, SEL _cmd)
 {
+  if (deadMicrophone != nil)
+    return @[ [VESoundInput inputWithSystem: @"s16le" device: deadMicrophone
+                                       name: @"Dead" isDefault: YES] ];
   return @[ Tone(@"Test Headset", 440) ];
 }
 
@@ -171,6 +178,9 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
   SelectKind([panel sourcePopup], VECaptureKindScreen);
   [[panel microphonePopup] selectItemAtIndex: 1];
   [[panel computerSoundCheckbox] setState: NSOnState];
+  PASS(![[panel enhanceVoiceCheckbox] state],
+       "a voice is left as it is unless one asks for it");
+  [[panel enhanceVoiceCheckbox] setState: NSOnState];
   [[panel countdownPopup] selectItemWithTag: 0];
   [NSApp sendAction: [[panel microphonePopup] action]
                  to: [[panel microphonePopup] target]
@@ -237,6 +247,14 @@ static void CheckRecording(VideoDocument *document, VECapturePanel *panel)
              [asset.name UTF8String], clip.timelineStart, clip.timelineEnd);
     }
   PASS([used count] == 3, "on tracks of their own");
+  for (VEMediaAsset *asset in document.project.assets)
+    if (asset.mediaType == VEMediaTypeAudio)
+      {
+        VEClip *clip = [TrackOf(timeline, asset).clips firstObject];
+        BOOL isVoice = [asset.name hasPrefix: _(@"Voice")];
+        PASS(clip.enhancesVoice == isVoice, "%s is %senhanced",
+             [asset.name UTF8String], isVoice ? "" : "not ");
+      }
   NSMutableArray *captions = [NSMutableArray array];
   VETrack *titles = nil;
   for (VETrack *track in timeline.tracks)
@@ -358,6 +376,9 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
        "what it does not need is not shown");
   PASS(!NSIntersectsRect([[panel window] frame], PictureOnScreen(document)),
        "the panel does not cover the film");
+  PASS([[panel enhanceVoiceCheckbox] state]
+       && [[panel enhanceVoiceCheckbox] superview] != nil,
+       "Enhance Voice is remembered");
   Record(panel, 1.5);
   PASS([[panel window] isVisible], "the panel stays, it is not recorded");
   PASS([document.viewerController isPlaying],
@@ -376,6 +397,7 @@ static void CheckVoiceOver(VideoDocument *document, VECapturePanel *panel)
   VEClip *clip = [voice.clips firstObject];
   PASS([music.clips count] == 1 && [timeline.tracks count] == tracks + 1
        && clip != nil, "it goes on a sound track of its own beside the music");
+  PASS(clip.enhancesVoice, "it is enhanced");
   PASS(fabs(clip.timelineStart - 4.0) < 1e-6
        && fabs(clip.timelineDuration - 1.6) < 0.3,
        "where the playhead was when it began (%g, %g s)",
@@ -413,6 +435,33 @@ static void CheckFailure(VideoDocument *document, VECapturePanel *panel)
        "and VideoEdit is back");
 }
 
+/* A device that can be opened and then says nothing at all. */
+static void CheckDeadMicrophone(VideoDocument *document, VECapturePanel *panel)
+{
+  NSString *pipe = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-dead-%d", (int)getpid()]];
+  mkfifo([pipe fileSystemRepresentation], 0600);
+  int held = open([pipe fileSystemRepresentation], O_RDWR);
+  deadMicrophone = pipe;
+  NSUInteger before = [document.project.assets count];
+  [panel showForDocument: document];
+  SelectKind([panel sourcePopup], VECaptureKindScreen);
+  [[panel microphonePopup] selectItemAtIndex: 1];
+  expectsProblem = YES;
+  problems = 0;
+  [panel toggleRecording: nil];
+  RunUntil(30.0, ^{ return (BOOL)(![panel isRecording]); });
+  RunUntil(1.0, ^{ return (BOOL)(problems > 0); });
+  expectsProblem = NO;
+  PASS(problems == 1 && ![panel isRecording]
+       && [document.project.assets count] == before,
+       "a microphone that sends nothing is named after some seconds, not "
+       "when all has been said");
+  deadMicrophone = nil;
+  close(held);
+  unlink([pipe fileSystemRepresentation]);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -438,6 +487,9 @@ int main(void)
 
   NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-captures-%d", (int)getpid()]];
+  /* What an earlier run of this test chose. */
+  [[NSUserDefaults standardUserDefaults]
+    removeObjectForKey: @"VECaptureEnhancesVoice"];
   VECapturePanel *panel = [VECapturePanel sharedPanel];
   panel.folder = folder;
   [panel showForDocument: document];
@@ -483,6 +535,7 @@ int main(void)
   CheckLateCountdown(document, panel);
   CheckVoiceOver(document, panel);
   CheckFailure(document, panel);
+  CheckDeadMicrophone(document, panel);
 
   [[panel window] performClose: nil];
   [document close];

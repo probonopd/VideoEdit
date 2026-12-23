@@ -26,6 +26,8 @@ extern NSString * const VECaptureErrorDomain;
 /* What the user wants to see of the events in the film. */
 @property (nonatomic, assign) BOOL showsKeys;
 @property (nonatomic, assign) BOOL showsClicks;
+/* Whether Enhance Voice is switched on for the clip of the voice. */
+@property (nonatomic, assign) BOOL enhancesVoice;
 /* What is missing in it, as a sentence; nil when all is there. */
 @property (nonatomic, copy) NSString *problem;
 - (NSArray<NSString *> *)mediaPaths;
@@ -94,6 +96,9 @@ extern NSString * const VECaptureErrorDomain;
 @property (nonatomic, readonly) double secondsSinceSound;
 /* Whether any sound came yet, be it silence. */
 @property (nonatomic, readonly) BOOL hasHeardSound;
+/* Whether anything of the part that runs is on the disk. FFmpeg writes
+ * nothing before each of its sources has sent something. */
+- (BOOL)hasWritten;
 
 /* Moves what is recorded of the screen along with a window. To be called
  * again and again: FFmpeg does not hear it while it is still starting. */
