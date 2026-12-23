@@ -33,6 +33,12 @@ extern NSString * const VEPreferencesDidChangeNotification;
 @property (nonatomic, assign) double timelineTextSize;
 @property (nonatomic, assign) BOOL highContrast;
 
+/* Whether an AI agent on this computer may read and change the films that
+ * are open, and whether it may see pictures of them as well. Both are off
+ * until the user turns them on. */
+@property (nonatomic, assign) BOOL agentControlAllowed;
+@property (nonatomic, assign) BOOL agentPicturesAllowed;
+
 /* Project settings for a film that is just being started. */
 - (VEProjectSettings *)settingsForNewProject;
 

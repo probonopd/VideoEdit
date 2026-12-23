@@ -8,6 +8,8 @@
 #import <signal.h>
 
 #import "AppDelegate.h"
+#import "VEAgentMethods.h"
+#import "VEAgentSupport.h"
 #import "VEApplication.h"
 #import "VEDocumentController.h"
 
@@ -23,6 +25,15 @@ int main(int argc, char **argv)
   sigaction(SIGPIPE, &sa, NULL);
 
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+  /* videoedit-mcp asks for its tools this way when no VideoEdit runs; it
+   * needs no display. */
+  if (argc == 2 && strcmp(argv[1], "--agent-tools") == 0)
+    {
+      printf("%s\n",
+             [VEAgentJSONString([VEAgentMethods toolTable]) UTF8String]);
+      [pool drain];
+      return 0;
+    }
   AppDelegate *delegate = [[AppDelegate alloc] init];
 
   /* The first document controller created becomes the shared one, and

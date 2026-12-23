@@ -1395,3 +1395,24 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "Das Mikrofon „%@“ sendet nichts, nicht einmal Stille, daher konnte die Aufnahme nicht beginnen. Prüfen Sie, ob es angeschlossen und eingeschaltet ist, oder wählen Sie ein anderes.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Weder Bild noch Ton kamen an, daher konnte die Aufnahme nicht beginnen.";
 "This angle is shown already." = "Dieser Kamerawinkel ist schon zu sehen.";
+
+/* AI Agent Control */
+"AI Agents" = "KI-Agenten";
+"Allow AI Agent Control" = "Steuerung durch KI-Agenten erlauben";
+"Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips." = "Lässt ein KI-Programm, das Sie verbinden, die geöffneten Filme lesen und ändern. Jede Änderung lässt sich widerrufen. Der Anbieter der KI erhält, was sie liest: Dateinamen, Titel, Untertitel und die Zeiten aller Clips.";
+"Allow Pictures of the Film" = "Bilder des Films erlauben";
+"Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers." = "Lässt das KI-Programm auch einzelne Bilder des Films sehen. Der Anbieter der KI erhält sie mit allem, was darauf zu sehen ist. Ohne diese Einstellung erfährt sie nur in Worten und Zahlen, was VideoEdit selbst erkennt.";
+"Copy Connection Command" = "Verbindungsbefehl kopieren";
+"Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server." = "Kopiert den Befehl, den ein KI-Programm ausführen muss, um mit VideoEdit verbunden zu sein. Setzen Sie ihn dort ein, wo das Programm nach dem Befehl eines MCP-Servers fragt.";
+"AI Agent Control cannot be turned on." = "Die Steuerung durch KI-Agenten lässt sich nicht einschalten.";
+"AI Agent Control: On" = "KI-Agenten: Ein";
+"AI Agent Control: Not Connected" = "KI-Agenten: Nicht verbunden";
+"An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern. Jede Änderung lässt sich widerrufen. Klicken Sie, um das in den Einstellungen auszuschalten.";
+"AI agent: %@" = "KI-Agent: %@";
+"Undo %@" = "%@ widerrufen";
+"The folder %@ cannot be made: %s." = "Der Ordner %@ lässt sich nicht anlegen: %s.";
+"The folder %@ must belong to you, and nobody else may be able to write to it." = "Der Ordner %@ muss Ihnen gehören, und niemand sonst darf darin schreiben können.";
+"%@ is in the way. It is not a socket and was left alone." = "%@ ist im Weg. Es ist kein Socket und blieb unberührt.";
+"Another VideoEdit is already connected to AI agents. Only one at a time can be." = "Ein anderes VideoEdit ist schon mit KI-Agenten verbunden. Das kann immer nur eines sein.";
+"The socket %@ cannot be opened: %s." = "Der Socket %@ lässt sich nicht öffnen: %s.";
+"The path of the socket is too long: %@" = "Der Pfad des Sockets ist zu lang: %@";

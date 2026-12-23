@@ -17,6 +17,7 @@ enum
   VEAgentErrorNoRequest = -32600,
   VEAgentErrorUnknownMethod = -32601,
   VEAgentErrorParameters = -32602,
+  VEAgentErrorInternal = -32603,
   VEAgentErrorOperation = -32001,
   VEAgentErrorNoFilm = -32002,
   VEAgentErrorRefused = -32003,

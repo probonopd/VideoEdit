@@ -5,6 +5,8 @@
  */
 
 #import "VEPreferencesPanel.h"
+#import "VEAgentController.h"
+#import "VEErrorPanel.h"
 #import "VEPreferences.h"
 #import "VECaptureController.h"
 #import "VEDialogLayout.h"
@@ -140,6 +142,38 @@ static const NSUInteger kTextSizeCount = 4;
   [layout addRowWithLabel: _(@"Pause Recording:")
                  controls: @[ _pauseShortcut ]];
 
+  [layout beginGroup];
+  [layout addGroupTitle: _(@"AI Agents")];
+  _agentCheckbox =
+    [VEDialogLayout checkboxWithTitle: _(@"Allow AI Agent Control")
+                               target: self
+                               action: @selector(allowAgent:)];
+  [_agentCheckbox setToolTip:
+    _(@"Lets an AI application that you connect read the films that are open "
+      @"and change them. Every change can be undone. The provider of the AI "
+      @"receives what it reads: names of files, titles, subtitles and the "
+      @"times of all clips.")];
+  [layout addToggleRowWithLabel: @"" controls: @[ _agentCheckbox ]];
+  _agentPicturesCheckbox =
+    [VEDialogLayout checkboxWithTitle: _(@"Allow Pictures of the Film")
+                               target: self
+                               action: @selector(allowAgentPictures:)];
+  [_agentPicturesCheckbox setToolTip:
+    _(@"Lets the AI application see single pictures of the film too. The "
+      @"provider of the AI receives them, with everything that can be seen on "
+      @"them. Without this it learns only what VideoEdit recognizes by "
+      @"itself, in words and numbers.")];
+  [layout addToggleRowWithLabel: @"" controls: @[ _agentPicturesCheckbox ]];
+  _agentCommandButton =
+    [VEDialogLayout pushButtonWithTitle: _(@"Copy Connection Command")
+                                 target: self
+                                 action: @selector(copyConnectionCommand:)];
+  [_agentCommandButton setToolTip:
+    _(@"Copies the command that an AI application has to run to be connected "
+      @"with VideoEdit. Paste it where that application asks for the command "
+      @"of an MCP server.")];
+  [layout addRowWithLabel: @"" controls: @[ _agentCommandButton ]];
+
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
                                  target: self
@@ -190,6 +224,40 @@ static const NSUInteger kTextSizeCount = 4;
   [_textSizePopup selectItemAtIndex: size];
   [_contrastCheckbox setState: preferences.highContrast ? NSOnState
                                                         : NSOffState];
+  [_agentCheckbox setState: preferences.agentControlAllowed ? NSOnState
+                                                            : NSOffState];
+  [_agentPicturesCheckbox setState: preferences.agentPicturesAllowed
+                                      ? NSOnState : NSOffState];
+  [_agentPicturesCheckbox setEnabled: preferences.agentControlAllowed];
+}
+
+- (void)allowAgent:(id)sender
+{
+  (void)sender;
+  NSError *error = nil;
+  if (![[VEAgentController sharedController]
+         setAllowed: [_agentCheckbox state] == NSOnState error: &error])
+    [VEErrorPanel presentMessage: _(@"AI Agent Control cannot be turned on.")
+                     explanation: [error localizedDescription]
+                          detail: nil];
+  [self load];
+}
+
+- (void)allowAgentPictures:(id)sender
+{
+  (void)sender;
+  [VEPreferences sharedPreferences].agentPicturesAllowed =
+    [_agentPicturesCheckbox state] == NSOnState;
+}
+
+- (void)copyConnectionCommand:(id)sender
+{
+  (void)sender;
+  NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+  [pasteboard declareTypes: @[ NSStringPboardType ] owner: nil];
+  [pasteboard setString: [[VEAgentController sharedController]
+                           connectionCommand]
+                forType: NSStringPboardType];
 }
 
 - (void)apply:(id)sender

@@ -13,6 +13,8 @@ static NSString * const kProxyModeKey = @"VEDefaultProxyMode";
 static NSString * const kRecoveryDelayKey = @"VERecoveryDelay";
 static NSString * const kTimelineTextSizeKey = @"VETimelineTextSize";
 static NSString * const kHighContrastKey = @"VEHighContrast";
+static NSString * const kAgentControlKey = @"VEAgentControlAllowed";
+static NSString * const kAgentPicturesKey = @"VEAgentPicturesAllowed";
 
 NSString * const VEPreferencesDidChangeNotification =
   @"VEPreferencesDidChangeNotification";
@@ -126,6 +128,26 @@ static const double kMaxTextSize = 18.0;
   [self announceChange];
 }
 
+- (BOOL)agentControlAllowed
+{
+  return [[self defaults] boolForKey: kAgentControlKey];
+}
+
+- (void)setAgentControlAllowed:(BOOL)allowed
+{
+  [[self defaults] setBool: allowed forKey: kAgentControlKey];
+}
+
+- (BOOL)agentPicturesAllowed
+{
+  return [[self defaults] boolForKey: kAgentPicturesKey];
+}
+
+- (void)setAgentPicturesAllowed:(BOOL)allowed
+{
+  [[self defaults] setBool: allowed forKey: kAgentPicturesKey];
+}
+
 - (void)announceChange
 {
   [[NSNotificationCenter defaultCenter]
@@ -146,7 +168,8 @@ static const double kMaxTextSize = 18.0;
 {
   for (NSString *key in @[ kWidthKey, kHeightKey, kFPSKey, kProxyModeKey,
                            kRecoveryDelayKey, kTimelineTextSizeKey,
-                           kHighContrastKey ])
+                           kHighContrastKey, kAgentControlKey,
+                           kAgentPicturesKey ])
     [[self defaults] removeObjectForKey: key];
   [self announceChange];
 }

@@ -24,6 +24,9 @@
   NSButton *_contrastCheckbox;
   VEShortcutButton *_stopShortcut;
   VEShortcutButton *_pauseShortcut;
+  NSButton *_agentCheckbox;
+  NSButton *_agentPicturesCheckbox;
+  NSButton *_agentCommandButton;
 }
 
 + (instancetype)sharedPanel;
