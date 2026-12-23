@@ -189,8 +189,7 @@
   [cmd release];
   /* The new, still empty row is what the user fills or removes next. */
   [self timelineView].currentTrack = [timeline.tracks lastObject];
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (BOOL)canRemoveTrackWithID:(NSString *)trackID
@@ -206,8 +205,7 @@
                                            trackID: trackID];
   [_document.commandStack executeCommand: cmd];
   [cmd release];
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 /* Titles make no sound; a title track set to solo would silence the film
@@ -523,8 +521,7 @@ static const double kFreezeFrameSeconds = 2.0;
   [cmd release];
 
   [[self timelineView] deselectAll];
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestRippleDeleteSelected:(id)view
@@ -558,8 +555,7 @@ static const double kFreezeFrameSeconds = 2.0;
   [cmd release];
 
   [[self timelineView] deselectAll];
-  [[self timelineView] reloadData];
-  [self syncEngineWithTimeline];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)timelineViewDidRequestDuplicateSelected:(id)view

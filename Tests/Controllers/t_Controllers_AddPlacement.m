@@ -413,6 +413,19 @@ int main(void)
   [document showRelinkedMedia];
   PASS([film.missingFiles count] == 0, "once found it is marked no more");
 
+  /* --- a deleted clip leaves the inspector --- */
+  InspectorController *inspector = document.inspectorController;
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  film.selectedClipIDs = [timeline.mainTrack.clips valueForKey: @"uniqueID"];
+  [controller timelineViewDidChangeSelection: film];
+  PASS([[inspector shownClips] count] == 2, "the inspector shows the selected clips");
+  [controller timelineViewDidRequestDeleteSelected: film];
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+  PASS([[inspector shownClips] count] == 0, "and no longer when they are deleted");
+  [stack undo];
+
   [document close];
   [document release];
   VETestCleanupFixtures();
