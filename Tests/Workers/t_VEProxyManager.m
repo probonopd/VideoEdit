@@ -12,6 +12,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#include "../VETestShell.h"
 
 #include <sys/time.h>
 
@@ -28,7 +29,7 @@ static NSString *made(NSString *name, NSString *arguments)
   NSString *path = [WEFixtureDir() stringByAppendingPathComponent: name];
   NSString *command = [NSString stringWithFormat:
     @"ffmpeg -nostdin -v error -y %@ '%@'", arguments, path];
-  if (system([command UTF8String]) != 0)
+  if (VETestShell([command UTF8String]) != 0)
     [NSException raise: NSGenericException format: @"no fixture %@", name];
   return path;
 }

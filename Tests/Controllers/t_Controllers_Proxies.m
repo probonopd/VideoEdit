@@ -13,6 +13,7 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#include "../VETestShell.h"
 
 #import "NSTask+VELaunch.h"
 #import "MediaLibraryController.h"
@@ -54,7 +55,7 @@ static NSString *Film(NSString *name, NSString *colour, int seconds)
     @"ffmpeg -nostdin -v error -y -f lavfi -i color=c=%@:s=320x240:r=25 "
     @"-t %d -c:v libx264 -preset ultrafast -pix_fmt yuv420p '%@'",
     colour, seconds, path];
-  if (system([command UTF8String]) != 0)
+  if (VETestShell([command UTF8String]) != 0)
     [NSException raise: NSGenericException format: @"no film %@", name];
   return path;
 }

@@ -159,7 +159,6 @@ static void testGuide(BOOL german)
   [[TransitionPicker sharedPicker] showTransitionPicker];
   ExportPanel *export = [ExportPanel sharedPanel];
   export.project = document.project;
-  export.engine = (id <VEMediaEngine>)document.engine;
   [export showExportPanel];
   [[VEPreferencesPanel sharedPanel] show];
   [[VEConnectPanel sharedPanel] show];

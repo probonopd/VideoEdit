@@ -27,6 +27,9 @@ export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
 exec 9>/tmp/ve-run-all.lock
 flock 9
+# JACK has places for eight servers, and one that died keeps its place. When
+# they are all taken no server starts, so forget them while none is running.
+pgrep -x jackd >/dev/null || rm -f /dev/shm/jack-shm-registry 2>/dev/null
 
 # Runs of several checkouts at the same time must not share files.
 export TEMP=$(mktemp -d /tmp/ve-temp.XXXXXX)
