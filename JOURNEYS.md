@@ -52,7 +52,7 @@ below.
 | Straighten a sideways clip | n.a. | pass | pass | n.a. | pass | pass | A phone video with a rotation mark is upright by itself |
 | Keep the sound and show other pictures | pass | pass | pass | pass | pass | - | Drag the picture to V2, the storyline closes up |
 | Crop | pass | pass | pass | pass | pass | pass | Clip > Effects > Transform; leaves a black border |
-| Brighten, match the look of two shots | pass | pass | pass | pass | - | - | Clip > Effects > Match Color to Previous Clip and White Balance |
+| Brighten, match the look of two shots | pass | pass | pass | pass | pass | pass | Clip > Effects > Match Color to Previous Clip and White Balance |
 | Black and white | pass | pass | pass | pass | pass | pass | Clip > Effects > Looks > Black and White, with an amount |
 | Picture in picture | part | pass | pass | pass | pass | pass | Drag to V2, then Scale and Position, which are typed as numbers |
 | Blur | pass | pass | pass | pass | pass | pass | |
