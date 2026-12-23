@@ -764,9 +764,21 @@ static BOOL IsBlank(const VEScanLook *look, BOOL black)
  * no motion changes the tones and the forms so much. */
 - (BOOL)isClearCut:(NSUInteger)index
 {
-  const VEScanLook *a = &_parts[index - 1].look, *b = &_parts[index].look;
-  return _parts[index].forced && VEScanToneLikeness(a, b) < kClearlyOther
-    && VEScanFormLikeness(a, b) < 0.5;
+  const VEScanPart *part = _parts + index - 1;
+  if (!_parts[index].forced
+      || VEScanToneLikeness(&part->look, &_parts[index].look) >= kClearlyOther
+      || VEScanFormLikeness(&part->look, &_parts[index].look) >= 0.5)
+    return NO;
+  /* The change may as well have been at a picture before that. */
+  const VEScanPacket *packets = _reader.packets + part->packet;
+  double usual = 0.0;
+  for (NSUInteger i = 1; i < part->packets; i++)
+    usual += packets[i].size / (double)part->packets;
+  for (NSUInteger i = 4; i < part->packets; i++)
+    if (packets[i].size > usual * 5.0
+        && packets[i].size > packets[0].size * 0.3)
+      return NO;
+  return YES;
 }
 
 /* What may be hidden between a keyframe and the next: 0 nothing, 1 something
@@ -1040,7 +1052,7 @@ static int CompareWishes(const void *a, const void *b)
         }
       if (largest > 0 && first > usual * 3.0 && first > second * 1.5)
         {
-          VEScanCut cut = { packets[part->packet + largest].time, 0.0, 0.7,
+          VEScanCut cut = { packets[part->packet + largest].time, 0.5, 0.7,
             NO };
           VEScanAppend(_cuts, _cutCount, cut);
         }

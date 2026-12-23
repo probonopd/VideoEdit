@@ -1329,6 +1329,7 @@
 "Nothing happens here, %.0f seconds in all:" = "Nothing happens here, %.0f seconds in all:";
 "%@ cannot be read." = "%@ cannot be read.";
 "%@ has no picture." = "%@ has no picture.";
+"%@ has no sound." = "%@ has no sound.";
 
 /* Enhance Voice */
 "Enhance Voice" = "Enhance Voice";
