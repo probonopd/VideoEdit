@@ -137,9 +137,9 @@ The schema of `apply_changes` is read in every conversation and is held below
 editing in short and names the others with a sentence; `list_choices` with
 `operations` gives all parameters of an operation.
 
-`setSpeed` takes the sound along that was recorded with a clip
-(`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
-warning says what to cut first. `cutPauses` for a clip of the storyline cuts
+`setSpeed` is `VESpeedCommand`, the same as in the menu and the inspector: the
+sound that was recorded with a clip (`-[VEProject soundsRecordedWithClip:]`)
+plays as fast, cut at the ends of the clip where it is longer. `cutPauses` for a clip of the storyline cuts
 that clip and the sounds recorded with it, and music goes on under the cuts.
 For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
 because the pictures were put to its words.

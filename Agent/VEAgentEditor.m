@@ -369,10 +369,9 @@ static double Total(NSArray<NSArray<NSNumber *> *> *places)
     @"before": VEAgentRounded(before, 3),
     @"after": VEAgentRounded([project.timeline totalDuration], 3) };
   NSArray<NSString *> *warnings =
-    [[[self textsOfOverlapsIn: project.timeline since: overlapsBefore]
+    [[self textsOfOverlapsIn: project.timeline since: overlapsBefore]
       arrayByAddingObjectsFromArray:
-        [self textsOfDelays: delays in: project.timeline]]
-      arrayByAddingObjectsFromArray: [run warnings]];
+        [self textsOfDelays: delays in: project.timeline]];
   warnings = [warnings arrayByAddingObjectsFromArray:
     [self textsOfTransitionsIn: project.timeline shorterThan: playedBefore]];
   if ([warnings count] > 0)

@@ -14,6 +14,7 @@
 #import "MainWindowController.h"
 #import "TimelineController+ClipSettings.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip+Edits.h"
 #import "VEClip+Frame.h"
 #import "VEDuckingEffect.h"
 #import "VEEditingCommands.h"
@@ -22,6 +23,7 @@
 #import "VEMenuChoices.h"
 #import "VENumberText.h"
 #import "VEProjectSettings.h"
+#import "VESpeedCommand.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
@@ -495,10 +497,13 @@ static const double kCustomSpeed = 0.0;
         return speed[1];
     return @(kCustomSpeed);
   };
-  preset.change = ^(VEClip *target, id value) {
-    target.speed = [value doubleValue];
-    /* A speed that changes on the way would win over this one. */
-    [target.speedKeyframes removeAllObjects];
+  /* The voice that was recorded with a clip goes along. */
+  preset.clipsCommand = ^VECommand *(NSArray *clips, id value, NSString *key) {
+    VESpeedCommand *command = [[[VESpeedCommand alloc]
+      initWithProject: inspector->_document.project clips: clips
+                speed: [value doubleValue] keepsPitch: nil] autorelease];
+    command.coalescingKey = key;
+    return command;
   };
   /* Any speed can be typed in the field below. */
   preset.intercept = ^BOOL (id value) {
@@ -512,11 +517,12 @@ static const double kCustomSpeed = 0.0;
 
   VEInspectorRow *speed = [self numberOfProperty: @"speed" named: @"speed"
                                            label: @"" factor: 1.0
-                                         minimum: VEMinimumSpeed maximum: 8.0
+                                         minimum: VESlowestSpeed maximum: 8.0
                                          neutral: 1.0 format: @"%.2fx"];
-  speed.highest = VEMaximumSpeed;
+  speed.highest = VEFastestSpeed;
   speed.logarithmic = YES;
-  speed.change = preset.change;
+  speed.change = nil;
+  speed.clipsCommand = preset.clipsCommand;
   speed.undoName = _(@"Change Speed");
   speed.toolTip = preset.toolTip;
   [section.rows addObject: speed];

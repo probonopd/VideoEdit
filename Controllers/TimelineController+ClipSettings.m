@@ -21,12 +21,12 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEClipStateCommand.h"
+#import "VEClip+Edits.h"
+#import "VESpeedCommand.h"
 #import "VESpeedDialog.h"
 #import "VEDurationDialog.h"
 #import "VEVoiceCache.h"
 
-const double VEMinimumSpeed = 0.1;
-const double VEMaximumSpeed = 20.0;
 const double VEMenuFadeSeconds = 1.0;
 
 /* Shortest and longest for a photo, a title or a freeze frame. */
@@ -159,18 +159,12 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (void)changeSpeedForSelectedClips:(double)speed
                          keepsPitch:(NSNumber *)keepsPitch
 {
-  if (!(speed >= VEMinimumSpeed && speed <= VEMaximumSpeed))
-    [NSException raise: NSInvalidArgumentException
-                format: @"A clip cannot play at %g times its speed", speed];
-  [self changeClips: [self selectedClipsWithSpeed]
-              named: _(@"Change Speed")
-           mutation: ^(VEClip *clip) {
-             clip.speed = speed;
-             if (keepsPitch != nil)
-               clip.keepsPitch = [keepsPitch boolValue];
-             /* A speed that changes on the way would win over this one. */
-             [clip.speedKeyframes removeAllObjects];
-           }];
+  [self.document.commandStack executeCommand:
+    [[[VESpeedCommand alloc] initWithProject: self.document.project
+                                       clips: [self selectedClipsWithSpeed]
+                                       speed: speed
+                                  keepsPitch: keepsPitch] autorelease]];
+  [self refreshAfterModelChange: self];
 }
 
 - (void)setSpeedForSelectedClips:(double)speed
@@ -220,8 +214,8 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
                               keepsPitch: [clips.firstObject keepsPitch]
                            sourceSeconds: sourceSeconds
                                clipCount: [clips count]
-                            minimumSpeed: VEMinimumSpeed
-                            maximumSpeed: VEMaximumSpeed
+                            minimumSpeed: VESlowestSpeed
+                            maximumSpeed: VEFastestSpeed
                                      fps: self.document.project.settings.fps];
   if ([dialog runModal])
     [self setSpeedForSelectedClips: dialog.speed
