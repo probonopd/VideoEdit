@@ -20,4 +20,9 @@
                            angle:(NSInteger)angle
                           atTime:(double)time;
 
+/* Whether the track of the angle has a clip at the time or later. A command
+ * without one is not valid; nor is one that would change nothing because
+ * the angle is shown already. */
+- (BOOL)hasCamera;
+
 @end

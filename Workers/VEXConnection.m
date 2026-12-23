@@ -145,6 +145,15 @@ NSRect VEEvenFrame(NSRect frame, NSRect screen)
   return [self endCatchingErrors] == 0 && found != 0;
 }
 
+- (BOOL)isWindowVisible:(unsigned long)window
+{
+  XWindowAttributes attributes;
+  [self beginCatchingErrors];
+  Status known = XGetWindowAttributes(_connection, window, &attributes);
+  return [self endCatchingErrors] == 0 && known != 0
+    && attributes.map_state != IsUnmapped;
+}
+
 /* A property as raw bytes, nil when the window does not have it. */
 - (NSData *)property:(const char *)name ofWindow:(Window)window
 {

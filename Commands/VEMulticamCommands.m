@@ -51,10 +51,37 @@ static const double kEpsilon = 1e-6;
   return tracks;
 }
 
+- (BOOL)hasCamera
+{
+  NSArray<VETrack *> *tracks = [[NSArray arrayWithObject: _timeline.mainTrack]
+    arrayByAddingObjectsFromArray: [self angleTracks]];
+  if (_angle < 1 || _angle > (NSInteger)[tracks count])
+    return NO;
+  for (VEClip *clip in tracks[_angle - 1].clips)
+    if (clip.timelineEnd > _time + kEpsilon)
+      return YES;
+  return NO;
+}
+
+- (double)opacityOfAngleTrackAtIndex:(NSUInteger)index
+{
+  return (NSInteger)index + 2 == _angle ? 1.0 : 0.0;
+}
+
 - (BOOL)isValid
 {
-  return _timeline != nil && _angle >= 1 && _time >= 0.0
-         && _angle <= (NSInteger)[[self angleTracks] count] + 1;
+  if (_timeline == nil || _time < 0.0 || ![self hasCamera])
+    return NO;
+  NSArray<VETrack *> *tracks = [self angleTracks];
+  double until = [self nextCutInTracks: tracks];
+  for (NSUInteger index = 0; index < [tracks count]; index++)
+    for (VEClip *clip in tracks[index].clips)
+      if (clip.timelineEnd > _time + kEpsilon
+          && clip.timelineStart < until - kEpsilon
+          && fabs(clip.opacity - [self opacityOfAngleTrackAtIndex: index])
+               >= kEpsilon)
+        return YES;
+  return NO;
 }
 
 /* Where the next cut lies: a place after the time where two parts of
@@ -99,7 +126,7 @@ static const double kEpsilon = 1e-6;
   double until = [self nextCutInTracks: tracks];
   for (NSUInteger index = 0; index < [tracks count]; index++)
     {
-      double opacity = (NSInteger)index + 2 == _angle ? 1.0 : 0.0;
+      double opacity = [self opacityOfAngleTrackAtIndex: index];
       for (VEClip *clip in [[tracks[index].clips copy] autorelease])
         {
           if (clip.timelineStart < _time - kEpsilon

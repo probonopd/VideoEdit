@@ -25,6 +25,7 @@
 static NSString * const kSourceKey = @"VECaptureSource";
 static NSString * const kAreaKey = @"VECaptureLastArea";
 static NSString * const kMicrophoneKey = @"VECaptureMicrophone";
+static NSString * const kEnhanceVoiceKey = @"VECaptureEnhancesVoice";
 static NSString * const kComputerSoundKey = @"VECaptureComputerSound";
 static NSString * const kPointerKey = @"VECaptureShowsPointer";
 static NSString * const kClicksKey = @"VECaptureShowsClicks";
@@ -45,6 +46,7 @@ static const CGFloat kControlWidth = 280.0;
   NSPopUpButton *_sourcePopup;
   NSPopUpButton *_microphonePopup;
   VELevelMeterView *_levelMeter;
+  NSButton *_enhanceVoice;
   NSButton *_computerSound;
   NSButton *_hearFilm;
   NSButton *_pointer;
@@ -181,6 +183,12 @@ static const CGFloat kControlWidth = 280.0;
       @"bar should reach the yellow part and stay out of the red, where the "
       @"sound is distorted (clipping).")];
   [layout addRowWithLabel: labels[2] controls: @[ _levelMeter ]];
+  _enhanceVoice = [self checkboxWithTitle: _(@"Enhance Voice")
+    toolTip: _(@"Makes your voice clear after the recording: takes out hiss "
+               @"and hum, evens out the level and brings it to the usual "
+               @"loudness. The file on the disk stays as it was recorded, and "
+               @"the Inspector can switch it off again.")];
+  [layout addToggleRowWithLabel: @"" controls: @[ _enhanceVoice ]];
   _computerSound = [self checkboxWithTitle: _(@"Computer Sound")
     toolTip: _(@"Also records what the computer plays, on a sound track of "
                @"its own")];
@@ -323,6 +331,7 @@ static const CGFloat kControlWidth = 280.0;
   if ([_microphonePopup indexOfSelectedItem] < 0)
     [_microphonePopup selectItemAtIndex: 0];
 
+  [_enhanceVoice setState: [defaults boolForKey: kEnhanceVoiceKey]];
   BOOL hasSound = [VESoundInput computerSound] != nil;
   [_computerSound setEnabled: hasSound];
   [_computerSound setState: hasSound
@@ -348,6 +357,7 @@ static const CGFloat kControlWidth = 280.0;
     [defaults setObject: microphone.device ?: @"" forKey: kMicrophoneKey];
   [defaults setInteger: [[_countdownPopup selectedItem] tag]
                 forKey: kCountdownKey];
+  [defaults setBool: [_enhanceVoice state] forKey: kEnhanceVoiceKey];
   if (_voiceOver)
     [defaults setBool: [_hearFilm state] forKey: kHearFilmKey];
   /* What a voice-over does not use says nothing about the next film. */
@@ -391,6 +401,8 @@ static const CGFloat kControlWidth = 280.0;
   BOOL hasPicture = !_voiceOver && source.kind != VECaptureKindAudio;
   [_sourcePopup setEnabled: free && !_voiceOver];
   [_microphonePopup setEnabled: free];
+  [_enhanceVoice setEnabled: free
+    && [[_microphonePopup selectedItem] representedObject] != nil];
   [_computerSound setEnabled: free && !_voiceOver
     && [VESoundInput computerSound] != nil];
   for (NSButton *box in @[ _pointer, _clicks, _keys ])
@@ -731,11 +743,13 @@ static const CGFloat kControlWidth = 280.0;
 {
   recording.showsKeys = [_keys state];
   recording.showsClicks = [_clicks state];
+  recording.enhancesVoice = [_enhanceVoice state];
   if (_voiceOver)
     [_document.mediaLibraryController
       importVoiceOver: [NSURL fileURLWithPath:
                          [[recording mediaPaths] firstObject]]
-               atTime: _startTime];
+               atTime: _startTime
+        enhancesVoice: recording.enhancesVoice];
   else
     [_document.mediaLibraryController importRecording: recording
                                                atTime: _startTime];
@@ -779,6 +793,7 @@ static const CGFloat kControlWidth = 280.0;
     {
       recording.showsKeys = [defaults boolForKey: kKeysKey];
       recording.showsClicks = [defaults boolForKey: kClicksKey];
+      recording.enhancesVoice = [defaults boolForKey: kEnhanceVoiceKey];
       [document.mediaLibraryController
         importRecording: recording
                  atTime: [document.timelineController playheadTime]];
@@ -795,6 +810,11 @@ static const CGFloat kControlWidth = 280.0;
 - (NSPopUpButton *)microphonePopup
 {
   return _microphonePopup;
+}
+
+- (NSButton *)enhanceVoiceCheckbox
+{
+  return _enhanceVoice;
 }
 
 - (NSButton *)computerSoundCheckbox

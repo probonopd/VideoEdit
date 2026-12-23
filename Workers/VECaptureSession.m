@@ -462,6 +462,20 @@ static NSString * const kToVideoColors =
   return [_part soundTime] > 0.0;
 }
 
+- (BOOL)hasWritten
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *part =
+    [NSString stringWithFormat: @"%lu-", (unsigned long)[_starts count]];
+  for (NSString *name in [fm contentsOfDirectoryAtPath: _folder error: NULL])
+    if ([name hasPrefix: part]
+        && [[fm attributesOfItemAtPath:
+                  [_folder stringByAppendingPathComponent: name]
+                                 error: NULL] fileSize] > 0)
+      return YES;
+  return NO;
+}
+
 - (double)secondsSinceSound
 {
   if (_part == nil || ![self isRecording])

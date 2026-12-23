@@ -20,6 +20,8 @@ static NSString * const kPauseDefault = @"control+command+p";
 /* The message is gone this long before the film begins, so that it is not
  * in the first picture. */
 static const double kMessageLeaves = 0.2;
+/* What was behind it needs a moment to be drawn again. */
+static const double kRedraw = 0.1;
 static const double kTick = 0.05;
 /* Below this much room the recording ends while there is still enough to
  * complete the files. */
@@ -27,6 +29,8 @@ static const unsigned long long kLeastRoom = 200ULL * 1024 * 1024;
 /* A microphone that says nothing at all for so long is gone; silence is
  * still sound to it. */
 static const double kSoundIsGone = 3.0;
+/* After this nothing will come any more, even from a busy machine. */
+static const double kNothingCame = 7.0;
 /* A device that slept can take some seconds to begin. */
 static const double kSoundNeverCame = 8.0;
 
@@ -51,6 +55,8 @@ static const double kSoundNeverCame = 8.0;
   VEHiddenWindows *_hidden;
   NSString *_problem;
   unsigned int _ticks;
+  double _unusableStart;
+  BOOL _hasWritten;
 }
 
 @synthesize state = _state;
@@ -177,6 +183,7 @@ static const double kSoundNeverCame = 8.0;
     }
   _filmStart = [[NSDate dateWithTimeIntervalSinceNow: wait] retain];
   _state = VECaptureStateCountdown;
+  [self showCountdown];
   if (![self launchInTime: error])
     {
       [self end];
@@ -223,7 +230,12 @@ static const double kSoundNeverCame = 8.0;
     return;
   if (left <= kMessageLeaves || _countdown == 0)
     {
+      if (![_message isVisible])
+        return;
       [_message hide];
+      /* On a busy machine the film has begun before that. */
+      _unusableStart =
+        MAX(0.0, kRedraw - [_filmStart timeIntervalSinceNow]);
       return;
     }
   [_message showBig: [NSString stringWithFormat: @"%d", (int)ceil(left)]
@@ -292,6 +304,25 @@ static const double kSoundNeverCame = 8.0;
       [self stop: nil];
       return;
     }
+  if (!_hasWritten)
+    {
+      _hasWritten = [_session hasWritten];
+      if (!_hasWritten
+          && -[_filmStart timeIntervalSinceNow] > kNothingCame)
+        {
+          NSBeep();
+          [self noteProblem: _setup.microphone != nil
+            ? [NSString stringWithFormat:
+                _(@"The microphone \"%@\" sends nothing, not even silence, so "
+                  @"the recording could not begin. Check that it is connected "
+                  @"and switched on, or choose another one."),
+                _setup.microphone.name]
+            : _(@"Neither picture nor sound arrived, so the recording could "
+                @"not begin.")];
+          [self stop: nil];
+          return;
+        }
+    }
   if (_setup.microphone != nil
       && _session.secondsSinceSound > ([_session hasHeardSound]
                                          ? kSoundIsGone : kSoundNeverCame)
@@ -316,6 +347,8 @@ static const double kSoundNeverCame = 8.0;
       [self followWindow];
       if (_state != VECaptureStateCountdown)
         return;
+      /* First, because starting FFmpeg holds everything up for a moment. */
+      [self showCountdown];
       if (![self launchInTime: &error])
         {
           [self noteProblem: [error localizedDescription]];
@@ -380,7 +413,9 @@ static const double kSoundNeverCame = 8.0;
       _filmStart =
         [[NSDate dateWithTimeIntervalSince1970: _session.partStart] retain];
       _state = VECaptureStateCountdown;
-      _countdown = MIN(_countdown, 1);
+      /* A number would be in the picture of the part that begins. */
+      _countdown = 0;
+      _hasWritten = NO;
     }
 }
 
@@ -458,7 +493,10 @@ static const double kSoundNeverCame = 8.0;
   VERecording *recording = [_session finish: &error];
   NSMutableDictionary *outcome = [NSMutableDictionary dictionary];
   if (recording != nil)
-    outcome[@"recording"] = recording;
+    {
+      recording.unusableStart = _unusableStart;
+      outcome[@"recording"] = recording;
+    }
   if (error != nil && recording == nil)
     outcome[@"error"] = [error localizedDescription];
   [self performSelectorOnMainThread: @selector(finished:)

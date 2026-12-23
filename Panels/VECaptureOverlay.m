@@ -253,9 +253,16 @@ static void MoveTo(NSWindow *window, NSPoint pixel, VEXConnection *x)
   [_panel displayIfNeeded];
 }
 
+/* Returns when the server has taken it off the screen. */
 - (void)hide
 {
+  if (_panel == nil)
+    return;
+  Window window = XWindowOf(_panel);
   [_panel orderOut: nil];
+  XSync([GSCurrentServer() serverDevice], False);
+  for (int i = 0; i < 100 && [_connection isWindowVisible: window]; i++)
+    [NSThread sleepForTimeInterval: 0.01];
   [_panel release];
   _panel = nil;
 }

@@ -37,6 +37,8 @@
 - (NSRect)frameOfWindow:(unsigned long)window;
 /* NO once it was closed; one that is only hidden still exists. */
 - (BOOL)windowExists:(unsigned long)window;
+/* Asks the server, so it is true until the server has taken it away. */
+- (BOOL)isWindowVisible:(unsigned long)window;
 /* The title of the window or of the one a window manager put into it. */
 - (NSString *)titleOfWindow:(unsigned long)window;
 /* The topmost window at a point, with its title bar if it has one. 0 for
