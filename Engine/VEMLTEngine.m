@@ -418,25 +418,32 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
 
 #pragma mark - Title rendering
 
-/* Offscreen drawing initializes the GUI backend on first use; without an
- * application instance the backend cannot set up and drawing hangs or
- * raises, so make sure one exists before rendering titles. */
-- (BOOL)canRenderTitles:(NSError **)error
+/* Draws a title on the main thread, also for an engine of another thread,
+ * which then does the rest itself: one title for each turn of the main run
+ * loop, so that a film with hundreds of them does not hold it up. The order
+ * has the payload, and gets the picture. */
+- (void)drawOrderedTitle:(NSMutableDictionary *)order
 {
-  if ([NSThread isMainThread] == NO)
+  if (![NSThread isMainThread])
     {
-      if (error)
-        *error = [NSError errorWithDomain: VEMediaEngineErrorDomain
-                                     code: VEMediaEngineErrorRenderFailed
-                                 userInfo:
-                    @{ NSLocalizedDescriptionKey:
-                         _(@"Titles can only be rendered on the main thread.")
-                      }];
-      return NO;
+      [self performSelectorOnMainThread: _cmd withObject: order
+                          waitUntilDone: YES];
+      return;
     }
+  /* Without an application the backend cannot set up, and drawing hangs. */
   if (NSApp == nil)
     [NSApplication sharedApplication];
-  return YES;
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSDictionary *payload = order[@"payload"];
+  NSImage *canvas =
+    [VETitleRenderer imageForTitlePayload: payload
+                                frameSize:
+      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
+                               pixelScale: _pixelScale];
+  NSData *picture = [canvas TIFFRepresentation];
+  if (picture != nil)
+    order[@"picture"] = picture;
+  [pool release];
 }
 
 /* It takes a picture of the size of the frame five times over, which with
@@ -444,13 +451,11 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
 - (NSData *)newPNGOfTitle:(NSDictionary *)payload
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  NSImage *canvas =
-    [VETitleRenderer imageForTitlePayload: payload
-                                frameSize:
-      [VEClipFilters sizeOfTitlePayload: payload format: [self filmFormat]]
-                               pixelScale: _pixelScale];
-  NSBitmapImageRep *rep =
-    [NSBitmapImageRep imageRepWithData: [canvas TIFFRepresentation]];
+  NSMutableDictionary *order =
+    [NSMutableDictionary dictionaryWithObject: payload forKey: @"payload"];
+  [self drawOrderedTitle: order];
+  NSBitmapImageRep *rep = order[@"picture"] == nil ? nil
+    : [NSBitmapImageRep imageRepWithData: order[@"picture"]];
   NSData *png = rep == nil ? nil : [[VEPictureFile PNGOfBitmap: rep] retain];
   [pool release];
   return png;
@@ -466,8 +471,6 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
   [_titlesInUse addObject: payload];
   if (_titlePictures[payload] != nil)
     return _titlePictures[payload];
-  if (![self canRenderTitles: error])
-    return nil;
 
   NSData *png = [[self newPNGOfTitle: payload] autorelease];
   if (png == nil)
