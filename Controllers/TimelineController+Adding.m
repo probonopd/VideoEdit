@@ -13,6 +13,7 @@
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
+#import "VETimelineView.h"
 #import "VETimeRange.h"
 #import "VEMediaAsset.h"
 #import "VECommandStack.h"
@@ -143,6 +144,9 @@ static const double kSmallestPiece = 0.11;
     playhead = [[timeline clipWithID: [[pictures lastObject] uniqueID]]
                  timelineEnd];
   [self refreshAfterModelChange: self];
+  if ([sounds count] > 0)
+    [[self timelineView] revealTrackOfClipWithID:
+      [[sounds firstObject] uniqueID]];
   [self setPlayheadTime: playhead];
   [document.viewerController showTimelineAtTime: playhead];
 }

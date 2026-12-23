@@ -753,6 +753,9 @@ static const double kFreezeFrameSeconds = 2.0;
   [_document.commandStack executeCommand: cmd];
   [cmd release];
   [self refreshAfterModelChange: self];
+  if ([sounds count] > 0)
+    [[self timelineView] revealTrackOfClipWithID:
+      [[sounds firstObject] uniqueID]];
 }
 
 - (void)chooseTransitionForClipWithID:(NSString *)clipID
