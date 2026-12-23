@@ -464,6 +464,8 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   copy->_timeline = [_timeline copyWithZone: zone];
   for (VEMediaAsset *a in _assets)
     [copy->_assets addObject: [a copyWithZone: zone]];
+  for (VESubtitle *subtitle in _subtitles)
+    [copy addSubtitle: [[subtitle copyWithZone: zone] autorelease]];
   return copy;
 }
 
