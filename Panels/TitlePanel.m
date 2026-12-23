@@ -45,7 +45,7 @@
 @property (nonatomic, retain) NSButton *fontButton;
 @property (nonatomic, retain) NSColorWell *textColorWell;
 @property (nonatomic, retain) NSColorWell *bgColorWell;
-@property (nonatomic, retain) NSButton *backgroundToggle;
+@property (nonatomic, retain) NSPopUpButton *backgroundPopup;
 @property (nonatomic, retain) NSSlider *positionXSlider;
 @property (nonatomic, retain) NSSlider *positionYSlider;
 @property (nonatomic, retain) NSTextField *positionXLabel;
@@ -69,8 +69,8 @@
 @property (nonatomic, assign) CGFloat selectedBgAlpha;
 @property (nonatomic, assign) double selectedAnimationDuration;
 @property (nonatomic, copy) NSString *selectedAlignment;
-/* The background is a plate behind the text. */
-@property (nonatomic, assign) BOOL hasPlate;
+/* The film under the title; nil when there is none. */
+@property (nonatomic, retain) NSImage *filmPicture;
 /* What the title was made for, see VETitleRoleKey. */
 @property (nonatomic, copy) NSString *role;
 
@@ -81,6 +81,12 @@ static const double kTitleSeconds = 5.0;
 static const double kSecondsAcrossFrame = 7.0;
 static const CGFloat kTextAreaHeight = 58;
 /* The style a new title starts from. */
+typedef NS_ENUM(NSInteger, TitleBackground) {
+  TitleBackgroundNone = 0,
+  TitleBackgroundPlate = 1,
+  TitleBackgroundFrame = 2
+};
+
 static NSString * const kDefaultStyleID = @"centered-title";
 
 @implementation TitlePanel
@@ -117,7 +123,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fontButton release];
   [_textColorWell release];
   [_bgColorWell release];
-  [_backgroundToggle release];
+  [_backgroundPopup release];
+  [_filmPicture release];
   [_positionXSlider release];
   [_positionYSlider release];
   [_positionXLabel release];
@@ -155,6 +162,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   if (_panel == nil)
     [self buildPanel];
 
+  self.filmPicture = [_delegate titlePanel: self filmWithoutTitleClip: clip];
   [self loadClipIntoUI: clip];
 
   [_panel center];
@@ -196,9 +204,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
       _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
       self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
 
-      self.hasPlate = [payload[VETitlePlateKey] boolValue];
       self.role = payload[VETitleRoleKey];
-      [_backgroundToggle setState: payload[VETitleBackgroundColorHexKey] != nil ? NSOnState : NSOffState];
+      [self showBackground: payload[VETitleBackgroundColorHexKey] != nil
+                     plate: [payload[VETitlePlateKey] boolValue]];
 
       NSNumber *placeX = payload[VETitlePositionXKey];
       NSNumber *placeY = payload[VETitlePositionYKey];
@@ -301,12 +309,20 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_bgColorWell setColor: [NSColor blackColor]];
   [_bgColorWell setTarget: self];
   [_bgColorWell setAction: @selector(bgColorDidChange:)];
-  _backgroundToggle = [[VEDialogLayout checkboxWithTitle: _(@"Show Background")
-                                                  target: self
-                                                  action: @selector(backgroundToggleChanged:)] retain];
-  [_backgroundToggle setState: NSOnState];
+  _backgroundPopup = [[VEDialogLayout popUpButtonWithItems: @[]
+    width: fieldWidth - colorWellWidth - METRICS_SPACE_12] retain];
+  for (NSArray *choice in @[
+         @[ _(@"No Background"), @(TitleBackgroundNone) ],
+         @[ _(@"Behind the Text"), @(TitleBackgroundPlate) ],
+         @[ _(@"Full Frame"), @(TitleBackgroundFrame) ] ])
+    {
+      [_backgroundPopup addItemWithTitle: choice[0]];
+      [[_backgroundPopup lastItem] setTag: [choice[1] integerValue]];
+    }
+  [_backgroundPopup setTarget: self];
+  [_backgroundPopup setAction: @selector(backgroundChanged:)];
   [layout addRowWithLabel: _(@"Background:")
-                 controls: @[_bgColorWell, _backgroundToggle]];
+                 controls: @[_bgColorWell, _backgroundPopup]];
 
   /* Where in the frame the title sits, as fractions from the left and
    * from the top; the style decides where it starts (SPEC 15). */
@@ -385,9 +401,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fontButton setToolTip: _(@"Choose another font or size")];
   [_textColorWell setToolTip: _(@"The color of the letters")];
   [_bgColorWell setToolTip: _(@"The color behind the letters")];
-  [_backgroundToggle setToolTip:
-    _(@"With a background the title covers the film; without one the film "
-      @"is seen behind the letters")];
+  [_backgroundPopup setToolTip:
+    _(@"Behind the Text is a plate that keeps the words readable on any "
+      @"picture, as a Lower Third has it. Full Frame covers the whole film")];
   [_positionXSlider setToolTip: _(@"Move the title to the left or right")];
   [_positionYSlider setToolTip: _(@"Move the title up or down")];
   [_fadeInSlider setToolTip: _(@"How long the title takes to appear")];
@@ -531,8 +547,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   _selectedAnimationDuration = tmpl.animationDuration;
   self.selectedAlignment = tmpl.alignment ?: @"center";
 
-  self.hasPlate = tmpl.hasPlate;
-  [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
+  [self showBackground: tmpl.hasBackground plate: tmpl.hasPlate];
 
   [_positionXSlider setDoubleValue: tmpl.positionX];
   [_positionYSlider setDoubleValue: tmpl.positionY];
@@ -543,20 +558,17 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [self updateFadeLabels];
 }
 
-/* What the title does by itself, before any motion is chosen for it. */
-- (NSString *)ownMotionOfPayload:(NSDictionary *)payload
+- (void)showBackground:(BOOL)background plate:(BOOL)plate
 {
-  if ([payload[VETitleAnimationDurationKey] doubleValue] <= 0.0)
-    return _(@"None");
-  return [payload[VETitleTextKey] rangeOfString: @"\n"].location == NSNotFound
-    ? _(@"Slide In") : _(@"Roll");
+  [_backgroundPopup selectItemWithTag: !background ? TitleBackgroundNone
+    : plate ? TitleBackgroundPlate : TitleBackgroundFrame];
 }
 
 - (void)updateOwnMotion
 {
   NSInteger none = [_motionPopup indexOfItemWithTag: VEAutoMotionPresetNone];
   [[_motionPopup itemAtIndex: none] setTitle:
-    [self ownMotionOfPayload: [self currentPayload]]];
+    [VEMenuChoices ownMotionOfTitlePayload: [self currentPayload]]];
   [_motionPopup synchronizeTitleAndSelectedItem];
 }
 
@@ -586,7 +598,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [self updatePreview];
 }
 
-- (void)backgroundToggleChanged:(id)sender
+- (void)backgroundChanged:(id)sender
 {
   (void)sender;
   [self updatePreview];
@@ -664,8 +676,23 @@ static NSString * const kDefaultStyleID = @"centered-title";
     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
   [_doneButton setEnabled: [words length] > 0];
   [self updateOwnMotion];
-  NSImage *preview = [self renderTitlePreview];
-  [_previewView setFrameImage: preview];
+  [_previewView setFrameImage: [self titleOverFilm]];
+}
+
+- (NSImage *)titleOverFilm
+{
+  NSImage *title = [self renderTitlePreview];
+  if (_filmPicture == nil)
+    return title;
+  NSRect frame = NSMakeRect(0, 0, _frameSize.width, _frameSize.height);
+  NSImage *both = [[[NSImage alloc] initWithSize: _frameSize] autorelease];
+  [both lockFocus];
+  [_filmPicture drawInRect: frame fromRect: NSZeroRect
+                 operation: NSCompositeCopy fraction: 1.0];
+  [title drawInRect: frame fromRect: NSZeroRect
+          operation: NSCompositeSourceOver fraction: 1.0];
+  [both unlockFocus];
+  return both;
 }
 
 /* Rendered exactly as the engine renders the video frame and then scaled
@@ -692,13 +719,14 @@ static NSString * const kDefaultStyleID = @"centered-title";
   payload[VETitleFontSizeKey] = @(_selectedFont.pointSize ?: 48);
   payload[VETitleColorHexKey] = [self hexStringFromColor: _selectedTextColor];
   /* A title without a background color has no background at all. */
-  if (_backgroundToggle.state == NSOnState)
+  NSInteger background = [[_backgroundPopup selectedItem] tag];
+  if (background != TitleBackgroundNone)
     {
       payload[VETitleBackgroundColorHexKey] =
         [self hexStringFromColor: _selectedBgColor];
       payload[VETitleBackgroundAlphaKey] = @(_selectedBgAlpha);
     }
-  if (_hasPlate)
+  if (background == TitleBackgroundPlate)
     payload[VETitlePlateKey] = @YES;
   if (_role != nil)
     payload[VETitleRoleKey] = _role;

@@ -309,7 +309,6 @@
 "Set Volume" = "Set Volume";
 "Shape Mask" = "Shape Mask";
 "Sharpen" = "Sharpen";
-"Show Background" = "Show Background";
 "Show Inspector" = "Show Inspector";
 "Show or hide the inspector panel" = "Show or hide the inspector panel";
 "Size" = "Size";
@@ -589,7 +588,6 @@
 "Choose another font or size" = "Choose another font or size";
 "The color of the letters" = "The color of the letters";
 "The color behind the letters" = "The color behind the letters";
-"With a background the title covers the film; without one the film is seen behind the letters" = "With a background the title covers the film; without one the film is seen behind the letters";
 "Move the title to the left or right" = "Move the title to the left or right";
 "Move the title up or down" = "Move the title up or down";
 "How long the title takes to appear" = "How long the title takes to appear";
@@ -1261,3 +1259,8 @@
 "Don't Add" = "Don't Add";
 "A part of the recording could not be completed. Its files are in %@." = "A part of the recording could not be completed. Its files are in %@.";
 "Camera" = "Camera";
+"No Background" = "No Background";
+"Behind the Text" = "Behind the Text";
+"Full Frame" = "Full Frame";
+"Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film" = "Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film";
+"Cut films from your videos, photos and music" = "Cut films from your videos, photos and music";

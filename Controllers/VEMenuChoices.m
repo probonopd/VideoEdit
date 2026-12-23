@@ -6,6 +6,7 @@
 
 #import "VEMenuChoices.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip.h"
 
 @implementation VEMenuChoices
 
@@ -58,6 +59,14 @@
       [menu addItem: item];
       [item release];
     }
+}
+
++ (NSString *)ownMotionOfTitlePayload:(NSDictionary *)payload
+{
+  if ([payload[VETitleAnimationDurationKey] doubleValue] <= 0.0)
+    return _(@"None");
+  return [payload[VETitleTextKey] rangeOfString: @"\n"].location == NSNotFound
+    ? _(@"Slide In") : _(@"Roll");
 }
 
 @end

@@ -19,6 +19,9 @@
 #import "VEClip.h"
 #import "VECommandStack.h"
 #import "VERecoveryStore.h"
+#import "VEMediaAsset.h"
+#import "TitlePanel.h"
+#import "VEViewerFrameView.h"
 
 int main(void)
 {
@@ -81,6 +84,75 @@ int main(void)
   PASS_EQUAL(onTrack.titlePayload[VETitleTextKey],
              before[VETitleTextKey],
              "and the old ones come back");
+
+  /* --- the film below the title that is being edited --- */
+  {
+    NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:
+      [NSString stringWithFormat: @"ve-titles-%d.png", (int)getpid()]];
+    NSBitmapImageRep *green = [[[NSBitmapImageRep alloc]
+      initWithBitmapDataPlanes: NULL pixelsWide: 64 pixelsHigh: 36
+      bitsPerSample: 8 samplesPerPixel: 3 hasAlpha: NO isPlanar: NO
+      colorSpaceName: NSCalibratedRGBColorSpace bytesPerRow: 0
+      bitsPerPixel: 0] autorelease];
+    unsigned char *bytes = [green bitmapData];
+    memset(bytes, 0, [green bytesPerRow] * 36);
+    for (int y = 0; y < 36; y++)
+      for (int x = 0; x < 64; x++)
+        bytes[y * [green bytesPerRow] + x * 3 + 1] = 200;
+    [[green representationUsingType: NSPNGFileType properties: @{}]
+      writeToFile: file atomically: YES];
+
+    VideoDocument *film = [VideoDocument new];
+    VERecoveryStore *place = [[VERecoveryStore alloc] initWithDirectory:
+      [file stringByAppendingPathExtension: @"d"]];
+    film.recoveryStore = place;
+    [place release];
+    [film makeWindowControllers];
+    VEMediaAsset *asset = [[VEMediaAsset alloc] init];
+    asset.fileURL = [NSURL fileURLWithPath: file];
+    asset.mediaType = VEMediaTypeImage;
+    asset.name = @"green.png";
+    [film.project addAsset: asset];
+    VEClip *still = [VEClip clipWithAssetID: asset.uniqueID];
+    still.sourceOut = 5.0;
+    [film.project.timeline appendClipsToMain: @[ still ]];
+    [still release];
+    [asset release];
+    VEClip *full = [VEClip titleClipWithText: @"Hidden" durationSeconds: 2.0];
+    full.titlePayload = @{ VETitleTextKey: @"Hidden",
+      VETitleBackgroundColorHexKey: @"#FF0000",
+      VETitleBackgroundAlphaKey: @1.0 };
+    [[film.project.timeline trackForKind: VETrackKindTitles] addClip: full];
+    [film.timelineController refreshAfterModelChange: nil];
+
+    [film.timelineController showTitleEditorForClipWithID: full.uniqueID];
+    VEViewerFrameView *shown =
+      [[TitlePanel sharedPanel] valueForKey: @"previewView"];
+    NSBitmapImageRep *seen = [NSBitmapImageRep
+      imageRepWithData: [shown.frameImage TIFFRepresentation]];
+    NSColor *corner = [seen colorAtX: 5 y: 5];
+    PASS([corner redComponent] > 0.8 && [corner greenComponent] < 0.3,
+         "the editor shows the title over the film");
+    NSPopUpButton *background =
+      [[TitlePanel sharedPanel] valueForKey: @"backgroundPopup"];
+    [background selectItemWithTitle: @"No Background"];
+    [background sendAction: [background action] to: [background target]];
+    seen = [NSBitmapImageRep
+      imageRepWithData: [shown.frameImage TIFFRepresentation]];
+    corner = [seen colorAtX: [seen pixelsWide] / 4 y: 5];
+    PASS([corner greenComponent] > 0.6 && [corner redComponent] < 0.3,
+         "which is the picture below it, without the old title (%.2f %.2f)",
+         [corner redComponent], [corner greenComponent]);
+    PASS([full.titlePayload[VETitleBackgroundColorHexKey] isEqual: @"#FF0000"],
+         "and nothing is changed before Done");
+    [[[TitlePanel sharedPanel] valueForKey: @"panel"] close];
+    [full release];
+    [film close];
+    [film release];
+    [[NSFileManager defaultManager] removeItemAtPath: file error: NULL];
+    [[NSFileManager defaultManager] removeItemAtPath:
+      [file stringByAppendingPathExtension: @"d"] error: NULL];
+  }
 
   [document close];
   [document release];

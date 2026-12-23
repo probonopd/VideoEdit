@@ -82,7 +82,7 @@
 "Copy" = "Kopieren";
 "Could not move archive to final location." = "Das Archiv konnte nicht an seinen Ort verschoben werden.";
 "Create" = "Erstellen";
-"Credits" = "Abspann";
+"Credits" = "Abspanntafel";
 "Crop" = "Beschneiden";
 "Custom" = "Eigene";
 "Cut" = "Ausschneiden";
@@ -309,7 +309,6 @@
 "Set Volume" = "Lautstärke ändern";
 "Shape Mask" = "Formmaske";
 "Sharpen" = "Scharfzeichnen";
-"Show Background" = "Hintergrund zeigen";
 "Show Inspector" = "Informationen zeigen";
 "Show or hide the inspector panel" = "Die Informationen ein- oder ausblenden";
 "Size" = "Größe";
@@ -589,7 +588,6 @@
 "Choose another font or size" = "Eine andere Schrift oder Größe wählen";
 "The color of the letters" = "Die Farbe der Buchstaben";
 "The color behind the letters" = "Die Farbe hinter den Buchstaben";
-"With a background the title covers the film; without one the film is seen behind the letters" = "Mit Hintergrund verdeckt der Titel den Film; ohne ist der Film hinter den Buchstaben zu sehen";
 "Move the title to the left or right" = "Den Titel nach links oder rechts schieben";
 "Move the title up or down" = "Den Titel nach oben oder unten schieben";
 "How long the title takes to appear" = "Wie lange der Titel zum Erscheinen braucht";
@@ -1261,3 +1259,8 @@
 "Don't Add" = "Nicht hinzufügen";
 "A part of the recording could not be completed. Its files are in %@." = "Ein Teil der Aufnahme konnte nicht fertiggestellt werden. Die Dateien liegen in %@.";
 "Camera" = "Kamera";
+"No Background" = "Kein Hintergrund";
+"Behind the Text" = "Hinter dem Text";
+"Full Frame" = "Ganzes Bild";
+"Behind the Text is a plate that keeps the words readable on any picture, as a Lower Third has it. Full Frame covers the whole film" = "„Hinter dem Text“ ist eine Fläche, auf der die Wörter vor jedem Bild lesbar bleiben, wie bei einer Bauchbinde. „Ganzes Bild“ verdeckt den ganzen Film";
+"Cut films from your videos, photos and music" = "Filme aus Ihren Videos, Fotos und Ihrer Musik schneiden";
