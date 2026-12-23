@@ -33,6 +33,39 @@ int main(void)
   PASS([window isReleasedWhenClosed],
        "the document learns when its main window is closed");
 
+  /* Projects do not open exactly over each other. */
+  NSRect screen = [[window screen] visibleFrame];
+  NSMutableArray *others = [NSMutableArray array];
+  NSMutableSet *places = [NSMutableSet setWithObject:
+    NSStringFromPoint([window frame].origin)];
+  BOOL inside = YES;
+  for (int i = 0; i < 9; i++)
+    {
+      MainWindowController *other =
+        [[[MainWindowController alloc] init] autorelease];
+      NSDocument *second = [[[NSDocument alloc] init] autorelease];
+      [second addWindowController: other];
+      [other showWindow: nil];
+      [others addObject: second];
+      [places addObject: NSStringFromPoint([[other window] frame].origin)];
+      inside = inside && NSContainsRect(screen, [[other window] frame]);
+      if (i == 0)
+        PASS(NSMinX([[other window] frame]) - NSMinX([window frame]) >= 15.0
+             && NSMaxY([window frame]) - NSMaxY([[other window] frame]) >= 15.0,
+             "a second project opens down to the right of the first");
+    }
+  PASS([places count] == 10, "ten projects have ten places (%lu)",
+       (unsigned long)[places count]);
+  PASS(inside || NSWidth(screen) < 1230 || NSHeight(screen) < 830,
+       "all of them on the screen");
+  [window setFrameOrigin: NSMakePoint(40, 40)];
+  NSRect moved = [window frame];
+  [controller showWindow: nil];
+  PASS(NSEqualRects(moved, [window frame]),
+       "a window that is shown again stays where the user put it");
+  for (NSDocument *second in others)
+    [second close];
+
   PASS_RUNS(([document close], [document release], [controller release]),
             "closing the document releases it and its window controller");
   [arp release];

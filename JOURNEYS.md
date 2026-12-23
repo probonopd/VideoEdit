@@ -21,7 +21,7 @@ below.
 | Import something broken | pass | pass | pass | n.a. | n.a. | n.a. | Clear message, the good files are kept |
 | Put a shot into the film | pass | pass | pass | pass | pass | pass | Dragged to the timeline or the viewer, from the library or another application; Add, Return or a double click |
 | Continue yesterday's film | pass | pass | pass | n.a. | pass | pass | |
-| Several films open at once | pass | pass | pass | pass | pass | - | A copied clip brings its media along; the windows open exactly on top of each other |
+| Several films open at once | pass | pass | pass | pass | pass | pass | A copied clip brings its media along, so does media dragged to the other film; the windows open side by side down to the right |
 
 ## Rough cut
 
