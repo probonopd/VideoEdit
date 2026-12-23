@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#import "VENumberText.h"
 #import "VETimeline.h"
 
 /* Splits leaving both halves at least this long keeps users from creating
@@ -356,7 +357,7 @@ static double OverlapBetween(VEClip *left, VEClip *right)
   double played = [self playedLengthOfTransitionAtEdge: edge ofClip: clip];
   if (played <= 0.0 || played > transition.durationSeconds - 1e-6)
     return nil;
-  return [NSString stringWithFormat:
+  return [VENumberText stringWithFormat:
     _(@"Plays for %.2f s instead of %.2f s, because a clip is too short for it."),
     played, transition.durationSeconds];
 }

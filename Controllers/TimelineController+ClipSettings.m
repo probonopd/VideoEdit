@@ -171,19 +171,12 @@ static void RemoveNormalize(VEClip *clip)
   }];
 }
 
-- (double)endOfClip:(VEClip *)clip withDuration:(double)seconds
-{
-  double media = [self.document.project mediaLengthOfClip: clip];
-  return MIN(clip.timelineStart + seconds,
-             [clip latestEndWithMediaLength: media]);
-}
-
 - (NSArray<VEClip *> *)clips:(NSArray<VEClip *> *)clips
              withoutDuration:(double)seconds
 {
   NSMutableArray<VEClip *> *different = [NSMutableArray array];
   for (VEClip *clip in clips)
-    if (fabs([self endOfClip: clip withDuration: seconds]
+    if (fabs([self.document.project endOfClip: clip withDuration: seconds]
              - clip.timelineEnd) > kSameLength)
       [different addObject: clip];
   return different;
@@ -193,11 +186,12 @@ static void RemoveNormalize(VEClip *clip)
            forClips:(NSArray<VEClip *> *)clips
               named:(NSString *)name
 {
+  VEProject *project = self.document.project;
   [self changeClips: [self clips: clips withoutDuration: seconds]
               named: name
            mutation: ^(VEClip *clip) {
-             [clip setTimelineEndTime: [self endOfClip: clip
-                                          withDuration: seconds]];
+             [clip setTimelineEndTime: [project endOfClip: clip
+                                             withDuration: seconds]];
            }];
 }
 

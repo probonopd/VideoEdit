@@ -47,28 +47,21 @@ static const double kCustomSpeed = 0.0;
 - (BOOL)clipIsStill:(VEClip *)clip
 {
   return clip.isTitleClip
-    || [_document.project assetWithID: clip.assetID].mediaType
+    || [_document.project assetOfClip: clip].mediaType
          == VEMediaTypeImage;
 }
 
-/* Media that is missing from the library may well have both. */
-- (BOOL)clipHasPicture:(VEClip *)clip
-{
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  return asset == nil || asset.mediaType != VEMediaTypeAudio;
-}
-
+/* Media that is missing from the library may well have some. */
 - (BOOL)clipHasSound:(VEClip *)clip
 {
-  if (clip.isTitleClip || clip.isFrozen || [self clipIsStill: clip])
-    return NO;
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  return asset == nil || asset.hasAudio;
+  VEProject *project = _document.project;
+  return [project hasSound: clip]
+    || (![project isStill: clip] && [project assetOfClip: clip] == nil);
 }
 
 - (NSArray<VEInspectorSection *> *)sectionsForClip:(VEClip *)clip
 {
-  BOOL picture = [self clipHasPicture: clip];
+  BOOL picture = [_document.project hasPicture: clip];
   BOOL sound = [self clipHasSound: clip];
   NSMutableArray *sections = [NSMutableArray array];
   if (clip.isTitleClip)
@@ -283,16 +276,19 @@ static const double kCustomSpeed = 0.0;
                              fps: inspector.document.project.settings.fps];
   };
   duration.command = ^VECommand *(VEClip *target, id value) {
+    VEProject *project = inspector.document.project;
     double seconds = [VETimecode secondsFromString: value
                              fps: inspector.document.project.settings.fps];
-    if (seconds <= 0.0)
+    if (seconds < VEShortestClip
+        || ([project isStill: target] && seconds > VELongestStill))
       return nil;
     /* Trimming one clip of several moves the next one before its turn, so
      * a fixed end would be in the wrong place by then. */
     if (several)
       return [inspector commandForClip: target named: _(@"Trim Clip") key: nil
                               mutation: ^(VEClip *trimmed) {
-        [trimmed setTimelineEndTime: trimmed.timelineStart + seconds];
+        [trimmed setTimelineEndTime: [project endOfClip: trimmed
+                                           withDuration: seconds]];
       }];
     return [[[VETrimClipCommand alloc]
       initWithTimeline: inspector.document.project.timeline
@@ -374,11 +370,14 @@ static const double kCustomSpeed = 0.0;
               toolTip: _(@"Let all selected clips end at the same time of their media as the first one")
               perform: ^(id sender) {
                 (void)sender;
+                VEProject *project = inspector.document.project;
                 double point = [[[inspector shownClips] firstObject] sourceOut];
                 [inspector changeClipsNamed: _(@"Set Out Point")
                                    mutation: ^(VEClip *target) {
+                  double media = [project mediaLengthOfClip: target];
                   if (point > target.sourceIn)
-                    target.sourceOut = point;
+                    target.sourceOut = media > 0.0 ? MIN(point, media)
+                                                   : point;
                 }];
               }]];
 }
@@ -466,6 +465,10 @@ static const double kCustomSpeed = 0.0;
                                     ofClip: target edge: edge];
   };
   [section.rows addObject: length];
+  NSString *shortened =
+    [_document.project.timeline noteOnTransitionAtEdge: edge ofClip: clip];
+  if (shortened != nil)
+    [section.rows addObject: [VEInspectorRow noteWithText: shortened]];
 }
 
 #pragma mark - Speed
@@ -858,28 +861,13 @@ static const double kCustomSpeed = 0.0;
   return row;
 }
 
-/* How far the sliders move the picture: once across the frame, or as far
- * as there is more of one that fills it. */
-- (NSSize)reachOfClip:(VEClip *)clip
-{
-  VEProjectSettings *settings = _document.project.settings;
-  NSSize frame = NSMakeSize(settings.width, settings.height);
-  VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
-  if (![clip coversFrame] || asset.width <= 0 || asset.height <= 0)
-    return frame;
-  double scale =
-    [VEClip scaleOfPictureOfSize: NSMakeSize(asset.width, asset.height)
-                         inFrame: frame covering: YES];
-  return NSMakeSize(
-    MAX(frame.width, ceil((asset.width * scale - frame.width) / 2.0)),
-    MAX(frame.height, ceil((asset.height * scale - frame.height) / 2.0)));
-}
-
 - (VEInspectorSection *)placementSectionOpen:(BOOL)open
                                      forClip:(VEClip *)clip
                                       within:(NSString *)parent
 {
-  NSSize reach = [self reachOfClip: clip];
+  /* Once across the frame, or as far as there is more of a picture that
+   * fills it. */
+  NSSize reach = [_document.project reachOfClip: clip];
   double width = reach.width, height = reach.height;
   /* Of a clip above the storyline this is what matters most; the storyline
    * normally fills the frame. */
