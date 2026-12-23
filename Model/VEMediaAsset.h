@@ -21,7 +21,9 @@ typedef NS_ENUM(NSInteger, VEMediaType)
 
 @property (nonatomic, copy) NSString *uniqueID;
 @property (nonatomic, copy) NSString *name;
-@property (nonatomic, copy) NSURL *fileURL;
+/* Atomic, as the path of the preview below is: threads that read the file
+ * ask for it while the film is edited. */
+@property (atomic, copy) NSURL *fileURL;
 @property (nonatomic, assign) VEMediaType mediaType;
 
 /* Seconds; always 0 for images. */
@@ -35,7 +37,7 @@ typedef NS_ENUM(NSInteger, VEMediaType)
 @property (nonatomic, assign) int audioChannels;
 
 /* Path of the cached thumbnail image generated at import time. */
-@property (nonatomic, copy) NSString *thumbnailPath;
+@property (atomic, copy) NSString *thumbnailPath;
 @property (nonatomic, assign) long long fileSizeBytes;
 @property (nonatomic, copy) NSDate *creationDate;
 

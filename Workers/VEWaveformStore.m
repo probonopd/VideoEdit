@@ -301,7 +301,10 @@ NSString * const VEFolderSizeDidChangeNotification =
 
 - (BOOL)generatePeaksForAsset:(VEMediaAsset *)asset error:(NSError **)error
 {
-  if (!asset.fileURL || !asset.uniqueID)
+  /* Looked up once: undoing "Locate Media" takes the file from the asset
+   * while this is at work. */
+  NSString *file = [asset.fileURL path];
+  if (file == nil || !asset.uniqueID)
     {
       if (error)
         *error = [NSError errorWithDomain: VEImportErrorDomain
@@ -332,7 +335,7 @@ NSString * const VEFolderSizeDidChangeNotification =
   NSTask *task = [[NSTask new] autorelease];
   NSArray<NSString *> *arguments = @[
     @"-nostdin", @"-v", @"quiet",
-    @"-i", asset.fileURL.path,
+    @"-i", file,
     @"-vn", @"-ac", @"1", @"-ar", @"8000",
     @"-f", @"s16le", @"pipe:1"
   ];

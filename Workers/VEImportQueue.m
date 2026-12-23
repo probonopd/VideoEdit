@@ -441,11 +441,12 @@ static BOOL HasSoundToRead(VEMediaAsset *asset)
 - (void)prepareAsset:(VEMediaAsset *)asset
 {
   NSFileManager *fm = [NSFileManager defaultManager];
-  if (asset.fileURL == nil || ![fm fileExistsAtPath: [asset.fileURL path]])
+  NSString *file = [asset.fileURL path];
+  NSString *picture = asset.thumbnailPath;
+  if (file == nil || ![fm fileExistsAtPath: file])
     return;
   if ([VEProbeWorker assetHasPicture: asset]
-      && (asset.thumbnailPath == nil
-          || ![fm fileExistsAtPath: asset.thumbnailPath]))
+      && (picture == nil || ![fm fileExistsAtPath: picture]))
     [[[VEThumbnailer new] autorelease] generateThumbnailForAsset: asset
                                                            error: NULL];
 
