@@ -77,10 +77,8 @@
 {
   VEProject *_project;
   NSArray<NSString *> *_assetIDs;
-  NSArray *_capturedAssets;
-  /* The clips that used the media, with the track each sat on, so undo
-   * brings back the cut as well as the media. */
-  NSArray<NSDictionary *> *_capturedClips;
+  NSIndexSet *_places;
+  NSArray<VEMediaAsset *> *_assets;
 }
 
 - (instancetype)initWithProject:(VEProject *)project
@@ -90,6 +88,7 @@
   if (self != nil)
     {
       _project = project;
+      _timeline = project.timeline;
       _assetIDs = [assetIDs copy];
     }
   return self;
@@ -98,44 +97,32 @@
 - (void)dealloc
 {
   [_assetIDs release];
-  [_capturedAssets release];
-  [_capturedClips release];
+  [_places release];
+  [_assets release];
   [super dealloc];
 }
 
-- (BOOL)execute
+- (BOOL)isValid
 {
   if (_project == nil || [_assetIDs count] == 0)
     return NO;
-
-  /* Atomicity: everything must exist before anything is removed. */
-  NSMutableArray *captured = [NSMutableArray array];
   for (NSString *assetID in _assetIDs)
-    {
-      VEMediaAsset *asset = [_project assetWithID:assetID];
-      if (asset == nil)
-        return NO;
-      [captured addObject:[asset serializedRepresentation]];
-    }
+    if ([_project assetWithID:assetID] == nil)
+      return NO;
+  return YES;
+}
 
-  [_capturedAssets release];
-  _capturedAssets = [captured retain];
-
-  NSMutableArray<NSDictionary *> *clips = [NSMutableArray array];
-  for (VEClip *clip in [_project.timeline allClips])
-    {
-      if (clip.assetID == nil
-          || ![_assetIDs containsObject: clip.assetID])
-        continue;
-      VETrack *track =
-        [_project.timeline trackContainingClipID: clip.uniqueID];
-      if (track == nil)
-        continue;
-      [clips addObject: @{ @"track": track.uniqueID,
-                           @"clip": [clip serializedRepresentation] }];
-    }
-  [_capturedClips release];
-  _capturedClips = [clips copy];
+- (BOOL)perform
+{
+  NSMutableIndexSet *places = [NSMutableIndexSet indexSet];
+  for (NSString *assetID in _assetIDs)
+    [places addIndex:
+      [_project.assets indexOfObjectIdenticalTo:
+        [_project assetWithID:assetID]]];
+  [_places release];
+  _places = [places copy];
+  [_assets release];
+  _assets = [[_project.assets objectsAtIndexes:_places] retain];
 
   for (NSString *assetID in _assetIDs)
     [_project forceRemoveAsset:assetID];
@@ -144,30 +131,14 @@
 
 - (void)undo
 {
-  for (NSDictionary *dict in _capturedAssets)
-    {
-      VEMediaAsset *asset =
-        [VEMediaAsset assetWithSerializedRepresentation:dict];
-      [_project addAsset:asset];
-      [asset release];            // factory returns a +1 object
-    }
-  for (NSDictionary *record in _capturedClips)
-    {
-      VETrack *track =
-        [_project.timeline trackWithID: record[@"track"]];
-      if (track == nil)
-        continue;
-      VEClip *clip =
-        [VEClip clipWithSerializedRepresentation: record[@"clip"]];
-      [track addClip: clip];
-      [clip release];             // factory returns a +1 object
-    }
+  [_project.assets insertObjects:_assets atIndexes:_places];
+  [super undo];
 }
 
 - (void)redo
 {
-  for (NSString *assetID in _assetIDs)
-    [_project forceRemoveAsset:assetID];
+  [super redo];
+  [_project.assets removeObjectsAtIndexes:_places];
 }
 
 @end

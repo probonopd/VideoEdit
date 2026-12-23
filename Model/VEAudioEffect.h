@@ -25,6 +25,9 @@ typedef NS_ENUM(NSInteger, VEAudioEffectType) {
  * a slider moves, and a copy of a mutable dictionary is immutable. */
 @property (nonatomic, retain) NSMutableDictionary<NSString *, NSNumber *> *params;
 
+/* YES unless somebody switched the effect off to compare; its numbers stay. */
+@property (nonatomic, assign) BOOL enabled;
+
 + (instancetype)audioEffectWithType:(VEAudioEffectType)type
                              params:(NSDictionary<NSString *, NSNumber *> *)params;
 + (instancetype)audioEffectWithSerializedRepresentation:(NSDictionary *)dict;

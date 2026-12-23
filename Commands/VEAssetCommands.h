@@ -5,7 +5,7 @@
  */
 
 #import <Foundation/Foundation.h>
-#import "VECommandStack.h"
+#import "VETimelineCommand.h"
 
 @class VEProject;
 @class VEMediaAsset;
@@ -24,9 +24,9 @@
 
 @end
 
-/* Removes assets and (because the project API is used) every timeline
- * clip referencing them; undo re-adds the assets with identical IDs. */
-@interface VERemoveAssetsCommand : VECommand
+/* Removes assets and every timeline clip referencing them. Undo puts each
+ * asset back at its place in the library, and the clips into the film. */
+@interface VERemoveAssetsCommand : VETimelineCommand
 
 - (instancetype)initWithProject:(VEProject *)project
                        assetIDs:(NSArray<NSString *> *)assetIDs;

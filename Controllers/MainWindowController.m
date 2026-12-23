@@ -1164,7 +1164,17 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   if (url == nil)
     return;
 
-  NSString *clipID = clip.uniqueID;
+  [self replaceMediaOfClipWithID: clip.uniqueID withFile: url];
+}
+
+- (void)replaceMediaOfClipWithID:(NSString *)clipID withFile:(NSURL *)url
+{
+  VEMediaAsset *known = [_mediaLibraryController assetForFile: [url path]];
+  if (known != nil)
+    {
+      [_timelineController replaceMediaOfClipWithID: clipID withAsset: known];
+      return;
+    }
   VEImportQueue *queue = [[VEImportQueue alloc] init];
   [queue importFiles: @[ url ]
       completionHandler: ^(NSArray<VEMediaAsset *> *assets,

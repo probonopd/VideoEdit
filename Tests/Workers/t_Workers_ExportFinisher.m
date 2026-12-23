@@ -90,6 +90,22 @@ int main(void)
   PASS_EQUAL(probe, @"0.000000,Anfang\n1.500000,Zweites; = Kapitel #2\n",
              "with its chapters, in order");
 
+  /* Players begin the first chapter with the film, wherever it is put, and
+   * move all others by as much. */
+  [fm copyItemAtPath: video toPath: working error: NULL];
+  [VEExportFinisher finishWorkingFile: working path: path expectedSeconds: 3.0
+    chapters: @[ @{ @"time": @1.0, @"label": @"Der Hund" } ] container: @"mp4"
+    warning: &warning error: &error];
+  [fm removeItemAtPath: [WEFixtureDir()
+    stringByAppendingPathComponent: @"out.mp4"] error: NULL];
+  [fm copyItemAtPath: path toPath: [WEFixtureDir()
+    stringByAppendingPathComponent: @"out.mp4"] error: NULL];
+  PASS_EQUAL(Shell([NSString stringWithFormat:
+    @"ffprobe -v error -show_entries chapter=start_time:chapter_tags=title "
+    @"-of csv=p=0 %@/out.mp4", WEFixtureDir()]),
+    @"0.000000,Beginning\n1.000000,Der Hund\n",
+    "a chapter that begins later has one in front of it");
+
   /* A container ffmpeg does not know: the film is kept all the same. */
   [fm copyItemAtPath: video toPath: working error: NULL];
   PASS([VEExportFinisher finishWorkingFile: working path: path

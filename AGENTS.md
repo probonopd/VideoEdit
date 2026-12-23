@@ -16,9 +16,8 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # /System/Applications
 - `VideoEditInfo.plist` (XML) is merged by gnustep-make into
   `VideoEdit.app/Resources/Info-gnustep.plist`; it declares the `.veproject`
   document type. Without `NSTypes` there, File > Open cannot open anything.
-- `GNUmakefile.postamble` overrides the `.desktop` rule because the system
-  `pl2link` is broken; make warns that a recipe is overridden. That warning
-  is expected.
+- The application and document icons are drawn in `Resources/VideoEdit.svg`
+  and `VideoEditProject.svg`; make turns them into PNGs with `rsvg-convert`.
 - Never install to the LOCAL domain; check that nothing lands in `/Local`.
 
 ## Tests

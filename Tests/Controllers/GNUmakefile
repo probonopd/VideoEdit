@@ -9,6 +9,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_DocumentSaving \
 	t_Controllers_PasteAcross \
 	t_Controllers_ArchivePanel \
+	t_Controllers_HelpGuide \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
 	t_Controllers_RecentProjects t_Controllers_Relink \
@@ -21,6 +22,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_Multicam t_Controllers_Capture \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
+	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
 	t_Controllers_EnhanceVoice
@@ -70,8 +72,10 @@ t_Controllers_Multicam_OBJC_FILES = t_Controllers_Multicam.m ../Engine/VETestFix
 t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
+t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
+t_Controllers_HelpGuide_OBJC_FILES = t_Controllers_HelpGuide.m ../Engine/VETestFixtures.m
 t_Controllers_ArchivePanel_OBJC_FILES = t_Controllers_ArchivePanel.m
 t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m
 t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m

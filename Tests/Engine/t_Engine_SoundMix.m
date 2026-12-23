@@ -154,6 +154,19 @@ static void checkTracks(void)
   expectExport("two tracks alone, in the file", project, @"solo.mp4", two);
   second.soloed = overlay.soloed = NO;
 
+  /* Titles make no sound; older projects can have them set to solo. */
+  VETrack *titles = [project.timeline trackForKind: VETrackKindTitles];
+  VEClip *title = [[VEClip titleClipWithText: @"Hello"
+                             durationSeconds: 1.0] autorelease];
+  [titles addClip: title];
+  titles.soloed = YES;
+  expectPreview("a title track alone", project, 0, all);
+  titles.soloed = NO;
+  titles.muted = YES;
+  expectPreview("a title track muted", project, 0, all);
+  [titles removeClip: title];
+  titles.muted = NO;
+
   mainTrack(project).muted = YES;
   const double withoutFilm[] = { 0.0, kLevel, kLevel, kLevel };
   expectPreview("the film muted", project, 0, withoutFilm);

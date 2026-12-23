@@ -216,9 +216,6 @@ static NSString * const kDefaultStyleID = @"centered-title";
                     format: @"Title style %@ is missing", kDefaultStyleID];
       [_stylePopup selectItemWithTitle: _(style.name)];
       [self applyStyle: style];
-      [_positionXSlider setDoubleValue: 0.5];
-      [_positionYSlider setDoubleValue: 0.5];
-      [self updatePositionLabel];
       _selectedMotionPreset = VEAutoMotionPresetNone;
     }
 
@@ -387,7 +384,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_positionYSlider setToolTip: _(@"Move the title up or down")];
   [_fadeInSlider setToolTip: _(@"How long the title takes to appear")];
   [_fadeOutSlider setToolTip: _(@"How long the title takes to disappear")];
-  [_motionPopup setToolTip: _(@"How the title moves while it is shown")];
+  [_motionPopup setToolTip: _(@"Roll carries several lines up through the frame, as credits do. A zoom or pan chosen here is added to that movement")];
   [_previewView setToolTip: _(@"The title as it will look in the film")];
   [_cancelButton setToolTip: _(@"Close without changing anything")];
   [_doneButton setToolTip: _(@"Put the title into the film")];
@@ -528,9 +525,30 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   [_backgroundToggle setState: tmpl.hasBackground ? NSOnState : NSOffState];
 
+  [_positionXSlider setDoubleValue: tmpl.positionX];
+  [_positionYSlider setDoubleValue: tmpl.positionY];
+  [self updatePositionLabel];
+
   [_fadeInSlider setDoubleValue: tmpl.fadeIn];
   [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
   [self updateFadeLabels];
+}
+
+/* What the title does by itself, before any motion is chosen for it. */
+- (NSString *)ownMotionOfPayload:(NSDictionary *)payload
+{
+  if ([payload[VETitleAnimationDurationKey] doubleValue] <= 0.0)
+    return _(@"None");
+  return [payload[VETitleTextKey] rangeOfString: @"\n"].location == NSNotFound
+    ? _(@"Slide In") : _(@"Roll");
+}
+
+- (void)updateOwnMotion
+{
+  NSInteger none = [_motionPopup indexOfItemWithTag: VEAutoMotionPresetNone];
+  [[_motionPopup itemAtIndex: none] setTitle:
+    [self ownMotionOfPayload: [self currentPayload]]];
+  [_motionPopup synchronizeTitleAndSelectedItem];
 }
 
 - (void)updateFadeLabels
@@ -636,6 +654,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
   NSString *words = [[_textView string] stringByTrimmingCharactersInSet:
     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
   [_doneButton setEnabled: [words length] > 0];
+  [self updateOwnMotion];
   NSImage *preview = [self renderTitlePreview];
   [_previewView setFrameImage: preview];
 }

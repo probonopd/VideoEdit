@@ -235,6 +235,16 @@ int main(void)
                         [e serializedRepresentation]];
     PASS_EQUAL(back.filePath, @"/looks/film.cube",
                "its file survives saving the project");
+    PASS(back.enabled, "an effect from an older project is switched on");
+    NSDictionary *on = [e serializedRepresentation];
+    e.enabled = NO;
+    [back release];
+    back = [VEEffect effectWithSerializedRepresentation:
+              [e serializedRepresentation]];
+    PASS(!back.enabled, "and one that is switched off stays off when saved");
+    PASS(![back isEqual: [VEEffect effectWithSerializedRepresentation: on]],
+         "which makes it another effect");
+    PASS(![[[e copy] autorelease] enabled], "and its copy is off as well");
     [back release];
   }
 
