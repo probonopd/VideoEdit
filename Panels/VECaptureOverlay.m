@@ -113,6 +113,11 @@ static void MoveTo(NSWindow *window, NSPoint pixel, VEXConnection *x)
       for (NSWindow *window in [NSApp orderedWindows])
         if ([window isVisible])
           [windows addObject: window];
+      /* The ordered windows are without the panels, which stand in front. */
+      for (NSWindow *window in [NSApp windows])
+        if ([window isKindOfClass: [NSPanel class]] && [window isVisible]
+            && ([window styleMask] & NSTitledWindowMask) != 0)
+          [windows insertObject: window atIndex: 0];
       _windows = [windows copy];
       /* The application in front gets the keyboard and shows its menu. */
       [NSApp deactivate];

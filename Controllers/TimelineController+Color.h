@@ -16,8 +16,7 @@
 - (NSString *)reasonAgainstMatchingColor;
 - (void)matchColorToPreviousClip;
 
-/* The selected clip when it is at the playhead, or that on the storyline. */
-- (VEClip *)clipToBalance;
+/* Of the selected clip, or that on the storyline at the playhead. */
 - (void)chooseAreaToBalance;
 /* The area of the frame, in parts from its top left, is gray or white in
  * reality. */

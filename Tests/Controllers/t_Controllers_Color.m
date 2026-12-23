@@ -129,11 +129,11 @@ int main(void)
   PASS(apart(wanted, now) < 0.03, "and redo repeats it");
   [stack undo];
 
-  [controller setPlayheadTime: 3.0];
+  /* The selected clip is meant, wherever the playhead is. */
+  [controller setPlayheadTime: 0.5];
   view.selectedClipIDs = @[ lamp ];
-  PASS([window reasonAgainstAction: @selector(setWhiteBalance:) tag: 0] == nil
-       && [controller clipToBalance] == CLIP(lamp),
-       "the clip at the playhead gets the white balance");
+  PASS([window reasonAgainstAction: @selector(setWhiteBalance:) tag: 0] == nil,
+       "a clip can get the white balance");
   [controller balanceWhiteWithArea: NSMakeRect(0.6, 0.3, 0.2, 0.3)];
   wallOf(lamp, now);
   PASS(before[0] - before[2] > 0.2 && fabs(now[0] - now[2]) < 0.02

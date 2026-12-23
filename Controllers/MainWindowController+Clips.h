@@ -38,6 +38,7 @@ enum
 - (void)hideArea:(id)sender;
 - (void)matchColor:(id)sender;
 - (void)setWhiteBalance:(id)sender;
+- (void)hideAreaFromPlayhead:(id)sender;
 - (void)zoomToClicks:(id)sender;
 - (void)removeZoom:(id)sender;
 - (void)shortenWaiting:(id)sender;

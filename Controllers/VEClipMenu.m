@@ -196,6 +196,7 @@ static NSDictionary *Short(NSDictionary *entry)
     Item(_(@"Zoom to Clicks..."), @selector(zoomToClicks:)),
     Item(_(@"Remove Zoom"), @selector(removeZoom:)),
     Item(_(@"Hide Area..."), @selector(hideArea:)),
+    Item(_(@"Hide Area from Playhead..."), @selector(hideAreaFromPlayhead:)),
     Item(_(@"Shorten Waiting..."), @selector(shortenWaiting:)),
     Item(_(@"Add Keystroke Captions"), @selector(addKeystrokeCaptions:)),
     Short(Item(_(@"Edit Title..."), @selector(editClipTitle:))),

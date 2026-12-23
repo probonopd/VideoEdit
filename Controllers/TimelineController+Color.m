@@ -119,17 +119,14 @@ static void SetNumbers(VEEffect *effect, NSDictionary *numbers)
 
 #pragma mark - White balance
 
-- (VEClip *)clipToBalance
-{
-  return [self clipToHideIn];
-}
-
 - (void)chooseAreaToBalance
 {
-  if ([self clipToBalance] == nil)
+  double time;
+  if ([self clipToHideInAtTime: &time] == nil)
     return;
   ViewerController *viewer = self.document.viewerController;
-  [viewer showTimelineAtTime: [self playheadTime]];
+  [self setPlayheadTime: time];
+  [viewer showTimelineAtTime: time];
   __block TimelineController *controller = self;
   [viewer chooseAreaWithMessage:
       _(@"Draw a rectangle on something white or gray. Escape cancels.")
@@ -141,10 +138,10 @@ static void SetNumbers(VEEffect *effect, NSDictionary *numbers)
 
 - (void)balanceWhiteWithArea:(NSRect)area
 {
-  VEClip *clip = [self clipToBalance];
+  double now;
+  VEClip *clip = [self clipToHideInAtTime: &now];
   if (clip == nil)
     return;
-  double now = [self playheadTime];
   VEProject *project = self.document.project;
   VEMediaAsset *asset = [project assetWithID: clip.assetID];
   NSRect part =

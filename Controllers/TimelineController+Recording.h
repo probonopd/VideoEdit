@@ -17,20 +17,27 @@
  * nil when there can. */
 - (NSString *)reasonAgainstKeystrokeCaptions;
 - (void)addKeystrokeCaptionsToSelectedClip;
+/* Scrolls to the track that they are on. */
+- (void)showCaptions;
 
-/* The clip that a zoom at the playhead would be for: the selected one when
- * it is there, or that on the storyline. Nil when there is none or too
- * little of it is left. */
+/* The clip that a zoom would be for: the selected one, or else that on the
+ * storyline at the playhead. When the playhead is not over the selected clip
+ * it goes to its beginning as soon as the zoom is asked for. Nil when there
+ * is none or too little of it is left. */
 - (VEClip *)clipToZoom;
 /* Lets the user draw a rectangle on the picture in the viewer, which then
  * fills the frame for some seconds. */
 - (void)chooseAreaToZoomTo;
 - (void)zoomToArea:(NSRect)area;
 
-/* The clip whose picture is meant at the playhead, and a mosaic over a part
- * of it that the user draws. */
+/* The clip whose picture is meant, found in the same way, and a mosaic over
+ * a part of it that the user draws. All selected clips get it, so that a
+ * recording in several pieces is treated as one. */
 - (VEClip *)clipToHideIn;
-- (void)chooseAreaToHide;
-- (void)hideArea:(NSRect)area;
+/* And the moment of the film at which it is shown for that. */
+- (VEClip *)clipToHideInAtTime:(double *)time;
+/* Hides from the playhead on, and cuts a clip there; or in all of them. */
+- (void)chooseAreaToHideFromPlayhead:(BOOL)fromPlayhead;
+- (void)hideArea:(NSRect)area fromPlayhead:(BOOL)fromPlayhead;
 
 @end

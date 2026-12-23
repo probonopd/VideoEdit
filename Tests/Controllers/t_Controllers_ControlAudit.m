@@ -603,7 +603,8 @@ int main(void)
   };
   pick(@"Zoom to Area", ^{
     [document.timelineController chooseAreaToZoomTo]; });
-  pick(@"Hide Area", ^{ [document.timelineController chooseAreaToHide]; });
+  pick(@"Hide Area", ^{ [document.timelineController 
+    chooseAreaToHideFromPlayhead: NO]; });
   pick(@"White Balance", ^{
     [document.timelineController chooseAreaToBalance]; });
 
