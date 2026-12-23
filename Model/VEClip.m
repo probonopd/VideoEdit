@@ -302,7 +302,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 
 - (NSDictionary *)serializedRepresentation
 {
-  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  /* Every edit writes down all clips twice, to know what it changed. */
+  NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity: 24];
   d[@"unique-id"] = _uniqueID;
   if (_assetID != nil)
     d[@"asset-id"] = _assetID;
@@ -366,22 +367,19 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   if (_duckingEffect != nil)
     d[@"ducking-effect"] = [_duckingEffect serializedRepresentation];
 
-  NSDictionary<NSString *, VEKeyframes *> *tracks =
-    @{ @"volume": _volumeKeyframes,
-       @"opacity": _opacityKeyframes,
-       @"position-x": _positionXKeyframes,
-       @"position-y": _positionYKeyframes,
-       @"scale": _scaleKeyframes,
-       @"rotation": _rotationKeyframes };
-  NSMutableDictionary *kfOut = [NSMutableDictionary dictionary];
-  for (NSString *key in tracks)
-    {
-      VEKeyframes *kf = tracks[key];
-      if (!kf.isEmpty)
-        kfOut[key] = [kf serializedRepresentation];
-    }
-  if ([kfOut count] > 0)
-    d[@"keyframes"] = kfOut;
+  NSString *names[] = { @"volume", @"opacity", @"position-x", @"position-y",
+                        @"scale", @"rotation" };
+  VEKeyframes *tracks[] = { _volumeKeyframes, _opacityKeyframes,
+                            _positionXKeyframes, _positionYKeyframes,
+                            _scaleKeyframes, _rotationKeyframes };
+  NSMutableDictionary *kfOut = nil;
+  for (int i = 0; i < 6; i++)
+    if (!tracks[i].isEmpty)
+      {
+        if (kfOut == nil)
+          d[@"keyframes"] = kfOut = [NSMutableDictionary dictionary];
+        kfOut[names[i]] = [tracks[i] serializedRepresentation];
+      }
 
   if ([_speedKeyframes count] > 0)
     {

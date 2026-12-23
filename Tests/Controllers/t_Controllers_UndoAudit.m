@@ -44,6 +44,8 @@
 #import "VEAssetCommands.h"
 #import "VEAddRecordingCommand.h"
 #import "VEAddSoundCommand.h"
+#import "VEBatchCommand.h"
+#import "VEClipStateCommand.h"
 #import "VETrackStateCommand.h"
 #import "VERecoveryStore.h"
 
@@ -703,6 +705,7 @@ static void auditRemainingCommands(void)
 {
   auditRecordingEdits();
   VETimeline *timeline = document.project.timeline;
+  double start = [timeline clipWithID: @"clip-dog"].timelineStart;
   auditCommand(@"Volume", [[VESetVolumeCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);
   auditCommand(@"Opacity", [[VESetOpacityCommand alloc]
@@ -724,6 +727,32 @@ static void auditRemainingCommands(void)
   auditCommand(@"Motion", [[VEApplyMotionPresetCommand alloc]
     initWithTimeline: timeline clipID: @"clip-photo"
               preset: VEMotionPresetZoomIn]);
+  /* The second step cuts what the first one has made. */
+  __block NSString *right = nil;
+  VEBatchCommand *batch = [[VEBatchCommand alloc] initWithName: @"Batch"
+    builders: @[ ^VECommand *(NSError **error) {
+      (void)error;
+      return [[[VESplitClipCommand alloc] initWithTimeline: timeline
+        clipID: @"clip-dog" atTime: start + 1.0] autorelease];
+    }, ^VECommand *(NSError **error) {
+      (void)error;
+      return [[[VEClipStateCommand alloc] initWithTimeline: timeline
+        clipID: right name: @"Volume" mutation: ^(VEClip *clip) {
+          clip.volume = 0.5;
+        }] autorelease];
+    }, ^VECommand *(NSError **error) {
+      (void)error;
+      return [[[VERemoveClipsCommand alloc] initWithTimeline: timeline
+        clipIDs: @[ @"clip-dog" ]] autorelease];
+    } ]];
+  batch.didExecute = ^BOOL(NSUInteger index, VECommand *command,
+                           NSError **error) {
+    (void)error;
+    if (index == 0)
+      right = [[(VESplitClipCommand *)command rightClipID] retain];
+    return YES;
+  };
+  auditCommand(@"Several steps in one", batch);
   auditCommand(@"Ducking", [[VEDuckingCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" duckEnabled: YES
            reduction: 0.7 transitionDuration: 0.2]);

@@ -82,8 +82,8 @@
   return nil;
 }
 
-/* Redo adds the track of the first run again, so commands recorded after
- * it still find that track by its identity. */
+/* Redo adds the track and the clips of the first run again, so commands
+ * recorded after it still find them by their identity. */
 - (BOOL)execute
 {
   if (![self isValid])
@@ -96,7 +96,7 @@
   else if (track == nil)
     [_timeline addTrack: _addedTrack];
   for (VEClip *clip in _clips)
-    [track ?: _addedTrack addClip: [[clip copy] autorelease]];
+    [track ?: _addedTrack addClip: clip];
   return YES;
 }
 
