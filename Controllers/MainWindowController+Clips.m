@@ -72,6 +72,10 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     return StateOfClips([timeline selectedClipsWithPicture], ^BOOL(VEClip *clip) {
       return clip.opacityFadeOutDuration > 0.0;
     });
+  if (sel_isEqual(action, @selector(toggleClipVoiceEnhanced:)))
+    return StateOfClips([timeline selectedClipsWithSound], ^BOOL(VEClip *clip) {
+      return clip.enhancesVoice;
+    });
   if (sel_isEqual(action, @selector(toggleClipNormalized:)))
     return StateOfClips([timeline selectedClipsWithSound], ^BOOL(VEClip *clip) {
       return [timeline isNormalized: clip];
@@ -164,6 +168,12 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     [self valueAfterToggling: sender] ? VEMenuFadeSeconds : 0.0];
 }
 
+- (void)toggleClipVoiceEnhanced:(id)sender
+{
+  [self.veDocument.timelineController
+    setEnhancesVoiceForSelectedClips: [self valueAfterToggling: sender]];
+}
+
 - (void)toggleClipNormalized:(id)sender
 {
   [self.veDocument.timelineController
@@ -243,6 +253,7 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     }
   [timeline addEffectWithIDToSelectedClips: effectID file: nil];
   [self showClipInInspector: sender];
+  [self.veDocument.inspectorController revealSection: @"effects"];
 }
 
 - (void)applyClipLook:(id)sender

@@ -12,6 +12,8 @@
 #import "VEExportFinisher.h"
 
 #import "VEExportTask.h"
+#import "VEVoiceCache.h"
+#import "VEVoiceWait.h"
 #import "VEErrorPanel.h"
 #import "VEMLTEngine.h"
 #import "VEProject.h"
@@ -130,6 +132,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, retain) NSButton *cancelButton;
 @property (nonatomic, retain) NSButton *revealButton;
 @property (nonatomic, retain) VEExportTask *exportTask;
+/* While the film waits for its enhanced voices. */
+@property (nonatomic, retain) VEVoiceWait *voiceWait;
 @property (nonatomic, assign) NSInteger selectedPreset;
 @property (nonatomic, retain) NSURL *outputURL;
 /* Where the film is while it is rendered, see VEExportFinisher. */
@@ -161,6 +165,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, retain) NSSlider *watermarkOpacitySlider;
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
 @property (nonatomic, retain) NSButton *chaptersCheckbox;
+@property (nonatomic, assign) BOOL chaptersOffered;
 
 @end
 
@@ -204,6 +209,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_cancelButton release];
   [_revealButton release];
   [_exportTask release];
+  [_voiceWait cancel];
+  [_voiceWait release];
   [_outputURL release];
   [_progressTimer invalidate];
   [_progressTimer release];
@@ -285,6 +292,15 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   return [movies firstObject];
 }
 
+- (void)setProject:(VEProject *)project
+{
+  if (project == _project)
+    return;
+  [_project release];
+  _project = [project retain];
+  _chaptersOffered = NO;
+}
+
 - (void)showExportPanel
 {
   /* One export at a time: its progress is what the user is looking for. */
@@ -305,10 +321,25 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
       [[[self moviesFolder] stringByAppendingPathComponent: _suggestedName]
         stringByAppendingPathExtension: [self fileExtension]]];
 
-  BOOL hasMarkers = [_project.timeline.markers count] > 0;
+  /* Markers with names are chapters; what the user decides for a project
+   * stays until another one is exported. */
+  BOOL hasMarkers = NO, hasNames = NO;
+  for (VETimelineMarker *marker in _project.timeline.markers)
+    {
+      hasMarkers = YES;
+      if ([marker.label length] > 0)
+        hasNames = YES;
+    }
   [_chaptersCheckbox setEnabled: hasMarkers];
+  if (!hasNames)
+    _chaptersOffered = NO;
   if (!hasMarkers)
     [_chaptersCheckbox setState: NSOffState];
+  else if (!_chaptersOffered)
+    {
+      [_chaptersCheckbox setState: hasNames ? NSOnState : NSOffState];
+      _chaptersOffered = hasNames;
+    }
 
   [_exportWindow center];
   [_exportWindow makeKeyAndOrderFront: nil];
@@ -343,6 +374,14 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 
 - (void)cancelExport
 {
+  if (_voiceWait != nil)
+    {
+      [_voiceWait cancel];
+      [self voicesDidEndWithError:
+        [NSError errorWithDomain: VEMediaEngineErrorDomain
+                            code: VEMediaEngineErrorCancelled userInfo: nil]];
+      return;
+    }
   if (_exportTask != nil && [_exportTask isRunning])
     [_exportTask cancel];
 }
@@ -845,8 +884,40 @@ static NSString *BitrateText(NSInteger kbps)
 {
   self.workingPath = [VEExportFinisher workingPathForPath: [_outputURL path]];
   self.exportSettings = settings;
+  self.exportStartDate = [NSDate date];
   [self showProgressPanel];
 
+  if ([[VEVoiceRequest requestsOfProject: _project] count] == 0)
+    {
+      [self renderWithSettings: settings];
+      return;
+    }
+  __block ExportPanel *panel = self;
+  _voiceWait = [[VEVoiceWait alloc] initWithProject: _project
+    progress: ^(double progress) {
+      [panel->_progressBar setDoubleValue: progress * 100.0];
+      [panel->_progressLabel setStringValue: [NSString stringWithFormat:
+        _(@"Preparing voices... %.0f%%"), floor(progress * 100.0)]];
+    }
+    completion: ^(NSError *error) {
+      [panel voicesDidEndWithError: error];
+    }];
+  [_voiceWait start];
+}
+
+- (void)voicesDidEndWithError:(NSError *)error
+{
+  [_voiceWait autorelease];
+  _voiceWait = nil;
+  if (error != nil)
+    [self exportDidFailWithError: error];
+  else
+    [self renderWithSettings: _exportSettings];
+}
+
+- (void)renderWithSettings:(NSDictionary *)settings
+{
+  [_progressBar setDoubleValue: 0.0];
   /* Built for the export's own profile, not the preview's: the film
    * would run too fast or too slow when melt encodes a graph whose frame
    * numbers mean another frame rate. */
@@ -1077,6 +1148,12 @@ static NSString *BitrateText(NSInteger kbps)
   if (![self isExporting])
     {
       [_progressWindow close];
+      return;
+    }
+  /* Nothing is lost: what has been prepared stays. */
+  if (_voiceWait != nil)
+    {
+      [self cancelExport];
       return;
     }
   if (-[_exportStartDate timeIntervalSinceNow] > kLongExportSeconds)

@@ -31,6 +31,8 @@
 
 /* A one-clip project with one audio effect on it, built and synchronized;
  * the caller checks its graph. */
+static BOOL switchedOn = YES;
+
 static NSString *xmlForEffect(VEAudioEffectType type, NSDictionary *params)
 {
   VEProjectSettings *settings = [VEProjectSettings defaultSettings];
@@ -50,6 +52,7 @@ static NSString *xmlForEffect(VEAudioEffectType type, NSDictionary *params)
   clip.sourceOut = 2.0;
   VEAudioEffect *effect =
     [VEAudioEffect audioEffectWithType: type params: params];
+  effect.enabled = switchedOn;
   [clip.audioEffects addObject: effect];
   [effect release];
   [project.timeline appendClipsToMain: @[ clip ]];
@@ -109,6 +112,11 @@ int main(void)
     PASS([xml rangeOfString: @">0.0446684<"].location != NSNotFound,
          "at a reduction the strength asked for");
   }
+
+  switchedOn = NO;
+  PASS([xmlForEffect(VEAudioEffectTypeNormalize, @{ @"target": @(-18.0) })
+         rangeOfString: @"dynamic_loudness"].location == NSNotFound,
+       "an effect that is switched off is not in the graph");
 
   VETestCleanupFixtures();
   [arp release];

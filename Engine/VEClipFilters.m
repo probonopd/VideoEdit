@@ -702,6 +702,14 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
     }
 }
 
+- (BOOL)hasEffectSwitchedOn
+{
+  for (VEEffect *effect in _clip.effects)
+    if (effect.enabled)
+      return YES;
+  return NO;
+}
+
 /* Where the picture is in the frame, how it is turned and how much of it
  * shows, all from the clip's settings, its keys and its motion preset
  * together. */
@@ -792,7 +800,7 @@ static void VEAutoMotion(VEAutoMotionPreset preset, double part,
    * the frame with its empty sides without, so any of them asks for it. */
   if (!turned && [rect isEqualToString: untouched]
       && arriving.kind == VEEdgeNone && leaving.kind == VEEdgeNone
-      && [_clip.effects count] == 0
+      && ![self hasEffectSwitchedOn]
       && !_clip.flipHorizontal && !_clip.flipVertical)
     return nil;
   NSMutableDictionary *settings =
@@ -818,7 +826,7 @@ static BOOL VEEffectLacksItsFile(VEEffect *effect)
 {
   NSMutableArray<NSString *> *names = [NSMutableArray array];
   for (VEEffect *effect in clip.effects)
-    if (VEEffectLacksItsFile(effect))
+    if (effect.enabled && VEEffectLacksItsFile(effect))
       [names addObject: [effect.filePath length] > 0
         ? [effect.filePath lastPathComponent]
         : [NSString stringWithFormat: _(@"%@ (no file was chosen)"),
@@ -900,7 +908,7 @@ static BOOL VETitleRolls(NSDictionary *payload)
 
   for (VEEffect *effect in _clip.effects)
     {
-      if (VEEffectLacksItsFile(effect))
+      if (!effect.enabled || VEEffectLacksItsFile(effect))
         continue;
       VEFilterSpec *filter = [VEClipFilters filterForEffect: effect
                                                      format: _format
@@ -988,7 +996,8 @@ static BOOL VETitleRolls(NSDictionary *payload)
       [VEFilterSpec filterWithService: @"volume"
                              settings: @{ @"gain": VENum(_clip.audioGain) }]];
   for (VEAudioEffect *effect in _clip.audioEffects)
-    [filters addObject: [VEClipFilters filterForAudioEffect: effect]];
+    if (effect.enabled)
+      [filters addObject: [VEClipFilters filterForAudioEffect: effect]];
 
   NSMutableIndexSet *bends =
     [self bendsOfKeyframes: @[ _clip.volumeKeyframes ]];

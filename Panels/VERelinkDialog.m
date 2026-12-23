@@ -11,6 +11,7 @@
 #import "VEErrorPanel.h"
 #import "VEImportQueue.h"
 #import "VEProbeWorker.h"
+#import "VEEffectCatalog.h"
 
 /* Seconds two versions of the same recording may differ: containers round
  * the length each in their own way. */
@@ -153,9 +154,18 @@ static const double kSameLength = 0.5;
       }
 }
 
++ (BOOL)isLookupTable:(NSURL *)url
+{
+  return [[VEEffectCatalog lookupTableFileTypes]
+    containsObject: [[[url path] pathExtension] lowercaseString]];
+}
+
 /* nil when the file can take the place of the asset. */
 + (NSString *)reasonAgainstURL:(NSURL *)url forAsset:(VEMediaAsset *)asset
 {
+  if ([self isLookupTable: asset.fileURL])
+    return [self isLookupTable: url] ? nil
+      : _(@"The missing file is a LUT; this one is not.");
   VEMediaAsset *chosen = [[VEMediaAsset new] autorelease];
   chosen.fileURL = url;
   VEProbeWorker *probe = [[VEProbeWorker new] autorelease];
@@ -235,6 +245,8 @@ static NSString *NearestFolder(VEMediaAsset *asset)
  * and so has another size. */
 static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
 {
+  if ([VERelinkDialog isLookupTable: asset.fileURL])
+    return YES;
   VEMediaAsset *found = [[VEMediaAsset new] autorelease];
   found.fileURL = url;
   VEProbeWorker *probe = [[VEProbeWorker new] autorelease];
@@ -353,7 +365,7 @@ static BOOL SameMedia(VEMediaAsset *asset, NSURL *url)
              @selector(relinkDialogDidIgnoreAsset:asset:)])
         [self.relinkDelegate relinkDialogDidIgnoreAsset: self asset: asset];
     }
-  [self.tableView reloadData];
+  [self close];
 }
 
 - (void)done:(id)sender

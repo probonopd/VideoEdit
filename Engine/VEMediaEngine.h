@@ -33,7 +33,9 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
   /* Export settings were incomplete or contradictory. */
   VEMediaEngineErrorBadSettings = 6,
   /* Files of the film are gone or cannot be read; the message names them. */
-  VEMediaEngineErrorMissingMedia = 7
+  VEMediaEngineErrorMissingMedia = 7,
+  /* Enhance Voice is on for a clip and its sound has not been made yet. */
+  VEMediaEngineErrorVoiceNotReady = 8
 };
 
 /* The engine facade used by controllers and workers (SPEC 36). No MLT
@@ -88,6 +90,10 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
  * raising, when no audio device could be opened (e.g. a headless
  * environment) - the picture keeps playing either way. */
 - (BOOL)startAudioPlaybackAtTime:(double)seconds;
+
+/* How loud that is, from 0 to 1, also while it plays. It changes neither
+ * the project nor what is exported. */
+- (void)setPlaybackVolume:(double)volume;
 
 /* Silences whatever -startAudioPlaybackAtTime: started; a harmless no-op
  * when nothing is playing. */

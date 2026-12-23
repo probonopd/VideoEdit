@@ -8,6 +8,7 @@
 #import <signal.h>
 
 #import "AppDelegate.h"
+#import "VEApplication.h"
 #import "VEDocumentController.h"
 
 // Manual NSApplication setup instead of NSApplicationMain so the delegate
@@ -27,7 +28,7 @@ int main(int argc, char **argv)
   /* The first document controller created becomes the shared one, and
    * NSApplication asks for it while launching. */
   [VEDocumentController sharedDocumentController];
-  [NSApplication sharedApplication];
+  [VEApplication sharedApplication];
   [NSApp setDelegate: delegate];
 
   // Never returns while the app is running; pool cleanup only matters on exit.

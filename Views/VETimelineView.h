@@ -97,6 +97,8 @@
 /* What is written on a clip: the name of its media or the first line of
  * its title. */
 - (NSString *)labelOfClip:(VEClip *)clip;
+/* The upper edge of the ruler, which is always in sight. */
+- (CGFloat)rulerTop;
 
 /* The text on clips, in the size the preferences ask for. */
 - (NSFont *)clipLabelFont;
@@ -183,6 +185,8 @@
 
 /* Asks the enclosing scroll view to bring the playhead into view. */
 - (void)revealPlayhead;
+/* Scrolls up or down until the track of a clip is in sight. */
+- (void)revealTrackOfClipWithID:(NSString *)clipID;
 
 /* Sets the color label on all selected clips. Pass nil or empty hex to clear. */
 

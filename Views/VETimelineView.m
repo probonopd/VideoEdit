@@ -652,8 +652,29 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   CGFloat x = [_layout scrollXToRevealTime: _playheadTime
                              viewportWidth: viewportWidth
                               contentWidth: self.frame.size.width];
-  [[scrollView contentView] scrollToPoint: NSMakePoint(x, 0)];
+  [[scrollView contentView] scrollToPoint:
+    NSMakePoint(x, NSMinY([[scrollView contentView] bounds]))];
   [scrollView reflectScrolledClipView: scrollView.contentView];
+}
+
+- (void)revealTrackOfClipWithID:(NSString *)clipID
+{
+  VETrack *track = [[self timeline] trackContainingClipID: clipID];
+  NSClipView *clipView = [[self enclosingScrollView] contentView];
+  if (track == nil || clipView == nil)
+    return;
+  NSRect seen = [clipView bounds];
+  CGFloat top = [_layout yForTrack: track];
+  CGFloat bottom = top + [_layout rowHeightForTrack: track];
+  CGFloat room = NSHeight(seen) - [_layout rulerHeight];
+  CGFloat y = MIN(NSMinY(seen), top);
+  if (bottom > y + room)
+    y = bottom - room;
+  if (y == NSMinY(seen))
+    return;
+  [clipView scrollToPoint: NSMakePoint(NSMinX(seen), y)];
+  [[self enclosingScrollView] reflectScrolledClipView: clipView];
+  [self setNeedsDisplay: YES];
 }
 
 - (void)navigateToNextMatch
@@ -710,7 +731,8 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   CGFloat x = [_layout scrollXToRevealTime: time
                              viewportWidth: viewportWidth
                               contentWidth: self.frame.size.width];
-  [[scrollView contentView] scrollToPoint: NSMakePoint(x, 0)];
+  [[scrollView contentView] scrollToPoint:
+    NSMakePoint(x, NSMinY([[scrollView contentView] bounds]))];
   [scrollView reflectScrolledClipView: scrollView.contentView];
 }
 
@@ -762,7 +784,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 - (VEClip *)clipAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  VETrack *track = [_layout trackAtY: p.y];
+  VETrack *track = p.y < [self rulerTop] ? [_layout trackAtY: p.y] : nil;
   if (outTrack != NULL)
     *outTrack = track;
   if (track == nil)
@@ -846,6 +868,17 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
 #pragma mark - Track headers
 
+/* The ruler is below the tracks, but never out of sight: with more tracks
+ * than there is room for it stays at the lower edge, over the rows. */
+- (CGFloat)rulerTop
+{
+  NSRect visible = [self visibleRect];
+  if (NSIsEmptyRect(visible))
+    return [_layout trackAreaHeight];
+  return MAX(0.0, MIN([_layout trackAreaHeight],
+                      NSMaxY(visible) - [_layout rulerHeight]));
+}
+
 /* The headers keep their place at the left edge while the film scrolls
  * past them, so they are laid out against the visible area and drawn
  * last, on top of everything else. */
@@ -883,7 +916,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 {
   CGFloat left = NSMinX([self visibleRect]);
   return p.x >= left && p.x < left + [self headerWidth]
-         && p.y >= 0 && p.y <= [_layout trackAreaHeight];
+         && p.y >= 0 && p.y <= [self rulerTop];
 }
 
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
@@ -1016,7 +1049,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   if (clip == nil)
     {
-      BOOL inRulerArea = p.y < 0 || p.y >= [_layout trackAreaHeight];
+      BOOL inRulerArea = p.y < 0 || p.y >= [self rulerTop];
       if (inRulerArea)
         {
           NSString *markerID = [self markerIDAtPoint: p];
@@ -1066,6 +1099,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                              outHitOnEdge: &hitEdge];
   if (hitEdge)
     {
+      [self selectOnlyClipWithID: clip.uniqueID];
       _dragMode = VEDragModeTrim;
       _trimClipID = [clip.uniqueID retain];
       _trimEdge = edge;
@@ -1165,6 +1199,14 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     }
 }
 
+- (void)selectOnlyClipWithID:(NSString *)clipID
+{
+  if ([_selectedClipIDs isEqualToArray: @[ clipID ]])
+    return;
+  self.selectedClipIDs = @[ clipID ];
+  [self notifySelectionChanged];
+}
+
 - (void)mouseUp:(NSEvent *)event
 {
   (void) event;
@@ -1185,8 +1227,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       case VEDragModeMarker:
         [self finishMarkerDrag];
         break;
-      case VEDragModePlayhead:
       case VEDragModeMayMove:
+        /* Several clips stay selected on a press, as they may be dragged
+         * together; a plain click means the one under the pointer. */
+        [self selectOnlyClipWithID: _moveAnchorClipID];
+        break;
+      case VEDragModePlayhead:
       case VEDragModeNone:
         break;
     }
@@ -1331,7 +1377,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   /* Straying into the ruler keeps the clip on its own track rather than
    * sending it to the bottom row. */
-  if (p.y >= 0 && p.y < [_layout trackAreaHeight])
+  if (p.y >= 0 && p.y < [self rulerTop])
     _moveDestTrack = [_layout trackNearestY: p.y];
   else
     {
@@ -2012,7 +2058,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
-  if (p.y < 0 || p.y >= [_layout trackAreaHeight])
+  if (p.y < 0 || p.y >= [self rulerTop])
     return [self rulerMenuAtPoint: p];
   VETrack *rowTrack = nil;
   VEClip *clip = [self clipAtPoint: p outTrack: &rowTrack];
@@ -2127,13 +2173,6 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
 
   CGFloat left = NSMinX([self visibleRect]);
 
-  /* The strip beside the ruler belongs to the headers too, so that no
-   * tick label slides out from under them. */
-  NSRect corner = NSMakeRect(left, [_layout trackAreaHeight],
-                             _layout.headerWidth, [_layout rulerHeight]);
-  [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
-  NSRectFill(corner);
-
   for (VETrack *track in [_layout tracksTopToBottom])
     {
       BOOL current = (track == _currentTrack);
@@ -2175,6 +2214,13 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
                                                         blue: 0.15
                                                        alpha: 1.0]];
     }
+
+  /* The strip beside the ruler belongs to the headers too, so that no
+   * tick label slides out from under them. */
+  NSRect corner = NSMakeRect(left, [self rulerTop],
+                             _layout.headerWidth, [_layout rulerHeight]);
+  [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
+  NSRectFill(corner);
 }
 
 - (void)drawTrackButton:(NSRect)rect
@@ -2326,7 +2372,12 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
     return [NSString stringWithFormat: @"%@: %@", _(@"Media not found"),
                      [missing lastPathComponent]];
   if (!clip.isTitleClip)
-    return [_project assetWithID: clip.assetID].name ?: @"?";
+    {
+      NSString *name = [_project assetWithID: clip.assetID].name ?: @"?";
+      return clip.isFrozen
+        ? [NSString stringWithFormat: @"%@: %@", _(@"Freeze Frame"), name]
+        : name;
+    }
 
   NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
   NSString *text = [clip.titlePayload[VETitleTextKey] ?: @""
@@ -2405,22 +2456,33 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   if (thumbnail != nil && kind != VETrackKindMusic)
     {
       CGFloat thumbHeight = inner.size.height - 4;
-      CGFloat thumbWidth = MIN(thumbHeight, inner.size.width - 8);
+      NSSize picture = [thumbnail size];
+      CGFloat fullWidth = picture.height > 0
+        ? thumbHeight * picture.width / picture.height : 0;
+      CGFloat thumbWidth = MIN(fullWidth, inner.size.width - 8);
       if (thumbWidth > 8)
         {
           NSRect thumbRect = NSMakeRect(inner.origin.x + 2,
                                         inner.origin.y + 2,
                                         thumbWidth, thumbHeight);
+          /* A clip too short for all of it shows the middle. */
+          NSRect part = NSMakeRect(0, 0,
+                                   picture.width * thumbWidth / fullWidth,
+                                   picture.height);
+          part.origin.x = (picture.width - part.size.width) / 2;
           [thumbnail drawInRect: thumbRect
-                        fromRect: NSZeroRect
+                        fromRect: part
                        operation: NSCompositeSourceOver
-                        fraction: 1.0];
+                        fraction: 1.0
+                  respectFlipped: YES
+                           hints: nil];
           textLeft = NSMaxX(thumbRect) + 3;
         }
     }
 
   /* Waveform for audio-bearing clips; music clips get the full body. */
-  if (kind == VETrackKindMusic || (asset != nil && asset.hasAudio))
+  if (!clip.isFrozen
+      && (kind == VETrackKindMusic || (asset != nil && asset.hasAudio)))
     {
       /* Below the name, which nobody could read on top of it. */
       NSRect below = inner;
@@ -2879,7 +2941,7 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   CGFloat x = [_layout xForTime:
     ([_dragMarkerID isEqualToString: marker.uniqueID]
       && _dragMode == VEDragModeMarker) ? _dragMarkerTime : marker.time];
-  CGFloat y = [_layout trackAreaHeight];
+  CGFloat y = [self rulerTop];
   return NSMakeRect(x - kMarkerHalfWidth, y + 2,
                     2 * kMarkerHalfWidth, [_layout rulerHeight] - 4);
 }
@@ -2958,7 +3020,7 @@ static const CGFloat kMarkerHalfWidth = 6.0;
 
 - (void)drawRulerArea
 {
-  CGFloat topY = [_layout trackAreaHeight];
+  CGFloat topY = [self rulerTop];
   CGFloat rulerY = topY;
   CGFloat rulerH = [_layout rulerHeight];
   NSRect rulerRect = NSMakeRect(0, rulerY, self.bounds.size.width, rulerH);
@@ -3020,11 +3082,11 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   CGFloat x = [_layout xForTime: _playheadTime];
   [[NSColor colorWithCalibratedRed: 0.85 green: 0.15 blue: 0.1 alpha: 1.0]
     setFill];
-  NSRectFill(NSMakeRect(x, 0, 1.5, [_layout trackAreaHeight]));
+  NSRectFill(NSMakeRect(x, 0, 1.5, [self rulerTop]));
 
   /* Handle in the ruler strip below the tracks: a rounded tab the user can
    * grab to scrub. */
-  CGFloat topY = [_layout trackAreaHeight];
+  CGFloat topY = [self rulerTop];
   CGFloat handleH = [_layout rulerHeight] - 8;
   CGFloat handleW = 7;
   NSRect handle = NSMakeRect(x - handleW * 0.5, topY + 4, handleW, handleH);

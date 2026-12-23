@@ -10,7 +10,8 @@ APP_SOURCES = \
 	$(wildcard $(APP_ROOT)/Workers/*.m) \
 	$(wildcard $(APP_ROOT)/Views/*.m) \
 	$(wildcard $(APP_ROOT)/Controllers/*.m) \
-	$(wildcard $(APP_ROOT)/Panels/*.m)
+	$(wildcard $(APP_ROOT)/Panels/*.m) \
+	$(wildcard $(APP_ROOT)/Voice/*.m)
 
 APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT) \
@@ -20,7 +21,8 @@ APP_INCLUDE_DIRS = \
 	-I$(APP_ROOT)/Workers \
 	-I$(APP_ROOT)/Views \
 	-I$(APP_ROOT)/Controllers \
-	-I$(APP_ROOT)/Panels
+	-I$(APP_ROOT)/Panels \
+	-I$(APP_ROOT)/Voice
 
 APP_CPPFLAGS = $(shell pkg-config --cflags mlt-framework-7 fftw3 zlib)
 APP_LIBS = $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \

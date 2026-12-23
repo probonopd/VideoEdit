@@ -7,7 +7,7 @@
     <key>name</key>
     <string>Lower Third</string>
     <key>description</key>
-    <string>Name on left, title below, subtle background</string>
+    <string>A name at the lower left</string>
     <key>fontName</key>
     <string>Helvetica</string>
     <key>fontSize</key>
@@ -21,7 +21,11 @@
     <key>alignment</key>
     <string>left</string>
     <key>hasBackground</key>
-    <true/>
+    <false/>
+    <key>positionX</key>
+    <real>0.2</real>
+    <key>positionY</key>
+    <real>0.85</real>
     <key>fadeIn</key>
     <real>0.3</real>
     <key>fadeOut</key>

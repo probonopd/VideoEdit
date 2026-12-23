@@ -17,12 +17,22 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Workers/*.m) \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
-	$(wildcard Panels/*.m)
+	$(wildcard Panels/*.m) \
+	$(wildcard Voice/*.m)
+
+#
+# The application and document icons are drawn in Resources/*.svg; the
+# PNGs are made from them below and may not be there yet.
+#
+ICONS =				Resources/VideoEdit.png \
+	Resources/VideoEditProject.png
+VideoEdit_APPLICATION_ICON =	VideoEdit.png
 
 #
 # Resources: everything under Resources/, except VCS-only files.
 #
-VideoEdit_RESOURCE_FILES =	$(filter-out %/.gitkeep,$(wildcard Resources/*))
+VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
+	$(filter-out %/.gitkeep %.svg,$(wildcard Resources/*)))
 
 #
 # Translations: <Language>.lproj/Localizable.strings; English also gives
@@ -47,9 +57,10 @@ include $(GNUSTEP_MAKEFILES)/application.make
 # before-all is the gnustep-make hook that runs ahead of the resource copy.
 # Declared after application.make so before-all is not the default target.
 #
-before-all:: $(patsubst Resources/Icons/src/%.svg,Resources/Icons/%.png,$(wildcard Resources/Icons/src/*.svg))
+before-all:: $(ICONS) $(patsubst Resources/Icons/src/%.svg,Resources/Icons/%.png,$(wildcard Resources/Icons/src/*.svg))
 
 Resources/Icons/%.png: Resources/Icons/src/%.svg
 	convert -background none -define png:color-type=6 $< -resize 32x32! $@
 
--include GNUmakefile.postamble
+Resources/%.png: Resources/%.svg
+	rsvg-convert -w 256 -h 256 $< -o $@

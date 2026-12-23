@@ -31,6 +31,8 @@
 /* Asks before a folder with many files is imported; it may not be the one
  * the user meant. */
 - (BOOL)confirmImportOfCount:(NSUInteger)count from:(NSString *)folder;
+/* The library entry of a file, nil when it has none. */
+- (VEMediaAsset *)assetForFile:(NSString *)path;
 /* A voice-over that was just recorded: into the library and onto a sound
  * track at this time, as one step. */
 - (void)importVoiceOver:(NSURL *)url atTime:(double)time;

@@ -48,7 +48,8 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   NSArray<VEClip *> *withSound = [timeline selectedClipsWithSound];
   if (IS_ONE_OF(action, @selector(toggleClipMuted:), @selector(setClipVolume:),
                 @selector(toggleClipFadeIn:), @selector(toggleClipFadeOut:),
-                @selector(toggleClipNormalized:), @selector(resetClipVolume:))
+                @selector(toggleClipNormalized:), @selector(resetClipVolume:),
+                @selector(toggleClipVoiceEnhanced:))
       && [withSound count] == 0)
     return _(@"Select a clip that has sound.");
   if (sel_isEqual(action, @selector(resetClipVolume:)))
@@ -183,7 +184,7 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
     return [selected count] == 1 && first.isTitleClip ? nil
       : _(@"Select one title.");
   if (sel_isEqual(action, @selector(locateMissingMedia:)))
-    return [self.veDocument.project hasMissingAssets] ? nil
+    return [[self.veDocument missingFiles] count] > 0 ? nil
       : _(@"No media is missing.");
   if (sel_isEqual(action, @selector(replaceMedia:)))
     return [selected count] == 1 && !first.isTitleClip ? nil

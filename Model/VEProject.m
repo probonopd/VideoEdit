@@ -5,6 +5,7 @@
  */
 
 #import "VEProject.h"
+#import "VEEffect.h"
 #import "VEPreferences.h"
 #import "VESafeFile.h"
 #import "VESubtitle.h"
@@ -243,6 +244,19 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
       if (a.fileURL != nil && a.fileExists == NO)
         [missing addObject: a];
     }
+  return missing;
+}
+
+- (NSArray<NSString *> *)missingEffectFiles
+{
+  NSMutableArray<NSString *> *missing = [NSMutableArray array];
+  for (VEClip *clip in [_timeline allClips])
+    for (VEEffect *effect in clip.effects)
+      if ([effect.filePath length] > 0
+          && ![missing containsObject: effect.filePath]
+          && ![[NSFileManager defaultManager]
+                fileExistsAtPath: effect.filePath])
+        [missing addObject: effect.filePath];
   return missing;
 }
 

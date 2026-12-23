@@ -16,4 +16,5 @@ ADDITIONAL_INCLUDE_DIRS += \
 	-IWorkers \
 	-IViews \
 	-IControllers \
-	-IPanels
+	-IPanels \
+	-IVoice

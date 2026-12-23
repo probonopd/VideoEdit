@@ -51,6 +51,8 @@
 /* Sections stay as they were left, for every clip and project. */
 - (BOOL)isSectionOpen:(NSString *)identifier;
 - (void)setSection:(NSString *)identifier open:(BOOL)open;
+/* Opens a section and scrolls to it, for a command that added to it. */
+- (void)revealSection:(NSString *)identifier;
 
 /* The actions of the controls. */
 - (void)valueChanged:(id)sender;
@@ -63,4 +65,9 @@
 @interface InspectorController (Effects)
 - (void)addEffectWithID:(NSString *)effectID;
 - (void)setFile:(NSString *)path forEffectAtIndex:(NSUInteger)index;
+@end
+
+@interface InspectorController (Voice)
+/* The sound of a clip with Enhance Voice is further than it was. */
+- (void)voiceDidChange;
 @end

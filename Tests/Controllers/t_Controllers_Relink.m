@@ -16,6 +16,9 @@
 #import "VEMediaAsset.h"
 #import "VETimeline.h"
 #import "VEClip.h"
+#import "VEEffect.h"
+#import "VEEffectCatalog.h"
+#import "VECommandStack.h"
 #import "VERecoveryStore.h"
 
 static NSString *TemporaryPath(NSString *name)
@@ -81,6 +84,30 @@ int main(void)
        "and nothing is missing any more");
   PASS([document isDocumentEdited],
        "the relink counts as a change, so it can be saved");
+
+  /* --- a LUT --- */
+  NSString *lut = TemporaryPath(@"warm.cube");
+  [@"LUT_3D_SIZE 2\n" writeToFile: lut atomically: YES
+                         encoding: NSUTF8StringEncoding error: NULL];
+  VEClip *film = [document.project.timeline.mainTrack.clips firstObject];
+  VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"lut"];
+  effect.filePath = @"/gone/warm.cube";
+  [film.effects addObject: effect];
+  NSArray<VEMediaAsset *> *files = [document missingFiles];
+  PASS([files count] == 1
+       && [[[files firstObject].fileURL path] isEqual: @"/gone/warm.cube"],
+       "a missing LUT is asked for like missing media");
+  [document relinkDialog: nil didRelinkAsset: [files firstObject]
+                   toURL: [NSURL fileURLWithPath: lut]];
+  film = [document.project.timeline.mainTrack.clips firstObject];
+  PASS_EQUAL([[film.effects lastObject] filePath], lut,
+             "and the effect reads it from its new place");
+  PASS([[document missingFiles] count] == 0, "then nothing is missing");
+  [document.commandStack undo];
+  film = [document.project.timeline.mainTrack.clips firstObject];
+  PASS_EQUAL([[film.effects lastObject] filePath], @"/gone/warm.cube",
+             "which can be undone");
+  [[NSFileManager defaultManager] removeItemAtPath: lut error: NULL];
 
   [document close];
   [document release];

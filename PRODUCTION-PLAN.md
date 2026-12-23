@@ -241,6 +241,9 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 4. Decided on 2026-12-22: technical terms are not hidden or paraphrased. The interface uses the proper names of the
    industry and explains them in tooltips.
 
+5. Decided on 2026-12-23: showing software on the screen, with or without a spoken commentary, is one of the main uses.
+   Section 13 says what that needs.
+
 ## 12. Reports
 
 ### Phase 0, 2026-12-22
@@ -268,3 +271,83 @@ format. Everything in the non-goals of `SPEC.md` stays there. The aim is fewer, 
 - `JOURNEYS.md` holds 33 findings. The menus Clip, Playback and Help, the clip's context menu and Speed are in place;
   the first round is being repeated with the finished parts.
 - Tooltips had been switched off in the application's own code. They work, and explain the terms of the industry.
+
+## 13. Software demonstrations
+
+Somebody records an application while using it, talks about it or not, cuts out the waiting and the mistakes, and
+exports the film. This is a main use, so it is done as well as import and export, in all six steps of section 3.
+
+Record:
+
+- The entire screen, one window or an area drawn with the mouse; what is recorded is outlined, outside of the picture.
+- VideoEdit gets out of the way: its windows hide after a countdown, and they are never in the recording. A shortcut
+  that works in every application and a small control stop and pause it; how to stop is said before it starts.
+- Microphones are listed by name, with a level meter before and during the recording. The sound of the computer can be
+  recorded too. Each sound is a track of its own, so that the voice can be changed without the rest.
+- The pointer can be left out, or shown larger. What was clicked and pressed is recorded beside the picture, not in it,
+  so that it can be shown, changed or left out afterwards.
+- Sound and picture stay together over an hour. A full disk, an unplugged microphone or a crash leaves a file that opens.
+
+Keystroke captions:
+
+- Shortcuts and named keys appear by themselves as captions while they are used, written as the menus of the desktop
+  write them: the symbols of Control, Option, Shift and Command in this order, then the key, as in Shift-Command-S.
+  Return, Tab, Escape, Delete, Space and the arrows have their symbols too; a modifier with a click counts as well.
+- Plain typing is never recorded or shown, not even in the file beside the picture: a password must not get into a film.
+- They are titles on a title track of their own, in a style made for them (keys on a rounded dark plate, lower middle),
+  so each can be moved, reworded, restyled or deleted, and all of them restyled at once. The same key several times in
+  a row is one caption with a count. They follow the picture when it is cut, moved or played faster.
+- Clicks show as a short ring at the pointer, in a color that can be chosen, and follow trims and speed as well.
+
+Edit and export:
+
+- The recording lands in the film as one step to undo, voice and picture linked in time.
+- Text stays readable: the project takes the frame size and rate of the first recording, and a preset for the export of
+  screen recordings keeps small text sharp.
+- Zoom to a part of the screen and back in a few clicks (Transform with keyframes underneath).
+- Zooms can be suggested where clicks were, each to be accepted, changed or removed.
+- Spotlight: everything but one part of the picture is darkened. Callouts: text with an arrow, and numbered steps.
+- Waiting is found by itself (no input and no change in the picture) and offered to be cut or
+  sped up; the voice can be recorded later over the finished picture (Voice-Over).
+- Something private is covered with Blur or a mask on a part of the picture.
+
+## 14. Enhance Voice
+
+One switch that makes a spoken recording sound right: a checkbox "Enhance Voice" on the clip with the presets Light,
+Medium and Strong. The stages behind it are named and explained in its tooltip and under Details, where each can be
+switched off: High-Pass Filter, Noise Reduction, Expander, Leveler, Compressor, De-Esser, Loudness,
+Limiter.
+
+Built and measured on 2026-12-23 with 13 noisy recordings of three sentences at different distances (real and synthetic
+voices; hiss, hum, fan, keyboard, echo, street) and 4 clean ones, FFmpeg 7.1:
+
+| | Before | Light | Medium | Strong |
+| --- | --- | --- | --- | --- |
+| Difference between the loudest and the quietest sentence | 15.0 dB | 3.5 dB | 2.1 dB | 1.2 dB |
+| Loudest pause | -41.7 dB | -50.0 dB | -54.4 dB | -59.2 dB |
+| Likeness to the clean voice (PESQ, 1 to 4.6) | 1.89 | 2.34 | 2.37 | 2.36 |
+| The same for a voice that was clean already | 4.64 | 4.40 | 4.37 | 4.28 |
+
+The loudness is -16 LUFS as heard from two loudspeakers, the highest peak -1.5 dB, and nothing is moved or longer. Ten
+minutes of mono take about 17 s of one 2.1 GHz server core, 19 s on the clock of a busy machine, which is 32 times real
+time; 70 percent of it is the noise reduction. Real stereo, with different sound on both sides, takes twice that. The stages and their numbers are in `Voice/README.md` and `Voice/VoiceEnhanceChain.m`.
+FFmpeg's `deesser` changed nothing that could be measured, so the De-Esser is a compressor for what lies above 5 kHz.
+
+Decisions:
+
+- Noise reduction is RNNoise through FFmpeg's `arnndn`. DeepFilterNet cleans better, above all keyboard noise, but
+  needs about ten times the processor time in a published comparison and is another program to install.
+- The sound is processed once, in the background, into a cache file that playback and export use; the original is never
+  changed. MLT discards sound from FFmpeg filters that deliver blocks of their own length, so the denoiser cannot
+  run inside of playback, and like this playback costs nothing, seeking is exact and slow computers can keep up.
+- Until the file is ready the original is heard and the clip says so. Export waits for it, and a failure is an error, never
+  a film with unprocessed sound.
+- Fast: at least 20 times real time on the machine above for the usual mono recording.
+- While recording (a plus, not a must): the same chain without the measured gain can run in the recording's FFmpeg. The
+  untouched microphone sound is always kept as well.
+- Reuse: everything that is not about VideoEdit lives in `Voice/`, a folder that another application can copy: settings,
+  presets, the stages, the FFmpeg arguments, the passes, progress and cancelling, the model file with its licence, its
+  own tests and a README. It uses Foundation and the `ffmpeg` program, and no class of VideoEdit and nothing of MLT. The
+  clip setting, the cache, the inspector and the engine are connected to it from outside.
+
+Still to be judged by ear: everything above is measured, and nobody has listened yet.

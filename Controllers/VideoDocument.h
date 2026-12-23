@@ -9,6 +9,7 @@
 
 @class VEProject;
 @class VECommandStack;
+@class VEMediaAsset;
 @class VEMediaEngine;
 @class MainWindowController;
 @class InspectorController;
@@ -17,6 +18,7 @@
 @class ViewerController;
 @class VERecoveryStore;
 @class VERecoveryRecord;
+@class VEVoicePreparation;
 
 @interface VideoDocument : NSDocument <VERelinkDialogDelegate>
 {
@@ -30,6 +32,7 @@
   ViewerController *_viewerController;
   VERecoveryStore *_recoveryStore;
   NSString *_recoveryIdentifier;
+  VEVoicePreparation *_voicePreparation;
   BOOL _isDirty;
   BOOL _needsRelinkPrompt;
   BOOL _savePanelIsUp;
@@ -57,6 +60,8 @@
 
 /* Asks where the media is that was not found, if there is any. */
 - (void)showRelinkDialog;
+/* The assets whose file is gone, and one for every missing LUT. */
+- (NSArray<VEMediaAsset *> *)missingFiles;
 /* Makes the film and the library again with files that were found. */
 - (void)showRelinkedMedia;
 

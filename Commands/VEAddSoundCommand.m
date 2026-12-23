@@ -18,7 +18,10 @@
   double _start;
   double _end;
   VETrack *_addedTrack;
+  VETrackKind _trackKind;
 }
+
+@synthesize trackKind = _trackKind;
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                            clips:(NSArray<VEClip *> *)clips
@@ -30,6 +33,7 @@
   if (self != nil)
     {
       _timeline = timeline;
+      _trackKind = VETrackKindMusic;
       _preferredTrackID = [trackID copy];
       _start = _end = time;
       NSMutableArray<VEClip *> *placed = [NSMutableArray array];
@@ -73,7 +77,7 @@
   if (preferred != nil && [self isFree: preferred])
     return preferred;
   for (VETrack *track in _timeline.tracks)
-    if (track.kind == VETrackKindMusic && [self isFree: track])
+    if (track.kind == _trackKind && [self isFree: track])
       return track;
   return nil;
 }
@@ -86,8 +90,9 @@
     return NO;
   VETrack *track = [self freeTrack];
   if (track == nil && _addedTrack == nil)
-    _addedTrack = [[_timeline addTrackOfKind: VETrackKindMusic
-                                  mediaType: VETrackMediaTypeAudio] retain];
+    _addedTrack = [[_timeline addTrackOfKind: _trackKind
+      mediaType: _trackKind == VETrackKindMusic
+                   ? VETrackMediaTypeAudio : VETrackMediaTypeVideo] retain];
   else if (track == nil)
     [_timeline addTrack: _addedTrack];
   for (VEClip *clip in _clips)

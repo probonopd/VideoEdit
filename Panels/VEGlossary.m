@@ -41,6 +41,9 @@
     @[ _(@"Cross Dissolve"),
        _(@"One picture melts into the next. Softens a cut or shows that time "
          @"has passed.") ],
+    @[ _(@"De-Esser"),
+       _(@"Turns down sharp S and T sounds of a voice and leaves the "
+         @"rest of it alone.") ],
     @[ _(@"Dip to Black"),
        _(@"The first clip goes to black and the next one comes out of it. "
          @"Usual between two scenes.") ],
@@ -50,6 +53,13 @@
     @[ _(@"Ducking"),
        _(@"Music becomes quieter by itself while somebody speaks, so that "
          @"the words can be understood.") ],
+    @[ _(@"Enhance Voice"),
+       _(@"Cleans, levels and limits a spoken recording with one click. "
+         @"Made of the steps that a sound engineer takes, each of which "
+         @"can be switched off.") ],
+    @[ _(@"Expander"),
+       _(@"The opposite of a compressor: makes what is quiet already "
+         @"even quieter, such as the pauses between words.") ],
     @[ _(@"Flip Horizontally"),
        _(@"Swaps left and right, like a mirror.") ],
     @[ _(@"Flip Vertically"), _(@"Swaps top and bottom.") ],
@@ -75,6 +85,9 @@
     @[ _(@"Hard Cut"),
        _(@"One clip follows the other without a transition. Right for most "
          @"cuts of a film.") ],
+    @[ _(@"High-Pass Filter"),
+       _(@"Lets high sounds pass and takes away the low ones: rumble, "
+         @"footsteps and wind.") ],
     @[ _(@"In Point"),
        _(@"Where the part of a shot begins that goes into the film. Set it "
          @"in the viewer before adding the shot.") ],
@@ -84,6 +97,13 @@
     @[ _(@"Keyframe"),
        _(@"A value at one moment, such as a volume or a position. Between two "
          @"keyframes the value changes smoothly from one to the other.") ],
+    @[ _(@"Leveler"),
+       _(@"Slowly turns the volume up and down so that a speaker stays "
+         @"equally loud over minutes. A compressor does the same within "
+         @"a word.") ],
+    @[ _(@"Limiter"),
+       _(@"Holds back the highest peaks so that nothing gets louder "
+         @"than a fixed level and distorts.") ],
     @[ _(@"LUT"),
        _(@"Lookup table: a file that says for every color which one takes "
          @"its place. Cameras and colorists use them to pass on a look.") ],
@@ -100,6 +120,9 @@
        _(@"Turns the sound down while it is quieter than -35 dB, which "
          @"removes hiss and hum in pauses. It does not take noise out of "
          @"speech.") ],
+    @[ _(@"Noise Reduction"),
+       _(@"Takes hiss, hum and fans out of speech. Unlike a noise gate "
+         @"it works while somebody speaks, too.") ],
     @[ _(@"Normalize Loudness"),
        _(@"Brings the clip to the average loudness of television, so that "
          @"clips from different sources are equally loud.") ],

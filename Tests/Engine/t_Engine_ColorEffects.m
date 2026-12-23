@@ -15,6 +15,7 @@
 
 #import "../../Engine/VEMediaEngine.h"
 #import "../../Engine/VEMLTEngine.h"
+#import "../../Engine/VEClipFilters.h"
 #import "../../Model/VEClip.h"
 #import "../../Model/VEEffect.h"
 #import "../../Model/VEEffectCatalog.h"
@@ -105,6 +106,18 @@ int main(void)
   PASS(brightLuma > plainLuma + 3.0,
        "raising the exposure brightens the picture (%.1f to %.1f)",
        plainLuma, brightLuma);
+
+  VEProject *switchedOff = redProject(@"exposure", @"stops", 1.5);
+  VEClip *offClip = [switchedOff.timeline.mainTrack.clips firstObject];
+  offClip.effects[0].enabled = NO;
+  PASS(fabs(VETestMeanLuminance(renderWith(switchedOff)) - plainLuma) < 0.5,
+       "an effect that is switched off changes nothing");
+  VEEffect *missing = [VEEffectCatalog freshEffectWithID: @"lut"];
+  missing.filePath = @"/nowhere/look.cube";
+  missing.enabled = NO;
+  [offClip.effects addObject: missing];
+  PASS([[VEClipFilters unreadableEffectFilesOfClip: offClip] count] == 0,
+       "and its file is not missed");
 
   NSImage *darker = renderWith(redProject(@"exposure", @"stops", -1.5));
   PASS(VETestMeanLuminance(darker) < plainLuma - 3.0,

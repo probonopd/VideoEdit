@@ -175,6 +175,53 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   [window makeFirstResponder: nil];
 }
 
+/* Whoever works with the keyboard goes on where he was when the controls
+ * are made anew: the names of the section or row and of its control. */
+- (NSString *)pathOfFocus
+{
+  id focus = [[_panel window] firstResponder];
+  if ([focus isKindOfClass: [NSTextView class]] && [focus isFieldEditor])
+    focus = [focus delegate];
+  NSString *section = [self sectionOfHeaderControl: focus];
+  if (section != nil)
+    return [NSString stringWithFormat: @"%@/%lu", section, (unsigned long)
+      [_headers[section] indexOfObjectIdenticalTo: focus]];
+  VEInspectorRow *row = [self rowOfControl: focus];
+  for (NSString *name in @[ @"slider", @"field", @"popup", @"button",
+                            @"upButton", @"downButton", @"removeButton" ])
+    if (row != nil && [row valueForKey: name] == focus)
+      return [NSString stringWithFormat: @"%@/%@", row.identifier, name];
+  return nil;
+}
+
+/* An effect that was moved is found by its name, without the number of its
+ * place, and at the end of the list its checkbox stands in for the arrow.
+ * nil when the control is gone or can do nothing now. */
+- (NSView *)controlAtPath:(NSString *)path
+{
+  NSString *name = [path lastPathComponent];
+  NSString *owner = [path stringByDeletingLastPathComponent];
+  NSControl *control = nil;
+  if (_headers[owner] != nil)
+    control = (NSControl *)_headers[owner][[name integerValue]];
+  else
+    {
+      VEInspectorRow *found = [self rowNamed: owner];
+      NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet];
+      NSArray *parts = [owner componentsSeparatedByCharactersInSet: digits];
+      for (VEInspectorSection *section in _sections)
+        for (VEInspectorRow *row in section.rows)
+          if (found == nil && [[row.identifier
+                componentsSeparatedByCharactersInSet: digits]
+                  isEqualToArray: parts])
+            found = row;
+      control = [found valueForKey: name];
+      if (control != nil && ![control isEnabled])
+        control = found.button;
+    }
+  return [control isEnabled] ? control : nil;
+}
+
 /* The rows several clips share: those of the first one that every other
  * clip has as well. */
 - (NSArray<VEInspectorSection *> *)sectionsForSelection
@@ -223,11 +270,14 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
    * typing at and the part that is scrolled into view. */
   if (![structure isEqualToString: _structure])
     {
+      NSString *focus = [self pathOfFocus];
       [self forgetControls];
       ASSIGN(_sections, sections);
       ASSIGNCOPY(_structure, structure);
       [self buildControls];
       [self layoutControls];
+      if (focus != nil)
+        [[_panel window] makeFirstResponder: [self controlAtPath: focus]];
     }
   [self showValuesExceptIn: nil];
 }
@@ -311,6 +361,34 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   sections[identifier] = @(open);
   [defaults setObject: sections forKey: kOpenSectionsKey];
   [self refresh];
+}
+
+- (void)revealSection:(NSString *)identifier
+{
+  if (![self isSectionOpen: identifier])
+    [self setSection: identifier open: YES];
+  CGFloat top = 0.0, bottom = 0.0;
+  BOOL found = NO;
+  for (VEInspectorSection *section in _sections)
+    {
+      CGFloat y = NSMaxY([_headers[section.identifier]
+                           [VEInspectorHeaderTriangle] frame]);
+      if (found && section.parentIdentifier == nil)
+        {
+          bottom = y;
+          break;
+        }
+      if ([section.identifier isEqualToString: identifier])
+        {
+          top = y;
+          found = YES;
+        }
+    }
+  if (!found)
+    return;
+  CGFloat height = MIN(top - bottom, NSHeight([_contentView visibleRect]));
+  [_contentView scrollRectToVisible:
+    NSMakeRect(0.0, top - height, NSWidth([_contentView frame]), height)];
 }
 
 - (NSString *)sectionOfHeaderControl:(id)control
@@ -503,8 +581,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   VEInspectorRow *row = [self rowOfControl: sender];
   /* The action may take the row away. */
   [[row retain] autorelease];
-  if (row.perform != nil)
-    row.perform(sender);
+  [row performActionOfButton: sender];
 }
 
 #pragma mark - Notes

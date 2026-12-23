@@ -638,7 +638,9 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
              [thumbnail drawInRect: drawRect
                          fromRect: NSZeroRect
                         operation: NSCompositeSourceOver
-                         fraction: 1.0];
+                         fraction: 1.0
+                   respectFlipped: YES
+                            hints: nil];
            } @catch (NSException *exc) {
              /* BadPixmap or other X11 error - draw placeholder instead */
              thumbnail = nil;

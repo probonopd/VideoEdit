@@ -20,6 +20,7 @@
 #import "VEClipStateCommand.h"
 #import "VESpeedDialog.h"
 #import "VEDurationDialog.h"
+#import "VEVoiceCache.h"
 
 const double VEMinimumSpeed = 0.1;
 const double VEMaximumSpeed = 20.0;
@@ -356,9 +357,18 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (BOOL)isNormalized:(VEClip *)clip
 {
   for (VEAudioEffect *effect in clip.audioEffects)
-    if (effect.effectType == VEAudioEffectTypeNormalize)
+    if (effect.enabled && effect.effectType == VEAudioEffectTypeNormalize)
       return YES;
   return NO;
+}
+
+- (void)setEnhancesVoiceForSelectedClips:(BOOL)enhances
+{
+  [self changeClips: [self selectedClipsWithSound]
+              named: _(@"Enhance Voice")
+           mutation: ^(VEClip *clip) {
+             [VEVoiceRequest setEnhancesVoice: enhances ofClip: clip];
+           }];
 }
 
 - (void)setNormalizedForSelectedClips:(BOOL)normalized
@@ -507,7 +517,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];
-  [panel setAllowedFileTypes: @[ @"cube", @"3dl", @"dat", @"m3d" ]];
+  [panel setAllowedFileTypes: [VEEffectCatalog lookupTableFileTypes]];
   if ([panel runModal] == NSOKButton && [panel URL] != nil)
     [self addEffectWithIDToSelectedClips: effectID file: [[panel URL] path]];
 }

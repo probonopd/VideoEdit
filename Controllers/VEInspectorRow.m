@@ -13,6 +13,7 @@ static const CGFloat kControlGap = 6.0;
 static const CGFloat kFieldWidth = 66.0;
 static const CGFloat kLongTextHeight = 72.0;
 static const CGFloat kRemoveButtonWidth = 76.0;
+static const CGFloat kArrowWidth = 24.0;
 /* How close to its neutral value a slider catches, as a part of its way. */
 static const double kCatch = 0.015;
 
@@ -107,7 +108,9 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 }
 
 @synthesize identifier = _identifier, kind = _kind, label = _label;
-@synthesize buttonToolTip = _buttonToolTip;
+@synthesize moveUp = _moveUp, moveDown = _moveDown;
+@synthesize upButton = _upButton, downButton = _downButton;
+@synthesize removeButton = _removeButton;
 @synthesize toolTip = _toolTip, undoName = _undoName, enabled = _enabled;
 @synthesize sharable = _sharable, value = _value, change = _change;
 @synthesize command = _command, perform = _perform, intercept = _intercept;
@@ -180,7 +183,8 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [_identifier release];
   [_label release];
   [_toolTip release];
-  [_buttonToolTip release];
+  [_moveUp release];
+  [_moveDown release];
   [_undoName release];
   [_value release];
   [_change release];
@@ -196,9 +200,10 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 - (NSString *)structure
 {
-  return [NSString stringWithFormat: @"%@|%ld|%@|%d|%g|%g|%@|%@",
+  return [NSString stringWithFormat: @"%@|%ld|%@|%d|%g|%g|%@|%@|%d%d",
                    _identifier, (long)_kind, _label, _enabled, _minimum,
-                   _maximum, _defaultValue, _format];
+                   _maximum, _defaultValue, _format, _moveUp != nil,
+                   _moveDown != nil];
 }
 
 #pragma mark - Building
@@ -253,6 +258,19 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [button setTarget: target];
   [button setAction: action];
   [view addSubview: button];
+  return button;
+}
+
+- (NSButton *)addArrow:(NSString *)image
+                toView:(NSView *)view
+                target:(id)target
+                action:(SEL)action
+{
+  NSButton *button = [self addButtonWithTitle: @"" type: NSMomentaryPushButton
+                                       toView: view target: target
+                                       action: action];
+  [button setImage: [NSImage imageNamed: image]];
+  [button setImagePosition: NSImageOnly];
   return button;
 }
 
@@ -317,13 +335,25 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
         break;
 
       case VEInspectorRowHeading:
-        _labelField = [self addLabel: _label toView: view];
-        [_labelField setFont: [NSFont boldSystemFontOfSize: 11]];
-        _button = [self addButtonWithTitle: _(@"Remove")
-                                      type: NSMomentaryPushButton
+        _button = [self addButtonWithTitle: _label type: NSSwitchButton
                                     toView: view target: target
-                                    action: buttonAction];
-        [_button setToolTip: _buttonToolTip];
+                                    action: valueAction];
+        [_button setFont: [NSFont boldSystemFontOfSize: 11]];
+        _upButton = [self addArrow: @"common_ArrowUp" toView: view
+                            target: target action: buttonAction];
+        [_upButton setEnabled: _moveUp != nil];
+        [_upButton setToolTip:
+          _(@"Apply this effect earlier. Effects work one after the other, so their order can change the result")];
+        _downButton = [self addArrow: @"common_ArrowDown" toView: view
+                              target: target action: buttonAction];
+        [_downButton setEnabled: _moveDown != nil];
+        [_downButton setToolTip:
+          _(@"Apply this effect later. Effects work one after the other, so their order can change the result")];
+        _removeButton = [self addButtonWithTitle: _(@"Remove")
+                                            type: NSMomentaryPushButton
+                                          toView: view target: target
+                                          action: buttonAction];
+        [_removeButton setToolTip: _(@"Take this effect off the clip")];
         break;
 
       case VEInspectorRowNote:
@@ -350,7 +380,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
         [[_textView textContainer] setWidthTracksTextView: YES];
         [_textView setFont: RowFont()];
         [_textView setRichText: NO];
-        [_textView setToolTip: _toolTip];
+        [_textScroller setToolTip: _toolTip];
         [_textView setDelegate: target];
         [_textScroller setDocumentView: _textView];
         [view addSubview: _textScroller];
@@ -360,8 +390,9 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 - (void)forgetControls
 {
-  NSControl *controls[] = { _labelField, _slider, _field, _popup, _button };
-  for (int i = 0; i < 5; i++)
+  NSControl *controls[] = { _labelField, _slider, _field, _popup, _button,
+                            _upButton, _downButton, _removeButton };
+  for (int i = 0; i < 8; i++)
     {
       [controls[i] setTarget: nil];
       [controls[i] removeFromSuperview];
@@ -373,6 +404,9 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   DESTROY(_field);
   DESTROY(_popup);
   DESTROY(_button);
+  DESTROY(_upButton);
+  DESTROY(_downButton);
+  DESTROY(_removeButton);
   DESTROY(_textView);
   DESTROY(_textScroller);
   DESTROY(_shownText);
@@ -382,7 +416,17 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 {
   return control != nil
     && (control == _slider || control == _field || control == _popup
-        || control == _button || control == _textView);
+        || control == _button || control == _textView
+        || control == _upButton || control == _downButton
+        || control == _removeButton);
+}
+
+- (void)performActionOfButton:(id)button
+{
+  void (^action)(id sender) = button == _upButton ? _moveUp
+    : button == _downButton ? _moveDown : _perform;
+  if (action != nil)
+    action(button);
 }
 
 #pragma mark - Values
@@ -442,13 +486,15 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
       else
         [_popup selectItemAtIndex: index];
     }
-  if (_kind == VEInspectorRowCheckbox)
+  if (_kind == VEInspectorRowCheckbox || _kind == VEInspectorRowHeading)
     {
       /* A click never gives back the mixed state. */
       [_button setAllowsMixedState: value == nil];
       [_button setState: value == nil ? NSMixedState
                           : [value boolValue] ? NSOnState : NSOffState];
     }
+  if (_kind == VEInspectorRowNote)
+    [_labelField setStringValue: value ?: @""];
   if (_textView != nil && ![[_textView string] isEqualToString: value ?: @""])
     [_textView setString: value ?: @""];
 }
@@ -511,8 +557,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 - (CGFloat)labelWidth
 {
-  if (_labelField == nil || _kind == VEInspectorRowNote
-      || _kind == VEInspectorRowHeading)
+  if (_labelField == nil || _kind == VEInspectorRowNote)
     return 0.0;
   return ceil([[_labelField cell] cellSize].width);
 }
@@ -557,11 +602,21 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
         [_button setFrame: NSMakeRect(left, y, width, height)];
         break;
       case VEInspectorRowHeading:
-        [_labelField setFrame:
-          NSMakeRect(left, y - 3.0, width - kRemoveButtonWidth - kControlGap,
-                     height)];
-        [_button setFrame: NSMakeRect(right - kRemoveButtonWidth, y,
-                                      kRemoveButtonWidth, height)];
+        {
+          CGFloat buttons = right - kRemoveButtonWidth - 2.0 * kArrowWidth;
+          CGFloat end = buttons - kControlGap;
+          BOOL fits = [[_button cell] cellSize].width <= end - left;
+          [_button setFrame:
+            NSMakeRect(left, y, (fits ? end : right) - left, height)];
+          /* A long name keeps its line to itself. */
+          if (!fits)
+            y -= kRowGap + height;
+          [_upButton setFrame: NSMakeRect(buttons, y, kArrowWidth, height)];
+          [_downButton setFrame: NSMakeRect(buttons + kArrowWidth, y,
+                                            kArrowWidth, height)];
+          [_removeButton setFrame: NSMakeRect(right - kRemoveButtonWidth, y,
+                                              kRemoveButtonWidth, height)];
+        }
         break;
       case VEInspectorRowNote:
         [_labelField setFrame: NSMakeRect(left, y, width, height)];
