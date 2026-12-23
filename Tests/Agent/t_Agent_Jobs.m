@@ -102,6 +102,30 @@ main (void)
           && [[jobs answerForJob: shown][@"cancelledBy"] isEqual: @"user"]
           && [jobs shownJob] == nil,
         "the answer says that the user stopped it");
+
+  __block int said = -1;
+  NSString *asking = [jobs startJobNamed: @"import" cancel: ^{}];
+  [jobs askInJob: asking question: @"May it?" explanation: @"Why"
+            note: @"Waiting for the user" answer: ^(BOOL yes) { said = yes; }];
+  PASS_EQUAL ([jobs shownJob], (@{ @"job": asking, @"title": @"May it?",
+    @"explanation": @"Why" }), "a question is shown at once");
+  PASS ([[jobs answerForJob: asking][@"waitingFor"] isEqual: @"user"]
+          && [[jobs answerForJob: asking][@"waitingNote"]
+               isEqual: @"Waiting for the user"],
+        "the assistant is told what the job waits for");
+  [jobs answerQuestionOfJob: asking allowed: YES];
+  [jobs answerQuestionOfJob: asking allowed: NO];
+  PASS (said == 1 && [jobs answerForJob: asking][@"waitingFor"] == nil
+          && ![[jobs shownJob][@"title"] isEqual: @"May it?"],
+        "one answer ends it");
+  said = -1;
+  [jobs askInJob: asking question: @"Again?" explanation: @"Why" note: @"w"
+          answer: ^(BOOL yes) { said = yes; }];
+  [jobs cancelJob: asking];
+  [jobs answerQuestionOfJob: asking allowed: YES];
+  PASS (said == -1 && [jobs shownJob][@"explanation"] == nil,
+        "a job that is cancelled asks nothing more");
+  [jobs finishJob: asking result: nil];
   PASS ([jobs answerForJob: @"job-9999"] == nil, "there is no such job");
   [arp release];
   return 0;

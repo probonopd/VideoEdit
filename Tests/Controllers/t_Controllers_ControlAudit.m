@@ -39,6 +39,7 @@
 #import "VEMediaAsset.h"
 #import "VEMediaBrowserView.h"
 #import "VEMixerPanel.h"
+#import "VEConnectPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEProject.h"
 #import "VERecoveryStore.h"
@@ -653,6 +654,8 @@ int main(void)
   PANEL(@"Record Voice-Over", [[VECapturePanel sharedPanel] window]);
   [[VEPreferencesPanel sharedPanel] show];
   PANEL(@"Preferences", [[VEPreferencesPanel sharedPanel] window]);
+  [[VEConnectPanel sharedPanel] show];
+  PANEL(@"Connect an Assistant", [[VEConnectPanel sharedPanel] window]);
   [[VEHelpPanel sharedPanel] showGuide];
   PANEL(@"Help", [VEHelpPanel sharedPanel].window);
 

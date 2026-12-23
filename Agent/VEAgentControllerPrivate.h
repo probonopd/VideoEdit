@@ -13,6 +13,8 @@
 
 - (VideoDocument *)documentWithID:(NSString *)identifier
                             error:(NSError **)error;
+/* Who asks at the moment, see VEAgentServer. */
+- (NSString *)currentClient;
 /* The answer with the id and the revision of the film. */
 - (NSDictionary *)answer:(NSDictionary *)answer
                  forFilm:(VideoDocument *)film;

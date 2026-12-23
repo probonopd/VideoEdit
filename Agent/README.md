@@ -10,16 +10,22 @@ fit together is in `DESIGN.md`.
    **Allow AI Agent Control**. Below the picture the window says
    **AI Agent Control: On** from now on. Clicking that opens the
    preferences again.
-2. Click **Copy Connection Command**. It copies the path of `videoedit-mcp`
-   in the installed application.
-3. Enter that command in your AI application where it asks for an MCP server
-   that runs on this computer (transport: stdio). It has no arguments.
+2. Click **Connect an Assistant...** and choose how your AI application takes
+   in an MCP server: with a command in a terminal, with an entry in a settings
+   file, or with the path of the program. **Copy** gives you the text; the
+   window says what to do with it.
+3. Click **Test Connection**. It starts `videoedit-mcp` as the AI application
+   will, asks it for the film and says what works or what is missing.
 
 **Allow Pictures of the Film** is a setting of its own. Without it, the
 assistant gets words and numbers only.
 
-The provider of the AI receives what the assistant reads: names of files,
-titles, subtitles, the times of all clips, and pictures if you allow them.
+When the AI is a service on the Internet, its provider receives what the
+assistant reads: names of files and where they are, also of those it imports,
+titles, subtitles, the times of all clips, and a description in words of what
+happens in the pictures and the sound: cuts, silence, windows that open, that
+something is typed (never the text), clicks and shortcuts. Pictures only if
+you allow them.
 
 ### Registering it with a client
 
@@ -42,8 +48,8 @@ on that begin with `initialize`.
 
 ## What an assistant can and cannot do
 
-- Every change is one step in **Edit > Undo**, with a name, and is shown in
-  the window for some seconds. The assistant can take back its own last step,
+- Every change to the film is one step in **Edit > Undo**, with a name, and is
+  shown in the window for some seconds. Files that it saved or exported stay. The assistant can take back its own last step,
   never one of yours.
 - It has to name the revision of the film that it has read. When you have
   changed something since, its change is refused and it reads again.
@@ -53,6 +59,9 @@ on that begin with `initialize`.
 - It can take files on this computer into the media library, and write the
   film into a new file with the same presets as **File > Export**. Turning
   the preference off stops both at once.
+- Before it imports from a folder that the film does not use yet, you are asked
+  beside **AI Agent Control: On**: **Allow** or **Do Not Allow**, once for each
+  folder and connection. A folder inside an allowed one is a folder of its own.
 - What takes longer than a moment is shown beside **AI Agent Control: On**
   with a bar and **Cancel**. The assistant is told that you stopped it.
 - It can open an empty film in a window of its own, never in the place of
@@ -86,10 +95,14 @@ longest is closed. The error codes are in `DESIGN.md`.
 `document` is the id of a film as long as its window is open, `revision` rises
 with every change, undo and redo. A request that changes something may carry a
 `requestId`: sent again with the same one it is not carried out twice.
+A request may name a `session` beside its `id`, 16 to 64 characters that nobody
+can guess: what the user has allowed holds for it. `videoedit-mcp` makes one up
+when it starts; without one each connection is a session.
 
 Longer work answers with `{"job": ..., "state": "running", "progress": 0.2}`;
 the method `job` says how far it is and has the result at the end, `cancelJob`
-stops it. A job that was `cancelled` has `cancelledBy`: `user` or `assistant`.
+stops it. While the user is asked something it has `waitingFor`: `user` and a
+`waitingNote`. A job that was `cancelled` has `cancelledBy`: `user` or `assistant`.
 Whoever adds a job tells `VEAgentJobs` with `showJob:title:` what the user
 sees of it; for the methods of `VEAgentReader` the controller does that.
 
@@ -102,3 +115,5 @@ the tools of `videoedit-mcp` are made from these tables;
 tool. Keep those few: assistants choose badly from long lists.
 
 Tests are in `Tests/Agent`. They use a socket in a temporary folder.
+`Tests/Agent/mcp-schema.py` checks the answers of `videoedit-mcp` against the
+official schema of the protocol; run it after a change of that file.

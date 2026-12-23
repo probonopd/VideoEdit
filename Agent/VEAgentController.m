@@ -9,6 +9,7 @@
 #import "TimelineController.h"
 #import "VEAgentEditor.h"
 #import "VEAgentExport.h"
+#import "VEAgentFolders.h"
 #import "VEAgentImport.h"
 #import "VEAgentJobs.h"
 #import "VEAgentMethods.h"
@@ -154,6 +155,7 @@ static const NSUInteger kAnswersKept = 64;
       _server = nil;
       [self setProblem: nil];
       [[VEAgentJobs sharedJobs] cancelAllJobs];
+      [[VEAgentFolders sharedFolders] forgetAnswers];
     }
   [VEPreferences sharedPreferences].agentControlAllowed = allowed;
   [self announceStatus];
@@ -167,10 +169,15 @@ static const NSUInteger kAnswersKept = 64;
   [_server stop];
 }
 
+- (NSString *)connectionProgram
+{
+  return [[NSBundle mainBundle] pathForResource: @"videoedit-mcp"
+                                         ofType: nil];
+}
+
 - (NSString *)connectionCommand
 {
-  NSString *path = [[NSBundle mainBundle] pathForResource: @"videoedit-mcp"
-                                                   ofType: nil];
+  NSString *path = [self connectionProgram];
   NSMutableCharacterSet *plain =
     [[[NSCharacterSet alphanumericCharacterSet] mutableCopy] autorelease];
   [plain addCharactersInString: @"/._-+"];
@@ -183,6 +190,11 @@ static const NSUInteger kAnswersKept = 64;
 }
 
 #pragma mark - Requests
+
+- (NSString *)currentClient
+{
+  return _server.currentClient ?: @"VideoEdit";
+}
 
 - (id)agentServer:(VEAgentServer *)server
        callMethod:(NSString *)method

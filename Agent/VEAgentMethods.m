@@ -167,7 +167,9 @@ static NSString * const kInstructions =
                   @"stay where they are. Answers with a job; its result has "
                   @"the ids of the media, and the files that could not be "
                   @"read. They are not in the film until a clip is made of "
-                  @"them with apply_changes."
+                  @"them with apply_changes. The user is asked in the window "
+                  @"before files of a folder come in that the film does not "
+                  @"use yet."
       properties: @{ @"document": [self document],
                      @"paths": @{ @"type": @"array", @"minItems": @1,
                        @"items": @{ @"type": @"string" }, @"description":
@@ -236,7 +238,9 @@ static NSString * const kInstructions =
         required: @[ @"document" ]],
     [self method: @"job" tool: @"job" title: @"Progress of a Job" changes: NO
      description: @"How far a job is, and its result when it is done. With "
-                  @"cancel it is told to stop."
+                  @"cancel it is told to stop. \"waitingFor\": \"user\" "
+                  @"means that it goes on when they have answered in the "
+                  @"window of VideoEdit; waitingNote says what."
       properties: @{ @"job": [self string: @"The id of the job"],
                      @"cancel": @{ @"type": @"boolean", @"description":
                        @"true to stop it" } }

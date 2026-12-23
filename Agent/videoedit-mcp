@@ -17,8 +17,10 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import secrets
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -52,8 +54,14 @@ class ProtocolError(Exception):
 
 class Server:
     def __init__(self):
-        self.client = videoeditctl.Client()
+        self.client = videoeditctl.Client(session=secrets.token_hex(16))
         self.table = None
+        # The requests that wait for a job, by their id; an event says that
+        # the client has cancelled one.
+        self.waiting = {}
+        self.threads = []
+        self.closing = threading.Event()
+        self.lock = threading.Lock()
 
     # Tools
 
@@ -77,21 +85,42 @@ class Server:
             raise ProtocolError(-32602, "Unknown tool: %s" % name)
         try:
             answer = self.client.call(method, arguments)
-            answer = self.wait_for_job(answer)
-            return self.tool_result(answer)
         except videoeditctl.VideoEditError as e:
-            text = e.message
-            if e.data is not None:
-                text += "\n" + json.dumps(e.data, ensure_ascii=False)
-            return {"content": [{"type": "text", "text": text}], "isError": True}
+            return self.tool_error(e)
+        if not self.is_running(answer) or (method != "job" and "waitingFor" in answer):
+            return self.tool_result(answer)
+        return lambda cancelled: self.wait_for_job(answer, method != "job", cancelled)
 
-    def wait_for_job(self, answer):
+    @staticmethod
+    def tool_error(error):
+        text = error.message
+        if error.data is not None:
+            text += "\n" + json.dumps(error.data, ensure_ascii=False)
+        return {"content": [{"type": "text", "text": text}], "isError": True}
+
+    @staticmethod
+    def is_running(answer):
+        return isinstance(answer, dict) and "job" in answer and answer.get("state") in ("running", "cancelling")
+
+    def wait_for_job(self, answer, own, cancelled):
+        """The answer about a job at its end, or as it is after a while. A job that the
+        cancelled request has begun itself is stopped."""
+        job = answer["job"]
         end = time.monotonic() + JOB_WAIT
-        while (isinstance(answer, dict) and "job" in answer and answer.get("state") in ("running", "cancelling")
-               and time.monotonic() < end):
-            time.sleep(0.25)
-            answer.update(self.client.call("job", {"job": answer["job"]}))
-        return answer
+        try:
+            while self.is_running(answer) and time.monotonic() < end and not self.closing.is_set():
+                if cancelled.wait(0.25):
+                    if own:
+                        self.client.call("cancelJob", {"job": job})
+                    break
+                if own and "waitingFor" in answer:
+                    break
+                state = self.client.call("job", {"job": job})
+                answer = {key: value for key, value in answer.items() if key not in ("waitingFor", "waitingNote")}
+                answer.update(state)
+        except videoeditctl.VideoEditError as e:
+            return self.tool_error(e)
+        return self.tool_result(answer)
 
     def tool_result(self, answer):
         """The answer as text, and the pictures it names as pictures."""
@@ -145,6 +174,14 @@ class Server:
         if modern:
             self.check_version(meta)
         cacheable = {}
+
+        def complete(result):
+            if modern:
+                result["resultType"] = "complete"
+                result.update(cacheable)
+                result["_meta"] = {META + "serverInfo": self.server_info()}
+            return result
+
         if method == "server/discover":
             result = {"supportedVersions": MODERN, "capabilities": {"tools": {}},
                       "instructions": self.tool_table()["instructions"]}
@@ -157,47 +194,93 @@ class Server:
             if not isinstance(arguments, dict):
                 raise ProtocolError(-32602, "arguments has to be an object")
             result = self.call_tool(params.get("name"), arguments)
+            if callable(result):
+                return lambda cancelled: complete(result(cancelled))
         elif method == "ping" and not modern:
             result = {}
         else:
             raise ProtocolError(-32601, "Method not found: %s" % method)
-        if modern:
-            result["resultType"] = "complete"
-            result.update(cacheable)
-            result["_meta"] = {META + "serverInfo": self.server_info()}
-        return result
+        return complete(result)
 
     def handle(self, line):
-        """The answer to one line, or None for a notification."""
+        """Answers one line; what has to wait for a job is answered later."""
         try:
             message = json.loads(line)
         except ValueError:
-            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
-        if not isinstance(message, dict) or not isinstance(message.get("method"), str):
-            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
-        if "id" not in message:
-            return None
-        reply = {"jsonrpc": "2.0", "id": message["id"]}
+            return self.write_error(None, {"code": -32700, "message": "Parse error"})
+        if (not isinstance(message, dict) or message.get("jsonrpc") != "2.0"
+                or not isinstance(message.get("method"), str)):
+            return self.write_error(None, {"code": -32600, "message": "Invalid request"})
         params = message.get("params")
+        params = params if isinstance(params, dict) else {}
+        if "id" not in message:
+            if message["method"] == "notifications/cancelled":
+                self.cancel(params.get("requestId"))
+            return
+        number = message["id"]
+        if isinstance(number, bool) or not isinstance(number, (str, int)):
+            return self.write_error(None, {"code": -32600, "message": "id has to be a string or an integer"})
+        self.reply(number, lambda: self.answer(message["method"], params))
+
+    def reply(self, number, work):
         try:
-            reply["result"] = self.answer(message["method"], params if isinstance(params, dict) else {})
+            result = work()
         except ProtocolError as e:
-            reply["error"] = e.error
+            return self.write_error(number, e.error)
         except (OSError, ValueError, subprocess.SubprocessError) as e:
-            reply["error"] = {"code": -32603, "message": "Internal error: %s" % e}
-        return reply
+            return self.write_error(number, {"code": -32603, "message": "Internal error: %s" % e})
+        if not callable(result):
+            return self.write({"jsonrpc": "2.0", "id": number, "result": result})
+        # On a thread of its own, or nobody would read that it is cancelled.
+        cancelled = threading.Event()
+        with self.lock:
+            self.waiting[number] = cancelled
+        self.threads = [thread for thread in self.threads if thread.is_alive()]
+        self.threads.append(threading.Thread(target=self.reply_later, args=(number, result, cancelled)))
+        self.threads[-1].start()
+
+    def reply_later(self, number, work, cancelled):
+        try:
+            message = {"jsonrpc": "2.0", "id": number, "result": work(cancelled)}
+        except (OSError, ValueError) as e:
+            message = {"jsonrpc": "2.0", "id": number,
+                       "error": {"code": -32603, "message": "Internal error: %s" % e}}
+        with self.lock:
+            self.waiting.pop(number, None)
+        # A cancelled request gets no answer.
+        if not cancelled.is_set():
+            self.write(message)
+
+    def cancel(self, number):
+        with self.lock:
+            cancelled = self.waiting.get(number) if isinstance(number, (str, int)) else None
+            if cancelled is not None:
+                cancelled.set()
+
+    def write_error(self, number, error):
+        """Without an id when there is none to be read: it is never null."""
+        self.write({"jsonrpc": "2.0", "error": error} if number is None
+                   else {"jsonrpc": "2.0", "id": number, "error": error})
+
+    def write(self, message):
+        # The protocol is UTF-8 whatever the locale says.
+        with self.lock:
+            sys.stdout.buffer.write(json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\n")
+            sys.stdout.buffer.flush()
+
+    def close(self):
+        """The client is gone: what waits is answered as it is."""
+        self.closing.set()
+        for thread in self.threads:
+            thread.join()
 
 
 def main():
     server = Server()
-    # The protocol is UTF-8 whatever the locale says.
     for line in sys.stdin.buffer:
-        if not line.strip():
-            continue
-        reply = server.handle(line)
-        if reply is not None:
-            sys.stdout.buffer.write(json.dumps(reply, ensure_ascii=False).encode("utf-8") + b"\n")
-            sys.stdout.buffer.flush()
+        if line.strip():
+            server.handle(line)
+    server.close()
 
 
 if __name__ == "__main__":
