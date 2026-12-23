@@ -1,0 +1,32 @@
+/* Every text this folder gives to the interface, as key and as English
+ * words. Copy the lines into the strings file of the application and
+ * translate them there. */
+
+"Light" = "Light";
+"Medium" = "Medium";
+"Strong" = "Strong";
+"High-Pass Filter" = "High-Pass Filter";
+"Noise Reduction" = "Noise Reduction";
+"Expander" = "Expander";
+"Leveler" = "Leveler";
+"Compressor" = "Compressor";
+"De-Esser" = "De-Esser";
+"Loudness" = "Loudness";
+"Limiter" = "Limiter";
+"Removes what is lower than any voice: rumble, footsteps and wind on the microphone" = "Removes what is lower than any voice: rumble, footsteps and wind on the microphone";
+"Takes out what does not sound like speech, such as hiss, hum, fans and much of the noise of a keyboard. Switch it off when there is music in the recording" = "Takes out what does not sound like speech, such as hiss, hum, fans and much of the noise of a keyboard. Switch it off when there is music in the recording";
+"Makes the pauses between the words quieter still, so that the remaining noise does not come up while nobody speaks" = "Makes the pauses between the words quieter still, so that the remaining noise does not come up while nobody speaks";
+"Evens out slow changes, for a speaker who moves away from the microphone or gets quieter towards the end" = "Evens out slow changes, for a speaker who moves away from the microphone or gets quieter towards the end";
+"Reduces the difference between loud and quiet words, so that every word is understood at a low volume" = "Reduces the difference between loud and quiet words, so that every word is understood at a low volume";
+"Tames sharp S and T sounds, which a compressor makes stand out" = "Tames sharp S and T sounds, which a compressor makes stand out";
+"Measures the whole recording and brings it to -16 LUFS, the usual loudness of speech on the web and in podcasts" = "Measures the whole recording and brings it to -16 LUFS, the usual loudness of speech on the web and in podcasts";
+"Holds back the highest peaks so that nothing distorts" = "Holds back the highest peaks so that nothing distorts";
+"The voice was not processed because it was cancelled." = "The voice was not processed because it was cancelled.";
+"The program ffmpeg, which processes the voice, was not found or does not start." = "The program ffmpeg, which processes the voice, was not found or does not start.";
+"The installed ffmpeg lacks a filter that is needed to process the voice. Install a complete FFmpeg." = "The installed ffmpeg lacks a filter that is needed to process the voice. Install a complete FFmpeg.";
+"The file that the noise reduction works with is missing or damaged." = "The file that the noise reduction works with is missing or damaged.";
+"The recording cannot be read." = "The recording cannot be read.";
+"There is no sound in this file." = "There is no sound in this file.";
+"There is not enough room on the disk for the processed voice." = "There is not enough room on the disk for the processed voice.";
+"The processed voice cannot be written to the disk." = "The processed voice cannot be written to the disk.";
+"The voice could not be processed." = "The voice could not be processed.";

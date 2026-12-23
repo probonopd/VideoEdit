@@ -20,6 +20,7 @@
 #import "VEProject.h"
 #import "VETrack.h"
 #import "VEProxyManager.h"
+#import "VEVoiceCache.h"
 
 #include <framework/mlt.h>
 #include <locale.h>
@@ -648,21 +649,95 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
   return producer;
 }
 
+/* MLT's name for how a clip plays its media, or nil for as it is. */
+- (NSString *)serviceForClip:(VEClip *)clip
+{
+  if (clip.isTitleClip)
+    return nil;
+  /* A freeze frame repeats one picture; speed and direction mean nothing
+   * to it. */
+  if (clip.isFrozen)
+    return @"hold";
+  return clip.isReversed || fabs(clip.speed - 1.0) > 1e-9 ? @"timewarp" : nil;
+}
+
+/* The part of a file that a clip shows, in the film's frames, or NULL when
+ * the file cannot be read. */
+- (mlt_producer)openFile:(NSString *)resource
+                  ofClip:(VEClip *)clip
+            lengthFrames:(int)lengthFrames
+{
+  NSString *service = [self serviceForClip: clip];
+  BOOL frozen = [service isEqualToString: @"hold"];
+  BOOL warped = [service isEqualToString: @"timewarp"];
+  double speed = warped && fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
+  /* Backwards playback is a negative timewarp speed. */
+  BOOL reversed = warped && clip.isReversed;
+
+  mlt_producer producer = NULL;
+  if (warped)
+    {
+      /* timewarp resource syntax is "[speed:]resource"; a negative speed
+       * plays the source backwards. It is opened through the loader like
+       * any other media: what fits the picture into the frame and brings
+       * the sound to the film's sample rate is added there, and warped
+       * media needs both as much as any other. At normal speed there is
+       * no pitch to keep, and what keeps it takes a moment to start,
+       * which is heard at a cut. */
+      NSString *warpResource =
+        [NSString stringWithFormat: @"%@:%@:%@", service,
+                  VENum(reversed ? -speed : speed), resource];
+      producer = [self newCutOfService: nil
+                              resource: warpResource
+                            properties: @{
+                              @"warp_pitch":
+                                @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }];
+    }
+  else if (frozen)
+    producer = [self newCutOfService: service
+                            resource: resource
+                          properties: @{
+                            @"frame": @(VEFrameForSeconds(clip.sourceIn, _fps)),
+                            @"length": @(lengthFrames),
+                            @"out": @(lengthFrames - 1) }];
+  else
+    producer = [self newCutOfService: nil resource: resource properties: nil];
+  if (producer == NULL)
+    return NULL;
+
+  /* timewarp position p shows source time p*speed/fps, so the clip start
+   * sits sourceIn/speed seconds into the warped stream. */
+  int inFrame;
+  if (frozen)
+    inFrame = 0;
+  else if (reversed)
+    /* The reversed stream starts at the end of the source, so the out
+     * point is found by counting back from the stream's own length. */
+    inFrame = MAX(0, mlt_producer_get_length(producer)
+                     - VEFrameForSeconds(clip.sourceOut / speed, _fps));
+  else
+    inFrame = VEFrameForSeconds(clip.sourceIn / speed, _fps);
+  mlt_producer_set_in_and_out(producer, inFrame,
+                              inFrame + lengthFrames - 1);
+  return producer;
+}
+
+/* The file with the clip's sound as Enhance Voice made it, or nil for the
+ * sound of the media itself. */
+- (NSString *)voiceOfClip:(VEClip *)clip
+{
+  return [[VEVoiceCache sharedCache] pathOfRequest:
+    [VEVoiceRequest requestForClip: clip inProject: _project]];
+}
+
 /* The part of its media that a clip shows, in the film's frames. */
 - (mlt_producer)mediaOfClip:(VEClip *)clip
                      onTrack:(VETrack *)track
                 lengthFrames:(int)lengthFrames
                        error:(NSError **)error
 {
-  NSString *service = nil;
   NSString *resource = nil;
-  /* A freeze frame repeats one picture; speed and direction mean nothing
-   * to it. */
-  BOOL frozen = clip.isFrozen && !clip.isTitleClip;
-  double speed = !frozen && fabs(clip.speed - 1.0) > 1e-9 ? clip.speed : 1.0;
-  /* Backwards playback is a negative timewarp speed. */
-  BOOL reversed = !frozen && clip.isReversed && !clip.isTitleClip;
-
+  NSString *voice = nil;
   if (clip.isTitleClip)
     {
       NSString *png = [self renderTitlePNG: [VEClipFilters titlePayloadToDraw: clip]
@@ -698,41 +773,16 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
         [self noteClip: clip
            withoutFile: [asset.fileURL.path lastPathComponent]
                           ?: _(@"unknown media")];
-      if (frozen)
-        service = @"hold";
-      else if (speed != 1.0 || reversed)
-        service = @"timewarp";
+      voice = [self voiceOfClip: clip];
+      if (voice != nil && track.mediaType != VETrackMediaTypeVideo)
+        {
+          resource = voice;
+          voice = nil;
+        }
     }
 
-  mlt_producer producer = NULL;
-  if ([service isEqualToString: @"timewarp"])
-    {
-      /* timewarp resource syntax is "[speed:]resource"; a negative speed
-       * plays the source backwards. It is opened through the loader like
-       * any other media: what fits the picture into the frame and brings
-       * the sound to the film's sample rate is added there, and warped
-       * media needs both as much as any other. At normal speed there is
-       * no pitch to keep, and what keeps it takes a moment to start,
-       * which is heard at a cut. */
-      NSString *warpResource =
-        [NSString stringWithFormat: @"%@:%@:%@", service,
-                  VENum(reversed ? -speed : speed), resource];
-      producer = [self newCutOfService: nil
-                              resource: warpResource
-                            properties: @{
-                              @"warp_pitch":
-                                @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }];
-    }
-  else if (frozen)
-    producer = [self newCutOfService: service
-                            resource: resource
-                          properties: @{
-                            @"frame": @(VEFrameForSeconds(clip.sourceIn, _fps)),
-                            @"length": @(lengthFrames),
-                            @"out": @(lengthFrames - 1) }];
-  else
-    producer = [self newCutOfService: nil resource: resource properties: nil];
-
+  mlt_producer producer = [self openFile: resource ofClip: clip
+                            lengthFrames: lengthFrames];
   /* The file is there and nothing can read it. */
   if (!producer && clip.isTitleClip)
     {
@@ -741,6 +791,7 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
                                _(@"The title graphic could not be rendered."));
       return NULL;
     }
+  NSString *service = [self serviceForClip: clip];
   if (!producer && service != nil
       && !mlt_properties_exists(
            mlt_repository_producers(mlt_factory_repository()),
@@ -753,22 +804,53 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
   if (!producer)
     return [self placeholderForClip: clip onTrack: track
                        lengthFrames: lengthFrames error: error];
-
-  /* timewarp position p shows source time p*speed/fps, so the clip start
-   * sits sourceIn/speed seconds into the warped stream. */
-  int inFrame;
-  if (frozen)
-    inFrame = 0;
-  else if (reversed)
-    /* The reversed stream starts at the end of the source, so the out
-     * point is found by counting back from the stream's own length. */
-    inFrame = MAX(0, mlt_producer_get_length(producer)
-                     - VEFrameForSeconds(clip.sourceOut / speed, _fps));
-  else
-    inFrame = VEFrameForSeconds(clip.sourceIn / speed, _fps);
-  mlt_producer_set_in_and_out(producer, inFrame,
-                              inFrame + lengthFrames - 1);
   [_clipProducers addObject: [NSValue valueWithPointer: producer]];
+  return voice == nil ? producer
+    : [self newMedia: producer withVoice: voice ofClip: clip error: error];
+}
+
+/* The picture of a clip with its sound from another file. They are two
+ * tracks of their own, so that everything that comes after, such as volume
+ * and fades, finds one clip as always. */
+- (mlt_producer)newMedia:(mlt_producer)picture
+               withVoice:(NSString *)voice
+                  ofClip:(VEClip *)clip
+                   error:(NSError **)error
+{
+  int lengthFrames = mlt_producer_get_playtime(picture);
+  mlt_producer sound = [self openFile: voice ofClip: clip
+                         lengthFrames: lengthFrames];
+  if (sound == NULL)
+    {
+      if (error)
+        *error = VEEngineError(VEMediaEngineErrorRenderFailed,
+          _(@"The enhanced voice of a clip cannot be read."));
+      return NULL;
+    }
+  [_clipProducers addObject: [NSValue valueWithPointer: sound]];
+  mlt_playlist tracks[2];
+  mlt_producer parts[2] = { picture, sound };
+  for (int i = 0; i < 2; i++)
+    {
+      tracks[i] = [self playlist: error];
+      if (tracks[i] == NULL)
+        return NULL;
+      mlt_playlist_append(tracks[i], parts[i]);
+      [self notePlaylist: tracks[i] plays: parts[i]];
+      /* 2 leaves the sound of a track out, 1 its picture. */
+      mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(tracks[i]), "hide",
+                             i == 0 ? 2 : 1);
+    }
+  mlt_tractor tractor = mlt_tractor_new();
+  /* Its length is written to an export as a time, which needs the rate. */
+  mlt_service_set_profile(MLT_TRACTOR_SERVICE(tractor), _profile);
+  mlt_tractor_set_track(tractor, mlt_playlist_producer(tracks[0]), 0);
+  mlt_tractor_set_track(tractor, mlt_playlist_producer(tracks[1]), 1);
+  mlt_producer producer = MLT_TRACTOR_PRODUCER(tractor);
+  mlt_producer_set_in_and_out(producer, 0, lengthFrames - 1);
+  /* Closed before the playlists' media, which it listens to. */
+  [_clipProducers insertObject: [NSValue valueWithPointer: producer]
+                       atIndex: 0];
   return producer;
 }
 
@@ -2106,6 +2188,19 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   copy.settings.width = (int) width;
   copy.settings.height = (int) height;
   copy.settings.fps = fps;
+
+  /* The original instead would be a film that nobody asked for. */
+  for (VEVoiceRequest *request in [VEVoiceRequest requestsOfProject: copy])
+    if ([[VEVoiceCache sharedCache] pathOfRequest: request] == nil)
+      {
+        if (error)
+          *error = VEEngineError(VEMediaEngineErrorVoiceNotReady,
+            [NSString stringWithFormat:
+              _(@"The enhanced voice of %@ is not ready."),
+              [request.sourcePath lastPathComponent]]);
+        [copy release];
+        return nil;
+      }
 
   VEMLTEngine *engine = [VEMLTEngine new];
   engine.useProxies = NO;

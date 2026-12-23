@@ -38,6 +38,16 @@
 
 @interface InspectorController (ClipRows)
 - (NSArray<VEInspectorSection *> *)sectionsForClip:(VEClip *)clip;
+- (VEInspectorRow *)checkboxOfProperty:(NSString *)key
+                                 label:(NSString *)label
+                               neutral:(BOOL)neutral
+                               toolTip:(NSString *)toolTip;
+@end
+
+@interface InspectorController (VoiceRows)
+/* Goes into the Audio section; the stages are a section below it. */
+- (void)addVoiceRowsForClip:(VEClip *)clip to:(VEInspectorSection *)section;
+- (VEInspectorSection *)voiceStagesSectionBelow:(VEInspectorSection *)section;
 @end
 
 @interface InspectorController (EffectRows)

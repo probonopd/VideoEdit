@@ -54,6 +54,13 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 @property (nonatomic, copy) NSString *assetID;
 @property (nonatomic, copy) NSDictionary *titlePayload;
 
+/* Whether the sound of the media is replaced by one that was cleaned,
+ * leveled and limited for speech, before anything else is done to it.
+ * How strongly is written in voiceSettings as VoiceEnhanceSettings writes
+ * itself down; nil means its default. Switching off keeps the settings. */
+@property (nonatomic, assign) BOOL enhancesVoice;
+@property (nonatomic, copy) NSDictionary *voiceSettings;
+
 /* Position on its track in project seconds. */
 @property (nonatomic, assign) double timelineStart;
 
