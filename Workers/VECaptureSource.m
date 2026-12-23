@@ -138,8 +138,6 @@
 @synthesize computerSound = _computerSound;
 @synthesize showsPointer = _showsPointer;
 @synthesize framesPerSecond = _framesPerSecond;
-@synthesize cover = _cover;
-@synthesize coverOrigin = _coverOrigin;
 
 - (instancetype)init
 {
@@ -157,7 +155,6 @@
   [_source release];
   [_microphone release];
   [_computerSound release];
-  [_cover release];
   [super dealloc];
 }
 

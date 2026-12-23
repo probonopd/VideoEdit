@@ -33,7 +33,6 @@
 
 @synthesize origin = _origin;
 @synthesize ignoredShortcuts = _ignoredShortcuts;
-@synthesize ignoredFrame = _ignoredFrame;
 
 /* The X server stamps every event with a clock of its own, which is right
  * even when the event is looked at later. A property that is changed brings
@@ -179,8 +178,6 @@
   if (button < 1 || button > 3)
     return;
   NSPoint point = [_connection pointerPosition];
-  if (NSPointInRect(point, _ignoredFrame))
-    return;
   VEInputEvent *event = [[VEInputEvent new] autorelease];
   event.kind = VEInputEventClick;
   event.button = button;
