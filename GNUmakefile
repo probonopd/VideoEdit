@@ -1,4 +1,5 @@
 include $(GNUSTEP_MAKEFILES)/common.make
+include GNUmakefile.options
 
 GNUSTEP_INSTALLATION_DOMAIN =	SYSTEM
 
@@ -17,9 +18,14 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Workers/*.m) \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
-	$(wildcard Panels/*.m) \
+	$(filter-out $(UPLOAD_PANELS),$(wildcard Panels/*.m)) \
 	$(wildcard Voice/*.m) \
 	$(wildcard Agent/*.m)
+
+# Uploading to YouTube, unless built with youtube=no.
+ifneq ($(youtube),no)
+VideoEdit_OBJC_FILES += $(UPLOAD_SOURCES) $(UPLOAD_PANELS)
+endif
 
 #
 # The application and document icons are drawn in Resources/*.svg; the
@@ -42,6 +48,9 @@ VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
 #
 VideoEdit_LANGUAGES =		English German
 VideoEdit_LOCALIZED_RESOURCE_FILES =	Localizable.strings
+ifneq ($(youtube),no)
+VideoEdit_LOCALIZED_RESOURCE_FILES += Upload.strings
+endif
 
 #
 # Debug: uncomment next line to auto-import test video on launch
