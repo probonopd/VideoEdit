@@ -57,3 +57,6 @@ t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 t_Commands_Notes_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEClipStateCommand.m \
 	$(COMMAND_DIR)/VEShortenWaitingCommand.m
+
+t_Commands_Range_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VERemoveRangeCommand.m
