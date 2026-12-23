@@ -8,7 +8,8 @@
 
 /* The line in the main window that shows that an AI agent can read and change
  * the film, for some seconds what it has just changed, and what it has
- * started that takes longer, with a button to stop it. Hidden while AI Agent
+ * started that takes longer, with a button to stop it. It also asks
+ * whether an assistant may import from a folder. Hidden while AI Agent
  * Control is off. */
 @interface VEAgentStatusView : NSView
 

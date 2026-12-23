@@ -23,6 +23,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+/* Long enough that nobody guesses the session of another client. */
+static const NSUInteger kShortestSession = 16;
+static const NSUInteger kLongestSession = 64;
 static const NSUInteger kMaximumConnections = 8;
 /* A client that does not read its answer must not hold its thread. */
 static const int kWriteTimeout = 30;
@@ -45,6 +48,7 @@ typedef NS_ENUM(NSInteger, VERequestState)
   VERequestState _state;
   NSString *_method;
   NSDictionary *_params;
+  NSString *_client;
   id _result;
   NSError *_error;
 }
@@ -69,6 +73,7 @@ typedef NS_ENUM(NSInteger, VERequestState)
   [_condition release];
   [_method release];
   [_params release];
+  [_client release];
   [_result release];
   [_error release];
   [super dealloc];
@@ -80,6 +85,8 @@ typedef NS_ENUM(NSInteger, VERequestState)
 {
 @public
   int _socket;
+  /* Its client, when the requests do not say. */
+  NSString *_name;
   /* Guarded by the server's list of connections. */
   BOOL _working;
   NSTimeInterval _lastUsed;
@@ -87,6 +94,13 @@ typedef NS_ENUM(NSInteger, VERequestState)
 @end
 
 @implementation VEAgentConnection
+
+- (void)dealloc
+{
+  [_name release];
+  [super dealloc];
+}
+
 @end
 
 static BOOL
@@ -170,6 +184,7 @@ VENow (void)
   NSMutableArray<VEAgentConnection *> *_connections;
   dev_t _socketDevice;
   ino_t _socketNumber;
+  NSUInteger _connectionsTaken;
   /* Main thread only. */
   NSMutableArray<VEAgentRequest *> *_queue;
   BOOL _answering;
@@ -398,6 +413,8 @@ VENow (void)
 
   VEAgentConnection *connection = [[VEAgentConnection new] autorelease];
   connection->_socket = fd;
+  connection->_name = [[NSString alloc] initWithFormat: @"connection-%lu",
+    (unsigned long) ++_connectionsTaken];
   connection->_lastUsed = VENow ();
   BOOL taken = NO;
   @synchronized (_connections)
@@ -465,8 +482,7 @@ VENow (void)
             {
               [buffer appendBytes: chunk length: (NSUInteger) n];
               [self connection: connection isWorking: YES];
-              open = [self answerLinesIn: buffer
-                                      on: connection->_socket];
+              open = [self answerLinesIn: buffer of: connection];
               [self connection: connection isWorking: NO];
             }
           else
@@ -484,8 +500,10 @@ VENow (void)
 
 /* Answers every whole line and takes it out of the buffer; NO when the
  * connection is of no more use. */
-- (BOOL)answerLinesIn:(NSMutableData *)buffer on:(int)fd
+- (BOOL)answerLinesIn:(NSMutableData *)buffer
+                   of:(VEAgentConnection *)connection
 {
+  int fd = connection->_socket;
   for (;;)
     {
       NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -514,7 +532,8 @@ VENow (void)
           /* Not UTF-8 is nil, which is no JSON either. */
           if (line == nil || [[line stringByTrimmingCharactersInSet:
                 [NSCharacterSet whitespaceCharacterSet]] length] > 0)
-            open = VEWriteLine (fd, [self answerToLine: line]);
+            open = VEWriteLine (fd, [self answerToLine: line
+                                              of: connection]);
         }
       [pool release];
       if (!open)
@@ -525,6 +544,7 @@ VENow (void)
 }
 
 - (NSDictionary *)answerToLine:(NSString *)line
+                            of:(VEAgentConnection *)connection
 {
   NSError *error = nil;
   id message = line == nil
@@ -537,6 +557,7 @@ VENow (void)
   id identifier = object ? message[@"id"] : nil;
   id method = object ? message[@"method"] : nil;
   id params = object ? message[@"params"] : nil;
+  id session = object ? message[@"session"] : nil;
   if (([identifier isKindOfClass: [NSNumber class]]
        || [identifier isKindOfClass: [NSString class]]) == NO)
     identifier = nil;
@@ -547,8 +568,12 @@ VENow (void)
       @"A request looks like this: {\"jsonrpc\":\"2.0\",\"id\":1,"
       @"\"method\":\"ping\",\"params\":{}}"));
 
+  BOOL named = [session isKindOfClass: [NSString class]]
+    && [session length] >= kShortestSession
+    && [session length] <= kLongestSession;
   id result = [self resultOfMethod: method
                             params: params ?: @{}
+                            client: named ? session : connection->_name
                              error: &error];
   if (result == nil)
     return VEErrorAnswer (identifier, error);
@@ -557,11 +582,13 @@ VENow (void)
 
 - (id)resultOfMethod:(NSString *)method
               params:(NSDictionary *)params
+              client:(NSString *)client
                error:(NSError **)error
 {
   VEAgentRequest *request =
     [[[VEAgentRequest alloc] initWithMethod: method
                                      params: params] autorelease];
+  request->_client = [client copy];
   /* Not while a dialog, a menu or a control has the mouse: those run the
    * loop in modes of their own. */
   [self performSelectorOnMainThread: @selector (takeRequest:)
@@ -625,6 +652,7 @@ VENow (void)
                           @"The user has turned AI Agent Control off.");
   else
     {
+      _currentClient = [request->_client copy];
       @try
         {
           result = [_delegate agentServer: self
@@ -644,6 +672,8 @@ VENow (void)
                                 @"Internal error: %@", [exception reason]);
         }
     }
+  [_currentClient release];
+  _currentClient = nil;
   if (result == nil && error == nil)
     error = VEAgentError (VEAgentErrorInternal,
                           @"%@ gave no answer.", request->_method);

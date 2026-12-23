@@ -26,6 +26,9 @@ nothing refers to another project when it is built or runs.
   has changed since. While a clip is dragged or trimmed: -32005 "busy".
 - `apply` is ONE undo step with a label, all or nothing. A request may carry
   `requestId`; the same one twice is carried out once and answered twice.
+- An import from a folder that the film does not use yet waits until the user
+  has allowed it in the main window, once for each folder and client. No
+  dialog, and nothing of it is kept in a file.
 - `undo` takes back the assistant's own last step only: compared by command
   object, never by its name.
 - An assistant cannot start a recording, reach a microphone, quit, delete or

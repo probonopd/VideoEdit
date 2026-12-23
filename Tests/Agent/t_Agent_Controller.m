@@ -13,6 +13,7 @@
 #import <objc/runtime.h>
 #import "Testing.h"
 #import "NSTask+VELaunch.h"
+#import "VEAgentConnectionTest.h"
 #import "VEAgentController.h"
 #import "VEAgentEditor.h"
 #import "VEAgentMethods.h"
@@ -26,7 +27,9 @@
 #import "VEEditingCommands.h"
 #import "VEMediaAsset.h"
 #import "VEPreferences.h"
+#import "VEConnectPanel.h"
 #import "VEPreferencesPanel.h"
+#import "VEToolLocator.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VERecoveryStore.h"
@@ -51,23 +54,28 @@ Methods (id self, SEL _cmd)
                @"description": @"A picture", @"pictures": @YES,
                @"inputSchema": @{ @"type": @"object",
                  @"properties": @{ @"time": @{ @"type": @"number" } },
-                 @"required": @[ @"time" ] } } ];
+                 @"required": @[ @"time" ] } },
+            @{ @"name": @"describe", @"tool": @"describe_film",
+               @"description": @"The film", @"inputSchema":
+                 @{ @"type": @"object", @"properties": @{} } } ];
 }
 
 static id
 CallMethod (id self, SEL _cmd, NSString *method, NSDictionary *params,
             VideoDocument *document, NSError **error)
 {
+  if ([method isEqualToString: @"describe"])
+    return @{ @"length": @1 };
   return @{ @"time": params[@"time"],
             @"picture": @{ @"mimeType": @"image/png", @"path":
               [base stringByAppendingPathComponent: @"picture.png"] } };
 }
 
-static void
+static IMP
 Replace (Class class, SEL selector, IMP code)
 {
   Method method = class_getClassMethod (class, selector);
-  method_setImplementation (method, code);
+  return method_setImplementation (method, code);
 }
 
 static NSInteger lastError;
@@ -477,7 +485,13 @@ TestScripts (VideoDocument *film)
   PASS ([answers[4][@"error"][@"code"] intValue] == -32022
           && [answers[4][@"error"][@"data"][@"supported"] count] > 0,
         "a revision that nobody knows yet");
-  PASS ([answers[5][@"error"][@"code"] intValue] == -32700, "no JSON");
+  PASS ([answers[5][@"error"][@"code"] intValue] == -32700
+          && answers[5][@"id"] == nil, "no JSON, and no id that is null");
+  answers = Talk (@[ @"{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}",
+                     @"{\"id\":1,\"method\":\"ping\"}",
+                     @"{\"jsonrpc\":\"2.0\",\"id\":true,\"method\":\"ping\"}" ]);
+  PASS_EQUAL ([answers valueForKeyPath: @"error.code"],
+              (@[ @-32600, @-32600, @-32600 ]), "requests that are none");
 }
 
 static void
@@ -515,6 +529,128 @@ ButtonTitled (NSView *view, NSString *title)
   return nil;
 }
 
+static NSString *
+Copied (NSView *content)
+{
+  [ButtonTitled (content, _(@"Copy")) performClick: nil];
+  return [[NSPasteboard generalPasteboard] stringForType: NSStringPboardType];
+}
+
+/* The sentence after a test of the connection. */
+static NSString *
+Tested (VEConnectPanel *panel)
+{
+  NSView *content = [[panel window] contentView];
+  NSButton *test = ButtonTitled (content, _(@"Test Connection"));
+  [test performClick: nil];
+  for (int i = 0; i < 1500 && ![test isEnabled]; i++)
+    VETestRun (0.02);
+  return [[panel valueForKey: @"result"] stringValue];
+}
+
+/* The one beside the application, which it asks for its tools. */
+static NSString *
+Program (id self, SEL _cmd)
+{
+  return [[[[NSFileManager defaultManager] currentDirectoryPath]
+    stringByAppendingPathComponent: @"../../VideoEdit.app/Resources"]
+    stringByAppendingPathComponent: @"videoedit-mcp"];
+}
+
+static NSString *
+Broken (id self, SEL _cmd)
+{
+  return [base stringByAppendingPathComponent: @"broken-mcp"];
+}
+
+static NSTimeInterval
+Impatient (id self, SEL _cmd)
+{
+  return 0.6;
+}
+
+static NSString *
+NoProgram (id self, SEL _cmd, NSString *name)
+{
+  return nil;
+}
+
+static void
+TestConnecting (BOOL allowed, VideoDocument *film)
+{
+  VEConnectPanel *panel = [VEConnectPanel sharedPanel];
+  NSView *content = [[panel window] contentView];
+  PASS ([[panel window] isVisible], "the panel for connecting opens");
+  if (!allowed)
+    {
+      NSPopUpButton *kind = [panel valueForKey: @"kind"];
+      NSTextField *word = [panel valueForKey: @"wordField"];
+      NSTextField *advice = [panel valueForKey: @"adviceLabel"];
+      NSButton *copy = ButtonTitled (content, _(@"Copy"));
+      PASS ([word isEnabled] && ![copy isEnabled],
+            "a command needs the word that starts the assistant");
+      [word setStringValue: @"helper"];
+      [[NSNotificationCenter defaultCenter]
+        postNotificationName: NSControlTextDidChangeNotification object: word];
+      NSString *command = Copied (content);
+      PASS ([command hasPrefix: @"helper mcp add videoedit -- "]
+              && [command hasSuffix: @"/videoedit-mcp"],
+            "then it is complete (%s)", [command UTF8String]);
+      NSString *first = [advice stringValue];
+
+      [kind selectItemAtIndex: 1];
+      [NSApp sendAction: [kind action] to: [kind target] from: kind];
+      NSDictionary *entry = VEAgentJSONObject (Copied (content), NULL);
+      NSString *path = entry[@"mcpServers"][@"videoedit"][@"command"];
+      PASS ([[NSFileManager defaultManager] isExecutableFileAtPath: path]
+              && ![word isEnabled] && ![[advice stringValue] isEqual: first],
+            "the entry for a settings file is JSON with the program");
+
+      [kind selectItemAtIndex: 2];
+      [NSApp sendAction: [kind action] to: [kind target] from: kind];
+      PASS_EQUAL (Copied (content), path, "or the path alone");
+      PASS (Has (Tested (panel), @"Allow AI Agent Control"),
+            "the test says that it is turned off");
+      return;
+    }
+
+  Method method = class_getInstanceMethod ([VEAgentController class],
+                                           @selector (connectionProgram));
+  IMP program = method_setImplementation (method, (IMP) Program);
+  NSString *sentence = Tested (panel);
+  PASS (Has (sentence, [NSString stringWithFormat: @"\"%@\"",
+                                 [film displayName]]),
+        "the test reads the film (%s)", [sentence UTF8String]);
+  IMP real = Replace ([VEToolLocator class], @selector (pathOfExecutable:),
+                      (IMP) NoProgram);
+  PASS (Has (Tested (panel), @"Python 3"), "Python is missing");
+  Replace ([VEToolLocator class], @selector (pathOfExecutable:), real);
+
+  method_setImplementation (method, (IMP) Broken);
+  NSString *broken = Broken (nil, NULL);
+  __block int ended = 0;
+  [@"#!/bin/sh\necho 'no module named x' >&2\nexit 1\n"
+    writeToFile: broken atomically: NO encoding: NSUTF8StringEncoding
+          error: NULL];
+  chmod ([broken fileSystemRepresentation], 0700);
+  PASS (Has (Tested (panel), @"no module named x"),
+        "a program that fails is quoted");
+  for (int i = 0; i < 20; i++)
+    [VEAgentConnectionTest testProgram: @"/bin/false" handler:
+      ^(BOOL works, NSString *text) { ended += !works; }];
+  for (int i = 0; i < 1000 && ended < 20; i++)
+    VETestRun (0.02);
+  PASS (ended == 20, "one that ends before it is asked does no harm");
+  [@"#!/bin/sh\nexec sleep 20\n" writeToFile: broken atomically: NO
+    encoding: NSUTF8StringEncoding error: NULL];
+  IMP patience = Replace ([VEAgentConnectionTest class], @selector (patience),
+                          (IMP) Impatient);
+  PASS (Has (Tested (panel), @"in time"), "one that says nothing is ended");
+  Replace ([VEAgentConnectionTest class], @selector (patience), patience);
+  method_setImplementation (method, program);
+  [[panel window] close];
+}
+
 static void
 TestPreferences (VideoDocument *film)
 {
@@ -543,18 +679,13 @@ TestPreferences (VideoDocument *film)
                   @"Preferences"),
         "the tools are there all the same, and say it too");
 
-  [ButtonTitled (content, _(@"Copy Connection Command")) performClick: nil];
-  NSString *command = [[NSPasteboard generalPasteboard]
-    stringForType: NSStringPboardType];
-  PASS ([[command lastPathComponent] isEqual: @"videoedit-mcp"]
-          && [[NSFileManager defaultManager]
-               isExecutableFileAtPath: command],
-        "the command that is copied can be run (%s)", [command UTF8String]);
-
+  [ButtonTitled (content, _(@"Connect an Assistant...")) performClick: nil];
+  TestConnecting (NO, nil);
   [control performClick: nil];
   PASS (agent.serving && [VEPreferences sharedPreferences].agentControlAllowed
           && [pictures isEnabled], "a click turns it on");
   PASS (Has ([Status (film) statusText], @"On"), "the window shows it");
+  TestConnecting (YES, film);
   VEAgentController *second = [[VEAgentController alloc] init];
   [second startIfAllowed];
   PASS (!second.serving && [second.problem length] > 0,
