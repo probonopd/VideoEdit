@@ -14,6 +14,8 @@
 /* Tolerance shared by all boundary math so float dust from ripple shifts
  * cannot flip a validation verdict. */
 static const double VEEps = 1e-9;
+/* Times that came from a file or a text field. */
+static const double kSameTime = 1e-6;
 
 #pragma mark - shared helpers
 
@@ -768,6 +770,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   double oldStart = clip.timelineStart;
   double oldEnd = clip.timelineEnd;
   double speed = clip.speed > 0.0 ? clip.speed : 1.0;
+  double media = [_timeline mediaLengthOfClip:clip];
 
   if (_edge == VETrimEdgeLeft)
     {
@@ -781,16 +784,23 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       if (!clip.isFrozen && !clip.isReversed && !clip.isTitleClip
           && clip.sourceIn + (_time - oldStart) * speed < -VEEps)
         return NO;
+      if (clip.isReversed && media > 0.0 && _time < oldStart
+          && _time < [clip earliestStartWithMediaLength:media] - kSameTime)
+        return NO;
     }
   else
     {
       /* rejecting an unchanged end keeps no-op drags from polluting
-         history; extending past the end is legal on both track kinds */
+         history; extending past the end is legal on both track kinds, as
+         far as the media goes */
       if (_time <= oldStart + VEEps
           || (_time > oldEnd - VEEps && _time < oldEnd + VEEps))
         return NO;
       if (clip.isReversed && !clip.isFrozen
           && clip.sourceOut - (_time - oldStart) * speed < -VEEps)
+        return NO;
+      if (_time > oldEnd
+          && _time > [clip latestEndWithMediaLength:media] + kSameTime)
         return NO;
     }
   return YES;

@@ -8,11 +8,22 @@
 #import "VETransitionModel.h"
 #import "VETimelineMarker.h"
 
+/* Who knows the media of the clips. */
+@protocol VETimelineMedia
+/* The seconds of a clip's media; 0 for what can last for any time. */
+- (double)mediaLengthOfClip:(VEClip *)clip;
+@end
+
 /* Multi-track model (SPEC 11): starts with one track of each kind - overlay
  * above the storyline, the primary main line, background music and titles.
  * More overlay, music and title tracks can be added; -tracks keeps creation
  * order while -tracksInDisplayOrder is what the view and engine lay out. */
 @interface VETimeline : NSObject <NSCopying>
+
+/* The project that the timeline is part of, which sets it. */
+@property (nonatomic, assign) id<VETimelineMedia> media;
+/* 0 as well for a timeline that is part of no project. */
+- (double)mediaLengthOfClip:(VEClip *)clip;
 
 /* Creation order; each track's trackIndex is its position here. */
 @property (nonatomic, readonly, copy) NSArray<VETrack *> *tracks;

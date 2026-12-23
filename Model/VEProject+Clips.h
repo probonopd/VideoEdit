@@ -9,7 +9,7 @@
 @class VEInputEvents;
 
 /* What a clip of a project is, which takes its media to tell. */
-@interface VEProject (Clips)
+@interface VEProject (Clips) <VETimelineMedia>
 
 - (VEMediaAsset *)assetOfClip:(VEClip *)clip;
 

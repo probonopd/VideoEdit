@@ -15,6 +15,8 @@
 #import "VETimeline.h"
 #import "VETrack.h"
 #import "VEClip.h"
+#import "VEMediaAsset.h"
+#import "VEProject.h"
 #import "VEEditingCommands.h"
 
 #define PASS_NEAR(v, want, desc) \
@@ -694,6 +696,51 @@ int main(void)
     [a release];
     [b release];
     [tl release];
+  }
+
+  /* --- a clip of a project ends where its media does, whoever trims it --- */
+  {
+    VEProject *project = [[VEProject alloc] init];
+    VEMediaAsset *film = [[[VEMediaAsset alloc] init] autorelease];
+    film.mediaType = VEMediaTypeVideo;
+    film.durationSeconds = 10.0;
+    [project addAsset: film];
+    VEMediaAsset *photo = [[[VEMediaAsset alloc] init] autorelease];
+    photo.mediaType = VEMediaTypeImage;
+    [project addAsset: photo];
+    VETimeline *tl = project.timeline;
+    VEClip *a = [[VEClip clipWithAssetID: film.uniqueID] autorelease];
+    a.sourceIn = 2.0;
+    a.sourceOut = 6.0;
+    a.speed = 2.0;
+    VEClip *b = [[VEClip clipWithAssetID: photo.uniqueID] autorelease];
+    b.sourceOut = 5.0;
+    [tl appendClipsToMain: @[ a, b ]];
+    BOOL (^trims)(VEClip *, VETrimEdge, double) =
+      ^BOOL(VEClip *clip, VETrimEdge edge, double time) {
+        VETrimClipCommand *trim = [[[VETrimClipCommand alloc]
+          initWithTimeline: tl clipID: clip.uniqueID edge: edge
+            toBoundaryTime: time] autorelease];
+        return [trim isValid] && [trim execute];
+      };
+    PASS(!trims(a, VETrimEdgeRight, 4.5) && a.sourceOut == 6.0,
+         "a clip cannot last longer than its media");
+    PASS(trims(a, VETrimEdgeRight, 4.0) && a.sourceOut == 10.0,
+         "but until the end of it, twice as fast");
+    PASS(trims(b, VETrimEdgeRight, 100.0), "a photo lasts for any time");
+    a.reversed = YES;
+    a.sourceIn = 1.0;
+    a.sourceOut = 9.0;
+    [tl packMainTrack];
+    PASS(!trims(a, VETrimEdgeLeft, -1.0) && a.sourceOut == 9.0,
+         "played backwards it cannot begin after the end of its media");
+    PASS(trims(a, VETrimEdgeLeft, -0.5) && a.sourceOut == 10.0,
+         "but with it");
+    VETimeline *kept = [tl retain];
+    [project release];
+    PASS([kept mediaLengthOfClip: a] == 0.0,
+         "a timeline without its project knows no media");
+    [kept release];
   }
 
   [arp release];
