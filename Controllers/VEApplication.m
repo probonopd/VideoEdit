@@ -5,6 +5,7 @@
  */
 
 #import "VEApplication.h"
+#import "VENumberText.h"
 
 @implementation VEApplication
 
@@ -37,6 +38,18 @@
     [focus scrollRectToVisible: NSInsetRect([focus bounds], -4.0, -4.0)];
 }
 
+- (void)selectWholeNumberIn:(NSWindow *)window
+{
+  id editor = [window firstResponder];
+  if (![editor isKindOfClass: [NSText class]] || ![editor isFieldEditor])
+    return;
+  NSRange word = [editor selectedRange];
+  NSRange number = [VENumberText rangeOfNumberInString: [editor string]
+                                           clickedWord: word];
+  if (!NSEqualRanges(number, word))
+    [editor setSelectedRange: number];
+}
+
 - (void)sendEvent:(NSEvent *)event
 {
   NSEventType type = [event type];
@@ -54,6 +67,9 @@
   if (tab)
     [[event window] recalculateKeyViewLoop];
   [super sendEvent: event];
+  /* The click is over when the event was handled. */
+  if (type == NSLeftMouseDown && [event clickCount] == 2)
+    [self selectWholeNumberIn: [event window]];
   if (tab)
     [self scrollToFocusOf: [event window]];
 }

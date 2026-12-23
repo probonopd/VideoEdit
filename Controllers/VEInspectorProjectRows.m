@@ -11,6 +11,7 @@
 #import "VEClip.h"
 #import "VEFrameSizeDialog.h"
 #import "VEMediaAsset.h"
+#import "VENumberText.h"
 #import "VEProjectMetadata.h"
 #import "VEProjectSettings.h"
 #import "VEProxyManager.h"
@@ -173,19 +174,19 @@ static BOOL IsSameRate(double a, double b)
   BOOL listed = NO;
   for (NSNumber *rate in rates)
     {
-      [choices addObject: @[ [NSString stringWithFormat: _(@"%.5g fps"),
+      [choices addObject: @[ [VENumberText stringWithFormat: _(@"%.5g fps"),
                                        [rate doubleValue]], rate ]];
       listed = listed || IsSameRate([rate doubleValue], now);
     }
   if (!listed)
-    [choices addObject: @[ [NSString stringWithFormat:
+    [choices addObject: @[ [VENumberText stringWithFormat:
       _(@"%.5g fps (Custom)"), now], @(now) ]];
   VEMediaAsset *first = [self firstPictureWith: ^BOOL(VEMediaAsset *asset) {
     return asset.framesPerSecond >= 1.0 && asset.framesPerSecond <= 240.0;
   }];
   double firstRate = first.framesPerSecond;
   if (first != nil)
-    [choices addObject: @[ [NSString stringWithFormat:
+    [choices addObject: @[ [VENumberText stringWithFormat:
       _(@"Same as First Clip (%.5g fps)"), firstRate], @"first" ]];
   row.choices = choices;
   row.value = ^id (VEProject *project) {

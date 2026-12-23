@@ -12,6 +12,7 @@
 #import "VEExportFinisher.h"
 
 #import "VEExportTask.h"
+#import "VENumberText.h"
 #import "VEVoiceCache.h"
 #import "VEVoiceWait.h"
 #import "VEErrorPanel.h"
@@ -493,7 +494,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 
       [_widthField setStringValue: [NSString stringWithFormat: @"%d", width]];
       [_heightField setStringValue: [NSString stringWithFormat: @"%d", height]];
-      [_fpsField setStringValue: [NSString stringWithFormat: @"%g", settings.fps]];
+      [_fpsField setStringValue: [VENumberText stringWithFormat: @"%g", settings.fps]];
       [_formatPopup selectItemAtIndex: 0];
       [_codecPopup selectItemAtIndex: 0];
       [_videoBitrateField setStringValue:
@@ -590,7 +591,7 @@ static NSString *BitrateText(NSInteger kbps)
 {
   if (kbps < 1000)
     return [NSString stringWithFormat: @"%ld kbit/s", (long)kbps];
-  return [NSString stringWithFormat: @"%.3g Mbit/s", kbps / 1000.0];
+  return [VENumberText stringWithFormat: @"%.3g Mbit/s", kbps / 1000.0];
 }
 
 /* What the purpose means in technical terms; always on screen, so that
@@ -617,6 +618,11 @@ static NSString *BitrateText(NSInteger kbps)
   [_summaryLabel setStringValue: text];
 }
 
+- (double)frameRate
+{
+  return [VENumberText doubleFromString: [_fpsField stringValue]];
+}
+
 /* The GOP size counts frames; the slider keeps the seconds, because players
  * jump by them whatever the frame rate is. */
 - (void)updateGOPSize
@@ -624,7 +630,7 @@ static NSString *BitrateText(NSInteger kbps)
   NSInteger seconds = (NSInteger)[_gopSlider doubleValue];
   [_gopLabel setStringValue: [NSString stringWithFormat:
     _(@"%ld frames (%ld s)"),
-    (long)([_fpsField doubleValue] * seconds), (long)seconds]];
+    (long)([self frameRate] * seconds), (long)seconds]];
 }
 
 /* The largest the file will be. */
@@ -743,7 +749,7 @@ static NSString *BitrateText(NSInteger kbps)
     {
       NSInteger width = [_widthField integerValue];
       NSInteger height = [_heightField integerValue];
-      double fps = [_fpsField doubleValue];
+      double fps = [self frameRate];
       NSInteger kbps = [_videoBitrateField integerValue];
       if (width < 16 || height < 16 || width > 8192 || height > 8192
           || width % 2 != 0 || height % 2 != 0)
@@ -816,7 +822,7 @@ static NSString *BitrateText(NSInteger kbps)
 - (NSDictionary *)currentSettings
 {
   BOOL soundOnly = _selectedPreset == VEExportPurposeSound;
-  double fps = soundOnly ? _project.settings.fps : [_fpsField doubleValue];
+  double fps = soundOnly ? _project.settings.fps : [self frameRate];
   NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary: @{
     VEExportWidthKey: @([_widthField integerValue]),
     VEExportHeightKey: @([_heightField integerValue]),

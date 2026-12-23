@@ -5,6 +5,7 @@
  */
 
 #import "VEPreferencesPanel.h"
+#import "VENumberText.h"
 #import "VEPreferences.h"
 #import "VECaptureController.h"
 #import "VEDialogLayout.h"
@@ -176,7 +177,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_heightField setStringValue:
     [NSString stringWithFormat: @"%d", preferences.defaultHeight]];
   [_fpsField setStringValue:
-    [NSString stringWithFormat: @"%g", preferences.defaultFPS]];
+    [VENumberText stringWithFormat: @"%g", preferences.defaultFPS]];
   [_proxyPopup selectItemAtIndex: preferences.proxyMode];
   [_recoverySlider setDoubleValue: preferences.recoveryDelay];
   [_recoveryLabel setStringValue:
@@ -198,7 +199,8 @@ static const NSUInteger kTextSizeCount = 4;
   VEPreferences *preferences = [VEPreferences sharedPreferences];
   preferences.defaultWidth = [[_widthField stringValue] intValue];
   preferences.defaultHeight = [[_heightField stringValue] intValue];
-  preferences.defaultFPS = [[_fpsField stringValue] doubleValue];
+  preferences.defaultFPS = 
+    [VENumberText doubleFromString: [_fpsField stringValue]];
   preferences.proxyMode = (VEProxyMode) [_proxyPopup indexOfSelectedItem];
   preferences.recoveryDelay = [_recoverySlider doubleValue];
   double size = kTextSizes[[_textSizePopup indexOfSelectedItem]];

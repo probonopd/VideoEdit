@@ -7,6 +7,7 @@
 #import "VETimelineView.h"
 
 #import "VETimeline.h"
+#import "VENumberText.h"
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VETimelineMarker.h"
@@ -2416,7 +2417,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   BOOL fast = fabs(clip.speed - 1.0) > 1e-6;
   if (clip.isTitleClip || clip.isFrozen || (!fast && !clip.isReversed))
     return nil;
-  NSString *speed = [NSString stringWithFormat: @"%.3gx", clip.speed];
+  NSString *speed = [VENumberText stringWithFormat: @"%.3gx", clip.speed];
   return clip.isReversed
     ? [NSString stringWithFormat: @"%C %@", (unichar)0x25C0, speed] : speed;
 }
@@ -2963,7 +2964,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
       [self drawGhostRect: NSMakeRect(x, y + 1, w, h)];
       double length = _trimEdge == VETrimEdgeLeft
         ? originalEnd - _trimPreviewTime : _trimPreviewTime - originalStart;
-      [self drawReadout: [NSString stringWithFormat: _(@"%.2f s"), length]
+      [self drawReadout: [VENumberText stringWithFormat: _(@"%.2f s"), length]
                     atX: [_layout xForTime: _trimPreviewTime]
                   inRow: NSMakeRect(x, y, w, h)];
     }

@@ -10,6 +10,9 @@
  * It does not notice when that scrolls away under a pointer that rests, or
  * when the pointer jumps onto the tooltip itself, which then also takes the
  * click. This application takes it down in both cases. It also keeps Tab
- * going through all controls of a window whose content was rebuilt. */
+ * going through all controls of a window whose content was rebuilt.
+ *
+ * A double click in a number takes all of it, not the digits on one side of
+ * the decimal separator. */
 @interface VEApplication : NSApplication
 @end
