@@ -15,6 +15,8 @@
 static NSString * const kSpeech = @"speech";
 static NSString * const kLevels = @"levels";
 static NSString * const kWanted = @"wanted";
+static NSString * const kAgain = @"again";
+static NSString * const kNew = @"new";
 
 @implementation VESpeechStore
 {
@@ -165,6 +167,17 @@ static double Knows(VESpeech *speech)
     _speech[place] = speech;
 }
 
+- (BOOL)writeSpeech:(VESpeech *)speech to:(NSString *)place
+              error:(NSError **)error
+{
+  NSData *data = [NSPropertyListSerialization
+    dataWithPropertyList: [speech plist]
+                  format: NSPropertyListBinaryFormat_v1_0
+                 options: 0 error: error];
+  return data != nil && [data writeToFile: place
+                                  options: NSDataWritingAtomic error: error];
+}
+
 - (BOOL)setSpeech:(VESpeech *)speech ofFile:(NSString *)path
             model:(NSString *)modelID language:(NSString *)language
             error:(NSError **)error
@@ -172,14 +185,74 @@ static double Knows(VESpeech *speech)
   [self keepInMemory: speech ofFile: path model: modelID language: language];
   NSString *place = [self placeOfFile: path model: modelID
                              language: language];
+  return place != nil && [self writeSpeech: speech to: place error: error];
+}
+
+#pragma mark - Recognized again
+
+- (NSString *)newPlaceOfFile:(NSString *)path model:(NSString *)modelID
+                    language:(NSString *)language
+{
+  return [[self placeOfFile: path model: modelID language: language]
+           stringByAppendingPathExtension: kNew];
+}
+
+- (VESpeech *)newSpeechOfFile:(NSString *)path model:(NSString *)modelID
+                     language:(NSString *)language
+{
+  return [self speechAtPlace: [self newPlaceOfFile: path model: modelID
+                                          language: language]];
+}
+
+- (BOOL)setNewSpeech:(VESpeech *)speech ofFile:(NSString *)path
+               model:(NSString *)modelID language:(NSString *)language
+               error:(NSError **)error
+{
+  NSString *place = [self newPlaceOfFile: path model: modelID
+                                language: language];
   if (place == nil)
     return NO;
-  NSData *data = [NSPropertyListSerialization
-    dataWithPropertyList: [speech plist]
-                  format: NSPropertyListBinaryFormat_v1_0
-                 options: 0 error: error];
-  return data != nil && [data writeToFile: place
-                                  options: NSDataWritingAtomic error: error];
+  _speech[place] = speech;
+  return [self writeSpeech: speech to: place error: error];
+}
+
+- (void)removeSpeechOfFile:(NSString *)path extension:(NSString *)extension
+                 butPlace:(NSString *)kept
+{
+  NSString *name = [self nameOfFile: path];
+  if (name == nil)
+    return;
+  NSFileManager *files = [NSFileManager defaultManager];
+  for (NSString *file in [files contentsOfDirectoryAtPath: [self folder]
+                                                    error: NULL])
+    {
+      NSString *place = [[self folder] stringByAppendingPathComponent: file];
+      if (![file hasPrefix: [name stringByAppendingString: @"+"]]
+          || ![[file pathExtension] isEqualToString: extension]
+          || [place isEqualToString: kept])
+        continue;
+      [files removeItemAtPath: place error: NULL];
+      [_speech removeObjectForKey: place];
+    }
+}
+
+- (BOOL)useNewSpeech:(VESpeech *)speech ofFile:(NSString *)path
+               model:(NSString *)modelID language:(NSString *)language
+               error:(NSError **)error
+{
+  if (![self setSpeech: speech ofFile: path model: modelID
+              language: language error: error])
+    return NO;
+  /* Or the wrong words would come back with another model or language. */
+  [self removeSpeechOfFile: path extension: kSpeech
+    butPlace: [self placeOfFile: path model: modelID language: language]];
+  [self forgetNewSpeechOfFile: path];
+  return YES;
+}
+
+- (void)forgetNewSpeechOfFile:(NSString *)path
+{
+  [self removeSpeechOfFile: path extension: kNew butPlace: nil];
 }
 
 #pragma mark - Levels
@@ -221,7 +294,24 @@ static double Knows(VESpeech *speech)
 
 - (void)setWanted:(BOOL)wanted file:(NSString *)path
 {
-  NSString *place = [self placeOfFile: path extension: kWanted];
+  [self setMark: kWanted to: wanted file: path];
+}
+
+- (BOOL)isWantedAgain:(NSString *)path
+{
+  NSString *place = [self placeOfFile: path extension: kAgain];
+  return place != nil
+    && [[NSFileManager defaultManager] fileExistsAtPath: place];
+}
+
+- (void)setWantedAgain:(BOOL)wanted file:(NSString *)path
+{
+  [self setMark: kAgain to: wanted file: path];
+}
+
+- (void)setMark:(NSString *)mark to:(BOOL)wanted file:(NSString *)path
+{
+  NSString *place = [self placeOfFile: path extension: mark];
   if (place == nil)
     return;
   if (wanted)

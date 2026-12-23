@@ -21,7 +21,11 @@
 #import "VEProject+Speech.h"
 #import "VESoundLevels.h"
 #import "VESpeechCuts.h"
+#import "VESpeechPreferences.h"
 #import "VESpeechStore.h"
+#import "VEFilmSpeech.h"
+#import "VEDialogLayout.h"
+#import "VEMediaAsset.h"
 #import "VESpeechSubtitles.h"
 #import "VESuggestionDialog.h"
 #import "VETimecode.h"
@@ -35,6 +39,7 @@
 #import "ViewerController.h"
 
 #include <math.h>
+#import <objc/runtime.h>
 
 /* The sound goes out and comes back in this time at a cut, so that it does
  * not click. */
@@ -44,6 +49,26 @@ static const double kKept[] = { 0.2, 0.4, 0.7, 1.0 };
 static const NSInteger kUsualKept = 1;
 /* How long a pause is before a chapter. */
 static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
+
+/* So many clips are named. */
+static const NSUInteger kMostNames = 3;
+/* In a demonstration something is shown during a longer pause. */
+static const double kLongPause = 5.0;
+
+@interface VERecognizeInstead : NSObject
+{
+@public
+  VESuggestionDialog **dialog;
+  BOOL *pressed;
+}
+@end
+@implementation VERecognizeInstead
+- (void)press:(id)sender
+{
+  *pressed = YES;
+  [*dialog cancel: sender];
+}
+@end
 
 @implementation VETranscriptController (Edits)
 
@@ -76,6 +101,61 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   [self.document.timelineController refreshAfterModelChange: self];
 }
 
+/* A text over several lines below the list of a dialog. */
+- (NSTextField *)noteWithText:(NSString *)text
+{
+  CGFloat width = [VESuggestionDialog contentWidth];
+  NSTextField *note = [VEDialogLayout valueLabelWithString: text width: width];
+  [[note cell] setWraps: YES];
+  [[note cell] setLineBreakMode: NSLineBreakByWordWrapping];
+  [note setFrameSize: NSMakeSize(width, [VETranscriptController
+    heightOfText: text font: [note font] width: width - 4.0] + 4.0)];
+  return note;
+}
+
+/* What the dialogs say about clips whose words nobody knows, and a button
+ * that has them recognized. It answers YES in the end when it was pressed. */
+- (NSArray<NSView *> *)viewsAboutUnknownIn:(VESuggestionDialog **)dialog
+                                    pressed:(BOOL *)pressed
+{
+  NSArray<VEMediaAsset *> *unknown = [self.document.speech assetsNotKnown];
+  if ([unknown count] == 0)
+    return @[];
+  NSArray<NSString *> *names = [[unknown valueForKey: @"name"]
+    subarrayWithRange: NSMakeRange(0, MIN([unknown count], kMostNames))];
+  NSString *list = [names componentsJoinedByString: @", "];
+  if ([unknown count] > kMostNames)
+    list = [NSString stringWithFormat: TL(@"%@ and %lu more"), list,
+             (unsigned long)([unknown count] - kMostNames)];
+  NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:
+    [self noteWithText: [NSString stringWithFormat:
+      TL(@"Pauses in these clips are left out, because their speech was not "
+         @"recognized: %@"), list]]];
+  if ([[self.document.speech assetsToRecognize] count] > 0)
+    {
+      VERecognizeInstead *instead = [[VERecognizeInstead new] autorelease];
+      instead->dialog = dialog;
+      instead->pressed = pressed;
+      NSButton *button = [VEDialogLayout
+        pushButtonWithTitle: TL(@"Recognize Speech") target: instead
+                     action: @selector(press:)];
+      [button setToolTip: TL(@"Closes this window, changes nothing and writes "
+        @"down what is said in the rest of the film.")];
+      /* The button does not keep its target. */
+      objc_setAssociatedObject(button, @selector(press:), instead,
+                               OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+      [views addObject: button];
+    }
+  return views;
+}
+
+- (void)recognizeRest
+{
+  [self.document.speech recognizeAssets:
+    [self.document.speech assetsToRecognize]];
+  [self showTranscript];
+}
+
 #pragma mark - Subtitles and chapters
 
 - (BOOL)mayReplaceSubtitles:(NSUInteger)count
@@ -83,8 +163,8 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   NSAlert *alert = [[[NSAlert alloc] init] autorelease];
   [alert setMessageText: TL(@"Replace the subtitles?")];
   [alert setInformativeText: [NSString stringWithFormat:
-    TL(@"The film has %lu subtitles already. They go when new ones are made "
-       @"of what is said."), (unsigned long)count]];
+    TL(@"The film has %lu subtitles already. They are replaced by new "
+       @"ones made from the speech."), (unsigned long)count]];
   [alert addButtonWithTitle: TL(@"Replace")];
   [alert addButtonWithTitle: TL(@"Cancel")];
   return [alert runModal] == NSAlertFirstButtonReturn;
@@ -112,14 +192,18 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   VETranscript *transcript = [self transcript];
   double before = [self.document.timelineController playheadTime];
   __block NSArray<VEChapterPlace *> *places = nil;
-  VESuggestionDialog *dialog = [[[VESuggestionDialog alloc]
+  VESuggestionDialog *dialog = nil;
+  BOOL recognize = NO;
+  dialog = [[[VESuggestionDialog alloc]
     initWithTitle: TL(@"Chapters from Pauses")
       choiceLabel: TL(@"Pause:")
           choices: @[ TL(@"at least 2 seconds"), TL(@"at least 3 seconds"),
                       TL(@"at least 5 seconds") ]
           toolTip: TL(@"A new subject often begins after a longer pause. The "
                       @"longer it has to be, the fewer chapters there are.")
-     confirmTitle: TL(@"Add Chapters")] autorelease];
+     confirmTitle: TL(@"Add Chapters")
+             more: [self viewsAboutUnknownIn: &dialog pressed: &recognize]]
+      autorelease];
   dialog.choice = 1;
   dialog.lines = ^NSArray<NSString *> *(NSInteger choice) {
     NSMutableArray<VEChapterPlace *> *open = [NSMutableArray array];
@@ -153,6 +237,8 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   };
   NSIndexSet *wanted = [dialog runModalForWindow: [self projectWindow]];
   [self look: before];
+  if (recognize)
+    [self recognizeRest];
   NSMutableArray<VECommand *> *commands = [NSMutableArray array];
   for (VEChapterPlace *place in
          wanted == nil ? @[] : [places objectsAtIndexes: wanted])
@@ -226,7 +312,10 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   VETranscriptView *text = [self transcriptView];
   if (![self isShown] || text.selection.length == 0)
     return;
-  [self cutRanges: [[self cuts] rangesOfItems: text.selection]
+  NSArray *ranges = [[self cuts] rangesOfItems: text.selection];
+  if ([ranges count] == 0)
+    NSBeep();
+  [self cutRanges: ranges
              name: TL(@"Ripple Delete Words")];
 }
 
@@ -283,14 +372,33 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   double before = [self.document.timelineController playheadTime];
   __block NSArray<NSNumber *> *pauses = nil;
   __block double kept = 0.0;
-  VESuggestionDialog *dialog = [[[VESuggestionDialog alloc]
+  VESuggestionDialog *dialog = nil;
+  BOOL recognize = NO;
+  /* A pause that the user has selected is meant, however long it is. */
+  BOOL hasLong = NO;
+  if (among == nil)
+    for (VETranscriptItem *item in items)
+      if (item.isPause && !item.isUnknown && item.duration > kLongPause)
+        hasLong = YES;
+  NSMutableArray<NSView *> *more = [NSMutableArray array];
+  if (hasLong)
+    [more addObject: [self noteWithText:
+      TL(@"Pauses of more than 5 seconds have no check mark, because "
+         @"something is often shown there without a word.")]];
+  [more addObjectsFromArray:
+    [self viewsAboutUnknownIn: &dialog pressed: &recognize]];
+  dialog = [[[VESuggestionDialog alloc]
     initWithTitle: TL(@"Shorten Pauses")
       choiceLabel: TL(@"Keep:")
           choices: @[ TL(@"0.2 seconds"), TL(@"0.4 seconds"),
                       TL(@"0.7 seconds"), TL(@"1 second") ]
           toolTip: TL(@"What is left of each pause. Less than 0.4 seconds "
                       @"sounds hurried.")
-     confirmTitle: TL(@"Shorten")] autorelease];
+     confirmTitle: TL(@"Shorten") more: more] autorelease];
+  dialog.startsWanted = ^BOOL(NSUInteger line) {
+    return among != nil
+      || items[[pauses[line] unsignedIntegerValue]].duration <= kLongPause;
+  };
   dialog.choice = kUsualKept;
   dialog.lines = ^NSArray<NSString *> *(NSInteger choice) {
     kept = kKept[choice];
@@ -324,11 +432,40 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
   };
   NSIndexSet *wanted = [dialog runModalForWindow: [self projectWindow]];
   [self look: before];
+  if (recognize)
+    [self recognizeRest];
   if ([wanted count] > 0)
     [self cutRanges: [cuts rangesOfPauses: [pauses objectsAtIndexes: wanted]
                                   leaving: kept]
                name: TL(@"Shorten Pauses")];
   [pauses release];
+}
+
+#pragma mark - Recognizing again
+
+- (void)recognizeAgain
+{
+  NSArray<VEMediaAsset *> *assets = [self assetsToRecognizeAgain];
+  if ([assets count] == 0)
+    return;
+  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+  [alert setMessageText: TL(@"Recognize the speech again?")];
+  [alert setInformativeText: [NSString stringWithFormat: @"%@\n%@",
+    [[VESpeechPreferences sharedPreferences] choiceInWords],
+    TL(@"The recognized words are replaced when the new ones are "
+       @"complete. This cannot be undone. Your corrections stay with the "
+       @"words that are nearest in time.")]];
+  [alert addButtonWithTitle: TL(@"Recognize Again")];
+  [alert addButtonWithTitle: TL(@"Cancel")];
+  [alert addButtonWithTitle: TL(@"Model and Language...")];
+  NSInteger answer = [alert runModal];
+  if (answer == NSAlertFirstButtonReturn)
+    {
+      [self.document.speech recognizeAssetsAgain: assets];
+      [self showTranscript];
+    }
+  else if (answer == NSAlertThirdButtonReturn)
+    [[VESpeechPreferences sharedPreferences] showPanel: nil];
 }
 
 #pragma mark - Menus
@@ -337,7 +474,7 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
 {
   const SEL ours[] = {
     @selector(showTranscript:), @selector(recognizeSpeech:),
-    @selector(subtitlesFromSpeech:), @selector(chaptersFromPauses:),
+    @selector(recognizeSpeechAgain:), @selector(subtitlesFromSpeech:), @selector(chaptersFromPauses:),
     @selector(shortenPauses:), @selector(cutWords:),
     @selector(keepOnlyThisTake:), @selector(correctWord:) };
   for (NSUInteger i = 0; i < sizeof(ours) / sizeof(ours[0]); i++)
@@ -361,6 +498,9 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
         ? TL(@"The words of this film are known already.")
         : TL(@"There is no sound in the film.");
     }
+  if (sel_isEqual(action, @selector(recognizeSpeechAgain:)))
+    return [[self assetsToRecognizeAgain] count] > 0 ? nil
+      : TL(@"No speech was recognized completely yet.");
   VETranscript *transcript = [self transcript];
   if ([[transcript words] count] == 0)
     return TL(@"Recognize the speech of the film first.");
@@ -368,11 +508,17 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
     return [[[[VESpeechCuts alloc] initWithTranscript: transcript
         framesPerSecond: project.settings.fps filmLength: 0.0 level: nil]
           autorelease] pausesLongerThan: kKept[0]].count > 0 ? nil
+      : [[self.document.speech assetsNotKnown] count] > 0
+      ? TL(@"Recognize the speech of all clips first. What was not "
+           @"recognized is not taken for a pause.")
       : TL(@"There is no pause in the film.");
   NSRange selection = [self isShown] ? [self transcriptView].selection
                                      : NSMakeRange(0, 0);
   if (sel_isEqual(action, @selector(cutWords:)))
-    return selection.length > 0 ? nil
+    return selection.length == 1
+             && transcript.items[selection.location].isUnknown
+      ? TL(@"This part was not recognized; nobody knows what would be cut.")
+      : selection.length > 0 ? nil
       : TL(@"Select words in the transcript first.");
   if (sel_isEqual(action, @selector(correctWord:)))
     return selection.length == 1
@@ -394,6 +540,10 @@ static const double kChapterPause[] = { 2.0, 3.0, 5.0 };
     return TL(@"Speech recognition: writes down what is said in the selected "
               @"clips, or in the whole film. It works in the background on "
               @"this computer; nothing is sent anywhere.");
+  if (sel_isEqual(action, @selector(recognizeSpeechAgain:)))
+    return TL(@"For a transcript with many mistakes: choose the right "
+              @"language or a larger model and have it made anew. Your "
+              @"corrections stay.");
   if (sel_isEqual(action, @selector(subtitlesFromSpeech:)))
     return TL(@"Puts the words under the picture while they are said, for "
               @"everybody who watches without sound. They can be changed "

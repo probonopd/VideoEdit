@@ -17,6 +17,7 @@
 
 - (void)showTranscript:(id)sender;
 - (void)recognizeSpeech:(id)sender;
+- (void)recognizeSpeechAgain:(id)sender;
 - (void)subtitlesFromSpeech:(id)sender;
 - (void)chaptersFromPauses:(id)sender;
 - (void)shortenPauses:(id)sender;

@@ -50,5 +50,7 @@
 - (void)recognizeSpeech;
 /* The media that this would be; empty when all is known. */
 - (NSArray<VEMediaAsset *> *)assetsToRecognizeNow;
+/* What is known already, of the selected clips or of the whole film. */
+- (NSArray<VEMediaAsset *> *)assetsToRecognizeAgain;
 
 @end

@@ -33,6 +33,8 @@ static const CGFloat kSide = 10.0;
 static const CGFloat kSwitchHeight = 32.0;
 static const CGFloat kSearchHeight = 30.0;
 static const CGFloat kFootHeight = 28.0;
+/* The line above it. */
+static const CGFloat kHintHeight = 16.0;
 
 /* Lays out its parts whenever its size changes, however that happens. */
 @interface VETranscriptPane : NSView
@@ -117,6 +119,7 @@ static const CGFloat kFootHeight = 28.0;
   NSScrollView *_scroll;
   VETranscriptView *_text;
   NSTextField *_foot;
+  NSTextField *_hint;
   NSPopUpButton *_actions;
 
   NSArray<NSValue *> *_matches;
@@ -204,6 +207,10 @@ static const CGFloat kFootHeight = 28.0;
   [_foot setFont: [NSFont systemFontOfSize: 10]];
   [[_foot cell] setLineBreakMode: NSLineBreakByTruncatingTail];
   [_pane addSubview: _foot];
+  _hint = [VEDialogLayout transparentLabelWithString: @""];
+  [_hint setFont: [NSFont systemFontOfSize: 10]];
+  [[_hint cell] setLineBreakMode: NSLineBreakByTruncatingTail];
+  [_pane addSubview: _hint];
   _actions = [[NSPopUpButton alloc] initWithFrame: NSZeroRect pullsDown: YES];
   [_actions setFont: [NSFont systemFontOfSize: 11]];
   [_actions setToolTip: TL(@"What can be done with the words of the film")];
@@ -364,7 +371,9 @@ static const CGFloat kFootHeight = 28.0;
         y += METRICS_BUTTON_HEIGHT + 6.0;
     }
   [_scroll setFrame:
-    NSMakeRect(kSide, y, inner, MAX(0.0, height - y - kFootHeight))];
+    NSMakeRect(kSide, y, inner, MAX(0.0, height - y - kFootHeight - kHintHeight))];
+  [_hint setFrame: NSMakeRect(kSide, height - kFootHeight - kHintHeight + 2.0,
+                              inner, 15)];
   CGFloat popup = 84.0;
   [_actions setFrame: NSMakeRect(width - kSide - popup,
                                  height - kFootHeight + 4.0, popup, 20)];
@@ -470,8 +479,10 @@ static const CGFloat kFootHeight = 28.0;
     {
       NSUInteger words = 0;
       for (NSUInteger i = selection.location; i < NSMaxRange(selection); i++)
-        words += items[i].isPause ? 0 : 1;
-      foot = words == 0 ? TL(@"A pause is selected")
+        words += items[i].isPause || items[i].isRemoved ? 0 : 1;
+      foot = words == 0 && items[selection.location].isRemoved
+          ? TL(@"A removed word is selected")
+        : words == 0 ? TL(@"A pause is selected")
         : words == 1 ? TL(@"1 word selected")
         : [NSString stringWithFormat: TL(@"%lu words selected"),
             (unsigned long)words];
@@ -480,6 +491,8 @@ static const CGFloat kFootHeight = 28.0;
     foot = [NSString stringWithFormat: TL(@"%lu words"),
              (unsigned long)[[_text.transcript words] count]];
   [_foot setStringValue: foot];
+  [_hint setStringValue: [items count] > 0 && selection.length == 0
+    ? TL(@"Select words and press Delete to cut them.") : @""];
 }
 
 #pragma mark - What is said above the text
@@ -582,7 +595,7 @@ static const CGFloat kFootHeight = 28.0;
     {
       /* Whoever has a transcript knows what this is about. */
       VETranscriptNotice *notice = [VETranscriptNotice noticeWithText:
-        [_text.transcript.items count] > 0
+        [[_text.transcript words] count] > 0
           ? TL(@"There is sound in the film whose words are not known yet.")
           : TL(@"The transcript shows the words that are spoken in the film: "
                @"to find a place, to make subtitles, and to cut the film "
@@ -686,6 +699,24 @@ static const CGFloat kFootHeight = 28.0;
         [open addObject: asset];
     }
   return [open count] > 0 ? open : [_document.speech assetsToRecognize];
+}
+
+- (NSArray<VEMediaAsset *> *)assetsToRecognizeAgain
+{
+  NSMutableArray<VEMediaAsset *> *assets = [NSMutableArray array];
+  NSMutableArray<VEClip *> *clips = [NSMutableArray arrayWithArray:
+    [_document.mainWindowController.timelineView selectedClips]];
+  if ([clips count] == 0)
+    [clips addObjectsFromArray: [_document.project clipsHeard]];
+  for (VEClip *clip in clips)
+    {
+      VEMediaAsset *asset = [_document.project assetWithID: clip.assetID];
+      if (asset.hasAudio && ![assets containsObject: asset]
+          && [[VESpeechQueue sharedQueue] stateOfFile: [asset.fileURL path]]
+               == VESpeechStateComplete)
+        [assets addObject: asset];
+    }
+  return assets;
 }
 
 - (void)recognizeSpeech
@@ -822,8 +853,13 @@ static const CGFloat kFootHeight = 28.0;
                     to:(NSString *)text
 {
   (void)view;
+  /* As it was recognized: there is nothing to correct any more. */
+  BOOL same = [text isEqualToString: item.recognizedText];
+  if ((same && !item.isCorrected && !item.isRemoved)
+      || ([text length] == 0 && item.isRemoved))
+    return;
   NSDictionary *corrections = [_document.project
-    correctionsWithText: text forItem: item];
+    correctionsWithText: same ? nil : text forItem: item];
   VESetProjectValueCommand *command = [[VESetProjectValueCommand alloc]
     initWithProject: _document.project
             keyPath: @"spokenCorrections"

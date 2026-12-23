@@ -46,6 +46,11 @@ extern NSString * const VESpeechQueueDidChangeNotification;
  * file that is complete. */
 - (void)recognizeFile:(NSString *)path length:(double)seconds
            vocabulary:(NSArray<NSString *> *)vocabulary forOwner:(id)owner;
+/* The same for one that is complete: begins from nothing. The words that there
+ * are stay in use until it is done, and for good when it is cancelled. */
+- (void)recognizeFileAgain:(NSString *)path length:(double)seconds
+                vocabulary:(NSArray<NSString *> *)vocabulary
+                  forOwner:(id)owner;
 /* Goes on with a file when it was asked for earlier. */
 - (void)resumeFile:(NSString *)path length:(double)seconds
         vocabulary:(NSArray<NSString *> *)vocabulary forOwner:(id)owner;

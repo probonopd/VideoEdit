@@ -173,12 +173,37 @@ static double Middle(VETranscriptItem *item)
   return [self rangesOfItemGroups: @[ [NSValue valueWithRange: items] ]];
 }
 
+/* Without what was not recognized: nobody knows what would be cut there. */
+- (NSArray<NSValue *> *)knownPartsOf:(NSArray<NSValue *> *)groups
+{
+  NSMutableArray<NSValue *> *parts = [NSMutableArray array];
+  for (NSValue *group in groups)
+    {
+      NSRange part = NSMakeRange([group rangeValue].location, 0);
+      for (NSUInteger i = part.location; i < NSMaxRange([group rangeValue]);
+           i++)
+        {
+          if (![_transcript.items[i] isUnknown])
+            {
+              part.length++;
+              continue;
+            }
+          if (part.length > 0)
+            [parts addObject: [NSValue valueWithRange: part]];
+          part = NSMakeRange(i + 1, 0);
+        }
+      if (part.length > 0)
+        [parts addObject: [NSValue valueWithRange: part]];
+    }
+  return parts;
+}
+
 - (NSArray<NSArray<NSNumber *> *> *)
     rangesOfItemGroups:(NSArray<NSValue *> *)groups
 {
   NSArray<VETranscriptItem *> *all = _transcript.items;
   NSMutableArray<NSArray<NSNumber *> *> *ranges = [NSMutableArray array];
-  for (NSValue *group in groups)
+  for (NSValue *group in [self knownPartsOf: groups])
     {
       NSRange items = [group rangeValue];
       VETranscriptItem *first = all[items.location];

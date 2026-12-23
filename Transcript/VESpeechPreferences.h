@@ -21,6 +21,8 @@
 - (void)load;
 
 - (void)showPanel:(id)sender;
+/* The model and the language that are used, for a question. */
+- (NSString *)choiceInWords;
 @property (nonatomic, readonly) NSWindow *window;
 @property (nonatomic, readonly) NSPopUpButton *modelPopup;
 @property (nonatomic, readonly) NSPopUpButton *languagePopup;

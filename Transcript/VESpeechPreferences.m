@@ -211,6 +211,17 @@ static const CGFloat kPopupWidth = 270.0;
   return nil;
 }
 
+- (NSString *)choiceInWords
+{
+  VESpeechQueue *queue = [VESpeechQueue sharedQueue];
+  VESpeechModel *model =
+    [self modelWithID: [queue modelID] ?: [queue modelIDToFetch]];
+  NSString *language = [VEPreferences sharedPreferences].speechLanguage;
+  return [NSString stringWithFormat: TL(@"Model: %@. Language: %@."),
+    model.name, [language length] > 0 ? [self nameOfLanguage: language]
+                                      : TL(@"Automatic")];
+}
+
 - (NSString *)titleOfModel:(VESpeechModel *)model
 {
   NSString *size = [VESpeechModelFetcher textOfSize: model.size];
@@ -370,6 +381,10 @@ static const CGFloat kPopupWidth = 270.0;
           @"searches it. Double click a word that is wrong to correct it; "
           @"gray words are those that were not heard clearly."),
        @[ @[ _(@"View"), TL(@"Transcript") ] ] ],
+    @[ TL(@"Many wrong words mostly come from the wrong language or from a "
+          @"small model. Choose %@: it asks which ones to use and keeps your "
+          @"corrections."),
+       @[ @[ timeline, menu, TL(@"Recognize Again...") ] ] ],
     @[ TL(@"To cut something out select its words and press Delete, or choose "
           @"%@: the picture and all sounds at that time go with them. A "
           @"number in brackets is a pause, which can be selected and deleted "

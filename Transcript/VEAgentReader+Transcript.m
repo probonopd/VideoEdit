@@ -127,7 +127,8 @@ static const double kUnsure = 0.5;
       if (retake != nil)
         entry[@"retake"] = retake;
       if (NSMaxRange(range) < [items count]
-          && items[NSMaxRange(range)].isPause)
+          && items[NSMaxRange(range)].isPause
+          && !items[NSMaxRange(range)].isUnknown)
         entry[@"pauseAfter"] =
           VEAgentTime (items[NSMaxRange(range)].duration);
       if (words)
@@ -135,7 +136,7 @@ static const double kUnsure = 0.5;
           NSMutableArray *list = [NSMutableArray array];
           for (NSUInteger i = range.location; i < NSMaxRange(range); i++)
             {
-              if (items[i].isPause)
+              if (items[i].isPause || items[i].isRemoved)
                 continue;
               NSMutableDictionary *word =
                 [self entryForItems: NSMakeRange(i, 1) text: items[i].text
