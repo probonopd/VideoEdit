@@ -37,6 +37,22 @@ static int liveCount(Class cls)
   return GSDebugAllocationCount(cls);
 }
 
+/* GNUstep 1.31.1 counts an object when its own function makes it, but the
+ * compiler makes most objects without that function: they are then counted
+ * only when they go, and the numbers fall for ever. Later versions count in
+ * -init. Where the count is of no use, leaks show in the bytes alone. */
+static BOOL CountsObjects(void)
+{
+  Class class = [VETrack class];
+  int before = GSDebugAllocationCount(class);
+  id probe = [[VETrack alloc] init];
+  int with = GSDebugAllocationCount(class);
+  [probe release];
+  return with == before + 1 && GSDebugAllocationCount(class) == before;
+}
+
+static BOOL countsObjects = NO;
+
 #define PASS_NO_GROWTH(cls, before, desc) \
   do { int after_ = liveCount(cls); \
        PASS(after_ <= (before), \
@@ -117,6 +133,11 @@ static void TestStaysLevel(const char *what, void (^work)(void))
         [grown addObject: [NSString stringWithFormat: @"%@ %+d", names[i],
                                     more]];
     }
+  if (!countsObjects)
+    {
+      printf("%s: objects cannot be counted with this GNUstep\n", what);
+      return;
+    }
   PASS([grown count] == 0, "%s leaves nothing behind (%s)", what,
        [[grown componentsJoinedByString: @", "] UTF8String]);
 }
@@ -179,6 +200,10 @@ int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   GSDebugAllocationActive(YES);
+  countsObjects = CountsObjects();
+  if (!countsObjects)
+    printf("This GNUstep does not count the objects the compiler makes; "
+           "leaks are looked for in the bytes only.\n");
 
   /* Warm up, so one-off allocations do not count as growth. */
   [[[VEProject alloc] init] release];

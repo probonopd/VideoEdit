@@ -1157,6 +1157,20 @@ static void testSpeed(void)
 }
 
 /* Every dry run makes a film of its own; an assistant tries many. */
+/* GNUstep 1.31.1 counts an object when its own function makes it, but the
+ * compiler makes most objects without that function: they are then counted
+ * only when they go, and the numbers fall for ever. Later versions count in
+ * -init. Where the count is of no use, leaks show in the bytes alone. */
+static BOOL CountsObjects(void)
+{
+  Class class = [VETrack class];
+  int before = GSDebugAllocationCount(class);
+  id probe = [[VETrack alloc] init];
+  int with = GSDebugAllocationCount(class);
+  [probe release];
+  return with == before + 1 && GSDebugAllocationCount(class) == before;
+}
+
 static void testDryRunsLeaveNothing(void)
 {
   project = MakeProject();
@@ -1176,6 +1190,7 @@ static void testDryRunsLeaveNothing(void)
   NSArray *refused = [ops arrayByAddingObject:
     @{ @"op": @"addMarker", @"at": @-1 }];
   GSDebugAllocationActive(YES);
+  BOOL counts = CountsObjects();
   NSArray<Class> *classes = @[ [VEProject class], [VETimeline class],
     [VETrack class], [VEClip class], [VEKeyframes class], [VEEffect class],
     [VEMediaAsset class], [VEBatchCommand class], [VEAgentStep class] ];
@@ -1210,9 +1225,18 @@ static void testDryRunsLeaveNothing(void)
                                     more]];
     }
   GSDebugAllocationActive(NO);
-  PASS(done && [grown count] == 0,
-       "200 dry runs and 200 refused ones leave no object behind (%s)",
-       [[grown componentsJoinedByString: @", "] UTF8String]);
+  if (counts)
+    {
+      PASS(done && [grown count] == 0,
+           "200 dry runs and 200 refused ones leave no object behind (%s)",
+           [[grown componentsJoinedByString: @", "] UTF8String]);
+    }
+  else
+    {
+      PASS(done, "200 dry runs and 200 refused ones are made; this GNUstep "
+           "does not count the objects the compiler makes, so what they "
+           "leave shows in the bytes only");
+    }
   PASS(bytes < 200 * 64, "and memory stays level (%ld bytes more)", bytes);
 }
 
