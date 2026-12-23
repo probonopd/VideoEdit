@@ -421,6 +421,38 @@ static void checkAV1(void)
        "AV1 is written (%.1f s for one second of film)", seconds);
 }
 
+/* What Lift Range leaves on the storyline. */
+static void checkGap(void)
+{
+  VEProject *project = film(320, 180);
+  VEClip *gap = [[VEClip gapWithDuration: 1.0] autorelease];
+  [project.timeline appendClipsToMain:
+    @[ clipOf(project, VETestToneMP4(), 1.0), gap,
+       clipOf(project, VETestToneMP4(), 1.0) ]];
+  NSString *path = exported(project, 320, 180, nil);
+  double times[] = { 0.5, 1.5, 2.5 };
+  double light[3], loud[3];
+  VETestSound sound = VETestFileSound(path);
+  for (int i = 0; i < 3; i++)
+    {
+      NSData *picture = VETestFilePicture(path, times[i], 160, 90);
+      const unsigned char *p = [picture bytes];
+      double sum = 0.0;
+      for (NSUInteger j = 0; j < [picture length]; j++)
+        sum += p[j];
+      light[i] = [picture length] > 0 ? sum / [picture length] : -1.0;
+      loud[i] = VETestLevel(VETestPartOfSound(sound, times[i] - 0.3, 0.6));
+    }
+  VETestFreeSound(sound);
+  PASS(light[1] >= 0.0 && light[1] < 3.0 && light[0] > 20.0 && light[2] > 20.0,
+       "a gap in the film is black in the file, what is around it is not "
+       "(%.1f, %.1f, %.1f)", light[0], light[1], light[2]);
+  PASS(loud[0] > 0.05 && loud[2] > 0.05 && loud[1] < 0.0005,
+       "and silent (%.4f, %.4f, %.4f)", loud[0], loud[1], loud[2]);
+  double length = [said(path, @"duration") doubleValue];
+  PASS(fabs(length - 3.0) < 0.1, "and as long as it was (%.2f s)", length);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -435,6 +467,7 @@ int main(void)
   checkHEVCTag();
   checkBitrate();
   checkAV1();
+  checkGap();
   [pool release];
   NSSet<NSString *> *left = files();
   PASS([left count] == 0, "an export leaves nothing behind (%s)",
