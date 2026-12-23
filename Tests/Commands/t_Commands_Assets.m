@@ -63,6 +63,32 @@ int main(void)
        "and brought back again");
   [cmd release];
 
+  /* Several, not next to each other: each goes back to its place. */
+  NSArray *names = @[ @"a", @"b", @"c", @"d" ];
+  for (NSString *name in names)
+    {
+      VEMediaAsset *more = [[[VEMediaAsset alloc] init] autorelease];
+      more.uniqueID = name;
+      more.name = name;
+      [project addAsset: more];
+    }
+  NSArray *library = [[project.assets copy] autorelease];
+  cmd = [[VERemoveAssetsCommand alloc] initWithProject: project
+                                              assetIDs: @[ @"c", @"a" ]];
+  for (int round = 0; round < 2; round++)
+    {
+      PASS(round == 0 ? [cmd execute] : ([cmd redo], YES), "two are removed");
+      PASS([project.assets count] == [library count] - 2
+           && [project assetWithID: @"a"] == nil
+           && [project assetWithID: @"c"] == nil, "and only these");
+      [cmd undo];
+      PASS([project.assets isEqual: library],
+           "undo gives the library its old order");
+    }
+  [cmd release];
+  for (NSString *name in names)
+    [project forceRemoveAsset: name];
+
   /* Renaming. */
   VERenameAssetCommand *rename =
     [[VERenameAssetCommand alloc]

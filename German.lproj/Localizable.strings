@@ -1197,3 +1197,8 @@
 "Space plays and stops. %@ and %@ jump from cut to cut. All keys are in %@, and %@ explains the words of the trade." = "Die Leertaste startet und hält an. %@ und %@ springen von Schnitt zu Schnitt. Alle Tasten stehen unter %@, und %@ erklärt die Fachwörter.";
 "Beginning" = "Anfang";
 "Only the beginning of the file is there. It may not have been copied to the end." = "Von der Datei ist nur der Anfang vorhanden. Vielleicht wurde sie nicht vollständig kopiert.";
+"Take the tick away to see the clip without this effect. Its settings are kept." = "Ohne das Häkchen ist der Clip ohne diesen Effekt zu sehen. Die Einstellungen bleiben erhalten.";
+"Switch Effect On or Off" = "Effekt ein- oder ausschalten";
+"Move Effect" = "Effekt verschieben";
+"Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Diesen Effekt früher anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
+"Apply this effect later. Effects work one after the other, so their order can change the result" = "Diesen Effekt später anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";

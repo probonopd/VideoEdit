@@ -19,7 +19,8 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
   /* Several lines of text to type, over the full width. */
   VEInspectorRowLongText,
   VEInspectorRowButton,
-  /* A name in bold, with a button to remove what it stands for. */
+  /* A checkbox with a name in bold that switches on and off what it stands
+   * for, and buttons to move it among its like and to remove it. */
   VEInspectorRowHeading,
   /* A sentence to read, wrapped to the width. */
   VEInspectorRowNote
@@ -37,8 +38,6 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 @property (nonatomic, readonly) VEInspectorRowKind kind;
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, copy) NSString *toolTip;
-/* Of the Remove button of a heading. */
-@property (nonatomic, copy) NSString *buttonToolTip;
 @property (nonatomic, copy) NSString *undoName;
 @property (nonatomic, assign) BOOL enabled;
 /* NO for what cannot be the same for several clips, such as the start. */
@@ -60,6 +59,10 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 
 /* What a button does. Edits it makes go through the command stack, too. */
 @property (nonatomic, copy) void (^perform)(id sender);
+/* What the arrows of a heading do, while perform is its Remove; nil at the
+ * end of the list. */
+@property (nonatomic, copy) void (^moveUp)(id sender);
+@property (nonatomic, copy) void (^moveDown)(id sender);
 
 /* What Reset goes back to; nil when there is nothing to go back to. */
 @property (nonatomic, retain) id defaultValue;
@@ -106,6 +109,9 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 @property (nonatomic, readonly) NSTextField *field;
 @property (nonatomic, readonly) NSPopUpButton *popup;
 @property (nonatomic, readonly) NSButton *button;
+@property (nonatomic, readonly) NSButton *upButton;
+@property (nonatomic, readonly) NSButton *downButton;
+@property (nonatomic, readonly) NSButton *removeButton;
 @property (nonatomic, readonly) NSTextView *textView;
 
 /* The controls send these to the target, which the row does not keep. */
@@ -115,6 +121,7 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
                buttonAction:(SEL)buttonAction;
 - (void)forgetControls;
 - (BOOL)ownsControl:(id)control;
+- (void)performActionOfButton:(id)button;
 
 /* Shows a value; nil means that the targets differ. The control the user
  * is moving stays as it is. */

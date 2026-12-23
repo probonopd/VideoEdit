@@ -418,6 +418,57 @@ static void testEffects(VideoDocument *document, VEClip *clip)
   letItFollow();
 }
 
+static NSArray *effectIDs(VEClip *clip)
+{
+  return [clip.effects valueForKey: @"effectID"];
+}
+
+/* Switching off keeps the numbers, and the order can be changed. */
+static void testOrderOfEffects(VideoDocument *document, VEClip *clip)
+{
+  selectClips(document, @[ clip ]);
+  for (NSString *effectID in @[ @"grade", @"blur", @"crop" ])
+    [inspector addEffectWithID: effectID];
+  letItFollow();
+  NSArray *order = @[ @"grade", @"blur", @"crop" ];
+  PASS_EQUAL(effectIDs(clip), order, "effects are in the order they were added");
+
+  VEInspectorRow *blur = [inspector rowNamed: @"effect.1.blur"];
+  PASS([blur.button state] == NSOnState, "an effect is switched on");
+  tick(@"effect.1.blur", NO);
+  letItFollow();
+  PASS(!clip.effects[1].enabled && clip.effects[0].enabled,
+       "it can be switched off");
+  PASS([inspector rowNamed: @"effect.1.blur.radius"].field != nil
+       && [clip.effects[1].params count] > 0, "and keeps its numbers");
+  [document.commandStack undo];
+  PASS(clip.effects[1].enabled, "which can be undone");
+  letItFollow();
+
+  [[inspector rowNamed: @"effect.1.blur"].downButton performClick: nil];
+  letItFollow();
+  order = @[ @"grade", @"crop", @"blur" ];
+  PASS_EQUAL(effectIDs(clip), order, "an effect can be moved down");
+  PASS(![[inspector rowNamed: @"effect.2.blur"].downButton isEnabled]
+       && [[inspector rowNamed: @"effect.2.blur"].upButton isEnabled],
+       "the last one only up");
+  [[inspector rowNamed: @"effect.2.blur"].upButton performClick: nil];
+  letItFollow();
+  [[inspector rowNamed: @"effect.1.blur"].upButton performClick: nil];
+  letItFollow();
+  order = @[ @"blur", @"grade", @"crop" ];
+  PASS_EQUAL(effectIDs(clip), order, "and up again");
+  PASS(![[inspector rowNamed: @"effect.0.blur"].upButton isEnabled],
+       "where the first one cannot go further");
+  [[inspector rowNamed: @"effect.0.blur"].removeButton performClick: nil];
+  letItFollow();
+  order = @[ @"grade", @"crop" ];
+  PASS_EQUAL(effectIDs(clip), order, "Remove takes one off");
+  while ([document.commandStack canUndo])
+    [document.commandStack undo];
+  letItFollow();
+}
+
 /* Every number of every sound effect is there, is called what the model calls
  * it, and changes itself and nothing else. */
 static void testAudioEffects(VideoDocument *document, VEClip *clip)
@@ -598,14 +649,17 @@ static void testLayout(VideoDocument *document, NSArray *clips)
         openEverything();
         if ([selection count] > 0)
           {
+            NSMenuItem *longest = [[[NSMenuItem alloc] init] autorelease];
+            [longest setTag: VEAudioEffectTypeNormalize];
             [inspector addEffectWithID: @"grade"];
+            [inspector addAudioEffectOfType: longest];
             letItFollow();
           }
         checkRows([NSString stringWithFormat: @"%lu clips of kind %lu at %@",
           (unsigned long)[selection count],
           (unsigned long)[selections indexOfObjectIdenticalTo: selection],
           width]);
-        if ([selection count] > 0)
+        while ([document.commandStack canUndo])
           [document.commandStack undo];
       }
 
@@ -697,6 +751,7 @@ int main(void)
   testPlacing(document);
   testFades(document, clip);
   testEffects(document, clip);
+  testOrderOfEffects(document, clip);
   testAudioEffects(document, clip);
   testKeyframes(document, clip);
   testSeveral(document, clip, second);

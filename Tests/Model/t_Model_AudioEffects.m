@@ -85,6 +85,16 @@ int main(void)
                                            ofType: VEAudioEffectTypeEQ],
                  NSInvalidArgumentException, "an unknown number is refused");
 
+  VEAudioEffect *gate = [[VEAudioEffect audioEffectWithSerializedRepresentation:
+    @{ @"effect-id": [VEAudioEffect effectIDForType: VEAudioEffectTypeReverb],
+       @"params": @{} }] autorelease];
+  PASS(gate.enabled, "an effect from an older project is switched on");
+  gate.enabled = NO;
+  VEAudioEffect *back = [[VEAudioEffect audioEffectWithSerializedRepresentation:
+    [gate serializedRepresentation]] autorelease];
+  PASS(!back.enabled && ![[[gate copy] autorelease] enabled],
+       "one that is switched off stays off when saved and copied");
+
   [effect release];
   [loaded release];
   [arp release];

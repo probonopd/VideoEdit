@@ -13,11 +13,8 @@ static const double kEpsilon = 1e-6;
 
 @implementation VECutToAngleCommand
 {
-  VETimeline *_timeline;
   NSInteger _angle;
   double _time;
-  /* What execute did, undone in reverse. */
-  NSMutableArray<VECommand *> *_steps;
 }
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
@@ -30,15 +27,8 @@ static const double kEpsilon = 1e-6;
       _timeline = timeline;
       _angle = angle;
       _time = time;
-      _steps = [NSMutableArray new];
     }
   return self;
-}
-
-- (void)dealloc
-{
-  [_steps release];
-  [super dealloc];
 }
 
 /* The tracks that hold angles 2, 3, ...: the video tracks named V2, V3
@@ -67,14 +57,6 @@ static const double kEpsilon = 1e-6;
          && _angle <= (NSInteger)[[self angleTracks] count] + 1;
 }
 
-- (BOOL)runStep:(VECommand *)step
-{
-  if (![step execute])
-    return NO;
-  [_steps addObject: step];
-  return YES;
-}
-
 /* Where the next cut lies: a place after the time where two parts of
  * one clip meet, left there by an earlier cut. */
 - (double)nextCutInTracks:(NSArray<VETrack *> *)tracks
@@ -97,12 +79,8 @@ static const double kEpsilon = 1e-6;
   return next;
 }
 
-- (BOOL)execute
+- (BOOL)perform
 {
-  [_steps removeAllObjects];
-  if (![self isValid])
-    return NO;
-
   NSArray<VETrack *> *tracks = [self angleTracks];
   for (VETrack *track in tracks)
     for (VEClip *clip in [[track.clips copy] autorelease])
@@ -114,11 +92,8 @@ static const double kEpsilon = 1e-6;
                                                    clipID: clip.uniqueID
                                                    atTime: _time]
               autorelease];
-          if (![self runStep: split])
-            {
-              [self undo];
-              return NO;
-            }
+          if (![split execute])
+            return NO;
         }
 
   double until = [self nextCutInTracks: tracks];
@@ -131,26 +106,10 @@ static const double kEpsilon = 1e-6;
               || clip.timelineStart >= until - kEpsilon
               || fabs(clip.opacity - opacity) < kEpsilon)
             continue;
-          VESetOpacityCommand *show =
-            [[[VESetOpacityCommand alloc] initWithTimeline: _timeline
-                                                    clipID: clip.uniqueID
-                                                     value: opacity]
-              autorelease];
-          if (![self runStep: show])
-            {
-              [self undo];
-              return NO;
-            }
+          clip.opacity = opacity;
         }
     }
   return YES;
-}
-
-- (void)undo
-{
-  for (VECommand *step in [_steps reverseObjectEnumerator])
-    [step undo];
-  [_steps removeAllObjects];
 }
 
 @end

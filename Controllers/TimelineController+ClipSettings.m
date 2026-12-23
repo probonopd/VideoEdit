@@ -356,7 +356,7 @@ static BOOL HasEffect(VEClip *clip, NSString *effectID)
 - (BOOL)isNormalized:(VEClip *)clip
 {
   for (VEAudioEffect *effect in clip.audioEffects)
-    if (effect.effectType == VEAudioEffectTypeNormalize)
+    if (effect.enabled && effect.effectType == VEAudioEffectTypeNormalize)
       return YES;
   return NO;
 }

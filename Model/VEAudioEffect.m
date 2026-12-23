@@ -26,6 +26,8 @@
       NSString *eid = dict[@"effect-id"];
       VEAudioEffectType t = [self typeForEffectID:eid];
       e.effectType = t;
+      if (dict[@"enabled"] != nil)
+        e.enabled = [dict[@"enabled"] boolValue];
       NSDictionary *p = dict[@"params"];
       if (p != nil)
         {
@@ -183,6 +185,7 @@
     {
       _effectType = VEAudioEffectTypeEQ;
       self.params = [NSMutableDictionary dictionary];
+      _enabled = YES;
     }
   return self;
 }
@@ -209,16 +212,20 @@
 {
   /* A copy: the parameters are changed in place, and what was saved, or
    * kept for undo, must not change with them. */
-  return @{
+  NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithDictionary: @{
     @"effect-id": [VEAudioEffect effectIDForType: _effectType],
     @"params": _params != nil ? [[_params copy] autorelease] : @{}
-  };
+  }];
+  if (!_enabled)
+    dict[@"enabled"] = @NO;
+  return dict;
 }
 
 - (id)copyWithZone:(NSZone *)zone
 {
   VEAudioEffect *copy = [[VEAudioEffect allocWithZone: zone] init];
   copy.effectType = _effectType;
+  copy.enabled = _enabled;
   copy.params = [[_params mutableCopy] autorelease];
   return copy;
 }
@@ -236,7 +243,8 @@
     return NO;
   VEAudioEffect *o = object;
   return _effectType == o->_effectType
-         && [_params isEqual: o->_params];
+         && [_params isEqual: o->_params]
+         && _enabled == o->_enabled;
 }
 
 @end

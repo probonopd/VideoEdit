@@ -316,6 +316,9 @@ static VECommand *RandomEdit(VEProject *project)
           return Change(timeline, clip, @"Effect", ^(VEClip *c) {
             [c.effects addObject: [VEEffect effectWithID: @"brightness"
                                                   params: @{ @"level": @(level) }]];
+            [c.effects lastObject].enabled = level > 0.5;
+            [c.effects exchangeObjectAtIndex: 0
+                           withObjectAtIndex: [c.effects count] - 1];
             [c.volumeKeyframes setValue: level atTime: level];
           });
         }
