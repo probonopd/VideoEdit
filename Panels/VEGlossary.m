@@ -17,12 +17,24 @@
     @[ _(@"Audio Fade Out"),
        _(@"The sound becomes silent towards the end of the clip, instead of "
          @"breaking off.") ],
+    @[ _(@"Bitrate"),
+       _(@"How many bits per second a file spends on the video or the audio. "
+         @"More looks and sounds better and makes a larger file.") ],
+    @[ _(@"Blend Mode"),
+       _(@"How the colors of a picture are combined with the track below. "
+         @"Multiply darkens, Screen brightens and drops black.") ],
     @[ _(@"Clip"),
        _(@"A piece of media in the timeline. Cutting or changing it never "
          @"touches the file it comes from.") ],
+    @[ _(@"Codec"),
+       _(@"The method a file is compressed with, such as H.264. The device "
+         @"that plays the film has to know it.") ],
     @[ _(@"Color Grade"),
        _(@"Shifts the colors of the shadows, the midtones and the highlights "
          @"separately, to correct a shot or to give the film a mood.") ],
+    @[ _(@"Compressor"),
+       _(@"Makes loud passages quieter, so that a voice stays even and can "
+         @"be made louder as a whole.") ],
     @[ _(@"Crop"),
        _(@"Cuts off the edges of the picture, for example to leave out "
          @"something at the side.") ],
@@ -50,6 +62,13 @@
     @[ _(@"Freeze Frame"),
        _(@"Holds one picture of a video still for a while, to point at "
          @"something or to end on it.") ],
+    @[ _(@"GOP"),
+       _(@"Group of pictures: the frames from one complete picture in a "
+         @"file to the next. Short ones are easier to seek in, long ones make "
+         @"smaller files.") ],
+    @[ _(@"Gain"),
+       _(@"Raises or lowers the level of the audio, in decibels, before "
+         @"the volume. Use it for a recording that is too quiet.") ],
     @[ _(@"Grow In"),
        _(@"The next picture grows out of the middle until it fills the "
          @"frame.") ],
@@ -69,12 +88,18 @@
        _(@"A file, also called LUT, that says for every color which one "
          @"takes its place. Cameras and colorists use them to pass on a "
          @"look.") ],
+    @[ _(@"Lower Third"),
+       _(@"A title at the bottom of the picture, usually with the name "
+         @"of the person who speaks.") ],
     @[ _(@"Marker"),
        _(@"A note at one moment of the film, on the ruler of the timeline. "
          @"The playhead can jump from one to the next.") ],
     @[ _(@"Multicam"),
-       _(@"Several cameras filmed the same scene. Put them in step by their "
+       _(@"Several cameras filmed the same scene. Synchronize them by their "
          @"sound, then cut from one angle to the other while watching.") ],
+    @[ _(@"Noise Reduction"),
+       _(@"Removes steady noise such as hiss or hum from a recording. "
+         @"Too much makes voices sound hollow.") ],
     @[ _(@"Normalize Loudness"),
        _(@"Brings the clip to the average loudness of television, so that "
          @"clips from different sources are equally loud.") ],
@@ -98,6 +123,9 @@
     @[ _(@"Random Dissolve"),
        _(@"The next picture appears in small grains all over the present "
          @"one.") ],
+    @[ _(@"Reverb"),
+       _(@"The echo of a room. Makes a dry recording sound as if it was "
+         @"made in a hall.") ],
     @[ _(@"Reverse"),
        _(@"Plays the clip backwards, picture and sound.") ],
     @[ _(@"Ripple Delete"),

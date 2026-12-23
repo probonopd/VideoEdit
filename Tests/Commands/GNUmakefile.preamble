@@ -17,6 +17,9 @@ t_Commands_Stack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_AddRemove_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_Assets_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEAssetCommands.m $(COMMAND_DIR)/VEClipStateCommand.m
+t_Commands_Coalescing_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEClipStateCommand.m \
+	$(COMMAND_DIR)/VESetProjectValueCommand.m
 t_Commands_TrackState_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VETrackStateCommand.m \
 	$(COMMAND_DIR)/VEAssetCommands.m $(COMMAND_DIR)/VEClipStateCommand.m

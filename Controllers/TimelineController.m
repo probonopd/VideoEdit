@@ -1326,7 +1326,7 @@ static const double kSyncMinimumConfidence = 0.3;
     {
       if (error)
         *error = [self syncErrorWithMessage:
-                   _(@"Select the clips of the cameras to put in step.")];
+                   _(@"Select the clips of the cameras to synchronize.")];
       return NO;
     }
 
@@ -1349,7 +1349,7 @@ static const double kSyncMinimumConfidence = 0.3;
           if (error)
             *error = [self syncErrorWithMessage:
               _(@"Only clips with sound that play at normal speed can be "
-                @"put in step by their sound.")];
+                @"synchronized by their sound.")];
           return NO;
         }
       if (clip != reference

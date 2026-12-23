@@ -110,9 +110,11 @@
 
 - (NSDictionary *)serializedRepresentation
 {
+  /* A copy: the parameters are changed in place, and what was saved, or
+   * kept for undo, must not change with them. */
   return @{
     @"effect-id": [VEAudioEffect effectIDForType: _effectType],
-    @"params": _params ?: @{}
+    @"params": _params != nil ? [[_params copy] autorelease] : @{}
   };
 }
 

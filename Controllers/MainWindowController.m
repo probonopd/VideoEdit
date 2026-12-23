@@ -519,7 +519,7 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
   (void)sender;
   NSError *error = nil;
   if (![_timelineController synchronizeSelectedClipsByAudio: &error])
-    [VEErrorPanel presentMessage: _(@"The clips could not be put in step.")
+    [VEErrorPanel presentMessage: _(@"The clips could not be synchronized.")
                      explanation: [error localizedDescription]
                           detail: nil];
 }
