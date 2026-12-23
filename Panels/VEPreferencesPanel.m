@@ -14,7 +14,7 @@
 #import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
 
-static const CGFloat kPanelWidth = 420.0;
+static const CGFloat kPanelWidth = 470.0;
 
 /* The text sizes offered for the timeline, in points, in the order of the
  * popup's items. */
