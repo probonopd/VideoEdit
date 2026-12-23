@@ -222,7 +222,8 @@ VideoEdit ends, what was recorded until then is kept, the reason is said in
 plain words, and unfinished recordings are offered at the next start.
 
 File > Record Voice-Over plays the film from the playhead while the voice is
-recorded, so that a commentary can be spoken afterwards.
+recorded, so that a commentary can be spoken afterwards. Enhance Voice, beside
+the microphone in both panels, switches that on for the clip of the voice.
 
 Clip > Zoom to Area lets a rectangle drawn in the viewer fill the frame for a
 while, with ordinary Transform keyframes. Clip > Hide Area puts the effect
