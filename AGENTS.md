@@ -145,7 +145,8 @@ and install:
 gershwin apt-get install -y --no-install-recommends libmlt-dev libmlt++-dev \
   melt libmlt-data ffmpeg libfftw3-dev frei0r-plugins \
   imagemagick gdb xvfb xauth zip unzip pkg-config sudo x11-utils \
-  fonts-dejavu-core
+  fonts-dejavu-core jackd2 jack-example-tools locales
+gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
 gershwin useradd -m -s /bin/bash uitest81
 ```
 
@@ -232,6 +233,14 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   Its `waitUntilExit` then never returns (an export hung like this).
 - `-[NSApplication stopModal]` from a timer ends the modal loop only with
   the next event; post one in a test (`t_Controllers_ErrorPanel`).
+
+- Programs started by the application get `LC_NUMERIC=C` from
+  `launchRegistered`: with the number rules of a German locale melt lost
+  tracks of the sound. `run-all.sh` repeats four Engine tools with that locale.
+- A desktop whose menu bar runs takes over the menus of the application under
+  test. `E2E_ENV=X=appmenu` does the same on a machine without one.
+- Try window code at `-GSScaleFactor 1.1`: a window has whole sizes, so a
+  height with a fraction is cut off each time it is set.
 
 ## Closing a project
 
