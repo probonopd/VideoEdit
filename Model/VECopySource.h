@@ -65,10 +65,20 @@
 - (double)timeOfFrame:(NSInteger)frame;
 
 /* Whether a decoder can begin with this picture and show it and all later
- * ones right: it is a key picture, everything before it is decoded before
- * it, and nothing that is decoded after it is shown before it (which is
- * what the pictures at the start of an open group do). */
+ * ones right: it is a key picture that was confirmed, everything before it
+ * is decoded before it, and nothing that is decoded after it is shown
+ * before it (which is what the pictures at the start of an open group
+ * do). */
 - (BOOL)canBeginAtFrame:(NSInteger)frame;
+
+/* A container calls every picture a key picture that a decoder may begin
+ * with; of those only the ones that no later picture looks behind (IDR)
+ * are a beginning for a copy. Until the times of these are given, no
+ * picture of a file is one. */
+- (void)confirmKeyPicturesAtTimes:(NSArray<NSNumber *> *)times;
+
+/* What was found out later against copying anything of the file. */
+- (void)refuse:(NSString *)reason;
 /* Whether the pictures before this one can stand without it and the later
  * ones: all of them are decoded before any of the later ones, so that none
  * of them is predicted from a picture that would be missing. Always YES
@@ -101,6 +111,12 @@
 /* The bytes of all sequence and picture parameter sets in the first
  * picture's data, in their order, each once; nil without any. */
 + (NSData *)parameterSetsInAnnexB:(NSData *)stream;
+
+/* Whether all parameter sets of a stream, of which only these were kept,
+ * are one of each kind, repeated or not: a film whose description stands
+ * once in front has no room for a second. codec is h264 or hevc. */
++ (BOOL)hasOneParameterSetOfEachKindInAnnexB:(NSData *)sets
+                                       codec:(NSString *)codec;
 /* What x264 notes in its streams about how it was set, name to value
  * ("cabac": "0", "crf": "16.0"); nil when the stream is not x264's. */
 + (NSDictionary<NSString *, NSString *> *)x264OptionsInAnnexB:(NSData *)stream;

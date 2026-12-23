@@ -18,6 +18,8 @@
   double *_bytesBefore;
   /* Entry n: the first n packets are the pictures 0 to n - 1. */
   BOOL *_whole;
+  /* Of every picture: a key picture that nothing later looks behind. */
+  BOOL *_confirmed;
   BOOL _isPiece;
 }
 
@@ -83,7 +85,7 @@ static int ByTime(const void *a, const void *b)
   NSArray<NSString *> *lines = [output componentsSeparatedByString: @"\n"];
   Packet *packets = malloc(sizeof(Packet) * MAX((NSUInteger)1, [lines count]));
   NSInteger count = 0;
-  BOOL timeless = NO, rotated = NO;
+  BOOL timeless = NO, rotated = NO, hidden = NO;
   NSString *first = nil;
 
   for (NSString *line in lines)
@@ -93,9 +95,13 @@ static int ByTime(const void *a, const void *b)
           NSDictionary *fields = Fields(line);
           if (![fields[@"disposition:attached_pic"] isEqualToString: @"1"])
             [streams addObject: fields];
-          if ([fields[@"tag:rotate"] doubleValue] != 0.0
-              || [fields[@"rotation"] doubleValue] != 0.0)
-            rotated = YES;
+          /* A stream that is to be shown turned says so in a tag or in
+           * side data, whose field is named after the kind of data. */
+          for (NSString *name in fields)
+            if (([name isEqualToString: @"tag:rotate"]
+                 || [name hasSuffix: @"rotation"])
+                && [fields[name] doubleValue] != 0.0)
+              rotated = YES;
         }
       else if ([line hasPrefix: @"side_data|"])
         rotated = rotated || [Fields(line)[@"rotation"] doubleValue] != 0.0;
@@ -115,6 +121,10 @@ static int ByTime(const void *a, const void *b)
           packets[count].order = count;
           packets[count].size = [fields[@"size"] doubleValue];
           packets[count].key = [fields[@"flags"] hasPrefix: @"K"];
+          /* A packet that the file tells its player not to show: the
+           * pictures are counted differently by everything that obeys. */
+          if ([fields[@"flags"] rangeOfString: @"D"].location != NSNotFound)
+            hidden = YES;
           count++;
         }
     }
@@ -159,6 +169,8 @@ static int ByTime(const void *a, const void *b)
     reason = @"its pictures are interlaced, or do not say";
   else if (rotated)
     reason = @"its pictures are stored turned";
+  else if (hidden)
+    reason = @"it stores pictures that it does not show (an edit list)";
 
   if (reason == nil)
     {
@@ -218,6 +230,7 @@ static int ByTime(const void *a, const void *b)
   free(_keys);
   free(_bytesBefore);
   free(_whole);
+  free(_confirmed);
   [_path release];
   [_codec release];
   [_profile release];
@@ -248,7 +261,35 @@ static int ByTime(const void *a, const void *b)
 - (BOOL)canBeginAtFrame:(NSInteger)frame
 {
   return frame >= 0 && frame < _frameCount && _keys[frame]
+         && (_isPiece || (_confirmed != NULL && _confirmed[frame]))
          && _decoded[frame] == frame && _whole[frame];
+}
+
+- (void)confirmKeyPicturesAtTimes:(NSArray<NSNumber *> *)times
+{
+  if (_frameCount == 0)
+    return;
+  free(_confirmed);
+  _confirmed = calloc(_frameCount, sizeof(BOOL));
+  NSArray<NSNumber *> *sorted =
+    [times sortedArrayUsingSelector: @selector(compare:)];
+  double near = MAX(0.002, 0.2 * _rateDenominator / _rateNumerator);
+  NSUInteger next = 0;
+  for (NSInteger n = 0; n < _frameCount; n++)
+    {
+      while (next < [sorted count]
+             && [sorted[next] doubleValue] < _times[n] - near)
+        next++;
+      _confirmed[n] = _keys[n] && next < [sorted count]
+        && fabs([sorted[next] doubleValue] - _times[n]) <= near;
+    }
+}
+
+- (void)refuse:(NSString *)reason
+{
+  [_reasonAgainstCopying release];
+  _reasonAgainstCopying = [reason copy];
+  _frameCount = 0;
 }
 
 - (BOOL)canEndBeforeFrame:(NSInteger)frame
@@ -310,6 +351,27 @@ static void EachUnit(NSData *stream,
     }
   if (start != NSNotFound && start < length)
     unit(p + start, length - start);
+}
+
++ (BOOL)hasOneParameterSetOfEachKindInAnnexB:(NSData *)sets
+                                       codec:(NSString *)codec
+{
+  BOOL hevc = [codec isEqualToString: @"hevc"];
+  NSMutableDictionary<NSNumber *, NSData *> *known =
+    [NSMutableDictionary dictionary];
+  __block BOOL one = YES;
+  EachUnit(sets, ^BOOL(const uint8_t *bytes, NSUInteger length) {
+    int type = hevc ? (bytes[0] >> 1) & 0x3f : bytes[0] & 0x1f;
+    if (hevc ? (type < 32 || type > 34) : (type != 7 && type != 8))
+      return YES;
+    NSData *set = [NSData dataWithBytes: bytes length: length];
+    if (known[@(type)] == nil)
+      known[@(type)] = set;
+    else if (![known[@(type)] isEqualToData: set])
+      one = NO;
+    return one;
+  });
+  return one && [known count] == (hevc ? 3 : 2);
 }
 
 + (NSData *)parameterSetsInAnnexB:(NSData *)stream

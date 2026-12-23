@@ -572,7 +572,12 @@ static BOOL spoilsNext = NO;
     @"-v", @"error", @"-y", @"-f", @"concat", @"-safe", @"0",
     @"-i", listPath, @"-i", [self soundPath],
     @"-map", @"0:v:0", @"-map", @"1:a:0", @"-c", @"copy",
-    @"-bsf:v", filters ]];
+    @"-bsf:v", filters,
+    /* The colours of the film, which the plan demands of every file that
+     * names its own; one that names none is read with these, and the film
+     * says so for it. */
+    @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
+    @"-colorspace", @"bt709", @"-color_range", @"tv" ]];
   if (isMP4)
     [arguments addObjectsFromArray: @[
       @"-tag:v", hevc ? @"hvc1"
@@ -585,14 +590,15 @@ static BOOL spoilsNext = NO;
 }
 
 /* The checksum of one decoded picture at a time of a file. */
-/* The picture that a player shows first when it jumps to a time: that of
- * the last key picture at or before it. Nothing before it is decoded,
- * which is what makes this cheap. */
+/* The first picture at or after a time, exactly: the file is decoded
+ * from the last key picture that its index knows before it. Not every key
+ * picture of a Matroska file is in its index, so a jump that only goes to
+ * the key picture can end far before it. */
 - (NSString *)pictureOf:(NSString *)path atTime:(double)time
 {
   NSData *output = [_tool outputOfTool: @"ffmpeg" arguments: @[
     @"-v", @"error", @"-xerror", @"-err_detect", @"explode",
-    @"-seek_timestamp", @"1", @"-noaccurate_seek",
+    @"-seek_timestamp", @"1",
     @"-ss", [NSString stringWithFormat: @"%.6f", time], @"-i", path,
     @"-an", @"-map", @"0:v:0", @"-frames:v", @"1", @"-f", @"md5", @"pipe:1" ]];
   NSString *text = [[[NSString alloc] initWithData: output ?: [NSData data]
@@ -642,9 +648,12 @@ static BOOL spoilsNext = NO;
                      [_tool messages]];
       if ([stretch isCopied])
         {
-          NSString *ours = [self pictureOf: _path atTime: seam + quarter];
+          /* The second picture of the stretch, which is decoded from its
+           * first; the first itself needs the stretch before. */
+          double step = stretch.frameCount > 1 ? quarter : -quarter;
+          NSString *ours = [self pictureOf: _path atTime: seam + step];
           NSString *theirs = [self pictureOf: stretch.source.path atTime:
-            [stretch.source timeOfFrame: stretch.sourceFrame] + quarter];
+            [stretch.source timeOfFrame: stretch.sourceFrame] + step];
           if (ours == nil || ![ours isEqualToString: theirs ?: @""])
             return [self failWith: @"Frame %ld of the film is not picture "
                          @"%ld of %@", (long)stretch.firstFrame,

@@ -454,6 +454,15 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   cuts at group borders are copied. `defaults write VideoEdit
   SmartCopyMixesEncoders YES` allows parameter sets that change on the way
   (`avc3`), which not every player reads; never for HEVC.
+- A copy begins only at an IDR picture; the key flag of a container is not
+  enough, later pictures may look behind such a picture. `VECopyProbe` lists
+  the IDR pictures and all parameter sets in one pass without decoding. A
+  file with an edit list that hides pictures, a turned one, one with a
+  variable frame rate, open groups or a second set of parameters is never
+  copied.
+- Not every key picture of a Matroska file is in its index: a jump with
+  `-noaccurate_seek` can land a group early. Check pictures with an exact
+  jump.
 - Compare pictures of two files by their order (`settb=1/30,setpts=N`), not
   by time: a Matroska file counts in milliseconds and every third pair is a
   neighbour.

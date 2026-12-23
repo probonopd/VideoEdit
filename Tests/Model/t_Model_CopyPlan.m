@@ -76,9 +76,29 @@ static NSString * const kH264 =
   @"color_space=bt709|color_transfer=bt709|color_primaries=bt709|"
   @"field_order=progressive|r_frame_rate=30/1";
 
+/* The times of the packets that a probe output flags as key pictures. */
+static NSArray<NSNumber *> *KeyTimes(NSString *probe)
+{
+  NSMutableArray<NSNumber *> *times = [NSMutableArray array];
+  for (NSString *line in [probe componentsSeparatedByString: @"\n"])
+    {
+      NSRange time = [line rangeOfString: @"pts_time="];
+      if (![line hasPrefix: @"packet|"] || time.location == NSNotFound
+          || [line rangeOfString: @"flags=K"].location == NSNotFound)
+        continue;
+      [times addObject:
+        @([[line substringFromIndex: NSMaxRange(time)] doubleValue])];
+    }
+  return times;
+}
+
+/* A file all of whose key pictures are IDR pictures. */
 static VECopySource *Source(NSString *path, NSString *probe)
 {
-  return [VECopySource sourceWithPath: path probeOutput: probe];
+  VECopySource *source =
+    [VECopySource sourceWithPath: path probeOutput: probe];
+  [source confirmKeyPicturesAtTimes: KeyTimes(probe)];
+  return source;
 }
 
 /* 20 s, a group of pictures every 2 s, no reordering, x264-like: our
@@ -212,6 +232,33 @@ static void CheckSources(void)
          != NSNotFound && open.frameCount == 0,
        "a file with open groups of pictures is not copied at all (%s)",
        [open.reasonAgainstCopying UTF8String]);
+
+  /* A key picture is one only when it was confirmed. */
+  NSString *doubted = Probe(600, 60, NO, NO, kH264, 20000);
+  VECopySource *unconfirmed =
+    [VECopySource sourceWithPath: @"/d.mp4" probeOutput: doubted];
+  PASS(unconfirmed.reasonAgainstCopying == nil
+       && ![unconfirmed canBeginAtFrame: 0]
+       && ![unconfirmed canBeginAtFrame: 60],
+       "no picture is a beginning before the key pictures are confirmed");
+  NSArray<NSNumber *> *marked = KeyTimes(doubted);
+  [unconfirmed confirmKeyPicturesAtTimes: @[ marked[2], marked[0] ]];
+  PASS([unconfirmed canBeginAtFrame: 0] && ![unconfirmed canBeginAtFrame: 60]
+       && [unconfirmed canBeginAtFrame: 120]
+       && [unconfirmed beginningAtOrAfterFrame: 1] == 120,
+       "a key picture that later pictures look behind is none (%d %d %d "
+       "%ld)", [unconfirmed canBeginAtFrame: 0],
+       [unconfirmed canBeginAtFrame: 60], [unconfirmed canBeginAtFrame: 120],
+       (long)[unconfirmed beginningAtOrAfterFrame: 1]);
+  const uint8_t one[] = { 0,0,0,1, 0x67,1,2, 0,0,0,1, 0x68,3, 0,0,0,1,
+                          0x67,1,2, 0,0,0,1, 0x68,3 };
+  const uint8_t two[] = { 0,0,0,1, 0x67,1,2, 0,0,0,1, 0x68,3, 0,0,0,1,
+                          0x67,1,9, 0,0,0,1, 0x68,3 };
+  PASS([VECopySource hasOneParameterSetOfEachKindInAnnexB:
+          [NSData dataWithBytes: one length: sizeof(one)] codec: @"h264"]
+       && ![VECopySource hasOneParameterSetOfEachKindInAnnexB:
+             [NSData dataWithBytes: two length: sizeof(two)] codec: @"h264"],
+       "parameter sets that are repeated are one, others are not");
 
   NSString *probe = Probe(90, 30, NO, NO, kH264, 100);
   NSString *late = [probe stringByReplacingOccurrencesOfString:

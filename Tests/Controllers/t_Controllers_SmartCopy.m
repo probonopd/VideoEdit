@@ -395,8 +395,10 @@ static NSArray<NSNumber *> *Errors(NSString *a, long firstA, NSString *b,
 {
   NSString *stats = [dir stringByAppendingPathComponent: @"psnr.log"];
   Shell(@"ffmpeg -nostdin -v error -i '%@' -i '%@' -lavfi \""
-        @"[0:v]trim=start_frame=%ld:end_frame=%ld,settb=1/30,setpts=N[a];"
-        @"[1:v]trim=start_frame=%ld:end_frame=%ld,settb=1/30,setpts=N[b];"
+        @"[0:v]trim=start_frame=%ld:end_frame=%ld,settb=1/30,setpts=N,"
+        @"setparams=colorspace=bt709:range=tv[a];"
+        @"[1:v]trim=start_frame=%ld:end_frame=%ld,settb=1/30,setpts=N,"
+        @"setparams=colorspace=bt709:range=tv[b];"
         @"[a][b]psnr=stats_file=%@\" -f null - 2>&1", a, b, firstA,
         firstA + count, firstB, firstB + count, stats);
   NSMutableArray *errors = [NSMutableArray array];
@@ -497,9 +499,10 @@ static NSString *Tag(NSString *path)
 static NSString *SeenByMLT(NSString *path)
 {
   NSString *profile = [dir stringByAppendingPathComponent: @"profile"];
-  [@"description=t\nframe_rate_num=30\nframe_rate_den=1\nwidth=640\n"
-   @"height=360\nprogressive=1\nsample_aspect_num=1\nsample_aspect_den=1\n"
-   @"display_aspect_num=16\ndisplay_aspect_den=9\ncolorspace=709\n"
+  [[NSString stringWithFormat:
+    @"description=t\nframe_rate_num=30\nframe_rate_den=1\nwidth=%d\n"
+    @"height=%d\nprogressive=1\nsample_aspect_num=1\nsample_aspect_den=1\n"
+    @"display_aspect_num=16\ndisplay_aspect_den=9\ncolorspace=709\n", W, H]
     writeToFile: profile atomically: YES encoding: NSUTF8StringEncoding
           error: NULL];
   NSString *seen = [dir stringByAppendingPathComponent: @"mlt.mkv"];
@@ -632,6 +635,22 @@ static NSString *CheckFilm(const char *name, VEProject *project,
              name);
   PASS(StartsAtOnce(fast.path), "%s: the index stands at the beginning",
        name);
+  /* The track of the chapters is one that ffmpeg has a remark on in any
+   * film of ours; nothing else may be said, and nothing that the slow
+   * export's film is not told too. */
+  NSString *(^remarks)(NSString *) = ^(NSString *path) {
+    return [NSString stringWithFormat: @"%@%@",
+      Shell(@"ffprobe -v warning -show_entries format=duration -of csv=p=0 "
+            @"'%@' 2>&1 >/dev/null", path),
+      Shell(@"ffmpeg -nostdin -v warning -i '%@' -f null - 2>&1", path)];
+  };
+  NSString *said = remarks(fast.path);
+  PASS([said isEqualToString: remarks(slow.path)]
+       && ([said length] == 0
+           || ([said hasPrefix: @"Unsupported codec with id 98314"]
+               && [Lines(said) count] == 1)),
+       "%s: the film is read and played without a warning (%s)", name,
+       [said UTF8String]);
   return fast.path;
 }
 
@@ -939,6 +958,127 @@ static void CheckCapture(void)
             @"avc1", YES);
 }
 
+/* A file made with any ffmpeg command line; %@ in it is the sound and
+ * picture source of twelve seconds. */
+static NSString *Made(NSString *name, NSString *size, NSString *rest)
+{
+  NSString *path = [dir stringByAppendingPathComponent: name];
+  if (![[NSFileManager defaultManager] fileExistsAtPath: path])
+    Shell(@"ffmpeg -nostdin -v error -y -f lavfi -i "
+          @"testsrc2=s=%@:r=30,scroll=h=0.013:v=0.021 -f lavfi -i "
+          @"\"aevalsrc=0.5*sin(2*PI*(200+60*t)*t):s=48000\" -t 12 %@ "
+          @"-c:a aac -b:a 128k '%@'", size, rest, path);
+  return path;
+}
+
+static void CheckRefused(const char *name, NSString *file, NSString *word)
+{
+  VEProject *film = Film();
+  Add(film, file, 0.0, 12.0);
+  VECopyPlan *plan = PlanFor(film, VEExportPurposeBest);
+  Run run = Export(film, VEExportPurposeBest, YES,
+                   [NSString stringWithFormat: @"%s-out.mp4", name]);
+  PASS(plan.copiedFrames == 0 && run.path != nil
+       && run.encoded == run.frames
+       && [plan.reason rangeOfString: word].location != NSNotFound,
+       "%s: nothing is copied, the film is rendered (%s)", name,
+       [plan.reason UTF8String]);
+}
+
+/* What is not certain is encoded; what is copied from the file of another
+ * program is as exact as from our own. */
+static void CheckStrangers(void)
+{
+  NSString *tags = @"-pix_fmt yuv420p -colorspace bt709 -color_primaries "
+    @"bt709 -color_trc bt709 -color_range tv";
+
+  /* Pictures that come when something happened, as many recorders write
+   * them: every fifth is missing here. */
+  CheckRefused("variable", Made(@"variable.mkv", @"640x360", [NSString
+    stringWithFormat: @"-vf \"select='mod(n,5)'\" -fps_mode vfr -c:v libx264 "
+    @"-preset veryfast -g 30 %@", tags]), @"frame rate");
+
+  /* Held upright by the player, as a telephone stores them. */
+  NSString *upright = Made(@"upright.mp4", @"640x360", [NSString
+    stringWithFormat: @"-c:v libx264 -preset veryfast -g 30 %@", tags]);
+  NSString *turned = [dir stringByAppendingPathComponent: @"turned.mp4"];
+  Shell(@"ffmpeg -nostdin -v error -y -display_rotation 90 -i '%@' -c copy "
+        @"'%@'", upright, turned);
+  CheckRefused("turned", turned, @"turned");
+
+  CheckRefused("full range", Made(@"full.mp4", @"640x360",
+    @"-vf scale=out_range=pc -c:v libx264 -preset veryfast -g 30 "
+    @"-pix_fmt yuvj420p -colorspace bt709 -color_range pc"), @"yuvj");
+
+  CheckRefused("ten bits", Made(@"ten.mp4", @"640x360",
+    @"-c:v libx264 -preset veryfast -g 30 -pix_fmt yuv420p10le"), @"");
+
+  CheckRefused("other size", Made(@"size.mp4", @"960x540", [NSString
+    stringWithFormat: @"-c:v libx264 -preset veryfast -g 30 %@", tags]),
+    @"");
+
+  /* A file that was cut without encoding by a program that hides the
+   * pictures before the cut instead of leaving them out. */
+  NSString *hiding = [dir stringByAppendingPathComponent: @"hiding.mp4"];
+  Shell(@"ffmpeg -nostdin -v error -y -ss 0.7 -i '%@' -t 8 -c copy '%@' 2>&1",
+        Reordered(), hiding);
+  NSString *hidden = Shell(@"ffprobe -v error -select_streams v "
+    @"-show_entries packet=flags -of csv=p=0 '%@' | grep -c D", hiding);
+  VEProject *short1 = Film();
+  Add(short1, hiding, 0.0, 6.0);
+  VECopyPlan *doubted = PlanFor(short1, VEExportPurposeBest);
+  PASS([hidden integerValue] > 0 && doubted.copiedFrames == 0
+       && [doubted.reason rangeOfString: @"edit list"].location != NSNotFound,
+       "hiding: a file with %s pictures that it does not show is not "
+       "copied (%s)", [hidden UTF8String], [doubted.reason UTF8String]);
+
+  /* Two encodings in one file. */
+  NSString *twice = [dir stringByAppendingPathComponent: @"twice.mkv"];
+  Shell(@"cd '%@' && for q in 20 30; do ffmpeg -nostdin -v error -y -f lavfi "
+        @"-i testsrc2=s=640x360:r=30 -t 6 -c:v libx264 -preset veryfast "
+        @"-bf 0 -g 30 -crf $q %@ -f h264 q$q.h264; done; "
+        @"cat q20.h264 q30.h264 > q.h264; ffmpeg -nostdin -v error -y -r 30 "
+        @"-fflags +genpts -i q.h264 -f lavfi -i anullsrc=r=48000:cl=stereo "
+        @"-t 12 -c:v copy -c:a aac twice.mkv 2>&1", dir, tags);
+  CheckRefused("twice", twice, @"parameter sets");
+
+  /* Another recorder: Matroska, which counts in milliseconds, key pictures
+   * where it saw fit, five reference pictures, pictures out of order. */
+  NSString *stranger = Made(@"stranger.mkv", @"640x360", [NSString
+    stringWithFormat: @"-c:v libx264 -preset slow -crf 22 -refs 5 -bf 5 "
+    @"-g 250 -force_key_frames 0,1.3,2.1,5.7,6.0,9.9 %@", tags]);
+  VEProject *cut = Film();
+  Add(cut, stranger, 0.7, 5.2);
+  Add(cut, stranger, 6.4, 11.3);
+  Add(cut, stranger, 2.1, 5.7);
+  VECopyPlan *plan = PlanFor(cut, VEExportPurposeBest);
+  PASS(plan.copiedFrames > 150 && plan.encodedFrames > 20,
+       "stranger: the file of another recorder is copied between its key "
+       "pictures (%s)", [[plan summary] UTF8String]);
+  CheckFilm("stranger", cut, VEExportPurposeBest, plan.encodedFrames,
+            @"avc1", YES);
+
+  /* A file that does not name its colours, in a size where everything
+   * takes them for the ones of the film: the copy has to look like what
+   * the engine makes of it, and the film says which they are. */
+  W = 1280;
+  H = 720;
+  NSString *silent = Made(@"untagged.mp4", @"1280x720",
+    @"-c:v libx264 -preset veryfast -g 30 -pix_fmt yuv420p");
+  VEProject *hd = Film();
+  Add(hd, silent, 1.4, 9.7);
+  plan = PlanFor(hd, VEExportPurposeBest);
+  NSString *film = CheckFilm("untagged", hd, VEExportPurposeBest,
+                             plan.encodedFrames, @"avc1", YES);
+  PASS(plan.copiedFrames > 200
+       && [Shell(@"ffprobe -v error -select_streams v -show_entries "
+                 @"stream=color_space -of csv=p=0 '%@'", film ?: @"")
+            isEqualToString: @"bt709"],
+       "untagged: it is copied, and the film names the colours");
+  W = 640;
+  H = 360;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -970,6 +1110,8 @@ int main(void)
         CheckFailures();
       if (only == nil || [only isEqualToString: @"capture"])
         CheckCapture();
+      if (only == nil || [only isEqualToString: @"strangers"])
+        CheckStrangers();
     }
 
   if (environment[@"VE_COPY_KEEP"] == nil)

@@ -314,6 +314,65 @@ static NSString *KeyOfPath(NSString *path)
     [[attributes fileModificationDate] timeIntervalSinceReferenceDate]];
 }
 
+/* One pass over the packets of the file, nothing is decoded: the times of
+ * the pictures that are IDR pictures, and all parameter sets there are. */
++ (void)confirmKeyPicturesOfSource:(VECopySource *)source
+                              tool:(VECopyTool *)tool
+{
+  BOOL hevc = [source.codec isEqualToString: @"hevc"];
+  if (!hevc && ![source.codec isEqualToString: @"h264"])
+    return;
+  NSString *setsPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-sets-%@",
+      [[NSProcessInfo processInfo] globallyUniqueString]]];
+  NSString *first = hevc ? @"hevc_mp4toannexb" : @"h264_mp4toannexb";
+  NSData *listed = [tool outputOfTool: @"ffmpeg" arguments: @[
+    @"-v", @"error", @"-y", @"-copyts", @"-i", source.path,
+    @"-map", @"0:v:0", @"-c", @"copy", @"-bsf:v",
+    [first stringByAppendingString: hevc
+      ? @",filter_units=pass_types=19|20" : @",filter_units=pass_types=5"],
+    @"-f", @"framecrc", @"pipe:1",
+    @"-map", @"0:v:0", @"-c", @"copy", @"-bsf:v",
+    [first stringByAppendingString: hevc
+      ? @",filter_units=pass_types=32|33|34"
+      : @",filter_units=pass_types=7|8"],
+    @"-f", hevc ? @"hevc" : @"h264", setsPath ]];
+  NSData *sets = [NSData dataWithContentsOfFile: setsPath];
+  [[NSFileManager defaultManager] removeItemAtPath: setsPath error: NULL];
+  NSString *text = listed == nil ? nil
+    : [[[NSString alloc] initWithData: listed
+                             encoding: NSUTF8StringEncoding] autorelease];
+  double unit = 0.0;
+  NSMutableArray<NSNumber *> *times = [NSMutableArray array];
+  for (NSString *line in [text componentsSeparatedByString: @"\n"])
+    {
+      if ([line hasPrefix: @"#tb 0:"])
+        {
+          NSArray<NSString *> *parts = [[[line substringFromIndex: 6]
+            stringByTrimmingCharactersInSet:
+              [NSCharacterSet whitespaceCharacterSet]]
+            componentsSeparatedByString: @"/"];
+          if ([parts count] == 2 && [parts[1] doubleValue] > 0.0)
+            unit = [parts[0] doubleValue] / [parts[1] doubleValue];
+        }
+      else if (![line hasPrefix: @"#"])
+        {
+          NSArray<NSString *> *fields =
+            [line componentsSeparatedByString: @","];
+          if ([fields count] >= 3)
+            [times addObject: @([fields[2] doubleValue] * unit)];
+        }
+    }
+  if (text == nil || unit <= 0.0 || sets == nil)
+    [source refuse: @"its key pictures cannot be told from others"];
+  else if (![VECopySource hasOneParameterSetOfEachKindInAnnexB: sets
+                                                         codec: source.codec])
+    [source refuse: @"its parameter sets change on the way, or there are "
+                    @"several of a kind"];
+  else
+    [source confirmKeyPicturesAtTimes: times];
+}
+
 + (VECopySource *)knownSourceForPath:(NSString *)path
 {
   NSString *key = KeyOfPath(path);
@@ -332,6 +391,8 @@ static NSString *KeyOfPath(NSString *path)
 
   tool = tool ?: [[VECopyTool new] autorelease];
   source = [self readPath: path tool: tool];
+  if (source.reasonAgainstCopying == nil)
+    [self confirmKeyPicturesOfSource: source tool: tool];
   if (source.reasonAgainstCopying == nil
       && [source.codec isEqualToString: @"h264"])
     [self tryEncoderForSource: source tool: tool];
