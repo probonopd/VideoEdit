@@ -31,9 +31,11 @@ kill -0 $server 2>/dev/null || { echo "Xvfb :$number did not start"; exit 2; }
 run_tool() {
   layer=$1 tool=$2 log=$LOGS/$tool.log
   cd "Tests/$layer" || exit 1
-  # The soak test alone needs most of a minute of processor time.
+  # The soak test alone needs most of a minute of processor time, the
+  # audit of every edit several.
   limit=120
   [ "$layer" = Soak ] && limit=400
+  [ "$tool" = t_Controllers_UndoAudit ] && limit=900
   timeout -s KILL $limit "./obj/$tool" >"$log" 2>&1
   code=$?
   passed=$(grep -c '^Passed test' "$log")
