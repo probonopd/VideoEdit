@@ -455,6 +455,11 @@ static NSString * const kToVideoColors =
   return [_part level];
 }
 
+- (BOOL)hasHeardSound
+{
+  return [_part soundTime] > 0.0;
+}
+
 - (double)secondsSinceSound
 {
   if (_part == nil || ![self isRecording])
@@ -547,17 +552,14 @@ static NSString * const kToVideoColors =
                                          reason: &reason];
 }
 
-/* Each part exactly as long as its picture, so that nothing adds up, and
- * silence for a part that has no such sound. FLAC loses nothing by being
+/* Each part exactly as long as its picture, so that nothing adds up: the
+ * last sound is still on its way when a recording ends. Silence for a part
+ * that has no such sound. FLAC loses nothing by being
  * written again. */
 + (BOOL)joinSound:(NSArray<NSString *> *)parts
           lengths:(NSArray<NSNumber *> *)lengths
                to:(NSString *)target
 {
-  if ([parts count] == 1)
-    return [VECaptureTools runFFmpegWithArguments:
-      @[ @"-i", parts[0], @"-map", @"0", @"-c", @"copy", target ]
-                                           reason: NULL];
   NSMutableArray *arguments = [NSMutableArray array];
   NSMutableString *graph = [NSMutableString string];
   NSMutableString *inputs = [NSMutableString string];
@@ -573,15 +575,18 @@ static NSString * const kToVideoColors =
              (unsigned long)i];
       [inputs appendFormat: @"[a%lu]", (unsigned long)i];
     }
-  [graph appendFormat: @"%@concat=n=%lu:v=0:a=1[out]", inputs,
-         (unsigned long)[parts count]];
+  if ([parts count] == 1)
+    [graph appendFormat: @"%@anull[out]", inputs];
+  else
+    [graph appendFormat: @"%@concat=n=%lu:v=0:a=1[out]", inputs,
+           (unsigned long)[parts count]];
   [arguments addObjectsFromArray: @[ @"-filter_complex", graph,
                                      @"-map", @"[out]", @"-c:a", @"flac",
                                      target ]];
   return [VECaptureTools runFFmpegWithArguments: arguments reason: NULL];
 }
 
-/* One file that is complete is moved. So is one that is not when it cannot
+/* One picture that is complete is moved. So is one that is not when it cannot
  * be copied, on a full disk for example: it can be played all the same. */
 + (NSString *)joinParts:(NSArray<NSString *> *)parts
                 lengths:(NSArray<NSNumber *> *)lengths
@@ -593,7 +598,7 @@ static NSString * const kToVideoColors =
   NSFileManager *fm = [NSFileManager defaultManager];
   if ([parts count] == 0 || ([parts count] == 1 && [parts[0] length] == 0))
     return nil;
-  if ([parts count] == 1 && intact)
+  if ([parts count] == 1 && intact && pictures)
     return [fm moveItemAtPath: parts[0] toPath: target error: NULL]
       ? target : nil;
   BOOL joined = pictures

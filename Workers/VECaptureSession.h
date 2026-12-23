@@ -89,6 +89,8 @@ extern NSString * const VECaptureErrorDomain;
  * and how many seconds ago the last sound arrived. */
 @property (nonatomic, readonly) double level;
 @property (nonatomic, readonly) double secondsSinceSound;
+/* Whether any sound came yet, be it silence. */
+@property (nonatomic, readonly) BOOL hasHeardSound;
 
 /* Moves what is recorded of the screen along with a window. */
 - (void)moveToOrigin:(NSPoint)origin;

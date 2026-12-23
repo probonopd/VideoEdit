@@ -96,7 +96,6 @@ static NSString * const kWrapper =
     ? [NSFileHandle fileHandleForWritingAtPath: log]
     : [NSFileHandle fileHandleWithNullDevice]];
   [_task launch];
-  _soundTime = [[NSDate date] timeIntervalSince1970];
   [NSThread detachNewThreadSelector: @selector(readOutput)
                            toTarget: self
                          withObject: nil];

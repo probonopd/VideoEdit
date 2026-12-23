@@ -27,6 +27,8 @@ static const unsigned long long kLeastRoom = 200ULL * 1024 * 1024;
 /* A microphone that says nothing at all for so long is gone; silence is
  * still sound to it. */
 static const double kSoundIsGone = 3.0;
+/* A device that slept can take some seconds to begin. */
+static const double kSoundNeverCame = 8.0;
 
 @implementation VECaptureController
 {
@@ -291,7 +293,9 @@ static const double kSoundIsGone = 3.0;
       return;
     }
   if (_setup.microphone != nil
-      && _session.secondsSinceSound > kSoundIsGone && _problem == nil)
+      && _session.secondsSinceSound > ([_session hasHeardSound]
+                                         ? kSoundIsGone : kSoundNeverCame)
+      && _problem == nil)
     {
       NSBeep();
       [self noteProblem: [NSString stringWithFormat:
