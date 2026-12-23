@@ -2414,11 +2414,28 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
 #pragma mark - Playing sound
 
-/* SDL2 resolves to the platform's own native audio system (ALSA or
- * PulseAudio on Linux, sndio or OSS on the BSDs) without us naming any of
- * them, so it goes first; the plain SDL1.2 and RtAudio consumers are
- * fallbacks for a build that lacks it. Tried in order, first one that
- * opens wins.
+/* Left alone, SDL prefers a sound server to the system's own sound, and
+ * would start one. */
+static void VEUseSystemSound(void)
+{
+  /* ALSA's way to JACK would start a server that the user has ended. */
+  setenv("JACK_NO_START_SERVER", "1", 0);
+#if defined(__linux__)
+  setenv("SDL_AUDIODRIVER", "alsa", 0);
+#elif defined(__OpenBSD__)
+  setenv("SDL_AUDIODRIVER", "sndio", 0);
+#elif defined(__NetBSD__)
+  setenv("SDL_AUDIODRIVER", "netbsd", 0);
+#else
+  setenv("SDL_AUDIODRIVER", "dsp", 0);
+#endif
+}
+
+/* SDL plays through the system's own sound. While JACK runs, the Sound
+ * preferences lead ALSA's default device to it, so nothing else is needed
+ * here. MLT's own JACK consumer is not offered: it starts its callback before
+ * its buffers are there (7.30) and crashes at some presses of Play. Nor is
+ * RtAudio, which picks a sound system by itself and cannot be told which.
  *
  * VE_AUDIO_OUTPUT_DEVICE=none turns this off: an automated test that
  * presses Play would otherwise open the machine's real sound card every
@@ -2430,7 +2447,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   const char *forced = getenv("VE_AUDIO_OUTPUT_DEVICE");
   if (forced != NULL && strcmp(forced, "none") == 0)
     return @[];
-  return @[ @"sdl2_audio", @"sdl_audio", @"rtaudio" ];
+  VEUseSystemSound();
+  return @[ @"sdl2_audio", @"sdl_audio" ];
 }
 
 /* Reads one frame of sound, which opens the files. Done by the sound output

@@ -13,7 +13,7 @@
 + (NSString *)outputOfFFmpegWithArguments:(NSArray<NSString *> *)arguments;
 
 /* The kinds of devices FFmpeg can record from here ("x11grab", "v4l2",
- * "pulse", ...). */
+ * "alsa", ...). */
 + (NSSet<NSString *> *)inputDevices;
 
 /* Runs FFmpeg to its end. On failure the reason is what it said last. */
