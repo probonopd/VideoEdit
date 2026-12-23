@@ -17,10 +17,16 @@
 static const double kApart = 3.0;
 static const double kAhead = 2.5;
 
-/* How many files MLT keeps open at once. The four of its default are used
- * up by two layers of video with their sound; with more it opened files
- * again for every single picture. */
-static const int kOpenFiles = 12;
+/* A decoder of Full HD video holds 30 to 60 MB, so only those stay open
+ * that play and those that come next. MLT closes the one not used for
+ * longest; the limit is one for all engines. */
+static const int kFewestDecoders = 6;
+static const int kMostDecoders = 40;
+
+/* Every thread of a decoder has pictures of its own. Two are as good as one
+ * for each processor: 23 instead of 21 ms a picture for two layers of Full
+ * HD, where one takes 31. */
+static const int kDecoderThreads = 2;
 
 @interface VEPooledMedia : NSObject
 {
@@ -276,17 +282,20 @@ static BOOL VEBeginsLikeMedia(const char *path)
 @implementation VEMediaPool
 {
   mlt_profile _profile;
+  VEMediaPurpose _purpose;
   NSMutableDictionary<NSString *, NSMutableArray<VEPooledMedia *> *> *_media;
   NSMutableData *_uses;   // VEPoolUse
   VEMediaPreparer *_preparer;
 }
 
 - (instancetype)initWithProfile:(mlt_profile)profile
+                        purpose:(VEMediaPurpose)purpose
 {
   self = [super init];
   if (self)
     {
       _profile = profile;
+      _purpose = purpose;
       _media = [[NSMutableDictionary alloc] init];
       _uses = [[NSMutableData alloc] init];
       _preparer = [[VEMediaPreparer alloc] init];
@@ -314,8 +323,29 @@ static BOOL VEBeginsLikeMedia(const char *path)
       }
 }
 
+/* How many media play in the same moment, at the most, with those that
+ * are made ready meanwhile. */
+- (int)decodersNeeded
+{
+  int ahead = (int) lrint(kAhead * mlt_profile_fps(_profile));
+  const VEPoolUse *uses = [_uses bytes];
+  NSUInteger count = [_uses length] / sizeof(VEPoolUse);
+  int most = 0;
+  /* It is most when one of them begins. */
+  for (NSUInteger i = 0; i < count; i++)
+    {
+      int together = 0;
+      for (NSUInteger j = 0; j < count; j++)
+        together += uses[j].first - ahead <= uses[i].first
+          && uses[i].first < uses[j].end;
+      most = MAX(most, together);
+    }
+  return most;
+}
+
 - (void)closeUnused
 {
+  [self keepDecodersOpen: [self decodersNeeded]];
   for (NSString *key in [_media allKeys])
     {
       NSMutableArray<VEPooledMedia *> *all = _media[key];
@@ -333,6 +363,30 @@ static BOOL VEBeginsLikeMedia(const char *path)
   for (NSArray *all in [_media allValues])
     count += [all count];
   return count;
+}
+
+- (void)keepDecodersOpen:(int)needed
+{
+  /* The sound plays in an engine of its own, with files of its own. */
+  int limit = MIN(kMostDecoders, MAX(kFewestDecoders, needed * 2));
+  for (NSArray<VEPooledMedia *> *all in [_media allValues])
+    for (VEPooledMedia *medium in all)
+      {
+        mlt_service_cache_set_size(MLT_PRODUCER_SERVICE(medium->producer),
+                                   "producer_avformat", limit);
+        return;
+      }
+}
+
+- (void)limitMemoryOf:(mlt_producer)producer
+{
+  if (_purpose == VEMediaForExport)
+    return;
+  mlt_properties p = MLT_PRODUCER_PROPERTIES(producer);
+  mlt_properties_set_int(p, "threads", kDecoderThreads);
+  /* Pictures it keeps, at their full size. The engine keeps the small ones
+   * it showed itself. */
+  mlt_properties_set_int(p, "cache", 1);
 }
 
 /* MLT opens a file three times and decodes its beginning to learn what is
@@ -359,7 +413,7 @@ static BOOL VEBeginsLikeMedia(const char *path)
   /* The first stream of each kind. Without these it would look for both in
    * the stream number 0. */
   mlt_properties_set_int(p, "astream", 0);
-  if (asset.mediaType == VEMediaTypeAudio)
+  if (asset.mediaType == VEMediaTypeAudio || _purpose == VEMediaForSound)
     mlt_properties_set_int(p, "video_index", -1);
   else
     mlt_properties_set_int(p, "vstream", 0);
@@ -414,8 +468,7 @@ static BOOL VEBeginsLikeMedia(const char *path)
                                name.UTF8String,
                                [properties[name] intValue]);
       VEScaleBeforeConverting(producer);
-      mlt_service_cache_set_size(MLT_PRODUCER_SERVICE(producer),
-                                 "producer_avformat", kOpenFiles);
+      [self limitMemoryOf: producer];
       medium = [[VEPooledMedia new] autorelease];
       medium->producer = producer;
       medium->used = [NSMutableIndexSet new];
