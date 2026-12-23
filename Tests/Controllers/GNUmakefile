@@ -3,10 +3,11 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 
 TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
-	t_Controllers_PlayButton t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
+	t_Controllers_PlayButton t_Controllers_PlaybackRate t_Controllers_TransportLayout t_Controllers_ResizeRoundTrip t_Controllers_ExportPresets t_Controllers_TransitionPicker t_Controllers_FreezeFrame t_Controllers_Mixer \
 	t_Controllers_ExportPanel t_Controllers_FrontDocument \
 	t_Controllers_Inspector t_Controllers_ProjectDocumentType \
 	t_Controllers_DocumentSaving \
+	t_Controllers_PasteAcross \
 	t_Controllers_DocumentRecovery t_Controllers_TitlePreview \
 	t_Controllers_DocumentLifecycle t_Controllers_Markers \
 	t_Controllers_RecentProjects t_Controllers_Relink \
@@ -19,12 +20,14 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_Multicam t_Controllers_Capture \
 	t_Controllers_WindowTeardown t_Controllers_ExportRun \
 	t_Controllers_MenuAudit t_Controllers_ClipSettings \
-	t_Controllers_UndoAudit
+	t_Controllers_UndoAudit \
+	t_Controllers_AddPlacement t_Controllers_TransitionPlaces
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
 t_Controllers_PlayButton_OBJC_FILES = t_Controllers_PlayButton.m
+t_Controllers_PlaybackRate_OBJC_FILES = t_Controllers_PlaybackRate.m
 t_Controllers_TransportLayout_OBJC_FILES = t_Controllers_TransportLayout.m
 t_Controllers_ResizeRoundTrip_OBJC_FILES = t_Controllers_ResizeRoundTrip.m
 t_Controllers_ExportPresets_OBJC_FILES = t_Controllers_ExportPresets.m
@@ -50,6 +53,8 @@ t_Controllers_NewProject_OBJC_FILES = t_Controllers_NewProject.m
 t_Controllers_Titles_OBJC_FILES = t_Controllers_Titles.m
 t_Controllers_MenuValidation_OBJC_FILES = t_Controllers_MenuValidation.m
 t_Controllers_AddMedia_OBJC_FILES = t_Controllers_AddMedia.m
+t_Controllers_AddPlacement_OBJC_FILES = t_Controllers_AddPlacement.m ../Engine/VETestFixtures.m
+t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
 t_Controllers_BatchEdits_OBJC_FILES = t_Controllers_BatchEdits.m
 t_Controllers_ErrorPanel_OBJC_FILES = t_Controllers_ErrorPanel.m
@@ -63,6 +68,7 @@ t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 t_Controllers_MenuAudit_OBJC_FILES = t_Controllers_MenuAudit.m
 t_Controllers_ClipSettings_OBJC_FILES = t_Controllers_ClipSettings.m
+t_Controllers_PasteAcross_OBJC_FILES = t_Controllers_PasteAcross.m
 t_Controllers_DocumentSaving_OBJC_FILES = t_Controllers_DocumentSaving.m
 
 -include GNUmakefile.preamble

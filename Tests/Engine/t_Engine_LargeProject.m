@@ -9,6 +9,7 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
+#import <time.h>
 #import "Testing.h"
 
 #import "../../Engine/VEMediaEngine.h"
@@ -68,10 +69,11 @@ int main(void)
   [project.timeline packMainTrack];
 
   VEMLTEngine *engine = [VEMLTEngine new];
-  NSDate *start = [NSDate date];
+  /* The time this process works, whatever else the machine does. */
+  clock_t start = clock();
   NSError *error = nil;
   BOOL built = [engine synchronizeWithProject: project error: &error];
-  NSTimeInterval took = -[start timeIntervalSinceNow];
+  double took = (double)(clock() - start) / CLOCKS_PER_SEC;
   PASS(built, "two hundred clips build (%s)",
        error ? error.localizedDescription.UTF8String : "-");
   PASS(took < 2.0, "within two seconds (%.2f s)", took);
@@ -83,9 +85,9 @@ int main(void)
   [engine renderFrameAtTime: 10.5];
   [engine renderFrameAtTime: 20.3];
   [project.timeline removeClipsClosingGap: @[ [[clips lastObject] uniqueID] ]];
-  start = [NSDate date];
+  start = clock();
   built = [engine synchronizeWithProject: project error: &error];
-  took = -[start timeIntervalSinceNow];
+  took = (double)(clock() - start) / CLOCKS_PER_SEC;
   PASS(built && took < 0.5,
        "after an edit it builds again in a moment (%.2f s)", took);
 

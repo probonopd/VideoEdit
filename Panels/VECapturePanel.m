@@ -10,6 +10,8 @@
 #import "VEErrorPanel.h"
 #import "VideoDocument.h"
 #import "MediaLibraryController.h"
+#import "TimelineController.h"
+#import "AppDelegate.h"
 #import "AppearanceMetrics.h"
 
 @implementation VECapturePanel
@@ -24,6 +26,8 @@
   NSDate *_startedAt;
   NSTimer *_clock;
   NSString *_folder;
+  BOOL _voiceOver;
+  double _voiceOverTime;
 }
 
 @synthesize folder = _folder;
@@ -120,15 +124,64 @@
 
 - (void)showForDocument:(VideoDocument *)document
 {
+  [self showForDocument: document voiceOver: NO];
+}
+
+- (void)recordVoiceOver:(id)sender
+{
+  (void)sender;
+  [self showVoiceOverForDocument:
+          [(AppDelegate *)[NSApp delegate] currentVideoDocument]];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  (void)item;
+  return [(AppDelegate *)[NSApp delegate] currentVideoDocument] != nil;
+}
+
+- (void)showVoiceOverForDocument:(VideoDocument *)document
+{
+  [self showForDocument: document voiceOver: YES];
+}
+
+- (void)showForDocument:(VideoDocument *)document voiceOver:(BOOL)voiceOver
+{
   if (![self isRecording])
     {
       [_document release];
       _document = [document retain];
+      _voiceOver = voiceOver;
       [self fillPopups];
+      [_window setTitle: voiceOver ? _(@"Record Voice-Over") : _(@"Record")];
       [_statusLabel setStringValue: @""];
+      if (voiceOver)
+        [self chooseMicrophone];
+      [self enableChoices: YES];
     }
   [_window center];
   [_window makeKeyAndOrderFront: nil];
+}
+
+- (void)chooseMicrophone
+{
+  NSInteger audio = [_sourcePopup indexOfItemWithTag: VECaptureKindAudio];
+  if (audio < 0)
+    {
+      [_statusLabel setStringValue: _(@"No sound input was found.")];
+      return;
+    }
+  [_sourcePopup selectItemAtIndex: audio];
+  /* After "No Sound", the system to prefer comes first. */
+  [_soundPopup selectItemAtIndex: 1];
+  [_statusLabel setStringValue: _(@"Goes to the playhead")];
+}
+
+/* A voice-over has no picture, so there is nothing else to choose. */
+- (void)enableChoices:(BOOL)enabled
+{
+  [_sourcePopup setEnabled: enabled && !_voiceOver];
+  [_soundPopup setEnabled: enabled];
 }
 
 /* The project is held only while the panel is open or recording for it,
@@ -209,9 +262,9 @@
     }
   [_startedAt release];
   _startedAt = [NSDate new];
+  _voiceOverTime = [_document.timelineController playheadTime];
   [_recordButton setTitle: _(@"Stop Recording")];
-  [_sourcePopup setEnabled: NO];
-  [_soundPopup setEnabled: NO];
+  [self enableChoices: NO];
   /* In both modes, so the clock runs while a menu is open too. */
   _clock = [NSTimer timerWithTimeInterval: 0.5
                                    target: self
@@ -237,8 +290,7 @@
   [_clock invalidate];
   _clock = nil;
   [_recordButton setTitle: _(@"Start Recording")];
-  [_sourcePopup setEnabled: YES];
-  [_soundPopup setEnabled: YES];
+  [self enableChoices: YES];
 
   NSError *error = nil;
   BOOL finished = [_session stop: &error];
@@ -254,8 +306,12 @@
       return;
     }
   [_statusLabel setStringValue: [output lastPathComponent]];
-  [_document.mediaLibraryController importFiles:
-    @[ [NSURL fileURLWithPath: output] ]];
+  NSURL *recorded = [NSURL fileURLWithPath: output];
+  if (_voiceOver)
+    [_document.mediaLibraryController importVoiceOver: recorded
+                                               atTime: _voiceOverTime];
+  else
+    [_document.mediaLibraryController importFiles: @[ recorded ]];
   if (![_window isVisible])
     {
       [_document release];

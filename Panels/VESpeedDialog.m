@@ -89,8 +89,8 @@ static NSString *ShortNumber(double value)
                                                action: NULL] retain];
   [_keepsPitchBox setState: keepsPitch ? NSOnState : NSOffState];
   [_keepsPitchBox setToolTip:
-    _(@"Voices and music keep their pitch instead of getting higher or "
-      @"lower")];
+    _(@"Time stretching: voices and music keep their pitch instead of getting "
+      @"higher when faster or lower when slower")];
   [layout addToggleRowWithLabel: nil controls: @[ _keepsPitchBox ]];
 
   _problemLabel =

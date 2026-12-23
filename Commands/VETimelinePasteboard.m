@@ -5,13 +5,38 @@
  */
 
 #import "VETimelinePasteboard.h"
+#import "VEMediaAsset.h"
+#import "VEProject.h"
 #import <AppKit/AppKit.h>
 
 NSString * const VETimelinePasteboardType = @"org.gershwin.videoclip";
 
+static NSString * const kClipsKey = @"clips";
+static NSString * const kAssetsKey = @"assets";
+
 @implementation VETimelinePasteboard
 
+static NSString *pasteboardName = nil;
+
++ (void)setPasteboardName:(NSString *)name
+{
+  [pasteboardName autorelease];
+  pasteboardName = [name copy];
+}
+
++ (NSPasteboard *)pasteboard
+{
+  return pasteboardName == nil ? [NSPasteboard generalPasteboard]
+    : [NSPasteboard pasteboardWithName: pasteboardName];
+}
+
 + (void)copyClips:(NSArray<VEClip *> *)clips
+{
+  [self copyClips: clips fromProject: nil];
+}
+
++ (void)copyClips:(NSArray<VEClip *> *)clips
+      fromProject:(VEProject *)project
 {
   if (clips == nil || [clips count] == 0)
     return;
@@ -21,32 +46,53 @@ NSString * const VETimelinePasteboardType = @"org.gershwin.videoclip";
   for (VEClip *c in clips)
     [dicts addObject:[c serializedRepresentation]];
 
+  NSSet<NSString *> *used = [NSSet setWithArray:
+    [[clips valueForKey: @"assetID"] filteredArrayUsingPredicate:
+      [NSPredicate predicateWithBlock: ^BOOL(id assetID, NSDictionary *b) {
+        (void)b;
+        return assetID != [NSNull null];
+      }]]];
+  NSMutableArray *assets = [NSMutableArray array];
+  for (VEMediaAsset *asset in project.assets)
+    if ([used containsObject: asset.uniqueID])
+      [assets addObject: [asset serializedRepresentation]];
+
   NSData *data =
-    [NSPropertyListSerialization dataWithPropertyList:dicts
+    [NSPropertyListSerialization dataWithPropertyList:@{ kClipsKey: dicts, kAssetsKey: assets }
                                                format:NSPropertyListXMLFormat_v1_0
                                               options:0
                                                 error:NULL];
   if (data == nil)
     return;
 
-  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  NSPasteboard *pb = [self pasteboard];
   [pb declareTypes:@[ VETimelinePasteboardType ] owner:nil];
   [pb setData:data forType:VETimelinePasteboardType];
 }
 
-+ (NSArray<VEClip *> *)clipsFromPasteboard
+/* What +copyClips:fromProject: put on the board, or nil. */
++ (NSDictionary *)contents
 {
-  NSPasteboard *pb = [NSPasteboard generalPasteboard];
-  NSData *data = [pb dataForType:VETimelinePasteboardType];
+  NSData *data = [[self pasteboard]
+                   dataForType: VETimelinePasteboardType];
   if (data == nil)
-    return @[];
-
-  NSArray *pl =
+    return nil;
+  NSDictionary *contents =
     [NSPropertyListSerialization propertyListWithData:data
                                               options:NSPropertyListImmutable
                                                format:NULL
                                                 error:NULL];
-  if ([pl isKindOfClass:[NSArray class]] == NO)
+  if (![contents isKindOfClass: [NSDictionary class]]
+      || ![contents[kClipsKey] isKindOfClass: [NSArray class]]
+      || ![contents[kAssetsKey] isKindOfClass: [NSArray class]])
+    return nil;
+  return contents;
+}
+
++ (NSArray<VEClip *> *)clipsFromPasteboard
+{
+  NSArray *pl = [self contents][kClipsKey];
+  if (pl == nil)
     return @[];
 
   /* Deserialization builds brand new clip objects, which is exactly the
@@ -59,11 +105,46 @@ NSString * const VETimelinePasteboardType = @"org.gershwin.videoclip";
     {
       if ([d isKindOfClass:[NSDictionary class]] == NO)
         continue;
-      VEClip *clip = [VEClip clipWithSerializedRepresentation:d];
+      VEClip *clip =
+        [[VEClip clipWithSerializedRepresentation:d] autorelease];
       clip.uniqueID = [[NSUUID UUID] UUIDString];
       [out addObject:clip];
     }
   return out;
+}
+
++ (NSArray<VEClip *> *)clipsForProject:(VEProject *)project
+                             newAssets:(NSArray<VEMediaAsset *> **)newAssets
+{
+  NSMutableArray<VEMediaAsset *> *added = [NSMutableArray array];
+  /* Media on the board -> the ID it has in the project. */
+  NSMutableDictionary<NSString *, NSString *> *known =
+    [NSMutableDictionary dictionary];
+  for (NSDictionary *entry in [self contents][kAssetsKey])
+    {
+      VEMediaAsset *asset =
+        [[VEMediaAsset assetWithSerializedRepresentation: entry] autorelease];
+      VEMediaAsset *same = [project assetWithID: asset.uniqueID];
+      for (VEMediaAsset *other in project.assets)
+        if (same == nil && asset.fileURL != nil
+            && [other.fileURL.path isEqualToString: asset.fileURL.path])
+          same = other;
+      if (same == nil)
+        [added addObject: asset];
+      known[asset.uniqueID] = (same ?: asset).uniqueID;
+    }
+
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (VEClip *clip in [self clipsFromPasteboard])
+    {
+      if (clip.assetID != nil && known[clip.assetID] != nil)
+        clip.assetID = known[clip.assetID];
+      else if (clip.assetID != nil && [project assetWithID: clip.assetID] == nil)
+        continue;
+      [clips addObject: clip];
+    }
+  *newAssets = added;
+  return clips;
 }
 
 @end

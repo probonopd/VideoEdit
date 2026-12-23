@@ -189,11 +189,27 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
     return [selected count] == 1 && firstTrack.kind == VETrackKindMain ? nil
       : _(@"Select one clip on the storyline.");
   if (sel_isEqual(action, @selector(matchDurations:)))
-    return [selected count] > 1 ? nil : _(@"Select two or more clips.");
+    {
+      if ([selected count] < 2)
+        return _(@"Select two or more clips.");
+      return [[controller clips: selected
+                withoutDuration: [first timelineDuration]] count] > 0 ? nil
+        : _(@"These clips are as long as they can be made to match.");
+    }
+  if (sel_isEqual(action, @selector(showDurationDialog:)))
+    return [[controller selectedClipsWithoutSpeed] count] > 0 ? nil
+      : _(@"Select photos, titles or freeze frames; for a video choose "
+          @"Speed.");
+  if (sel_isEqual(action, @selector(endClipsWithFilm:)))
+    return [[controller selectedClipsOutlastingFilm] count] > 0 ? nil
+      : _(@"Select music that goes on after the last picture.");
+  if (IS_ONE_OF(action, @selector(insertMediaAtPlayhead:),
+                @selector(appendMediaToFilm:)))
+    return [[self.mediaBrowser selectedAssets] count] > 0 ? nil
+      : _(@"Select something in the library first.");
   if (sel_isEqual(action, @selector(addTransition:)))
     return [controller canAddTransition] ? nil
-      : _(@"Select a clip with a picture, or put the playhead over the "
-          @"storyline.");
+      : _(@"Put a clip on the storyline first.");
 
   if (sel_isEqual(action, @selector(removeCurrentTrack:)))
     return view.currentTrack != nil

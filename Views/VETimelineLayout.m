@@ -269,29 +269,6 @@ static const NSInteger kTickStepCount =
   return kTickSteps[kTickStepCount - 1];
 }
 
-- (double)zoomToFitAllWithClips:(NSArray<VEClip *> *)clips
-                   viewportWidth:(CGFloat)viewportWidth
-{
-  if ([clips count] == 0 || viewportWidth <= 0.0)
-    return _pixelsPerSecond;
-
-  double minStart = DBL_MAX;
-  double maxEnd = 0.0;
-  for (VEClip *clip in clips)
-    {
-      if (clip.timelineStart < minStart)
-        minStart = clip.timelineStart;
-      if (clip.timelineEnd > maxEnd)
-        maxEnd = clip.timelineEnd;
-    }
-
-  if (maxEnd <= minStart)
-    return _pixelsPerSecond;
-
-  double duration = maxEnd - minStart;
-  return [self zoomToRange:duration viewportWidth:viewportWidth];
-}
-
 - (double)zoomToRange:(double)duration
          viewportWidth:(CGFloat)viewportWidth
 {

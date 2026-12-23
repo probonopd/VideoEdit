@@ -5,7 +5,7 @@
 #
 # Starts its own Xvfb on the display (default 77) and stops it at the end.
 # Build the application first. Every tool gets JOBS (default 4) neighbours and
-# at most 120 seconds. Logs stay in $LOGS. The exit code is 0 only when every
+# at most 120 seconds, the soak test 400. Logs stay in $LOGS. The exit code is 0 only when every
 # tool ran to its end and no check failed.
 cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
@@ -31,7 +31,10 @@ kill -0 $server 2>/dev/null || { echo "Xvfb :$number did not start"; exit 2; }
 run_tool() {
   layer=$1 tool=$2 log=$LOGS/$tool.log
   cd "Tests/$layer" || exit 1
-  timeout -s KILL 120 "./obj/$tool" >"$log" 2>&1
+  # The soak test alone needs most of a minute of processor time.
+  limit=120
+  [ "$layer" = Soak ] && limit=400
+  timeout -s KILL $limit "./obj/$tool" >"$log" 2>&1
   code=$?
   passed=$(grep -c '^Passed test' "$log")
   failed=$(grep -c '^Failed test' "$log")

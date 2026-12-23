@@ -19,6 +19,7 @@
 #import "VEMediaAsset.h"
 #import "VEProject.h"
 #import "VERecoveryStore.h"
+#import "VEDurationDialog.h"
 #import "VESpeedDialog.h"
 #import "VETimeline.h"
 #import "VETimelinePasteboard.h"
@@ -89,6 +90,8 @@ static void type(NSTextField *field, NSString *text)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [VETimelinePasteboard setPasteboardName:
+    [NSString stringWithFormat: @"VideoEditTest%d", getpid()]];
   [NSApplication sharedApplication];
 
   VideoDocument *document = [VideoDocument new];
@@ -237,6 +240,66 @@ int main(void)
   PASS([dialog.okButton isEnabled] && dialog.speed == 3.0, "3x is one");
   [dialog release];
 
+  /* --- the length of what stands still --- */
+  VEDurationDialog *length = [[VEDurationDialog alloc] initWithSeconds: 5.0
+    clipCount: 2 minimum: 0.1 maximum: 3600.0 fps: 25.0];
+  PASS_EQUAL([length.field stringValue], @"5", "the present length is offered");
+  type(length.field, @"2,5");
+  PASS(length.seconds == 2.5 && [length.okButton isEnabled], "2,5 is a length");
+  type(length.field, @"0");
+  PASS(![length.okButton isEnabled], "no time at all is none");
+  [length release];
+  view.selectedClipIDs = @[ idA ];
+  PASS(!possible(window, @selector(showDurationDialog:), 0),
+       "a video has its speed instead");
+  view.selectedClipIDs = @[ idA, idC, idTitle ];
+  PASS(possible(window, @selector(showDurationDialog:), 0)
+       && [[controller selectedClipsWithoutSpeed] count] == 2,
+       "photos and titles can be seen as long as one likes");
+  [controller setDuration: 7.0 forClips: [controller selectedClipsWithoutSpeed]
+                    named: @"Change Duration"];
+  PASS(fabs([CLIP(idC) timelineDuration] - 7.0) < 1e-9
+       && fabs([CLIP(idTitle) timelineDuration] - 7.0) < 1e-9
+       && fabs([CLIP(idA) timelineDuration] - 4.0) < 1e-9,
+       "which leaves the video alone");
+  [stack undo];
+  PASS(fabs([CLIP(idC) timelineDuration] - 5.0) < 1e-9
+       && fabs([CLIP(idTitle) timelineDuration] - 2.0) < 1e-9
+       && ![stack canUndo], "in one step");
+
+  /* --- all as long as the first, or as long as they can be --- */
+  view.selectedClipIDs = @[ idA, idB ];
+  VEClip *whole = CLIP(idB);
+  [controller setDuration: 30.0 forClips: @[ whole ] named: @"Longer"];
+  PASS(fabs([CLIP(idB) timelineDuration] - 20.0) < 1e-9,
+       "no video is longer than its media (%g)",
+       [CLIP(idB) timelineDuration]);
+  [stack undo];
+  [controller setDuration: 4.0 forClips: @[ CLIP(idB) ] named: @"Same"];
+  PASS(!possible(window, @selector(matchDurations:), 0),
+       "clips of one length have nothing to match");
+  [stack undo];
+
+  /* --- music that ends with the film --- */
+  view.selectedClipIDs = @[ idMusic ];
+  PASS(!possible(window, @selector(endClipsWithFilm:), 0),
+       "music that is shorter than the film cannot end with it");
+  [controller setDuration: 19.0 forClips: @[ CLIP(idMusic) ] named: @"Longer"];
+  view.selectedClipIDs = @[ idMusic, idA ];
+  PASS(possible(window, @selector(endClipsWithFilm:), 0),
+       "music that goes on after it can");
+  [window endClipsWithFilm: nil];
+  PASS(fabs(CLIP(idMusic).timelineEnd - 15.0) < 1e-9
+       && CLIP(idMusic).fadeOutSeconds == 2.0
+       && fabs([CLIP(idA) timelineDuration] - 4.0) < 1e-9,
+       "it stops after the last picture and fades out (%g)",
+       CLIP(idMusic).timelineEnd);
+  PASS(!possible(window, @selector(endClipsWithFilm:), 0), "once is enough");
+  [stack undo];
+  PASS(fabs([CLIP(idMusic) timelineDuration] - 19.0) < 1e-9
+       && CLIP(idMusic).fadeOutSeconds == 0.0, "in one step");
+  [stack undo];
+
   /* --- every item that can be chosen changes something, and undo takes it
    * back --- */
   NSArray *opensPanel = @[ @"showSpeedDialog:", @"addTransition:",
@@ -244,7 +307,8 @@ int main(void)
     @"showClipInInspector:", @"editClipTitle:" ];
   [VETimelinePasteboard copyClips: @[ CLIP(idB) ]];
   NSArray *selections = @[ @[ idA ], @[ idA, idB ], @[ idMusic ],
-                           @[ idTitle ], @[ idC ] ];
+                           @[ idTitle ], @[ idC ],
+                           @[ idC, idTitle ], @[ idMusic, idA ] ];
   NSMutableArray *idle = [NSMutableArray array];
   NSMutableArray *lost = [NSMutableArray array];
   NSUInteger tried = 0;

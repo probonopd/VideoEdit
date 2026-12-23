@@ -1,0 +1,153 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * The preview played ten pictures a second whatever the film had. It shows
+ * every frame of the film when the engine can deliver them, makes the
+ * picture coarser when it cannot, and leaves out frames only then.
+ */
+
+#import <AppKit/AppKit.h>
+#import <unistd.h>
+#import "Testing.h"
+#import "VEMediaEngine.h"
+#import "ViewerController.h"
+
+/* An engine whose pictures take a set time: a part that is always the same
+ * and a part for every pixel. */
+@interface SlowEngine : NSObject <VEMediaEngine>
+{
+@public
+  double fixedSeconds;
+  double fullSeconds;
+  NSSize size;
+  NSSize smallest;
+  NSMutableArray<NSNumber *> *frames;
+}
+@end
+
+@implementation SlowEngine
+- (instancetype)init
+{
+  self = [super init];
+  frames = [NSMutableArray new];
+  smallest = NSMakeSize(10000, 10000);
+  return self;
+}
+- (void)dealloc
+{
+  [frames release];
+  [super dealloc];
+}
+- (BOOL)synchronizeWithProject:(VEProject *)project error:(NSError **)error
+{
+  (void)project;
+  (void)error;
+  return YES;
+}
+- (NSImage *)renderFrameAtTime:(double)seconds
+{
+  double pixels = size.width * size.height / (640.0 * 360.0);
+  usleep((useconds_t)((fixedSeconds + fullSeconds * pixels) * 1e6));
+  [frames addObject: @(lround(floor(seconds * 25.0 + 0.001)))];
+  return [[[NSImage alloc] initWithSize: size] autorelease];
+}
+- (double)duration { return 60.0; }
+- (double)frameRate { return 25.0; }
+- (void)setPreviewSize:(NSSize)newSize
+{
+  size = newSize;
+  smallest.width = MIN(smallest.width, size.width);
+}
+- (NSArray<NSNumber *> *)audioFrequencyBandsAtTime:(double)seconds
+{
+  (void)seconds;
+  return nil;
+}
+- (NSString *)mltXMLString { return nil; }
+- (NSImage *)renderPiPFrameAtTime:(double)seconds
+{
+  (void)seconds;
+  return nil;
+}
+- (BOOL)startAudioPlaybackAtTime:(double)seconds
+{
+  (void)seconds;
+  return NO;
+}
+- (void)stopAudioPlayback {}
+@end
+
+/* Plays for so long and returns the number of different frames shown. */
+static NSUInteger play(SlowEngine *engine, ViewerController *viewer,
+                       double seconds)
+{
+  [viewer showTimelineAtTime: 0.0];
+  [engine->frames removeAllObjects];
+  engine->smallest = NSMakeSize(10000, 10000);
+  [viewer togglePlayPause: nil];
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
+  while ([end timeIntervalSinceNow] > 0.0)
+    [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                             beforeDate: end];
+  NSUInteger shown = [[NSSet setWithArray: engine->frames] count];
+  [viewer togglePlayPause: nil];
+  return shown;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+  ViewerController *viewer = [ViewerController new];
+  SlowEngine *engine = [SlowEngine new];
+  [viewer setEngine: engine];
+  NSWindow *window = [[NSWindow alloc]
+    initWithContentRect: NSMakeRect(0, 0, 640, 440)
+              styleMask: NSTitledWindowMask
+                backing: NSBackingStoreBuffered
+                  defer: NO];
+  [[viewer view] setFrame: [[window contentView] bounds]];
+  [[window contentView] addSubview: [viewer view]];
+  [window orderFront: nil];
+
+  engine->fixedSeconds = 0.005;
+  NSUInteger shown = play(engine, viewer, 2.0);
+  double width = engine->size.width;
+  PASS(shown >= 44, "a fast engine shows every frame (%lu of 50)",
+       (unsigned long)shown);
+  PASS([engine->frames count] <= shown + 2, "and each of them once (%lu)",
+       (unsigned long)[engine->frames count]);
+  PASS(engine->smallest.width == width, "at full size (%.0f)", width);
+
+  /* 60 ms for a full picture, 15 for one of half the size. */
+  engine->fixedSeconds = 0.0;
+  engine->fullSeconds = 0.06 * 640.0 * 360.0
+    / (engine->size.width * engine->size.height);
+  shown = play(engine, viewer, 3.0);
+  PASS(engine->smallest.width < width && shown >= 60,
+       "a slow one gets a smaller picture before frames are left out "
+       "(%.0f of %.0f, %lu of 75)", engine->smallest.width, width,
+       (unsigned long)shown);
+  PASS(engine->size.width == width,
+       "and the picture that stands still is full again (%.0f)",
+       engine->size.width);
+
+  /* What takes long is not the size. */
+  engine->fixedSeconds = 0.06;
+  engine->fullSeconds = 0.0;
+  [viewer showTimelineAtTime: 0.0];
+  shown = play(engine, viewer, 2.0);
+  PASS(engine->smallest.width >= floor(width * 0.75) && shown >= 25,
+       "a smaller picture that is no faster is given up (%.0f, %lu frames)",
+       engine->smallest.width, (unsigned long)shown);
+
+  [viewer shutdown];
+  [[viewer view] removeFromSuperview];
+  [window close];
+  [viewer release];
+  [engine release];
+  [arp release];
+  return 0;
+}

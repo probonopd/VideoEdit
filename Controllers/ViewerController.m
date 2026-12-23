@@ -67,6 +67,7 @@ static const double kImagePreviewSeconds = 5.0;
 /* Layout metrics follow AppearanceMetrics.h values from the eau theme. */
 static const CGFloat kBarHeight = 28.0;
 static const CGFloat kButtonHeight = 20.0;
+static const CGFloat kProblemHeight = 18.0;
 static const CGFloat kControlGap = 12.0;
 static const CGFloat kEdgePadding = 8.0;
 /* Wide enough for two timecodes with a slash between them. */
@@ -77,6 +78,8 @@ static const CGFloat kRangeButtonWidth = 64.0;
 
 @interface ViewerController ()
 - (void)playTick:(NSTimer *)timer;
+- (void)adaptPreviewToFrameTime:(double)seconds;
+- (void)showPictureAtPosition:(double)seconds;
 - (void)gotoBeginning:(id)sender;
 - (void)stepBackward:(id)sender;
 - (void)togglePlayPause:(id)sender;
@@ -120,6 +123,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSButton *_setOutButton;
   NSTextField *_rangeField;
   NSButton *_addToTimelineButton;
+  /* Says above the picture why there is none, or no sound. */
+  NSTextField *_problemField;
 
   BOOL _sourceMode;
   double _position;
@@ -129,11 +134,20 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   double _outPoint;
   BOOL _inPointSet;
   BOOL _outPointSet;
+  /* What was marked with Set In and Set Out, by asset ID. */
+  NSMutableDictionary<NSString *, VETimeRange *> *_markedRanges;
   double _volume;
 
   NSTimer *_playTimer;
   double _playbackStartPosition;
   NSDate *_playbackStartWall;
+  long _playedFrame;            /* the last one shown, -1 before the first */
+  double _playedFollowers;      /* when the playhead moved along last */
+  double _previewScale;         /* 1 is the full preview; less in playback */
+  double _frameSeconds;         /* what the last frames took at this scale */
+  int _framesTimed;
+  double _fullerSeconds;        /* and what they took one scale before */
+  BOOL _previewScaleSettled;    /* a coarser picture does not help */
 
   NSWindow *_fullscreenWindow;
   NSWindow *_pipWindow;
@@ -150,8 +164,10 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   if (self)
     {
       _fps = 30.0;
+      _previewScale = 1.0;
       _volume = 1.0;
       _engine = nil;
+      _markedRanges = [[NSMutableDictionary alloc] init];
       [self buildInterface];
     }
   return self;
@@ -161,6 +177,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   [self shutdown];
   [_currentAsset release];
+  [_markedRanges release];
   [_engine release];
   [_rootView release];
   [_frameView release];         // our own claim from buildInterface
@@ -225,6 +242,20 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       NSLog(@"ViewerController: could not open %@ for preview (%@)",
             asset.name, error.localizedDescription);
       [tempProject release];
+      /* The film that was there is gone from the engine too. */
+      _sourceMode = YES;
+      _duration = 0.0;
+      _position = 0.0;
+      _inPoint = 0.0;
+      _outPoint = 0.0;
+      _inPointSet = NO;
+      _outPointSet = NO;
+      [_inOutBar setHidden: NO];
+      [self relayoutStage];
+      [self updateTransportRange];
+      [self renderAtPosition: _position];
+      [self updateControlStates];
+      [self updateInOutButtons];
       return;
     }
 
@@ -235,6 +266,14 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _outPointSet = NO;
   _inPoint = 0.0;
   _outPoint = _duration;
+  VETimeRange *marked = _markedRanges[asset.uniqueID];
+  if (marked != nil)
+    {
+      _inPoint = marked.startTime;
+      _outPoint = MIN(marked.endTime, _duration);
+      _inPointSet = _inPoint > 0.0;
+      _outPointSet = _outPoint < _duration;
+    }
   _fps = tempProject.settings.fps > 0.0 ? tempProject.settings.fps : 30.0;
 
   [tempProject release];
@@ -259,6 +298,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _sourceMode = NO;
   _duration = [_engine duration];
   _position = MIN(MAX(seconds, 0.0), _duration);
+  _inPoint = 0.0;
   _outPoint = _duration;
 
   [_inOutBar setHidden: YES];
@@ -296,6 +336,27 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   return [VETimeRange rangeWithStartTime: _inPoint
                                 duration: _outPoint - _inPoint];
+}
+
+- (VETimeRange *)markedRangeForAsset:(VEMediaAsset *)asset
+{
+  return _markedRanges[asset.uniqueID];
+}
+
+/* Kept for as long as the project is open, so that the media can be added
+ * again, or its marks moved, after the viewer showed something else. */
+- (void)rememberMarkedRange
+{
+  NSString *assetID = _currentAsset.uniqueID;
+  if ((_inPointSet || _outPointSet) && _outPoint > _inPoint)
+    _markedRanges[assetID] = [self currentInOutRange];
+  else
+    [_markedRanges removeObjectForKey: assetID];
+}
+
+- (BOOL)showsAsset
+{
+  return _sourceMode;
 }
 
 - (VEMediaAsset *)currentAsset
@@ -366,6 +427,18 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _frameView.keyTarget = self;   // arrow-key frame stepping
   [_frameView retain];          // our ivar claim; hierarchy holds another
   [_stageView addSubview: _frameView];
+
+  _problemField = [self nonEditableLabelWithFrame:
+    NSMakeRect(0, 320 - kProblemHeight, 480, kProblemHeight)];
+  [_problemField setStringValue: @""];
+  [_problemField setFont: [NSFont boldSystemFontOfSize: 11]];
+  [_problemField setTextColor: [NSColor colorWithCalibratedRed: 0.7 green: 0.1
+                                                          blue: 0.1 alpha: 1.0]];
+  [[_problemField cell] setLineBreakMode: NSLineBreakByTruncatingTail];
+  [_problemField setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
+  [_problemField setHidden: YES];
+  [_rootView addSubview: _problemField];
+  [_problemField release];
 
   _transportBar = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 480,
                                                             kBarHeight)];
@@ -446,18 +519,18 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
    * setState:. */
   _setInButton = [self transportButtonWithTitle: _(@"Set In")
                                          action: @selector(setInPointAction:)
-                                        toolTip: _(@"Start the part of the media to add here")
+                                        toolTip: _(@"In point: the part that goes into the film begins at this picture. Click again to take it back")
                                           width: kRangeButtonWidth];
   [_setInButton setButtonType: NSPushOnPushOffButton];
   _setOutButton = [self transportButtonWithTitle: _(@"Set Out")
                                           action: @selector(setOutPointAction:)
-                                         toolTip: _(@"End the part of the media to add here")
+                                         toolTip: _(@"Out point: the part that goes into the film ends at this picture. Click again to take it back")
                                            width: kRangeButtonWidth + 6];
   [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
     [self transportButtonWithTitle: _(@"Add")
                             action: @selector(addAssetToTimelineAction:)
-                           toolTip: _(@"Add the media to the film (Return in the browser)")
+                           toolTip: _(@"Add the media, from its in point to its out point, at the cut nearest to the playhead (Return in the library)")
                              width: 48];
   _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
@@ -603,10 +676,43 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSRect stageFrame = NSMakeRect(0, barsHeight,
                                  rootBounds.size.width,
                                  rootBounds.size.height - barsHeight);
+  if (![_problemField isHidden])
+    {
+      stageFrame.size.height -= kProblemHeight;
+      [_problemField setFrame:
+        NSMakeRect(kEdgePadding, NSMaxY(rootBounds) - kProblemHeight,
+                   rootBounds.size.width - 2 * kEdgePadding, kProblemHeight)];
+    }
   if (stageFrame.size.height < 40)
     stageFrame.size.height = 40;
   [_stageView setFrame: stageFrame];
-  [_frameView setFrame: [_stageView bounds]];
+  /* In full screen the picture is in a window of its own. */
+  if (_fullscreenWindow == nil)
+    [_frameView setFrame: [_stageView bounds]];
+  /* Nobody else paints what the stage and the bars leave free now. */
+  [_rootView setNeedsDisplay: YES];
+}
+
+#pragma mark - What is wrong
+
+/* The engine says in plain words why it cannot show the film or play its
+ * sound. It is asked after every picture, so the line goes away as soon as
+ * an edit has repaired the film. */
+- (void)updateProblem
+{
+  NSString *problem = nil;
+  if ([(id)_engine isKindOfClass: [VEMLTEngine class]])
+    {
+      VEMLTEngine *engine = (VEMLTEngine *)_engine;
+      NSError *error = engine.graphError ?: engine.soundError;
+      problem = [error localizedDescription];
+    }
+  if ([problem ?: @"" isEqualToString: [_problemField stringValue]])
+    return;
+  [_problemField setStringValue: problem ?: @""];
+  [_problemField setToolTip: problem];
+  [_problemField setHidden: problem == nil];
+  [self relayoutStage];
 }
 
 #pragma mark - Playback
@@ -630,6 +736,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_playbackStartWall release];
   _playbackStartWall = nil;
   _playButton.title = _(@"Play");
+  if (_previewScale < 1.0)
+    {
+      /* A picture that stands still is looked at closely. */
+      _previewScale = 1.0;
+      if ([_rootView window] != nil)
+        [self renderAtPosition: _position];
+    }
   if (wasPlaying)
     [[NSNotificationCenter defaultCenter]
       postNotificationName: VEViewerPlaybackStateDidChangeNotification
@@ -651,11 +764,19 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
    * here (no audio device, e.g. in a headless test) leaves the picture
    * playing silently rather than stopping playback altogether. */
   [_engine startAudioPlaybackAtTime: _position];
+  [self updateProblem];
 
   _playButton.title = _(@"Pause");
-  /* Ten pulls per second keeps the UI responsive; finer smoothness comes
-   * with a push playback pipeline later (SPEC 26). */
-  _playTimer = [[NSTimer timerWithTimeInterval: 0.1
+  _playedFrame = -1;
+  _playedFollowers = 0.0;
+  _previewScale = 1.0;
+  _frameSeconds = 0.0;
+  _framesTimed = 0;
+  _fullerSeconds = 0.0;
+  _previewScaleSettled = NO;
+  /* Twice as often as there are frames, so that none is missed because the
+   * timer and the film are out of step. */
+  _playTimer = [[NSTimer timerWithTimeInterval: 0.5 / [_engine frameRate]
 					target: self
 				      selector: @selector(playTick:)
 				      userInfo: nil
@@ -678,13 +799,58 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       [self pausePlayback];
     }
   _position = newPos;
-  [self renderAtPosition: _position];
+  long frame = (long)floor(newPos * [_engine frameRate] + 0.001);
+  if (frame == _playedFrame && [self isPlaying])
+    return;
+  _playedFrame = frame;
+
+  NSTimeInterval began = [NSDate timeIntervalSinceReferenceDate];
+  [self showPictureAtPosition: _position];
+  [_frameView displayIfNeeded];
+  NSTimeInterval ended = [NSDate timeIntervalSinceReferenceDate];
+  [self adaptPreviewToFrameTime: ended - began];
+
+  /* The clock, the spectrum and the playhead follow ten times a second:
+   * drawing the timeline costs as much as a picture. */
+  if ([self isPlaying] && ended - _playedFollowers < 0.1)
+    return;
+  _playedFollowers = ended;
+  [_frameView updateFrequencyBands:
+    [_engine audioFrequencyBandsAtTime: _position]];
   [self updateTransportRange];
 
   if (_delegate
       && [_delegate respondsToSelector:
             @selector(viewerDidChangePosition:)])
     [_delegate viewerDidChangePosition: _position];
+}
+
+/* Makes the preview coarser when frames take longer than they last, a step
+ * at a time, and takes back a step that was no use, as when it is reading
+ * the file that takes the time. */
+- (void)adaptPreviewToFrameTime:(double)seconds
+{
+  if (![self isPlaying] || _previewScaleSettled)
+    return;
+  _frameSeconds += seconds;
+  if (++_framesTimed < 6)
+    return;
+  double average = _frameSeconds / _framesTimed;
+  _frameSeconds = 0.0;
+  _framesTimed = 0;
+
+  if (_fullerSeconds > 0.0 && average > 0.85 * _fullerSeconds)
+    {
+      _previewScale = MIN(1.0, _previewScale + 0.25);
+      _previewScaleSettled = YES;
+      return;
+    }
+  _fullerSeconds = 0.0;
+  if (average > 0.8 / [_engine frameRate] && _previewScale > 0.25)
+    {
+      _fullerSeconds = average;
+      _previewScale -= 0.25;
+    }
 }
 
 - (void)setPosition:(double)position
@@ -705,10 +871,17 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
 - (void)renderAtPosition:(double)seconds
 {
+  [self showPictureAtPosition: seconds];
+  NSArray<NSNumber *> *bands = [_engine audioFrequencyBandsAtTime: seconds];
+  [_frameView updateFrequencyBands: bands];
+}
+
+- (void)showPictureAtPosition:(double)seconds
+{
   [self ensureEngine];
   NSRect bounds = _frameView.bounds;
-  /* Cap the pull resolution so 10fps previews stay cheap even when the
-   * pane is huge (SPEC 25: reduced preview quality beats a stalled UI). */
+  /* Cap the pull resolution so previews stay cheap even when the pane is
+   * huge (SPEC 25: reduced preview quality beats a stalled UI). */
   CGFloat w = MIN(bounds.size.width, 960);
   CGFloat h = MIN(bounds.size.height, 540);
   if (w < 160 || h < 90)
@@ -716,13 +889,12 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       w = 320;
       h = 180;
     }
-  [_engine setPreviewSize: NSMakeSize(w, h)];
+  [_engine setPreviewSize: NSMakeSize(floor(w * _previewScale),
+                                      floor(h * _previewScale))];
 
   NSImage *frame = [_engine renderFrameAtTime: seconds];
   [_frameView setFrameImage: frame];
-
-  NSArray<NSNumber *> *bands = [_engine audioFrequencyBandsAtTime: seconds];
-  [_frameView updateFrequencyBands: bands];
+  [self updateProblem];
 }
 
 #pragma mark - Transport actions
@@ -805,6 +977,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       _inPointSet = YES;
       _inPoint = MIN(_position, _outPoint);
     }
+  [self rememberMarkedRange];
   [self updateRangeDisplay];
   [self updateInOutButtons];
   [self notifyRangeChanged];
@@ -827,6 +1000,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       _outPointSet = YES;
       _outPoint = MAX(_position, _inPoint);
     }
+  [self rememberMarkedRange];
   [self updateRangeDisplay];
   [self updateInOutButtons];
   [self notifyRangeChanged];
@@ -931,10 +1105,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
               VEFormatClock(_duration, _fps)];
 
   [_seekBar setMaxValue: _duration];
-  /* While playing the timer owns the playhead; a user drag fires
-   * seekChanged: which re-anchors playback, so no feedback loop here. */
-  if (![self isPlaying])
-    [_seekBar setDoubleValue: _position];
+  [_seekBar setDoubleValue: _position];
 
   if (_sourceMode)
     [self updateRangeDisplay];

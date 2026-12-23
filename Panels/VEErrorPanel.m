@@ -10,6 +10,27 @@
 
 static const CGFloat kPanelWidth = 460.0;
 static const CGFloat kDetailHeight = 150.0;
+
+/* Escape says OK too, wherever the keyboard focus is. */
+@interface VEErrorWindow : NSWindow
+@end
+
+@implementation VEErrorWindow
+
+- (void)sendEvent:(NSEvent *)event
+{
+  if ([event type] == NSKeyDown
+      && [[event charactersIgnoringModifiers] isEqualToString: @"\033"])
+    [self performClose: nil];
+  else
+    [super sendEvent: event];
+}
+
+@end
+
+@interface VEErrorPanel () <NSWindowDelegate>
+@end
+
 @implementation VEErrorPanel
 
 @synthesize window = _window;
@@ -43,13 +64,14 @@ static const CGFloat kDetailHeight = 150.0;
       _detailText = [detail copy];
       _detailsVisible = NO;
 
-      _window = [[NSWindow alloc]
+      _window = [[VEErrorWindow alloc]
         initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 120)
                   styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                     backing: NSBackingStoreBuffered
                       defer: YES];
       [_window setTitle: @"VideoEdit"];
       [_window setReleasedWhenClosed: NO];
+      [_window setDelegate: self];
       [self buildContent];
     }
   return self;
@@ -84,6 +106,7 @@ static const CGFloat kDetailHeight = 150.0;
 
 - (void)dealloc
 {
+  [_window setDelegate: nil];
   [_window release];
   [_messageText release];
   [_explanationText release];
@@ -240,6 +263,13 @@ static NSString *WrappedText(NSString *text, NSFont *font)
   [_window orderOut: nil];
 }
 
+/* The window only goes away; what it was running modally ends with it. */
+- (BOOL)windowShouldClose:(id)sender
+{
+  [self dismiss: sender];
+  return NO;
+}
+
 /* Deferred: an error is often reported from inside something else that
  * is still running - a file dialog that is closing, an import finishing
  * on the main thread - and a modal session started from there would nest
@@ -252,10 +282,31 @@ static NSString *WrappedText(NSString *text, NSFont *font)
                 inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
 }
 
+/* One after the other: several errors at once, such as from a disk that
+ * went away, must not pile up as panels inside panels. */
 - (void)runModalAndRelease
 {
-  [self runModal];
+  static NSMutableArray<VEErrorPanel *> *waiting = nil;
+  /* The timer that led here also belongs to the mode of the panel and is
+   * over only when this method is, so it fires again in there. */
+  if (_presented)
+    return;
+  _presented = YES;
+  if (waiting != nil)
+    {
+      [waiting addObject: self];
+      [self release];
+      return;
+    }
+  waiting = [[NSMutableArray alloc] initWithObjects: self, nil];
   [self release];
+  while ([waiting count] > 0)
+    {
+      [waiting[0] runModal];
+      [waiting removeObjectAtIndex: 0];
+    }
+  [waiting release];
+  waiting = nil;
 }
 
 - (void)runModal

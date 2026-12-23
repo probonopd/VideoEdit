@@ -216,7 +216,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
     _(@"Style:"), _(@"Text:"), _(@"Font:"), _(@"Text Color:"), _(@"Background:"),
-    _(@"Across:"), _(@"Down:"), _(@"Fade In:"), _(@"Fade Out:"), _(@"Motion:")]];
+    _(@"Position X:"), _(@"Position Y:"), _(@"Fade In:"), _(@"Fade Out:"), _(@"Motion:")]];
   CGFloat formWidth = labelWidth + METRICS_SPACE_8 + fieldWidth;
   CGFloat contentWidth = METRICS_CONTENT_SIDE_MARGIN + formWidth + METRICS_SPACE_20
                          + previewWidth + METRICS_CONTENT_SIDE_MARGIN;
@@ -300,9 +300,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
                                                     width: valueWidth] retain];
   _positionYLabel = [[VEDialogLayout valueLabelWithString: @"50%"
                                                     width: valueWidth] retain];
-  [layout addRowWithLabel: _(@"Across:")
+  [layout addRowWithLabel: _(@"Position X:")
                  controls: @[_positionXSlider, _positionXLabel]];
-  [layout addRowWithLabel: _(@"Down:")
+  [layout addRowWithLabel: _(@"Position Y:")
                  controls: @[_positionYSlider, _positionYLabel]];
 
   [layout beginGroup];

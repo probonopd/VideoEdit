@@ -57,6 +57,8 @@ static VECommand *speedOf(VETimeline *timeline, NSArray *clips, double speed)
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  [VETimelinePasteboard setPasteboardName:
+    [NSString stringWithFormat: @"VideoEditTest%d", getpid()]];
 
   VETimeline *timeline = [[VETimeline new] autorelease];
   VEClip *a = addClip(timeline, VETrackKindMain, 0, 4);
