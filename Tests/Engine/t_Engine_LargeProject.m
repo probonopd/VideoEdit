@@ -47,7 +47,7 @@ int main(void)
   [project addAsset: blue];
 
   NSMutableArray<VEClip *> *clips = [NSMutableArray array];
-  for (int i = 0; i < 200; i++)
+  for (int i = 0; i < 500; i++)
     {
       VEClip *clip = [VEClip clipWithAssetID:
                         (i % 2 == 0 ? red : blue).uniqueID];
@@ -57,7 +57,7 @@ int main(void)
       [clip release];
     }
   /* Some cuts dissolve, so clips of one file are also seen at once. */
-  for (int i = 20; i < 200; i += 20)
+  for (int i = 20; i < 500; i += 20)
     {
       VETransitionModel *dissolve =
         [VETransitionModel transitionWithID: VETransitionDissolve
@@ -74,9 +74,9 @@ int main(void)
   NSError *error = nil;
   BOOL built = [engine synchronizeWithProject: project error: &error];
   double took = (double)(clock() - start) / CLOCKS_PER_SEC;
-  PASS(built, "two hundred clips build (%s)",
+  PASS(built, "five hundred clips build (%s)",
        error ? error.localizedDescription.UTF8String : "-");
-  PASS(took < 2.0, "within two seconds (%.2f s)", took);
+  PASS(took < 2.0, "without opening a file for each of them (%.2f s)", took);
 
   /* Every edit builds the graph again; the files are open by then, so an
    * edit in a long film must not wait for them a second time. The graph
@@ -88,7 +88,7 @@ int main(void)
   start = clock();
   built = [engine synchronizeWithProject: project error: &error];
   took = (double)(clock() - start) / CLOCKS_PER_SEC;
-  PASS(built && took < 0.5,
+  PASS(built && took < 0.25,
        "after an edit it builds again in a moment (%.2f s)", took);
 
   /* And they are still the right pictures in the right places. */

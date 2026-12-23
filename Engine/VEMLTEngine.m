@@ -10,6 +10,8 @@
 #import <math.h>
 #import "VESubtitleFile.h"
 #import "VEClipFilters.h"
+#import "VEMediaPool.h"
+#import "VEPictureFile.h"
 #import "VEHexColor.h"
 #import "VESubtitle.h"
 #import "VETitleRenderer.h"
@@ -53,14 +55,8 @@
    * and does not stop when it is closed. */
   NSMutableArray<NSArray<NSValue *> *> *_listeners;
 
-  /* Opened media, kept from one graph to the next: every edit rebuilds the
-   * graph, and opening each file again made an edit in a long film take
-   * seconds. Keyed by service and resource; each clip of a graph takes
-   * its own entry, because clips that play at the same moment (a
-   * dissolve, the same file on two tracks) would otherwise seek one
-   * decoder back and forth. */
-  NSMutableDictionary<NSString *, NSMutableArray<NSValue *> *> *_sources;
-  NSMutableDictionary<NSString *, NSNumber *> *_sourcesInUse;
+  /* The files of the film, kept from one graph to the next. */
+  VEMediaPool *_media;
 
   /* What cannot be shown because its file is gone or unreadable. */
   NSMutableArray<NSString *> *_clipsWithoutMedia;
@@ -91,6 +87,8 @@
    * of each other's way at the cost of one extra graph build per press
    * of Play. */
   VEMLTEngine *_audioEngine;
+  /* That engine shows nothing, so it needs no titles and no layers. */
+  BOOL _soundOnly;
   mlt_consumer _audioConsumer;
 
   /* Pictures made for the viewer by frame number, the one used last at
@@ -99,6 +97,7 @@
   NSMutableDictionary<NSNumber *, NSImage *> *_frameCache;
   NSMutableArray<NSNumber *> *_frameCacheOrder;
   NSUInteger _frameCacheBytes;
+  int _lastFrame;
 }
 
 /* About two seconds of full-size preview pictures, many more of the
@@ -128,8 +127,6 @@ static NSError *VEMissingServiceError(NSString *service)
       _clipProducers = [[NSMutableArray alloc] init];
       _playlists = [[NSMutableArray alloc] init];
       _listeners = [[NSMutableArray alloc] init];
-      _sources = [[NSMutableDictionary alloc] init];
-      _sourcesInUse = [[NSMutableDictionary alloc] init];
       _clipsWithoutMedia = [[NSMutableArray alloc] init];
       _missingFiles = [[NSMutableArray alloc] init];
       _titlePictures = [[NSMutableDictionary alloc] init];
@@ -151,7 +148,7 @@ static NSError *VEMissingServiceError(NSString *service)
   [_graphError release];
   [_soundError release];
   [self destroyGraph];
-  [self closeSourcesBeyondUse];
+  [_media release];
   if (_profile)
     mlt_profile_close(_profile);
   if (_filesDirectory != nil)
@@ -167,8 +164,6 @@ static NSError *VEMissingServiceError(NSString *service)
   [_clipProducers release];
   [_playlists release];
   [_listeners release];
-  [_sources release];
-  [_sourcesInUse release];
   [_frameCache release];
   [_frameCacheOrder release];
   [_project release];
@@ -183,6 +178,8 @@ static NSError *VEMissingServiceError(NSString *service)
     mlt_events_disconnect((mlt_properties)[pair[0] pointerValue],
                           [pair[1] pointerValue]);
   [_listeners removeAllObjects];
+
+  [_media forgetUses];
 
   /* The tractor goes first, with the transitions planted in it. */
   if (_tractor)
@@ -201,7 +198,6 @@ static NSError *VEMissingServiceError(NSString *service)
   for (NSValue *boxed in _clipProducers)
     mlt_producer_close([boxed pointerValue]);
   [_clipProducers removeAllObjects];
-  [_sourcesInUse removeAllObjects];
   [_titlesInUse removeAllObjects];
   [_clipsWithoutMedia removeAllObjects];
   [_missingFiles removeAllObjects];
@@ -321,7 +317,8 @@ static NSError *VEMissingServiceError(NSString *service)
 
   /* Opened media belongs to the profile it was opened for. */
   [self destroyGraph];
-  [self closeSourcesBeyondUse];
+  [_media release];
+  _media = nil;
   [self removeUnusedTitles];   // drawn for the old frame
   if (_profile)
     {
@@ -388,36 +385,6 @@ static NSError *VEMissingServiceError(NSString *service)
   return YES;
 }
 
-/* AppKit keeps colours multiplied by their transparency, a PNG file does
- * not, and nothing on the way from one to the other tells them apart: what
- * is half transparent, the edges of letters too, came out too dark. */
-static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
-{
-  int w = [rep pixelsWide], h = [rep pixelsHigh];
-  if ([rep samplesPerPixel] != 4 || [rep bitsPerSample] != 8
-      || [rep isPlanar]
-      || ([rep bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat))
-    return rep;
-  NSBitmapImageRep *plain = [[[NSBitmapImageRep alloc]
-    initWithBitmapDataPlanes: NULL pixelsWide: w pixelsHigh: h
-               bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO
-              colorSpaceName: [rep colorSpaceName]
-                bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
-                 bytesPerRow: w * 4 bitsPerPixel: 32] autorelease];
-  const unsigned char *from = [rep bitmapData];
-  unsigned char *to = [plain bitmapData];
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++)
-      {
-        const unsigned char *p = from + y * [rep bytesPerRow] + x * 4;
-        unsigned char *q = to + (y * w + x) * 4;
-        for (int i = 0; i < 3; i++)
-          q[i] = p[3] == 0 ? 0 : MIN(255, (p[i] * 255 + p[3] / 2) / p[3]);
-        q[3] = p[3];
-      }
-  return plain;
-}
-
 /* Renders a title payload into a transparent PNG sized to the profile so
  * qtblend can composite it full-frame (PLAN decision 6), or as high as its
  * text when that rolls through the frame. */
@@ -449,7 +416,7 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
       return nil;
     }
 
-  NSData *png = [VEBitmapForPNG(rep) representationUsingType: NSPNGFileType properties: @{}];
+  NSData *png = [VEPictureFile PNGOfBitmap: rep];
   if (!png || png.length == 0)
     {
       if (error)
@@ -474,117 +441,6 @@ static NSBitmapImageRep *VEBitmapForPNG(NSBitmapImageRep *rep)
     }
   _titlePictures[payload] = path;
   return path;
-}
-
-#pragma mark - Opened media
-
-/* Asked for a small picture with transparency, FFmpeg's reader first
- * converts the whole picture of the file to RGBA and that is then scaled,
- * which for Full HD takes longer than decoding it. Large video that has no
- * transparency is therefore scaled as it is and converted afterwards, by
- * mlt_frame_get_image, to what was asked for. Small video costs little
- * either way and keeps its full colour resolution. */
-static int VEGetImageScaledFirst(mlt_frame frame, uint8_t **image,
-                                 mlt_image_format *format, int *width,
-                                 int *height, int writable)
-{
-  mlt_properties p = MLT_FRAME_PROPERTIES(frame);
-  int w = mlt_properties_get_int(p, "meta.media.width");
-  int h = mlt_properties_get_int(p, "meta.media.height");
-  if (*format == mlt_image_rgba && w * h >= 1280 * 720
-      && *width < w && *height < h)
-    *format = mlt_image_yuv420p;
-  return mlt_frame_get_image(frame, image, format, width, height, writable);
-}
-
-static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
-{
-  mlt_frame_push_get_image(frame, VEGetImageScaledFirst);
-  return frame;
-}
-
-/* Only for the picture on the screen: it is a filter of this process, and
- * marked like the loader's own ones it is not written into the film's
- * description. */
-- (void)scaleBeforeConverting:(mlt_producer)source
-{
-  mlt_properties p = MLT_PRODUCER_PROPERTIES(source);
-  NSString *stream = [NSString stringWithFormat:
-    @"meta.media.%d.codec.pix_fmt", mlt_properties_get_int(p, "video_index")];
-  const char *pixels = mlt_properties_get(p, [stream UTF8String]);
-  if (pixels == NULL || (strcmp(pixels, "yuv420p") != 0
-                         && strcmp(pixels, "yuvj420p") != 0
-                         && strcmp(pixels, "yuv420p10le") != 0))
-    return;
-  mlt_filter filter = mlt_filter_new();
-  filter->process = VEScaleFirst;
-  mlt_properties_set_int(MLT_FILTER_PROPERTIES(filter), "_loader", 1);
-  mlt_producer_attach(source, filter);
-  mlt_filter_close(filter);
-}
-
-/* A cut of opened media for one clip: its own range over a decoder that
- * no other clip of this graph uses.
- *
- * Properties that change what the media produces (the frame a hold
- * repeats) are set on the opened media, so media opened with other ones
- * is other media. */
-- (mlt_producer)newCutOfService:(NSString *)service
-                       resource:(NSString *)resource
-                     properties:(NSDictionary<NSString *, NSNumber *> *)properties
-{
-  NSMutableString *key = [NSMutableString stringWithFormat: @"%@|%@",
-                                          service ?: @"", resource];
-  for (NSString *name in [[properties allKeys]
-                           sortedArrayUsingSelector: @selector(compare:)])
-    [key appendFormat: @"|%@=%@", name, properties[name]];
-  NSMutableArray<NSValue *> *opened = _sources[key];
-  if (opened == nil)
-    {
-      opened = [NSMutableArray array];
-      _sources[key] = opened;
-    }
-  NSUInteger used = [_sourcesInUse[key] unsignedIntegerValue];
-  if (used == [opened count])
-    {
-      mlt_producer source =
-        mlt_factory_producer(_profile,
-                             service ? service.UTF8String : NULL,
-                             resource.fileSystemRepresentation);
-      if (source == NULL)
-        return NULL;
-      for (NSString *name in properties)
-        mlt_properties_set_int(MLT_PRODUCER_PROPERTIES(source),
-                               name.UTF8String,
-                               [properties[name] intValue]);
-      [self scaleBeforeConverting: source];
-      [opened addObject: [NSValue valueWithPointer: source]];
-    }
-  _sourcesInUse[key] = @(used + 1);
-
-  mlt_producer source;
-  [opened[used] getValue: &source];
-  return mlt_producer_cut(source, 0, mlt_producer_get_length(source) - 1);
-}
-
-/* Media the last graph did not need any more is closed, so a file taken
- * out of the film is not held open for as long as the project is. */
-- (void)closeSourcesBeyondUse
-{
-  for (NSString *key in [_sources allKeys])
-    {
-      NSMutableArray<NSValue *> *opened = _sources[key];
-      NSUInteger used = [_sourcesInUse[key] unsignedIntegerValue];
-      while ([opened count] > used)
-        {
-          mlt_producer source;
-          [[opened lastObject] getValue: &source];
-          mlt_producer_close(source);
-          [opened removeLastObject];
-        }
-      if (used == 0)
-        [_sources removeObjectForKey: key];
-    }
 }
 
 #pragma mark - Clips
@@ -661,7 +517,9 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
   /* Backwards playback is a negative timewarp speed. */
   BOOL reversed = !frozen && clip.isReversed && !clip.isTitleClip;
 
-  if (clip.isTitleClip)
+  if (clip.isTitleClip && _soundOnly)
+    resource = @"color:#00000000";
+  else if (clip.isTitleClip)
     {
       NSString *png = [self renderTitlePNG: [VEClipFilters titlePayloadToDraw: clip]
                                    error: error];
@@ -702,6 +560,9 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
         service = @"timewarp";
     }
 
+  int first = VEFrameForSeconds(clip.timelineStart, _fps);
+  VEMediaUse use = { first, first + lengthFrames, clip.sourceIn,
+                     reversed || frozen ? -1.0 : clip.sourceOut };
   mlt_producer producer = NULL;
   if ([service isEqualToString: @"timewarp"])
     {
@@ -715,21 +576,28 @@ static mlt_frame VEScaleFirst(mlt_filter filter, mlt_frame frame)
       NSString *warpResource =
         [NSString stringWithFormat: @"%@:%@:%@", service,
                   VENum(reversed ? -speed : speed), resource];
-      producer = [self newCutOfService: nil
-                              resource: warpResource
-                            properties: @{
-                              @"warp_pitch":
-                                @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }];
+      producer = [_media newCutOfService: nil
+                                resource: warpResource
+                              properties: @{
+                                @"warp_pitch":
+                                  @(clip.keepsPitch && speed != 1.0 ? 1 : 0) }
+                                   asset: nil
+                                     use: use];
     }
   else if (frozen)
-    producer = [self newCutOfService: service
-                            resource: resource
-                          properties: @{
-                            @"frame": @(VEFrameForSeconds(clip.sourceIn, _fps)),
-                            @"length": @(lengthFrames),
-                            @"out": @(lengthFrames - 1) }];
+    producer = [_media newCutOfService: service
+                              resource: resource
+                            properties: @{
+                              @"frame": @(VEFrameForSeconds(clip.sourceIn, _fps)),
+                              @"length": @(lengthFrames),
+                              @"out": @(lengthFrames - 1) }
+                                 asset: nil
+                                   use: use];
   else
-    producer = [self newCutOfService: nil resource: resource properties: nil];
+    producer = [_media newCutOfService: nil resource: resource properties: nil
+                                 asset: clip.isTitleClip ? nil
+                                   : [_project assetWithID: clip.assetID]
+                                   use: use];
 
   /* The file is there and nothing can read it. */
   if (!producer && clip.isTitleClip)
@@ -1369,15 +1237,16 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
   return YES;
 }
 
-/* The storyline is gapless and its clips are laid out by the model with
- * their transition overlaps, so the clips go in at full length and the
- * boundaries then become mixes. */
-- (mlt_playlist)playlistForStoryline:(VETrack *)track error:(NSError **)error
+/* A part of the storyline. It is gapless and its clips are laid out by the
+ * model with their transition overlaps, so the clips go in at full length
+ * and the boundaries then become mixes. */
+- (mlt_playlist)playlistForPart:(NSArray<VEClip *> *)clips
+                    ofStoryline:(VETrack *)track
+                          error:(NSError **)error
 {
   mlt_playlist playlist = [self playlist: error];
   if (playlist == NULL)
     return NULL;
-  NSArray<VEClip *> *clips = track.clips;
   NSUInteger count = [clips count];
   for (NSUInteger i = 0; i < count; i++)
     if (![self append: clips[i] before: i + 1 < count ? clips[i + 1] : nil
@@ -1388,6 +1257,39 @@ static VETransitionModel *VEVisibleTransition(VETransitionModel *transition)
                                         error: error])
     return NULL;
   return playlist;
+}
+
+/* MLT counts through a whole playlist after each change of it, which made
+ * every edit of a film with hundreds of clips slow. A long storyline is
+ * therefore a playlist of shorter ones, divided at plain cuts. */
+- (mlt_playlist)playlistForStoryline:(VETrack *)track error:(NSError **)error
+{
+  static const NSUInteger kPart = 16;
+  NSArray<VEClip *> *clips = track.clips;
+  NSUInteger count = [clips count];
+  if (count <= 2 * kPart)
+    return [self playlistForPart: clips ofStoryline: track error: error];
+
+  mlt_playlist whole = [self playlist: error];
+  if (whole == NULL)
+    return NULL;
+  NSUInteger first = 0;
+  for (NSUInteger i = 1; i <= count; i++)
+    {
+      if (i < count && (i - first < kPart
+                        || VEVisibleTransition(clips[i - 1].transitionOut)))
+        continue;
+      mlt_playlist part =
+        [self playlistForPart: [clips subarrayWithRange:
+                                        NSMakeRange(first, i - first)]
+                  ofStoryline: track error: error];
+      if (part == NULL)
+        return NULL;
+      mlt_playlist_append(whole, mlt_playlist_producer(part));
+      [self notePlaylist: whole plays: mlt_playlist_producer(part)];
+      first = i;
+    }
+  return whole;
 }
 
 /* On any other track a clip is where its start says. Blanks fill the
@@ -1626,6 +1528,8 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   _project = project;
 
   [self destroyGraph];
+  if (_media == nil)
+    _media = [[VEMediaPool alloc] initWithProfile: _profile];
 
   double totalSeconds = project.timeline.totalDuration;
   if (totalSeconds <= 0.0)
@@ -1698,6 +1602,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     {
       BOOL silent = track.muted || (anyTrackSoloed && !track.soloed);
       if (track.clips.count == 0
+          || (_soundOnly && track.kind == VETrackKindTitles)
           || (silent && track.mediaType != VETrackMediaTypeVideo))
         continue;
 
@@ -1725,7 +1630,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
                                    "hide", 2);
           else if (![self plantSoundMixAtSlot: slot error: error])
             return NO;
-          if (track.mediaType == VETrackMediaTypeVideo
+          if (track.mediaType == VETrackMediaTypeVideo && !_soundOnly
               && ![self compositeClips: clips onTrack: track atSlot: slot
                                  error: error])
             return NO;
@@ -1735,7 +1640,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
   if (![self limitSound: error] || ![self attachSubtitles: error])
     return NO;
-  [self closeSourcesBeyondUse];
+  [_media closeUnused];
   [self removeUnusedTitles];
   _durationSeconds = (double) totalFrames / _fps;
   return YES;
@@ -1783,6 +1688,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 - (mlt_frame)newFrame:(int)number
 {
   setlocale(LC_NUMERIC, "C");
+  [_media takeMediaOfFrame: number];
   mlt_producer_seek(MLT_TRACTOR_PRODUCER(_tractor), number);
   mlt_frame frame = NULL;
   if (mlt_service_get_frame(MLT_TRACTOR_SERVICE(_tractor), &frame, 0) != 0)
@@ -2022,6 +1928,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   if (![self graphIsReady])
     return nil;
   int frame = [self frameNumberAtTime: seconds];
+  /* A step or two forward is a film that plays. */
+  BOOL plays = frame > _lastFrame && frame - _lastFrame < _fps / 2.0;
+  _lastFrame = frame;
 
   NSNumber *key = @(frame);
   NSImage *cached = _frameCache[key];
@@ -2035,6 +1944,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   NSImage *image = [self imageOfFrame: frame fitting: _previewSize];
   if (image != nil)
     [self cacheFrame: image atFrame: frame];
+  if (plays && image != nil)
+    [_media prepareAfterFrame: frame width: (int) [image size].width
+                       height: (int) [image size].height];
   return image;
 }
 
@@ -2251,7 +2163,10 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
     return NO;
 
   if (_audioEngine == nil)
-    _audioEngine = [[VEMLTEngine alloc] init];
+    {
+      _audioEngine = [[VEMLTEngine alloc] init];
+      _audioEngine->_soundOnly = YES;
+    }
   NSError *error = nil;
   if (![_audioEngine synchronizeWithProject: _project error: &error])
     {
