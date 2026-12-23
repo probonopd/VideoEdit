@@ -2334,11 +2334,25 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   mlt_frame_close(frame);
 }
 
+/* Brings the decoder to the first picture after a moment that is not in the
+ * cache yet. The one on the screen is, and often those after it too, while
+ * the decoder is somewhere else in the film. */
+- (void)decodeFirstPictureAfterTime:(double)seconds
+{
+  int frame = [self frameNumberAtTime: seconds] + 1;
+  int last = frame + (int) lrint(10.0 * _fps);
+  while (frame < last && _frameCache[@(frame)] != nil)
+    frame++;
+  if (frame < last)
+    [self renderFrameAtTime: frame / _fps];
+}
+
 - (BOOL)startAudioPlaybackAtTime:(double)seconds
 {
   self.soundError = nil;
   if (_project == nil)
     return NO;
+  [self decodeFirstPictureAfterTime: seconds];
 
   if (_audioEngine == nil)
     {
