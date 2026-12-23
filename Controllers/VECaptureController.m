@@ -255,10 +255,10 @@ static const double kSoundNeverCame = 8.0;
                                 NSWidth(screen) - NSWidth(frame)));
   frame.origin.y = MAX(0.0, MIN(NSMinY(now),
                                 NSHeight(screen) - NSHeight(frame)));
+  [_session moveToOrigin: frame.origin];
   if (NSEqualRects(frame, _frame))
     return;
   _frame = frame;
-  [_session moveToOrigin: frame.origin];
   _input.origin = frame.origin;
   [_outline showAround: frame];
   [_control showBeside: frame];

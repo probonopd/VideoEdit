@@ -361,8 +361,11 @@ static void CheckWindows(void)
   XMoveWindow(display, window, 640, 480);
   XSync(display, False);
   [session moveToOrigin: [x frameOfWindow: window].origin];
-  while ([session elapsed] < 2.5)
-    [NSThread sleepForTimeInterval: 0.01];
+  while ([session elapsed] < 3.0)
+    {
+      [NSThread sleepForTimeInterval: 0.1];
+      [session moveToOrigin: [x frameOfWindow: window].origin];
+    }
   VERecording *recording = [session finish: NULL];
   NSString *raw = [folder stringByAppendingPathComponent: @"last.rgb"];
   system([[NSString stringWithFormat: @"ffmpeg -v error -y -sseof -0.3 -i "

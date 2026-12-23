@@ -96,6 +96,8 @@ static NSString *PartPath(NSString *folder, int number, NSString *what)
   BOOL _paused;
   BOOL _broken;
   NSPoint _origin;
+  /* When FFmpeg was told; 0 when the window never moved. */
+  double _movedAt;
 }
 
 @synthesize isPaused = _paused;
@@ -469,9 +471,14 @@ static NSString * const kToVideoColors =
 
 - (void)moveToOrigin:(NSPoint)origin
 {
-  if (_setup.source.window == 0 || NSEqualPoints(origin, _origin))
+  if (_setup.source.window == 0)
+    return;
+  double now = [NSDate timeIntervalSinceReferenceDate];
+  if (NSEqualPoints(origin, _origin)
+      && (_movedAt == 0.0 || now - _movedAt < 1.0))
     return;
   _origin = origin;
+  _movedAt = now;
   /* What FFmpeg reads from its keyboard: c, then filter, time, command. */
   [_part send: [NSString stringWithFormat:
     @"ccrop -1 x %.0f\nccrop -1 y %.0f\n", origin.x, origin.y]];
