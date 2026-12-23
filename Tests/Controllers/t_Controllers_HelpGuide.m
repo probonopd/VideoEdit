@@ -124,6 +124,14 @@ static void testGuide(BOOL german)
   [delegate buildMenu];
   NSMutableSet *paths = [NSMutableSet set];
   collectPaths([NSApp mainMenu], @[], paths);
+  /* Where the menus stand below each other, GNUstep puts what is in the
+   * application's menu into the main menu itself, which then carries the
+   * application's name: "VideoEdit > Preferences..." reads the same. */
+  NSString *application = [[[NSApp mainMenu] itemAtIndex: 0] title];
+  if (![application isEqualToString: @"VideoEdit"])
+    for (NSMenuItem *item in [[NSApp mainMenu] itemArray])
+      if ([item submenu] == nil)
+        [paths addObject: @[ @"VideoEdit", [item title] ]];
 
   VideoDocument *document = [VideoDocument new];
   VERecoveryStore *store = [[VERecoveryStore alloc] initWithDirectory:

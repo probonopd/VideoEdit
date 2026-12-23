@@ -135,8 +135,15 @@ static void checkRows(NSString *what)
       if ([view isKindOfClass: [NSTextField class]])
         {
           NSTextField *field = (NSTextField *)view;
-          if (![field isEditable] && [field drawsBackground])
-            boxed++;
+          /* A field that cannot be changed now keeps its frame and is not
+           * a label; only the desktop's theme takes its background away. */
+          BOOL fieldAtRest = [field isBezeled] && ![field isEnabled];
+          if (![field isEditable] && [field drawsBackground] && !fieldAtRest)
+            {
+              boxed++;
+              [bad addObject: [NSString stringWithFormat: @"boxed \"%@\"",
+                                        [field stringValue]]];
+            }
           if (![field isEditable] && ![[field cell] wraps]
               && [[field cell] cellSize].width > NSWidth([field frame]) + 0.5)
             {
@@ -174,8 +181,8 @@ static void checkRows(NSString *what)
   PASS([views count] > 0 && right <= visible - 8.0 + 0.01,
        "%s: no row reaches into the right margin (%.3f, visible %.3f)",
        [what UTF8String], right, visible);
-  PASS(boxed == 0, "%s: no label sits in a box (%lu do)", [what UTF8String],
-       (unsigned long)boxed);
+  PASS(boxed == 0, "%s: no label sits in a box (%lu do: %s)",
+       [what UTF8String], (unsigned long)boxed, bads);
   PASS(narrow == 0, "%s: every text has room (%s)", [what UTF8String], bads);
   PASS(silent == 0, "%s: every control explains itself (%s)",
        [what UTF8String], bads);
