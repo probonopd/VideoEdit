@@ -71,6 +71,35 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 
 @end
 
+/* A click that begins editing selects what is there, as Tab does, so that
+ * typing replaces the number instead of adding digits to it. The next click
+ * sets the insertion point. */
+@interface VEInspectorField : NSTextField
+@end
+
+@implementation VEInspectorField
+{
+  BOOL _beganEditing;
+}
+
+- (BOOL)becomeFirstResponder
+{
+  _beganEditing = [super becomeFirstResponder];
+  return _beganEditing;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  BOOL began = _beganEditing;
+  _beganEditing = NO;
+  [super mouseDown: event];
+  NSText *editor = [self currentEditor];
+  if (began && editor != nil && [editor selectedRange].length == 0)
+    [editor selectAll: self];
+}
+
+@end
+
 @implementation VEInspectorRow
 {
   NSScrollView *_textScroller;
@@ -193,7 +222,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
                          target:(id)target
                          action:(SEL)action
 {
-  NSTextField *field = [[NSTextField alloc] initWithFrame: NSZeroRect];
+  NSTextField *field = [[VEInspectorField alloc] initWithFrame: NSZeroRect];
   [field setFont: RowFont()];
   [field setEditable: _enabled];
   [field setEnabled: _enabled];

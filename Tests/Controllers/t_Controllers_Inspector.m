@@ -543,6 +543,29 @@ static NSEvent *wheel(NSWindow *window)
                               deltaZ: 0.0];
 }
 
+/* A single click, already over when the field waits for its end. */
+static void click(NSView *view)
+{
+  NSWindow *window = [view window];
+  NSPoint middle = [view convertPoint: NSMakePoint(NSMaxX([view bounds]) - 10.0,
+                                                   NSMidY([view bounds]))
+                               toView: nil];
+  NSEvent *events[2];
+  for (int i = 0; i < 2; i++)
+    events[i] = [NSEvent mouseEventWithType: i == 0 ? NSLeftMouseDown
+                                                    : NSLeftMouseUp
+                                   location: middle
+                              modifierFlags: 0
+                                  timestamp: 0
+                               windowNumber: [window windowNumber]
+                                    context: [window graphicsContext]
+                                eventNumber: 0
+                                 clickCount: 1
+                                   pressure: 0];
+  [NSApp postEvent: events[1] atStart: NO];
+  [window sendEvent: events[0]];
+}
+
 static void testLayout(VideoDocument *document, NSArray *clips)
 {
   NSWindow *window = [[NSWindow alloc]
@@ -552,6 +575,18 @@ static void testLayout(VideoDocument *document, NSArray *clips)
   NSScrollView *panel = (NSScrollView *)[inspector panel];
   [[window contentView] addSubview: panel];
   [window orderFront: nil];
+
+  selectClips(document, @[ clips[0] ]);
+  NSTextField *number = [inspector rowNamed: @"speed"].field;
+  click(number);
+  PASS(NSEqualRanges([[number currentEditor] selectedRange],
+                     NSMakeRange(0, [[number stringValue] length])),
+       "a click into a number selects it, so that typing replaces it (%s)",
+       [NSStringFromRange([[number currentEditor] selectedRange]) UTF8String]);
+  click(number);
+  PASS([[number currentEditor] selectedRange].length == 0,
+       "and the next one sets the insertion point");
+  [window makeFirstResponder: nil];
   NSArray *selections = @[ @[], @[ clips[0] ], @[ clips[1] ], @[ clips[2] ],
                            @[ clips[0], clips[1] ] ];
   /* The pane is 308.182 wide at a scale of 1.1. */
