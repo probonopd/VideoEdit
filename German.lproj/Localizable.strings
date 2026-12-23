@@ -1155,3 +1155,4 @@
 "%.0f of %.0f MB" = "%.0f von %.0f MB";
 "%.1f of %.1f GB" = "%.1f von %.1f GB";
 "The file is damaged or not a VideoEdit project." = "Die Datei ist beschädigt oder kein VideoEdit-Projekt.";
+"Noise Reduction" = "Rauschunterdrückung";
