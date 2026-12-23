@@ -26,7 +26,6 @@ NSString * const VEExportFormatKey = @"format";
 NSString * const VEExportGpuTypeKey = @"gpuAccelerationType";
 NSString * const VEExportCodecKey = @"codec";
 NSString * const VEExportGOPKey = @"gop";
-NSString * const VEExportEncoderPresetKey = @"encoderPreset";
 NSString * const VEExportWatermarkEnabledKey = @"watermarkEnabled";
 NSString * const VEExportWatermarkTextKey = @"watermarkText";
 NSString * const VEExportWatermarkImagePathKey = @"watermarkImagePath";
@@ -287,12 +286,6 @@ static double VEProcessorTime(int process)
   /* Copied defensively: the caller may mutate its dictionary while the
    * export runs in the background. */
   _settings = [(settings ?: @{}) copy];
-  NSString *preset = _settings[VEExportEncoderPresetKey];
-  if (preset != nil
-      && ![@[ @"veryfast", @"faster", @"fast", @"medium", @"slow" ]
-            containsObject: preset])
-    [NSException raise: NSInvalidArgumentException
-                format: @"There is no encoder preset %@", preset];
   _stateLock = [NSLock new];
   _pipeFDs[0] = -1;
   _pipeFDs[1] = -1;
@@ -786,10 +779,6 @@ static double VEProcessorTime(int process)
             }
         }
       emit(@"g", _settings[VEExportGOPKey]);
-      /* How much time x264 spends on a frame. Other encoders have other
-       * names for it, or the same names for something else. */
-      if ([encoder isEqualToString: @"libx264"])
-        emit(@"preset", _settings[VEExportEncoderPresetKey]);
       /* NVENC's own preset naming; every other encoder rejects "p4". */
       if (gpuType == VEExportGpuTypeNVENC)
         emit(@"preset", @"p4");

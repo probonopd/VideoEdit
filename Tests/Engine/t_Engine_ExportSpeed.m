@@ -25,7 +25,6 @@
 #import "../../Model/VEProjectSettings.h"
 #import "../../Model/VETimeline.h"
 #import "../../Model/VETrack.h"
-#import "../../Workers/VEExportSettings.h"
 #import "VETestFixtures.h"
 #import "VETestMeasure.h"
 
@@ -197,92 +196,12 @@ static void checkSoundAlone(void)
        "and no pictures");
 }
 
-/* What a purpose asks of the encoder. */
-static NSString *presetOf(VEExportPurpose purpose, void (^change)(VEExportSettings *))
-{
-  VEProject *project = film();
-  VEExportSettings *settings =
-    [VEExportSettings settingsForPurpose: purpose project: project];
-  if (change != nil)
-    change(settings);
-  return [settings taskSettingsForProject: project][VEExportEncoderPresetKey];
-}
-
-/* A film that is kept gets all the time the encoder wants. One for a web
- * site or of a screen is encoded faster where that cannot be seen at the
- * bitrate of its purpose; whoever lowers the bitrate or picks another
- * codec gets the careful encoder again. */
-static void checkPresets(void)
-{
-  PASS(presetOf(VEExportPurposeBest, nil) == nil
-       && presetOf(VEExportPurposeMail, nil) == nil
-       && presetOf(VEExportPurposeCustom, nil) == nil,
-       "a film to keep, one to mail and one with settings of the user's "
-       "own are encoded as carefully as before");
-  PASS([presetOf(VEExportPurposeWeb, nil) isEqual: @"faster"]
-       && [presetOf(VEExportPurpose1080, nil) isEqual: @"faster"]
-       && [presetOf(VEExportPurposeUpright, nil) isEqual: @"faster"],
-       "one for the web is encoded faster (%s)",
-       [presetOf(VEExportPurposeWeb, nil) UTF8String]);
-  PASS([presetOf(VEExportPurposeScreen, nil) isEqual: @"veryfast"],
-       "a screen recording faster still (%s)",
-       [presetOf(VEExportPurposeScreen, nil) UTF8String]);
-  PASS(presetOf(VEExportPurposeWeb, ^(VEExportSettings *settings) {
-         settings.videoKbps = settings.videoKbps / 2;
-       }) == nil, "not at a bitrate below that of the purpose");
-  PASS(presetOf(VEExportPurposeWeb, ^(VEExportSettings *settings) {
-         settings.codec = VEExportCodecH265;
-       }) == nil, "and not with another codec");
-
-  NSArray *careful = nil, *fast = nil;
-  double carefulCost = 0.0, fastCost = 0.0;
-  NSDictionary *web = @{ VEExportVideoBitrateKey: @6200, VEExportGOPKey: @50 };
-  NSMutableDictionary *faster = [NSMutableDictionary dictionaryWithDictionary: web];
-  faster[VEExportEncoderPresetKey] = @"faster";
-  NSString *slow = exported(film(), @"careful.mp4", web, &careful,
-                            &carefulCost);
-  NSString *quick = exported(film(), @"faster.mp4", faster, &fast, &fastCost);
-  PASS(slow != nil && quick != nil && [fast containsObject: @"preset=faster"]
-       && [careful filteredArrayUsingPredicate: [NSPredicate
-            predicateWithFormat: @"SELF BEGINSWITH 'preset='"]].count == 0,
-       "the encoder is told so");
-  double sizes[2], decibels[2];
-  NSString *files[2] = { slow, quick };
-  for (int i = 0; i < 2; i++)
-    {
-      sizes[i] = [[[NSFileManager defaultManager]
-        attributesOfItemAtPath: files[i] error: NULL] fileSize];
-      decibels[i] = numberAfter(textOf([NSString stringWithFormat:
-        @"ffmpeg -nostdin -i '%@' -i '%@' -lavfi '[0:v][1:v]psnr' -an "
-        @"-f null - 2>&1 | grep 'PSNR y:'", files[i], shot()]), @" average:");
-    }
-  PASS(fastCost < carefulCost, "which takes less of the processor (%.1f s "
-       "instead of %.1f s)", fastCost, carefulCost);
-  PASS(sizes[1] < sizes[0] * 1.05 && decibels[1] > decibels[0] - 1.0,
-       "for a file of the same size that shows the same (%.0f and %.0f kB, "
-       "%.1f and %.1f dB)", sizes[1] / 1000.0, sizes[0] / 1000.0,
-       decibels[1], decibels[0]);
-  BOOL refused = NO;
-  @try
-    {
-      [[[VEExportTask alloc] initWithXMLString: @"<mlt/>"
-          outputURL: [NSURL fileURLWithPath: @"/tmp/none.mp4"]
-           settings: @{ VEExportEncoderPresetKey: @"quick" }] autorelease];
-    }
-  @catch (NSException *exception)
-    {
-      refused = YES;
-    }
-  PASS(refused, "a preset that does not exist is refused");
-}
-
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
   checkPictures();
   checkSoundAlone();
-  checkPresets();
   VETestCleanupFixtures();
   [arp release];
   return 0;

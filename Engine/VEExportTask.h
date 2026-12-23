@@ -34,10 +34,6 @@ extern NSString * const VEExportFormatKey;        /* container, "mp4" */
 extern NSString * const VEExportGpuTypeKey;
 extern NSString * const VEExportCodecKey;         /* NSNumber, VEExportCodec; default H.264 */
 extern NSString * const VEExportGOPKey;           /* NSNumber, keyframe interval in frames */
-/* How much time the H.264 software encoder takes for a frame: veryfast,
- * faster, fast, medium or slow, the names x264 has for it. Without it the
- * encoder's own choice, medium. */
-extern NSString * const VEExportEncoderPresetKey;
 extern NSString * const VEExportWatermarkEnabledKey;   /* NSNumber BOOL */
 extern NSString * const VEExportWatermarkTextKey;     /* NSString */
 extern NSString * const VEExportWatermarkImagePathKey; /* NSString */
