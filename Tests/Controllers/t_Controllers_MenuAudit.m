@@ -65,7 +65,15 @@ static NSDictionary *germanTable(void)
   NSString *text = [NSString stringWithContentsOfFile:
     @"../../German.lproj/Localizable.strings"
     encoding: NSUTF8StringEncoding error: NULL];
-  return [text propertyListFromStringsFileFormat];
+  NSMutableDictionary *table = [NSMutableDictionary dictionaryWithDictionary:
+    [text propertyListFromStringsFileFormat]];
+  /* The texts of the upload to YouTube have a table of their own, which a
+   * build with youtube=no leaves out. */
+  text = [NSString stringWithContentsOfFile:
+    @"../../German.lproj/Upload.strings"
+    encoding: NSUTF8StringEncoding error: NULL];
+  [table addEntriesFromDictionary: [text propertyListFromStringsFileFormat]];
+  return table;
 }
 
 int main(void)

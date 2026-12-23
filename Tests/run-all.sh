@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent AgentReading Upload)
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
@@ -74,6 +74,10 @@ for layer in "${layers[@]}"; do
     >"$LOGS/build-$layer.log" 2>&1 \
     || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
   for source in "$(folder "$layer")"/t_*.m; do
+    # A build with youtube=no has no tools of the upload.
+    case "$source" in *Upload*)
+      grep -q 'define VE_UPLOAD 0' VEBuildOptions.h && continue;;
+    esac
     echo "$layer $(basename "$source" .m)"
   done
 done >"$LOGS/list"

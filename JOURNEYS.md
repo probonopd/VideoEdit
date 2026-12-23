@@ -111,6 +111,7 @@ below.
 | One frame as a picture | pass | pass | pass | n.a. | n.a. | pass | Export for Still Image, the frame at the playhead |
 | Subtitles | pass | pass | pass | pass | pass | pass | A slim row above the ruler shows them; click, Delete and double click work there |
 | Play the result, find it on disk | pass | - | - | n.a. | n.a. | n.a. | Buttons offered when the export ends, not pressed here |
+| Upload to YouTube | pass | part | pass | n.a. | n.a. | pass | Only against the stand-in server of the tests: sign-in, upload, link, a cut connection. Never tried with Google itself, which needs the user's own client ID |
 
 ## Trouble
 

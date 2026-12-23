@@ -25,3 +25,9 @@ ADDITIONAL_INCLUDE_DIRS += \
 	-IPanels \
 	-IVoice \
 	-IAgent
+
+ifneq ($(youtube),no)
+ADDITIONAL_INCLUDE_DIRS += -IUpload
+ADDITIONAL_CPPFLAGS += $(UPLOAD_CPPFLAGS)
+ADDITIONAL_GUI_LIBS += $(UPLOAD_LIBS)
+endif

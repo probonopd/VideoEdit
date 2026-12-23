@@ -61,6 +61,38 @@ alone as M4A; a single frame as PNG.
 **Projects** are `.veproject` files. They know where your media is but do not contain it, so keep the files where they
 are, or use **File > Archive Project...** to put the project and all its media into one file.
 
+## Upload to YouTube
+
+**File > Upload to YouTube...** sends the finished film to your own channel, with title, description, chapters from
+the named markers, a thumbnail and the subtitles as captions. Nothing is sent before you click **Upload**, a video is
+private unless you choose otherwise, and an upload that was interrupted goes on where it stopped.
+
+YouTube lets an application upload only if it is registered with Google, and Google's rules do not allow a free program
+to carry one registration for all its users. So you make your own, once; it is free:
+
+1. Open <https://console.cloud.google.com/>, sign in and create a project (any name).
+2. **APIs & Services > Library**: search for "YouTube Data API v3" and click **Enable**.
+3. **Google Auth Platform > Branding**: enter an app name of your own (it must not contain "YouTube") and your mail
+   address. **Audience**: choose **External** and add your own Google account under **Test users**.
+4. **Google Auth Platform > Clients > Create client**: application type **Desktop app**. Click **Download JSON**.
+5. In VideoEdit: **Preferences... > YouTube > Read From File...** and choose that file. Or copy the client ID, which ends
+   in `.apps.googleusercontent.com`, into the field. Whoever sets up several computers can instead put the file at
+   `Library/VideoEdit/Upload/client.json` of a GNUstep domain, for example
+   `/System/Library/VideoEdit/Upload/client.json` for all users.
+6. **File > Upload to YouTube... > Sign In...** opens Google's page in your browser. Google warns that the app is not
+   verified: it is your own project, so continue, and allow uploading.
+
+While the project is in **Testing**, Google ends every sign-in after seven days and you sign in again. **Audience >
+Publish app** ends that; an app for yourself and up to 100 users needs no verification by Google. One client ID can
+upload 100 videos a day. Videos may be uploaded as private, unlisted or public; for other people's accounts beyond
+those 100 users, Google asks for the verification of the app. The client ID and its secret belong to you: do not
+publish them. **Sign Out** in the upload window takes the permission back, as does
+<https://security.google.com/settings/security/permissions>.
+
+By uploading you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms); what Google does with the
+data is in the [Google Privacy Policy](http://www.google.com/policies/privacy). VideoEdit talks to Google only and keeps
+the sign-in in a file that only you can read, `Library/ApplicationSupport/VideoEdit/Upload` in your home folder.
+
 ## Help
 
 - **Help > How Do I...** has the first film, a software demonstration step by step and a short page for each common question.
@@ -88,6 +120,9 @@ sudo make install GNUSTEP_INSTALLATION_DOMAIN=SYSTEM   # into /System/Applicatio
 
 To try it without installing: `./VideoEdit.app/VideoEdit`
 
+`make youtube=no` builds VideoEdit without the upload to YouTube: no menu item, no window, no texts and no libcurl. The
+default is `youtube=yes`, which also needs the development files of libcurl. Switching needs no `make clean`.
+
 ## Testing
 
 ```sh
@@ -103,6 +138,7 @@ Tests/check.sh     # a clean build, all test tools and the end-to-end scripts, o
 | [PLAN.md](PLAN.md) | Architecture and directory layout |
 | [PRODUCTION-PLAN.md](PRODUCTION-PLAN.md) | The way to a release |
 | [JOURNEYS.md](JOURNEYS.md) | What was tried as a user, and what came of it |
+| [Upload/DESIGN.md](Upload/DESIGN.md) | Uploading to YouTube: the rules of Google with their dates, and how they are met |
 | [TASKSHEET.md](TASKSHEET.md) | The trial with people who have never seen it |
 
 Effects and title styles can be added without programming, as property lists; see "Extending VideoEdit" in

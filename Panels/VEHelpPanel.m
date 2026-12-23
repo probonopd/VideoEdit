@@ -5,6 +5,10 @@
  */
 
 #import "VEHelpPanel.h"
+#import "VEBuildOptions.h"
+#if VE_UPLOAD
+#import "VEUploadPreferences.h"
+#endif
 #import "VEGlossary.h"
 #import "AppearanceMetrics.h"
 
@@ -525,6 +529,9 @@ static const NSUInteger kFewestContents = 5;
       [topics addObject: topic];
       [topic release];
     }
+#if VE_UPLOAD
+  [topics addObject: [VEUploadPreferences helpTopic]];
+#endif
   [topics addObject: [self assistant]];
   return topics;
 }

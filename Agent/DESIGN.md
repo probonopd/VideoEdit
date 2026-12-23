@@ -38,6 +38,12 @@ nothing refers to another project when it is built or runs.
   overwrite a file, run a program, or pass text on to ffmpeg or MLT as
   arguments. New files (save as, export, pictures) go to a path that does not
   exist yet. A project that has a file may be saved to that file.
+- An assistant cannot upload a film to YouTube, sign in or out, or read the
+  client ID or a token: no method, tool or answer of this interface names
+  them, and nothing of `Upload/` is linked into the server's own parts.
+  Publishing is the user's click in the upload window and nothing else.
+  `t_Upload_Texts` reads the sources of this directory and fails when one of
+  them mentions the upload.
 - Values out of range and unknown names are refused with a sentence that
   says what would be right. Nothing is guessed, clamped or silently skipped.
 - Answers say what has changed, not "success". Names, titles and subtitles
