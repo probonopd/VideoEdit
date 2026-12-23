@@ -383,9 +383,40 @@ static void CheckWindows(void)
        "a window that is gone does no harm");
 }
 
+/* Where a beep is, in seconds, after a piece of sound was lost at 1 s. */
+static double BeepAfterLoss(NSString *filter, double lost)
+{
+  FILE *pipe = popen([[NSString stringWithFormat:
+    @"ffmpeg -v error -f lavfi -i \"aevalsrc='if(between(t,3,3.1),"
+    @"sin(6000*t),0)':s=48000:d=6,asetnsamples=1920,aselect='not(between(t,"
+    @"1,%.3f))',asettb=1/1000000,%@\" -f s16le -ac 1 -", 1.0 + lost, filter]
+    UTF8String], "r");
+  short sample;
+  long count = 0, found = -1;
+  while (fread(&sample, sizeof(sample), 1, pipe) == 1)
+    {
+      if (found < 0 && abs(sample) > 8000)
+        found = count;
+      count++;
+    }
+  pclose(pipe);
+  return found / 48000.0;
+}
+
+static void CheckLostSound(void)
+{
+  NSString *filter = [VECaptureSession soundFilter];
+  double whole = BeepAfterLoss(filter, -1.0);
+  PASS(fabs(whole - 3.0) < 0.002, "a sound stays where it is (%.4f)", whole);
+  double after = BeepAfterLoss(filter, 0.03);
+  PASS(fabs(after - 3.0) < 0.003,
+       "also when 40 ms before it were lost (%.4f)", after);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  CheckLostSound();
   folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
     [NSString stringWithFormat: @"ve-capture-%d", (int)getpid()]];
   [[NSFileManager defaultManager] createDirectoryAtPath: folder
