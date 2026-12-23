@@ -1524,16 +1524,17 @@ static const double kSyncMinimumConfidence = 0.3;
   return done;
 }
 
-- (BOOL)canCutToAngle:(NSInteger)angle
+/* nil when the cut can be made. */
+- (NSString *)reasonAgainstCutToAngle:(NSInteger)angle
 {
   VECutToAngleCommand *cmd =
-    [[VECutToAngleCommand alloc]
+    [[[VECutToAngleCommand alloc]
         initWithTimeline: _document.project.timeline
                    angle: angle
-                  atTime: [self timelineView].playheadTime];
-  BOOL possible = [cmd isValid];
-  [cmd release];
-  return possible;
+                  atTime: [self timelineView].playheadTime] autorelease];
+  if (![cmd hasCamera])
+    return _(@"There is no camera on a track of that number.");
+  return [cmd isValid] ? nil : _(@"This angle is shown already.");
 }
 
 - (void)cutToAngle:(NSInteger)angle

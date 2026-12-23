@@ -512,7 +512,7 @@ static void auditTimeline(void)
   auditRequest(@"timelineView:requestNudgeByFrames:", ^{
     [controller timelineView: view requestNudgeByFrames: 5]; });
   auditRequest(@"timelineView:requestCutToAngle:", ^{
-    [controller timelineView: view requestCutToAngle: 2]; });
+    [controller timelineView: view requestCutToAngle: 1]; });
   auditRequest(@"timelineView:requestMoveClipWithID:andClipsWithIDs:"
                "toTrackWithID:atTime:", ^{
     [controller timelineView: view requestMoveClipWithID: overlay

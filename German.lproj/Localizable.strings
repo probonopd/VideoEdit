@@ -1203,3 +1203,4 @@
 "Move Effect" = "Effekt verschieben";
 "Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Diesen Effekt früher anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
 "Apply this effect later. Effects work one after the other, so their order can change the result" = "Diesen Effekt später anwenden. Effekte wirken nacheinander, daher kann ihre Reihenfolge das Ergebnis ändern";
+"This angle is shown already." = "Dieser Kamerawinkel ist schon zu sehen.";

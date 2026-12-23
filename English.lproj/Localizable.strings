@@ -1203,3 +1203,4 @@
 "Move Effect" = "Move Effect";
 "Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Apply this effect earlier. Effects work one after the other, so their order can change the result";
 "Apply this effect later. Effects work one after the other, so their order can change the result" = "Apply this effect later. Effects work one after the other, so their order can change the result";
+"This angle is shown already." = "This angle is shown already.";
