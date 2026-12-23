@@ -7,6 +7,7 @@
 #import "MediaLibraryController+Recording.h"
 
 #import "TimelineController.h"
+#import "TimelineController+Recording.h"
 #import "VEAddRecordingCommand.h"
 #import "VEAssetCommands.h"
 #import "VECaptureSession.h"
@@ -21,6 +22,7 @@
 #import "VEProjectSettings.h"
 #import "VESetProjectValueCommand.h"
 #import "VETimeline.h"
+#import "VETimelineView.h"
 #import "VEVoiceCache.h"
 #import "VideoDocument.h"
 #import "ViewerController.h"
@@ -96,15 +98,15 @@
       picture = asset;
   /* No sound goes on after its picture. */
   double length = picture.durationSeconds;
-  double begin = recording.unusableStart;
+  double unusable = recording.unusableStart;
   for (VEMediaAsset *asset in assets)
-    if (asset.durationSeconds - begin < 0.5)
-      begin = 0.0;
+    if (asset.durationSeconds - unusable < 0.5)
+      unusable = 0.0;
   for (NSString *path in [recording mediaPaths])
     for (VEMediaAsset *asset in assets)
       if (asset != picture && [[asset.fileURL path] isEqualToString: path])
         {
-          VEClip *sound = [self clipForAsset: asset from: begin
+          VEClip *sound = [self clipForAsset: asset from: unusable
                                     ofLength: length];
           if (recording.enhancesVoice
               && [path isEqualToString: recording.voicePath])
@@ -112,7 +114,7 @@
           [sounds addObject: sound];
         }
 
-  VEClip *film = picture != nil ? [self clipForAsset: picture from: begin
+  VEClip *film = picture != nil ? [self clipForAsset: picture from: unusable
                                             ofLength: 0.0] : nil;
   if (film != nil && recording.showsClicks
       && [[[VEInputEvents eventsWithContentsOfFile: recording.eventsPath]
@@ -148,11 +150,16 @@
                                  commands: parts] autorelease];
   [_document.commandStack executeCommand: command];
 
+  /* Play shows it, and the Clip menu is about it. */
   VEClip *first = film ?: [sounds firstObject];
-  double end = [[project.timeline clipWithID: first.uniqueID] timelineEnd];
-  [_document.timelineController refreshAfterModelChange: self];
-  [_document.timelineController setPlayheadTime: end];
-  [_document.viewerController showTimelineAtTime: end];
+  double begin = [[project.timeline clipWithID: first.uniqueID] timelineStart];
+  TimelineController *controller = _document.timelineController;
+  [controller timelineView].selectedClipIDs = @[ first.uniqueID ];
+  [controller refreshAfterModelChange: self];
+  [controller setPlayheadTime: begin];
+  if ([captions count] > 0)
+    [controller showCaptions];
+  [_document.viewerController showTimelineAtTime: begin];
 }
 
 @end

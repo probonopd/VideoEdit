@@ -33,6 +33,7 @@ VideoEdit_APPLICATION_ICON =	VideoEdit.png
 # Resources: everything under Resources/, except VCS-only files.
 #
 VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
+	Agent/videoeditctl Agent/videoedit-mcp \
 	$(filter-out %/.gitkeep %.svg,$(wildcard Resources/*)))
 
 #

@@ -46,13 +46,6 @@ int main(void)
   PASS(clip.rotationDegrees == 90.0, "turned once around");
   [clip rotateBy: -180.0];
   PASS(clip.rotationDegrees == 270.0, "and back");
-
-  [clip hidePartOfPicture: NSMakeRect(0.2, 0.4, 0.2, 0.001)];
-  VEEffect *mosaic = clip.effects[0];
-  PASS(fabs([mosaic valueForParameterNamed: @"center-x"] - 0.3) < 1e-9
-       && fabs([mosaic valueForParameterNamed: @"width"] - 0.2) < 1e-9
-       && [mosaic valueForParameterNamed: @"height"] == 0.01,
-       "a part of the picture is made unreadable");
   [arp release];
   return 0;
 }

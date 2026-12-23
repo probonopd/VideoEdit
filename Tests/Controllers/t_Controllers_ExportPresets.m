@@ -19,6 +19,9 @@
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VEClip.h"
+#import "VEInputEvents.h"
+#import "VEMediaAsset.h"
+#include <unistd.h>
 
 static void Choose(ExportPanel *panel, NSString *title)
 {
@@ -85,6 +88,33 @@ int main(void)
   PASS_EQUAL(Popup(panel, @"presetPopup"), @"Best Quality",
              "in its best quality");
   NSInteger best = Kbps(panel);
+
+  /* A film made of a screen recording. */
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-purpose-%d", (int)getpid()]];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  [fm createDirectoryAtPath: folder withIntermediateDirectories: YES
+                 attributes: nil error: NULL];
+  NSString *recorded = [folder stringByAppendingPathComponent:
+    @"Screen Recording 2026-01-31 12-34-56.mkv"];
+  [@"VideoEdit-Events 1 640 400\n" writeToFile:
+      [VEInputEvents pathForRecording: recorded] atomically: YES
+                       encoding: NSUTF8StringEncoding error: NULL];
+  VEMediaAsset *recording = [[VEMediaAsset new] autorelease];
+  recording.fileURL = [NSURL fileURLWithPath: recorded];
+  VEClip *onlyClip = [project.timeline.mainTrack.clips firstObject];
+  NSString *formerAsset = [[onlyClip.assetID copy] autorelease];
+  [project addAsset: recording];
+  onlyClip.assetID = recording.uniqueID;
+  [panel showExportPanel];
+  PASS_EQUAL(Popup(panel, @"presetPopup"), @"Screen Recording",
+             "a film of screen recordings is exported as one");
+  Choose(panel, @"Web");
+  [panel showExportPanel];
+  PASS_EQUAL(Popup(panel, @"presetPopup"), @"Web",
+             "but not against the user's choice");
+  onlyClip.assetID = formerAsset;
+  [fm removeItemAtPath: folder error: NULL];
 
   Choose(panel, @"Web");
   PASS_EQUAL(Size(panel), @"1080x1920@25",

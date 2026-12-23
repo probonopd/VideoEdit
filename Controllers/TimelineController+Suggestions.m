@@ -14,6 +14,7 @@
 #import "VEClip+Zoom.h"
 #import "VEClipStateCommand.h"
 #import "VECommandStack.h"
+#import "VEEditingCommands.h"
 #import "VEErrorPanel.h"
 #import "VEInputEvents.h"
 #import "VEMediaAsset.h"
@@ -36,20 +37,28 @@ static const double kQuick = 8.0;
 
 @implementation TimelineController (Suggestions)
 
-- (VEClip *)recordingAtPlayhead
+- (NSArray<VEClip *> *)recordingsMeant
 {
   VETimeline *timeline = self.document.project.timeline;
   NSArray<VEClip *> *selected = [[self timelineView] selectedClips];
-  for (VEClip *clip in selected)
-    if ([timeline trackContainingClipID: clip.uniqueID] == timeline.mainTrack
-        && [self eventsFileOfClip: clip] != nil)
-      return clip;
   double now = [self playheadTime];
+  NSMutableArray<VEClip *> *recordings = [NSMutableArray array];
+  VEClip *here = nil;
   for (VEClip *clip in timeline.mainTrack.clips)
-    if (clip.timelineStart <= now + 1e-6 && now <= clip.timelineEnd + 1e-6
-        && [self eventsFileOfClip: clip] != nil)
-      return clip;
-  return nil;
+    {
+      if ([self eventsFileOfClip: clip] == nil)
+        continue;
+      if ([selected indexOfObjectIdenticalTo: clip] != NSNotFound)
+        [recordings addObject: clip];
+      if (clip.timelineStart <= now + 1e-6 && now <= clip.timelineEnd + 1e-6)
+        here = clip;
+    }
+  if ([recordings count] == 0 && here != nil)
+    [recordings addObject: here];
+  [recordings sortUsingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+    return [@(a.timelineStart) compare: @(b.timelineStart)];
+  }];
+  return recordings;
 }
 
 - (NSSize)frameSize
@@ -74,13 +83,11 @@ static const double kQuick = 8.0;
 
 - (void)suggestZoomsToClicks
 {
-  VEClip *clip = [self recordingAtPlayhead];
-  if (clip == nil)
+  NSArray<VEClip *> *clips = [self recordingsMeant];
+  if ([clips count] == 0)
     return;
-  VEInputEvents *events =
-    [VEInputEvents eventsWithContentsOfFile: [self eventsFileOfClip: clip]];
   double before = [self playheadTime];
-  __block NSArray<VEClickZoom *> *zooms = nil;
+  __block NSMutableArray<VEClickZoom *> *zooms = nil;
   VESuggestionDialog *dialog = [[[VESuggestionDialog alloc]
     initWithTitle: _(@"Zoom to Clicks")
       choiceLabel: _(@"Scale:")
@@ -92,9 +99,14 @@ static const double kQuick = 8.0;
   __block VESuggestionDialog *shown = dialog;
   dialog.lines = ^NSArray<NSString *> *(NSInteger choice) {
     [zooms release];
-    zooms = [[VEClickZoom zoomsForClip: clip events: events
-                                factor: kFactors[choice]
-                             frameSize: [self frameSize]] retain];
+    zooms = [NSMutableArray new];
+    for (VEClip *clip in clips)
+      [zooms addObjectsFromArray:
+        [VEClickZoom zoomsForClip: clip
+                           events: [VEInputEvents eventsWithContentsOfFile:
+                                     [self eventsFileOfClip: clip]]
+                           factor: kFactors[choice]
+                        frameSize: [self frameSize]]];
     shown.text = [zooms count] > 0
       ? _(@"The picture is enlarged where something was clicked:")
       : _(@"There is no click without a zoom in this clip.");
@@ -114,7 +126,7 @@ static const double kQuick = 8.0;
   NSArray<VEClickZoom *> *chosen =
     wanted == nil ? @[] : [zooms objectsAtIndexes: wanted];
   if ([chosen count] > 0)
-    [self addZooms: chosen toClip: clip];
+    [self addZooms: chosen toClips: clips];
   [self look: [chosen count] > 0
     ? [chosen firstObject].time + 0.5 : before];
   [zooms release];
@@ -133,15 +145,32 @@ static const double kQuick = 8.0;
 }
 
 - (void)addZooms:(NSArray<VEClickZoom *> *)zooms
-          toClip:(VEClip *)clip
+         toClips:(NSArray<VEClip *> *)clips
 {
   NSSize frame = [self frameSize];
-  [self changeClip: clip named: _(@"Zoom to Clicks")
-          mutation: ^(VEClip *changed) {
-    for (VEClickZoom *zoom in zooms)
-      [changed zoomToArea: zoom.area atTime: zoom.time
-               forSeconds: zoom.seconds frameSize: frame];
-  }];
+  NSMutableArray<VECommand *> *commands = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      NSMutableArray<VEClickZoom *> *own = [NSMutableArray array];
+      for (VEClickZoom *zoom in zooms)
+        if (zoom.time >= clip.timelineStart && zoom.time < clip.timelineEnd)
+          [own addObject: zoom];
+      if ([own count] == 0)
+        continue;
+      [commands addObject: [[[VEClipStateCommand alloc]
+        initWithTimeline: self.document.project.timeline
+                  clipID: clip.uniqueID name: _(@"Zoom to Clicks")
+                mutation: ^(VEClip *changed) {
+          for (VEClickZoom *zoom in own)
+            [changed zoomToArea: zoom.area atTime: zoom.time
+                     forSeconds: zoom.seconds frameSize: frame];
+        }] autorelease]];
+    }
+  [self.document.commandStack executeCommand:
+    [[[VEGroupCommand alloc] initWithName: _(@"Zoom to Clicks")
+                                 commands: commands] autorelease]];
+  [self timelineView].selectedClipIDs = [clips valueForKey: @"uniqueID"];
+  [self refreshAfterModelChange: self];
 }
 
 - (VEClip *)clipZoomedAtPlayhead
@@ -218,24 +247,39 @@ static NSString *Moment(NSString *path)
   return clip.timelineStart + (time - clip.sourceIn) / clip.speed;
 }
 
+- (double)filmTimeOf:(NSNumber *)time inPlace:(NSArray *)place
+{
+  return [self timeOfSourceTime: [time doubleValue] inClip: place[0]];
+}
+
 - (void)suggestShorterWaiting
 {
-  VEClip *clip = [self recordingAtPlayhead];
-  if (clip == nil)
+  /* What passes quickly already is not waiting any more. */
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (VEClip *clip in [self recordingsMeant])
+    if (clip.speed < kQuick)
+      [clips addObject: clip];
+  if ([clips count] == 0)
     return;
   VEProject *project = self.document.project;
-  VEInputEvents *events =
-    [VEInputEvents eventsWithContentsOfFile: [self eventsFileOfClip: clip]];
-  NSString *picture = [[project assetWithID: clip.assetID].fileURL path];
-  NSMutableArray<NSString *> *sounds = [NSMutableArray array];
-  for (VEClip *sound in [self soundsRecordedWithClip: clip])
-    {
-      NSString *path = [[project assetWithID: sound.assetID].fileURL path];
-      if (![sounds containsObject: path])
-        [sounds addObject: path];
-    }
-  double from = clip.sourceIn, to = clip.sourceOut;
   double before = [self playheadTime];
+  /* All that the thread needs, because the clips are not for it. */
+  NSMutableArray<NSArray *> *jobs = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      NSMutableArray<NSString *> *sounds = [NSMutableArray array];
+      for (VEClip *sound in [self soundsRecordedWithClip: clip])
+        {
+          NSString *path = [[project assetWithID: sound.assetID].fileURL path];
+          if (![sounds containsObject: path])
+            [sounds addObject: path];
+        }
+      [jobs addObject: @[
+        [[project assetWithID: clip.assetID].fileURL path], sounds,
+        [VEInputEvents eventsWithContentsOfFile:
+                         [self eventsFileOfClip: clip]],
+        @(clip.sourceIn), @(clip.sourceOut) ]];
+    }
 
   VESuggestionDialog *dialog = [[[VESuggestionDialog alloc]
     initWithTitle: _(@"Shorten Waiting")
@@ -246,52 +290,70 @@ static NSString *Moment(NSString *path)
                      @"time went by.")
      confirmTitle: _(@"Shorten")] autorelease];
   dialog.text = _(@"Looking for places where nothing happens...");
-  __block NSArray<NSArray<NSNumber *> *> *found = nil;
+  /* The clip, and begin and end in the seconds of its recording. */
+  __block NSMutableArray<NSArray *> *found = nil;
   __block NSError *problem = nil;
   __block BOOL open = YES;
   __block VESuggestionDialog *shown = dialog;
   dialog.lines = ^NSArray<NSString *> *(NSInteger choice) {
     (void)choice;
     NSMutableArray *lines = [NSMutableArray array];
-    for (NSArray<NSNumber *> *range in found)
-      [lines addObject: [NSString stringWithFormat: _(@"%@   %.1f seconds"),
-        [self placeText: [self timeOfSourceTime: [range[0] doubleValue]
-                                         inClip: clip]],
-        ([range[1] doubleValue] - [range[0] doubleValue]) / clip.speed]];
+    for (NSArray *place in found)
+      {
+        double begin = [self filmTimeOf: place[1] inPlace: place];
+        double end = [self filmTimeOf: place[2] inPlace: place];
+        [lines addObject:
+          [NSString stringWithFormat: _(@"%@   %.1f seconds"),
+                    [self placeText: begin], end - begin]];
+      }
     return lines;
   };
   dialog.show = ^(NSUInteger line) {
-    [self look: [self timeOfSourceTime: [found[line][0] doubleValue]
-                                inClip: clip]];
+    [self look: [self filmTimeOf: found[line][1] inPlace: found[line]]];
   };
 
-  void (^finish)(NSArray *, NSError *) = ^(NSArray *ranges, NSError *error) {
+  void (^finish)(NSArray *, NSError *) = ^(NSArray *results, NSError *error) {
     if (!open)
       return;
-    if (ranges == nil)
+    if (results == nil)
       {
         problem = [error retain];
         [shown cancel: nil];
         return;
       }
-    found = [ranges retain];
+    found = [NSMutableArray new];
     double seconds = 0.0;
-    for (NSArray<NSNumber *> *range in found)
-      seconds += [range[1] doubleValue] - [range[0] doubleValue];
+    for (NSUInteger i = 0; i < [results count]; i++)
+      for (NSArray<NSNumber *> *range in results[i])
+        {
+          NSArray *place = @[ clips[i], range[0], range[1] ];
+          [found addObject: place];
+          seconds += [self filmTimeOf: range[1] inPlace: place]
+            - [self filmTimeOf: range[0] inPlace: place];
+        }
     shown.text = [found count] == 0
       ? _(@"Something happens all the time in this clip.")
       : [NSString stringWithFormat:
-          _(@"Nothing happens here, %.0f seconds in all:"),
-          seconds / clip.speed];
+          _(@"Nothing happens here, %.0f seconds in all:"), seconds];
     [shown reload];
   };
   VEBackgroundTask *task = [VEBackgroundTask taskWithWorkBlock:
     ^(VEBackgroundTask *running) {
       NSError *error = nil;
-      NSArray *ranges = [VEWaitingFinder waitingInRecording: picture
-        sounds: sounds events: events from: from to: to task: running
-         error: &error];
-      [dialog deliver: ^{ finish(ranges, error); }];
+      NSMutableArray *results = [NSMutableArray array];
+      for (NSArray *job in jobs)
+        {
+          NSArray *ranges = [VEWaitingFinder waitingInRecording: job[0]
+            sounds: job[1] events: job[2] from: [job[3] doubleValue]
+                to: [job[4] doubleValue] task: running error: &error];
+          if (ranges == nil)
+            {
+              results = nil;
+              break;
+            }
+          [results addObject: ranges];
+        }
+      [dialog deliver: ^{ finish(results, error); }];
     }];
   [task retain];
   [task start];
@@ -301,7 +363,7 @@ static NSString *Moment(NSString *path)
   [task cancel];
   [task release];
   if ([wanted count] > 0)
-    [self shortenWaiting: [found objectsAtIndexes: wanted] ofClip: clip
+    [self shortenWaiting: [found objectsAtIndexes: wanted]
                    speed: dialog.choice == 0 ? 0.0 : kQuick];
   else
     [self look: before];
@@ -311,25 +373,46 @@ static NSString *Moment(NSString *path)
   [problem release];
 }
 
-- (void)shortenWaiting:(NSArray<NSArray<NSNumber *> *> *)ranges
-                ofClip:(VEClip *)clip
-                 speed:(double)speed
+- (void)shortenWaiting:(NSArray<NSArray *> *)places speed:(double)speed
 {
-  NSMutableArray<NSArray<NSNumber *> *> *places = [NSMutableArray array];
-  for (NSArray<NSNumber *> *range in ranges)
-    [places addObject:
-      @[ @([self timeOfSourceTime: [range[0] doubleValue] inClip: clip]),
-         @([self timeOfSourceTime: [range[1] doubleValue] inClip: clip]) ]];
-  NSMutableArray<NSString *> *sounds = [NSMutableArray array];
-  for (VEClip *sound in [self soundsRecordedWithClip: clip])
-    [sounds addObject: sound.uniqueID];
-  VEShortenWaitingCommand *command = [[[VEShortenWaitingCommand alloc]
-    initWithTimeline: self.document.project.timeline
-              clipID: clip.uniqueID soundIDs: sounds
-              ranges: places speed: speed] autorelease];
+  VETimeline *timeline = self.document.project.timeline;
+  double first = [self filmTimeOf: places[0][1] inPlace: places[0]];
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (NSArray *place in places)
+    if ([clips indexOfObjectIdenticalTo: place[0]] == NSNotFound)
+      [clips addObject: place[0]];
+  NSMutableArray<VEClip *> *others =
+    [NSMutableArray arrayWithArray: timeline.mainTrack.clips];
+  [others removeObjectsInArray: [self recordingsMeant]];
+
+  /* From the end of the film, so that the times before it stay. */
+  NSMutableArray<VECommand *> *commands = [NSMutableArray array];
+  for (VEClip *clip in [clips reverseObjectEnumerator])
+    {
+      NSMutableArray<NSArray<NSNumber *> *> *ranges = [NSMutableArray array];
+      for (NSArray *place in places)
+        if (place[0] == clip)
+          [ranges addObject: @[ @([self filmTimeOf: place[1] inPlace: place]),
+                                @([self filmTimeOf: place[2] inPlace: place])
+                             ]];
+      [commands addObject: [[[VEShortenWaitingCommand alloc]
+        initWithTimeline: timeline clipID: clip.uniqueID
+                soundIDs: [[self soundsRecordedWithClip: clip]
+                            valueForKey: @"uniqueID"]
+                  ranges: ranges speed: speed] autorelease]];
+    }
+  VECommand *command = [commands count] == 1 ? commands[0]
+    : [[[VEGroupCommand alloc] initWithName: [commands[0] name]
+                                   commands: commands] autorelease];
   [self.document.commandStack executeCommand: command];
+
+  /* What is left of the recordings, for the next step. */
+  NSMutableArray<VEClip *> *left =
+    [NSMutableArray arrayWithArray: timeline.mainTrack.clips];
+  [left removeObjectsInArray: others];
+  [self timelineView].selectedClipIDs = [left valueForKey: @"uniqueID"];
   [self refreshAfterModelChange: self];
-  [self look: [places[0][0] doubleValue]];
+  [self look: first];
 }
 
 @end

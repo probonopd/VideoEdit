@@ -13,6 +13,8 @@
 #import "VEErrorPanel.h"
 #import "VETextPrompt.h"
 #import "TimelineController+Adding.h"
+#import "VETimelineView.h"
+#import "ViewerController.h"
 #import "VEProject.h"
 #import "VEMediaAsset.h"
 #import "VEClip.h"
@@ -258,7 +260,11 @@ static const NSUInteger kManyFiles = 20;
       [_document.commandStack executeCommand: cmd];
       [cmd release];
       [self handleImportCompletion: @[] errors: errors];
-      [_document.timelineController refreshAfterModelChange: self];
+      TimelineController *controller = _document.timelineController;
+      [controller timelineView].selectedClipIDs = @[ clip.uniqueID ];
+      [controller refreshAfterModelChange: self];
+      [controller setPlayheadTime: time];
+      [_document.viewerController showTimelineAtTime: time];
     }];
 }
 

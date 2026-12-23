@@ -10,6 +10,7 @@
 
 @class VEClip;
 @class VECommand;
+@class VEEffect;
 @class VEProject;
 
 /* Edits that take several commands, for clips and times that are given
@@ -80,5 +81,9 @@
                               to:(double)to
                        inProject:(VEProject *)project
                            error:(NSError **)error;
+
+/* A mosaic over a part of a clip's own picture, in parts of it from its top
+ * left. */
++ (VEEffect *)effectHidingPartOfPicture:(NSRect)part;
 
 @end

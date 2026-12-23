@@ -46,12 +46,18 @@
 @synthesize timelineController = _timelineController;
 @synthesize viewerController = _viewerController;
 @synthesize recoveryStore = _recoveryStore;
+@synthesize identifier = _identifier;
+@synthesize revision = _revision;
 
 - (instancetype)init
 {
   self = [super init];
   if (self != nil)
     {
+      _revision = 1;
+      _identifier = [[@"film-" stringByAppendingString:
+        [[[[NSUUID UUID] UUIDString] lowercaseString]
+          substringToIndex: 8]] retain];
       _project = [[VEProject alloc] init];
       _commandStack = [[VECommandStack alloc] init];
       _engine = (VEMediaEngine *)[[VEMLTEngine alloc] init];
@@ -74,6 +80,7 @@
 - (void)commandStackDidChange:(NSNotification *)notification
 {
   (void)notification;
+  _revision++;
   [self setDirty: YES];
 }
 
@@ -93,6 +100,7 @@
   [_inspectorController setDocument: nil];
   [_recoveryStore release];
   [_recoveryIdentifier release];
+  [_identifier release];
   [_project release];
   [_commandStack release];
   [_engine release];
@@ -322,6 +330,7 @@
 {
   if (newProject == nil)
     return;
+  _revision++;
   VEProject *old = _project;
   _project = [newProject retain];
   [old release];
@@ -431,7 +440,10 @@
       asset.fileURL = url;   /* for the list in the dialog */
     }
   else if ([_project relinkAsset: asset withURL: url])
-    [self setDirty: YES];
+    {
+      _revision++;
+      [self setDirty: YES];
+    }
   else
     return;
   /* Once for all files that were found together, and while the dialog is

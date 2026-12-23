@@ -305,6 +305,29 @@
   return asset;
 }
 
+/* Makes what an asset of an opened project has no preview or waveform for.
+ * Worker thread. */
+- (void)prepareAsset:(VEMediaAsset *)asset
+         thumbnailer:(VEThumbnailer *)thumbnailer
+           waveforms:(VEWaveformStore *)waveforms
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  if (asset.fileURL == nil || ![fm fileExistsAtPath: [asset.fileURL path]])
+    return;
+  if (asset.thumbnailPath == nil
+      || ![fm fileExistsAtPath: asset.thumbnailPath])
+    [thumbnailer generateThumbnailForAsset: asset error: NULL];
+
+  if (!asset.hasAudio || asset.mediaType == VEMediaTypeImage
+      || [[VEWaveformCache sharedCache] waveformDataForAsset: asset] != nil
+      || ![waveforms generatePeaksForAsset: asset error: NULL])
+    return;
+  NSString *path = [waveforms peakFilePathForAssetID: asset.uniqueID];
+  NSData *data = path != nil ? [NSData dataWithContentsOfFile: path] : nil;
+  if (data != nil)
+    [[VEWaveformCache sharedCache] cacheWaveformData: data forAsset: asset];
+}
+
 - (void)prepareAssets:(NSArray<VEMediaAsset *> *)assets
            completion:(void (^)(NSArray<VEMediaAsset *> *prepared))completion
 {
@@ -325,36 +348,17 @@
            signal(SIGPIPE, SIG_IGN);
            VEThumbnailer *thumbnailer = [VEThumbnailer new];
            VEWaveformStore *waveforms = [VEWaveformStore new];
-           NSFileManager *fm = [NSFileManager defaultManager];
 
            for (VEMediaAsset *asset in work)
              {
                if ([running isCancelled])
                  break;
-               if (asset.fileURL == nil
-                   || ![fm fileExistsAtPath: [asset.fileURL path]])
-                 continue;
-
-               BOOL hasThumbnail = asset.thumbnailPath != nil
-                 && [fm fileExistsAtPath: asset.thumbnailPath];
-               if (!hasThumbnail)
-                 [thumbnailer generateThumbnailForAsset: asset error: NULL];
-
-               if (asset.hasAudio && asset.mediaType != VEMediaTypeImage
-                   && [[VEWaveformCache sharedCache]
-                        waveformDataForAsset: asset] == nil)
-                 {
-                   if ([waveforms generatePeaksForAsset: asset error: NULL])
-                     {
-                       NSString *path =
-                         [waveforms peakFilePathForAssetID: asset.uniqueID];
-                       NSData *data = path != nil
-                         ? [NSData dataWithContentsOfFile: path] : nil;
-                       if (data != nil)
-                         [[VEWaveformCache sharedCache]
-                           cacheWaveformData: data forAsset: asset];
-                     }
-                 }
+               /* Every file goes through two helpers, whose pipes are only
+                * closed with the pool. */
+               NSAutoreleasePool *pool = [NSAutoreleasePool new];
+               [self prepareAsset: asset thumbnailer: thumbnailer
+                        waveforms: waveforms];
+               [pool release];
              }
 
            [thumbnailer release];

@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers Agent)
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"

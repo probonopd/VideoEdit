@@ -19,6 +19,15 @@ typedef struct
   double mediaOut;
 } VEMediaUse;
 
+/* What the media are opened for: to watch and hear the film, only to hear
+ * it, or to write it down for an export, which sets no limits. */
+typedef enum
+{
+  VEMediaForViewer,
+  VEMediaForSound,
+  VEMediaForExport
+} VEMediaPurpose;
+
 /* The files a film is made of, as MLT producers. They are kept from one
  * graph to the next: every edit rebuilds the graph, and opening each file
  * again made an edit in a long film take seconds.
@@ -29,7 +38,8 @@ typedef struct
 @interface VEMediaPool : NSObject
 
 /* The profile must live longer than the pool. */
-- (instancetype)initWithProfile:(mlt_profile)profile;
+- (instancetype)initWithProfile:(mlt_profile)profile
+                        purpose:(VEMediaPurpose)purpose;
 
 /* Forgets who uses what, before the cuts of a graph are closed. */
 - (void)forgetUses;
@@ -45,7 +55,8 @@ typedef struct
                             use:(VEMediaUse)use;
 
 /* Closes what the graph just built does not use, so a file taken out of
- * the film is not held open for as long as the project is. */
+ * the film is not held open for as long as the project is, and lets as many
+ * decoders stay open as the film needs at once, not one for every file. */
 - (void)closeUnused;
 
 /* While the film plays, the clips that come next are opened and their

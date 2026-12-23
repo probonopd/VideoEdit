@@ -6,17 +6,12 @@
 
 #import "VEClip+Edits.h"
 
-#import "VEEffectCatalog.h"
-
 #include <math.h>
 
 const double VESlowestSpeed = 0.1;
 const double VEFastestSpeed = 20.0;
 const double VEShortestClip = 0.1;
 const double VELongestStill = 3600.0;
-
-/* The smallest that the effect can be. */
-static const double kSmallestHidden = 0.01;
 
 @implementation VEClip (Edits)
 
@@ -51,19 +46,6 @@ static const double kSmallestHidden = 0.01;
   double played = self.isReversed && !self.isFrozen ? self.sourceOut - time
                                                     : time - self.sourceIn;
   return self.timelineStart + played / rate;
-}
-
-- (void)hidePartOfPicture:(NSRect)part
-{
-  VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"mosaic"];
-  [effect setNumber: NSMidX(part) forParameterNamed: @"center-x"];
-  [effect setNumber: NSMidY(part) forParameterNamed: @"center-y"];
-  [effect setNumber: MAX(kSmallestHidden, NSWidth(part))
-    forParameterNamed: @"width"];
-  [effect setNumber: MAX(kSmallestHidden, NSHeight(part))
-    forParameterNamed: @"height"];
-  [self.effects addObject: effect];
-  [effect release];
 }
 
 @end

@@ -184,17 +184,17 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
       : _(@"Put the playhead over a clip on the storyline.");
   if (sel_isEqual(action, @selector(zoomToArea:)))
     return [controller clipToZoom] != nil ? nil
-      : _(@"Put the playhead over a clip, at least a second before its "
-          @"end.");
+      : _(@"Select a clip, or put the playhead over one, at least a second "
+          @"before its end.");
   if (IS_ONE_OF(action, @selector(zoomToClicks:), @selector(shortenWaiting:)))
-    return [controller recordingAtPlayhead] != nil ? nil
+    return [[controller recordingsMeant] count] > 0 ? nil
       : _(@"Select a screen recording that was made with VideoEdit.");
   if (sel_isEqual(action, @selector(removeZoom:)))
     return [controller canRemoveZoom] ? nil
       : _(@"Put the playhead where the picture is enlarged.");
-  if (sel_isEqual(action, @selector(hideArea:)))
+  if (IS_ONE_OF(action, @selector(hideArea:), @selector(hideAreaFromPlayhead:)))
     return [controller clipToHideIn] != nil ? nil
-      : _(@"Put the playhead over a clip with a picture.");
+      : _(@"Select a clip with a picture, or put the playhead over one.");
   if (sel_isEqual(action, @selector(addKeystrokeCaptions:)))
     return [controller reasonAgainstKeystrokeCaptions];
   if (sel_isEqual(action, @selector(editClipTitle:)))

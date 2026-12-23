@@ -114,7 +114,7 @@
   [args addObject: @"-nostats"];
   [args addObject: dstPath];
 
-  NSTask *task = [NSTask new];
+  NSTask *task = [[NSTask new] autorelease];
   task.launchPath = ffmpegPath;
   task.arguments = args;
 
@@ -141,14 +141,21 @@
       return;
     }
 
-  _task = task;
+  /* -cancel comes from another thread. */
+  @synchronized (self)
+    {
+      self.task = task;
+    }
 
   [self drainPipe: stdoutPipe.fileHandleForReading];
   [self drainPipe: stderrPipe.fileHandleForReading];
 
   [task waitUntilExit];
 
-  _task = nil;
+  @synchronized (self)
+    {
+      self.task = nil;
+    }
 
   if (_cancelled)
     {
@@ -166,7 +173,7 @@
   int status = [task terminationStatus];
   if (status == 0 && [[NSFileManager defaultManager] fileExistsAtPath: dstPath])
     {
-      _proxyPath = dstPath;
+      self.proxyPath = dstPath;
       [self deliverCompletionOnMain: YES error: nil completion: completion];
     }
   else
@@ -230,8 +237,11 @@
 - (void)cancel
 {
   _cancelled = YES;
-  if (_task != nil && _task.isRunning)
-    [_task terminate];
+  @synchronized (self)
+    {
+      if (_task != nil && _task.isRunning)
+        [_task terminate];
+    }
 }
 
 @end

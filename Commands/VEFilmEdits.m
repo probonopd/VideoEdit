@@ -11,6 +11,8 @@
 #import "VEClip+Zoom.h"
 #import "VEClipStateCommand.h"
 #import "VEEditingCommands.h"
+#import "VEEffectCatalog.h"
+#import "VEHideAreaCommand.h"
 #import "VEProject+Clips.h"
 #import "VEShortenWaitingCommand.h"
 
@@ -306,40 +308,40 @@ static NSError *Problem(NSString *format, ...)
     return nil;
 
   VETimeline *timeline = project.timeline;
-  __block NSString *middle = [[clip.uniqueID copy] autorelease];
-  NSString *whole = middle;
+  NSString *whole = [[clip.uniqueID copy] autorelease];
+  VEEffect *effect = [VEFilmEdits effectHidingPartOfPicture: part];
   NSMutableArray<VECommandBuilder> *steps = [NSMutableArray array];
-  /* The end first, so that the times stay what they are. */
+  /* The end first, so that the effect does not get behind it. */
   if (ends)
     [steps addObject: [[^VECommand *(NSError **problem) {
       (void)problem;
       return [[[VESplitClipCommand alloc] initWithTimeline: timeline
         clipID: whole atTime: to] autorelease];
     } copy] autorelease]];
-  if (begins)
-    [steps addObject: [[^VECommand *(NSError **problem) {
-      (void)problem;
-      return [[[VESplitClipCommand alloc] initWithTimeline: timeline
-        clipID: whole atTime: from] autorelease];
-    } copy] autorelease]];
   [steps addObject: [[^VECommand *(NSError **problem) {
     (void)problem;
-    return [[[VEClipStateCommand alloc] initWithTimeline: timeline
-      clipID: middle name: _(@"Hide Area") mutation: ^(VEClip *changed) {
-        [changed hidePartOfPicture: part];
-      }] autorelease];
+    return [[[VEHideAreaCommand alloc] initWithTimeline: timeline
+      clipIDs: @[ whole ] effect: effect atTime: begins ? from : 0.0]
+      autorelease];
   } copy] autorelease]];
-  VEBatchCommand *batch = [[[VEBatchCommand alloc]
-    initWithName: _(@"Hide Area") builders: steps] autorelease];
-  batch.didExecute = ^BOOL(NSUInteger index, VECommand *command,
-                           NSError **problem) {
-    (void)problem;
-    if (begins && index == (ends ? 1 : 0))
-      middle = [[[(VESplitClipCommand *)command rightClipID] retain]
-                 autorelease];
-    return YES;
-  };
-  return batch;
+  return [[[VEBatchCommand alloc] initWithName: _(@"Hide Area")
+                                      builders: steps] autorelease];
+}
+
+/* The effect can be no smaller than this. */
+static const double kSmallestHidden = 0.01;
+
++ (VEEffect *)effectHidingPartOfPicture:(NSRect)part
+{
+  VEEffect *effect =
+    [[VEEffectCatalog freshEffectWithID: @"mosaic"] autorelease];
+  [effect setNumber: NSMidX(part) forParameterNamed: @"center-x"];
+  [effect setNumber: NSMidY(part) forParameterNamed: @"center-y"];
+  [effect setNumber: MAX(kSmallestHidden, NSWidth(part))
+    forParameterNamed: @"width"];
+  [effect setNumber: MAX(kSmallestHidden, NSHeight(part))
+    forParameterNamed: @"height"];
+  return effect;
 }
 
 @end

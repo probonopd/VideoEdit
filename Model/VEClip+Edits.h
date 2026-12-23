@@ -34,8 +34,4 @@ extern const double VELongestStill;
  * be when the clip is trimmed to there. */
 - (double)boundaryForSourceTime:(double)time;
 
-/* The part of the clip's own picture, in parts of it from its top left, is
- * made unrecognizable. */
-- (void)hidePartOfPicture:(NSRect)part;
-
 @end

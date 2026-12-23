@@ -99,6 +99,23 @@ int main(void)
        "and keeps the number");
   [VEPreferences sharedPreferences].defaultFPS = old;
 
+  /* A popup keeps the keyboard focus after something was chosen in it. */
+  [preferences show];
+  NSPopUpButton *popup = [[[NSPopUpButton alloc]
+    initWithFrame: NSMakeRect(0, 0, 120, 24) pullsDown: NO] autorelease];
+  [popup addItemsWithTitles: @[ @"Window", @"Area" ]];
+  [[[preferences window] contentView] addSubview: popup];
+  [[preferences window] makeFirstResponder: popup];
+  PASS([[preferences window] firstResponder] == popup, "a popup has the focus");
+  [[popup cell] attachPopUpWithFrame: [popup bounds] inView: popup];
+  pressEscape([preferences window]);
+  PASS([[preferences window] isVisible]
+       && ![[[[popup menu] menuRepresentation] window] isVisible],
+       "Escape closes its open menu first");
+  pressEscape([preferences window]);
+  PASS(![[preferences window] isVisible], "and then the panel");
+  [popup removeFromSuperview];
+
   VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
   asset.fileURL = [NSURL fileURLWithPath: @"/gone/beach.mp4"];
   VERelinkDialog *missing =

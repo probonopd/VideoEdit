@@ -16,6 +16,10 @@
 #import "VEVoiceWait.h"
 #import "VEErrorPanel.h"
 #import "VEMLTEngine.h"
+#import "VEInputEvents.h"
+#import "VEClip.h"
+#import "VETrack.h"
+#import "VEMediaAsset.h"
 #import "VEProject.h"
 #import "VETimeline.h"
 #import "VEMediaEngine.h"
@@ -170,6 +174,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, retain) NSButton *watermarkBrowseButton;
 @property (nonatomic, retain) NSButton *chaptersCheckbox;
 @property (nonatomic, assign) BOOL chaptersOffered;
+/* The purpose, by the user, for this film. */
+@property (nonatomic, assign) BOOL purposeIsChosen;
 
 @end
 
@@ -303,6 +309,27 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_project release];
   _project = [project retain];
   _chaptersOffered = NO;
+  _purposeIsChosen = NO;
+}
+
+/* A film that is mostly a screen recording has to stay sharp; what was
+ * chosen for the last film stays for all others. */
+- (void)proposePurpose
+{
+  double recorded = 0.0, all = 0.0;
+  for (VEClip *clip in _project.timeline.mainTrack.clips)
+    {
+      NSString *path = clip.assetID == nil ? nil
+        : [[_project assetWithID: clip.assetID].fileURL path];
+      all += clip.timelineDuration;
+      if (path != nil && [[NSFileManager defaultManager] isReadableFileAtPath:
+                           [VEInputEvents pathForRecording: path]])
+        recorded += clip.timelineDuration;
+    }
+  if (recorded > all / 2.0)
+    _selectedPreset = VEExportPurposeScreen;
+  else if (_selectedPreset == VEExportPurposeScreen)
+    _selectedPreset = VEExportPurposeBest;
 }
 
 - (void)showExportPanel
@@ -316,6 +343,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   if (_exportWindow == nil)
     [self buildExportWindow];
   /* The panel is shared between documents. */
+  if (!_purposeIsChosen)
+    [self proposePurpose];
   [self applyPurpose: _selectedPreset];
 
   /* Every export used to start with Browse...: an empty field is filled
@@ -479,6 +508,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 {
   (void)sender;
   NSInteger purpose = [[_presetPopup selectedItem] tag];
+  _purposeIsChosen = YES;
   [self applyPurpose: purpose];
   if (purpose == VEExportPurposeCustom)
     [self showSettings: YES];
@@ -488,6 +518,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
  * opens again must not overwrite it. */
 - (void)becomeCustom
 {
+  _purposeIsChosen = YES;
   _selectedPreset = VEExportPurposeCustom;
   [_presetPopup selectItemWithTag: VEExportPurposeCustom];
   [_explanationLabel setStringValue: _([self selectedSpec]->explanation)];

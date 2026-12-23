@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2026 Simon Peter
+#
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Talks to the AI interface of VideoEdit from the command line; videoedit-mcp
+# uses the same client. See README.md in the folder Agent of the sources.
+# Python 3 standard library only.
+
+import json
+import os
+import socket
+import sys
+
+MAXIMUM_REQUEST_BYTES = 1024 * 1024
+# A request that waits for a dialog is answered after a few seconds; longer
+# work is a job.
+TIMEOUT = 120.0
+UNREACHABLE = -32099
+
+USAGE = """usage: videoeditctl [--socket PATH] [--raw] METHOD [PARAMS...]
+
+PARAMS is one of
+  key=value ...    a value that is JSON is read as JSON, any other is text;
+                   key=@file.json reads it from a file
+  '{"key": 1}'     one JSON object
+  @file.json       one JSON object from a file, @- from standard input
+
+--raw writes the answer on one line.
+
+  videoeditctl help                all methods and operations
+  videoeditctl help name=apply     one of them
+  videoeditctl documents
+  videoeditctl apply document=film-1a2b3c4d revision=3 label="Shorter" ops=@ops.json
+"""
+
+
+class VideoEditError(Exception):
+    def __init__(self, code, message, data=None):
+        Exception.__init__(self, message)
+        self.code = code
+        self.message = message
+        self.data = data
+
+
+def socket_path():
+    return os.environ.get("VIDEOEDIT_AGENT_SOCKET") or os.path.join(
+        os.path.expanduser("~"), ".videoedit", "agent.sock")
+
+
+class Client:
+    """Sends requests to VideoEdit, each over a connection of its own.
+
+    So VideoEdit can be quit and started again meanwhile, and no silent
+    connection takes a place."""
+
+    def __init__(self, path=None):
+        self.path = path or socket_path()
+
+    def call(self, method, params=None):
+        line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                           "params": params or {}}).encode("utf-8") + b"\n"
+        if len(line) > MAXIMUM_REQUEST_BYTES:
+            raise VideoEditError(-32600, "The request has %d bytes; %d are the most." %
+                                 (len(line), MAXIMUM_REQUEST_BYTES))
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                connection.settimeout(TIMEOUT)
+                connection.connect(self.path)
+                connection.sendall(line)
+                answer = self.read_line(connection)
+        except socket.timeout:
+            raise VideoEditError(UNREACHABLE, "VideoEdit did not answer within %d seconds. It may still "
+                                 "carry out the request: read the film before you try again." % TIMEOUT)
+        except OSError as e:
+            if isinstance(e, (FileNotFoundError, ConnectionRefusedError)):
+                raise VideoEditError(UNREACHABLE,
+                                     "VideoEdit cannot be reached. Ask the user to start VideoEdit and to turn on "
+                                     "Allow AI Agent Control under VideoEdit > Preferences... > AI Agents.")
+            raise VideoEditError(UNREACHABLE, "The connection to VideoEdit at %s failed: %s" % (self.path, e))
+        if answer.get("error") is not None:
+            error = answer["error"]
+            raise VideoEditError(error["code"], error["message"], error.get("data"))
+        return answer["result"]
+
+    @staticmethod
+    def read_line(connection):
+        parts = []
+        while not parts or not parts[-1].endswith(b"\n"):
+            part = connection.recv(65536)
+            if not part:
+                raise OSError("VideoEdit closed it")
+            parts.append(part)
+        return json.loads(b"".join(parts).decode("utf-8"))
+
+
+def read_value(text):
+    if text.startswith("@"):
+        if text == "@-":
+            return json.load(sys.stdin)
+        with open(text[1:], "r", encoding="utf-8") as f:
+            return json.load(f)
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def read_params(arguments):
+    if len(arguments) == 1 and arguments[0][:1] in ("{", "@"):
+        params = read_value(arguments[0])
+        if not isinstance(params, dict):
+            raise ValueError("the parameters are not a JSON object")
+        return params
+    params = {}
+    for argument in arguments:
+        key, equals, text = argument.partition("=")
+        if not equals:
+            raise ValueError('"%s" is not key=value' % argument)
+        params[key] = read_value(text)
+    return params
+
+
+def main(arguments):
+    path = None
+    raw = False
+    while arguments and arguments[0].startswith("--"):
+        option = arguments.pop(0)
+        if option == "--socket" and arguments:
+            path = arguments.pop(0)
+        elif option == "--raw":
+            raw = True
+        elif option == "--help":
+            print(USAGE, end="")
+            return 0
+        else:
+            print(USAGE, end="", file=sys.stderr)
+            return 64
+    if not arguments:
+        print(USAGE, end="", file=sys.stderr)
+        return 64
+    try:
+        params = read_params(arguments[1:])
+    except (ValueError, OSError) as e:
+        print("videoeditctl: %s" % e, file=sys.stderr)
+        return 64
+    try:
+        answer = Client(path).call(arguments[0], params)
+    except VideoEditError as e:
+        print("videoeditctl: %s (%d)" % (e.message, e.code), file=sys.stderr)
+        if e.data is not None:
+            print(json.dumps(e.data, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(answer, ensure_ascii=False, indent=None if raw else 2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

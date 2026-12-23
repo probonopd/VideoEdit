@@ -688,17 +688,22 @@ static void auditRecordingEdits(void)
   VEClip *dog = [document.project.timeline clipWithID: @"clip-dog"];
   double start = dog.timelineStart;
   audit(@"Shorten Waiting, cut", ^{
-    [controller shortenWaiting: @[ @[ @4.0, @5.0 ], @[ @6.0, @7.0 ] ]
-                        ofClip: dog speed: 0.0]; });
+    [controller shortenWaiting: @[ @[ dog, @4.0, @5.0 ],
+                                   @[ dog, @6.0, @7.0 ] ]
+                         speed: 0.0]; });
   audit(@"Shorten Waiting, speed up", ^{
-    [controller shortenWaiting: @[ @[ @4.0, @6.0 ] ] ofClip: dog
-                         speed: 8.0]; });
+    [controller shortenWaiting: @[ @[ dog, @4.0, @6.0 ] ] speed: 8.0]; });
   audit(@"Zoom to Area", ^{
     [[controller timelineView] setPlayheadTime: start + 2.0];
     [controller zoomToArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
   audit(@"Hide Area", ^{
     [[controller timelineView] setPlayheadTime: start + 2.0];
-    [controller hideArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
+    [controller hideArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)
+            fromPlayhead: NO]; });
+  audit(@"Hide Area from Playhead", ^{
+    [[controller timelineView] setPlayheadTime: start + 2.0];
+    [controller hideArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)
+            fromPlayhead: YES]; });
 }
 
 static void auditRemainingCommands(void)

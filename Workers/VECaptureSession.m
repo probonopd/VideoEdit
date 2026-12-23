@@ -131,12 +131,27 @@ static NSString * const kToVideoColors =
  * the whole of it is moved onto the grid once instead of rounding every
  * picture, which doubles and drops frames when the beat is half a frame
  * off. Downwards, since a change is half a frame old on average when it is
- * grabbed. */
+ * grabbed.
+ * What was grabbed before the film began is dropped first. On a busy machine
+ * there may be no other picture for a second, and that one would stand in for
+ * them: with the number of the countdown in it. */
 + (NSString *)gridAtRate:(int)rate
 {
   return [NSString stringWithFormat:
-    @"setpts=PTS+(floor(STARTT*%d)/%d-STARTT)/TB,fps=%d:start_time=0",
+    @"select=gte(t\\,0),setpts=PTS+(floor(STARTT*%d)/%d-STARTT)/TB,fps=%d:start_time=0",
     rate, rate, rate];
+}
+
+/* The first times that a sound server gives are off by some hundredths of a
+ * second, so what comes before the film is mostly left out.
+ * A busy machine loses pieces of sound, often of 20 or 50 ms. Silence takes
+ * the place of one that long at once; by speeding up and slowing down alone
+ * the voice would be off for ten seconds and more after each. What is left,
+ * and the clock of the sound card, is corrected by at most one percent. */
++ (NSString *)soundFilter
+{
+  return @"aselect=gte(t\\,-0.3),"
+         @"aresample=async=480:min_hard_comp=0.03:first_pts=0";
 }
 
 + (NSArray<NSString *> *)pictureInputForSetup:(VECaptureSetup *)setup
@@ -162,13 +177,25 @@ static NSString * const kToVideoColors =
   return arguments;
 }
 
+/* FFmpeg takes one command from its keyboard in a tenth of a second, and a
+ * window moves in two directions. So the top travels in the fraction of the
+ * left, which is rounded away, and is read from there. */
+static NSString *Place(NSPoint origin)
+{
+  return [NSString stringWithFormat: @"%.0f.%05.0f", origin.x, origin.y];
+}
+static NSString * const kTopFromPlace = @"(x-floor(x))*100000";
+/* More often than this and the commands would queue up, and the picture
+ * would follow seconds later. */
+static const double kBetweenMoves = 0.15;
+
 + (NSString *)pictureFilterForSetup:(VECaptureSetup *)setup
 {
   VECaptureSource *source = setup.source;
   NSString *crop = source.window != 0
-    ? [NSString stringWithFormat: @"crop=%.0f:%.0f:%.0f:%.0f,",
+    ? [NSString stringWithFormat: @"crop=%.0f:%.0f:%@:%@,",
                 NSWidth(source.frame), NSHeight(source.frame),
-                NSMinX(source.frame), NSMinY(source.frame)]
+                Place(source.frame.origin), kTopFromPlace]
     : source.kind == VECaptureKindScreen && NSIsEmptyRect(source.frame)
       ? @"crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0," : @"";
   return [NSString stringWithFormat: @"%@%@,%@", crop,
@@ -229,10 +256,7 @@ static NSString * const kToVideoColors =
   BOOL measured = NO;
   for (NSArray *sound in sounds)
     {
-      /* The first times that a sound server gives are off by some tenths
-       * of a second, so what comes before the film is mostly left out. */
-      NSString *filter = @"aselect=gte(t\\,-0.3),"
-        @"aresample=async=200:first_pts=0";
+      NSString *filter = [self soundFilter];
       if (!measured)
         filter = [NSString stringWithFormat: @"%@,%@", filter,
                            [VECaptureProcess levelFilter]];
@@ -395,6 +419,11 @@ static NSString * const kToVideoColors =
   _paused = YES;
 }
 
+- (BOOL)hasEndedPart
+{
+  return _part == nil || [_part hasEnded];
+}
+
 - (BOOL)resume:(NSError **)error
 {
   if (!_paused)
@@ -491,11 +520,13 @@ static NSString * const kToVideoColors =
   if (NSEqualPoints(origin, _origin)
       && (_movedAt == 0.0 || now - _movedAt < 1.0))
     return;
+  if (now - _movedAt < kBetweenMoves)
+    return;
   _origin = origin;
   _movedAt = now;
   /* What FFmpeg reads from its keyboard: c, then filter, time, command. */
   [_part send: [NSString stringWithFormat:
-    @"ccrop -1 x %.0f\nccrop -1 y %.0f\n", origin.x, origin.y]];
+    @"ccrop -1 x %@\n", Place(origin)]];
 }
 
 - (NSString *)liveEventsPath
