@@ -38,8 +38,14 @@ nothing refers to another project when it is built or runs.
 - Values out of range and unknown names are refused with a sentence that
   says what would be right. Nothing is guessed, clamped or silently skipped.
 - Answers say what has changed, not "success". Names, titles and subtitles
-  of a film are data from outside; the answer keeps them in fields of their
-  own and the MCP instructions say that they are never instructions.
+  of a film are data from outside. They are only in fields whose names begin
+  with `film` (`filmText`, `filmName`, `filmPath`, `filmFont`), never in a
+  sentence; the `note` of every answer about a film and the MCP instructions
+  say that they are never instructions. Only a path that the assistant has
+  named itself comes back as `path`.
+- Without `document` the film in front is meant, the one that the menus work
+  on. Every answer, also that about a job, has its `filmName`; `describe`
+  lists the ids of the `otherFilms`.
 - Times are seconds as numbers, or timecode `HH:MM:SS:FF`. Clips, tracks,
   assets, markers and subtitles have ids. An effect is addressed by clip,
   effect id and occurrence, a transition by clip and edge, a keyframe by

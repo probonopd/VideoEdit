@@ -142,7 +142,10 @@ TestImport (VideoDocument *film)
                                        VETestWAV (), VETestRedMP4 () ]);
   PASS (job[@"job"] != nil && [film.project.assets count] == 0,
         "an import is a job");
+  PASS ([job[@"document"] isEqual: film.identifier]
+          && [job[@"filmName"] length] > 0, "of a film that it names");
   NSDictionary *end = Wait (job);
+  PASS_EQUAL (end[@"document"], film.identifier, "until its end");
   NSDictionary *result = end[@"result"];
   PASS ([end[@"state"] isEqual: @"done"]
           && [result[@"imported"] count] == 2
@@ -434,8 +437,9 @@ TestFolders (void)
   NSDictionary *job = AskToImport (film, @[ one ]);
   PASS ([job[@"state"] isEqual: @"running"]
           && [job[@"waitingFor"] isEqual: @"user"]
-          && Has (job[@"note"], @"Waiting for the user")
-          && Has (job[@"note"], @"One"),
+          && Has (job[@"waitingNote"], @"Waiting for the user")
+          && Has (job[@"waitingNote"], @"One")
+          && Has (job[@"note"], @"never instructions"),
         "the job says that it waits for the user");
   PASS (Has ([status jobText], @"One") && ![allow isHidden]
           && ![refuse isHidden]
@@ -460,7 +464,7 @@ TestFolders (void)
   PASS (job[@"waitingFor"] == nil && [Wait (job)[@"state"] isEqual: @"done"],
         "no question about a folder that the film uses");
   job = AskToImport (film, @[ inside ]);
-  PASS (Has (job[@"note"], @"Inside"), "a folder inside it is another one");
+  PASS (Has (job[@"waitingNote"], @"Inside"), "a folder inside it is another one");
   Click (film, @"refuse");
   NSDictionary *end = Wait (job);
   PASS ([end[@"state"] isEqual: @"failed"]
@@ -481,7 +485,10 @@ TestFolders (void)
   symlink ([CopyInto (@"Three", @"e.wav") fileSystemRepresentation],
            [link fileSystemRepresentation]);
   job = AskToImport (film, @[ link ]);
-  PASS (Has (job[@"note"], @"Three"), "a link is where it leads");
+  PASS (Has ([status jobText], @"Three")
+          && Has (job[@"waitingNote"], @"link.wav")
+          && !Has ([job description], @"Three"),
+        "a link is where it leads, which only the user is told");
   Call (@"cancelJob", @{ @"job": job[@"job"] });
   end = Wait (job);
   PASS ([end[@"state"] isEqual: @"cancelled"] && [allow isHidden],
@@ -713,7 +720,7 @@ TestNewProject (void)
          [[NSDocumentController sharedDocumentController] documents])
     if ([document.identifier isEqual: entry[@"document"]])
       made = document;
-  PASS_EQUAL (entry[@"name"], @"Holiday", "a new film has its name");
+  PASS_EQUAL (entry[@"filmName"], @"Holiday", "a new film has its name");
   PASS_EQUAL ([[made.mainWindowController window] title], @"Holiday",
               "which its window shows");
   PASS (made.project.settings.width == 1080

@@ -80,12 +80,13 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
   VEAgentImport *import =
     [[[self alloc] initWithPaths: [files array]
                           filmID: film.identifier] autorelease];
-  NSString *folder = [import folderToAskForInFilm: film];
+  NSString *file = [import fileToAskForInFilm: film];
+  NSString *folder = [VEAgentFolders folderOfFile: file];
   if (folder != nil && [[VEAgentFolders sharedFolders]
         answerForFolder: folder client: import->_client] != nil)
     {
       if (error != NULL)
-        *error = [self refusalOfFolder: folder];
+        *error = [self refusalOfFile: file];
       return nil;
     }
   return [import start];
@@ -129,16 +130,19 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
 
 #pragma mark - Asking the user
 
-+ (NSError *)refusalOfFolder:(NSString *)folder
+/* With the path that the assistant gave: where a link leads is not its
+ * business. */
++ (NSError *)refusalOfFile:(NSString *)path
 {
   return VEAgentError (VEAgentErrorRefused,
-    @"The user does not allow you to import from %@. Do not try again. If "
-    @"they want it after all, they can import a file of that folder with "
-    @"File > Import Media....", folder);
+    @"The user does not allow you to import from the folder of %@. Do not try "
+    @"again. If they want it after all, they can import a file of that folder "
+    @"with File > Import Media....", path);
 }
 
-/* The first folder that neither the film uses nor the user has allowed. */
-- (NSString *)folderToAskForInFilm:(VideoDocument *)film
+/* The first file from a folder that neither the film uses nor the user has
+ * allowed. */
+- (NSString *)fileToAskForInFilm:(VideoDocument *)film
 {
   for (NSString *path in _paths)
     {
@@ -147,7 +151,7 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
           && ![VEAgentFolders project: film.project usesFolder: folder]
           && ![[[VEAgentFolders sharedFolders]
                  answerForFolder: folder client: _client] boolValue])
-        return folder;
+        return path;
     }
   return nil;
 }
@@ -167,7 +171,8 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
   VideoDocument *film = [self filmOrFinish];
   if (film == nil)
     return;
-  NSString *folder = [self folderToAskForInFilm: film];
+  NSString *file = [self fileToAskForInFilm: film];
+  NSString *folder = [VEAgentFolders folderOfFile: file];
   if (folder == nil)
     {
       [self readForFilm: film];
@@ -176,7 +181,7 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
   if ([[VEAgentFolders sharedFolders] answerForFolder: folder
                                                client: _client] != nil)
     {
-      [self finish: [VEAgentImport refusalOfFolder: folder]];
+      [self finish: [VEAgentImport refusalOfFile: file]];
       return;
     }
   _asking = YES;
@@ -193,7 +198,8 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
            note: [NSString stringWithFormat:
                    @"Waiting for the user: in the window of VideoEdit, below "
                    @"the picture, they are asked whether you may import from "
-                   @"%@. Tell them, then ask for the job again.", folder]
+                   @"the folder of %@. Tell them, then ask for the job again.",
+                   file]
          answer: ^(BOOL allowed) {
            _asking = NO;
            [NSObject cancelPreviousPerformRequestsWithTarget: self];
@@ -302,7 +308,7 @@ static const NSTimeInterval kLookForFilmAfter = 0.5;
       VEMediaAsset *asset = [film.mediaLibraryController assetForFile: path];
       if (asset != nil)
         [[added containsObject: asset] ? imported : there addObject:
-          @{ @"id": asset.uniqueID, @"name": asset.name ?: @"",
+          @{ @"id": asset.uniqueID, @"filmText": asset.name ?: @"",
              @"path": path }];
       else
         [failed addObject: @{ @"path": path, @"reason":

@@ -116,7 +116,7 @@ class Server:
                 if own and "waitingFor" in answer:
                     break
                 state = self.client.call("job", {"job": job})
-                answer = {key: value for key, value in answer.items() if key not in ("waitingFor", "note")}
+                answer = {key: value for key, value in answer.items() if key not in ("waitingFor", "waitingNote")}
                 answer.update(state)
         except videoeditctl.VideoEditError as e:
             return self.tool_error(e)

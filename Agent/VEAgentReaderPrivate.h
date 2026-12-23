@@ -16,7 +16,12 @@
 #import "VETrack.h"
 #import "VideoDocument.h"
 
-/* What the parts of the reader use of each other. */
+@class VEAgentFootage;
+
+/* What the parts of the reader use of each other.
+ *
+ * What the film or a file says itself, as opposed to VideoEdit, is only in
+ * fields whose names begin with "film", and every answer explains that. */
 
 /* A time as the answers give it: seconds, to the millisecond. */
 NSNumber *VEAgentTime (double seconds);
@@ -62,7 +67,7 @@ NSDictionary *VEAgentParameters (NSDictionary *properties,
              error:(NSError **)error;
 /* What a clip is, in a word: video, sound, picture or title. */
 + (NSString *)kindOfClip:(VEClip *)clip inProject:(VEProject *)project;
-/* { "name" } or { "text" }: words of the film, never ours. */
+/* { "filmText" }: the name or the text, words of the film and never ours. */
 + (NSDictionary *)wordsOfClip:(VEClip *)clip inProject:(VEProject *)project;
 @end
 
@@ -106,4 +111,8 @@ NSDictionary *VEAgentParameters (NSDictionary *properties,
 + (NSArray<NSDictionary *> *)analyzeMethods;
 + (id)analyze:(NSDictionary *)params document:(VideoDocument *)document
         error:(NSError **)error;
+/* What was found in the picture of a file when the clips were analyzed; nil
+ * when they were not. */
++ (NSDictionary *)keptPictureOfFile:(NSString *)path
+                         inFootage:(NSArray<VEAgentFootage *> *)footage;
 @end

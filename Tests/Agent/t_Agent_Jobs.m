@@ -110,7 +110,7 @@ main (void)
   PASS_EQUAL ([jobs shownJob], (@{ @"job": asking, @"title": @"May it?",
     @"explanation": @"Why" }), "a question is shown at once");
   PASS ([[jobs answerForJob: asking][@"waitingFor"] isEqual: @"user"]
-          && [[jobs answerForJob: asking][@"note"]
+          && [[jobs answerForJob: asking][@"waitingNote"]
                isEqual: @"Waiting for the user"],
         "the assistant is told what the job waits for");
   [jobs answerQuestionOfJob: asking allowed: YES];

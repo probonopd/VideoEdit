@@ -14,6 +14,7 @@
 #import "TimelineController.h"
 #import "VEAgentJobs.h"
 #import "VEAgentPictures.h"
+#import "VESubtitle.h"
 #import "VEEffect.h"
 #import "VEEffectCatalog.h"
 #import "VEMLTEngine.h"
@@ -54,10 +55,67 @@ static void Color(NSBitmapImageRep *rep, double x, double y, int color[3])
     color[c] = pixel[c];
 }
 
+@interface VEAgentReader (Testing)
++ (NSRect)placeOfSubtitle:(NSString *)text inFrame:(NSSize)frame;
+@end
+
+/* What is white in a picture, as parts of it. */
+static NSRect White(NSBitmapImageRep *rep)
+{
+  NSInteger left = [rep pixelsWide], top = [rep pixelsHigh];
+  NSInteger right = -1, bottom = -1;
+  for (NSInteger y = 0; y < [rep pixelsHigh]; y++)
+    for (NSInteger x = 0; x < [rep pixelsWide]; x++)
+      if ([rep bitmapData][y * [rep bytesPerRow]
+                           + x * [rep samplesPerPixel]] > 200)
+        {
+          left = MIN(left, x), right = MAX(right, x);
+          top = MIN(top, y), bottom = MAX(bottom, y);
+        }
+  double w = [rep pixelsWide], h = [rep pixelsHigh];
+  return NSMakeRect(left / w, top / h, (right - left) / w, (bottom - top) / h);
+}
+
+/* Where texts are is calculated, and has to be where they are drawn. */
+static void TestPlaces(void)
+{
+  VideoDocument *document = VEReadingDocument();
+  VEProject *project = document.project;
+  project.settings.width = 1280;
+  project.settings.height = 720;
+  VEReadingTitle(document, @" ", 0, 10);
+  NSString *longest = @"A line that is so long that it does not go into the "
+    @"width of the frame and that is broken by whoever draws it";
+  NSArray *lines = @[ @"What is said here", @"Two lines of it\nXylophone",
+                      longest ];
+  for (NSUInteger i = 0; i < 3; i++)
+    [project addSubtitle: [VESubtitle subtitleWithStart: i * 3 end: i * 3 + 2
+                                                   text: lines[i]]];
+  for (NSUInteger i = 0; i < 3; i++)
+    {
+      NSError *error = nil;
+      NSRect drawn = White(Read(VEReading(document, @"getPicture",
+        @{ @"time": @(i * 3 + 1), @"width": @1280 }, &error)));
+      NSRect said = [VEAgentReader placeOfSubtitle: lines[i]
+                                           inFrame: NSMakeSize(1280, 720)];
+      said = NSMakeRect(NSMinX(said) / 1280, NSMinY(said) / 720,
+                        NSWidth(said) / 1280, NSHeight(said) / 720);
+      PASS(fabs(NSMinX(drawn) - NSMinX(said)) < 0.05
+           && fabs(NSMaxX(drawn) - NSMaxX(said)) < 0.05
+           && fabs(NSMinY(drawn) - NSMinY(said)) < 0.03
+           && fabs(NSMaxY(drawn) - NSMaxY(said)) < 0.03,
+           "a subtitle is where it is said: drawn %s, said %s",
+           [NSStringFromRect(drawn) UTF8String],
+           [NSStringFromRect(said) UTF8String]);
+    }
+  VEReadingEnd(document);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   [NSApplication sharedApplication];
+  TestPlaces();
   VideoDocument *document = VEReadingDocument();
   VEProject *project = document.project;
   project.settings.width = 1280;

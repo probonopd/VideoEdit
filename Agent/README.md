@@ -102,7 +102,7 @@ when it starts; without one each connection is a session.
 Longer work answers with `{"job": ..., "state": "running", "progress": 0.2}`;
 the method `job` says how far it is and has the result at the end, `cancelJob`
 stops it. While the user is asked something it has `waitingFor`: `user` and a
-`note`. A job that was `cancelled` has `cancelledBy`: `user` or `assistant`.
+`waitingNote`. A job that was `cancelled` has `cancelledBy`: `user` or `assistant`.
 Whoever adds a job tells `VEAgentJobs` with `showJob:title:` what the user
 sees of it; for the methods of `VEAgentReader` the controller does that.
 

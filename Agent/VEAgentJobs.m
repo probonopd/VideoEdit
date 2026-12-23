@@ -330,7 +330,7 @@ VENow (void)
   if (job->_question != nil)
     {
       answer[@"waitingFor"] = @"user";
-      answer[@"note"] = job->_note;
+      answer[@"waitingNote"] = job->_note;
     }
   if ([job->_state isEqualToString: @"cancelled"])
     answer[@"cancelledBy"] = job->_cancelledByUser ? @"user" : @"assistant";
