@@ -53,7 +53,7 @@ below.
 | Keep the sound and show other pictures | pass | pass | pass | pass | pass | - | Drag the picture to V2, the storyline closes up |
 | Crop | pass | pass | pass | pass | pass | pass | Clip > Effects > Transform; leaves a black border |
 | Brighten, match the look of two shots | pass | pass | pass | pass | - | - | Clip > Effects > Match Color to Previous Clip and White Balance |
-| Black and white | pass | pass | pass | pass | pass | - | Clip > Effects > Looks > Black and White, with an amount |
+| Black and white | pass | pass | pass | pass | pass | pass | Clip > Effects > Looks > Black and White, with an amount |
 | Picture in picture | part | pass | pass | pass | pass | pass | Drag to V2, then Scale and Position, which are typed as numbers |
 | Blur | pass | pass | pass | pass | pass | pass | |
 | Steady a shaky shot | pass | pass | - | - | pass | - | Stabilization is stored; the test shots do not shake, so the result was not judged |
@@ -103,7 +103,7 @@ below.
 | Journey | Find | Do | See | Undo | Keep | Export | Finding |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | For the web, 720p | pass | pass | pass | n.a. | n.a. | pass | Size, rate and length are right |
-| For a phone held upright | part | part | pass | n.a. | pass | part | The export makes 1080 x 1920, but upright shots stand small in a wide film, J28 |
+| For a phone held upright | pass | pass | pass | pass | pass | pass | Frame Size in the project's inspector page; Clip > Spatial Conform |
 | Sound only | pass | pass | pass | n.a. | n.a. | pass | Written as .m4a |
 | Chapters | part | pass | pass | pass | pass | pass | One marker at 4 s gives "Beginning" and its own chapter; behind More Settings |
 | Watermark | part | pass | - | n.a. | n.a. | pass | Behind More Settings; the viewer does not show it |
