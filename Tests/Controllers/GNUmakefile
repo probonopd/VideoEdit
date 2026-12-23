@@ -101,6 +101,9 @@ ifneq ($(youtube),no)
 TEST_TOOL_NAME += t_Controllers_UploadPanel
 t_Controllers_UploadPanel_OBJC_FILES = t_Controllers_UploadPanel.m \
 	../Upload/VEUploadTestServer.m
+TEST_TOOL_NAME += t_Controllers_LiveStream
+t_Controllers_LiveStream_OBJC_FILES = t_Controllers_LiveStream.m \
+	../Upload/VEUploadTestServer.m
 endif
 
 -include GNUmakefile.preamble

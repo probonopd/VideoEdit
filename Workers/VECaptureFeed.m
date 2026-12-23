@@ -337,6 +337,20 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
             [@"output_ts_offset=" stringByAppendingString: Seconds(offset)] ];
 }
 
+/* The same muxers for everything that is sent into the pipes, so that the
+ * times of the film and of the still picture mean the same. */
+- (NSString *)teeOutputIntoPipe:(NSString *)name offset:(double)offset
+{
+  NSMutableString *output = [NSMutableString stringWithString: @"[f=fifo"];
+  NSArray *dropping = [self droppingOptionsWithOffset: offset];
+  for (NSUInteger i = 0; i + 1 < [dropping count]; i += 2)
+    [output appendFormat: @":%@=%@", dropping[i], dropping[i + 1]];
+  /* Whatever happens to it, the file goes on. */
+  [output appendFormat: @":onfail=ignore]%@",
+          [VECaptureFeed teeEscaped: [self pathOfPipe: name]]];
+  return output;
+}
+
 - (NSArray<NSString *> *)pictureOutputForFile:(NSString *)file
                                     container:(NSArray<NSString *> *)options
                                    startingAt:(double)epoch
@@ -347,13 +361,8 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
            [options[i] substringFromIndex: 1], options[i + 1]];
   [first appendFormat: @"]%@", [VECaptureFeed teeEscaped: file]];
 
-  NSMutableString *second = [NSMutableString stringWithString: @"[f=fifo"];
-  NSArray *dropping = [self droppingOptionsWithOffset: epoch - _epoch];
-  for (NSUInteger i = 0; i + 1 < [dropping count]; i += 2)
-    [second appendFormat: @":%@=%@", dropping[i], dropping[i + 1]];
-  /* Whatever happens to it, the file goes on. */
-  [second appendFormat: @":onfail=ignore]%@",
-          [VECaptureFeed teeEscaped: [self pathOfPipe: @"picture.in"]]];
+  NSString *second = [self teeOutputIntoPipe: @"picture.in"
+                                      offset: epoch - _epoch];
   /* Both take the same packets, and Matroska wants the header of the
    * codec apart from them. */
   return @[ @"-flags", @"+global_header", @"-f", @"tee",
@@ -378,13 +387,9 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
         @"[feed1][feed2]amix=inputs=2:normalize=0[feed]",
         [inputs[0] intValue], filter, [inputs[1] intValue], filter],
       @"-map", @"[feed]" ]];
-  [arguments addObjectsFromArray: @[ @"-c:a", @"aac", @"-b:a", kHopSound,
-                                     @"-f", @"fifo" ]];
-  NSArray *dropping = [self droppingOptionsWithOffset: epoch - _epoch];
-  for (NSUInteger i = 0; i + 1 < [dropping count]; i += 2)
-    [arguments addObjectsFromArray: @[
-      [@"-" stringByAppendingString: dropping[i]], dropping[i + 1] ]];
-  [arguments addObject: [self pathOfPipe: @"sound.in"]];
+  [arguments addObjectsFromArray: @[
+    @"-c:a", @"aac", @"-b:a", kHopSound, @"-f", @"tee",
+    [self teeOutputIntoPipe: @"sound.in" offset: epoch - _epoch] ]];
   return arguments;
 }
 
@@ -435,36 +440,42 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
       NSString *distance = [NSString stringWithFormat: @"%d",
                                      [rate intValue] * 2];
       NSString *picture = [self lastPictureOfFile: film];
+      /* Never ahead of the clock (FFmpeg would begin with half a second
+       * at once): the times of the film that follows must not lie before
+       * those of the still. */
       NSMutableArray *arguments = [NSMutableArray arrayWithObjects:
         @"-hide_banner", @"-loglevel", @"error", @"-nostats", @"-y", nil];
       if (picture != nil)
         [arguments addObjectsFromArray: @[
-          @"-re", @"-loop", @"1", @"-framerate", rate, @"-i", picture ]];
+          @"-readrate", @"1", @"-readrate_initial_burst", @"0",
+          @"-loop", @"1", @"-framerate", rate, @"-i", picture ]];
       else
         {
           if (size.width < 2 || size.height < 2)
             size = NSMakeSize(1280, 720);
           [arguments addObjectsFromArray: @[
-            @"-re", @"-f", @"lavfi", @"-i", [NSString stringWithFormat:
+            @"-readrate", @"1", @"-readrate_initial_burst", @"0",
+          @"-f", @"lavfi", @"-i", [NSString stringWithFormat:
               @"color=c=black:s=%dx%d:r=%@", (int)size.width / 2 * 2,
               (int)size.height / 2 * 2, rate] ]];
         }
       if (_hasSound)
         [arguments addObjectsFromArray: @[
-          @"-re", @"-f", @"lavfi", @"-i", @"anullsrc=r=48000:cl=stereo" ]];
-      NSString *offset = Seconds([self time]);
+          @"-readrate", @"1", @"-readrate_initial_burst", @"0",
+          @"-f", @"lavfi", @"-i", @"anullsrc=r=48000:cl=stereo" ]];
+      double offset = [self time];
       [arguments addObjectsFromArray: @[
         @"-map", @"0:v", @"-vf", kStillFilter,
         @"-c:v", @"libx264", @"-preset", @"ultrafast", @"-g", distance,
         @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
         @"-colorspace", @"bt709", @"-color_range", @"tv",
-        @"-output_ts_offset", offset, @"-f", @"mpegts",
-        [self pathOfPipe: @"picture.in"] ]];
+        @"-f", @"tee",
+        [self teeOutputIntoPipe: @"picture.in" offset: offset] ]];
       if (_hasSound)
         [arguments addObjectsFromArray: @[
           @"-map", @"1:a", @"-c:a", @"aac", @"-b:a", kHopSound,
-          @"-output_ts_offset", offset, @"-f", @"mpegts",
-          [self pathOfPipe: @"sound.in"] ]];
+          @"-f", @"tee",
+          [self teeOutputIntoPipe: @"sound.in" offset: offset] ]];
       _still = [VECaptureProcess new];
       if (![_still launch: arguments log: nil])
         {
@@ -482,8 +493,9 @@ static const NSUInteger kKept = 24 * 1024 * 1024;
     {
       if (_still == nil)
         return;
-      /* It writes no file, so nothing has to be completed. */
-      [_still killNow];
+      /* Really gone before anything else is sent: two that send at once
+       * would mix their times. It ends at once when asked. */
+      [_still waitForEnd];
       [_still release];
       _still = nil;
     }

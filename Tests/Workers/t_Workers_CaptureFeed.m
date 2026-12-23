@@ -212,7 +212,8 @@ static void CheckArgumentsWithFeed(void)
   PASS([mix hasPrefix: @"[1:a]aselect"]
        && [mix hasSuffix: @"amix=inputs=2:normalize=0[feed]"]
        && [[rest lastObject] hasSuffix: @"sound.in"]
-       && [rest containsObject: @"-drop_pkts_on_overflow"],
+       && [[rest lastObject] rangeOfString:
+            @"drop_pkts_on_overflow=1"].location != NSNotFound,
        "voice and computer sound are mixed for the feed only");
   PASS([[rest componentsJoinedByString: @" "] rangeOfString:
          @"output_ts_offset="].location != NSNotFound,

@@ -27,7 +27,11 @@
   int _status;
   BOOL _ended;
   BOOL _asked;
+  NSMutableDictionary *_values;
 }
+
+@synthesize niceness = _niceness;
+@synthesize keepsValues = _keepsValues;
 
 #pragma mark - The level
 
@@ -70,6 +74,7 @@
   [_output release];
   [_link release];
   [_lock release];
+  [_values release];
   [super dealloc];
 }
 
@@ -92,7 +97,12 @@ static NSString * const kWrapper =
   _input = [[NSPipe pipe] retain];
   _output = [[NSPipe pipe] retain];
   [_task setLaunchPath: @"/bin/sh"];
-  [_task setArguments: [@[ @"-c", kWrapper, ffmpeg ]
+  NSString *wrapper = _niceness > 0
+    ? [kWrapper stringByReplacingOccurrencesOfString: @"{ \"$0\""
+         withString: [NSString stringWithFormat: @"{ nice -n %d \"$0\"",
+                               _niceness]]
+    : kWrapper;
+  [_task setArguments: [@[ @"-c", wrapper, ffmpeg ]
                           arrayByAddingObjectsFromArray: arguments]];
   [_task setStandardInput: _input];
   [_task setStandardOutput: _output];
@@ -150,7 +160,16 @@ static NSString * const kWrapper =
 {
   double level = [VECaptureProcess levelFromLine: line];
   BOOL ends = [line hasPrefix: @"exit="];
+  NSRange equals = _keepsValues ? [line rangeOfString: @"="]
+                                : NSMakeRange(NSNotFound, 0);
   [_lock lock];
+  if (equals.location != NSNotFound)
+    {
+      if (_values == nil)
+        _values = [NSMutableDictionary new];
+      _values[[line substringToIndex: equals.location]] =
+        [line substringFromIndex: NSMaxRange(equals)];
+    }
   if (!isnan(level))
     {
       _level = level;
@@ -162,6 +181,14 @@ static NSString * const kWrapper =
       _ended = YES;
     }
   [_lock unlock];
+}
+
+- (NSString *)valueNamed:(NSString *)name
+{
+  [_lock lock];
+  NSString *value = [[_values[name] retain] autorelease];
+  [_lock unlock];
+  return value;
 }
 
 - (BOOL)hasEnded

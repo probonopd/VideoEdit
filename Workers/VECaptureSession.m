@@ -351,6 +351,8 @@ static const double kBetweenMoves = 0.15;
 
 - (BOOL)launchPart:(NSError **)error
 {
+  /* First: it takes a moment, and the lead-in counts from now. */
+  [self endStill];
   double start = Now() + [VECaptureSession leadIn];
   int number = (int)[_starts count] + 1;
   VECaptureProcess *part = [VECaptureProcess new];
@@ -365,7 +367,6 @@ static const double kBetweenMoves = 0.15;
       moved.window = source.window;
       _setup.source = moved;
     }
-  [self endStill];
   BOOL launched =
     [part launch: [VECaptureSession argumentsForSetup: _setup
                                            startingAt: start

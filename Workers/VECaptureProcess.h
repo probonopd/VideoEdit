@@ -14,6 +14,14 @@
 /* The log gets what FFmpeg has to say; nil for nowhere. */
 - (BOOL)launch:(NSArray<NSString *> *)arguments log:(NSString *)log;
 
+/* To be set before -launch:log:. Above 0 FFmpeg gives way to other
+ * programs by that much (nice). */
+@property (nonatomic, assign) int niceness;
+/* Keeps the last value of every "name=value" line that FFmpeg prints, as
+ * its -progress does. */
+@property (nonatomic, assign) BOOL keepsValues;
+- (NSString *)valueNamed:(NSString *)name;
+
 /* Something typed at FFmpeg while it runs. */
 - (void)send:(NSString *)text;
 
