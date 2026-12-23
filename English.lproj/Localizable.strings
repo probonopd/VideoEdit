@@ -1411,6 +1411,7 @@
 "AI Agent Control: On" = "AI Agent Control: On";
 "AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
+"Export %@" = "Export %@";
 "AI agent: %@" = "AI agent: %@";
 "Undo %@" = "Undo %@";
 "The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
@@ -1419,3 +1420,7 @@
 "Another VideoEdit is already connected to AI agents. Only one at a time can be." = "Another VideoEdit is already connected to AI agents. Only one at a time can be.";
 "The socket %@ cannot be opened: %s." = "The socket %@ cannot be opened: %s.";
 "The path of the socket is too long: %@" = "The path of the socket is too long: %@";
+
+/* Export */
+"at most %.0f MB" = "at most %.0f MB";
+"The frame could not be drawn." = "The frame could not be drawn.";

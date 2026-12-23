@@ -18,6 +18,8 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
+#include <errno.h>
 #include <unistd.h>
 
 @interface Echo : NSObject <VEAgentServerDelegate>
@@ -175,6 +177,57 @@ TestConnections (NSString *path, VEAgentServer *server)
   close (fd);
 }
 
+/* What another user on this computer gets, once the folder and the socket
+ * let them in: 0 when the connection is closed on them. */
+static int
+AskAsSomebodyElse (const char *path)
+{
+  static const char request[] = "{\"id\":1,\"method\":\"echo\"}\n";
+  struct sockaddr_un address;
+  struct timeval limit = { 5, 0 };
+  char answer;
+  memset (&address, 0, sizeof address);
+  address.sun_family = AF_UNIX;
+  strncpy (address.sun_path, path, sizeof address.sun_path - 1);
+  int fd = socket (AF_UNIX, SOCK_STREAM, 0);
+  setsockopt (fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
+  if (setuid (65534) != 0
+      || connect (fd, (struct sockaddr *) &address, sizeof address) != 0)
+    return 2;
+  /* It may be closed already. */
+  if (send (fd, request, sizeof request - 1, MSG_NOSIGNAL) < 0)
+    return 0;
+  ssize_t got = read (fd, &answer, 1);
+  if (got > 0)
+    return 1;
+  return got == 0 || errno == ECONNRESET ? 0 : 3;
+}
+
+static void
+TestOtherUser (NSString *folder, NSString *path, Echo *echo)
+{
+  if (geteuid () != 0)
+    {
+      NSLog (@"Not root: a connection of another user is not tried");
+      return;
+    }
+  const char *name = [path fileSystemRepresentation];
+  chmod ([folder fileSystemRepresentation], 0755);
+  chmod (name, 0666);
+  int before = echo->carriedOut, status = -1;
+  pid_t child = fork ();
+  if (child == 0)
+    _exit (AskAsSomebodyElse (name));
+  while (waitpid (child, &status, WNOHANG) == 0)
+    VETestRun (0.02);
+  PASS (WIFEXITED (status) && WEXITSTATUS (status) == 0,
+        "the connection of another user is closed without an answer (%d)",
+        WEXITSTATUS (status));
+  PASS (echo->carriedOut == before, "and nothing is carried out for them");
+  chmod (name, 0600);
+  chmod ([folder fileSystemRepresentation], 0700);
+}
+
 int
 main (void)
 {
@@ -195,6 +248,7 @@ main (void)
           && (info.st_mode & 0777) == 0700, "so is its folder");
 
   TestRequests (path, echo, server);
+  TestOtherUser (folder, path, echo);
   TestBusy (path, echo, server);
   TestConnections (path, server);
 

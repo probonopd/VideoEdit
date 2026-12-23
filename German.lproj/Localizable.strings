@@ -1411,6 +1411,7 @@
 "AI Agent Control: On" = "KI-Agenten: Ein";
 "AI Agent Control: Not Connected" = "KI-Agenten: Nicht verbunden";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern. Jede Änderung lässt sich widerrufen. Klicken Sie, um das in den Einstellungen auszuschalten.";
+"Export %@" = "%@ exportieren";
 "AI agent: %@" = "KI-Agent: %@";
 "Undo %@" = "%@ widerrufen";
 "The folder %@ cannot be made: %s." = "Der Ordner %@ lässt sich nicht anlegen: %s.";
@@ -1419,3 +1420,7 @@
 "Another VideoEdit is already connected to AI agents. Only one at a time can be." = "Ein anderes VideoEdit ist schon mit KI-Agenten verbunden. Das kann immer nur eines sein.";
 "The socket %@ cannot be opened: %s." = "Der Socket %@ lässt sich nicht öffnen: %s.";
 "The path of the socket is too long: %@" = "Der Pfad des Sockets ist zu lang: %@";
+
+/* Export */
+"at most %.0f MB" = "höchstens %.0f MB";
+"The frame could not be drawn." = "Das Bild konnte nicht gezeichnet werden.";
