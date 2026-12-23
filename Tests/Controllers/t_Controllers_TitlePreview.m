@@ -271,6 +271,28 @@ int main(void)
        "the preview shows both lines (%lu -> %lu rows)",
        (unsigned long)rowsBefore.length, (unsigned long)rowsAfter.length);
 
+  /* Credits take the time that it takes to read them. */
+  {
+    NSString *before = [[[textView string] copy] autorelease];
+    PASS([[panel createOrUpdateClip] timelineDuration] == 5.0,
+         "a title is five seconds long");
+    [panel setValue: @5.0 forKey: @"selectedAnimationDuration"];
+    [panel setValue: [NSFont boldSystemFontOfSize: 96] forKey: @"selectedFont"];
+    double two = [[panel createOrUpdateClip] timelineDuration];
+    NSMutableArray *names = [NSMutableArray array];
+    for (int i = 0; i < 30; i++)
+      [names addObject: @"Somebody"];
+    [textView setString: [names componentsJoinedByString: @"\n"]];
+    double thirty = [[panel createOrUpdateClip] timelineDuration];
+    PASS(two >= 8.0 && two <= 12.0 && thirty > two * 2.0 && thirty < 60.0,
+         "credits are longer the more there are (%g s, %g s)", two, thirty);
+    [textView setString: @"Somebody"];
+    PASS([[panel createOrUpdateClip] timelineDuration] == 5.0,
+         "a single line does not roll");
+    [panel setValue: @0.0 forKey: @"selectedAnimationDuration"];
+    [textView setString: before];
+  }
+
   /* The motion popup shows the chosen motion's name, not a check mark in
    * front of it. */
   {

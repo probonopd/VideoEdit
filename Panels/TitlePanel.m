@@ -72,6 +72,9 @@
 
 @end
 
+/* How long a title is, and how long a line of credits is in the picture. */
+static const double kTitleSeconds = 5.0;
+static const double kSecondsAcrossFrame = 7.0;
 static const CGFloat kTextAreaHeight = 58;
 /* The style a new title starts from. */
 static NSString * const kDefaultStyleID = @"centered-title";
@@ -676,6 +679,20 @@ static NSString * const kDefaultStyleID = @"centered-title";
   return payload;
 }
 
+/* Several lines that move are credits: they come in below the frame and are
+ * gone above it, at a pace at which each of them can be read. */
+- (double)secondsForPayload:(NSDictionary *)payload
+{
+  if ([payload[VETitleAnimationDurationKey] doubleValue] <= 0.0
+      || [payload[VETitleTextKey] rangeOfString: @"\n"].location == NSNotFound)
+    return kTitleSeconds;
+  double height = [VETitleRenderer heightOfTextInTitlePayload: payload
+                                                    frameSize: _frameSize
+                                                   pixelScale: 1.0];
+  return MAX(kTitleSeconds,
+             round(kSecondsAcrossFrame * (1.0 + height / _frameSize.height)));
+}
+
 /* A fresh title clip from what the panel shows. An existing clip is left
  * alone here: its new look travels to the delegate, which puts it on the
  * command stack. */
@@ -683,9 +700,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
 {
   NSDictionary *payload = [self currentPayload];
 
-
   VEClip *clip = [VEClip titleClipWithText: payload[VETitleTextKey]
-                           durationSeconds: 5.0];
+                           durationSeconds: [self secondsForPayload: payload]];
   clip.titlePayload = payload;
   clip.autoMotionPreset = _selectedMotionPreset;
   return clip;
