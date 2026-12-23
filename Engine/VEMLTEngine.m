@@ -93,6 +93,7 @@
    * of Play. */
   VEMLTEngine *_audioEngine;
   mlt_consumer _audioConsumer;
+  double _playbackVolume;
 
   /* Pictures made for the viewer by frame number, the one used last at
    * the end of the order; emptied by everything that changes the film or
@@ -126,6 +127,7 @@ static NSError *VEMissingServiceError(NSString *service)
   self = [super init];
   if (self)
     {
+      _playbackVolume = 1.0;
       _clipProducers = [[NSMutableArray alloc] init];
       _playlists = [[NSMutableArray alloc] init];
       _listeners = [[NSMutableArray alloc] init];
@@ -2393,6 +2395,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
    * has no reason to need low latency the way live monitoring would, so
    * the buffer is doubled instead of chased frame by frame. */
   mlt_properties_set_int(cp, "audio_buffer", 4096);
+  mlt_properties_set_double(cp, "volume", _playbackVolume);
 
   int frame = VEFrameForSeconds(seconds, _audioEngine->_fps);
   mlt_producer_seek(MLT_TRACTOR_PRODUCER(_audioEngine->_tractor), frame);
@@ -2409,6 +2412,14 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
   _audioConsumer = consumer;
   return YES;
+}
+
+- (void)setPlaybackVolume:(double)volume
+{
+  _playbackVolume = volume;
+  if (_audioConsumer != NULL)
+    mlt_properties_set_double(mlt_consumer_properties(_audioConsumer),
+                              "volume", volume);
 }
 
 - (void)stopAudioPlayback

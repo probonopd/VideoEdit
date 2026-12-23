@@ -27,6 +27,16 @@
                            pressure: 0.0]];
 }
 
+/* What Tab goes to may be out of sight in a scrolled part of the window. */
+- (void)scrollToFocusOf:(NSWindow *)window
+{
+  id focus = [window firstResponder];
+  if ([focus isKindOfClass: [NSTextView class]] && [focus isFieldEditor])
+    focus = [focus delegate];
+  if ([focus isKindOfClass: [NSControl class]])
+    [focus scrollRectToVisible: NSInsetRect([focus bounds], -4.0, -4.0)];
+}
+
 - (void)sendEvent:(NSEvent *)event
 {
   NSEventType type = [event type];
@@ -35,7 +45,17 @@
     && [[event window] level] == NSPopUpMenuWindowLevel;
   if (type == NSScrollWheel || onToolTip)
     [self hideToolTipsExceptIn: onToolTip ? [event window] : nil];
+  BOOL tab = type == NSKeyDown
+    && ([[event charactersIgnoringModifiers] isEqualToString: @"\t"]
+        || [[event charactersIgnoringModifiers] isEqualToString: @"\031"]);
+  /* Tab goes to every control: windows that were filled or rebuilt after
+   * they came up have no order of their own, or that of controls that are
+   * gone. */
+  if (tab)
+    [[event window] recalculateKeyViewLoop];
   [super sendEvent: event];
+  if (tab)
+    [self scrollToFocusOf: [event window]];
 }
 
 @end

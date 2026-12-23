@@ -91,6 +91,10 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
  * environment) - the picture keeps playing either way. */
 - (BOOL)startAudioPlaybackAtTime:(double)seconds;
 
+/* How loud that is, from 0 to 1, also while it plays. It changes neither
+ * the project nor what is exported. */
+- (void)setPlaybackVolume:(double)volume;
+
 /* Silences whatever -startAudioPlaybackAtTime: started; a harmless no-op
  * when nothing is playing. */
 - (void)stopAudioPlayback;

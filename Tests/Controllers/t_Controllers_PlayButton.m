@@ -17,6 +17,7 @@
 #import "ViewerController.h"
 #import "VEProject.h"
 #import "VETimeline.h"
+#import "TimelineController.h"
 #import "VEClip.h"
 #import "VERecoveryStore.h"
 
@@ -49,6 +50,7 @@ int main(void)
   NSToolbarItem *play = [window toolbar: nil
                    itemForItemIdentifier: @"Play"
                willBeInsertedIntoToolbar: YES];
+  [document.timelineController syncEngineWithTimeline];
   [viewer showTimelineAtTime: 0.0];
 
   PASS_EQUAL(play.label, @"Play", "the item says Play while stopped");

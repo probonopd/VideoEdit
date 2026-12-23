@@ -86,14 +86,12 @@ static const CGFloat kRangeButtonWidth = 64.0;
 - (void)stepForward:(id)sender;
 - (void)gotoEnd:(id)sender;
 - (void)seekChanged:(id)sender;
+- (double)frameNearest:(double)time;
 - (void)volumeChanged:(id)sender;
 - (void)toggleFullscreen:(id)sender;
 - (void)setInPointAction:(id)sender;
 - (void)setOutPointAction:(id)sender;
 - (void)addAssetToTimelineAction:(id)sender;
-- (void)togglePiP:(id)sender;
-- (void)pipTick:(NSTimer *)timer;
-- (void)exitPiP;
 - (VEViewerFrameView *)frameView;
 - (void)updateInOutButtons;
 @end
@@ -117,7 +115,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSTextField *_timeField;
   NSSlider *_volumeSlider;
   NSButton *_fullscreenButton;
-  NSButton *_pipButton;
   NSView *_inOutBar;
   NSButton *_setInButton;
   NSButton *_setOutButton;
@@ -149,9 +146,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   BOOL _previewScaleSettled;    /* a coarser picture does not help */
 
   NSWindow *_fullscreenWindow;
-  NSWindow *_pipWindow;
-  NSImageView *_pipImageView;
-  NSTimer *_pipTimer;
   VEMediaAsset *_currentAsset;
 }
 
@@ -258,7 +252,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     }
 
   _sourceMode = YES;
-  _duration = [_engine duration];
+  _duration = [self durationOfFilm];
   _position = 0.0;
   _inPointSet = NO;
   _outPointSet = NO;
@@ -284,6 +278,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [self notifyRangeChanged];
 }
 
+/* The engine keeps one black frame for a film with nothing in it. */
+- (double)durationOfFilm
+{
+  double duration = [_engine duration];
+  return duration * [_engine frameRate] > 1.5 ? duration : 0.0;
+}
+
 - (void)showTimelineAtTime:(double)seconds
 {
   [self pausePlayback];
@@ -293,7 +294,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
   [self ensureEngine];
   _sourceMode = NO;
-  _duration = [_engine duration];
+  _duration = [self durationOfFilm];
   _position = MIN(MAX(seconds, 0.0), _duration);
   _inPoint = 0.0;
   _outPoint = _duration;
@@ -310,7 +311,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 {
   if (_sourceMode)
     return;
-  _duration = [_engine duration];
+  _duration = [self durationOfFilm];
   _outPoint = _duration;
   _position = MIN(_position, _duration);
   [self updateTransportRange];
@@ -452,6 +453,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_seekBar setTarget: self];
   [_seekBar setAction: @selector(seekChanged:)];
   [_seekBar setAutoresizingMask: NSViewWidthSizable];
+  [_seekBar setToolTip: _(@"Drag the playhead to look through the film")];
   [_rootView addSubview: _seekBar];
   [_seekBar release];
 
@@ -491,9 +493,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_volumeSlider setContinuous: YES];
   [_volumeSlider setTarget: self];
   [_volumeSlider setAction: @selector(volumeChanged:)];
-  /* The engine facade exposes no audio control yet; keep the user's value
-   * so it can be applied the moment the facade grows one. */
-  _volumeSlider.toolTip = _(@"Volume");
+  _volumeSlider.toolTip = _(@"How loud the film plays here. The film itself and the export stay as they are");
 
   NSArray *barControls = @[ _beginButton, _backButton, _playButton,
                             _forwardButton, _endButton, _fullscreenButton,
@@ -760,6 +760,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   /* Started at the same moment the picture's own clock is; a failure
    * here (no audio device, e.g. in a headless test) leaves the picture
    * playing silently rather than stopping playback altogether. */
+  [_engine setPlaybackVolume: _volume];
   [_engine startAudioPlaybackAtTime: _position];
   [self updateProblem];
 
@@ -936,7 +937,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)seekChanged:(id)sender
 {
   (void)sender;
-  double position = [_seekBar doubleValue];
+  double position = [self frameNearest: [_seekBar doubleValue]];
   if ([self isPlaying])
     {
       /* Restart the clock from the new spot instead of fighting the drag. */
@@ -953,18 +954,29 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)volumeChanged:(id)sender
 {
   _volume = [(NSSlider *) sender doubleValue];
+  [_engine setPlaybackVolume: _volume];
 }
 
 #pragma mark - Range actions
+
+/* The picture that is shown lasts one frame; a mark or a seek between two
+ * frames would cut where nothing begins. */
+- (double)frameNearest:(double)time
+{
+  double fps = [_engine frameRate];
+  return round(time * fps) / fps;
+}
 
 - (void)setInPointAction:(id)sender
 {
   (void)sender;
   if (!_sourceMode)
     return;
-  /* Toggle: clicking Set In again unsets the point. A set flag (not the
-   * value) tracks this, so position 0 remains a valid in point. */
-  if (_inPointSet)
+  /* Pressed again at the same place it takes the mark away, elsewhere it
+   * moves it. A set flag (not the value) tracks this, so position 0
+   * remains a valid in point. */
+  double mark = MIN([self frameNearest: _position], _outPoint);
+  if (_inPointSet && fabs(mark - _inPoint) < 0.001)
     {
       _inPointSet = NO;
       _inPoint = 0.0;
@@ -972,7 +984,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   else
     {
       _inPointSet = YES;
-      _inPoint = MIN(_position, _outPoint);
+      _inPoint = mark;
     }
   [self rememberMarkedRange];
   [self updateRangeDisplay];
@@ -985,9 +997,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   (void)sender;
   if (!_sourceMode)
     return;
-  /* Toggle: clicking Set Out again unsets the point. A set flag (not the
-   * value) tracks this, so the clip end remains a valid out point. */
-  if (_outPointSet)
+  double mark = MAX([self frameNearest: _position], _inPoint);
+  if (_outPointSet && fabs(mark - _outPoint) < 0.001)
     {
       _outPointSet = NO;
       _outPoint = _duration;
@@ -995,7 +1006,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   else
     {
       _outPointSet = YES;
-      _outPoint = MAX(_position, _inPoint);
+      _outPoint = MIN(mark, _duration);
     }
   [self rememberMarkedRange];
   [self updateRangeDisplay];
@@ -1141,99 +1152,6 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 - (void)setSafeAreaMode:(VESafeAreaMode)mode
 {
   [_frameView setSafeAreaMode: mode];
-}
-
-#pragma mark - Picture-in-Picture
-
-- (void)togglePiP:(id)sender
-{
-  (void)sender;
-  if (_pipWindow)
-    [self exitPiP];
-  else
-    [self enterPiP];
-}
-
-- (void)enterPiP
-{
-  if (_pipWindow)
-    return;
-
-  [self ensureEngine];
-
-  NSRect screenFrame = [[NSScreen mainScreen] visibleFrame];
-  CGFloat pipW = 320;
-  CGFloat pipH = 180;
-  CGFloat margin = 20;
-  NSRect pipFrame = NSMakeRect(screenFrame.origin.x + screenFrame.size.width - pipW - margin,
-                               screenFrame.origin.y + margin,
-                               pipW, pipH);
-
-  NSWindow *window =
-    [[NSWindow alloc] initWithContentRect: pipFrame
-                                styleMask: NSBorderlessWindowMask
-                                  backing: NSBackingStoreBuffered
-                                    defer: NO];
-  [window setLevel: NSFloatingWindowLevel];
-  [window setBackgroundColor: [NSColor blackColor]];
-  [window setOpaque: YES];
-  [window setHasShadow: YES];
-
-  NSView *contentView = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, pipW, pipH)];
-  [[window contentView] addSubview: contentView];
-  [contentView release];
-
-  [window makeKeyAndOrderFront: self];
-
-  _pipWindow = window;
-  _pipImageView = (NSImageView *)contentView;
-
-  NSImage *frame = [_engine renderPiPFrameAtTime: _position];
-  if (frame)
-    {
-      [_pipImageView setImage: frame];
-    }
-
-  if ([self isPlaying])
-    {
-      _pipTimer = [[NSTimer timerWithTimeInterval: 0.1
-                                          target: self
-                                        selector: @selector(pipTick:)
-                                        userInfo: nil
-                                         repeats: YES] retain];
-      [[NSRunLoop mainRunLoop] addTimer: _pipTimer
-                                forMode: NSDefaultRunLoopMode];
-    }
-
-  _pipButton.title = _(@"Exit PiP");
-}
-
-- (void)exitPiP
-{
-  if (_pipWindow)
-    {
-      [_pipTimer invalidate];
-      [_pipTimer release];
-      _pipTimer = nil;
-
-      [_pipWindow close];
-      [_pipWindow release];
-      _pipWindow = nil;
-      _pipImageView = nil;
-
-      _pipButton.title = @"PiP";
-    }
-}
-
-- (void)pipTick:(NSTimer *)timer
-{
-  (void)timer;
-  if (!_pipWindow || !_engine)
-    return;
-
-  NSImage *frame = [_engine renderPiPFrameAtTime: _position];
-  if (frame)
-    [_pipImageView setImage: frame];
 }
 
 @end

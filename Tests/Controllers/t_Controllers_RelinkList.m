@@ -44,8 +44,21 @@ int main(void)
   PASS([dialog respondsToSelector: @selector(locateFile:)],
        "a file can be located from the list");
 
+  /* Whoever ignores all files is through with the list. The project's
+   * window stays: the application ends with its last window. */
+  NSWindow *project = [[NSWindow alloc]
+    initWithContentRect: NSMakeRect(0, 0, 100, 100)
+              styleMask: NSTitledWindowMask
+                backing: NSBackingStoreBuffered
+                  defer: NO];
+  [project orderFront: nil];
+  [dialog orderFront: nil];
+  [dialog performSelector: @selector(ignoreAll:) withObject: nil];
+  PASS(![dialog isVisible], "Ignore All closes the list");
+
   [dialog close];
   [dialog release];
+  [project release];
   [asset release];
   [other release];
   [arp release];
