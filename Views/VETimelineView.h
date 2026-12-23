@@ -191,6 +191,10 @@
 @property (nonatomic, copy) NSArray<NSString *> *foundClipIDs;
 @property (nonatomic, assign) NSInteger currentFoundClipIndex;
 
+/* Whether the mouse is moving or trimming something or drawing a selection
+ * right now, which a change of the film from outside would disturb. */
+@property (nonatomic, readonly, getter=isDragging) BOOL dragging;
+
 - (void)reloadData;
 - (void)navigateToNextMatch;
 - (void)navigateToPreviousMatch;

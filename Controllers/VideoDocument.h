@@ -37,7 +37,15 @@
   BOOL _needsRelinkPrompt;
   BOOL _savePanelIsUp;
   BOOL _recoveryWriteFailed;
+  NSString *_identifier;
+  NSUInteger _revision;
 }
+
+/* What the AI interface calls this film as long as its window is open; no
+ * other one gets the same, also not after a restart. */
+@property (nonatomic, readonly, copy) NSString *identifier;
+/* Rises with every change of the film, undo and redo included. */
+@property (nonatomic, readonly) NSUInteger revision;
 
 @property (nonatomic, strong, readonly) VEProject *project;
 @property (nonatomic, strong, readonly) VECommandStack *commandStack;

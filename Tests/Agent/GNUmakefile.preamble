@@ -1,0 +1,19 @@
+include ../GNUmakefile.appsources
+
+ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS) \
+	-I$(GNUSTEP_MAKEFILES)/TestFramework
+ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
+
+t_Agent_Controller_OBJC_FILES += $(APP_SOURCES)
+t_Agent_Controller_TOOL_LIBS += $(APP_LIBS)
+t_Agent_Controller_HAS_RESOURCE_BUNDLE = yes
+# The scripts are run from the application, so build it first.
+t_Agent_Controller_RESOURCE_FILES = ../../Resources/Icons \
+	../../Resources/TitleTemplates \
+	../../Agent/videoeditctl ../../Agent/videoedit-mcp \
+	../../VideoEdit.app/Resources/Info-gnustep.plist
+
+t_Agent_Files_OBJC_FILES += $(APP_SOURCES)
+t_Agent_Files_TOOL_LIBS += $(APP_LIBS)
+t_Agent_Files_HAS_RESOURCE_BUNDLE = yes
+t_Agent_Files_RESOURCE_FILES = $(t_Agent_Controller_RESOURCE_FILES)

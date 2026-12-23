@@ -78,7 +78,8 @@
     [VEEffectCatalog definitionForEffectID: effectID];
   if (definition == nil)
     return nil;
-  VEEffect *effect = [VEEffectCatalog freshEffectWithID: effectID];
+  VEEffect *effect =
+    [[VEEffectCatalog freshEffectWithID: effectID] autorelease];
   if (definition.needsFile)
     effect.filePath = @"/dev/null";   // any will do to learn the filter
   VEFilmFormat format = { 25.0, 1920, 1080, 1.0 };
@@ -90,7 +91,7 @@
 + (NSString *)serviceOfAudioEffect:(VEAudioEffectType)type
 {
   VEFilterSpec *filter = [VEClipFilters filterForAudioEffect:
-    [VEAudioEffect audioEffectWithType: type params: @{}]];
+    [[VEAudioEffect audioEffectWithType: type params: @{}] autorelease]];
   return [@"filter:" stringByAppendingString: filter.service];
 }
 

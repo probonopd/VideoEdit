@@ -27,7 +27,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
-	t_Controllers_EnhanceVoice t_Controllers_Color t_Controllers_MediaDrop t_Controllers_TrimPicture t_Controllers_SubtitleRow
+	t_Controllers_EnhanceVoice t_Controllers_Color t_Controllers_MediaDrop t_Controllers_TrimPicture t_Controllers_SubtitleRow t_Controllers_AgentEdits
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
@@ -79,6 +79,7 @@ t_Controllers_Multicam_OBJC_FILES = t_Controllers_Multicam.m ../Engine/VETestFix
 t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_Suggestions_OBJC_FILES = t_Controllers_Suggestions.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
+t_Controllers_AgentEdits_OBJC_FILES = t_Controllers_AgentEdits.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m

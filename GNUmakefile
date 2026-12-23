@@ -18,7 +18,8 @@ VideoEdit_OBJC_FILES =		main.m \
 	$(wildcard Views/*.m) \
 	$(wildcard Controllers/*.m) \
 	$(wildcard Panels/*.m) \
-	$(wildcard Voice/*.m)
+	$(wildcard Voice/*.m) \
+	$(wildcard Agent/*.m)
 
 #
 # The application and document icons are drawn in Resources/*.svg; the
@@ -32,6 +33,7 @@ VideoEdit_APPLICATION_ICON =	VideoEdit.png
 # Resources: everything under Resources/, except VCS-only files.
 #
 VideoEdit_RESOURCE_FILES =	$(sort $(ICONS) LICENSE Voice/VoiceModel \
+	Agent/videoeditctl Agent/videoedit-mcp \
 	$(filter-out %/.gitkeep %.svg,$(wildcard Resources/*)))
 
 #

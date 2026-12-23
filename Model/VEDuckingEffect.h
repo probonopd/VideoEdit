@@ -14,10 +14,9 @@
 
 @property (nonatomic, assign, getter=isEnabled) BOOL enabled;
 
-/* How much to reduce background audio volume, expressed as a linear
- * multiplier (0.0 = full reduction to silence, 1.0 = no reduction).
- * Maps to 0-20 dB reduction in the UI. Default is 0.5 (50% reduction,
- * roughly -6dB). */
+/* How much of the background sound is taken away: 0.0 leaves it as it is,
+ * 1.0 is silence. The sound is multiplied by 1 - reduction, so the default
+ * of 0.5 makes it about 6 dB quieter. The inspector shows percent. */
 @property (nonatomic, assign) double reduction;
 
 /* Duration in seconds for the volume fade in/out when ducking starts

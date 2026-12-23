@@ -5,6 +5,7 @@
  */
 
 #import "MainWindowController.h"
+#import "VEAgentStatusView.h"
 #import "MainWindowController+Validation.h"
 #import "VEClipMenu.h"
 #import "VEErrorPanel.h"
@@ -469,6 +470,12 @@ static const CGFloat kCascade = 22.0;
   [zoomInButton setAutoresizingMask: NSViewMinXMargin];
   [strip addSubview: zoomInButton];
   [zoomInButton release];
+
+  VEAgentStatusView *agentStatus = [[VEAgentStatusView alloc] initWithFrame:
+    NSMakeRect(METRICS_SPACE_8, 0, zoomOutX - 2 * METRICS_SPACE_8, height)];
+  [agentStatus setAutoresizingMask: NSViewWidthSizable];
+  [strip addSubview: agentStatus];
+  [agentStatus release];
 
   [content addSubview: strip];
   _zoomStrip = strip;

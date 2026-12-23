@@ -82,6 +82,12 @@ int main(void)
   PASS_EQUAL([[back.subtitles firstObject] text], @"First of all",
              "with their words");
 
+  VEProject *copy = [project copy];
+  PASS_EQUAL([copy plistRepresentation], plist,
+             "a copy of the project has them as well");
+  PASS(copy.subtitles[0] != project.subtitles[0], "as copies of their own");
+  [copy release];
+
   [project removeSubtitleWithID: [[project.subtitles firstObject] uniqueID]];
   PASS([project.subtitles count] == 2, "and one can be taken out again");
 

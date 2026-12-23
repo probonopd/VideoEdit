@@ -5,6 +5,7 @@
  */
 
 #import "VEClip+Keystrokes.h"
+#import "VEClip+Titles.h"
 #import "VEInputEvents.h"
 #import "VETitleTemplate.h"
 
@@ -51,17 +52,9 @@ static const double kShortestCaption = 0.2;
   if (style == nil)
     [NSException raise: NSInternalInconsistencyException
                 format: @"Title style keystroke is missing"];
-  VEClip *clip = [[VEClip titleClipWithText: text durationSeconds: seconds
-                              usingTemplate: style] autorelease];
-  NSMutableDictionary *payload =
-    [NSMutableDictionary dictionaryWithDictionary: clip.titlePayload];
-  /* Style sizes are pixels of a frame of 1080 lines. */
-  payload[VETitleFontSizeKey] = @(round(style.fontSize * height / 1080.0));
-  payload[VETitlePlateKey] = @(style.hasPlate);
-  payload[VETitlePositionXKey] = @0.5;
-  payload[VETitlePositionYKey] = @(style.positionY);
-  payload[VETitleRoleKey] = VETitleRoleKeystroke;
-  clip.titlePayload = payload;
+  VEClip *clip = [VEClip titleWithText: text seconds: seconds style: style
+                           frameHeight: height];
+  [clip changeTitle: @{ VETitleRoleKey: VETitleRoleKeystroke }];
   return clip;
 }
 

@@ -8,119 +8,21 @@
 
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
-#import "VEBackgroundTask.h"
-#import "VEExportFinisher.h"
-
-#import "VEExportTask.h"
-#import "VEVoiceCache.h"
-#import "VEVoiceWait.h"
 #import "VEErrorPanel.h"
-#import "VEMLTEngine.h"
-#import "VEInputEvents.h"
-#import "VEClip.h"
-#import "VETrack.h"
-#import "VEMediaAsset.h"
-#import "VEProject.h"
-#import "VETimeline.h"
+#import "VEExportFinisher.h"
+#import "VEExportSettings.h"
+#import "VEExportTask.h"
+#import "VEFilmExport.h"
 #import "VEMediaEngine.h"
+#import "VEProject.h"
 #import "VEProjectSettings.h"
+#import "VETimeline.h"
+#import "VETimelineMarker.h"
 #import "TimelineController.h"
 #import "VideoDocument.h"
 
-
-static NSString * const kFormatMP4 = @"mp4";
-static NSString * const kFormatWebM = @"webm";
-static NSString * const kFormatMOV = @"mov";
-static NSString * const kFormatMKV = @"mkv";
-static NSString * const kFormatSound = @"m4a";
-static NSString * const kFormatPicture = @"png";
-
-/* What the film is for; also the tags of the popup's items. */
-typedef NS_ENUM(NSInteger, VEExportPurpose)
-{
-  VEExportPurposeBest = 0,
-  VEExportPurposeWeb,
-  VEExportPurposeScreen,
-  VEExportPurposeUpright,
-  VEExportPurposeMail,
-  VEExportPurposeSound,
-  VEExportPurposePicture,
-  VEExportPurpose720,
-  VEExportPurpose1080,
-  VEExportPurpose2160,
-  /* The technical settings as the user set them. */
-  VEExportPurposeCustom
-};
-
-/* The frame rate always stays the project's, since changing it repeats or
- * drops frames. */
-typedef struct
-{
-  VEExportPurpose purpose;
-  NSString *title;
-  NSString *explanation;
-  int shortSide;          // 0: the project's own size
-  BOOL enlarges;          // NO: a smaller project keeps its size
-  double bitsPerPixel;    // of H.264 video
-  NSInteger audioIndex;
-} VEExportPurposeSpec;
-
-static const VEExportPurposeSpec kPurposes[] = {
-  { VEExportPurposeBest, @"Best Quality",
-    @"The film as large as the project, with hardly any loss. For keeping, "
-    @"for a television or for working on it further.", 0, NO, 0.20, 3 },
-  { VEExportPurposeWeb, @"Web",
-    @"Plays in every browser and is accepted by every video site.",
-    1080, NO, 0.12, 1 },
-  { VEExportPurposeScreen, @"Screen Recording",
-    @"Keeps every pixel of the project, so that text stays sharp, in a "
-    @"small file.", 0, NO, 0.10, 1 },
-  { VEExportPurposeUpright, @"Vertical Video 9:16",
-    @"Fills the screen of a phone held upright. A film that is wider than "
-    @"high gets black bars above and below.", 1080, YES, 0.12, 1 },
-  { VEExportPurposeMail, @"Small Enough to Mail",
-    @"Stays under the 25 MB most mail services accept. The longer the film, "
-    @"the smaller the picture.", 720, NO, 0.10, 0 },
-  { VEExportPurposeSound, @"Audio Only",
-    @"Only what is heard, as an M4A file for a phone or a music player.",
-    0, NO, 0, 2 },
-  { VEExportPurposePicture, @"Still Image",
-    @"The frame at the playhead, as a PNG file.", 0, NO, 0, 0 },
-  { VEExportPurpose720, @"HD 720p",
-    @"For older televisions and players.", 720, YES, 0.15, 1 },
-  { VEExportPurpose1080, @"Full HD 1080p",
-    @"For televisions, projectors and discs.", 1080, YES, 0.15, 1 },
-  { VEExportPurpose2160, @"4K 2160p",
-    @"For large screens. Only sharper when the shots are 4K as well.",
-    2160, YES, 0.12, 1 },
-  { VEExportPurposeCustom, @"Custom",
-    @"Container, codec, resolution and bitrate as set below.", 0, NO, 0, 1 },
-};
-static const NSInteger kPurposeCount = sizeof(kPurposes) / sizeof(kPurposes[0]);
-
-/* Mail grows by more than a third on its way, so 18 MB arrive as 25. */
-static const double kMailKilobits = 18.0 * 8000.0;
-/* The rate every export is mixed at. */
-static NSString * const kSampleRate = @"48 kHz";
-static const NSInteger kSoundKbps[] = { 128, 192, 256, 320 };
-static const NSInteger kMinimumVideoKbps = 150;
-static const NSInteger kMaximumVideoKbps = 100000;
 /* A cancel of an export that ran longer than this is asked about. */
 static const NSTimeInterval kLongExportSeconds = 30.0;
-
-/* Encoders want even sizes. */
-static int EvenSize(double size)
-{
-  return 2 * (int)lround(size / 2.0);
-}
-
-static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fps)
-{
-  double kbps = bitsPerPixel * width * height * fps / 1000.0;
-  /* Small pictures need more for each of their pixels. */
-  kbps = MAX(kbps, 1000.0);
-  return (NSInteger)(100 * lround(kbps / 100.0));
-}
 
 @interface ExportPanel ()
 
@@ -139,16 +41,12 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 @property (nonatomic, retain) NSTextField *destinationLabel;
 @property (nonatomic, retain) NSButton *cancelButton;
 @property (nonatomic, retain) NSButton *revealButton;
-@property (nonatomic, retain) VEExportTask *exportTask;
-/* While the film waits for its enhanced voices. */
-@property (nonatomic, retain) VEVoiceWait *voiceWait;
+/* The export that is running, or nil. */
+@property (nonatomic, retain) VEFilmExport *filmExport;
 @property (nonatomic, assign) NSInteger selectedPreset;
 @property (nonatomic, retain) NSURL *outputURL;
-/* Where the film is while it is rendered, see VEExportFinisher. */
-@property (nonatomic, copy) NSString *workingPath;
 /* A name the save dialog has already asked about. */
 @property (nonatomic, copy) NSString *confirmedPath;
-@property (nonatomic, retain) NSDictionary *exportSettings;
 @property (nonatomic, retain) NSTextField *explanationLabel;
 @property (nonatomic, retain) NSTextField *summaryLabel;
 @property (nonatomic, retain) NSTextField *estimateLabel;
@@ -194,9 +92,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_project release];
   [_suggestedName release];
-  [_workingPath release];
   [_confirmedPath release];
-  [_exportSettings release];
   [_explanationLabel release];
   [_summaryLabel release];
   [_estimateLabel release];
@@ -218,9 +114,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   [_destinationLabel release];
   [_cancelButton release];
   [_revealButton release];
-  [_exportTask release];
-  [_voiceWait cancel];
-  [_voiceWait release];
+  [_filmExport release];
   [_outputURL release];
   [_progressTimer invalidate];
   [_progressTimer release];
@@ -250,31 +144,44 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 {
   switch ([_formatPopup indexOfSelectedItem])
     {
-      case 1: return kFormatWebM;
-      case 2: return kFormatMOV;
-      case 3: return kFormatMKV;
-      default: return kFormatMP4;
+      case 1: return VEExportFormatWebM;
+      case 2: return VEExportFormatMOV;
+      case 3: return VEExportFormatMKV;
+      default: return VEExportFormatMP4;
     }
+}
+
+/* What the controls say. */
+- (VEExportSettings *)settings
+{
+  VEExportSettings *settings = [[VEExportSettings new] autorelease];
+  settings.purpose = _selectedPreset;
+  settings.format = [self selectedFormat];
+  settings.codec = [self selectedCodec];
+  settings.width = [_widthField integerValue];
+  settings.height = [_heightField integerValue];
+  settings.fps = [_fpsField doubleValue];
+  settings.videoKbps = [_videoBitrateField integerValue];
+  settings.audioKbps = [self soundKbps];
+  settings.gopSeconds = (NSInteger)[_gopSlider doubleValue];
+  settings.includesChapters = [_chaptersCheckbox state] == NSOnState;
+  settings.gpuType = VEExportGpuTypeNone;
+  if ([_gpuRadioAuto state] == NSOnState)
+    settings.gpuType = VEExportGpuTypeAuto;
+  else if ([_gpuRadioVAAPI state] == NSOnState)
+    settings.gpuType = VEExportGpuTypeVAAPI;
+  else if ([_gpuRadioNVENC state] == NSOnState)
+    settings.gpuType = VEExportGpuTypeNVENC;
+  if ([_watermarkCheckbox state] == NSOnState)
+    settings.watermark = [_watermarkTextField stringValue];
+  settings.watermarkPosition = [_watermarkPositionPopup indexOfSelectedItem];
+  settings.watermarkOpacity = [_watermarkOpacitySlider doubleValue];
+  return settings;
 }
 
 - (NSString *)fileExtension
 {
-  if (_selectedPreset == VEExportPurposeSound)
-    return kFormatSound;
-  if (_selectedPreset == VEExportPurposePicture)
-    return kFormatPicture;
-  return [self selectedFormat];
-}
-
-/* The encoder library's name of the container. */
-- (NSString *)containerName
-{
-  NSString *extension = [self fileExtension];
-  if ([extension isEqualToString: kFormatMKV])
-    return @"matroska";
-  if ([extension isEqualToString: kFormatSound])
-    return @"ipod";
-  return extension;
+  return [[self settings] fileExtension];
 }
 
 /* A path the user chose keeps its folder and name; only an extension
@@ -282,8 +189,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 - (void)updatePathExtension
 {
   NSString *path = [_outputPathField stringValue];
-  NSArray *formats = @[ kFormatMP4, kFormatWebM, kFormatMOV, kFormatMKV,
-                        kFormatSound, kFormatPicture ];
+  NSArray *formats = @[ VEExportFormatMP4, VEExportFormatWebM, VEExportFormatMOV, VEExportFormatMKV,
+                        @"m4a", @"png" ];
   if ([path length] == 0
       || ![formats containsObject: [[path pathExtension] lowercaseString]])
     return;
@@ -316,17 +223,7 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
  * chosen for the last film stays for all others. */
 - (void)proposePurpose
 {
-  double recorded = 0.0, all = 0.0;
-  for (VEClip *clip in _project.timeline.mainTrack.clips)
-    {
-      NSString *path = clip.assetID == nil ? nil
-        : [[_project assetWithID: clip.assetID].fileURL path];
-      all += clip.timelineDuration;
-      if (path != nil && [[NSFileManager defaultManager] isReadableFileAtPath:
-                           [VEInputEvents pathForRecording: path]])
-        recorded += clip.timelineDuration;
-    }
-  if (recorded > all / 2.0)
+  if ([VEExportSettings isScreenRecording: _project])
     _selectedPreset = VEExportPurposeScreen;
   else if (_selectedPreset == VEExportPurposeScreen)
     _selectedPreset = VEExportPurposeBest;
@@ -356,13 +253,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 
   /* Markers with names are chapters; what the user decides for a project
    * stays until another one is exported. */
-  BOOL hasMarkers = NO, hasNames = NO;
-  for (VETimelineMarker *marker in _project.timeline.markers)
-    {
-      hasMarkers = YES;
-      if ([marker.label length] > 0)
-        hasNames = YES;
-    }
+  BOOL hasMarkers = [_project.timeline.markers count] > 0;
+  BOOL hasNames = [VEExportSettings hasNamedMarkers: _project];
   [_chaptersCheckbox setEnabled: hasMarkers];
   if (!hasNames)
     _chaptersOffered = NO;
@@ -402,60 +294,22 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 /* From the click on Export until the film has its name. */
 - (BOOL)isExporting
 {
-  return _workingPath != nil;
+  return _filmExport != nil;
 }
 
 - (void)cancelExport
 {
-  if (_voiceWait != nil)
-    {
-      [_voiceWait cancel];
-      [self voicesDidEndWithError:
-        [NSError errorWithDomain: VEMediaEngineErrorDomain
-                            code: VEMediaEngineErrorCancelled userInfo: nil]];
-      return;
-    }
-  if (_exportTask != nil && [_exportTask isRunning])
-    [_exportTask cancel];
+  [_filmExport cancel];
 }
 
 #pragma mark - Purposes
-
-- (const VEExportPurposeSpec *)selectedSpec
-{
-  return &kPurposes[_selectedPreset];
-}
-
-/* Size and bitrate for a film that has to stay below a number of
- * kilobits: the picture gets smaller before it falls apart. */
-- (void)fitSize:(int *)width height:(int *)height kbps:(NSInteger *)kbps
-       intoKilobits:(double)kilobits
-{
-  double seconds = MAX([_project.timeline totalDuration], 1.0);
-  double available = kilobits / seconds - kSoundKbps[0];
-  double fps = _project.settings.fps;
-  double shape = MAX(*width, *height) / (double)MIN(*width, *height);
-  int shortSide = MIN(*width, *height);
-  static const int sizes[] = { 720, 540, 480, 360, 240 };
-  for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
-    {
-      double needed = 0.05 * sizes[i] * sizes[i] * shape * fps / 1000.0;
-      shortSide = MIN(shortSide, sizes[i]);
-      if (needed <= available)
-        break;
-    }
-  double scale = shortSide / (double)MIN(*width, *height);
-  *width = EvenSize(*width * scale);
-  *height = EvenSize(*height * scale);
-  *kbps = MAX(kMinimumVideoKbps, MIN(*kbps, (NSInteger)available));
-}
 
 - (void)applyPurpose:(NSInteger)purpose
 {
   _selectedPreset = purpose;
   [_presetPopup selectItemWithTag: purpose];
-  const VEExportPurposeSpec *spec = [self selectedSpec];
-  [_explanationLabel setStringValue: _(spec->explanation)];
+  [_explanationLabel setStringValue:
+    _([VEExportSettings explanationOfPurpose: purpose])];
 
   /* Sound and a picture have nothing to set. */
   BOOL hasSettings = purpose != VEExportPurposeSound
@@ -469,36 +323,21 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
                 format: @"Export presets need the project to export"];
   if (purpose != VEExportPurposeCustom)
     {
-      VEProjectSettings *settings = _project.settings;
-      int width = settings.width;
-      int height = settings.height;
-      if (purpose == VEExportPurposeUpright)
-        {
-          width = 1080;
-          height = 1920;
-        }
-      else if (spec->shortSide > 0
-               && (spec->enlarges || MIN(width, height) > spec->shortSide))
-        {
-          /* By its short side, so that a vertical or square project keeps
-           * its shape. */
-          double scale = spec->shortSide / (double)MIN(width, height);
-          width = EvenSize(width * scale);
-          height = EvenSize(height * scale);
-        }
-      NSInteger kbps = VideoKbps(spec->bitsPerPixel, width, height, settings.fps);
-      if (purpose == VEExportPurposeMail)
-        [self fitSize: &width height: &height kbps: &kbps
-           intoKilobits: kMailKilobits];
-
-      [_widthField setStringValue: [NSString stringWithFormat: @"%d", width]];
-      [_heightField setStringValue: [NSString stringWithFormat: @"%d", height]];
-      [_fpsField setStringValue: [NSString stringWithFormat: @"%g", settings.fps]];
+      VEExportSettings *settings =
+        [VEExportSettings settingsForPurpose: purpose project: _project];
+      [_widthField setStringValue:
+        [NSString stringWithFormat: @"%ld", (long)settings.width]];
+      [_heightField setStringValue:
+        [NSString stringWithFormat: @"%ld", (long)settings.height]];
+      [_fpsField setStringValue:
+        [NSString stringWithFormat: @"%g", settings.fps]];
       [_formatPopup selectItemAtIndex: 0];
       [_codecPopup selectItemAtIndex: 0];
       [_videoBitrateField setStringValue:
-        [NSString stringWithFormat: @"%ld", (long)kbps]];
-      [_audioBitratePopup selectItemAtIndex: spec->audioIndex];
+        [NSString stringWithFormat: @"%ld", (long)settings.videoKbps]];
+      [_audioBitratePopup selectItemAtIndex:
+        [[VEExportSettings audioBitrates] indexOfObject:
+          @(settings.audioKbps)]];
     }
   [self updatePathExtension];
   [self updateEstimate];
@@ -521,7 +360,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   _purposeIsChosen = YES;
   _selectedPreset = VEExportPurposeCustom;
   [_presetPopup selectItemWithTag: VEExportPurposeCustom];
-  [_explanationLabel setStringValue: _([self selectedSpec]->explanation)];
+  [_explanationLabel setStringValue: 
+    _([VEExportSettings explanationOfPurpose: _selectedPreset])];
   [self updateEstimate];
 }
 
@@ -544,10 +384,10 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   (void)sender;
   NSString *format = [self selectedFormat];
   VEExportCodec codec = [self selectedCodec];
-  if ([format isEqualToString: kFormatWebM]
+  if ([format isEqualToString: VEExportFormatWebM]
       && codec != VEExportCodecVP9 && codec != VEExportCodecAV1)
     [_codecPopup selectItemAtIndex: 2];
-  else if ([format isEqualToString: kFormatMOV]
+  else if ([format isEqualToString: VEExportFormatMOV]
            && codec != VEExportCodecH264 && codec != VEExportCodecH265)
     [_codecPopup selectItemAtIndex: 0];
   [self becomeCustom];
@@ -560,8 +400,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
   NSString *format = [self selectedFormat];
   VEExportCodec codec = [self selectedCodec];
   BOOL isOpen = codec == VEExportCodecVP9 || codec == VEExportCodecAV1;
-  if ((isOpen && [format isEqualToString: kFormatMOV])
-      || (!isOpen && [format isEqualToString: kFormatWebM]))
+  if ((isOpen && [format isEqualToString: VEExportFormatMOV])
+      || (!isOpen && [format isEqualToString: VEExportFormatWebM]))
     [_formatPopup selectItemAtIndex: 0];
   [self becomeCustom];
   [self updatePathExtension];
@@ -582,7 +422,8 @@ static NSInteger VideoKbps(double bitsPerPixel, int width, int height, double fp
 
 - (NSInteger)soundKbps
 {
-  return kSoundKbps[[_audioBitratePopup indexOfSelectedItem]];
+  NSInteger index = [_audioBitratePopup indexOfSelectedItem];
+  return [[VEExportSettings audioBitrates][index] integerValue];
 }
 
 /* In the units the rest of the industry writes them in. */
@@ -598,10 +439,11 @@ static NSString *BitrateText(NSInteger kbps)
 - (void)updateTechnicalSummary
 {
   VEProjectSettings *project = _project.settings;
-  BOOL isWebM = [[self selectedFormat] isEqualToString: kFormatWebM]
+  BOOL isWebM = [[self selectedFormat] isEqualToString: VEExportFormatWebM]
                 && _selectedPreset != VEExportPurposeSound;
   NSString *sound = [NSString stringWithFormat: @"%@ %ld kbit/s, %@",
-    isWebM ? @"Opus" : @"AAC", (long)[self soundKbps], kSampleRate];
+    isWebM ? @"Opus" : @"AAC", (long)[self soundKbps],
+    [VEExportSettings sampleRateText]];
   NSString *text;
   if (_selectedPreset == VEExportPurposePicture)
     text = [NSString stringWithFormat: @"PNG, %d x %d",
@@ -627,26 +469,20 @@ static NSString *BitrateText(NSInteger kbps)
     (long)([_fpsField doubleValue] * seconds), (long)seconds]];
 }
 
-/* The largest the file will be. */
 - (double)estimatedBytes
 {
-  double seconds = [_project.timeline totalDuration];
-  if (_selectedPreset == VEExportPurposePicture)
-    return 4.0 * _project.settings.width * _project.settings.height;
-  double kbps = [self soundKbps];
-  if (_selectedPreset != VEExportPurposeSound)
-    kbps += [_videoBitrateField integerValue];
-  return kbps * 1000.0 / 8.0 * seconds;
+  return [[self settings] estimatedBytesForProject: _project];
 }
 
-- (NSString *)textForBytes:(double)bytes
+/* The encoder uses its bitrate up only when something moves, which is
+ * seldom on a screen. */
+- (NSString *)estimatedSizeText
 {
-  double megabytes = bytes / 1000000.0;
-  if (megabytes < 1.0)
-    return _(@"less than 1 MB");
-  if (megabytes < 1000.0)
-    return [NSString stringWithFormat: _(@"about %.0f MB"), megabytes];
-  return [NSString stringWithFormat: _(@"about %.0f GB"), megabytes / 1000.0];
+  double megabytes = [self estimatedBytes] / 1000000.0;
+  if (_selectedPreset == VEExportPurposeScreen && megabytes >= 1.0)
+    return [NSString stringWithFormat: _(@"at most %.0f MB"),
+                     ceil(megabytes)];
+  return [VEExportSettings textForBytes: [self estimatedBytes]];
 }
 
 - (void)updateEstimate
@@ -655,12 +491,12 @@ static NSString *BitrateText(NSInteger kbps)
   [self updateGOPSize];
   double seconds = [_project.timeline totalDuration];
   NSString *length = [self formatTime: seconds];
-  NSString *size = [self textForBytes: [self estimatedBytes]];
+  NSString *size = [self estimatedSizeText];
   NSString *text;
   if (_selectedPreset == VEExportPurposePicture)
     text = size;
   else if (_selectedPreset == VEExportPurposeMail
-           && [self estimatedBytes] > kMailKilobits * 1000.0 / 8.0 * 1.02)
+           && [[self settings] isTooLargeToMail: _project])
     text = [NSString stringWithFormat:
       _(@"This film is too long to mail: %@ long, %@"), length, size];
   else
@@ -716,75 +552,9 @@ static NSString *BitrateText(NSInteger kbps)
   return path;
 }
 
-- (NSError *)errorWithMessage:(NSString *)message explanation:(NSString *)explanation
-{
-  return [NSError errorWithDomain: VEMediaEngineErrorDomain
-                             code: VEMediaEngineErrorBadSettings
-                         userInfo: @{
-      NSLocalizedDescriptionKey: message,
-      NSLocalizedRecoverySuggestionErrorKey: explanation }];
-}
-
-/* Everything that can be known to go wrong before the export starts, in
- * words that say what to do; nil when it can start. Creates the folder. */
 - (NSError *)problemWithDestination:(NSString *)path
 {
-  NSFileManager *fm = [NSFileManager defaultManager];
-  if (path == nil)
-    return [self errorWithMessage: _(@"The film has no name yet.")
-                      explanation: _(@"Type a name under Save As, or click "
-                                     @"Choose... to pick a place.")];
-  if ([_project.timeline totalDuration] <= 0.0)
-    return [self errorWithMessage: _(@"The film is still empty.")
-                      explanation: _(@"Add a clip to the timeline first.")];
-
-  if (_selectedPreset != VEExportPurposeSound
-      && _selectedPreset != VEExportPurposePicture)
-    {
-      NSInteger width = [_widthField integerValue];
-      NSInteger height = [_heightField integerValue];
-      double fps = [_fpsField doubleValue];
-      NSInteger kbps = [_videoBitrateField integerValue];
-      if (width < 16 || height < 16 || width > 8192 || height > 8192
-          || width % 2 != 0 || height % 2 != 0)
-        return [self errorWithMessage: _(@"The film cannot have this size.")
-                          explanation: _(@"Width and height must be even "
-                            @"numbers between 16 and 8192.")];
-      if (fps < 1.0 || fps > 240.0)
-        return [self errorWithMessage: _(@"The film cannot have this frame rate.")
-                          explanation: _(@"Type a number between 1 and 240.")];
-      if (kbps < kMinimumVideoKbps || kbps > kMaximumVideoKbps)
-        return [self errorWithMessage: _(@"The film cannot have this video bitrate.")
-                          explanation: [NSString stringWithFormat:
-                            _(@"Type a number between %ld and %ld."),
-                            (long)kMinimumVideoKbps, (long)kMaximumVideoKbps]];
-    }
-
-  /* The suggested path lies in the Movies folder, which a fresh account
-   * does not have yet; the encoder would fail on the missing folder. */
-  NSString *folder = [path stringByDeletingLastPathComponent];
-  BOOL isFolder = NO;
-  if ([fm fileExistsAtPath: path isDirectory: &isFolder] && isFolder)
-    return [self errorWithMessage: [NSString stringWithFormat:
-                 _(@"%@ is a folder."), [path lastPathComponent]]
-                      explanation: _(@"Choose another name for the film.")];
-  if (![fm createDirectoryAtPath: folder withIntermediateDirectories: YES
-                      attributes: nil error: NULL]
-      || ![fm isWritableFileAtPath: folder])
-    return [self errorWithMessage: [NSString stringWithFormat:
-                 _(@"The folder %@ cannot be written to."), folder]
-                      explanation: _(@"Choose another folder, for example "
-                        @"the one for films in your home folder.")];
-
-  long long free = [VEExportFinisher freeBytesForPath: path];
-  double needed = [self estimatedBytes];
-  if (free >= 0 && needed > free)
-    return [self errorWithMessage: _(@"There is not enough room on the disk.")
-                      explanation: [NSString stringWithFormat:
-                        _(@"The film needs %@, the disk has %@ free. Make room, "
-                          @"choose another disk or a smaller film."),
-                        [self textForBytes: needed], [self textForBytes: free]]];
-  return nil;
+  return [[self settings] problemWithPath: path project: _project];
 }
 
 - (void)presentProblem:(NSError *)problem
@@ -813,54 +583,6 @@ static NSString *BitrateText(NSInteger kbps)
 
 #pragma mark - Export
 
-- (NSDictionary *)currentSettings
-{
-  BOOL soundOnly = _selectedPreset == VEExportPurposeSound;
-  double fps = soundOnly ? _project.settings.fps : [_fpsField doubleValue];
-  NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary: @{
-    VEExportWidthKey: @([_widthField integerValue]),
-    VEExportHeightKey: @([_heightField integerValue]),
-    VEExportFPSKey: @(fps),
-    VEExportFormatKey: [self containerName],
-    VEExportCodecKey: @([self selectedCodec]),
-    VEExportVideoBitrateKey: @([_videoBitrateField integerValue]),
-    VEExportAudioBitrateKey: @([self soundKbps]),
-    VEExportGOPKey: @((NSInteger)(fps * (NSInteger)[_gopSlider doubleValue])),
-    VEExportWatermarkEnabledKey: @NO
-  }];
-  if (soundOnly)
-    {
-      settings[VEExportAudioOnlyKey] = @YES;
-      return settings;
-    }
-
-  /* WebM takes no AAC sound. */
-  if ([[self selectedFormat] isEqualToString: kFormatWebM])
-    settings[VEExportAudioCodecKey] = @"libopus";
-
-  if ([_gpuRadioAuto state] == NSOnState)
-    settings[VEExportGpuTypeKey] = @(VEExportGpuTypeAuto);
-  else if ([_gpuRadioVAAPI state] == NSOnState)
-    settings[VEExportGpuTypeKey] = @(VEExportGpuTypeVAAPI);
-  else if ([_gpuRadioNVENC state] == NSOnState)
-    settings[VEExportGpuTypeKey] = @(VEExportGpuTypeNVENC);
-
-  NSString *watermark = [_watermarkTextField stringValue];
-  if ([_watermarkCheckbox state] == NSOnState && [watermark length] > 0)
-    {
-      settings[VEExportWatermarkEnabledKey] = @YES;
-      /* Browse... puts the picture's path into the field. */
-      BOOL isPicture = [watermark isAbsolutePath]
-        && [[NSFileManager defaultManager] fileExistsAtPath: watermark];
-      settings[isPicture ? VEExportWatermarkImagePathKey
-                         : VEExportWatermarkTextKey] = watermark;
-      settings[VEExportWatermarkPositionKey] =
-        @([_watermarkPositionPopup indexOfSelectedItem]);
-      settings[VEExportWatermarkOpacityKey] = @([_watermarkOpacitySlider doubleValue]);
-    }
-  return settings;
-}
-
 - (void)startExport:(id)sender
 {
   (void)sender;
@@ -881,10 +603,7 @@ static NSString *BitrateText(NSInteger kbps)
   self.outputURL = [NSURL fileURLWithPath: path];
   [_exportWindow close];
 
-  if (_selectedPreset == VEExportPurposePicture)
-    [self exportPicture];
-  else
-    [self beginExportWithSettings: [self currentSettings]];
+  [self startFilmExport];
 }
 
 /* The playhead of the project's own window. */
@@ -898,127 +617,68 @@ static NSString *BitrateText(NSInteger kbps)
   return 0.0;
 }
 
-- (void)exportPicture
+- (void)startFilmExport
 {
-  [self showProgressPanel];
-  VEMLTEngine *engine = [[[VEMLTEngine alloc] init] autorelease];
-  engine.useProxies = NO;
-  [engine setPreviewSize: NSMakeSize(_project.settings.width,
-                                     _project.settings.height)];
-  NSError *error = nil;
-  NSData *png = nil;
-  if ([engine synchronizeWithProject: _project error: &error])
-    {
-      NSImage *image = [engine renderFrameAtTime: [self playheadTime]];
-      NSBitmapImageRep *rep =
-        [NSBitmapImageRep imageRepWithData: [image TIFFRepresentation]];
-      png = [rep representationUsingType: NSPNGFileType properties: @{}];
-    }
-  if (png != nil
-      && [png writeToFile: [_outputURL path] options: NSDataWritingAtomic
-                    error: &error])
-    [self exportDidFinishWithWarning: nil];
-  else
-    [self exportDidFailWithError: error];
-}
-
-- (void)beginExportWithSettings:(NSDictionary *)settings
-{
-  self.workingPath = [VEExportFinisher workingPathForPath: [_outputURL path]];
-  self.exportSettings = settings;
+  VEFilmExport *export =
+    [[[VEFilmExport alloc] initWithProject: _project
+                                  settings: [self settings]
+                                      path: [_outputURL path]] autorelease];
+  /* The user was asked. */
+  export.replacesFile = YES;
+  export.pictureTime = [self playheadTime];
+  __block ExportPanel *panel = self;
+  export.changeHandler = ^{
+    [panel showProgressOfExport];
+  };
+  export.completionHandler = ^(NSError *warning, NSError *error) {
+    if (error != nil)
+      [panel exportDidFailWithError: error];
+    else
+      [panel exportDidFinishWithWarning: warning];
+  };
+  self.filmExport = export;
   self.exportStartDate = [NSDate date];
   [self showProgressPanel];
-
-  if ([[VEVoiceRequest requestsOfProject: _project] count] == 0)
-    {
-      [self renderWithSettings: settings];
-      return;
-    }
-  __block ExportPanel *panel = self;
-  _voiceWait = [[VEVoiceWait alloc] initWithProject: _project
-    progress: ^(double progress) {
-      [panel->_progressBar setDoubleValue: progress * 100.0];
-      [panel->_progressLabel setStringValue: [NSString stringWithFormat:
-        _(@"Preparing voices... %.0f%%"), floor(progress * 100.0)]];
-    }
-    completion: ^(NSError *error) {
-      [panel voicesDidEndWithError: error];
-    }];
-  [_voiceWait start];
+  [export start];
 }
 
-- (void)voicesDidEndWithError:(NSError *)error
+- (void)showProgressOfExport
 {
-  [_voiceWait autorelease];
-  _voiceWait = nil;
-  if (error != nil)
-    [self exportDidFailWithError: error];
-  else
-    [self renderWithSettings: _exportSettings];
+  double percent = _filmExport.progress * 100.0;
+  switch (_filmExport.phase)
+    {
+      case VEFilmExportPhaseVoices:
+        [_progressBar setDoubleValue: percent];
+        [_progressLabel setStringValue: [NSString stringWithFormat:
+          _(@"Preparing voices... %.0f%%"), floor(percent)]];
+        break;
+      case VEFilmExportPhaseRendering:
+        /* The timer shows the rest. */
+        if (_progressTimer == nil)
+          [self startProgressTimer];
+        break;
+      case VEFilmExportPhaseFinishing:
+        [self stopProgressTimer];
+        [_progressBar setDoubleValue: 100.0];
+        [_progressLabel setStringValue: _(@"Finishing...")];
+        [_etaField setStringValue: @""];
+        [_cancelButton setEnabled: NO];
+        break;
+      default:
+        break;
+    }
 }
 
-- (void)renderWithSettings:(NSDictionary *)settings
+- (void)startProgressTimer
 {
   [_progressBar setDoubleValue: 0.0];
-  /* Built for the export's own profile, not the preview's: the film
-   * would run too fast or too slow when melt encodes a graph whose frame
-   * numbers mean another frame rate. */
-  NSError *graphError = nil;
-  NSString *xmlString =
-    [VEMLTEngine exportXMLStringForProject: _project
-                                     width: [settings[VEExportWidthKey]
-                                              integerValue]
-                                    height: [settings[VEExportHeightKey]
-                                              integerValue]
-                                       fps: [settings[VEExportFPSKey]
-                                              doubleValue]
-                                     error: &graphError];
-  if (xmlString == nil)
-    {
-      [self exportDidFailWithError: graphError];
-      return;
-    }
-
   self.exportStartDate = [NSDate date];
-  [_exportTask release];
-  _exportTask = [[VEExportTask alloc]
-    initWithXMLString: xmlString
-            outputURL: [NSURL fileURLWithPath: _workingPath]
-             settings: settings];
-
-  __block ExportPanel *blockSelf = self;
-  _exportTask.completionHandler = ^(NSURL *outputURL, NSError *error) {
-    (void)outputURL;
-    [blockSelf renderDidEndWithError: error];
-  };
-
-  /* An application that quits must not leave half a film behind. */
-  [[NSNotificationCenter defaultCenter]
-    addObserver: self
-       selector: @selector(applicationWillTerminate:)
-           name: NSApplicationWillTerminateNotification
-         object: nil];
-
-  [_exportTask start];
   self.progressTimer =
     [NSTimer scheduledTimerWithTimeInterval: 0.5
                                      target: self
                                    selector: @selector(updateProgressTimer:)
                                    userInfo: nil
                                     repeats: YES];
-}
-
-- (void)removeWorkingFile
-{
-  if (_workingPath != nil)
-    [[NSFileManager defaultManager] removeItemAtPath: _workingPath error: NULL];
-}
-
-- (void)applicationWillTerminate:(NSNotification *)notification
-{
-  (void)notification;
-  [self cancelExport];
-  [self removeWorkingFile];
 }
 
 - (void)stopProgressTimer
@@ -1031,7 +691,7 @@ static NSString *BitrateText(NSInteger kbps)
 {
   (void)timer;
   NSTimeInterval elapsed = -[_exportStartDate timeIntervalSinceNow];
-  double progress = [_exportTask progress];
+  double progress = _filmExport.progress;
 
   [_elapsedField setStringValue: [NSString stringWithFormat:
     _(@"Elapsed: %@"), [self formatTime: elapsed]]];
@@ -1071,67 +731,10 @@ static NSString *BitrateText(NSInteger kbps)
   return [NSString stringWithFormat: @"%02ld:%02ld", total / 60, total % 60];
 }
 
-/* The renderer is done; the film still has to be looked at and named. */
-- (void)renderDidEndWithError:(NSError *)error
-{
-  [self stopProgressTimer];
-  if (error != nil)
-    {
-      [self exportDidFailWithError: error];
-      return;
-    }
-  [_progressBar setDoubleValue: 100.0];
-  [_progressLabel setStringValue: _(@"Finishing...")];
-  [_etaField setStringValue: @""];
-  [_cancelButton setEnabled: NO];
-
-  NSString *working = _workingPath;
-  NSString *path = [_outputURL path];
-  double seconds = [_project.timeline totalDuration];
-  NSString *container = _exportSettings[VEExportFormatKey];
-  NSMutableArray *chapters = [NSMutableArray array];
-  if ([_chaptersCheckbox state] == NSOnState
-      && _selectedPreset != VEExportPurposeSound)
-    for (VETimelineMarker *marker in _project.timeline.markers)
-      [chapters addObject: @{
-        @"time": @(marker.time),
-        @"label": [marker.label length] > 0 ? marker.label : _(@"Chapter") }];
-
-  VEBackgroundTask *task =
-    [VEBackgroundTask taskWithWorkBlock: ^(VEBackgroundTask *running) {
-      NSError *warning = nil;
-      NSError *failure = nil;
-      BOOL done = [VEExportFinisher finishWorkingFile: working
-                                                 path: path
-                                      expectedSeconds: seconds
-                                             chapters: chapters
-                                            container: container
-                                              warning: &warning
-                                                error: &failure];
-      running.result = @[ @(done), (id)warning ?: (id)[NSNull null],
-                          (id)failure ?: (id)[NSNull null] ];
-    }];
-  __block ExportPanel *blockSelf = self;
-  task.completionHandler = ^(VEBackgroundTask *finished) {
-    NSArray *result = finished.result;
-    if ([result[0] boolValue])
-      [blockSelf exportDidFinishWithWarning:
-        result[1] == [NSNull null] ? nil : result[1]];
-    else
-      [blockSelf exportDidFailWithError: result[2]];
-  };
-  [task start];
-  [task release];
-}
-
 - (void)exportEnded
 {
   [self stopProgressTimer];
-  self.workingPath = nil;
-  [[NSNotificationCenter defaultCenter]
-    removeObserver: self
-              name: NSApplicationWillTerminateNotification
-            object: nil];
+  self.filmExport = nil;
 }
 
 - (void)exportDidFinishWithWarning:(NSError *)warning
@@ -1155,11 +758,6 @@ static NSString *BitrateText(NSInteger kbps)
 
 - (void)exportDidFailWithError:(NSError *)error
 {
-  /* Asked before the unfinished film makes room again. */
-  NSError *full = [[error domain] isEqualToString: VEExportFinisherErrorDomain]
-                  && [error code] == VEExportFinisherErrorDiskFull
-    ? error : [VEExportFinisher diskFullErrorForPath: [_outputURL path]];
-  [self removeWorkingFile];
   [self exportEnded];
 
   /* Back to the settings, to try again or to leave. */
@@ -1169,9 +767,10 @@ static NSString *BitrateText(NSInteger kbps)
       && [error code] == VEMediaEngineErrorCancelled)
     return;
 
-  if (full != nil)
+  if ([[error domain] isEqualToString: VEExportFinisherErrorDomain]
+      && [error code] == VEExportFinisherErrorDiskFull)
     {
-      [VEErrorPanel presentMessage: [full localizedDescription]
+      [VEErrorPanel presentMessage: [error localizedDescription]
                        explanation: _(@"The export was stopped and nothing was "
                          @"written. Make room or choose another disk, then "
                          @"export again.")
@@ -1202,7 +801,7 @@ static NSString *BitrateText(NSInteger kbps)
       return;
     }
   /* Nothing is lost: what has been prepared stays. */
-  if (_voiceWait != nil)
+  if (_filmExport.phase == VEFilmExportPhaseVoices)
     {
       [self cancelExport];
       return;
@@ -1219,11 +818,11 @@ static NSString *BitrateText(NSInteger kbps)
         return;
     }
   /* It may have come to its end while the question was up. */
-  if (![_exportTask isRunning])
+  if (_filmExport.phase != VEFilmExportPhaseRendering)
     return;
   [_cancelButton setEnabled: NO];
   [_progressLabel setStringValue: _(@"Stopping...")];
-  [_exportTask cancel];
+  [_filmExport cancel];
 }
 
 - (void)revealOutput:(id)sender
@@ -1300,12 +899,13 @@ static NSString *BitrateText(NSInteger kbps)
 
   _presetPopup = [[VEDialogLayout popUpButtonWithItems: @[]
                                                  width: purposeWidth] retain];
-  for (NSInteger i = 0; i < kPurposeCount; i++)
+  for (NSNumber *purpose in [VEExportSettings purposes])
     {
-      if (kPurposes[i].purpose == VEExportPurpose720)
+      if ([purpose integerValue] == VEExportPurpose720)
         [[_presetPopup menu] addItem: [NSMenuItem separatorItem]];
-      [_presetPopup addItemWithTitle: _(kPurposes[i].title)];
-      [[_presetPopup lastItem] setTag: kPurposes[i].purpose];
+      [_presetPopup addItemWithTitle:
+        _([VEExportSettings titleOfPurpose: [purpose integerValue]])];
+      [[_presetPopup lastItem] setTag: [purpose integerValue]];
     }
   [_presetPopup setTarget: self];
   [_presetPopup setAction: @selector(presetChanged:)];
@@ -1472,7 +1072,8 @@ static NSString *BitrateText(NSInteger kbps)
   [advanced addRowWithLabel: _(@"Audio Bitrate:") controls: @[_audioBitratePopup]];
 
   NSTextField *sampleRate =
-    [VEDialogLayout transparentLabelWithString: kSampleRate];
+    [VEDialogLayout transparentLabelWithString:
+      [VEExportSettings sampleRateText]];
   [sampleRate setToolTip:
     _(@"How many times a second the sound is measured. Video uses 48 kHz, so "
       @"every export does; sound recorded at 44.1 kHz is converted.")];

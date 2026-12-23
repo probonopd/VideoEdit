@@ -1251,6 +1251,11 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   _moveGrabOffset = [_layout timeForX: p.x] - clip.timelineStart;
 }
 
+- (BOOL)isDragging
+{
+  return _dragMode != VEDragModeNone;
+}
+
 - (void)mouseDragged:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];

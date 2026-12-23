@@ -865,6 +865,7 @@ static NSArray<VEEffectPreset *> *VEEffectCatalogPresets(void)
         {
           VEEffect *e = [VEEffect effectWithID: eid params: params];
           [effects addObject: e];
+          [e release];
         }
     }
   return effects;

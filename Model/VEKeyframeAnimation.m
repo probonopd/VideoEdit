@@ -25,6 +25,13 @@
   return self;
 }
 
+- (void)dealloc
+{
+  [_propertyName release];
+  [_keyframes release];
+  [super dealloc];
+}
+
 - (NSUInteger)count
 {
   return _keyframes.count;
@@ -77,6 +84,7 @@
     {
       VEKeyframes *kf = [VEKeyframes keyframesWithSerializedRepresentation: plist];
       anim.keyframes = kf;
+      [kf release];
     }
   return anim;
 }
@@ -86,7 +94,7 @@
   VEKeyframeAnimation *copy = [[VEKeyframeAnimation allocWithZone: zone]
                                initWithPropertyName: _propertyName];
   copy.keyframeModeEnabled = _keyframeModeEnabled;
-  copy.keyframes = [_keyframes copyWithZone: zone];
+  copy.keyframes = [[_keyframes copyWithZone: zone] autorelease];
   return copy;
 }
 
