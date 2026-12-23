@@ -229,6 +229,12 @@ while, with ordinary Transform keyframes. Clip > Hide Area puts the effect
 Mosaic over a part of the picture. The export purpose Screen Recording keeps
 every pixel.
 
+Two things VideoEdit finds by itself in a recording and offers in a list from
+which single places can be left out: Clip > Zoom to Clicks enlarges the
+picture where something was clicked, and Clip > Shorten Waiting cuts or
+speeds up the places where the picture stands still, nothing is pressed and
+nobody speaks. Both are one undo step.
+
 ---
 
 # 8. Media Preview

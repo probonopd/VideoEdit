@@ -21,6 +21,17 @@
               atTime:(double)time
            frameSize:(NSSize)frameSize;
 
+/* The same with the seconds that the area is shown. */
+- (double)zoomToArea:(NSRect)area
+              atTime:(double)time
+          forSeconds:(double)seconds
+           frameSize:(NSSize)frameSize;
+
+/* Whether the picture is enlarged at that moment by a zoom that has a
+ * beginning; -removeZoomAtTime: takes that one out and leaves the others. */
+- (BOOL)hasZoomAtTime:(double)time;
+- (void)removeZoomAtTime:(double)time;
+
 /* The part of the clip's own picture that is seen in an area of the frame
  * at a moment of the film, in parts of the picture from its top left. The
  * picture is fitted into the frame and then moved and enlarged. */
@@ -28,6 +39,11 @@
                     seenInArea:(NSRect)area
                         atTime:(double)time
                      frameSize:(NSSize)frameSize;
+
+/* The other way round, for a picture that is neither moved nor enlarged. */
++ (NSRect)areaOfFrameOfSize:(NSSize)frameSize
+             showingPicture:(NSRect)part
+                     ofSize:(NSSize)pictureSize;
 
 /* Whether there is time enough for one. */
 - (BOOL)canZoomAtTime:(double)time;
