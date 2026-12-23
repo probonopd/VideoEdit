@@ -919,7 +919,10 @@ static const double kFreezeFrameSeconds = 2.0;
     return;
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: @""];
+                                          text: @""
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label != nil)
     [self addMarkerAtTime: [time doubleValue] label: label];
 }
@@ -947,7 +950,10 @@ static const double kFreezeFrameSeconds = 2.0;
 
   NSString *label = [VETextPrompt runWithTitle: _(@"Marker")
                                          label: _(@"Name:")
-                                          text: marker.label];
+                                          text: marker.label
+                                       toolTip:
+    _(@"The name in the timeline; markers with names become chapters of the "
+      @"exported film")];
   if (label == nil)
     return;
 

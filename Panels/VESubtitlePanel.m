@@ -15,6 +15,7 @@
 #import "TimelineController.h"
 #import "ViewerController.h"
 #import "VEDialogLayout.h"
+#import "VEUtilityPanel.h"
 #import "AppearanceMetrics.h"
 
 static const CGFloat kPanelWidth = 520.0;
@@ -59,7 +60,7 @@ static const double kDefaultDuration = 2.0;
 
 - (void)build
 {
-  _window = [[NSPanel alloc]
+  _window = [[VEUtilityPanel alloc]
     initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 380)
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
@@ -113,6 +114,10 @@ static const double kDefaultDuration = 2.0;
   [_textField setTarget: self];
   [_textField setAction: @selector(textEdited:)];
   [layout addRowWithLabel: _(@"Text:") controls: @[ _textField ]];
+
+  /* Leaving a field takes over what was typed, like Return does. */
+  for (NSTextField *field in @[ _startField, _endField, _textField ])
+    [[field cell] setSendsActionOnEndEditing: YES];
 
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
@@ -296,13 +301,29 @@ static const double kDefaultDuration = 2.0;
 - (void)textEdited:(id)sender
 {
   (void)sender;
-  [self setText: [_textField stringValue]
-    forSubtitleAtIndex: [_tableView selectedRow]];
+  NSInteger row = [_tableView selectedRow];
+  if (row < 0 || row >= (NSInteger) [[self subtitles] count]
+      || [[_textField stringValue]
+           isEqualToString: [self subtitles][row].text ?: @""])
+    return;
+  [self setText: [_textField stringValue] forSubtitleAtIndex: row];
 }
 
 - (void)timesEdited:(id)sender
 {
   (void)sender;
+  /* The fields show whole frames: only a time that was changed counts. */
+  NSInteger row = [_tableView selectedRow];
+  if (row < 0 || row >= (NSInteger) [[self subtitles] count])
+    return;
+  VESubtitle *subtitle = [self subtitles][row];
+  if ([[_startField stringValue] isEqualToString:
+        [VETimecode stringFromSeconds: subtitle.startTime
+                                  fps: [self projectFPS]]]
+      && [[_endField stringValue] isEqualToString:
+        [VETimecode stringFromSeconds: subtitle.endTime
+                                  fps: [self projectFPS]]])
+    return;
   double start = [VETimecode secondsFromString: [_startField stringValue]
                                            fps: [self projectFPS]];
   double end = [VETimecode secondsFromString: [_endField stringValue]
@@ -313,8 +334,7 @@ static const double kDefaultDuration = 2.0;
       [self showSelection];
       return;
     }
-  [self setStart: start end: end
-    forSubtitleAtIndex: [_tableView selectedRow]];
+  [self setStart: start end: end forSubtitleAtIndex: row];
 }
 
 - (void)close:(id)sender

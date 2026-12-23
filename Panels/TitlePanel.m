@@ -395,7 +395,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   [_stylePopup setToolTip:
     _(@"A ready-made look to start from; everything below can be changed")];
-  [_textView setToolTip:
+  [[_textView enclosingScrollView] setToolTip:
     _(@"The words of the title. Return begins a new line; several lines in the "
       @"style Credit Roll move up through the picture.")];
   [_fontButton setToolTip: _(@"Choose another font or size")];

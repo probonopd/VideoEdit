@@ -113,6 +113,11 @@ static BOOL isMadeOfTranslated(NSString *text)
  * the same in every language. */
 static BOOL isTranslated(NSString *text)
 {
+  /* a shortcut in the symbols of the menus */
+  if ([text rangeOfCharacterFromSet: [NSCharacterSet
+        characterSetWithCharactersInString: @"\u2303\u2325\u21e7\u2318"]].location
+      == 0)
+    return YES;
   if (!hasLetters(text) || german[text] != nil
       || ([text hasSuffix: @"..."]
           && german[[text substringToIndex: [text length] - 3]] != nil)
@@ -324,12 +329,7 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
   PASS([list count] == 0, "%s: " what " (not: %s)", where, \
        [[list componentsJoinedByString: @", "] UTF8String])
   NONE(dead, "every control leads somewhere");
-  /* CONTROLS.md lists these as open. */
-  testHopeful = [@[ @"Title Editor", @"New Project", @"Marker",
-                    @"Missing Media", @"Error", @"Help" ]
-      containsObject: name];
   NONE(mute, "every control explains itself");
-  testHopeful = NO;
   NONE(english, "every text is translated");
   NONE(offTab, "Tab gets to every control");
 }
@@ -642,7 +642,8 @@ int main(void)
       minimum: 0.1 maximum: 9.0 fps: 25.0] autorelease] runModal];
   });
   auditDialog(@"Marker", ^{
-    [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""];
+    [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""
+      toolTip: @"The name in the library. The file on the disk keeps its own"];
   });
   auditDialog(@"Missing Media", ^{
     [[[[VERelinkDialog alloc] initWithAssets: [project assets]]

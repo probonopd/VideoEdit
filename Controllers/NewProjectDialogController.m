@@ -106,6 +106,8 @@
                                                         target: self
                                                         action: @selector(createAction:)];
   [createButton setKeyEquivalent: @"\r"];
+  [createButton setToolTip:
+    _(@"Open an empty project with the chosen frame size and tracks")];
 
   [layout finishInWindow: win buttons: @[createButton, cancelButton]];
   [layout release];

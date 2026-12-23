@@ -453,6 +453,7 @@ static const NSUInteger kFewestContents = 5;
   [contents setHasVerticalScroller: YES];
   [contents setAutoresizingMask: NSViewHeightSizable];
   [contents setDocumentView: _contentsView];
+  [contents setToolTip: _(@"Click a topic to go to it")];
   [content addSubview: contents];
   [contents release];
 

@@ -8,6 +8,7 @@
 #import "VEPreferences.h"
 #import "VECaptureController.h"
 #import "VEDialogLayout.h"
+#import "VEUtilityPanel.h"
 #import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
 
@@ -56,7 +57,7 @@ static const NSUInteger kTextSizeCount = 4;
 
 - (void)build
 {
-  _window = [[NSPanel alloc]
+  _window = [[VEUtilityPanel alloc]
     initWithContentRect: NSMakeRect(0, 0, kPanelWidth, 200)
               styleMask: (NSTitledWindowMask | NSClosableWindowMask)
                 backing: NSBackingStoreBuffered
@@ -88,6 +89,9 @@ static const NSUInteger kTextSizeCount = 4;
   _fpsField = [VEDialogLayout textFieldWithWidth: 70];
   [_fpsField setTarget: self];
   [_fpsField setAction: @selector(apply:)];
+  /* Leaving a field takes over what was typed, like Return does. */
+  for (NSTextField *field in @[ _widthField, _heightField, _fpsField ])
+    [[field cell] setSendsActionOnEndEditing: YES];
   [layout addRowWithLabel: _(@"Frame Rate:")
                  controls: @[ _fpsField,
                               [VEDialogLayout labelWithString: @"fps"] ]];

@@ -1266,3 +1266,10 @@
 "Cut films from your videos, photos and music" = "Filme aus Ihren Videos, Fotos und Ihrer Musik schneiden";
 "How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project" = "Wie lang und höchstens wie groß der exportierte Film wird. Verkleinern spart Platz, aber kleine Schrift, etwa in einer Bildschirmaufnahme, ist schlechter zu lesen; „Beste Qualität“ behält die Größe des Projekts";
 "%@, scaled down from %d x %d" = "%@, verkleinert von %d x %d";
+"Click a topic to go to it" = "Auf ein Thema klicken, um es zu lesen";
+"Choose the file that Locate File is to look for" = "Die Datei auswählen, die mit „Datei suchen“ gezeigt werden soll";
+"Close this list. Files that are still missing can be located later: choose Locate Missing Media in the Clip menu" = "Diese Liste schließen. Dateien, die noch fehlen, können später gesucht werden: im Menü Clip mit „Fehlende Medien suchen“";
+"Open an empty project with the chosen frame size and tracks" = "Ein leeres Projekt mit der gewählten Bildgröße und den gewählten Spuren öffnen";
+"What the system or a helper program said, for a report or a search" = "Was das System oder ein Hilfsprogramm gemeldet hat, für eine Fehlermeldung oder eine Suche";
+"The name in the timeline; markers with names become chapters of the exported film" = "Der Name in der Zeitleiste; Marker mit Namen werden zu Kapiteln des exportierten Films";
+"The name in the library. The file on the disk keeps its own" = "Der Name in der Mediathek. Die Datei auf der Festplatte behält ihren";

@@ -1266,3 +1266,10 @@
 "Cut films from your videos, photos and music" = "Cut films from your videos, photos and music";
 "How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project" = "How long and at most how large the exported film will be. Scaling down saves space, but small text, as in a recording of the screen, gets harder to read; Best Quality keeps the size of the project";
 "%@, scaled down from %d x %d" = "%@, scaled down from %d x %d";
+"Click a topic to go to it" = "Click a topic to go to it";
+"Choose the file that Locate File is to look for" = "Choose the file that Locate File is to look for";
+"Close this list. Files that are still missing can be located later: choose Locate Missing Media in the Clip menu" = "Close this list. Files that are still missing can be located later: choose Locate Missing Media in the Clip menu";
+"Open an empty project with the chosen frame size and tracks" = "Open an empty project with the chosen frame size and tracks";
+"What the system or a helper program said, for a report or a search" = "What the system or a helper program said, for a report or a search";
+"The name in the timeline; markers with names become chapters of the exported film" = "The name in the timeline; markers with names become chapters of the exported film";
+"The name in the library. The file on the disk keeps its own" = "The name in the library. The file on the disk keeps its own";
