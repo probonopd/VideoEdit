@@ -8,6 +8,8 @@
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu Clips in diesem Projekt verwenden diese Medien und werden mit ihnen entfernt. Das lässt sich rückgängig machen.";
 "%lu clips selected" = "%lu Clips ausgewählt";
 "%lu files could not be imported." = "%lu Dateien konnten nicht importiert werden.";
+/* The decimal separator. */
+"." = ",";
 "0.1 seconds" = "0,1 Sekunden";
 "0.5 seconds" = "0,5 Sekunden";
 "1 second" = "1 Sekunde";
@@ -1302,6 +1304,7 @@
 "Shorten Waiting" = "Wartezeiten kürzen";
 "Speed Up Waiting" = "Wartezeiten beschleunigen";
 "Cut Waiting" = "Wartezeiten herausschneiden";
+"Cut Pauses" = "Pausen herausschneiden";
 "Shorten" = "Kürzen";
 "Put the playhead where the picture is enlarged." = "Setzen Sie die Abspielposition dorthin, wo das Bild vergrößert ist.";
 "Select a line to see that place. Only lines with a check mark are used." = "Wählen Sie eine Zeile, um die Stelle zu sehen. Nur Zeilen mit Häkchen werden verwendet.";
@@ -1414,15 +1417,11 @@
 /* AI Agent Control */
 "AI Agents" = "KI-Agenten";
 "Allow AI Agent Control" = "Steuerung durch KI-Agenten erlauben";
-"Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips." = "Lässt ein KI-Programm, das Sie verbinden, die geöffneten Filme lesen und ändern. Jede Änderung lässt sich widerrufen. Der Anbieter der KI erhält, was sie liest: Dateinamen, Titel, Untertitel und die Zeiten aller Clips.";
 "Allow Pictures of the Film" = "Bilder des Films erlauben";
 "Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers." = "Lässt das KI-Programm auch einzelne Bilder des Films sehen. Der Anbieter der KI erhält sie mit allem, was darauf zu sehen ist. Ohne diese Einstellung erfährt sie nur in Worten und Zahlen, was VideoEdit selbst erkennt.";
-"Copy Connection Command" = "Verbindungsbefehl kopieren";
-"Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server." = "Kopiert den Befehl, den ein KI-Programm ausführen muss, um mit VideoEdit verbunden zu sein. Setzen Sie ihn dort ein, wo das Programm nach dem Befehl eines MCP-Servers fragt.";
 "AI Agent Control cannot be turned on." = "Die Steuerung durch KI-Agenten lässt sich nicht einschalten.";
 "AI Agent Control: On" = "KI-Agenten: Ein";
 "AI Agent Control: Not Connected" = "KI-Agenten: Nicht verbunden";
-"An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern. Jede Änderung lässt sich widerrufen. Klicken Sie, um das in den Einstellungen auszuschalten.";
 "AI agent: %@" = "KI-Agent: %@";
 "Undo %@" = "%@ widerrufen";
 "The folder %@ cannot be made: %s." = "Der Ordner %@ lässt sich nicht anlegen: %s.";
@@ -1498,11 +1497,8 @@
 "Apply Look" = "Look anwenden";
 "1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs." = "1. Was es ist: In VideoEdit selbst steckt keine KI. Eine KI-Anwendung, die Sie schon benutzen, kann den geöffneten Film lesen und ändern, während Sie zusehen. Sie muss mit MCP-Servern arbeiten können; so erreichen solche Anwendungen andere Programme.";
 "2. Switch it on: Choose %@ and switch on %@." = "2. Einschalten: Wählen Sie %@ und schalten Sie %@ ein.";
-"3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command." = "3. Verbinden: Klicken Sie dort auf %@. Fügen Sie in der KI-Anwendung einen MCP-Server hinzu, der auf diesem Computer läuft, und setzen Sie den Befehl ein.";
-"4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. Was den Computer verlässt: Der Anbieter der KI erhält, was der Assistent liest: Namen und Orte der Dateien, Titel, Untertitel, die Zeiten aller Clips sowie die Klicks und Tastenkürzel einer Bildschirmaufnahme. Bilder des Films bekommt er nur, wenn Sie %@ einschalten. Ihre Video- und Tondateien gibt VideoEdit nicht heraus.";
 "5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on." = "5. Bitten: Sagen Sie mit eigenen Worten, was Sie möchten, zum Beispiel: Kürze die Stellen in dieser Bildschirmaufnahme, an denen nichts geschieht. Zoome dorthin, wo geklickt wird. Schreibe einen Titel mit meinem Namen an den Anfang. Mach die Musik leiser, während jemand spricht. Exportiere den Film für das Web. Ein Assistent macht Fehler; sehen Sie sich das Ergebnis an, bevor Sie es weitergeben.";
 "6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there." = "6. Widerrufen: Unter dem Bild steht, was geändert wurde. Der Assistent kann mehrere Änderungen in einem Schritt ausführen und braucht für einen Wunsch manchmal mehrere Schritte. %@ nimmt jeweils einen Schritt zurück. Was länger dauert, etwa ein Export, hat dort eine Taste Abbrechen.";
-"7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once." = "7. Grenzen: VideoEdit lässt einen Assistenten das Projekt sichern und neue Dateien schreiben, aber keine anderen Dateien ersetzen oder löschen, keine Aufnahme starten und VideoEdit nicht beenden. Schalten Sie %@ aus, um die Verbindung sofort zu trennen.";
 "Working with an AI assistant" = "Arbeiten mit einem KI-Assistenten";
 "Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed." = "Beendet, was der KI-Agent begonnen hat. Der Film bleibt, wie er ist, und ein unfertiger Export wird entfernt.";
 "%@, and %lu more" = "%@ und %lu weitere";
@@ -1512,6 +1508,43 @@
 "Preparing voices for %@" = "Stimmen für %@ werden vorbereitet";
 "Analyzing the film" = "Der Film wird untersucht";
 "Preparing pictures" = "Bilder werden vorbereitet";
+"AI Agent Control is off. Turn on Allow AI Agent Control in the Preferences and test again." = "Die Steuerung durch KI-Agenten ist aus. Schalten Sie in den Einstellungen Steuerung durch KI-Agenten erlauben ein und prüfen Sie noch einmal.";
+"Python 3 was not found. The connection needs it. Install it and test again." = "Python 3 wurde nicht gefunden. Die Verbindung braucht es. Installieren Sie es und prüfen Sie noch einmal.";
+"There was no answer in time. Close dialogs and menus that are open in VideoEdit and test again." = "Es kam nicht rechtzeitig eine Antwort. Schließen Sie Dialoge und Menüs, die in VideoEdit offen sind, und prüfen Sie noch einmal.";
+"The program for the connection does not work: %@" = "Das Programm für die Verbindung arbeitet nicht: %@";
+"The connection works. No film is open that an assistant could read." = "Die Verbindung arbeitet. Es ist kein Film geöffnet, den ein Assistent lesen könnte.";
+"The connection works, but the film was not read: %@" = "Die Verbindung arbeitet, aber der Film wurde nicht gelesen: %@";
+"Another VideoEdit answered. Quit it and test again." = "Ein anderes VideoEdit hat geantwortet. Beenden Sie es und prüfen Sie noch einmal.";
+"The connection works: the film \"%@\" was read. If your assistant does not find VideoEdit, check the entry there and start the assistant again." = "Die Verbindung arbeitet: Der Film „%@“ wurde gelesen. Wenn Ihr Assistent VideoEdit nicht findet, prüfen Sie den Eintrag dort und starten Sie den Assistenten neu.";
+"What the AI application needs to find VideoEdit" = "Was die KI-Anwendung braucht, um VideoEdit zu finden";
+"Connect an Assistant" = "Assistenten verbinden";
+"Connect With:" = "Verbinden mit:";
+"Started With:" = "Gestartet mit:";
+"Command for a Terminal" = "Befehl für ein Terminal";
+"Entry for a Settings File" = "Eintrag für eine Einstellungsdatei";
+"Path of the Program" = "Pfad des Programms";
+"How your AI application takes in an MCP server. MCP is the way in which AI applications reach other programs. When you do not know, look for MCP in its help." = "Auf welchem Weg Ihre KI-Anwendung einen MCP-Server aufnimmt. Über MCP erreichen KI-Anwendungen andere Programme. Wenn Sie es nicht wissen, suchen Sie in deren Hilfe nach MCP.";
+"The word that you type in a terminal to start your assistant" = "Das Wort, das Sie in einem Terminal eingeben, um Ihren Assistenten zu starten";
+"Copies the text above, so that you can paste it" = "Kopiert den Text darüber, damit Sie ihn einsetzen können";
+"Test Connection" = "Verbindung prüfen";
+"Starts the same program that your assistant will start and asks it for the film. Nothing is changed and nothing leaves this computer." = "Startet das Programm, das auch Ihr Assistent starten wird, und fragt es nach dem Film. Dabei wird nichts geändert, und nichts verlässt diesen Computer.";
+"For an assistant that runs in a terminal. Type the word with which you start it above, copy the command, paste it into a terminal and press Return. Then start the assistant again. If it does not know \"mcp add\", use the entry for a settings file." = "Für einen Assistenten, der in einem Terminal läuft. Geben Sie oben das Wort ein, mit dem Sie ihn starten, kopieren Sie den Befehl, setzen Sie ihn in ein Terminal ein und drücken Sie die Eingabetaste. Starten Sie den Assistenten dann neu. Wenn er „mcp add“ nicht kennt, nehmen Sie den Eintrag für eine Einstellungsdatei.";
+"For an AI application that keeps its MCP servers in a JSON file; its help says where. Paste this into the file if it is empty. If \"mcpServers\" is there already, add only the lines from \"videoedit\" on inside it, with a comma between two entries. Then start the application again." = "Für eine KI-Anwendung, die ihre MCP-Server in einer JSON-Datei hat; wo, sagt ihre Hilfe. Setzen Sie dies in die Datei ein, wenn sie leer ist. Wenn „mcpServers“ schon darin steht, ergänzen Sie nur die Zeilen ab „videoedit“ innerhalb davon, mit einem Komma zwischen zwei Einträgen. Starten Sie die Anwendung dann neu.";
+"For an AI application that has a window for adding an MCP server. Choose a server on this computer there, often called STDIO, and paste this path where it asks for the command. Leave the arguments empty." = "Für eine KI-Anwendung, die ein Fenster zum Hinzufügen eines MCP-Servers hat. Wählen Sie dort einen Server auf diesem Computer, oft STDIO genannt, und setzen Sie diesen Pfad ein, wo nach dem Befehl gefragt wird. Lassen Sie die Argumente leer.";
+"Testing the connection..." = "Die Verbindung wird geprüft ...";
+"Lets an AI application that you connect read the films that are open and change them. Its changes to a film can be undone. It can also save the project to its file, write new files such as an export, and import media from this computer. When the AI is a service on the Internet, its provider receives what it reads: names and places of files, titles, subtitles, times, and a description in words of what happens in the pictures and the sound." = "Lässt eine KI-Anwendung, die Sie verbinden, die geöffneten Filme lesen und ändern. Ihre Änderungen am Film können Sie widerrufen. Sie kann auch das Projekt in seine Datei sichern, neue Dateien wie einen Export schreiben und Medien von diesem Computer importieren. Wenn die KI ein Dienst im Internet ist, erhält deren Anbieter, was sie liest: Namen und Orte von Dateien, Titel, Untertitel, Zeiten und eine Beschreibung in Worten, was in Bild und Ton geschieht.";
+"Connect an Assistant..." = "Assistenten verbinden ...";
+"Shows step by step what your AI application needs to find VideoEdit, and tests the connection" = "Zeigt Schritt für Schritt, was Ihre KI-Anwendung braucht, um VideoEdit zu finden, und prüft die Verbindung";
+"An AI agent on this computer can read this film and change it, save the project, write new files and import media. Its changes to the film can be undone, the files it writes stay. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern, das Projekt sichern, neue Dateien schreiben und Medien importieren. Seine Änderungen am Film können Sie widerrufen, die Dateien, die er schreibt, bleiben. Klicken Sie, um dies in den Einstellungen auszuschalten.";
+"Allow" = "Erlauben";
+"Do Not Allow" = "Nicht erlauben";
+"Files directly in this folder may be imported until the AI agent disconnects. Folders inside it are asked about separately." = "Dateien direkt in diesem Ordner dürfen importiert werden, bis der KI-Agent die Verbindung beendet. Nach Ordnern darin wird eigens gefragt.";
+"Nothing is imported, and this AI agent cannot ask for the folder again." = "Es wird nichts importiert, und dieser KI-Agent kann nach dem Ordner nicht noch einmal fragen.";
+"Let the AI agent import from %@?" = "Darf der KI-Agent aus %@ importieren?";
+"An AI agent wants to take files of the folder %@ into the library. The film uses none of that folder yet. The provider of the AI then learns the names of these files and what VideoEdit recognizes in them." = "Ein KI-Agent möchte Dateien des Ordners %@ in die Mediathek aufnehmen. Der Film benutzt noch keine aus diesem Ordner. Der Anbieter der KI erfährt dann die Namen dieser Dateien und was VideoEdit darin erkennt.";
+"3. Connect: Click %@ there. It shows what your AI application needs and what to do with it, and %@ says whether it works." = "3. Verbinden: Klicken Sie dort auf %@. Sie sehen, was Ihre KI-Anwendung braucht und was damit zu tun ist, und %@ sagt, ob es geht.";
+"4. What leaves the computer: When the AI is a service on the Internet, its provider receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and a description in words of what happens in the pictures and the sound, such as cuts, silence, windows that open, that something is typed but not what, clicks and shortcuts. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. Was den Computer verlässt: Wenn die KI ein Dienst im Internet ist, erhält deren Anbieter, was der Assistent liest: Namen und Orte der Dateien, Titel, Untertitel, die Zeiten aller Clips und eine Beschreibung in Worten, was in Bild und Ton geschieht, etwa Schnitte, Stille, Fenster, die sich öffnen, dass etwas getippt wird, aber nicht was, Klicks und Tastenkürzel. Bilder des Films bekommt er nur, wenn Sie %@ einschalten. Ihre Video- und Tondateien gibt VideoEdit nicht heraus.";
+"7. Limits: Undo does not take back files. An assistant can save the project to its file, write new files and import media, but not replace or delete other files, start a recording or quit. Before it imports from a folder that the film does not use yet, you are asked below the picture. Switch off %@ to end the connection at once." = "7. Grenzen: Dateien nimmt Widerrufen nicht zurück. Ein Assistent kann das Projekt in seine Datei sichern, neue Dateien schreiben und Medien importieren, aber keine anderen Dateien ersetzen oder löschen, keine Aufnahme starten und VideoEdit nicht beenden. Bevor er aus einem Ordner importiert, den der Film noch nicht benutzt, werden Sie unter dem Bild gefragt. Schalten Sie %@ aus, um die Verbindung sofort zu trennen.";
 
 /* Export */
 "at most %.0f MB" = "höchstens %.0f MB";

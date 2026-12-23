@@ -15,6 +15,16 @@
 #include <math.h>
 #include <stdlib.h>
 
+static NSDictionary *Unfinished(VideoDocument *document, NSString *what)
+{
+  NSError *error = nil;
+  for (NSDictionary *entry in
+         VEReading(document, @"describe", nil, &error)[@"unfinished"])
+    if ([entry[@"what"] isEqual: what])
+      return entry;
+  return nil;
+}
+
 static BOOL Near(id number, double value, double within)
 {
   return number != nil && fabs([number doubleValue] - value) <= within;
@@ -118,6 +128,35 @@ int main(void)
     VEMediaTypeVideo, 4.0, 320, 180).uniqueID];
   PASS([VEReadingError(document, @"analyze", @{ @"what": @"clicks" }) code]
          == VEAgentErrorOperation, "no clicks without a recording");
+
+  /* A film that has black in the middle and a sound that stops. */
+  NSString *dark =
+    [VETestFixtureDir() stringByAppendingPathComponent: @"dark.mp4"];
+  VETestRunShell([NSString stringWithFormat: @"ffmpeg -v error -y -f lavfi -i "
+    @"testsrc=s=320x180:r=30:d=12 -f lavfi -i sine=440:r=48000:d=12 "
+    @"-vf \"drawbox=t=fill:c=black:enable='between(t,4,6)'\" "
+    @"-af \"volume=6,volume=0:enable='between(t,7,10.5)'\" "
+    @"-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac '%@'", dark]);
+  VEMediaAsset *night = VEReadingAsset(document, dark, VEMediaTypeVideo,
+                                       12.0, 320, 180);
+  VEClip *shown = VEReadingClip(document, night, VETrackKindMain, 0, 0, 12);
+  PASS(Unfinished(document, @"blackPicture") == nil
+       && Unfinished(document, @"pictureNotMeasured") != nil,
+       "what was not looked at is said to be unknown");
+  VEReading(document, @"analyze", @{ @"clip": shown.uniqueID }, &error);
+  NSDictionary *black = Unfinished(document, @"blackPicture");
+  double start = shown.timelineStart;
+  printf("black: %s, silent: %s\n",
+         [[black description] UTF8String],
+         [[Unfinished(document, @"nothingHeard") description] UTF8String]);
+  PASS([black[@"clip"] isEqual: shown.uniqueID]
+       && Near(black[@"from"], start + 4, 0.3)
+       && Near(black[@"to"], start + 6, 0.3),
+       "a black stretch in a clip is unfinished");
+  NSDictionary *mute = Unfinished(document, @"nothingHeard");
+  PASS(Near(mute[@"to"], start + 10.5, 0.3)
+       || Near(mute[@"from"], start + 7, 0.3),
+       "so is a stretch without sound");
   VEReadingEnd(document);
   [arp release];
   return 0;

@@ -5,6 +5,7 @@
  */
 
 #import "VETimecode.h"
+#import "VENumberText.h"
 
 @implementation VETimecode
 
@@ -43,11 +44,11 @@
   if ([parts count] == 1)
     {
       NSCharacterSet *allowed =
-        [NSCharacterSet characterSetWithCharactersInString: @"0123456789."];
+        [NSCharacterSet characterSetWithCharactersInString: @"0123456789.,"];
       if ([trimmed rangeOfCharacterFromSet:
              [allowed invertedSet]].location != NSNotFound)
         return -1.0;
-      return [trimmed doubleValue];
+      return [VENumberText doubleFromString: trimmed];
     }
   if ([parts count] < 2 || [parts count] > 4)
     return -1.0;

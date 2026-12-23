@@ -95,19 +95,26 @@ static NSString *MomentOfRecording(NSString *path)
   return path == nil ? nil : [VEInputEvents eventsWithContentsOfFile: path];
 }
 
+/* Forwards and at one speed. */
+- (BOOL)runsEvenly:(VEClip *)clip
+{
+  return !clip.reversed && !clip.isFrozen && [clip.speedKeyframes count] == 0;
+}
+
 - (NSArray<VEClip *> *)soundsRecordedWithClip:(VEClip *)clip
 {
   NSString *moment =
     MomentOfRecording([[self assetOfClip: clip].fileURL path]);
   NSMutableArray<VEClip *> *sounds = [NSMutableArray array];
-  if (moment == nil || clip.speed != 1.0)
+  if (moment == nil || ![self runsEvenly: clip])
     return sounds;
-  double begin = clip.timelineStart - clip.sourceIn;
+  double begin = clip.timelineStart - clip.sourceIn / clip.speed;
   for (VETrack *track in self.timeline.tracks)
     if (track.kind == VETrackKindMusic)
       for (VEClip *sound in track.clips)
-        if (sound.speed == 1.0
-            && fabs(sound.timelineStart - sound.sourceIn - begin) < 0.1
+        if (sound.speed == clip.speed && [self runsEvenly: sound]
+            && fabs(sound.timelineStart - sound.sourceIn / sound.speed - begin)
+                 < 0.1
             && sound.timelineStart < clip.timelineEnd
             && sound.timelineEnd > clip.timelineStart
             && [MomentOfRecording([[self assetOfClip: sound].fileURL path])

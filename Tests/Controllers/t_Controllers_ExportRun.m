@@ -321,11 +321,11 @@ int main(void)
    * below the key window: what was asked for has to do. */
   Method orderFront =
     class_getInstanceMethod([NSWindow class], @selector(orderFront:));
-  IMP real = method_setImplementation(orderFront, (IMP)NoteOrderFront);
+  IMP realFront = method_setImplementation(orderFront, (IMP)NoteOrderFront);
   while ([panel isExporting])
     RunLoop(0.05);
   RunLoop(0.3);
-  method_setImplementation(orderFront, real);
+  method_setImplementation(orderFront, realFront);
   NSWindow *progress = [panel valueForKey: @"progressWindow"];
   PASS(broughtForward == progress,
        "a finished export comes in front of the window worked in");

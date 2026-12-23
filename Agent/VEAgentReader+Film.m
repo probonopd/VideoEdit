@@ -49,8 +49,11 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
     @{ @"name": @"describe", @"tool": @"describe_film",
        @"description":
          @"The film in short: length, frame, tracks, media, markers, what is "
-         @"missing, playhead and selection, and what is measurably "
-         @"unfinished. Begin with this.",
+         @"missing, playhead and selection, what is measurably unfinished "
+         @"(gaps, black, texts over each other, silence, clipped sound) and "
+         @"what of that was not measured yet. It is about the film in front "
+         @"unless \"document\" says another; \"otherFilms\" has the ids of "
+         @"those. Begin with this.",
        @"inputSchema": VEAgentParameters (@{}, nil) },
     @{ @"name": @"getTimeline", @"tool": @"get_timeline",
        @"description":
@@ -97,15 +100,17 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
 
 + (NSString *)kindOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
-  return clip.isTitleClip ? @"title"
+  return [clip isGap] ? @"gap" : clip.isTitleClip ? @"title"
     : [self kindOfAsset: [project assetWithID: clip.assetID]];
 }
 
 + (NSDictionary *)wordsOfClip:(VEClip *)clip inProject:(VEProject *)project
 {
+  if ([clip isGap])
+    return @{};
   if (clip.isTitleClip)
-    return @{ @"text": clip.titlePayload[VETitleTextKey] ?: @"" };
-  return @{ @"name": [project assetWithID: clip.assetID].name ?: @"" };
+    return @{ @"filmText": clip.titlePayload[VETitleTextKey] ?: @"" };
+  return @{ @"filmText": [project assetWithID: clip.assetID].name ?: @"" };
 }
 
 #pragma mark - Describe
@@ -149,7 +154,7 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
   double length = [timeline totalDuration];
   return [NSString stringWithFormat:
     @"A film of %@ seconds (%@), %d x %d pixels at %@ frames a second: %@.",
-    VEAgentRounded (length, 1),
+    VEAgentNumberText (length, 1),
     [VETimecode stringFromSeconds: length fps: settings.fps],
     settings.width, settings.height, VEAgentValue (settings.fps),
     [parts componentsJoinedByString: @", "]];
@@ -176,7 +181,7 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
 {
   NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:
     @{ @"id": marker.uniqueID, @"time": VEAgentTime (marker.time),
-       @"label": marker.label ?: @"" }];
+       @"filmText": marker.label ?: @"" }];
   NSString *color = marker.serializedRepresentation[@"color"];
   if ([color isKindOfClass: [NSString class]])
     answer[@"color"] = color;
@@ -194,7 +199,6 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
   double length = [timeline totalDuration];
   NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:
     @{ @"summary": [self summaryOfDocument: document],
-       @"name": [document displayName] ?: @"",
        @"saved":
          [document fileURL] != nil && ![document isDocumentEdited] ? @YES : @NO,
        @"length": VEAgentTime (length),
@@ -385,8 +389,8 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
     {
       NSMutableDictionary *entry = [NSMutableDictionary
         dictionaryWithDictionary: @{ @"id": asset.uniqueID,
-          @"kind": [self kindOfAsset: asset], @"name": asset.name ?: @"",
-          @"path": [asset.fileURL path] ?: @"",
+          @"kind": [self kindOfAsset: asset], @"filmText": asset.name ?: @"",
+          @"filmPath": [asset.fileURL path] ?: @"",
           @"clips": @([uses countForObject: asset.uniqueID]) }];
       if (asset.mediaType != VEMediaTypeImage)
         entry[@"length"] = VEAgentTime (asset.durationSeconds);
@@ -433,7 +437,7 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
       [lines addObject: @{ @"id": line.uniqueID,
                            @"start": VEAgentTime (line.startTime),
                            @"end": VEAgentTime (line.endTime),
-                           @"text": line.text ?: @"" }];
+                           @"filmText": line.text ?: @"" }];
   NSUInteger limit = params[@"limit"] == nil ? kLines
     : [params[@"limit"] unsignedIntegerValue];
   NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:

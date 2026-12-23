@@ -11,6 +11,7 @@
 #import "VETransitionModel.h"
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
+#import "VENumberText.h"
 
 @interface TransitionTypeButton : NSButton
 @property (nonatomic, copy) NSString *transitionID;
@@ -329,7 +330,8 @@
   [_durationSlider setDoubleValue: 1.0];
   [_durationSlider setTarget: self];
   [_durationSlider setAction: @selector(durationChanged:)];
-  _durationValueLabel = [[VEDialogLayout valueLabelWithString: @"1.0s"
+  _durationValueLabel = [[VEDialogLayout valueLabelWithString:
+    [VENumberText stringWithFormat: @"%.1fs", 1.0]
                                                         width: valueWidth] retain];
   [layout addRowWithLabel: durationTitle
                  controls: @[_durationSlider, _durationValueLabel]];
@@ -420,7 +422,7 @@
 - (void)durationChanged:(id)sender
 {
   double value = [(NSSlider *)sender doubleValue];
-  [_durationValueLabel setStringValue: [NSString stringWithFormat: @"%.1fs", value]];
+  [_durationValueLabel setStringValue: [VENumberText stringWithFormat: @"%.1fs", value]];
   _selectedTransition.durationSeconds = value;
 }
 

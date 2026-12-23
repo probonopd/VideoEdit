@@ -189,26 +189,71 @@ const NSUInteger VEMostOperations = 500;
   return VEAgentOperationError((NSInteger)batch.failedIndex, @"%@", text);
 }
 
-/* Clips that lie over each other on a track other than the storyline: where,
- * by the ids of both. */
-+ (NSDictionary<NSString *, NSString *> *)overlapsIn:(VETimeline *)timeline
+/* Where clips lie over each other on tracks other than the storyline: pairs
+ * of times, in order and apart from each other, by the id of the track. */
++ (NSDictionary<NSString *, NSArray *> *)overlapsIn:(VETimeline *)timeline
 {
   NSMutableDictionary *overlaps = [NSMutableDictionary dictionary];
   for (VETrack *track in timeline.tracks)
     {
-      NSArray<VEClip *> *clips = track == timeline.mainTrack ? @[]
-                                                             : track.clips;
-      for (NSUInteger i = 0; i < [clips count]; i++)
-        for (NSUInteger j = i + 1; j < [clips count]
-             && clips[j].timelineStart < clips[i].timelineEnd - 1e-6; j++)
-          overlaps[[NSString stringWithFormat: @"%@ %@", clips[i].uniqueID,
-                             clips[j].uniqueID]] =
-            [NSString stringWithFormat: @"Two clips now lie over each other "
-              @"on %@ at %@. Move or trim one of them.",
-              [timeline nameForTrack: track],
-              VESeconds(clips[j].timelineStart)];
+      if (track == timeline.mainTrack)
+        continue;
+      NSMutableArray<NSArray<NSNumber *> *> *places = [NSMutableArray array];
+      double reached = 0.0;
+      for (VEClip *clip in [track.clips sortedArrayUsingComparator:
+             ^NSComparisonResult(VEClip *a, VEClip *b) {
+               return [@(a.timelineStart) compare: @(b.timelineStart)];
+             }])
+        {
+          double from = clip.timelineStart;
+          double to = MIN(reached, clip.timelineEnd);
+          reached = MAX(reached, clip.timelineEnd);
+          if (from >= to - 1e-6)
+            continue;
+          if ([places count] > 0
+              && from <= [[places lastObject][1] doubleValue] + 1e-6)
+            {
+              from = [[places lastObject][0] doubleValue];
+              to = MAX(to, [[places lastObject][1] doubleValue]);
+              [places removeLastObject];
+            }
+          [places addObject: @[ @(from), @(to) ]];
+        }
+      if ([places count] > 0)
+        overlaps[track.uniqueID] = places;
     }
   return overlaps;
+}
+
+static double Total(NSArray<NSArray<NSNumber *> *> *places)
+{
+  double total = 0.0;
+  for (NSArray<NSNumber *> *place in places)
+    total += [place[1] doubleValue] - [place[0] doubleValue];
+  return total;
+}
+
+/* One sentence for each track on which more lies over each other now. */
++ (NSArray<NSString *> *)textsOfOverlapsIn:(VETimeline *)timeline
+                                     since:(NSDictionary *)before
+{
+  NSDictionary *overlaps = [self overlapsIn: timeline];
+  NSMutableArray *texts = [NSMutableArray array];
+  for (VETrack *track in timeline.tracks)
+    {
+      NSArray *places = overlaps[track.uniqueID];
+      if (Total(places) <= Total(before[track.uniqueID]) + 1e-3)
+        continue;
+      NSMutableArray *words = [NSMutableArray array];
+      for (NSArray<NSNumber *> *place in places)
+        [words addObject: [NSString stringWithFormat: @"from %@ to %@",
+          VESeconds([place[0] doubleValue]), VESeconds([place[1] doubleValue])]];
+      [texts addObject: [NSString stringWithFormat: @"Clips on %@ now lie "
+        @"over each other, %@. Move or trim one of them.",
+        [timeline nameForTrack: track],
+        [words componentsJoinedByString: @" and "]]];
+    }
+  return texts;
 }
 
 /* How long every transition plays, by its clip and edge. */
@@ -323,13 +368,11 @@ const NSUInteger VEMostOperations = 500;
   answer[@"length"] = @{
     @"before": VEAgentRounded(before, 3),
     @"after": VEAgentRounded([project.timeline totalDuration], 3) };
-  NSMutableDictionary *overlaps = [NSMutableDictionary
-    dictionaryWithDictionary: [self overlapsIn: project.timeline]];
-  [overlaps removeObjectsForKeys: [overlapsBefore allKeys]];
   NSArray<NSString *> *warnings =
-    [[[overlaps allValues] sortedArrayUsingSelector: @selector(compare:)]
+    [[[self textsOfOverlapsIn: project.timeline since: overlapsBefore]
       arrayByAddingObjectsFromArray:
-        [self textsOfDelays: delays in: project.timeline]];
+        [self textsOfDelays: delays in: project.timeline]]
+      arrayByAddingObjectsFromArray: [run warnings]];
   warnings = [warnings arrayByAddingObjectsFromArray:
     [self textsOfTransitionsIn: project.timeline shorterThan: playedBefore]];
   if ([warnings count] > 0)

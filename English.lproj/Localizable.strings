@@ -8,6 +8,8 @@
 "%lu clips in this project use this media and will be removed with it. This can be undone." = "%lu clips in this project use this media and will be removed with it. This can be undone.";
 "%lu clips selected" = "%lu clips selected";
 "%lu files could not be imported." = "%lu files could not be imported.";
+/* The decimal separator. */
+"." = ".";
 "0.1 seconds" = "0.1 seconds";
 "0.5 seconds" = "0.5 seconds";
 "1 second" = "1 second";
@@ -1302,6 +1304,7 @@
 "Shorten Waiting" = "Shorten Waiting";
 "Speed Up Waiting" = "Speed Up Waiting";
 "Cut Waiting" = "Cut Waiting";
+"Cut Pauses" = "Cut Pauses";
 "Shorten" = "Shorten";
 "Put the playhead where the picture is enlarged." = "Put the playhead where the picture is enlarged.";
 "Select a line to see that place. Only lines with a check mark are used." = "Select a line to see that place. Only lines with a check mark are used.";
@@ -1414,15 +1417,11 @@
 /* AI Agent Control */
 "AI Agents" = "AI Agents";
 "Allow AI Agent Control" = "Allow AI Agent Control";
-"Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips." = "Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips.";
 "Allow Pictures of the Film" = "Allow Pictures of the Film";
 "Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers." = "Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers.";
-"Copy Connection Command" = "Copy Connection Command";
-"Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server." = "Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server.";
 "AI Agent Control cannot be turned on." = "AI Agent Control cannot be turned on.";
 "AI Agent Control: On" = "AI Agent Control: On";
 "AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
-"An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
 "AI agent: %@" = "AI agent: %@";
 "Undo %@" = "Undo %@";
 "The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
@@ -1498,11 +1497,8 @@
 "Apply Look" = "Apply Look";
 "1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs." = "1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs.";
 "2. Switch it on: Choose %@ and switch on %@." = "2. Switch it on: Choose %@ and switch on %@.";
-"3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command." = "3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command.";
-"4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files.";
 "5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on." = "5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on.";
 "6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there." = "6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there.";
-"7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once." = "7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once.";
 "Working with an AI assistant" = "Working with an AI assistant";
 "Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed." = "Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed.";
 "%@, and %lu more" = "%@, and %lu more";
@@ -1512,6 +1508,43 @@
 "Preparing voices for %@" = "Preparing voices for %@";
 "Analyzing the film" = "Analyzing the film";
 "Preparing pictures" = "Preparing pictures";
+"AI Agent Control is off. Turn on Allow AI Agent Control in the Preferences and test again." = "AI Agent Control is off. Turn on Allow AI Agent Control in the Preferences and test again.";
+"Python 3 was not found. The connection needs it. Install it and test again." = "Python 3 was not found. The connection needs it. Install it and test again.";
+"There was no answer in time. Close dialogs and menus that are open in VideoEdit and test again." = "There was no answer in time. Close dialogs and menus that are open in VideoEdit and test again.";
+"The program for the connection does not work: %@" = "The program for the connection does not work: %@";
+"The connection works. No film is open that an assistant could read." = "The connection works. No film is open that an assistant could read.";
+"The connection works, but the film was not read: %@" = "The connection works, but the film was not read: %@";
+"Another VideoEdit answered. Quit it and test again." = "Another VideoEdit answered. Quit it and test again.";
+"The connection works: the film \"%@\" was read. If your assistant does not find VideoEdit, check the entry there and start the assistant again." = "The connection works: the film \"%@\" was read. If your assistant does not find VideoEdit, check the entry there and start the assistant again.";
+"What the AI application needs to find VideoEdit" = "What the AI application needs to find VideoEdit";
+"Connect an Assistant" = "Connect an Assistant";
+"Connect With:" = "Connect With:";
+"Started With:" = "Started With:";
+"Command for a Terminal" = "Command for a Terminal";
+"Entry for a Settings File" = "Entry for a Settings File";
+"Path of the Program" = "Path of the Program";
+"How your AI application takes in an MCP server. MCP is the way in which AI applications reach other programs. When you do not know, look for MCP in its help." = "How your AI application takes in an MCP server. MCP is the way in which AI applications reach other programs. When you do not know, look for MCP in its help.";
+"The word that you type in a terminal to start your assistant" = "The word that you type in a terminal to start your assistant";
+"Copies the text above, so that you can paste it" = "Copies the text above, so that you can paste it";
+"Test Connection" = "Test Connection";
+"Starts the same program that your assistant will start and asks it for the film. Nothing is changed and nothing leaves this computer." = "Starts the same program that your assistant will start and asks it for the film. Nothing is changed and nothing leaves this computer.";
+"For an assistant that runs in a terminal. Type the word with which you start it above, copy the command, paste it into a terminal and press Return. Then start the assistant again. If it does not know \"mcp add\", use the entry for a settings file." = "For an assistant that runs in a terminal. Type the word with which you start it above, copy the command, paste it into a terminal and press Return. Then start the assistant again. If it does not know \"mcp add\", use the entry for a settings file.";
+"For an AI application that keeps its MCP servers in a JSON file; its help says where. Paste this into the file if it is empty. If \"mcpServers\" is there already, add only the lines from \"videoedit\" on inside it, with a comma between two entries. Then start the application again." = "For an AI application that keeps its MCP servers in a JSON file; its help says where. Paste this into the file if it is empty. If \"mcpServers\" is there already, add only the lines from \"videoedit\" on inside it, with a comma between two entries. Then start the application again.";
+"For an AI application that has a window for adding an MCP server. Choose a server on this computer there, often called STDIO, and paste this path where it asks for the command. Leave the arguments empty." = "For an AI application that has a window for adding an MCP server. Choose a server on this computer there, often called STDIO, and paste this path where it asks for the command. Leave the arguments empty.";
+"Testing the connection..." = "Testing the connection...";
+"Lets an AI application that you connect read the films that are open and change them. Its changes to a film can be undone. It can also save the project to its file, write new files such as an export, and import media from this computer. When the AI is a service on the Internet, its provider receives what it reads: names and places of files, titles, subtitles, times, and a description in words of what happens in the pictures and the sound." = "Lets an AI application that you connect read the films that are open and change them. Its changes to a film can be undone. It can also save the project to its file, write new files such as an export, and import media from this computer. When the AI is a service on the Internet, its provider receives what it reads: names and places of files, titles, subtitles, times, and a description in words of what happens in the pictures and the sound.";
+"Connect an Assistant..." = "Connect an Assistant...";
+"Shows step by step what your AI application needs to find VideoEdit, and tests the connection" = "Shows step by step what your AI application needs to find VideoEdit, and tests the connection";
+"An AI agent on this computer can read this film and change it, save the project, write new files and import media. Its changes to the film can be undone, the files it writes stay. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it, save the project, write new files and import media. Its changes to the film can be undone, the files it writes stay. Click to turn this off in the Preferences.";
+"Allow" = "Allow";
+"Do Not Allow" = "Do Not Allow";
+"Files directly in this folder may be imported until the AI agent disconnects. Folders inside it are asked about separately." = "Files directly in this folder may be imported until the AI agent disconnects. Folders inside it are asked about separately.";
+"Nothing is imported, and this AI agent cannot ask for the folder again." = "Nothing is imported, and this AI agent cannot ask for the folder again.";
+"Let the AI agent import from %@?" = "Let the AI agent import from %@?";
+"An AI agent wants to take files of the folder %@ into the library. The film uses none of that folder yet. The provider of the AI then learns the names of these files and what VideoEdit recognizes in them." = "An AI agent wants to take files of the folder %@ into the library. The film uses none of that folder yet. The provider of the AI then learns the names of these files and what VideoEdit recognizes in them.";
+"3. Connect: Click %@ there. It shows what your AI application needs and what to do with it, and %@ says whether it works." = "3. Connect: Click %@ there. It shows what your AI application needs and what to do with it, and %@ says whether it works.";
+"4. What leaves the computer: When the AI is a service on the Internet, its provider receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and a description in words of what happens in the pictures and the sound, such as cuts, silence, windows that open, that something is typed but not what, clicks and shortcuts. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. What leaves the computer: When the AI is a service on the Internet, its provider receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and a description in words of what happens in the pictures and the sound, such as cuts, silence, windows that open, that something is typed but not what, clicks and shortcuts. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files.";
+"7. Limits: Undo does not take back files. An assistant can save the project to its file, write new files and import media, but not replace or delete other files, start a recording or quit. Before it imports from a folder that the film does not use yet, you are asked below the picture. Switch off %@ to end the connection at once." = "7. Limits: Undo does not take back files. An assistant can save the project to its file, write new files and import media, but not replace or delete other files, start a recording or quit. Before it imports from a folder that the film does not use yet, you are asked below the picture. Switch off %@ to end the connection at once.";
 
 /* Export */
 "at most %.0f MB" = "at most %.0f MB";

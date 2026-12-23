@@ -184,6 +184,26 @@ static NSNumber *CheckedTime (id value, NSString *name, double fps,
            componentsJoinedByString: @", "]);
       return nil;
     }
+  if ([type isEqual: @"array"])
+    {
+      if (![value isKindOfClass: [NSArray class]] || [value count] == 0)
+        {
+          *error = VEAgentWrong (@"\"%@\" must be a list that is not empty.",
+                                 name);
+          return nil;
+        }
+      NSMutableArray *checked = [NSMutableArray array];
+      for (id item in value)
+        {
+          id good = [self checkedValue: item name: name
+                                schema: schema[@"items"] fps: fps
+                                 error: error];
+          if (good == nil)
+            return nil;
+          [checked addObject: good];
+        }
+      return checked;
+    }
   if (![type isEqual: @"string"])
     return CheckedNumber (value, name, schema, error);
 

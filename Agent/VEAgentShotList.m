@@ -20,6 +20,8 @@ static const double kLeastSure = 0.5;
  * movement as well as a cut. */
 static const double kLeastExact = 1.0;
 static const double kLeastIdle = 1.5;
+/* Of a stretch that begins or ends in another clip. */
+static const double kLeastPart = 0.2;
 static const double kLeastStill = 3.0;
 static const double kLeastSilentPicture = 5.0;
 static const double kLeastSpeechOverStill = 4.0;
@@ -118,16 +120,33 @@ static Ranges *PairsOf (NSArray<NSDictionary *> *entries)
   return pairs;
 }
 
-/* The scan with only what it has really seen: where it had just a glance, two
- * pictures that are alike do not mean that nothing moved between them. */
+/* The stills of a scan with only what it has really seen: where it had just a
+ * glance, two pictures that are alike do not mean that nothing moved between
+ * them. Where something moves by another list nothing stands still; the scan
+ * tells the beginning of either only roughly. */
 static NSArray<NSDictionary *> *StillsOf (NSDictionary *scan)
 {
   Ranges *coarse = VEAgentUnion (scan[@"coarse"] ?: @[], 0.0);
+  NSMutableArray *busy = [NSMutableArray array];
+  for (NSString *list in @[ @"activity", @"typing", @"scrolling", @"camera" ])
+    [busy addObjectsFromArray: PairsOf (scan[list])];
+  Ranges *moving = VEAgentUnion (busy, 0.0);
   NSMutableArray *stills = [NSMutableArray array];
   for (NSDictionary *still in scan[@"stills"])
-    if (Length (VEAgentIntersection (coarse,
-          @[ @[ still[@"from"], still[@"to"] ] ])) < 0.01)
-      [stills addObject: still];
+    {
+      if (Length (VEAgentIntersection (coarse,
+            @[ @[ still[@"from"], still[@"to"] ] ])) >= 0.01)
+        continue;
+      for (NSArray<NSNumber *> *rest in VEAgentComplement (moving,
+             [still[@"from"] doubleValue], [still[@"to"] doubleValue]))
+        {
+          NSMutableDictionary *part =
+            [NSMutableDictionary dictionaryWithDictionary: still];
+          part[@"from"] = rest[0];
+          part[@"to"] = rest[1];
+          [stills addObject: part];
+        }
+    }
   return stills;
 }
 
@@ -389,20 +408,20 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
 
 #pragma mark - Together
 
+/* Each shot tells its own part of a stretch that goes over several. */
 + (void)addLine:(NSString *)text of:(Ranges *)ranges least:(double)least
          weight:(double)weight to:(NSArray<VEAgentShot *> *)shots
 {
   for (NSArray<NSNumber *> *range in Longer (ranges, least))
-    {
-      double from = [range[0] doubleValue], to = [range[1] doubleValue];
-      for (VEAgentShot *shot in shots)
-        if (from >= shot->from - 1e-6 && from < shot->to)
-          {
-            Add (shot, from, weight + MIN (1.0, (to - from) / 20.0), nil,
-                 [NSString stringWithFormat: @"%@ %@", Span (from, to), text]);
-            break;
-          }
-    }
+    for (VEAgentShot *shot in shots)
+      {
+        double from = MAX (shot->from, [range[0] doubleValue]);
+        double to = MIN (shot->to, [range[1] doubleValue]);
+        if (to - from < kLeastPart)
+          continue;
+        Add (shot, from, weight + MIN (1.0, (to - from) / 20.0), nil,
+             [NSString stringWithFormat: @"%@ %@", Span (from, to), text]);
+      }
 }
 
 + (VEAgentShot *)shotOfFootage:(VEAgentFootage *)item
@@ -425,7 +444,7 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
   if (item.path == nil)
     shot->entry[@"missing"] = @YES;
   if (scan[@"unreadable"] != nil)
-    shot->entry[@"unreadable"] = scan[@"unreadable"];
+    shot->entry[@"unreadable"] = @YES;
   else if (scan != nil)
     [self addPicture: scan of: item to: shot];
   return shot;
@@ -438,7 +457,7 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
     if ([item.kind isEqualToString: @"title"]
         && ![item.clip isKeystrokeCaption])
       {
-        NSString *text = item.words[@"text"];
+        NSString *text = item.words[@"filmText"];
         if ([text length] > kLettersOfTitle)
           text = [[text substringWithRange:
             [text rangeOfComposedCharacterSequencesForRange:
@@ -446,7 +465,7 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
             stringByAppendingString: @"..."];
         [titles addObject: @{ @"clip": item.clip.uniqueID,
           @"from": VEAgentTime (item.from), @"to": VEAgentTime (item.to),
-          @"text": text }];
+          @"filmText": text }];
       }
   return titles;
 }
@@ -470,7 +489,7 @@ static NSString *Heard (NSString *what, Ranges *ranges, double from, double to)
       if (item.path == nil)
         entry[@"missing"] = @YES;
       if (scan[@"unreadable"] != nil)
-        entry[@"unreadable"] = scan[@"unreadable"];
+        entry[@"unreadable"] = @YES;
       if (scan[@"loudness"] != nil)
         entry[@"loudness"] =
           VEAgentRounded ([scan[@"loudness"] doubleValue], 1);

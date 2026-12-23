@@ -33,3 +33,16 @@
       error:(NSError **)error;
 
 @end
+
+@interface VEAgentEditor (Brief)
+
+/* The operations for the schema of a request, which an assistant pays for in every
+ * conversation: some words on the operations of everyday editing, and the
+ * names of the others with a sentence on each, as JSON Schemas. */
++ (NSArray<NSDictionary *> *)briefOperations;
+
+/* These entries of +operations, or nil and an error that names all. */
++ (NSArray<NSDictionary *> *)operationsNamed:(NSArray *)names
+                                       error:(NSError **)error;
+
+@end

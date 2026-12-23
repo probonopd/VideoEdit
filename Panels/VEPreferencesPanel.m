@@ -7,8 +7,10 @@
 #import "VEPreferencesPanel.h"
 #import "VEAgentController.h"
 #import "VEErrorPanel.h"
+#import "VENumberText.h"
 #import "VEPreferences.h"
 #import "VECaptureController.h"
+#import "VEConnectPanel.h"
 #import "VEDialogLayout.h"
 #import "VEUtilityPanel.h"
 #import "VEShortcutButton.h"
@@ -149,10 +151,14 @@ static const NSUInteger kTextSizeCount = 4;
                                target: self
                                action: @selector(allowAgent:)];
   [_agentCheckbox setToolTip:
-    _(@"Lets an AI application that you connect read the films that are open "
-      @"and change them. Every change can be undone. The provider of the AI "
-      @"receives what it reads: names of files, titles, subtitles and the "
-      @"times of all clips.")];
+    _(@"Lets an AI application that you connect read the films that "
+         @"are open and change them. Its changes to a film can be "
+         @"undone. It can also save the project to its file, write new "
+         @"files such as an export, and import media from this "
+         @"computer. When the AI is a service on the Internet, its "
+         @"provider receives what it reads: names and places of files, "
+         @"titles, subtitles, times, and a description in words of "
+         @"what happens in the pictures and the sound.")];
   [layout addToggleRowWithLabel: @"" controls: @[ _agentCheckbox ]];
   _agentPicturesCheckbox =
     [VEDialogLayout checkboxWithTitle: _(@"Allow Pictures of the Film")
@@ -164,15 +170,14 @@ static const NSUInteger kTextSizeCount = 4;
       @"them. Without this it learns only what VideoEdit recognizes by "
       @"itself, in words and numbers.")];
   [layout addToggleRowWithLabel: @"" controls: @[ _agentPicturesCheckbox ]];
-  _agentCommandButton =
-    [VEDialogLayout pushButtonWithTitle: _(@"Copy Connection Command")
+  _agentConnectButton =
+    [VEDialogLayout pushButtonWithTitle: _(@"Connect an Assistant...")
                                  target: self
-                                 action: @selector(copyConnectionCommand:)];
-  [_agentCommandButton setToolTip:
-    _(@"Copies the command that an AI application has to run to be connected "
-      @"with VideoEdit. Paste it where that application asks for the command "
-      @"of an MCP server.")];
-  [layout addRowWithLabel: @"" controls: @[ _agentCommandButton ]];
+                                 action: @selector(connectAssistant:)];
+  [_agentConnectButton setToolTip:
+    _(@"Shows step by step what your AI application needs to find "
+         @"VideoEdit, and tests the connection")];
+  [layout addRowWithLabel: @"" controls: @[ _agentConnectButton ]];
 
   NSButton *closeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Close")
@@ -210,7 +215,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_heightField setStringValue:
     [NSString stringWithFormat: @"%d", preferences.defaultHeight]];
   [_fpsField setStringValue:
-    [NSString stringWithFormat: @"%g", preferences.defaultFPS]];
+    [VENumberText stringWithFormat: @"%g", preferences.defaultFPS]];
   [_proxyPopup selectItemAtIndex: preferences.proxyMode];
   [_recoverySlider setDoubleValue: preferences.recoveryDelay];
   [_recoveryLabel setStringValue:
@@ -250,14 +255,10 @@ static const NSUInteger kTextSizeCount = 4;
     [_agentPicturesCheckbox state] == NSOnState;
 }
 
-- (void)copyConnectionCommand:(id)sender
+- (void)connectAssistant:(id)sender
 {
   (void)sender;
-  NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-  [pasteboard declareTypes: @[ NSStringPboardType ] owner: nil];
-  [pasteboard setString: [[VEAgentController sharedController]
-                           connectionCommand]
-                forType: NSStringPboardType];
+  [[VEConnectPanel sharedPanel] show];
 }
 
 - (void)apply:(id)sender
@@ -266,7 +267,8 @@ static const NSUInteger kTextSizeCount = 4;
   VEPreferences *preferences = [VEPreferences sharedPreferences];
   preferences.defaultWidth = [[_widthField stringValue] intValue];
   preferences.defaultHeight = [[_heightField stringValue] intValue];
-  preferences.defaultFPS = [[_fpsField stringValue] doubleValue];
+  preferences.defaultFPS = 
+    [VENumberText doubleFromString: [_fpsField stringValue]];
   preferences.proxyMode = (VEProxyMode) [_proxyPopup indexOfSelectedItem];
   preferences.recoveryDelay = [_recoverySlider doubleValue];
   double size = kTextSizes[[_textSizePopup indexOfSelectedItem]];

@@ -43,5 +43,7 @@ NSString *VEAgentJSONString (id object);
 id VEAgentJSONObject (NSString *text, NSError **error);
 /* A double rounded to a number of decimals, for times in answers. */
 NSNumber *VEAgentRounded (double value, NSInteger places);
+/* The same for a sentence: "9.13", where %@ would write 9.130000000000001. */
+NSString *VEAgentNumberText (double value, NSInteger places);
 /* YES for JSON true and false, NO for numbers and everything else. */
 BOOL VEAgentIsBoolean (id value);

@@ -32,8 +32,9 @@ extern NSString * const VEAgentDidChangeFilmNotification;
 @property (nonatomic, readonly, copy) NSString *problem;
 
 /* What an AI application has to run to be connected: the path of
- * videoedit-mcp in this copy of VideoEdit, quoted for a shell where it has
- * to be. */
+ * videoedit-mcp in this copy of VideoEdit. */
+- (NSString *)connectionProgram;
+/* The same, quoted for a shell where it has to be. */
 - (NSString *)connectionCommand;
 
 /* One request, as it comes from the socket. */

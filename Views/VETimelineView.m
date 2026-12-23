@@ -7,6 +7,7 @@
 #import "VETimelineView.h"
 
 #import "VETimeline.h"
+#import "VENumberText.h"
 #import "VETrack.h"
 #import "VEClip.h"
 #import "VESubtitle.h"
@@ -1623,7 +1624,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   double change = length - (clip.timelineEnd - clip.timelineStart);
   if (fabs(change) < 0.005)
     change = 0.0;
-  return [NSString stringWithFormat: _(@"%.2f s (%+.2f s)"), length, change];
+  return [VENumberText stringWithFormat: _(@"%.2f s (%+.2f s)"), length, change];
 }
 
 - (void)finishTrimDrag
@@ -2592,7 +2593,7 @@ static NSString *VETruncatedText(NSString *text, CGFloat maxWidth,
   BOOL fast = fabs(clip.speed - 1.0) > 1e-6;
   if (clip.isTitleClip || clip.isFrozen || (!fast && !clip.isReversed))
     return nil;
-  NSString *speed = [NSString stringWithFormat: @"%.3gx", clip.speed];
+  NSString *speed = [VENumberText stringWithFormat: @"%.3gx", clip.speed];
   return clip.isReversed
     ? [NSString stringWithFormat: @"%C %@", (unichar)0x25C0, speed] : speed;
 }

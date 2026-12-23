@@ -51,6 +51,7 @@ t_Commands_Batch_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 t_Commands_FilmEdits_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEBatchCommand.m $(COMMAND_DIR)/VEClipStateCommand.m \
 	$(COMMAND_DIR)/VEFilmEdits.m $(COMMAND_DIR)/VEShortenWaitingCommand.m \
+	$(COMMAND_DIR)/VERemoveRangeCommand.m \
 	$(COMMAND_DIR)/VEAddSoundCommand.m $(COMMAND_DIR)/VEHideAreaCommand.m
 t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VESetFormatCommand.m

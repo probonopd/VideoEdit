@@ -27,11 +27,14 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
-	t_Controllers_EnhanceVoice t_Controllers_Color t_Controllers_MediaDrop t_Controllers_TrimPicture t_Controllers_SubtitleRow t_Controllers_AgentEdits t_Controllers_Range
+	t_Controllers_EnhanceVoice t_Controllers_Color t_Controllers_MediaDrop t_Controllers_TrimPicture t_Controllers_SubtitleRow t_Controllers_AgentEdits t_Controllers_Range \
+	t_Controllers_ModalDialog t_Controllers_Numbers
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
 
 t_Controllers_SnappingIndicator_OBJC_FILES = t_Controllers_SnappingIndicator.m
+t_Controllers_ModalDialog_OBJC_FILES = t_Controllers_ModalDialog.m
+t_Controllers_Numbers_OBJC_FILES = t_Controllers_Numbers.m
 t_Controllers_Color_OBJC_FILES = t_Controllers_Color.m
 t_Controllers_EnhanceVoice_OBJC_FILES = t_Controllers_EnhanceVoice.m \
 	../../Voice/Tests/VoiceTestSound.m

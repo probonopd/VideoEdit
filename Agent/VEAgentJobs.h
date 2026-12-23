@@ -40,10 +40,21 @@ extern NSString * const VEAgentJobsDidChangeNotification;
 /* Lets the user see the job, with a title in their language. Again with
  * another title when it does something else. */
 - (void)showJob:(NSString *)jobID title:(NSString *)title;
+/* Asks the user something before the job goes on, in the line of the main
+ * windows, never in a dialog. The assistant reads note for as long as it
+ * waits. The block gets the answer; it is not called when the job ends
+ * without one. */
+- (void)askInJob:(NSString *)jobID
+        question:(NSString *)question
+     explanation:(NSString *)explanation
+            note:(NSString *)note
+          answer:(void (^)(BOOL allowed))answer;
+- (void)answerQuestionOfJob:(NSString *)jobID allowed:(BOOL)allowed;
 /* What the main windows show: { "job", "title", "progress", "cancelling",
  * "more" }, the oldest that is running and how many others there are; nil when
  * there is none. A job shows after a moment, or short ones would only
- * flicker. */
+ * flicker. A question comes before everything else and at once; then
+ * "explanation" is there too and "title" is the question. */
 - (NSDictionary *)shownJob;
 + (NSTimeInterval)secondsBeforeShown;
 

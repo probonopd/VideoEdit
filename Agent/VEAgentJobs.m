@@ -38,6 +38,11 @@ VENow (void)
   VEBackgroundTask *_task;
   void (^_cancel)(void);
   id _result;
+  /* While the user is asked. */
+  NSString *_question;
+  NSString *_explanation;
+  NSString *_note;
+  void (^_answer)(BOOL);
 }
 @end
 
@@ -52,7 +57,20 @@ VENow (void)
   [_task release];
   [_cancel release];
   [_result release];
+  [self forgetQuestion];
   [super dealloc];
+}
+
+- (void)forgetQuestion
+{
+  [_question autorelease];
+  _question = nil;
+  [_explanation autorelease];
+  _explanation = nil;
+  [_note autorelease];
+  _note = nil;
+  [_answer autorelease];
+  _answer = nil;
 }
 
 - (void)setState:(NSString *)state
@@ -139,11 +157,10 @@ VENow (void)
 
 #pragma mark - What the user sees
 
-- (void)announce:(VEAgentJob *)job
+- (void)announceChange
 {
-  if (job->_title != nil)
-    [[NSNotificationCenter defaultCenter]
-      postNotificationName: VEAgentJobsDidChangeNotification object: self];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEAgentJobsDidChangeNotification object: self];
 }
 
 - (void)showJob:(NSString *)jobID title:(NSString *)title
@@ -153,7 +170,7 @@ VENow (void)
     return;
   [job->_title autorelease];
   job->_title = [title copy];
-  [self announce: job];
+  [self announceChange];
 }
 
 + (NSTimeInterval)secondsBeforeShown
@@ -161,8 +178,41 @@ VENow (void)
   return 0.5;
 }
 
+- (void)askInJob:(NSString *)jobID
+        question:(NSString *)question
+     explanation:(NSString *)explanation
+            note:(NSString *)note
+          answer:(void (^)(BOOL allowed))answer
+{
+  VEAgentJob *job = [self jobWithID: jobID];
+  if (job == nil || ![job->_state isEqualToString: @"running"])
+    return;
+  [job forgetQuestion];
+  job->_question = [question copy];
+  job->_explanation = [explanation copy];
+  job->_note = [note copy];
+  job->_answer = [answer copy];
+  [self announceChange];
+}
+
+- (void)answerQuestionOfJob:(NSString *)jobID allowed:(BOOL)allowed
+{
+  VEAgentJob *job = [self jobWithID: jobID];
+  if (job->_question == nil)
+    return;
+  void (^answer)(BOOL) = [[job->_answer retain] autorelease];
+  [[job retain] autorelease];
+  [job forgetQuestion];
+  answer (allowed);
+  [self announceChange];
+}
+
 - (NSDictionary *)shownJob
 {
+  for (VEAgentJob *job in _jobs)
+    if (job->_question != nil)
+      return @{ @"job": job->_identifier, @"title": job->_question,
+                @"explanation": job->_explanation };
   NSTimeInterval latest = VENow ()
     - [VEAgentJobs secondsBeforeShown];
   VEAgentJob *first = nil;
@@ -191,7 +241,7 @@ VENow (void)
   if (job != nil && ![job isOver])
     {
       job->_progress = MAX (0.0, MIN (1.0, progress));
-      [self announce: job];
+      [self announceChange];
     }
 }
 
@@ -252,7 +302,8 @@ VENow (void)
   job->_cancel = nil;
   [[job retain] autorelease];
   [self forgetOldJobs];
-  [self announce: job];
+  [job forgetQuestion];
+  [self announceChange];
 }
 
 - (void)forgetOldJobs
@@ -276,6 +327,11 @@ VENow (void)
                           @"message": [job->_result localizedDescription] };
   else if (job->_result != nil)
     answer[@"result"] = job->_result;
+  if (job->_question != nil)
+    {
+      answer[@"waitingFor"] = @"user";
+      answer[@"waitingNote"] = job->_note;
+    }
   if ([job->_state isEqualToString: @"cancelled"])
     answer[@"cancelledBy"] = job->_cancelledByUser ? @"user" : @"assistant";
   return answer;
@@ -289,7 +345,8 @@ VENow (void)
   if ([job->_state isEqualToString: @"cancelling"])
     return YES;
   [job setState: @"cancelling"];
-  [self announce: job];
+  [job forgetQuestion];
+  [self announceChange];
   [job->_task cancel];
   /* It may finish the job, which lets go of the block. */
   void (^cancel)(void) = [[job->_cancel retain] autorelease];

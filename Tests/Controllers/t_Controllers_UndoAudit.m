@@ -547,6 +547,25 @@ static void auditTimeline(void)
                @"atTime:onTrackWithID:", ^{
     [controller timelineView: view requestInsertOfAssetsWithIDs: @[ @"dog" ]
                       atTime: 9.0 onTrackWithID: overlayTrack]; });
+  /* Files are read before they come into the film. */
+  NSString *photo = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [NSString stringWithFormat: @"ve-undo-audit-%d.png", (int)getpid()]];
+  NSBitmapImageRep *dots = [[[NSBitmapImageRep alloc]
+    initWithBitmapDataPlanes: NULL pixelsWide: 64 pixelsHigh: 36
+               bitsPerSample: 8 samplesPerPixel: 3 hasAlpha: NO isPlanar: NO
+              colorSpaceName: NSCalibratedRGBColorSpace
+                 bytesPerRow: 0 bitsPerPixel: 0] autorelease];
+  memset([dots bitmapData], 128, [dots bytesPerRow] * 36);
+  [[dots representationUsingType: NSPNGFileType properties: @{}]
+    writeToFile: photo atomically: YES];
+  auditRequest(@"timelineView:requestInsertOfFiles:atTime:onTrackWithID:", ^{
+    [controller timelineView: view
+        requestInsertOfFiles: @[ [NSURL fileURLWithPath: photo] ]
+                      atTime: 9.0 onTrackWithID: overlayTrack];
+    for (int i = 0; i < 600 && ![document.commandStack canUndo]; i++)
+      [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow: 0.1]]; });
+  [[NSFileManager defaultManager] removeItemAtPath: photo error: NULL];
 
   selectClips(@[ @"dog" ]);
   audit(@"A transition from the picker", ^{
@@ -659,6 +678,10 @@ static void auditLibraryAndPanels(void)
     [library removeAssets: @[ [project assetWithID: @"unused"] ]]; });
   audit(@"Renaming media", ^{
     [library renameAsset: [project assetWithID: @"dog"] to: @"Rex"]; });
+  auditCommand(@"Locating missing media", [[VERelinkAssetsCommand alloc]
+    initWithProject: project
+             places: @{ @"dog": [NSURL fileURLWithPath:
+               [[NSBundle mainBundle] executablePath]] }]);
   audit(@"Adding media to the film", ^{
     [library addAssetsToTimeline: @[ [project assetWithID: @"unused"] ]]; });
 
@@ -833,7 +856,11 @@ static NSSet *requestsThatAreNoEdits(void)
     @"timelineView:didSelectSubtitleWithID:opens:",
     @"timelineViewDidRequestMarkIn:", @"timelineViewDidRequestMarkOut:",
     @"timelineView:requestResizeTrackWithID:toHeight:",
-    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:", nil];
+    @"menuForClipsInTimelineView:", @"speedMenuForTimelineView:",
+    /* Only the viewer shows where the end would be. */
+    @"timelineView:isTrimmingClipWithID:edge:toTime:",
+    @"timelineViewDidEndTrimming:",
+    @"timelineView:didSelectSubtitleWithID:opens:", nil];
 }
 
 static NSArray *requestsLeftOut(void)

@@ -55,6 +55,19 @@ double VEEasedProgress(double part);
 /* NO when the transition is not a move. */
 BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
 
+/* A mosaic as MLT's filter obscure reads it, for the picture of a clip that
+ * the filter is given. The filter fits only the place to that picture, not
+ * the squares, and it leaves a column of the picture between squares with an
+ * odd width, so all are even here. */
+typedef struct
+{
+  double left, top, right, bottom;   // parts of the picture, 0..1
+  double block;                      // pixels of the picture
+} VEMosaicArea;
+
+void VEMosaicGeometry(char *text, size_t length, VEMosaicArea area,
+                      int filmWidth, int filmHeight, int width, int height);
+
 /* What the settings of a clip mean as MLT filters. This is the one place
  * that knows, for the preview and for the export. Positions count from the
  * clip's first frame. */
@@ -88,6 +101,10 @@ BOOL VEMoveStartForTransition(NSString *transitionID, VEMoveStart *out);
 /* What has to be drawn of a title: all of it, or without the background
  * when the text moves over it. */
 + (NSDictionary *)titlePayloadToDraw:(VEClip *)clip;
+
+/* Several lines that move are credits: they pass through the frame while the
+ * clip lasts. A single one comes into its place and stays there. */
++ (BOOL)titlePayloadRolls:(NSDictionary *)payload;
 
 /* The size of the picture that this is drawn on: the frame, or for a text
  * that rolls through it as high as the text is. */

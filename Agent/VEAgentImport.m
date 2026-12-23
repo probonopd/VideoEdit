@@ -7,6 +7,7 @@
 #import "VEAgentImport.h"
 #import "MediaLibraryController.h"
 #import "VEAgentControllerPrivate.h"
+#import "VEAgentFolders.h"
 #import "VEAgentJobs.h"
 #import "VEAgentSupport.h"
 #import "VEAssetCommands.h"
@@ -20,6 +21,7 @@
 /* As many as the user is not asked about. */
 static const NSUInteger kMostFiles = 200;
 static const NSTimeInterval kLookAgainAfter = 0.2;
+static const NSTimeInterval kLookForFilmAfter = 0.5;
 
 @implementation VEAgentImport
 {
@@ -28,6 +30,9 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
   /* Not the film: the user can close it meanwhile. */
   NSString *_filmID;
   NSString *_job;
+  /* Who wants it. */
+  NSString *_client;
+  BOOL _asking;
   BOOL _cancelled;
   NSArray<VEMediaAsset *> *_assets;
   NSDictionary<NSURL *, NSError *> *_errors;
@@ -75,7 +80,16 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
   VEAgentImport *import =
     [[[self alloc] initWithPaths: [files array]
                           filmID: film.identifier] autorelease];
-  return [import startForFilm: film];
+  NSString *file = [import fileToAskForInFilm: film];
+  NSString *folder = [VEAgentFolders folderOfFile: file];
+  if (folder != nil && [[VEAgentFolders sharedFolders]
+        answerForFolder: folder client: import->_client] != nil)
+    {
+      if (error != NULL)
+        *error = [self refusalOfFile: file];
+      return nil;
+    }
+  return [import start];
 }
 
 - (instancetype)initWithPaths:(NSArray<NSString *> *)paths
@@ -86,6 +100,7 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
     {
       _paths = [paths copy];
       _filmID = [filmID copy];
+      _client = [[[VEAgentController sharedController] currentClient] copy];
       _queue = [VEImportQueue new];
     }
   return self;
@@ -96,22 +111,124 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
   [_queue release];
   [_paths release];
   [_filmID release];
+  [_client release];
   [_job release];
   [_assets release];
   [_errors release];
   [super dealloc];
 }
 
-- (NSString *)startForFilm:(VideoDocument *)film
+- (NSString *)start
+{
+  /* The job lets go of the block, and with it of self, when it is over. */
+  _job = [[[VEAgentJobs sharedJobs] startJobNamed: @"Import Media" cancel: ^{
+    [self cancel];
+  }] copy];
+  [self askOrRead];
+  return _job;
+}
+
+#pragma mark - Asking the user
+
+/* With the path that the assistant gave: where a link leads is not its
+ * business. */
++ (NSError *)refusalOfFile:(NSString *)path
+{
+  return VEAgentError (VEAgentErrorRefused,
+    @"The user does not allow you to import from the folder of %@. Do not try "
+    @"again. If they want it after all, they can import a file of that folder "
+    @"with File > Import Media....", path);
+}
+
+/* The first file from a folder that neither the film uses nor the user has
+ * allowed. */
+- (NSString *)fileToAskForInFilm:(VideoDocument *)film
+{
+  for (NSString *path in _paths)
+    {
+      NSString *folder = [VEAgentFolders folderOfFile: path];
+      if (folder != nil
+          && ![VEAgentFolders project: film.project usesFolder: folder]
+          && ![[[VEAgentFolders sharedFolders]
+                 answerForFolder: folder client: _client] boolValue])
+        return path;
+    }
+  return nil;
+}
+
+- (VideoDocument *)filmOrFinish
+{
+  NSError *problem = nil;
+  VideoDocument *film = [[VEAgentController sharedController]
+    documentWithID: _filmID error: &problem];
+  if (film == nil)
+    [self finish: problem];
+  return film;
+}
+
+- (void)askOrRead
+{
+  VideoDocument *film = [self filmOrFinish];
+  if (film == nil)
+    return;
+  NSString *file = [self fileToAskForInFilm: film];
+  NSString *folder = [VEAgentFolders folderOfFile: file];
+  if (folder == nil)
+    {
+      [self readForFilm: film];
+      return;
+    }
+  if ([[VEAgentFolders sharedFolders] answerForFolder: folder
+                                               client: _client] != nil)
+    {
+      [self finish: [VEAgentImport refusalOfFile: file]];
+      return;
+    }
+  _asking = YES;
+  NSString *shown = [folder stringByAbbreviatingWithTildeInPath];
+  [[VEAgentJobs sharedJobs]
+       askInJob: _job
+       question: [NSString stringWithFormat:
+                   _(@"Let the AI agent import from %@?"), shown]
+    explanation: [NSString stringWithFormat:
+                   _(@"An AI agent wants to take files of the folder %@ into "
+                     @"the library. The film uses none of that folder yet. "
+                     @"The provider of the AI then learns the names of these "
+                     @"files and what VideoEdit recognizes in them."), shown]
+           note: [NSString stringWithFormat:
+                   @"Waiting for the user: in the window of VideoEdit, below "
+                   @"the picture, they are asked whether you may import from "
+                   @"the folder of %@. Tell them, then ask for the job again.",
+                   file]
+         answer: ^(BOOL allowed) {
+           _asking = NO;
+           [NSObject cancelPreviousPerformRequestsWithTarget: self];
+           [[VEAgentFolders sharedFolders] setAllowed: allowed
+                                            forFolder: folder
+                                               client: _client];
+           [self askOrRead];
+         }];
+  [self performSelector: @selector (lookForFilm) withObject: nil
+             afterDelay: kLookForFilmAfter];
+}
+
+/* A question about a film that is closed is none. */
+- (void)lookForFilm
+{
+  if ([self filmOrFinish] != nil)
+    [self performSelector: @selector (lookForFilm) withObject: nil
+               afterDelay: kLookForFilmAfter];
+}
+
+#pragma mark - Reading the files
+
+- (void)readForFilm:(VideoDocument *)film
 {
   NSMutableArray<NSURL *> *unknown = [NSMutableArray array];
   for (NSString *path in _paths)
     if ([film.mediaLibraryController assetForFile: path] == nil)
       [unknown addObject: [NSURL fileURLWithPath: path]];
 
-  _job = [[[VEAgentJobs sharedJobs] startJobNamed: @"Import Media" cancel: ^{
-    [self cancel];
-  }] copy];
   NSString *job = _job;
   NSString *title = [_paths count] == 1
     ? [NSString stringWithFormat: _(@"Importing %@"),
@@ -131,11 +248,17 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
       [self performSelector: @selector (takeIn) withObject: nil
                  afterDelay: 0.0];
     }];
-  return _job;
 }
 
 - (void)cancel
 {
+  if (_asking)
+    {
+      _asking = NO;
+      [NSObject cancelPreviousPerformRequestsWithTarget: self];
+      [self finish: nil];
+      return;
+    }
   _cancelled = YES;
   [_queue stopImporting];
 }
@@ -155,13 +278,9 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
       return;
     }
   VEAgentController *agent = [VEAgentController sharedController];
-  NSError *problem = nil;
-  VideoDocument *film = [agent documentWithID: _filmID error: &problem];
+  VideoDocument *film = [self filmOrFinish];
   if (film == nil)
-    {
-      [self finish: problem];
-      return;
-    }
+    return;
   if (![agent filmCanChange: film error: NULL])
     {
       [self performSelector: @selector (takeIn) withObject: nil
@@ -189,7 +308,7 @@ static const NSTimeInterval kLookAgainAfter = 0.2;
       VEMediaAsset *asset = [film.mediaLibraryController assetForFile: path];
       if (asset != nil)
         [[added containsObject: asset] ? imported : there addObject:
-          @{ @"id": asset.uniqueID, @"name": asset.name ?: @"",
+          @{ @"id": asset.uniqueID, @"filmText": asset.name ?: @"",
              @"path": path }];
       else
         [failed addObject: @{ @"path": path, @"reason":

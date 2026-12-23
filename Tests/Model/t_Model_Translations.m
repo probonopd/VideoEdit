@@ -299,6 +299,7 @@ int main(void)
        [[badFormat componentsJoinedByString: @" | "] UTF8String]);
 
   PASS_EQUAL(german[@"File"], @"Ablage", "the menus are German");
+  PASS_EQUAL(german[@"."], @",", "and numbers have a decimal comma");
   PASS_EQUAL(german[@"Brightness"], @"Helligkeit",
              "so are the names of effects");
   PASS([german[@"Zoom Out"] isEqualToString: @"Verkleinern"]
