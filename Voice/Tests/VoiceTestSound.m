@@ -117,7 +117,7 @@ static NSString *theDirectory = nil;
 
 + (double)loudnessOfFile:(NSString *)path
 {
-  NSString *said = [self runFFmpeg: @[ @"-i", path, @"-af", @"ebur128",
+  NSString *said = [self runFFmpeg: @[ @"-i", path, @"-af", @"ebur128=dualmono=true",
                                        @"-f", @"null", @"-" ]];
   NSRange found = [said rangeOfString: @"    I:" options: NSBackwardsSearch];
   return [[said substringFromIndex: NSMaxRange(found)] doubleValue];

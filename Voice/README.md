@@ -15,7 +15,7 @@ purpose), and nothing else. Objective-C with manual retain/release.
 | Leveler | `dynaudnorm` | slow changes of level, over several seconds |
 | Compressor | `acompressor` | loud and quiet words |
 | De-Esser | `acrossover`, `acompressor`, `amix` | what lies above 5 kHz, compressed by itself |
-| Loudness | `ebur128`, `volume` | measured, then one fixed gain to -16 LUFS, at most 20 dB, none for silence |
+| Loudness | `ebur128`, `volume` | measured, then one fixed gain to -16 LUFS (heard from two loudspeakers: a mono file alone reads -19), at most 20 dB, none for silence |
 | Limiter | `alimiter` | peaks at -1.5 dB |
 
 The noise goes first, because every later stage would raise it. The presets Light, Medium and Strong differ in the
@@ -23,7 +23,8 @@ numbers in `kNumbers` in `VoiceEnhanceChain.m`, and each stage can be left out. 
 version 7.1 it changes nothing that can be measured.
 
 The result is a WAV file of 16 bits and 48 kHz, exactly as long as the original, with nothing moved in time. A recording
-that begins later than its file, or has a gap, gets silence there. It is mono when both sides have the same sound.
+that begins later than its file, or has a gap, gets silence there. It is mono when both sides have the same sound,
+unless `alwaysStereo` is set.
 
 Meant for speech. Noise reduction takes music for noise.
 

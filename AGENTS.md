@@ -320,6 +320,13 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 
 ## Timeline and engine facts
 
+- Enhance Voice: `Voice/` makes a file, `VEVoiceCache` keeps it, and
+  `-[VEMLTEngine mediaOfClip:...]` plays it in place of the clip's own
+  sound; a video clip becomes a tractor of its picture and that file. Test
+  tools have no model in their bundle: set `[VEVoiceCache
+  sharedCache].modelPath`, and the cache folder with
+  `+[VEWaveformStore setCacheBaseDirectory:]`. Raise `kSoundVersion` in
+  `VoiceEnhanceSettings.m` with every change that is heard.
 - Storyline transitions live on the left clip's `transitionOut`; the
   storyline is packed (`-[VETimeline packMainTrack]`) after every change of
   lengths or transitions. Dissolves and wipes overlap the clips

@@ -251,9 +251,15 @@ int main(void)
   PASS(eventually(^BOOL { return ![panel isExporting]; })
        && [[label stringValue] isEqualToString: @"Export Complete!"],
        "or goes on to the finished film");
+  /* The film has the first twenty seconds of it. */
+  NSString *part = [directory stringByAppendingPathComponent: @"part.wav"];
+  [VoiceTestSound runFFmpeg: @[ @"-y", @"-t", @"20", @"-i",
+                                [cache pathOfRequest: request], part ]];
   double loudness = [VoiceTestSound loudnessOfFile: film];
-  PASS(fabs(loudness + 16.0) < 1.5,
-       "which has the loudness of the enhanced voice (%.1f LUFS)", loudness);
+  double wanted = [VoiceTestSound loudnessOfFile: part];
+  PASS(fabs(loudness - wanted) < 1.0,
+       "which is as loud as the enhanced voice (%.1f LUFS, %.1f)", loudness,
+       wanted);
 
   /* What cannot be made ends an export with a reason. */
   cache.modelPath = [directory stringByAppendingPathComponent: @"none"];

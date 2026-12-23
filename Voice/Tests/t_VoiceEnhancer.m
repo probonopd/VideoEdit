@@ -134,6 +134,15 @@ int main(void)
         PASS(begin > -3.0, "%s: the first word begins %.1f dB off", name, begin);
         PASS(after.channels == 1, "%s: mono stays mono", name);
       }
+    VoiceEnhancer *both = Enhancer(noisy, @"both.wav",
+                                   [VoiceEnhanceSettings defaultSettings]);
+    both.alwaysStereo = YES;
+    NSInteger code = CodeOfRun(both);
+    VoiceTestSound *stereo = [VoiceTestSound soundOfFile: PathNamed(@"both.wav")];
+    PASS(code == 0 && stereo.channels == 2 && stereo.count == before.count,
+         "or gets the same on both sides when that is asked for");
+    double loud = [VoiceTestSound loudnessOfFile: PathNamed(@"both.wav")];
+    PASS(fabs(loud + 16.0) < 1.0, "and is as loud: %.1f LUFS", loud);
     PASS(NothingUnfinished(), "no unfinished file is left");
   END_SET("a noisy recording")
 

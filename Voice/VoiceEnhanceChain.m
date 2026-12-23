@@ -19,7 +19,7 @@ static const double kTargetLoudness = -16.0;
 static const double kHighestGain = 20.0;
 /* What the first stages leave to be added, give or take 3 dB, for sound that
  * cannot be measured first. */
-static const double kLiveGain = 9.0;
+static const double kLiveGain = 6.0;
 /* Below this there is no voice, only what the electronics make. */
 static const double kSilence = -60.0;
 /* Channels whose difference lies this many dB below the sound itself are
@@ -191,7 +191,9 @@ static NSString *Number(double value)
   [filters addObjectsFromArray: [self filtersForSettings: settings
                                                modelPath: modelPath]];
   /* It only listens and lets the sound pass. */
-  [filters addObject: @"ebur128=framelog=verbose"];
+  /* One channel is heard from two loudspeakers, which makes it 3 dB louder
+   * than the plain measurement says. */
+  [filters addObject: @"ebur128=framelog=verbose:dualmono=true"];
   NSString *graph = [NSString stringWithFormat: @"[0:a]%@[ve_out]",
                               [filters componentsJoinedByString: @","]];
   return [self argumentsWithInput: input graph: graph codec: @"pcm_f32le"
@@ -210,6 +212,7 @@ static NSString *Number(double value)
 + (NSArray<NSString *> *)argumentsToFinish:(NSString *)input
                                measurement:(VoiceEnhanceMeasurement)measurement
                                   settings:(VoiceEnhanceSettings *)settings
+                              alwaysStereo:(BOOL)alwaysStereo
                                 outputPath:(NSString *)output
 {
   NSMutableArray<NSString *> *filters = [NSMutableArray arrayWithObject:
@@ -222,6 +225,8 @@ static NSString *Number(double value)
   [filters addObject:
     [NSString stringWithFormat: @"atrim=end_sample=%lld",
               measurement.sampleCount]];
+  if (alwaysStereo && measurement.sidesAreEqual)
+    [filters addObject: @"pan=stereo|c0=c0|c1=c0"];
   NSString *graph = [NSString stringWithFormat: @"[0:a]%@[ve_out]",
                               [filters componentsJoinedByString: @","]];
   return [self argumentsWithInput: input graph: graph codec: @"pcm_s16le"

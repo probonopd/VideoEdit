@@ -20,7 +20,7 @@
 /* RMS of the first channel between two times, in dB; -120 for silence. */
 - (double)levelFrom:(double)start to:(double)end;
 - (double)peak;
-/* The loudness in LUFS of the whole. */
+/* The loudness in LUFS of the whole, heard from two loudspeakers. */
 + (double)loudnessOfFile:(NSString *)path;
 /* By how many milliseconds this sound comes later than another one that
  * has the same rate, found by comparing up to 50 ms in either direction. */

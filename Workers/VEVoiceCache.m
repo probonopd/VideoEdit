@@ -278,6 +278,8 @@ static const double kDaysToKeep = 30.0;
              inputPath: _current.sourcePath
             outputPath: [self completePathOfRequest: _current]
               settings: _current.settings];
+  /* MLT turns mono down when it makes it stereo, but not always. */
+  _enhancer.alwaysStereo = YES;
   /* This object lives as long as the application. */
   __block VEVoiceCache *cache = self;
   _enhancer.progressHandler = ^(double progress) {

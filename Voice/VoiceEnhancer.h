@@ -51,6 +51,10 @@ typedef NS_ENUM(NSInteger, VoiceEnhancerError)
 /* Which sound stream of the input, counted from 0, which is the default. */
 @property (nonatomic, assign) NSInteger streamIndex;
 
+/* Writes one voice to both sides where the file would be mono. Programs do
+ * not agree on how loud mono is in stereo: some turn it down by 3 dB. */
+@property (nonatomic, assign) BOOL alwaysStereo;
+
 /* Both are called on the main thread, whose run loop has to run for it.
  * Progress goes from 0 to 1. The end comes exactly once, with nil when the
  * file is there. */

@@ -319,6 +319,7 @@ static const NSUInteger kKeptCharacters = 32768;
                  [VoiceEnhanceChain argumentsToFinish: processedPath
                                           measurement: _measurement
                                              settings: _settings
+                                         alwaysStereo: _alwaysStereo
                                            outputPath: finishedPath]
                             from: kAfterProcessing to: 1.0 error: &error];
   if (text == nil)

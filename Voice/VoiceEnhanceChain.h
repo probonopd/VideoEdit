@@ -19,7 +19,8 @@ typedef struct
   long long sampleCount;
   /* Two channels with the same sound. */
   BOOL sidesAreEqual;
-  /* Integrated loudness after the first stages, in LUFS; -70 for silence. */
+  /* Integrated loudness after the first stages, in LUFS, as it is heard from
+   * two loudspeakers; -70 for silence. */
   double loudness;
 } VoiceEnhanceMeasurement;
 
@@ -48,6 +49,7 @@ typedef struct
 + (NSArray<NSString *> *)argumentsToFinish:(NSString *)input
                                measurement:(VoiceEnhanceMeasurement)measurement
                                   settings:(VoiceEnhanceSettings *)settings
+                              alwaysStereo:(BOOL)alwaysStereo
                                 outputPath:(NSString *)output;
 
 /* What the first and the second pass said; NO when it is not in there. */
