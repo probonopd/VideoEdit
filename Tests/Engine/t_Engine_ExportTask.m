@@ -424,6 +424,49 @@ int main(void)
     [engine release];
   }
 
+  /* --- a renderer that wrote nothing and says that all is well --- */
+  {
+    VEMLTEngine *engine = [VEMLTEngine new];
+    [engine synchronizeWithProject: makeProject(0) error: NULL];
+    NSString *xml = engine.mltXMLString;
+    NSString *realMelt = [VEExportTask pathOfExecutable: @"melt"];
+    NSString *logPath = [outDir stringByAppendingPathComponent: @"melt.log"];
+    NSString *count = [outDir stringByAppendingPathComponent: @"empty-runs"];
+    NSString *outPath = [outDir stringByAppendingPathComponent: @"again.mp4"];
+    NSDictionary *settings =
+      @{ VEExportWidthKey: @640, VEExportHeightKey: @360,
+         VEExportFPSKey: @25, VEExportVideoBitrateKey: @2000 };
+    BOOL completed = NO;
+    for (NSNumber *empty in @[ @2, @1000 ])
+      {
+        [[NSFileManager defaultManager] removeItemAtPath: count error: NULL];
+        NSString *oldPath = installFakeTools(outDir, realMelt, logPath,
+          [NSString stringWithFormat:
+            @"avformat:*again.mp4) echo >> '%@'; "
+            @"if [ $(wc -l < '%@') -le %@ ]; then : > \"${a#avformat:}\"; "
+            @"exit 0; fi ;;", count, count, empty]);
+        NSError *error = runExport(xml, outPath, settings, &completed);
+        setenv("PATH", oldPath.UTF8String, 1);
+        if ([empty intValue] == 2)
+          {
+          PASS(completed && error == nil
+               && fabs([ffprobeDurationSeconds(outPath) doubleValue] - 2.0)
+                    < 0.2,
+               "an export that wrote nothing is started again (%s, %s s)",
+               error ? error.localizedDescription.UTF8String : "-",
+               ffprobeDurationSeconds(outPath).UTF8String);
+          }
+        else
+          {
+          PASS(completed && error != nil
+               && error.code == VEMediaEngineErrorRenderFailed,
+               "and is an error when nothing ever comes (%s)",
+               error ? error.localizedDescription.UTF8String : "-");
+          }
+      }
+    [engine release];
+  }
+
   /* --- launch failure when melt is not on PATH --- */
   {
     NSString *outPath = [outDir stringByAppendingPathComponent:

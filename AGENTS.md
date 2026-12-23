@@ -190,6 +190,13 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   read the bytes rather than calling `colorAtX:y:` per pixel, which is
   far too slow for a whole frame.
 
+- melt exits with 0 and leaves an empty film once in about forty short
+  exports on a busy machine: MLT 7.30 starts its encoder thread before it
+  sets `running`. `VEExportTask` looks into the file and runs melt again.
+  Never take an exit code of 0 for a film.
+- `-[NSApplication stopModal]` from a timer ends the modal loop only with
+  the next event; post one in a test (`t_Controllers_ErrorPanel`).
+
 ## Closing a project
 
 - The main window must stay `releasedWhenClosed`: only then does the toolkit

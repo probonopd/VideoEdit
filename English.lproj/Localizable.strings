@@ -1154,3 +1154,4 @@
 "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video." = "The loudness to reach, in LUFS: -23 is the standard for European television, -14 is usual for web video.";
 "Pan" = "Pan";
 "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture." = "The words of the title. Return begins a new line; several lines in the style Credit Roll move up through the picture.";
+"The exporter reported success but wrote no picture and no sound." = "The exporter reported success but wrote no picture and no sound.";

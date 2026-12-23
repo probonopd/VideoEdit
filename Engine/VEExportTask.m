@@ -151,6 +151,7 @@ static NSString *VEPercentageInLine(NSString *line)
   NSMutableString *_stderrTail;
 
   NSString *_workingDirectory;
+  NSArray<NSString *> *_meltArguments;
 }
 
 - (instancetype)initWithXMLString:(NSString *)xmlString
@@ -193,6 +194,7 @@ static NSString *VEPercentageInLine(NSString *line)
   [_stderrTail release];
   [_startedAt release];
   [_workingDirectory release];
+  [_meltArguments release];
   [_stateLock release];
   [_xmlString release];
   [_outputURL release];
@@ -724,15 +726,23 @@ static NSString *VEPercentageInLine(NSString *line)
   if (!consumerArguments)
     return NO;
 
-  NSTask *task = [NSTask new];
-  task.launchPath = meltPath;
   NSMutableArray<NSString *> *arguments =
     [NSMutableArray arrayWithObjects: xmlPath, @"-progress",
           @"-consumer",
           [NSString stringWithFormat: @"avformat:%@", _outputURL.path],
           nil];
   [arguments addObjectsFromArray: consumerArguments];
-  task.arguments = arguments;
+  _meltArguments = [arguments copy];
+  return [self runMelt: error];
+}
+
+/* Starts melt with the prepared arguments, and the thread that reads what
+ * it says. */
+- (BOOL)runMelt:(NSError **)error
+{
+  NSTask *task = [NSTask new];
+  task.launchPath = [VEExportTask pathOfExecutable: @"melt"];
+  task.arguments = _meltArguments;
 
   NSPipe *stdoutPipe = [NSPipe pipe];
   NSPipe *stderrPipe = [NSPipe pipe];
@@ -748,10 +758,14 @@ static NSString *VEPercentageInLine(NSString *line)
     }
   _pipeFDs[0] = stdoutPipe.fileHandleForReading.fileDescriptor;
   _pipeFDs[1] = stderrPipe.fileHandleForReading.fileDescriptor;
+  [_partialLines[0] release];
+  [_partialLines[1] release];
+  [_stderrTail release];
   _partialLines[0] = [NSMutableString new];
   _partialLines[1] = [NSMutableString new];
   _stderrTail = [NSMutableString new];
-  _startedAt = [[NSDate date] retain];
+  if (_startedAt == nil)
+    _startedAt = [[NSDate date] retain];
   [_stateLock unlock];
 
   @try
@@ -776,6 +790,7 @@ static NSString *VEPercentageInLine(NSString *line)
     }
 
   [_stateLock lock];
+  [_task release];
   _task = task;
   /* A -cancel that arrived during the launch had no process to stop. */
   if (_cancelled)
@@ -1011,6 +1026,54 @@ static NSString *VEPercentageInLine(NSString *line)
   return nil;
 }
 
+/* Whether melt said that all is well and yet wrote no film. Its encoder
+ * thread starts before melt notes that it is running; on a busy machine
+ * the thread can look first, takes it that it was stopped, and closes a
+ * film without a single picture (MLT 7.30, consumer_start). */
+- (BOOL)wroteNothing
+{
+  NSDictionary *attributes = [[NSFileManager defaultManager]
+    attributesOfItemAtPath: _outputURL.path error: NULL];
+  if ([attributes fileSize] == 0)
+    return YES;
+  NSString *ffprobe = [VEToolLocator pathOfExecutable: @"ffprobe"];
+  if (ffprobe == nil)
+    return NO;
+  NSTask *probe = [[NSTask new] autorelease];
+  NSPipe *output = [NSPipe pipe];
+  probe.launchPath = ffprobe;
+  probe.arguments = @[ @"-v", @"quiet", @"-read_intervals", @"%+#1",
+    @"-show_entries", @"packet=size", @"-of", @"csv=p=0", _outputURL.path ];
+  probe.standardOutput = output;
+  probe.standardError = [NSFileHandle fileHandleWithNullDevice];
+  [probe launch];
+  NSData *packets = [[output fileHandleForReading] readDataToEndOfFile];
+  [probe waitUntilExit];
+  return [packets length] == 0;
+}
+
+/* Runs melt until it has written something, or has failed. */
+- (NSError *)errorAfterRuns
+{
+  NSError *error = [self errorAfterMeltExits];
+  for (int run = 1; run < 5; run++)
+    {
+      [_stateLock lock];
+      BOOL cancelled = _cancelled;
+      [_stateLock unlock];
+      if (error != nil || cancelled || ![self wroteNothing])
+        return error;
+      if (![self runMelt: &error])
+        return error;
+      error = [self errorAfterMeltExits];
+    }
+  if (error == nil && [self wroteNothing])
+    error = VEExportError(VEMediaEngineErrorRenderFailed,
+      _(@"The exporter reported success but wrote no picture and no "
+        @"sound."));
+  return error;
+}
+
 /* Owns the whole export off the main thread so that every outcome, a
  * failed launch included, ends in exactly one completion report. */
 - (void)supervisorThreadMain
@@ -1019,7 +1082,7 @@ static NSString *VEPercentageInLine(NSString *line)
 
   NSError *launchError = nil;
   NSError *error = [self launchExport: &launchError]
-    ? [self errorAfterMeltExits]
+    ? [self errorAfterRuns]
     : launchError;
 
   [_stateLock lock];

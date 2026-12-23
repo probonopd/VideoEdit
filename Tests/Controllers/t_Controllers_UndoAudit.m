@@ -228,6 +228,9 @@ static NSString *lookupTable(NSString *name)
  * the inspector has rows for. */
 static void makeFilm(void)
 {
+  /* The viewer draws the film after every edit; a small one is quicker. */
+  document.project.settings.width = 160;
+  document.project.settings.height = 90;
   VETimeline *timeline = document.project.timeline;
   addAsset(@"beach", VEMediaTypeVideo, YES);
   addAsset(@"dog", VEMediaTypeVideo, YES);
