@@ -84,6 +84,15 @@ static NSArray<NSArray<NSString *> *> *VESoftwareEncoders(VEExportCodec codec)
   return @[];
 }
 
+/* Whether an encoder writes 8 bit pictures with a colour sample for every
+ * four pixels unless it is told otherwise. Only the ones that are known
+ * to: an encoder of a graphics card wants its pictures in its own way. */
+static BOOL VEEncoderTakesQuarterChroma(NSString *encoder)
+{
+  return [@[ @"libx264", @"libx265", @"libvpx-vp9", @"libsvtav1",
+             @"librav1e", @"libaom-av1" ] containsObject: encoder ?: @""];
+}
+
 static NSString *VECodecName(VEExportCodec codec)
 {
   switch (codec)
@@ -369,6 +378,14 @@ static double VEProcessorTime(int process)
   BOOL running = _started && !_finished;
   [_stateLock unlock];
   return running;
+}
+
+- (NSArray<NSString *> *)meltArguments
+{
+  [_stateLock lock];
+  NSArray<NSString *> *arguments = [[_meltArguments retain] autorelease];
+  [_stateLock unlock];
+  return arguments;
 }
 
 - (double)progress
@@ -706,10 +723,23 @@ static double VEProcessorTime(int process)
     {
       emit(@"vcodec", @"none");
       emit(@"vn", @"1");
+      /* Without this melt still reads and renders every picture of the
+       * film and throws it away. */
+      emit(@"video_off", @"1");
     }
   else
     {
       emit(@"vcodec", encoder);
+      /* These encoders take the picture with a quarter of the colour
+       * samples, which is how nearly every file has it. Unless melt is
+       * told so it makes half of them first and the encoder's side a
+       * quarter again: two conversions for every frame, and colours that
+       * were resampled twice. */
+      if (VEEncoderTakesQuarterChroma(encoder))
+        {
+          emit(@"pix_fmt", @"yuv420p");
+          emit(@"mlt_image_format", @"yuv420p");
+        }
       /* The other name of H.265 in these files, hev1, which is the one the
        * muxer takes by itself, is not opened by many players. */
       NSString *format = _settings[VEExportFormatKey] ?: @"mp4";
@@ -870,7 +900,9 @@ static double VEProcessorTime(int process)
           [NSString stringWithFormat: @"avformat:%@", _outputURL.path],
           nil];
   [arguments addObjectsFromArray: consumerArguments];
+  [_stateLock lock];
   _meltArguments = [arguments copy];
+  [_stateLock unlock];
   return [self runMelt: error];
 }
 

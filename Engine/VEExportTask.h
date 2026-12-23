@@ -84,6 +84,9 @@ typedef NS_ENUM(NSInteger, VEExportWatermarkPosition)
 
 /* Starts the export; does nothing if already started or if no completion
  * handler was set (a fire-and-forget export would be unobservable). */
+/* What melt was started with, nil before it was. */
+@property (nonatomic, readonly) NSArray<NSString *> *meltArguments;
+
 - (void)start;
 
 /* Asks melt to terminate; the completion handler then reports

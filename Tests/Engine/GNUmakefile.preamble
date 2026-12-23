@@ -58,6 +58,7 @@ t_Engine_Credits_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_Frame_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_ColorSample_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_OverlayTransitions_OBJC_FILES += $(ALL_SOURCES)
+t_Engine_ExportSpeed_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_MissingMedia_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_SoundMix_OBJC_FILES += $(ALL_SOURCES)
 t_Engine_EffectCheck_OBJC_FILES += $(ALL_SOURCES)
@@ -145,6 +146,8 @@ t_Engine_MissingMedia_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fft
 t_Engine_SoundMix_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 t_Engine_ClickRings_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
+	-lgnustep-gui -lgnustep-base
+t_Engine_ExportSpeed_TOOL_LIBS += $(shell pkg-config --libs mlt-framework-7 fftw3 zlib) \
 	-lgnustep-gui -lgnustep-base
 
 # It makes thumbnails too.
