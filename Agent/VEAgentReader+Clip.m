@@ -30,14 +30,21 @@
          @[ @"clip" ]) } ];
 }
 
-+ (NSDictionary *)answerForTransition:(VETransitionModel *)transition
++ (NSDictionary *)answerForTransitionAtEdge:(VETransitionEdge)edge
+                                     ofClip:(VEClip *)clip
+                                 inTimeline:(VETimeline *)timeline
 {
+  VETransitionModel *transition = edge == VETransitionEdgeIn
+    ? [timeline transitionBeforeClip: clip] : clip.transitionOut;
   if (transition == nil
       || [transition.transitionID isEqualToString: VETransitionCut])
     return nil;
   NSMutableDictionary *answer = [NSMutableDictionary dictionaryWithDictionary:
     @{ @"id": transition.transitionID,
        @"duration": VEAgentTime (transition.durationSeconds) }];
+  if ([timeline noteOnTransitionAtEdge: edge ofClip: clip] != nil)
+    answer[@"plays"] = VEAgentTime (
+      [timeline playedLengthOfTransitionAtEdge: edge ofClip: clip]);
   if (transition.borderWidth > 0.0)
     {
       answer[@"borderWidth"] = VEAgentValue (transition.borderWidth);
@@ -246,9 +253,10 @@
 
   /* The storyline keeps a transition with the clip before the cut. */
   NSMutableDictionary *transitions = [NSMutableDictionary dictionary];
-  NSDictionary *begins = [self answerForTransition:
-    [timeline transitionBeforeClip: clip] ?: clip.transitionIn];
-  NSDictionary *ends = [self answerForTransition: clip.transitionOut];
+  NSDictionary *begins = [self answerForTransitionAtEdge: VETransitionEdgeIn
+    ofClip: clip inTimeline: timeline];
+  NSDictionary *ends = [self answerForTransitionAtEdge: VETransitionEdgeOut
+    ofClip: clip inTimeline: timeline];
   if (begins != nil)
     transitions[@"in"] = begins;
   if (ends != nil)

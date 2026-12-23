@@ -245,6 +245,44 @@ int main(void)
     [loaded release];
   }
 
+  /* --- a transition says how long it really plays --- */
+  {
+    VEClip *a = clipOfLength(4.0);
+    VEClip *b = clipOfLength(1.0);
+    VEClip *c = clipOfLength(6.0);
+    a.transitionIn = transition(VETransitionFadeFromBlack, 3.0);
+    a.transitionOut = transition(VETransitionDissolve, 1.0);
+    b.transitionOut = transition(VETransitionFadeToBlack, 0.5);
+    VETimeline *tl = storyline(@[ a, b, c ]);
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeIn ofClip: a]
+         == 2.0, "at the start of the film up to half of the clip");
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeOut ofClip: a]
+         == 0.5
+         && [tl playedLengthOfTransitionAtEdge: VETransitionEdgeIn ofClip: b]
+         == 0.5, "between two clips up to half of the shorter one");
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeOut ofClip: b]
+         == 0.5
+         && [tl noteOnTransitionAtEdge: VETransitionEdgeOut ofClip: b] == nil,
+         "a dip that fits plays as long as it was set");
+    b.transitionOut = transition(VETransitionFadeToBlack, 3.0);
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeOut ofClip: b]
+         == 1.0, "a longer one reaches over half of the clip on each side");
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeOut ofClip: c]
+         == 0.0
+         && [tl noteOnTransitionAtEdge: VETransitionEdgeOut ofClip: c] == nil,
+         "a cut has no length");
+    NSString *note =
+      [tl noteOnTransitionAtEdge: VETransitionEdgeOut ofClip: a];
+    PASS([note rangeOfString: @"0.50 s"].location != NSNotFound
+         && [note rangeOfString: @"1.00 s"].location != NSNotFound,
+         "a sentence says how long it plays instead of how long");
+    VEClip *title = clipOfLength(2.0);
+    title.transitionIn = transition(VETransitionDissolve, 3.0);
+    [[tl trackForKind: VETrackKindTitles] addClip: title];
+    PASS([tl playedLengthOfTransitionAtEdge: VETransitionEdgeIn ofClip: title]
+         == 2.0, "on another track it is over when its clip is");
+  }
+
   [arp release];
   return 0;
 }

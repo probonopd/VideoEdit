@@ -526,6 +526,16 @@ static void testTransitionsAndRecordings(void)
        @"borderColor": @"#00FF00" } ]);
   PASS_EQUAL(Places(VETrackKindMain), @"0-20 19-29 27-31", "");
   PASS(fabs(Find(@"dog").transitionOut.borderWidth - 0.1) < 1e-9, "");
+  NSDictionary *shorter = Do(@"A clip too short for its transition", @[
+    @{ @"op": @"trimClip", @"clip": @"still", @"length": @2 } ]);
+  PASS_EQUAL([shorter[@"warnings"] componentsJoinedByString: @"/"],
+    @"The transition flyIn at the end of the clip at 19 s on V1 now plays for "
+    @"1 s instead of 2 s, because a clip became too short for it.",
+    "a transition that plays shorter is mentioned");
+  Do(@"The same again", @[
+    @{ @"op": @"trimClip", @"clip": @"still", @"length": @4 } ]);
+  PASS_EQUAL(Places(VETrackKindMain), @"0-20 19-29 27-31",
+             "and plays in full when there is room again");
   Do(@"No transitions", @[ @{ @"op": @"removeTransitions",
                               @"clips": @[ @"rec", @"dog" ] } ]);
   PASS_EQUAL(Places(VETrackKindMain), @"0-20 20-30 30-34", "");

@@ -1506,3 +1506,6 @@
 "Insert Clips" = "Insert Clips";
 "Add Overlay Clip" = "Add Overlay Clip";
 "Apply Motion" = "Apply Motion";
+
+/* A transition that its clips have no room for */
+"Plays for %.2f s instead of %.2f s, because a clip is too short for it." = "Plays for %.2f s instead of %.2f s, because a clip is too short for it.";
