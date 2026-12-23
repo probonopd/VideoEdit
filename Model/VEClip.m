@@ -95,6 +95,7 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   [_assetID release];
   [_titlePayload release];
   [_colorLabelHex release];
+  [_voiceSettings release];
   [_effects release];
   [_audioEffects release];
   [_volumeKeyframes release];
@@ -317,6 +318,10 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
     d[@"reversed"] = @YES;
   if (_frozen)
     d[@"frozen"] = @YES;
+  if (_enhancesVoice)
+    d[@"enhances-voice"] = @YES;
+  if (_voiceSettings != nil)
+    d[@"voice-settings"] = _voiceSettings;
   d[@"volume"] = @(_volume);
   d[@"muted"] = @(_muted);
   d[@"opacity"] = @(_opacity);
@@ -430,6 +435,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   c->_keepsPitch = keepsPitch == nil || [keepsPitch boolValue];
   c->_reversed = [dict[@"reversed"] boolValue];
   c->_frozen = [dict[@"frozen"] boolValue];
+  c->_enhancesVoice = [dict[@"enhances-voice"] boolValue];
+  c->_voiceSettings = [dict[@"voice-settings"] copy];
   /* Only a missing value means the neutral one: a clip turned down to
    * nothing has to stay silent. */
   NSNumber *vol = dict[@"volume"];
@@ -537,6 +544,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   copy->_keepsPitch = _keepsPitch;
   copy->_reversed = _reversed;
   copy->_frozen = _frozen;
+  copy->_enhancesVoice = _enhancesVoice;
+  copy->_voiceSettings = [_voiceSettings copy];
   copy->_volume = _volume;
   copy->_muted = _muted;
   copy->_opacity = _opacity;
@@ -623,6 +632,8 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
   _keepsPitch = tmp->_keepsPitch;
   _reversed = tmp->_reversed;
   _frozen = tmp->_frozen;
+  _enhancesVoice = tmp->_enhancesVoice;
+  self.voiceSettings = tmp->_voiceSettings;
   _volume = tmp->_volume;
   _muted = tmp->_muted;
   _opacity = tmp->_opacity;

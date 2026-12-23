@@ -4,7 +4,8 @@ include $(GNUSTEP_MAKEFILES)/common.make
 TEST_TOOL_NAME = t_Workers_Probe t_Workers_Thumbnailer \
 	t_Workers_Waveform t_Workers_ImportQueue t_Workers_PrepareAssets \
 	t_Workers_Archive t_Workers_Capture t_Workers_Waiting t_VEProxyManager \
-	t_Workers_ExportFinisher t_Workers_ImportOddFiles
+	t_Workers_ExportFinisher t_Workers_ImportOddFiles \
+	t_Workers_VoiceCache
 
 t_Workers_Probe_OBJC_FILES = t_Workers_Probe.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEProbeWorker.m
@@ -55,6 +56,12 @@ t_VEProxyManager_OBJC_FILES = t_VEProxyManager.m VETestFixtures.m \
 	../../Model/VEMediaAsset.m ../../Model/VEToolLocator.m ../../Workers/VEBackgroundTask.m \
 	../../Workers/VEProbeWorker.m ../../Workers/VEWaveformStore.m \
 	../../Workers/VEProxyManager.m ../../Workers/VEProxyGenerator.m
+
+t_Workers_VoiceCache_OBJC_FILES = t_Workers_VoiceCache.m \
+	$(wildcard ../../Model/*.m) ../../Workers/VEWaveformStore.m \
+	../../Workers/VEProbeWorker.m \
+	../../Workers/VEVoiceCache.m $(wildcard ../../Voice/*.m) \
+	../../Voice/Tests/VoiceTestSound.m
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/test-tool.make

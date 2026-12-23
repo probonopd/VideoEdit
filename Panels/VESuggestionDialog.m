@@ -127,6 +127,8 @@ static const CGFloat kListHeight = 110.0;
   _confirm = [VEDialogLayout pushButtonWithTitle: confirmTitle target: self
                                           action: @selector(confirm:)];
   [_confirm setKeyEquivalent: @"\r"];
+  [_confirm setToolTip: _(@"Changes the places with a check mark. Undo takes "
+                          @"all of it back at once.")];
   NSButton *cancel = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
                                                   target: self
                                                   action: @selector(cancel:)];

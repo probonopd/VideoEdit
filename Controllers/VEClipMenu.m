@@ -79,6 +79,8 @@ static NSDictionary *Short(NSDictionary *entry)
     @{},
     Item(_(@"Audio Fade In"), @selector(toggleClipFadeIn:)),
     Item(_(@"Audio Fade Out"), @selector(toggleClipFadeOut:)),
+    @{},
+    Item(_(@"Enhance Voice"), @selector(toggleClipVoiceEnhanced:)),
     Item(_(@"Normalize Loudness"), @selector(toggleClipNormalized:)),
     @{},
     Item(_(@"Reset Volume"), @selector(resetClipVolume:))

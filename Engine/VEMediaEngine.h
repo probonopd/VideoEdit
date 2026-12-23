@@ -33,7 +33,9 @@ typedef NS_ENUM(NSInteger, VEMediaEngineError)
   /* Export settings were incomplete or contradictory. */
   VEMediaEngineErrorBadSettings = 6,
   /* Files of the film are gone or cannot be read; the message names them. */
-  VEMediaEngineErrorMissingMedia = 7
+  VEMediaEngineErrorMissingMedia = 7,
+  /* Enhance Voice is on for a clip and its sound has not been made yet. */
+  VEMediaEngineErrorVoiceNotReady = 8
 };
 
 /* The engine facade used by controllers and workers (SPEC 36). No MLT

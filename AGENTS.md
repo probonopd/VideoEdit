@@ -32,6 +32,7 @@ ObjectTesting tools, one directory per layer, each with its own
 | `Tests/Engine` | + Engine | generates fixture media with ffmpeg (`VETestFixtures.m`) |
 | `Tests/Views`, `Tests/Controllers` | whole app via `Tests/GNUmakefile.appsources` | need `DISPLAY` |
 | `Tests/Workers` | | |
+| `Voice/Tests` | `Voice/*.m` | Foundation and ffmpeg only; `Voice/` is copied into other applications and must not use anything of VideoEdit, see its README |
 
 ```sh
 cd Tests/Controllers && (make -j8 || make)   # -j8 has a mkdir race; retry serially
@@ -342,6 +343,13 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
 
 ## Timeline and engine facts
 
+- Enhance Voice: `Voice/` makes a file, `VEVoiceCache` keeps it, and
+  `-[VEMLTEngine mediaOfClip:...]` plays it in place of the clip's own
+  sound; a video clip becomes a tractor of its picture and that file. Test
+  tools have no model in their bundle: set `[VEVoiceCache
+  sharedCache].modelPath`, and the cache folder with
+  `+[VEWaveformStore setCacheBaseDirectory:]`. Raise `kSoundVersion` in
+  `VoiceEnhanceSettings.m` with every change that is heard.
 - Storyline transitions live on the left clip's `transitionOut`; the
   storyline is packed (`-[VETimeline packMainTrack]`) after every change of
   lengths or transitions. Dissolves and wipes overlap the clips

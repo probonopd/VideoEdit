@@ -20,6 +20,8 @@
 #import "VideoDocument.h"
 #import "VEMLTEngine.h"
 #import "TimelineController+ClipSettings.h"
+#import "TimelineController+Recording.h"
+#import "TimelineController+Suggestions.h"
 #import "InspectorController.h"
 #import "VEInspectorRow.h"
 #import "MediaLibraryController.h"
@@ -605,6 +607,7 @@ static void auditClipSettings(void)
     @"volume": later(^{ [controller setVolumeForSelectedClips: 0.5]; }),
     @"sound in": later(^{ [controller setFadeInForSelectedClips: 1.0]; }),
     @"sound out": later(^{ [controller setFadeOutForSelectedClips: 1.0]; }),
+    @"voice": later(^{ [controller setEnhancesVoiceForSelectedClips: YES]; }),
     @"loudness": later(^{ [controller setNormalizedForSelectedClips: YES]; }),
     @"rotate": later(^{ [controller rotateSelectedClipsBy: 90.0]; }),
     @"across": later(^{ [controller setFlippedHorizontallyForSelectedClips: YES]; }),
@@ -677,8 +680,28 @@ static void auditLibraryAndPanels(void)
 }
 
 /* Commands that none of the actions above has run. */
+static void auditRecordingEdits(void)
+{
+  TimelineController *controller = document.timelineController;
+  VEClip *dog = [document.project.timeline clipWithID: @"clip-dog"];
+  double start = dog.timelineStart;
+  audit(@"Shorten Waiting, cut", ^{
+    [controller shortenWaiting: @[ @[ @4.0, @5.0 ], @[ @6.0, @7.0 ] ]
+                        ofClip: dog speed: 0.0]; });
+  audit(@"Shorten Waiting, speed up", ^{
+    [controller shortenWaiting: @[ @[ @4.0, @6.0 ] ] ofClip: dog
+                         speed: 8.0]; });
+  audit(@"Zoom to Area", ^{
+    [[controller timelineView] setPlayheadTime: start + 2.0];
+    [controller zoomToArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
+  audit(@"Hide Area", ^{
+    [[controller timelineView] setPlayheadTime: start + 2.0];
+    [controller hideArea: NSMakeRect(0.2, 0.2, 0.5, 0.5)]; });
+}
+
 static void auditRemainingCommands(void)
 {
+  auditRecordingEdits();
   VETimeline *timeline = document.project.timeline;
   auditCommand(@"Volume", [[VESetVolumeCommand alloc]
     initWithTimeline: timeline clipID: @"clip-dog" value: 0.0]);

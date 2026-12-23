@@ -27,6 +27,7 @@ enum
 - (void)setClipVolume:(id)sender;
 - (void)toggleClipFadeIn:(id)sender;
 - (void)toggleClipFadeOut:(id)sender;
+- (void)toggleClipVoiceEnhanced:(id)sender;
 - (void)toggleClipNormalized:(id)sender;
 - (void)resetClipVolume:(id)sender;
 

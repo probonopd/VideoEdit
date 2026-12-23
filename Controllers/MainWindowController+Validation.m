@@ -50,7 +50,8 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   NSArray<VEClip *> *withSound = [timeline selectedClipsWithSound];
   if (IS_ONE_OF(action, @selector(toggleClipMuted:), @selector(setClipVolume:),
                 @selector(toggleClipFadeIn:), @selector(toggleClipFadeOut:),
-                @selector(toggleClipNormalized:), @selector(resetClipVolume:))
+                @selector(toggleClipNormalized:), @selector(resetClipVolume:),
+                @selector(toggleClipVoiceEnhanced:))
       && [withSound count] == 0)
     return _(@"Select a clip that has sound.");
   if (sel_isEqual(action, @selector(resetClipVolume:)))

@@ -156,7 +156,10 @@ static VEAreaPicker *current = nil;
 {
   if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"])
     [VEAreaPicker cancel];
-  else
+  /* Tab would take the keys, and Escape with them, somewhere else. */
+  else if ([[event charactersIgnoringModifiers]
+             rangeOfCharacterFromSet: [NSCharacterSet
+               characterSetWithCharactersInString: @"\t\x19"]].length == 0)
     [super keyDown: event];
 }
 

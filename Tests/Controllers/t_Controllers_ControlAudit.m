@@ -19,9 +19,11 @@
 #import "MainWindowController.h"
 #import "NewProjectDialogController.h"
 #import "TimelineController.h"
+#import "TimelineController+Recording.h"
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
 #import "VEApplication.h"
+#import "VEAreaPicker.h"
 #import "VEArchivePanel.h"
 #import "VEAudioEffect.h"
 #import "VECapturePanel.h"
@@ -42,6 +44,7 @@
 #import "VERelinkDialog.h"
 #import "VESpeedDialog.h"
 #import "VESubtitle.h"
+#import "VESuggestionDialog.h"
 #import "VESubtitlePanel.h"
 #import "VETextPrompt.h"
 #import "VETimeline.h"
@@ -113,6 +116,10 @@ static BOOL isMadeOfTranslated(NSString *text)
  * the same in every language. */
 static BOOL isTranslated(NSString *text)
 {
+  /* A keyboard shortcut is the same in every language. */
+  if ([text rangeOfString: @"^[⌃⌥⇧⌘]+.$"
+                  options: NSRegularExpressionSearch].length > 0)
+    return YES;
   if (!hasLetters(text) || german[text] != nil
       || ([text hasSuffix: @"..."]
           && german[[text substringToIndex: [text length] - 3]] != nil)
@@ -580,6 +587,28 @@ int main(void)
   audit(@"Viewer, media from the library", window,
         [controller.viewerController view]);
 
+  /* --- the rectangle on the picture --- */
+  void (^pick)(NSString *, void (^)(void)) =
+    ^(NSString *name, void (^choose)(void)) {
+    [document.timelineController setPlayheadTime: 1.0];
+    choose();
+    waitABit();
+    id picker = [window firstResponder];
+    PASS([picker isKindOfClass: [VEAreaPicker class]],
+         "%s: the keys go to the rectangle", [name UTF8String]);
+    audit(name, window, [controller.viewerController view]);
+    [NSApp sendEvent: [NSEvent keyEventWithType: NSKeyDown
+      location: NSZeroPoint modifierFlags: 0 timestamp: 0
+      windowNumber: [window windowNumber] context: nil
+      characters: @"\033" charactersIgnoringModifiers: @"\033"
+      isARepeat: NO keyCode: 9]];
+    PASS([picker superview] == nil, "%s: Escape leaves it",
+         [name UTF8String]);
+  };
+  pick(@"Zoom to Area", ^{
+    [document.timelineController chooseAreaToZoomTo]; });
+  pick(@"Hide Area", ^{ [document.timelineController chooseAreaToHide]; });
+
   /* --- panels --- */
 #define PANEL(name, panel) do { NSWindow *w = (panel); waitABit(); \
     audit(name, w, [w contentView]); [w orderOut: nil]; } while (0)
@@ -640,6 +669,19 @@ int main(void)
   auditDialog(@"Duration", ^{
     [[[[VEDurationDialog alloc] initWithSeconds: 4.0 clipCount: 1
       minimum: 0.1 maximum: 9.0 fps: 25.0] autorelease] runModal];
+  });
+  auditDialog(@"Shorten Waiting", ^{
+    VESuggestionDialog *dialog = [[[VESuggestionDialog alloc]
+      initWithTitle: _(@"Shorten Waiting") choiceLabel: _(@"What to Do:")
+      choices: @[ _(@"Cut"), _(@"Speed Up 8x") ]
+      toolTip: _(@"Cut takes the waiting out of the film. Speed Up lets "
+                 @"it pass quickly and silently, so that one sees that "
+                 @"time went by.")
+      confirmTitle: _(@"Shorten")] autorelease];
+    dialog.text = _(@"Looking for places where nothing happens...");
+    dialog.lines = ^NSArray<NSString *> *(NSInteger choice) {
+      return @[ @"1" ]; };
+    [dialog runModalForWindow: window];
   });
   auditDialog(@"Marker", ^{
     [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""];
