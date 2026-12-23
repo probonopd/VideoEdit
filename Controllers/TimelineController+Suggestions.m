@@ -18,6 +18,7 @@
 #import "VEErrorPanel.h"
 #import "VEInputEvents.h"
 #import "VEMediaAsset.h"
+#import "VENumberText.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
 #import "VEShortenWaitingCommand.h"
@@ -303,7 +304,7 @@ static NSString *Moment(NSString *path)
         double begin = [self filmTimeOf: place[1] inPlace: place];
         double end = [self filmTimeOf: place[2] inPlace: place];
         [lines addObject:
-          [NSString stringWithFormat: _(@"%@   %.1f seconds"),
+          [VENumberText stringWithFormat: _(@"%@   %.1f seconds"),
                     [self placeText: begin], end - begin]];
       }
     return lines;

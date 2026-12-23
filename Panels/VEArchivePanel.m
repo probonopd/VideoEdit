@@ -9,6 +9,7 @@
 #import "VEArchiveWriter.h"
 #import "VEDialogLayout.h"
 #import "VEErrorPanel.h"
+#import "VENumberText.h"
 
 static const NSTimeInterval kProgressInterval = 0.25;
 
@@ -158,7 +159,7 @@ static const NSTimeInterval kProgressInterval = 0.25;
   [_amountLabel setStringValue: total < 1e9
     ? [NSString stringWithFormat: _(@"%.0f of %.0f MB"), done / 1e6,
                                   total / 1e6]
-    : [NSString stringWithFormat: _(@"%.1f of %.1f GB"), done / 1e9,
+    : [VENumberText stringWithFormat: _(@"%.1f of %.1f GB"), done / 1e9,
                                   total / 1e9]];
 }
 

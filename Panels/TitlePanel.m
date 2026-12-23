@@ -8,6 +8,7 @@
 #import "VEMenuChoices.h"
 
 #import "VEClip.h"
+#import "VENumberText.h"
 #import "VEViewerFrameView.h"
 #import "VEAutoMotionPreset.h"
 #import "VETitleTemplate.h"
@@ -355,7 +356,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeInSlider setDoubleValue: 0.5];
   [_fadeInSlider setTarget: self];
   [_fadeInSlider setAction: @selector(fadeInChanged:)];
-  _fadeInLabel = [[VEDialogLayout valueLabelWithString: @"0.5 s"
+  _fadeInLabel = [[VEDialogLayout valueLabelWithString:
+    [VENumberText stringWithFormat: @"%.1f s", 0.5]
                                                  width: valueWidth] retain];
   [layout addRowWithLabel: _(@"Fade In:") controls: @[_fadeInSlider, _fadeInLabel]];
 
@@ -365,7 +367,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_fadeOutSlider setDoubleValue: 0.5];
   [_fadeOutSlider setTarget: self];
   [_fadeOutSlider setAction: @selector(fadeOutChanged:)];
-  _fadeOutLabel = [[VEDialogLayout valueLabelWithString: @"0.5 s"
+  _fadeOutLabel = [[VEDialogLayout valueLabelWithString:
+    [VENumberText stringWithFormat: @"%.1f s", 0.5]
                                                   width: valueWidth] retain];
   [layout addRowWithLabel: _(@"Fade Out:") controls: @[_fadeOutSlider, _fadeOutLabel]];
 
@@ -575,9 +578,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (void)updateFadeLabels
 {
   [_fadeInLabel setStringValue:
-    [NSString stringWithFormat: @"%.1f s", [_fadeInSlider doubleValue]]];
+    [VENumberText stringWithFormat: @"%.1f s", [_fadeInSlider doubleValue]]];
   [_fadeOutLabel setStringValue:
-    [NSString stringWithFormat: @"%.1f s", [_fadeOutSlider doubleValue]]];
+    [VENumberText stringWithFormat: @"%.1f s", [_fadeOutSlider doubleValue]]];
 }
 
 - (void)textDidChange:(NSNotification *)notification

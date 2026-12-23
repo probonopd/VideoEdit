@@ -6,6 +6,7 @@
 
 #import "VEDurationDialog.h"
 #import "VEDialogLayout.h"
+#import "VENumberText.h"
 #import "VETimecode.h"
 #import "AppearanceMetrics.h"
 
@@ -49,7 +50,7 @@ static const CGFloat kTextWidth = 340.0;
                                             @[ _(@"Duration:") ]]];
   _field = [[VEDialogLayout textFieldWithWidth: kFieldWidth] retain];
   [_field setStringValue:
-    [NSString stringWithFormat: @"%g", round(seconds * 1000.0) / 1000.0]];
+    [VENumberText stringWithFormat: @"%g", round(seconds * 1000.0) / 1000.0]];
   [_field setDelegate: self];
   [_field setToolTip: _(@"Seconds, or minutes and seconds as 1:30")];
   NSString *unit = clipCount == 1 ? _(@"seconds")
@@ -96,19 +97,17 @@ static const CGFloat kTextWidth = 340.0;
   return result == NSRunStoppedResponse;
 }
 
-/* A comma for the decimal point is what many keyboards offer. */
 - (void)controlTextDidChange:(NSNotification *)notification
 {
   (void)notification;
-  NSString *text = [[_field stringValue]
-    stringByReplacingOccurrencesOfString: @"," withString: @"."];
-  double typed = [VETimecode secondsFromString: text fps: _fps];
+  double typed = [VETimecode secondsFromString: [_field stringValue]
+                                           fps: _fps];
   BOOL usable = typed >= _minimum && typed <= _maximum;
   if (usable)
     _seconds = typed;
   [_okButton setEnabled: usable];
   [_problemLabel setStringValue: usable ? @""
-    : [NSString stringWithFormat:
+    : [VENumberText stringWithFormat:
         _(@"The duration can be from %g to %g seconds."),
         _minimum, _maximum]];
 }

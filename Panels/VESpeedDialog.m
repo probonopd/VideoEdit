@@ -6,6 +6,7 @@
 
 #import "VESpeedDialog.h"
 #import "VEDialogLayout.h"
+#import "VENumberText.h"
 #import "VETimecode.h"
 #import "AppearanceMetrics.h"
 
@@ -15,12 +16,8 @@ static const CGFloat kTextWidth = 340.0;
 /* Up to three decimals, without the zeros at the end. */
 static NSString *ShortNumber(double value)
 {
-  NSString *text = [NSString stringWithFormat: @"%.3f", value];
-  while ([text hasSuffix: @"0"])
-    text = [text substringToIndex: [text length] - 1];
-  if ([text hasSuffix: @"."])
-    text = [text substringToIndex: [text length] - 1];
-  return text;
+  return [VENumberText stringWithFormat: @"%.10g",
+                       round(value * 1000.0) / 1000.0];
 }
 
 @implementation VESpeedDialog
@@ -139,12 +136,10 @@ static NSString *ShortNumber(double value)
   return result == NSRunStoppedResponse;
 }
 
-/* A comma for the decimal point is what many keyboards offer, and "2x" is
- * how the menu writes it. Negative for anything that is no number. */
+/* "2x" is how the menu writes it. Negative for anything that is no number. */
 - (double)numberFromField:(NSTextField *)field
 {
-  NSString *text = [[field stringValue]
-    stringByReplacingOccurrencesOfString: @"," withString: @"."];
+  NSString *text = [field stringValue];
   if (field == _speedField)
     text = [text stringByReplacingOccurrencesOfString: @"x" withString: @""];
   return [VETimecode secondsFromString: text fps: _fps];
@@ -168,7 +163,7 @@ static NSString *ShortNumber(double value)
     [_speedField setStringValue: speed > 0.0 ? ShortNumber(speed) : @""];
   [_okButton setEnabled: usable];
   [_problemLabel setStringValue: usable ? @""
-    : [NSString stringWithFormat: _(@"The speed can be from %g to %g."),
+    : [VENumberText stringWithFormat: _(@"The speed can be from %g to %g."),
                 _minimumSpeed, _maximumSpeed]];
 }
 

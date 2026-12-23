@@ -74,6 +74,7 @@
   double _pixelScale;
   double _durationSeconds;
   NSSize _previewSize;
+  mlt_properties _shown;   // the scale of the picture being drawn
 
   /* What the graph reads from files that the engine writes: pictures of
    * titles by their payload, wipe maps by their transition, and the
@@ -146,6 +147,8 @@ static NSError *VEMissingServiceError(NSString *service)
       _frameCacheOrder = [[NSMutableArray alloc] init];
       _pixelScale = 1.0;
       _previewSize = NSMakeSize(320, 240);
+      _shown = mlt_properties_new();
+      mlt_properties_set_double(_shown, "scale", 1.0);
       VEMLTEnsureRuntime();
     }
   return self;
@@ -178,6 +181,7 @@ static NSError *VEMissingServiceError(NSString *service)
   [_frameCache release];
   [_frameCacheOrder release];
   [_project release];
+  mlt_properties_close(_shown);
   [super dealloc];
 }
 
@@ -239,6 +243,68 @@ static NSError *VEMissingServiceError(NSString *service)
     [NSValue valueWithPointer: playlist] ]];
 }
 
+/* The film counts the squares of a mosaic in pixels of the picture that the
+ * filter gets, which is the clip's as large as it is in the film, but never
+ * larger than its media. A smaller picture for the viewer needs smaller
+ * squares to show what the film will. */
+static double VESquaresShown(mlt_frame frame, mlt_properties filter,
+                             int height)
+{
+  mlt_properties shown = mlt_properties_get_data(filter, "_shown", NULL);
+  double scale = mlt_properties_get_double(shown, "scale");
+  int media = mlt_properties_get_int(MLT_FRAME_PROPERTIES(frame),
+                                     "meta.media.height");
+  int original = mlt_properties_get_int(filter, "_media_height");
+  double inFilm = height / scale;
+  if (original > 0 && (inFilm > original || (height == media
+                                             && media < original)))
+    inFilm = original;   // a proxy stands in for it
+  else if (original <= 0 && media > 0 && inFilm > media)
+    inFilm = media;
+  return height / inFilm;
+}
+
+/* The filter reads its place again for every picture, so it gets the one
+ * for the size that is asked for. */
+static int VEGetImageObscured(mlt_frame frame, uint8_t **image,
+                              mlt_image_format *format, int *width,
+                              int *height, int writable)
+{
+  mlt_filter filter = mlt_frame_pop_service(frame);
+  mlt_get_image render = mlt_frame_pop_service(frame);
+  mlt_properties p = MLT_FILTER_PROPERTIES(filter);
+  mlt_profile profile = mlt_service_profile(MLT_FILTER_SERVICE(filter));
+  VEMosaicArea area = {
+    mlt_properties_get_double(p, "_left"),
+    mlt_properties_get_double(p, "_top"),
+    mlt_properties_get_double(p, "_right"),
+    mlt_properties_get_double(p, "_bottom"),
+    mlt_properties_get_double(p, "_block") * VESquaresShown(frame, p, *height)
+  };
+  char place[200];
+  VEMosaicGeometry(place, sizeof(place), area, profile->width,
+                   profile->height, *width, *height);
+  mlt_properties_set(p, "start", place);
+  mlt_properties_set(p, "end", place);
+  mlt_frame_push_service(frame, filter);
+  return render(frame, image, format, width, height, writable);
+}
+
+/* The filter puts itself and its function on the frame; ours goes in
+ * between. */
+static mlt_frame VEObscureInScale(mlt_filter filter, mlt_frame frame)
+{
+  mlt_frame (*process)(mlt_filter, mlt_frame) =
+    mlt_properties_get_data(MLT_FILTER_PROPERTIES(filter), "_process", NULL);
+  frame = process(filter, frame);
+  mlt_get_image render = mlt_frame_pop_get_image(frame);
+  mlt_frame_pop_service(frame);
+  mlt_frame_push_service(frame, render);
+  mlt_frame_push_service(frame, filter);
+  mlt_frame_push_get_image(frame, VEGetImageObscured);
+  return frame;
+}
+
 /* MLT's own service for a filter; nothing is left out because it is
  * missing. */
 - (mlt_filter)attach:(VEFilterSpec *)spec
@@ -257,6 +323,17 @@ static NSError *VEMissingServiceError(NSString *service)
   for (NSString *name in spec.settings)
     mlt_properties_set(properties, name.UTF8String,
                        [spec.settings[name] UTF8String]);
+  /* The film that is exported is rendered by melt, with MLT's own. */
+  if ([spec.service isEqualToString: @"obscure"]
+      && _purpose != VEMediaForExport)
+    {
+      mlt_properties_inc_ref(_shown);
+      mlt_properties_set_data(properties, "_shown", _shown, 0,
+                              (mlt_destructor)mlt_properties_close, NULL);
+      mlt_properties_set_data(properties, "_process", (void *)filter->process,
+                              0, NULL, NULL);
+      filter->process = VEObscureInScale;
+    }
   mlt_service_attach(service, filter);
   mlt_filter_close(filter);   // the service keeps its own reference
   return filter;
@@ -1973,6 +2050,7 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
   /* Even numbers, as video with a colour for every four pixels has. */
   int outW = MAX(16, (int)(_width * fit)) & ~1;
   int outH = MAX(16, (int)(_height * fit)) & ~1;
+  mlt_properties_set_double(_shown, "scale", (double)outH / _height);
   uint8_t *buffer = NULL;
   mlt_image_format format = mlt_image_rgba;
   int result =

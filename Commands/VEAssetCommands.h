@@ -42,6 +42,16 @@
 
 @end
 
+/* Media that was found again: asset IDs and where their files are now.
+ * Undo gives them the places back that they had, found or not. Refused when
+ * one of the files is not there. */
+@interface VERelinkAssetsCommand : VECommand
+
+- (instancetype)initWithProject:(VEProject *)project
+                         places:(NSDictionary<NSString *, NSURL *> *)places;
+
+@end
+
 /* The subtitles of the whole film, replaced in one step: taking a set in
  * or clearing them is one thing the user did. */
 @interface VESetSubtitlesCommand : VECommand

@@ -30,6 +30,32 @@ NSString *VENum(double value)
   return @(buf);
 }
 
+static int EvenPixels(double pixels)
+{
+  return 2 * (int)lround(pixels / 2.0);
+}
+
+void VEMosaicGeometry(char *text, size_t length, VEMosaicArea area,
+                      int filmWidth, int filmHeight, int width, int height)
+{
+  int left = 2 * (int)floor(area.left * width / 2.0 + 1e-6);
+  int right = 2 * (int)ceil(area.right * width / 2.0 - 1e-6);
+  int top = 2 * (int)floor(area.top * height / 2.0 + 1e-6);
+  int bottom = 2 * (int)ceil(area.bottom * height / 2.0 - 1e-6);
+  int block = MAX(2, EvenPixels(area.block));
+  /* The filter brings the place from the film's pixels to those of the
+   * picture and cuts off what is behind the point; a quarter more keeps
+   * the number. The squares it takes as they are. */
+  double x = (double)filmWidth / width, y = (double)filmHeight / height;
+  snprintf(text, length, "%.3f/%.3f:%.3fx%.3f:%dx%d",
+           (left + 0.25) * x, (top + 0.25) * y,
+           (MIN(right, width & ~1) - left + 0.25) * x,
+           (MIN(bottom, height) - top + 0.25) * y, block, block);
+  for (char *p = text; *p; p++)
+    if (*p == ',')
+      *p = '.';
+}
+
 int VEFrameForSeconds(double seconds, double fps)
 {
   int f = (int) llround(seconds * fps);
@@ -338,19 +364,25 @@ static VEFilterSpec *VEFilterForLook(NSString *effectID, double amount)
     }
   else if ([eid isEqualToString: @"mosaic"])
     {
-      /* All in percent, so that a small preview hides the same place. */
-      double left = MAX(0.0, number(@"center-x") - number(@"width") / 2.0);
-      double top = MAX(0.0, number(@"center-y") - number(@"height") / 2.0);
-      double right = MIN(1.0, number(@"center-x") + number(@"width") / 2.0);
-      double bottom = MIN(1.0, number(@"center-y") + number(@"height") / 2.0);
-      NSString *place = [NSString stringWithFormat:
-        @"%@%%/%@%%:%@%%x%@%%:%@%%x%@%%",
-        VENum(left * 100.0), VENum(top * 100.0),
-        VENum((right - left) * 100.0), VENum((bottom - top) * 100.0),
-        VENum(number(@"block") * format.height / format.width),
-        VENum(number(@"block"))];
+      VEMosaicArea area = {
+        MAX(0.0, number(@"center-x") - number(@"width") / 2.0),
+        MAX(0.0, number(@"center-y") - number(@"height") / 2.0),
+        MIN(1.0, number(@"center-x") + number(@"width") / 2.0),
+        MIN(1.0, number(@"center-y") + number(@"height") / 2.0),
+        number(@"block") / 100.0 * format.height
+      };
+      char text[200];
+      VEMosaicGeometry(text, sizeof(text), area, format.width, format.height,
+                       format.width, format.height);
+      NSString *place = [NSString stringWithUTF8String: text];
       service = @"obscure";
-      settings = @{ @"start": place, @"end": place };
+      /* The parts of the frame are for VEObscureInScale in the engine; what
+       * begins with an underscore is not written into the film. */
+      settings = @{ @"start": place, @"end": place,
+                    @"_left": VENum(area.left), @"_top": VENum(area.top),
+                    @"_right": VENum(area.right),
+                    @"_bottom": VENum(area.bottom),
+                    @"_block": VENum(area.block) };
     }
   else if ([eid isEqualToString: @"lut"])
     {
@@ -1033,6 +1065,16 @@ static BOOL VETitleRolls(NSDictionary *payload)
                                                       error: error];
       if (filter == nil)
         return nil;
+      if ([effect.effectID isEqualToString: @"mosaic"])
+        {
+          /* The viewer has to know when a proxy stands in for the media. */
+          NSMutableDictionary *settings =
+            [NSMutableDictionary dictionaryWithDictionary: filter.settings];
+          settings[@"_media_height"] = [NSString stringWithFormat: @"%d",
+            [_project assetWithID: _clip.assetID].height];
+          filter = [VEFilterSpec filterWithService: filter.service
+                                          settings: settings];
+        }
       [filters addObject: filter];
     }
 
