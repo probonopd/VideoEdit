@@ -213,6 +213,44 @@ int main(void)
        && [[timeline trackForKind: VETrackKindMusic].clips count] == 1,
        "and so does what is dropped on the storyline");
   [stack undo];
+
+  /* --- dropped on the sound: a film gives its sound, over nothing --- */
+  a.hasAudio = b.hasAudio = YES;
+  NSUInteger tracks = [timeline.tracks count];
+  VETrack *music = [timeline trackForKind: VETrackKindMusic];
+  void (^drop)(NSArray *, double) = ^(NSArray *assets, double time) {
+    [(id <VETimelineViewDelegate>)controller
+                    timelineView: [controller timelineView]
+      requestInsertOfAssetsWithIDs: [assets valueForKey: @"uniqueID"]
+                          atTime: time
+                   onTrackWithID: music.uniqueID];
+  };
+  drop(@[ a, s ], 1.0);
+  PASS([music.clips count] == 2 && [timeline.tracks count] == tracks
+       && [[music.clips firstObject] timelineStart] == 1.0
+       && [[music.clips lastObject] timelineStart] == 5.0,
+       "media dropped on a sound track goes there, one after the other");
+  drop(@[ b ], 3.0);
+  VETrack *second = [timeline.tracks lastObject];
+  PASS([music.clips count] == 2 && [timeline.tracks count] == tracks + 1
+       && second.mediaType == VETrackMediaTypeAudio
+       && [[second.clips firstObject] timelineStart] == 3.0,
+       "but on a new one where something is playing");
+  drop(@[ s ], 1.0);
+  PASS([timeline.tracks count] == tracks + 1 && [second.clips count] == 2,
+       "or on another one that is free then");
+  [stack undo];
+  [stack undo];
+  PASS([timeline.tracks count] == tracks, "one undo takes the track back too");
+  [stack redo];
+  PASS([[timeline trackWithID: second.uniqueID].clips count] == 1,
+       "and redo brings the same one");
+  [stack undo];
+  [stack undo];
+  drop(@[ p ], 0.0);
+  PASS([music.clips count] == 0 && [timeline.tracks count] == tracks,
+       "a photo has no sound to put there");
+  PASS_EQUAL(storyline(document), @"a 4, b 4", "the film is as it was");
   [browser selectAssets: @[ s ]];
   [controller setPlayheadTime: 3.0];
   [window appendMediaToFilm: nil];
