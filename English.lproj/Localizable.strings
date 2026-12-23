@@ -1426,7 +1426,6 @@
 "AI Agent Control: On" = "AI Agent Control: On";
 "AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
-"Export %@" = "Export %@";
 "AI agent: %@" = "AI agent: %@";
 "Undo %@" = "Undo %@";
 "The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
@@ -1500,6 +1499,22 @@
 "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off.";
 "Change Track" = "Change Track";
 "Apply Look" = "Apply Look";
+"1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs." = "1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs.";
+"2. Switch it on: Choose %@ and switch on %@." = "2. Switch it on: Choose %@ and switch on %@.";
+"3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command." = "3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command.";
+"4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files.";
+"5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on." = "5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on.";
+"6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there." = "6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there.";
+"7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once." = "7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once.";
+"Working with an AI assistant" = "Working with an AI assistant";
+"Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed." = "Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed.";
+"%@, and %lu more" = "%@, and %lu more";
+"Importing %lu files" = "Importing %lu files";
+"Exporting %@" = "Exporting %@";
+"%@ is exported" = "%@ is exported";
+"Preparing voices for %@" = "Preparing voices for %@";
+"Analyzing the film" = "Analyzing the film";
+"Preparing pictures" = "Preparing pictures";
 
 /* Export */
 "at most %.0f MB" = "at most %.0f MB";
@@ -1509,3 +1524,4 @@
 "Insert Clips" = "Insert Clips";
 "Add Overlay Clip" = "Add Overlay Clip";
 "Apply Motion" = "Apply Motion";
+"The folder %@ does not exist." = "The folder %@ does not exist.";

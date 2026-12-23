@@ -7,8 +7,22 @@
 #import "VEAgentJobs.h"
 #import "VEAgentSupport.h"
 
+#include <time.h>
+
+NSString * const VEAgentJobsDidChangeNotification =
+  @"VEAgentJobsDidChangeNotification";
+
 /* An assistant may ask for the result of a job some time after it ended. */
 static const NSUInteger kFinishedJobsKept = 32;
+
+/* Not -systemUptime, which counts whole seconds. */
+static NSTimeInterval
+VENow (void)
+{
+  struct timespec now;
+  clock_gettime (CLOCK_MONOTONIC, &now);
+  return now.tv_sec + now.tv_nsec / 1e9;
+}
 
 @interface VEAgentJob : NSObject
 {
@@ -16,6 +30,10 @@ static const NSUInteger kFinishedJobsKept = 32;
   NSString *_identifier;
   NSString *_name;
   NSString *_state;
+  /* What the user sees; nil when it is not shown. */
+  NSString *_title;
+  NSTimeInterval _started;
+  BOOL _cancelledByUser;
   double _progress;
   VEBackgroundTask *_task;
   void (^_cancel)(void);
@@ -30,6 +48,7 @@ static const NSUInteger kFinishedJobsKept = 32;
   [_identifier release];
   [_name release];
   [_state release];
+  [_title release];
   [_task release];
   [_cancel release];
   [_result release];
@@ -94,6 +113,7 @@ static const NSUInteger kFinishedJobsKept = 32;
                       (unsigned long) ++_lastNumber];
   job->_name = [name copy];
   [job setState: @"running"];
+  job->_started = VENow ();
   [_jobs addObject: job];
   return job;
 }
@@ -117,11 +137,62 @@ static const NSUInteger kFinishedJobsKept = 32;
   return job->_identifier;
 }
 
+#pragma mark - What the user sees
+
+- (void)announce:(VEAgentJob *)job
+{
+  if (job->_title != nil)
+    [[NSNotificationCenter defaultCenter]
+      postNotificationName: VEAgentJobsDidChangeNotification object: self];
+}
+
+- (void)showJob:(NSString *)jobID title:(NSString *)title
+{
+  VEAgentJob *job = [self jobWithID: jobID];
+  if (job == nil || [job isOver])
+    return;
+  [job->_title autorelease];
+  job->_title = [title copy];
+  [self announce: job];
+}
+
++ (NSTimeInterval)secondsBeforeShown
+{
+  return 0.5;
+}
+
+- (NSDictionary *)shownJob
+{
+  NSTimeInterval latest = VENow ()
+    - [VEAgentJobs secondsBeforeShown];
+  VEAgentJob *first = nil;
+  NSUInteger count = 0;
+  for (VEAgentJob *job in _jobs)
+    if (![job isOver] && job->_title != nil && job->_started <= latest)
+      {
+        if (first == nil)
+          first = job;
+        count++;
+      }
+  if (first == nil)
+    return nil;
+  return @{ @"job": first->_identifier, @"title": first->_title,
+            @"progress": @(first->_progress),
+            @"cancelling":
+              @([first->_state isEqualToString: @"cancelling"]),
+            @"more": @(count - 1) };
+}
+
+#pragma mark - Progress and end
+
 - (void)setProgress:(double)progress ofJob:(NSString *)jobID
 {
   VEAgentJob *job = [self jobWithID: jobID];
   if (job != nil && ![job isOver])
-    job->_progress = MAX (0.0, MIN (1.0, progress));
+    {
+      job->_progress = MAX (0.0, MIN (1.0, progress));
+      [self announce: job];
+    }
 }
 
 - (void)setProgress:(double)progress ofTask:(VEBackgroundTask *)task
@@ -154,7 +225,13 @@ static const NSUInteger kFinishedJobsKept = 32;
   BOOL cancelled = [job->_state isEqualToString: @"cancelling"];
   /* What was finished before the request to stop arrived is a result. */
   if (failed && cancelled)
-    [job setState: @"cancelled"];
+    {
+      if (job->_cancelledByUser)
+        job->_result = [VEAgentError (VEAgentErrorRefused,
+          @"The user stopped this. Do not start it again unless they ask "
+          @"for it.") retain];
+      [job setState: @"cancelled"];
+    }
   else if (failed)
     {
       job->_result = [(resultOrError ?: VEAgentError (VEAgentErrorOperation,
@@ -173,7 +250,9 @@ static const NSUInteger kFinishedJobsKept = 32;
   job->_task = nil;
   [job->_cancel autorelease];
   job->_cancel = nil;
+  [[job retain] autorelease];
   [self forgetOldJobs];
+  [self announce: job];
 }
 
 - (void)forgetOldJobs
@@ -197,6 +276,8 @@ static const NSUInteger kFinishedJobsKept = 32;
                           @"message": [job->_result localizedDescription] };
   else if (job->_result != nil)
     answer[@"result"] = job->_result;
+  if ([job->_state isEqualToString: @"cancelled"])
+    answer[@"cancelledBy"] = job->_cancelledByUser ? @"user" : @"assistant";
   return answer;
 }
 
@@ -208,6 +289,7 @@ static const NSUInteger kFinishedJobsKept = 32;
   if ([job->_state isEqualToString: @"cancelling"])
     return YES;
   [job setState: @"cancelling"];
+  [self announce: job];
   [job->_task cancel];
   /* It may finish the job, which lets go of the block. */
   void (^cancel)(void) = [[job->_cancel retain] autorelease];
@@ -216,10 +298,19 @@ static const NSUInteger kFinishedJobsKept = 32;
   return YES;
 }
 
+- (BOOL)cancelJobByUser:(NSString *)jobID
+{
+  VEAgentJob *job = [self jobWithID: jobID];
+  if (job == nil || [job isOver])
+    return NO;
+  job->_cancelledByUser = YES;
+  return [self cancelJob: jobID];
+}
+
 - (void)cancelAllJobs
 {
   for (VEAgentJob *job in [NSArray arrayWithArray: _jobs])
-    [self cancelJob: job->_identifier];
+    [self cancelJobByUser: job->_identifier];
 }
 
 @end

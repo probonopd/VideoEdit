@@ -86,6 +86,22 @@ main (void)
     [jobs finishJob: [jobs startJobNamed: @"x" cancel: ^{}] result: @{}];
   PASS ([jobs answerForJob: job] == nil && State (first) != nil,
         "old results are forgotten, work that goes on is not");
+
+  NSString *shown = [jobs startJobNamed: @"export" cancel: ^{}];
+  [jobs showJob: shown title: @"Exporting x.mp4"];
+  PASS ([jobs shownJob] == nil,
+        "a short job does not flicker");
+  VETestRun ([VEAgentJobs secondsBeforeShown] + 0.05);
+  [jobs setProgress: 0.5 ofJob: shown];
+  PASS_EQUAL ([jobs shownJob],
+    (@{ @"job": shown, @"title": @"Exporting x.mp4", @"progress": @0.5,
+        @"cancelling": @NO, @"more": @0 }), "a long one is shown");
+  [jobs cancelJobByUser: shown];
+  [jobs finishJob: shown result: nil];
+  PASS ([State (shown) isEqual: @"cancelled"]
+          && [[jobs answerForJob: shown][@"cancelledBy"] isEqual: @"user"]
+          && [jobs shownJob] == nil,
+        "the answer says that the user stopped it");
   PASS ([jobs answerForJob: @"job-9999"] == nil, "there is no such job");
   [arp release];
   return 0;

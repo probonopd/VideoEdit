@@ -199,16 +199,6 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
       stringByAppendingPathExtension: [self fileExtension]]];
 }
 
-- (NSString *)moviesFolder
-{
-  NSArray *movies = NSSearchPathForDirectoriesInDomains(
-    NSMoviesDirectory, NSUserDomainMask, YES);
-  if ([movies count] == 0)
-    [NSException raise: NSInternalInconsistencyException
-                format: @"There is no Movies folder to export to"];
-  return [movies firstObject];
-}
-
 - (void)setProject:(VEProject *)project
 {
   if (project == _project)
@@ -248,7 +238,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
    * with the project's name in the Movies folder. */
   if ([[_outputPathField stringValue] length] == 0 && [_suggestedName length] > 0)
     [_outputPathField setStringValue:
-      [[[self moviesFolder] stringByAppendingPathComponent: _suggestedName]
+      [[[VEExportSettings moviesFolder] stringByAppendingPathComponent: _suggestedName]
         stringByAppendingPathExtension: [self fileExtension]]];
 
   /* Markers with names are chapters; what the user decides for a project
@@ -545,7 +535,7 @@ static NSString *BitrateText(NSInteger kbps)
   if ([path length] == 0)
     return nil;
   if (![path isAbsolutePath])
-    path = [[self moviesFolder] stringByAppendingPathComponent: path];
+    path = [[VEExportSettings moviesFolder] stringByAppendingPathComponent: path];
   NSString *extension = [self fileExtension];
   if (![[[path pathExtension] lowercaseString] isEqualToString: extension])
     path = [path stringByAppendingPathExtension: extension];

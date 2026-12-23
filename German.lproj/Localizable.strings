@@ -1426,7 +1426,6 @@
 "AI Agent Control: On" = "KI-Agenten: Ein";
 "AI Agent Control: Not Connected" = "KI-Agenten: Nicht verbunden";
 "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "Ein KI-Agent auf diesem Computer kann diesen Film lesen und ändern. Jede Änderung lässt sich widerrufen. Klicken Sie, um das in den Einstellungen auszuschalten.";
-"Export %@" = "%@ exportieren";
 "AI agent: %@" = "KI-Agent: %@";
 "Undo %@" = "%@ widerrufen";
 "The folder %@ cannot be made: %s." = "Der Ordner %@ lässt sich nicht anlegen: %s.";
@@ -1500,6 +1499,22 @@
 "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "„Stimme verbessern“ ist eingeschaltet: Rauschen wird entfernt, leise und laute Worte werden einander angeglichen. Mit Clip > Lautstärke > Stimme verbessern wird es ausgeschaltet.";
 "Change Track" = "Spur ändern";
 "Apply Look" = "Look anwenden";
+"1. What it is: There is no AI in VideoEdit. An AI application that you use already can read the film that is open and change it, while you watch. It has to be one that works with MCP servers, which is how such applications reach other programs." = "1. Was es ist: In VideoEdit selbst steckt keine KI. Eine KI-Anwendung, die Sie schon benutzen, kann den geöffneten Film lesen und ändern, während Sie zusehen. Sie muss mit MCP-Servern arbeiten können; so erreichen solche Anwendungen andere Programme.";
+"2. Switch it on: Choose %@ and switch on %@." = "2. Einschalten: Wählen Sie %@ und schalten Sie %@ ein.";
+"3. Connect: Click %@ there. In the AI application add an MCP server that runs on this computer and paste the command." = "3. Verbinden: Klicken Sie dort auf %@. Fügen Sie in der KI-Anwendung einen MCP-Server hinzu, der auf diesem Computer läuft, und setzen Sie den Befehl ein.";
+"4. What leaves the computer: The provider of the AI receives what the assistant reads: names of files and where they are, titles, subtitles, the times of all clips, and the clicks and shortcuts of a screen recording. It gets pictures of the film only if you switch on %@. VideoEdit does not hand out your video and sound files." = "4. Was den Computer verlässt: Der Anbieter der KI erhält, was der Assistent liest: Namen und Orte der Dateien, Titel, Untertitel, die Zeiten aller Clips sowie die Klicks und Tastenkürzel einer Bildschirmaufnahme. Bilder des Films bekommt er nur, wenn Sie %@ einschalten. Ihre Video- und Tondateien gibt VideoEdit nicht heraus.";
+"5. Ask: Say what you want in your own words, for example: Shorten the places in this screen recording where nothing happens. Zoom in where something is clicked. Write a title with my name at the beginning. Make the music quieter while somebody speaks. Export the film for the web. An assistant makes mistakes, so watch the result before you pass it on." = "5. Bitten: Sagen Sie mit eigenen Worten, was Sie möchten, zum Beispiel: Kürze die Stellen in dieser Bildschirmaufnahme, an denen nichts geschieht. Zoome dorthin, wo geklickt wird. Schreibe einen Titel mit meinem Namen an den Anfang. Mach die Musik leiser, während jemand spricht. Exportiere den Film für das Web. Ein Assistent macht Fehler; sehen Sie sich das Ergebnis an, bevor Sie es weitergeben.";
+"6. Undo: Below the picture you read what was changed. The assistant can carry out several changes in one step, and may need several steps for one wish. %@ takes back one step at a time. What takes longer, such as an export, has a Cancel button there." = "6. Widerrufen: Unter dem Bild steht, was geändert wurde. Der Assistent kann mehrere Änderungen in einem Schritt ausführen und braucht für einen Wunsch manchmal mehrere Schritte. %@ nimmt jeweils einen Schritt zurück. Was länger dauert, etwa ein Export, hat dort eine Taste Abbrechen.";
+"7. Limits: VideoEdit lets an assistant save the project and write new files, but not replace or delete other files, start a recording or quit. Switch off %@ to end the connection at once." = "7. Grenzen: VideoEdit lässt einen Assistenten das Projekt sichern und neue Dateien schreiben, aber keine anderen Dateien ersetzen oder löschen, keine Aufnahme starten und VideoEdit nicht beenden. Schalten Sie %@ aus, um die Verbindung sofort zu trennen.";
+"Working with an AI assistant" = "Arbeiten mit einem KI-Assistenten";
+"Stop what the AI agent has started. The film stays as it is, and an unfinished export is removed." = "Beendet, was der KI-Agent begonnen hat. Der Film bleibt, wie er ist, und ein unfertiger Export wird entfernt.";
+"%@, and %lu more" = "%@ und %lu weitere";
+"Importing %lu files" = "%lu Dateien werden importiert";
+"Exporting %@" = "%@ wird exportiert";
+"%@ is exported" = "%@ ist exportiert";
+"Preparing voices for %@" = "Stimmen für %@ werden vorbereitet";
+"Analyzing the film" = "Der Film wird untersucht";
+"Preparing pictures" = "Bilder werden vorbereitet";
 
 /* Export */
 "at most %.0f MB" = "höchstens %.0f MB";
@@ -1509,3 +1524,4 @@
 "Insert Clips" = "Clips einfügen";
 "Add Overlay Clip" = "Overlay-Clip hinzufügen";
 "Apply Motion" = "Bewegung anwenden";
+"The folder %@ does not exist." = "Der Ordner %@ existiert nicht.";
