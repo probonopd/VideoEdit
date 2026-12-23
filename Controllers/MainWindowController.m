@@ -220,12 +220,23 @@ static const CGFloat kCascade = 22.0;
 
 /* In the middle, and beside the projects that are open, down to the right,
  * so that the title of each stays in sight. Where the screen ends it goes
- * on at its upper left corner. */
+ * on at its upper edge, further to the right each time. On a small screen
+ * the window is smaller, so that all of it is seen and others have room. */
 - (void)placeWindow
 {
-  [_mainWindow center];
-  NSRect frame = [_mainWindow frame];
   NSRect screen = [[_mainWindow screen] visibleFrame];
+  NSRect frame = [_mainWindow frame];
+  NSSize least = [_mainWindow minSize];
+  NSSize size = NSMakeSize(
+    MAX(least.width, MIN(NSWidth(frame), NSWidth(screen) - 3 * kCascade)),
+    MAX(least.height, MIN(NSHeight(frame), NSHeight(screen) - 3 * kCascade)));
+  if (!NSEqualSizes(size, frame.size))
+    [_mainWindow setFrame: NSMakeRect(NSMinX(frame), NSMinY(frame),
+                                      floor(size.width), floor(size.height))
+                  display: NO];
+  [_mainWindow center];
+  frame = [_mainWindow frame];
+  int columns = 0;
   BOOL fits = NSWidth(frame) + kCascade <= NSWidth(screen)
               && NSHeight(frame) + kCascade <= NSHeight(screen);
   NSPoint topLeft = NSMakePoint(NSMinX(frame), NSMaxY(frame));
@@ -237,7 +248,8 @@ static const CGFloat kCascade = 22.0;
       topLeft.y -= kCascade;
       if (fits && (topLeft.x + NSWidth(frame) > NSMaxX(screen)
                    || topLeft.y - NSHeight(frame) < NSMinY(screen)))
-        topLeft = NSMakePoint(NSMinX(screen), NSMaxY(screen));
+        topLeft = NSMakePoint(NSMinX(screen) + kCascade * columns++,
+                              NSMaxY(screen));
     }
   [_mainWindow setFrameOrigin:
     NSMakePoint(topLeft.x, topLeft.y - NSHeight(frame))];
