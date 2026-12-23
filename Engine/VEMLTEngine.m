@@ -79,8 +79,8 @@
    * titles by their payload, wipe maps by their transition, and the
    * subtitles. Pictures are kept while a title looks the same. */
   NSString *_filesDirectory;
-  NSMutableDictionary<NSDictionary *, NSString *> *_titlePictures;
-  NSMutableSet<NSDictionary *> *_titlesInUse;
+  NSMutableDictionary<NSString *, NSString *> *_titlePictures;   // by VETitleKey()
+  NSMutableSet<NSString *> *_titlesInUse;
   NSMutableDictionary<NSString *, NSString *> *_lumaMaps;
   NSString *_subtitleFilePath;
 
@@ -317,13 +317,32 @@ static NSError *VEMissingServiceError(NSString *service)
 
 - (void)removeUnusedTitles
 {
-  for (NSDictionary *payload in [_titlePictures allKeys])
-    if (![_titlesInUse containsObject: payload])
+  for (NSString *key in [_titlePictures allKeys])
+    if (![_titlesInUse containsObject: key])
       {
-        [[NSFileManager defaultManager] removeItemAtPath: _titlePictures[payload]
+        [[NSFileManager defaultManager] removeItemAtPath: _titlePictures[key]
                                                    error: NULL];
-        [_titlePictures removeObjectForKey: payload];
+        [_titlePictures removeObjectForKey: key];
       }
+}
+
+/* What a title is found by. The payload itself would be a bad key: the hash
+ * of a dictionary is its number of entries, so all titles of a film would
+ * be compared with each other. The length before each value keeps values
+ * apart whatever is typed in them. */
+static NSString *VETitleKey(id value)
+{
+  if (![value isKindOfClass: [NSDictionary class]])
+    return [value description];
+  NSMutableString *key = [NSMutableString string];
+  for (NSString *name in
+       [[value allKeys] sortedArrayUsingSelector: @selector(compare:)])
+    {
+      NSString *text = VETitleKey(value[name]);
+      [key appendFormat: @"%@=%lu:%@;", name,
+           (unsigned long)[text length], text];
+    }
+  return key;
 }
 
 #pragma mark - Profile
@@ -468,9 +487,10 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
 {
   if (payload == nil)
     payload = @{};
-  [_titlesInUse addObject: payload];
-  if (_titlePictures[payload] != nil)
-    return _titlePictures[payload];
+  NSString *key = VETitleKey(payload);
+  [_titlesInUse addObject: key];
+  if (_titlePictures[key] != nil)
+    return _titlePictures[key];
 
   NSData *png = [[self newPNGOfTitle: payload] autorelease];
   if (png == nil)
@@ -492,7 +512,7 @@ static void VEFractionOfFrameRate(double fps, int *num, int *den)
                          _(@"The title graphic could not be written.") }];
       return nil;
     }
-  _titlePictures[payload] = path;
+  _titlePictures[key] = path;
   return path;
 }
 
