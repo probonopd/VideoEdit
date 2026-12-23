@@ -199,29 +199,10 @@ File > Record offers in one panel:
 
 A window or an area is chosen on the screen. A window is followed when it is
 moved. VideoEdit's own windows are hidden meanwhile and never in the picture;
-an outline shows what is recorded. Pauses are cut out without a jump.
-
-**Stopping.** As long as something of the screen is recorded, a red button
-with the time stops it, with Pause beside it. It is always in sight:
-
-* beside the window or area, or on a monitor that is not recorded
-* else in a free part of the desktop's menu bar, left of the status items.
-  The film shows the bare bar at that place, whatever is there: a menu that is
-  opened over it, or an application that fills the whole screen, is covered by
-  that piece of the bar
-* else, without a menu bar or without room in it, in the upper right corner of
-  the screen. There it is in the film, and the recording panel says so before
-
-During the countdown the same button stands large in the middle of what is
-recorded and names the shortcut; it then shrinks into its place, without the
-movement where the desktop is set to reduced motion. The flight is over before
-the film begins. In a pause the button is yellow and says so. Shortcuts that
-work in every application stop and pause as well; they can be changed in the
-Preferences. File > Record... is Stop Recording meanwhile.
-
-Clicks on the control are no clicks of the film. When Stop was clicked, the
-film ends where the pointer went into the control, two seconds earlier at the
-most and never shorter than a second; the file keeps all of it.
+an outline shows what is recorded, and a small control with time, level, Pause
+and Stop stands where it is not in the way. Shortcuts that work in every
+application pause and stop; they can be changed in the Preferences. Pauses
+are cut out without a jump.
 
 The recording lands in the media library and in the film as one undo step. An
 empty film takes its size and frame rate. Voice and computer sound are files,

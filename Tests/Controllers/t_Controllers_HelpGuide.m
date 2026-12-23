@@ -18,7 +18,6 @@
 #import "TitlePanel.h"
 #import "TransitionPicker.h"
 #import "VECaptureOverlay.h"
-#import "VECaptureControl.h"
 #import "VECapturePanel.h"
 #import "VEClip.h"
 #import "VEHelpPanel.h"
@@ -111,8 +110,7 @@ static void collectRecording(VideoDocument *document, NSMutableSet *into)
 
   VECaptureControl *control = [[VECaptureControl alloc]
     initWithTarget: nil pauseAction: NULL stopAction: NULL];
-  PASS([control chooseForFrame: NSMakeRect(0, 0, 320, 180)]
-         == VEControlPlaceBeside,
+  PASS([control showBeside: NSMakeRect(0, 0, 320, 180)],
        "there is room for Pause and Stop beside a small area");
   collectNames([[control window] contentView], into);
   [control hide];
