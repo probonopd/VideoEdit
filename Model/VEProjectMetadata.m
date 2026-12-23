@@ -78,12 +78,12 @@
 - (id)copyWithZone:(NSZone *)zone
 {
   VEProjectMetadata *copy = [[VEProjectMetadata allocWithZone: zone] init];
-  copy->_author = [_author copyWithZone: zone];
-  copy->_projectDescription = [_projectDescription copyWithZone: zone];
-  copy->_creationDate = [_creationDate copyWithZone: zone];
-  copy->_modificationDate = [_modificationDate copyWithZone: zone];
-  copy->_tags = [_tags copyWithZone: zone];
-  copy->_notes = [_notes copyWithZone: zone];
+  copy.author = _author;
+  copy.projectDescription = _projectDescription;
+  copy.creationDate = _creationDate;
+  copy.modificationDate = _modificationDate;
+  copy.tags = _tags;
+  copy.notes = _notes;
   return copy;
 }
 

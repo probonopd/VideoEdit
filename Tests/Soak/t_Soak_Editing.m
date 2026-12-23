@@ -23,6 +23,7 @@
 #import "VETimelineMarker.h"
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
+#import "VEAddSoundCommand.h"
 #import "VEClipStateCommand.h"
 #import "VETrackStateCommand.h"
 #import "VESetProjectValueCommand.h"
@@ -193,7 +194,7 @@ static VECommand *RandomEdit(VEProject *project)
   VEClip *clip = Any([timeline allClips]);
   VETrack *track = Any([timeline tracks]);
   double time = Random(0.0, [timeline totalDuration] + 2.0);
-  NSInteger kind = random() % 23;
+  NSInteger kind = random() % 24;
   if (clip == nil || ([[timeline allClips] count] < 5 && kind > 3))
     kind = random() % 3;
   if ([[timeline allClips] count] > 60 && kind < 3)
@@ -310,6 +311,19 @@ static VECommand *RandomEdit(VEProject *project)
                   keyPath: @"metadata.notes"
                     value: [NSString stringWithFormat: @"%ld", random()]
                      name: @"Notes"];
+      case 22:
+        {
+          VEAddSoundCommand *add =
+            [[VEAddSoundCommand alloc] initWithTimeline: timeline
+                                                  clips: @[ NewClip() ]
+                                       preferredTrackID: track.kind == VETrackKindMain
+                                                         ? nil : track.uniqueID
+                                                 atTime: time
+                                                   name: @"Add Title"];
+          if (random() % 2)
+            add.trackKind = VETrackKindTitles;
+          return add;
+        }
       default:
         {
           double level = Random(0.0, 1.0);

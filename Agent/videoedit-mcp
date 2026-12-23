@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2026 Simon Peter
+#
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Model Context Protocol server (stdio) that passes on to VideoEdit what an
+# AI application asks for. Speaks the revision 2026-07-28, where every request
+# carries its version, and the older ones that begin with "initialize".
+#
+# The tools come from VideoEdit itself: from the one that runs, or from
+# "VideoEdit --agent-tools" of the application that this file belongs to.
+# Python 3 standard library only.
+
+import base64
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+# A script without .py has to be loaded by its path. No __pycache__ in an
+# application that may not be writable.
+sys.dont_write_bytecode = True
+_loader = importlib.machinery.SourceFileLoader("videoeditctl", os.path.join(HERE, "videoeditctl"))
+videoeditctl = importlib.util.module_from_spec(importlib.util.spec_from_loader("videoeditctl", _loader))
+_loader.exec_module(videoeditctl)
+
+APPLICATION = os.path.join(os.path.dirname(HERE), "VideoEdit")
+
+MODERN = ["2026-07-28"]
+LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+META = "io.modelcontextprotocol/"
+
+# How long the answer about a job waits for its end, so that an assistant
+# does not ask again and again.
+JOB_WAIT = 10.0
+# The tools change only with the application.
+TOOLS_TTL_MS = 60 * 1000
+
+
+class ProtocolError(Exception):
+    def __init__(self, code, message, data=None):
+        Exception.__init__(self, message)
+        self.error = {"code": code, "message": message}
+        if data is not None:
+            self.error["data"] = data
+
+
+class Server:
+    def __init__(self):
+        self.client = videoeditctl.Client()
+        self.table = None
+
+    # Tools
+
+    def tool_table(self):
+        if self.table is None:
+            output = subprocess.run([APPLICATION, "--agent-tools"], check=True, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, timeout=30).stdout
+            self.table = json.loads(output.decode("utf-8"))
+        return self.table
+
+    def tools(self):
+        return [{key: value for key, value in tool.items() if key != "method"}
+                for tool in self.tool_table()["tools"]]
+
+    def server_info(self):
+        return {"name": "videoedit", "title": "VideoEdit", "version": self.tool_table()["version"]}
+
+    def call_tool(self, name, arguments):
+        method = next((tool["method"] for tool in self.tool_table()["tools"] if tool["name"] == name), None)
+        if method is None:
+            raise ProtocolError(-32602, "Unknown tool: %s" % name)
+        try:
+            answer = self.client.call(method, arguments)
+            answer = self.wait_for_job(answer)
+            return self.tool_result(answer)
+        except videoeditctl.VideoEditError as e:
+            text = e.message
+            if e.data is not None:
+                text += "\n" + json.dumps(e.data, ensure_ascii=False)
+            return {"content": [{"type": "text", "text": text}], "isError": True}
+
+    def wait_for_job(self, answer):
+        end = time.monotonic() + JOB_WAIT
+        while (isinstance(answer, dict) and "job" in answer and answer.get("state") in ("running", "cancelling")
+               and time.monotonic() < end):
+            time.sleep(0.25)
+            answer.update(self.client.call("job", {"job": answer["job"]}))
+        return answer
+
+    def tool_result(self, answer):
+        """The answer as text, and the pictures it names as pictures."""
+        pictures = []
+
+        def collect(value):
+            if isinstance(value, list):
+                return [collect(item) for item in value]
+            if not isinstance(value, dict):
+                return value
+            if isinstance(value.get("path"), str) and str(value.get("mimeType", "")).startswith("image/"):
+                with open(value["path"], "rb") as f:
+                    data = base64.b64encode(f.read()).decode("ascii")
+                pictures.append({"type": "image", "data": data, "mimeType": value["mimeType"]})
+                rest = {key: collect(item) for key, item in value.items() if key not in ("path", "mimeType")}
+                rest["picture"] = len(pictures)
+                return rest
+            return {key: collect(item) for key, item in value.items()}
+
+        try:
+            answer = collect(answer)
+        except OSError as e:
+            return {"content": [{"type": "text", "text": "The picture cannot be read: %s" % e}], "isError": True}
+        text = json.dumps(answer, ensure_ascii=False)
+        return {"content": [{"type": "text", "text": text}] + pictures, "isError": False}
+
+    # Requests
+
+    def initialize(self, params):
+        """The handshake of the older revisions."""
+        version = params.get("protocolVersion")
+        return {"protocolVersion": version if version in LEGACY else LEGACY[0],
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": self.server_info(),
+                "instructions": self.tool_table()["instructions"]}
+
+    def check_version(self, meta):
+        version = meta.get(META + "protocolVersion")
+        if not isinstance(version, str) or not isinstance(meta.get(META + "clientCapabilities"), dict):
+            raise ProtocolError(-32602, "_meta needs %sprotocolVersion and %sclientCapabilities" % (META, META))
+        if version not in MODERN:
+            raise ProtocolError(-32022, "Unsupported protocol version",
+                                {"supported": MODERN, "requested": version})
+
+    def answer(self, method, params):
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        if method == "initialize":
+            return self.initialize(params)
+        # Older revisions have a _meta too, without the version in it.
+        modern = method == "server/discover" or META + "protocolVersion" in meta
+        if modern:
+            self.check_version(meta)
+        cacheable = {}
+        if method == "server/discover":
+            result = {"supportedVersions": MODERN, "capabilities": {"tools": {}},
+                      "instructions": self.tool_table()["instructions"]}
+            cacheable = {"ttlMs": TOOLS_TTL_MS, "cacheScope": "private"}
+        elif method == "tools/list":
+            result = {"tools": self.tools()}
+            cacheable = {"ttlMs": TOOLS_TTL_MS, "cacheScope": "private"}
+        elif method == "tools/call":
+            arguments = params.get("arguments") or {}
+            if not isinstance(arguments, dict):
+                raise ProtocolError(-32602, "arguments has to be an object")
+            result = self.call_tool(params.get("name"), arguments)
+        elif method == "ping" and not modern:
+            result = {}
+        else:
+            raise ProtocolError(-32601, "Method not found: %s" % method)
+        if modern:
+            result["resultType"] = "complete"
+            result.update(cacheable)
+            result["_meta"] = {META + "serverInfo": self.server_info()}
+        return result
+
+    def handle(self, line):
+        """The answer to one line, or None for a notification."""
+        try:
+            message = json.loads(line)
+        except ValueError:
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+        if not isinstance(message, dict) or not isinstance(message.get("method"), str):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
+        if "id" not in message:
+            return None
+        reply = {"jsonrpc": "2.0", "id": message["id"]}
+        params = message.get("params")
+        try:
+            reply["result"] = self.answer(message["method"], params if isinstance(params, dict) else {})
+        except ProtocolError as e:
+            reply["error"] = e.error
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            reply["error"] = {"code": -32603, "message": "Internal error: %s" % e}
+        return reply
+
+
+def main():
+    server = Server()
+    # The protocol is UTF-8 whatever the locale says.
+    for line in sys.stdin.buffer:
+        if not line.strip():
+            continue
+        reply = server.handle(line)
+        if reply is not None:
+            sys.stdout.buffer.write(json.dumps(reply, ensure_ascii=False).encode("utf-8") + b"\n")
+            sys.stdout.buffer.flush()
+
+
+if __name__ == "__main__":
+    main()

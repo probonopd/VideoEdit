@@ -1,0 +1,14 @@
+include ../GNUmakefile.appsources
+
+ADDITIONAL_INCLUDE_DIRS += $(APP_INCLUDE_DIRS) -I../Engine \
+	-I$(GNUSTEP_MAKEFILES)/TestFramework
+ADDITIONAL_CPPFLAGS += $(APP_CPPFLAGS)
+
+define reading_tool
+$(1)_OBJC_FILES = $(1).m VEReadingTest.m ../Engine/VETestFixtures.m \
+	$$(APP_SOURCES)
+$(1)_TOOL_LIBS = $$(APP_LIBS)
+$(1)_HAS_RESOURCE_BUNDLE = yes
+$(1)_RESOURCE_FILES = ../../Resources/Icons ../../Resources/TitleTemplates
+endef
+$(foreach tool,$(TEST_TOOL_NAME),$(eval $(call reading_tool,$(tool))))

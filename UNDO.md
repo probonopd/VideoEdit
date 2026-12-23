@@ -18,6 +18,12 @@ A slider that is dragged is one step, however many values it sends, and also
 when it changes several clips. The next drag is another step: whoever sends
 such values calls `-[VECommandStack endCoalescing]` when the mouse is let go.
 
+Several edits that only make sense together, such as those an assistant asks
+for in one request, go into a `VEBatchCommand`: each is made when those before
+it are done, all of them are one undo step, and when one of them fails the
+film is as it was. `t_Controllers_AgentEdits` does with every operation of an
+assistant what the audit does with the controls.
+
 ## Not undone on purpose
 
 | What | Why |

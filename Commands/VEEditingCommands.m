@@ -14,6 +14,8 @@
 /* Tolerance shared by all boundary math so float dust from ripple shifts
  * cannot flip a validation verdict. */
 static const double VEEps = 1e-9;
+/* Times that came from a file or a text field. */
+static const double kSameTime = 1e-6;
 
 #pragma mark - shared helpers
 
@@ -329,7 +331,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSMutableArray<VECommand *> *done = [NSMutableArray array];
   for (VECommand *command in _commands)
     {
-      if (![command execute])
+      /* Not before its turn: it can depend on what the others did. */
+      if (![command isValid] || ![command execute])
         {
           for (VECommand *executed in [done reverseObjectEnumerator])
             [executed undo];
@@ -433,13 +436,13 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   switch (mode)
     {
       case VEAddClipsAppendToMain:
-        name = @"Add Clips";
+        name = _(@"Add Clips");
         break;
       case VEAddClipsInsertIntoMain:
-        name = @"Insert Clips";
+        name = _(@"Insert Clips");
         break;
       case VEAddClipsSecondaryTrack:
-        name = @"Add Overlay Clip";
+        name = _(@"Add Overlay Clip");
         break;
     }
   self = [super initWithName:name];
@@ -585,9 +588,11 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   NSString *_destTrackID;
   double _newStart;
   NSArray<NSString *> *_companionIDs;
+  NSUInteger _storylineIndex;
 }
 
 @synthesize companionIDs = _companionIDs;
+@synthesize storylineIndex = _storylineIndex;
 
 - (instancetype)initWithTimeline:(VETimeline *)timeline
                           clipID:(NSString *)clipID
@@ -612,6 +617,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       _clipID = [clipID copy];
       _destTrackID = [trackID copy];
       _newStart = newStart;
+      _storylineIndex = NSNotFound;
     }
   return self;
 }
@@ -631,6 +637,10 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   if ([_timeline trackWithID:_destTrackID] == nil)
     return NO;
   if (_newStart < 0.0)
+    return NO;
+  if (_storylineIndex != NSNotFound
+      && (_storylineIndex > [_timeline.mainTrack.clips count]
+          || [_timeline trackWithID:_destTrackID] != _timeline.mainTrack))
     return NO;
   return YES;
 }
@@ -659,6 +669,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       NSUInteger index = [_timeline storylineIndexForClips:moved
                                                     heldBy:clip
                                                     atTime:_newStart];
+      if (_storylineIndex != NSNotFound)
+        index = MIN(_storylineIndex, [main.clips count] - [moved count]);
       NSMutableArray *ids = [NSMutableArray array];
       for (VEClip *c in moved)
         [ids addObject:c.uniqueID];
@@ -669,6 +681,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
     {
       NSUInteger index = [_timeline storylineIndexNearestTime:_newStart
                                                  withoutClips:nil];
+      if (_storylineIndex != NSNotFound)
+        index = _storylineIndex;
       [_timeline dropClipWithID:_clipID];
       [_timeline insertClipsIntoMain:moved atIndex:index];
     }
@@ -683,7 +697,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       for (NSString *cid in _companionIDs)
         {
           VEClip *c = [_timeline clipWithID:cid];
-          if (c != nil && c != clip && TrackOfClip(_timeline, c) != main)
+          if (c != nil && ![moved containsObject:c]
+              && TrackOfClip(_timeline, c) != main)
             [moved addObject:c];
         }
       /* Together as far as the first of them can go. */
@@ -756,6 +771,7 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
   double oldStart = clip.timelineStart;
   double oldEnd = clip.timelineEnd;
   double speed = clip.speed > 0.0 ? clip.speed : 1.0;
+  double media = [_timeline mediaLengthOfClip:clip];
 
   if (_edge == VETrimEdgeLeft)
     {
@@ -769,16 +785,23 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
       if (!clip.isFrozen && !clip.isReversed && !clip.isTitleClip
           && clip.sourceIn + (_time - oldStart) * speed < -VEEps)
         return NO;
+      if (clip.isReversed && media > 0.0 && _time < oldStart
+          && _time < [clip earliestStartWithMediaLength:media] - kSameTime)
+        return NO;
     }
   else
     {
       /* rejecting an unchanged end keeps no-op drags from polluting
-         history; extending past the end is legal on both track kinds */
+         history; extending past the end is legal on both track kinds, as
+         far as the media goes */
       if (_time <= oldStart + VEEps
           || (_time > oldEnd - VEEps && _time < oldEnd + VEEps))
         return NO;
       if (clip.isReversed && !clip.isFrozen
           && clip.sourceOut - (_time - oldStart) * speed < -VEEps)
+        return NO;
+      if (_time > oldEnd
+          && _time > [clip latestEndWithMediaLength:media] + kSameTime)
         return NO;
     }
   return YES;
@@ -1890,8 +1913,8 @@ typedef NS_ENUM(NSInteger, VEAddClipsMode)
                        parameter:(VEClipGeometryParameter)parameter
                            value:(double)value
 {
-  static NSString * const names[] = { @"Move Clip", @"Move Clip",
-                                      @"Scale Clip", @"Rotate Clip" };
+  NSString *names[] = { _(@"Move Clip"), _(@"Move Clip"),
+                        _(@"Scale Clip"), _(@"Rotate Clip") };
   self = [super initWithName:names[parameter]];
   if (self != nil)
     {

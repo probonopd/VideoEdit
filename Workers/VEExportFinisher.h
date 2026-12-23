@@ -43,6 +43,23 @@ typedef NS_ENUM(NSInteger, VEExportFinisherError)
                   warning:(NSError **)warning
                     error:(NSError **)error;
 
+/* The same, but when replaces is NO and something has the final name by
+ * then, it is left alone and the export fails. */
++ (BOOL)finishWorkingFile:(NSString *)workingPath
+                     path:(NSString *)path
+                 replaces:(BOOL)replaces
+          expectedSeconds:(double)expectedSeconds
+                 chapters:(NSArray<NSDictionary *> *)chapters
+                container:(NSString *)container
+                  warning:(NSError **)warning
+                    error:(NSError **)error;
+
+/* The last step alone, for a file that needs no looking at. */
++ (BOOL)moveWorkingFile:(NSString *)workingPath
+                 toPath:(NSString *)path
+               replaces:(BOOL)replaces
+                  error:(NSError **)error;
+
 /* What ffmpeg reads chapters from. */
 + (NSString *)chapterMetadataForMarkers:(NSArray<NSDictionary *> *)markers
                                duration:(double)seconds;

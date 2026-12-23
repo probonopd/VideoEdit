@@ -97,7 +97,8 @@
         t.height = [dict[@"height"] doubleValue];
       NSArray *clips = dict[@"clips"];
       for (NSDictionary *cd in clips)
-        [t addClip: [VEClip clipWithSerializedRepresentation: cd]];
+        [t addClip: [[VEClip clipWithSerializedRepresentation: cd]
+                      autorelease]];
     }
   return t;
 }
@@ -188,7 +189,7 @@
   copy->_soloed = _soloed;
   copy->_height = _height;
   for (VEClip *c in _clips)
-    [copy->_clips addObject: [c copyWithZone: zone]];
+    [copy->_clips addObject: [[c copyWithZone: zone] autorelease]];
   return copy;
 }
 

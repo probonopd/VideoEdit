@@ -94,6 +94,11 @@ NSString * const VECommandStackDidChangeNotification =
   return [_redoStack count] > 0;
 }
 
+- (VECommand *)topUndoCommand
+{
+  return [_undoStack lastObject];
+}
+
 - (NSString *)topUndoCommandName
 {
   return [_undoStack lastObject].name;

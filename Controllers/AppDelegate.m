@@ -5,6 +5,7 @@
  */
 
 #import "AppDelegate.h"
+#import "VEAgentController.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
 #import "VEArchivePanel.h"
@@ -862,6 +863,7 @@ TO_TIMELINE(goToNextMarker:)
    * already been opened by now and needs no empty document beside it. */
   if ([[[NSDocumentController sharedDocumentController] documents] count] == 0)
     [self checkForRecoveryFiles];
+  [[VEAgentController sharedController] startIfAllowed];
   /* When the first project is on the screen. */
   [[VECapturePanel sharedPanel]
     performSelector: @selector(offerUnfinishedRecordings)

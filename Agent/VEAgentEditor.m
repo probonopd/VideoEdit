@@ -1,0 +1,271 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#import "VEAgentEditor+Operations.h"
+
+#import "VEAgentControllerPrivate.h"
+#import "VEAgentSupport.h"
+#import "VEBatchCommand.h"
+#import "VEProject.h"
+#import "VideoDocument.h"
+
+const NSUInteger VEMostOperations = 500;
+
+@implementation VEAgentEditor
+
++ (NSArray<VEAgentOperation *> *)allOperations
+{
+  static NSArray<VEAgentOperation *> *all = nil;
+  if (all == nil)
+    {
+      NSMutableArray *operations = [NSMutableArray array];
+      [operations addObjectsFromArray: [self clipOperations]];
+      [operations addObjectsFromArray: [self speedOperations]];
+      [operations addObjectsFromArray: [self soundOperations]];
+      [operations addObjectsFromArray: [self titleOperations]];
+      [operations addObjectsFromArray: [self transitionOperations]];
+      [operations addObjectsFromArray: [self recordingOperations]];
+      [operations addObjectsFromArray: [self pictureOperations]];
+      [operations addObjectsFromArray: [self effectOperations]];
+      [operations addObjectsFromArray: [self projectOperations]];
+      all = [operations copy];
+    }
+  return all;
+}
+
++ (NSArray<NSDictionary *> *)operations
+{
+  NSMutableArray *entries = [NSMutableArray array];
+  for (VEAgentOperation *operation in [self allOperations])
+    [entries addObject: [operation entry]];
+  return entries;
+}
+
++ (VEAgentOperation *)operationNamed:(id)name error:(NSError **)error
+{
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (VEAgentOperation *operation in [self allOperations])
+    {
+      if ([operation.name isEqual: name])
+        return operation;
+      [names addObject: operation.name];
+    }
+  VERefuse(@"\"op\" has to be one of %@, not %@.",
+           [names componentsJoinedByString: @", "],
+           [name isKindOfClass: [NSString class]]
+             ? [NSString stringWithFormat: @"\"%@\"", name]
+             : name == nil ? @"nothing" : VEAgentJSONString(name));
+}
+
++ (VEAgentStep *)stepFor:(id)op run:(VEAgentRun *)run error:(NSError **)error
+{
+  if (![op isKindOfClass: [NSDictionary class]])
+    VERefuse(@"An operation has to be an object with \"op\", not %@.",
+             VEAgentJSONString(op));
+  VEAgentOperation *operation = [self operationNamed: op[@"op"] error: error];
+  if (operation == nil)
+    return nil;
+  NSMutableDictionary *values = [NSMutableDictionary dictionaryWithDictionary: op];
+  [values removeObjectForKey: @"op"];
+  return [[[VEAgentStep alloc] initWithOperation: operation values: values
+                                             run: run error: error] autorelease];
+}
+
++ (id)dryRun:(NSArray *)ops
+    document:(VideoDocument *)document
+       error:(NSError **)error
+{
+  NSError *problem = nil;
+  id answer = [self dryRun: ops project: document.project error: &problem];
+  if (answer == nil && error != NULL)
+    *error = problem;
+  return answer;
+}
+
++ (id)apply:(NSArray *)ops
+      label:(NSString *)label
+   document:(VideoDocument *)document
+    command:(VECommand **)command
+      error:(NSError **)error
+{
+  if (![label isKindOfClass: [NSString class]] || [label length] == 0)
+    {
+      if (error != NULL)
+        *error = VEAgentError(VEAgentErrorParameters, @"\"label\" is missing: "
+          @"some words on the change for the Edit menu, such as \"Cut the "
+          @"pauses\".");
+      return nil;
+    }
+  NSError *problem = nil;
+  NSMutableDictionary *answer = (id)[self answerForOperations: ops
+    label: label project: document.project command: command
+    execute: ^BOOL(VECommand *batch) {
+      return [[VEAgentController sharedController] executeCommand: batch
+                                                           inFilm: document];
+    } error: &problem];
+  if (answer == nil)
+    {
+      if (error != NULL)
+        *error = problem;
+      return nil;
+    }
+  answer[@"dryRun"] = @NO;
+  return answer;
+}
+
+@end
+
+@implementation VEAgentEditor (Requests)
+
++ (VEBatchCommand *)commandForOperations:(NSArray *)ops
+                                   label:(NSString *)label
+                                 project:(VEProject *)project
+                                 changes:(NSMutableArray *)changes
+                                     run:(VEAgentRun *)run
+                                   error:(NSError **)error
+{
+  NSString *wrong = nil;
+  if (![ops isKindOfClass: [NSArray class]] || [ops count] == 0)
+    wrong = @"The operations have to be a list with at least one of them.";
+  else if ([ops count] > VEMostOperations)
+    wrong = [NSString stringWithFormat: @"One request can have %lu operations "
+      @"and this one has %lu. Send them in parts.",
+      (unsigned long)VEMostOperations, (unsigned long)[ops count]];
+  if (wrong != nil)
+    {
+      *error = VEAgentError(VEAgentErrorParameters, @"%@", wrong);
+      return nil;
+    }
+
+  NSMutableArray<VECommandBuilder> *builders = [NSMutableArray array];
+  for (id op in ops)
+    [builders addObject: [[^VECommand *(NSError **problem) {
+      VEAgentStep *step = [self stepFor: op run: run error: problem];
+      if (step == nil)
+        return nil;
+      [run.steps addObject: step];
+      return step.operation.builder(step, problem);
+    } copy] autorelease]];
+
+  VEBatchCommand *batch = [[[VEBatchCommand alloc] initWithName: label
+                                                       builders: builders]
+                             autorelease];
+  NSDictionary *before = [project plistRepresentation];
+  batch.didExecute = ^BOOL(NSUInteger index, VECommand *command,
+                           NSError **problem) {
+    (void)command;
+    NSDictionary *answer = [run.steps[index] finishWithError: problem];
+    if (answer == nil)
+      return NO;
+    [changes addObject: answer];
+    if (index + 1 == [ops count]
+        && [[project plistRepresentation] isEqual: before])
+      {
+        *problem = VEAgentError(VEAgentErrorRefused,
+          @"The film is like this already. Nothing has changed.");
+        return NO;
+      }
+    return YES;
+  };
+  return batch;
+}
+
+/* The error with the number of the operation it is about. */
++ (NSError *)errorOfCommand:(VEBatchCommand *)batch
+{
+  NSError *problem = batch.error;
+  if ([problem code] == VEAgentErrorRefused
+      && [[problem domain] isEqualToString: VEAgentErrorDomain])
+    return problem;
+  /* A sentence may begin with a place, "the clip at 3 s"; with the name of a
+   * parameter it stays as it is. */
+  NSString *text = [problem localizedDescription];
+  if ([text hasPrefix: @"the "])
+    text = [@"T" stringByAppendingString: [text substringFromIndex: 1]];
+  return VEAgentOperationError((NSInteger)batch.failedIndex, @"%@", text);
+}
+
+/* Clips that lie over each other on a track other than the storyline: where,
+ * by the ids of both. */
++ (NSDictionary<NSString *, NSString *> *)overlapsIn:(VETimeline *)timeline
+{
+  NSMutableDictionary *overlaps = [NSMutableDictionary dictionary];
+  for (VETrack *track in timeline.tracks)
+    {
+      NSArray<VEClip *> *clips = track == timeline.mainTrack ? @[]
+                                                             : track.clips;
+      for (NSUInteger i = 0; i < [clips count]; i++)
+        for (NSUInteger j = i + 1; j < [clips count]
+             && clips[j].timelineStart < clips[i].timelineEnd - 1e-6; j++)
+          overlaps[[NSString stringWithFormat: @"%@ %@", clips[i].uniqueID,
+                             clips[j].uniqueID]] =
+            [NSString stringWithFormat: @"Two clips now lie over each other "
+              @"on %@ at %@, because clips moved along with their pictures. "
+              @"Move or trim one of them.", [timeline nameForTrack: track],
+              VESeconds(clips[j].timelineStart)];
+    }
+  return overlaps;
+}
+
++ (NSDictionary *)answerForOperations:(NSArray *)ops
+                                label:(NSString *)label
+                              project:(VEProject *)project
+                              command:(VECommand **)command
+                              execute:(BOOL (^)(VECommand *command))execute
+                                error:(NSError **)error
+{
+  NSMutableArray *changes = [NSMutableArray array];
+  VEAgentRun *run = [[[VEAgentRun alloc] initWithProject: project]
+                      autorelease];
+  double before = [project.timeline totalDuration];
+  NSDictionary *overlapsBefore = [self overlapsIn: project.timeline];
+  VEBatchCommand *batch = [self commandForOperations: ops label: label
+    project: project changes: changes run: run error: error];
+  if (batch == nil)
+    return nil;
+  BOOL done = execute(batch);
+  [run end];
+  if (!done)
+    {
+      *error = [self errorOfCommand: batch];
+      return nil;
+    }
+  if (command != NULL)
+    *command = batch;
+  NSMutableDictionary *answer = [NSMutableDictionary dictionary];
+  answer[@"changes"] = changes;
+  answer[@"length"] = @{
+    @"before": VEAgentRounded(before, 3),
+    @"after": VEAgentRounded([project.timeline totalDuration], 3) };
+  NSMutableDictionary *overlaps = [NSMutableDictionary
+    dictionaryWithDictionary: [self overlapsIn: project.timeline]];
+  [overlaps removeObjectsForKeys: [overlapsBefore allKeys]];
+  if ([overlaps count] > 0)
+    answer[@"warnings"] = [[overlaps allValues]
+      sortedArrayUsingSelector: @selector(compare:)];
+  if ([[run names] count] > 0)
+    answer[@"names"] = [run names];
+  return answer;
+}
+
++ (NSDictionary *)dryRun:(NSArray *)ops
+                 project:(VEProject *)project
+                   error:(NSError **)error
+{
+  VEProject *copy = [[VEProject projectWithPlist:
+    [project plistRepresentation]] autorelease];
+  NSMutableDictionary *answer = (id)[self answerForOperations: ops
+    label: @"Preview" project: copy command: NULL
+    execute: ^BOOL(VECommand *command) {
+      return [command isValid] && [command execute];
+    } error: error];
+  answer[@"dryRun"] = @YES;
+  answer[@"note"] = @"Nothing has changed yet. The ids of new clips, markers, "
+    @"subtitles and tracks are only examples; use \"as\" and \"$name\".";
+  return answer;
+}
+
+@end

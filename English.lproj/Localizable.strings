@@ -387,7 +387,6 @@
 "Title Editor" = "Title Editor";
 "Title Text" = "Title Text";
 "Title Track" = "Title Track";
-"Titles can only be rendered on the main thread." = "Titles can only be rendered on the main thread.";
 "Toggle Inspector" = "Toggle Inspector";
 "Toggle Snapping" = "Toggle Snapping";
 "Top Left" = "Top Left";
@@ -780,7 +779,7 @@
 "Anything you want to remember about this project" = "Anything you want to remember about this project";
 "Frees the space on the disk. Your media and your project stay as they are" = "Frees the space on the disk. Your media and your project stay as they are";
 "Keyframes" = "Keyframes";
-"%.2f s" = "%.2f s";
+"%.2f s (%+.2f s)" = "%.2f s (%+.2f s)";
 "The hardware encoder %@ cannot encode with these settings on this system." = "The hardware encoder %@ cannot encode with these settings on this system.";
 "The selected GPU acceleration has no encoder for this codec." = "The selected GPU acceleration has no encoder for this codec.";
 "No %@ encoder on this system can write these settings." = "No %@ encoder on this system can write these settings.";
@@ -1186,6 +1185,7 @@
 "Move Effect" = "Move Effect";
 "Apply this effect earlier. Effects work one after the other, so their order can change the result" = "Apply this effect earlier. Effects work one after the other, so their order can change the result";
 "Apply this effect later. Effects work one after the other, so their order can change the result" = "Apply this effect later. Effects work one after the other, so their order can change the result";
+"This angle is shown already." = "This angle is shown already.";
 "Right Click" = "Right Click";
 "Click" = "Click";
 "Keystroke Captions" = "Keystroke Captions";
@@ -1324,6 +1324,8 @@
 "Something happens all the time in this clip." = "Something happens all the time in this clip.";
 "Nothing happens here, %.0f seconds in all:" = "Nothing happens here, %.0f seconds in all:";
 "%@ cannot be read." = "%@ cannot be read.";
+"%@ has no picture." = "%@ has no picture.";
+"%@ has no sound." = "%@ has no sound.";
 
 /* Enhance Voice */
 "Enhance Voice" = "Enhance Voice";
@@ -1390,7 +1392,51 @@
 "Makes your voice clear after the recording: takes out hiss and hum, evens out the level and brings it to the usual loudness. The file on the disk stays as it was recorded, and the Inspector can switch it off again." = "Makes your voice clear after the recording: takes out hiss and hum, evens out the level and brings it to the usual loudness. The file on the disk stays as it was recorded, and the Inspector can switch it off again.";
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Neither picture nor sound arrived, so the recording could not begin.";
-"This angle is shown already." = "This angle is shown already.";
+"From %.2f s to %.2f s is less than the 0.1 s that a piece of a clip needs. Leave the range out, or join it with the one beside it." = "From %.2f s to %.2f s is less than the 0.1 s that a piece of a clip needs. Leave the range out, or join it with the one beside it.";
+"The storyline shows nothing at %.2f s." = "The storyline shows nothing at %.2f s.";
+"Add Clips" = "Add Clips";
+"This step cannot be done with the film as it is." = "This step cannot be done with the film as it is.";
+"Flip" = "Flip";
+"Play Backwards" = "Play Backwards";
+"The clip lasts from %.2f s to %.2f s, and the times have to lie in it." = "The clip lasts from %.2f s to %.2f s, and the times have to lie in it.";
+"There is nothing of the clip's picture in this area." = "There is nothing of the clip's picture in this area.";
+"%.2f s is nearer than 0.1 s to an end of the clip from %.2f s to %.2f s. Use that end instead." = "%.2f s is nearer than 0.1 s to an end of the clip from %.2f s to %.2f s. Use that end instead.";
+"The storyline shows a title at %.2f s, which is still already." = "The storyline shows a title at %.2f s, which is still already.";
+"Set Fades" = "Set Fades";
+"Only a clip of the storyline can be shortened inside." = "Only a clip of the storyline can be shortened inside.";
+"Change Subtitles" = "Change Subtitles";
+"Change Marker" = "Change Marker";
+"The clip plays at %gx already, and %gx is the fastest a clip can play." = "The clip plays at %gx already, and %gx is the fastest a clip can play.";
+"The clip lasts from %.2f s to %.2f s. A range has to lie in it, and to end with it or 0.1 s before." = "The clip lasts from %.2f s to %.2f s. A range has to lie in it, and to end with it or 0.1 s before.";
+"Select a clip, or put the playhead over one, at least a second before its end." = "Select a clip, or put the playhead over one, at least a second before its end.";
+"Select a clip with a picture, or put the playhead over one." = "Select a clip with a picture, or put the playhead over one.";
+"Hide Area from Playhead..." = "Hide Area from Playhead...";
+"%1$@ stops, %2$@ pauses" = "%1$@ stops, %2$@ pauses";
+"Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library.";
+"Choose a microphone" = "Choose a microphone";
+"Paused at %1$@. %2$@ continues, %3$@ stops" = "Paused at %1$@. %2$@ continues, %3$@ stops";
+
+/* AI Agent Control */
+"AI Agents" = "AI Agents";
+"Allow AI Agent Control" = "Allow AI Agent Control";
+"Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips." = "Lets an AI application that you connect read the films that are open and change them. Every change can be undone. The provider of the AI receives what it reads: names of files, titles, subtitles and the times of all clips.";
+"Allow Pictures of the Film" = "Allow Pictures of the Film";
+"Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers." = "Lets the AI application see single pictures of the film too. The provider of the AI receives them, with everything that can be seen on them. Without this it learns only what VideoEdit recognizes by itself, in words and numbers.";
+"Copy Connection Command" = "Copy Connection Command";
+"Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server." = "Copies the command that an AI application has to run to be connected with VideoEdit. Paste it where that application asks for the command of an MCP server.";
+"AI Agent Control cannot be turned on." = "AI Agent Control cannot be turned on.";
+"AI Agent Control: On" = "AI Agent Control: On";
+"AI Agent Control: Not Connected" = "AI Agent Control: Not Connected";
+"An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences." = "An AI agent on this computer can read this film and change it. Every change can be undone. Click to turn this off in the Preferences.";
+"Export %@" = "Export %@";
+"AI agent: %@" = "AI agent: %@";
+"Undo %@" = "Undo %@";
+"The folder %@ cannot be made: %s." = "The folder %@ cannot be made: %s.";
+"The folder %@ must belong to you, and nobody else may be able to write to it." = "The folder %@ must belong to you, and nobody else may be able to write to it.";
+"%@ is in the way. It is not a socket and was left alone." = "%@ is in the way. It is not a socket and was left alone.";
+"Another VideoEdit is already connected to AI agents. Only one at a time can be." = "Another VideoEdit is already connected to AI agents. Only one at a time can be.";
+"The socket %@ cannot be opened: %s." = "The socket %@ cannot be opened: %s.";
+"The path of the socket is too long: %@" = "The path of the socket is too long: %@";
 "Spatial Conform" = "Spatial Conform";
 "Spatial Conform:" = "Spatial Conform:";
 "Fit" = "Fit";
@@ -1452,10 +1498,16 @@
 "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit." = "Click an empty place in the timeline and choose %@ in the inspector. A clip of another shape gets black bars; click it and choose %@ to fill the frame and cut off what does not fit.";
 "Makes white and gray neutral when the light of a shot was too orange or too blue." = "Makes white and gray neutral when the light of a shot was too orange or too blue.";
 "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off." = "How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off.";
-"Select a clip, or put the playhead over one, at least a second before its end." = "Select a clip, or put the playhead over one, at least a second before its end.";
-"Select a clip with a picture, or put the playhead over one." = "Select a clip with a picture, or put the playhead over one.";
-"Hide Area from Playhead..." = "Hide Area from Playhead...";
-"%1$@ stops, %2$@ pauses" = "%1$@ stops, %2$@ pauses";
-"Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library.";
-"Choose a microphone" = "Choose a microphone";
-"Paused at %1$@. %2$@ continues, %3$@ stops" = "Paused at %1$@. %2$@ continues, %3$@ stops";
+"Edit Subtitle..." = "Edit Subtitle...";
+"Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off." = "Enhance Voice is on: noise is taken out and quiet and loud words are brought closer together. Clip > Volume > Enhance Voice switches it off.";
+"Change Track" = "Change Track";
+"Apply Look" = "Apply Look";
+
+/* Export */
+"at most %.0f MB" = "at most %.0f MB";
+"The frame could not be drawn." = "The frame could not be drawn.";
+
+/* Names of steps in the Edit menu */
+"Insert Clips" = "Insert Clips";
+"Add Overlay Clip" = "Add Overlay Clip";
+"Apply Motion" = "Apply Motion";

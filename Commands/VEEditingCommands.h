@@ -114,6 +114,11 @@ typedef NS_ENUM(NSInteger, VETrimEdge)
  * tracks by the same time. */
 @property (nonatomic, copy) NSArray<NSString *> *companionIDs;
 
+/* For a move to the storyline: which place the clip gets there, counted
+ * from 0 without the clips that move. NSNotFound, the default, looks for the
+ * cut nearest to the time, as for a clip dropped by hand. */
+@property (nonatomic, assign) NSUInteger storylineIndex;
+
 @end
 
 /* Trims one edge of a clip to a boundary time. Left trims advance the

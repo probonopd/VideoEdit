@@ -9,6 +9,7 @@
 #import <AppKit/AppKit.h>
 #import "VEProject.h"
 #import "VESubtitleFile.h"
+#import "VESubtitlePanel.h"
 #import "VEPreferences.h"
 #import "VEAssetCommands.h"
 #import "VEClipStateCommand.h"
@@ -46,12 +47,18 @@
 @synthesize timelineController = _timelineController;
 @synthesize viewerController = _viewerController;
 @synthesize recoveryStore = _recoveryStore;
+@synthesize identifier = _identifier;
+@synthesize revision = _revision;
 
 - (instancetype)init
 {
   self = [super init];
   if (self != nil)
     {
+      _revision = 1;
+      _identifier = [[@"film-" stringByAppendingString:
+        [[[[NSUUID UUID] UUIDString] lowercaseString]
+          substringToIndex: 8]] retain];
       _project = [[VEProject alloc] init];
       _commandStack = [[VECommandStack alloc] init];
       _engine = (VEMediaEngine *)[[VEMLTEngine alloc] init];
@@ -74,6 +81,7 @@
 - (void)commandStackDidChange:(NSNotification *)notification
 {
   (void)notification;
+  _revision++;
   [self setDirty: YES];
 }
 
@@ -93,6 +101,7 @@
   [_inspectorController setDocument: nil];
   [_recoveryStore release];
   [_recoveryIdentifier release];
+  [_identifier release];
   [_project release];
   [_commandStack release];
   [_engine release];
@@ -322,6 +331,7 @@
 {
   if (newProject == nil)
     return;
+  _revision++;
   VEProject *old = _project;
   _project = [newProject retain];
   [old release];
@@ -487,6 +497,7 @@
 {
   [self discardRecoveryRecord];
   [_voicePreparation stop];
+  [[VESubtitlePanel sharedPanel] forgetDocument: self];
   [super close];
 }
 

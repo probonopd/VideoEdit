@@ -202,8 +202,10 @@ static const NSTimeInterval kProgressInterval = 0.25;
 - (void)revealArchive:(id)sender
 {
   (void)sender;
-  [[NSWorkspace sharedWorkspace] selectFile: [_writer.archiveURL path]
-                   inFileViewerRootedAtPath: @""];
+  /* Without the folder the file manager shows the top of the disk. */
+  NSString *path = [_writer.archiveURL path];
+  [[NSWorkspace sharedWorkspace] selectFile: path
+    inFileViewerRootedAtPath: [path stringByDeletingLastPathComponent]];
 }
 
 /* Closing the window means what its button means at that time. */

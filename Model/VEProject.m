@@ -91,9 +91,10 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
       /* A new film starts in the format the user works in. */
       _settings = [[[VEPreferences sharedPreferences] settingsForNewProject]
                     copy];
-      _metadata = [[VEProjectMetadata metadata] retain];
+      _metadata = [[VEProjectMetadata alloc] init];
       _assets = [NSMutableArray new];
       _timeline = [[VETimeline alloc] init];
+      _timeline.media = (id<VETimelineMedia>)self;
     }
   return self;
 }
@@ -145,8 +146,19 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
   [_subtitles release];
   [_metadata release];
   [_assets release];
+  _timeline.media = nil;
   [_timeline release];
   [super dealloc];
+}
+
+- (void)setTimeline:(VETimeline *)timeline
+{
+  if (timeline == _timeline)
+    return;
+  _timeline.media = nil;
+  [_timeline release];
+  _timeline = [timeline retain];
+  _timeline.media = (id<VETimelineMedia>)self;
 }
 
 - (void)addAsset:(VEMediaAsset *)asset
@@ -318,29 +330,33 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 
 + (instancetype)projectWithPlist:(NSDictionary *)plist
 {
+  /* Whoever asks owns it, as with all these methods of the model that read
+   * something; their parts go to the owner here. */
   VEProject *p = [[self alloc] init];
   if ([plist isKindOfClass: [NSDictionary class]] == NO)
     return p;
 
   id settingsDict = plist[@"settings"];
   if ([settingsDict isKindOfClass: [NSDictionary class]])
-    p.settings = [VEProjectSettings
-                    settingsWithSerializedRepresentation: settingsDict];
+    p.settings = [[VEProjectSettings
+      settingsWithSerializedRepresentation: settingsDict] autorelease];
 
   id metadataDict = plist[@"metadata"];
   if ([metadataDict isKindOfClass: [NSDictionary class]])
-    p.metadata = [VEProjectMetadata metadataWithSerializedRepresentation: metadataDict];
+    p.metadata = [[VEProjectMetadata
+      metadataWithSerializedRepresentation: metadataDict] autorelease];
 
   id timelineDict = plist[@"timeline"];
   if ([timelineDict isKindOfClass: [NSDictionary class]])
-    p.timeline = [VETimeline
-                    timelineWithSerializedRepresentation: timelineDict];
+    p.timeline = [[VETimeline
+      timelineWithSerializedRepresentation: timelineDict] autorelease];
 
   id assetDicts = plist[@"assets"];
   if ([assetDicts isKindOfClass: [NSArray class]])
     {
       for (NSDictionary *ad in assetDicts)
-        [p addAsset: [VEMediaAsset assetWithSerializedRepresentation: ad]];
+        [p addAsset: [[VEMediaAsset assetWithSerializedRepresentation: ad]
+                       autorelease]];
     }
 
   /* Projects written before subtitles existed simply have none. */
@@ -459,11 +475,14 @@ static NSString *PathInFolder(NSString *path, NSString *relative,
 - (id)copyWithZone:(NSZone *)zone
 {
   VEProject *copy = [[VEProject allocWithZone: zone] init];
-  copy->_settings = [_settings copyWithZone: zone];
-  copy->_metadata = [_metadata copyWithZone: zone];
-  copy->_timeline = [_timeline copyWithZone: zone];
+  /* The setters let go of what -init made. */
+  copy.settings = [[_settings copyWithZone: zone] autorelease];
+  copy.metadata = [[_metadata copyWithZone: zone] autorelease];
+  copy.timeline = [[_timeline copyWithZone: zone] autorelease];
   for (VEMediaAsset *a in _assets)
-    [copy->_assets addObject: [a copyWithZone: zone]];
+    [copy addAsset: [[a copyWithZone: zone] autorelease]];
+  for (VESubtitle *subtitle in _subtitles)
+    [copy addSubtitle: [[subtitle copyWithZone: zone] autorelease]];
   return copy;
 }
 

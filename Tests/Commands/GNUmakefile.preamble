@@ -31,7 +31,8 @@ t_Commands_TransitionsAndPasteboard_OBJC_FILES += $(MODEL_SOURCES) \
 	$(COMMAND_SOURCES) $(COMMAND_DIR)/VETimelinePasteboard.m
 t_Commands_UndoManager_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VECommandUndoManager.m
-t_Commands_MultiTrack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
+t_Commands_MultiTrack_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEAddSoundCommand.m
 t_Commands_BoundaryTransitions_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_Markers_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES)
 t_Commands_LengthChange_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
@@ -45,5 +46,11 @@ ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 t_Commands_Waiting_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VEShortenWaitingCommand.m \
 	$(COMMAND_DIR)/VEHideAreaCommand.m
+t_Commands_Batch_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEBatchCommand.m $(COMMAND_DIR)/VEClipStateCommand.m
+t_Commands_FilmEdits_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
+	$(COMMAND_DIR)/VEBatchCommand.m $(COMMAND_DIR)/VEClipStateCommand.m \
+	$(COMMAND_DIR)/VEFilmEdits.m $(COMMAND_DIR)/VEShortenWaitingCommand.m \
+	$(COMMAND_DIR)/VEAddSoundCommand.m $(COMMAND_DIR)/VEHideAreaCommand.m
 t_Commands_Format_OBJC_FILES += $(MODEL_SOURCES) $(COMMAND_SOURCES) \
 	$(COMMAND_DIR)/VESetFormatCommand.m

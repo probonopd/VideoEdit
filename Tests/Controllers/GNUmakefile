@@ -27,7 +27,7 @@ TEST_TOOL_NAME = t_Controllers_SnappingIndicator t_Controllers_DocumentWindow \
 	t_Controllers_ToolTips \
 	t_Controllers_UndoAudit \
 	t_Controllers_AddPlacement t_Controllers_TransitionPlaces \
-	t_Controllers_EnhanceVoice t_Controllers_Color \
+	t_Controllers_EnhanceVoice t_Controllers_Color t_Controllers_MediaDrop t_Controllers_TrimPicture t_Controllers_SubtitleRow t_Controllers_AgentEdits \
 	t_Controllers_ModalDialog t_Controllers_Numbers
 
 ADDITIONAL_CPPFLAGS += -I$(GNUSTEP_MAKEFILES)/TestFramework
@@ -66,6 +66,9 @@ t_Controllers_NewProject_OBJC_FILES = t_Controllers_NewProject.m
 t_Controllers_Titles_OBJC_FILES = t_Controllers_Titles.m
 t_Controllers_MenuValidation_OBJC_FILES = t_Controllers_MenuValidation.m
 t_Controllers_AddMedia_OBJC_FILES = t_Controllers_AddMedia.m
+t_Controllers_MediaDrop_OBJC_FILES = t_Controllers_MediaDrop.m ../Engine/VETestFixtures.m
+t_Controllers_SubtitleRow_OBJC_FILES = t_Controllers_SubtitleRow.m
+t_Controllers_TrimPicture_OBJC_FILES = t_Controllers_TrimPicture.m ../Engine/VETestFixtures.m
 t_Controllers_AddPlacement_OBJC_FILES = t_Controllers_AddPlacement.m ../Engine/VETestFixtures.m
 t_Controllers_TransitionPlaces_OBJC_FILES = t_Controllers_TransitionPlaces.m
 t_Controllers_MediaLibrary_OBJC_FILES = t_Controllers_MediaLibrary.m
@@ -79,6 +82,7 @@ t_Controllers_Multicam_OBJC_FILES = t_Controllers_Multicam.m ../Engine/VETestFix
 t_Controllers_Capture_OBJC_FILES = t_Controllers_Capture.m
 t_Controllers_Suggestions_OBJC_FILES = t_Controllers_Suggestions.m
 t_Controllers_WindowTeardown_OBJC_FILES = t_Controllers_WindowTeardown.m
+t_Controllers_AgentEdits_OBJC_FILES = t_Controllers_AgentEdits.m
 t_Controllers_UndoAudit_OBJC_FILES = t_Controllers_UndoAudit.m
 t_Controllers_ToolTips_OBJC_FILES = t_Controllers_ToolTips.m
 t_Controllers_ControlAudit_OBJC_FILES = t_Controllers_ControlAudit.m

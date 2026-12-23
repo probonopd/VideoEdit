@@ -9,6 +9,7 @@
 #import "VideoDocument.h"
 #import "MediaLibraryController.h"
 #import "VEMediaBrowserView.h"
+#import "VEMediaDrop.h"
 #import "ViewerController.h"
 #import "VEProject.h"
 #import "VEProjectSettings.h"
@@ -42,6 +43,24 @@ static const double kSmallestPiece = 0.11;
   return clip;
 }
 
+- (NSArray<VEMediaAsset *> *)assetsNewToLibrary:(NSArray<VEMediaAsset *> *)assets
+{
+  NSMutableArray<VEMediaAsset *> *added = [NSMutableArray array];
+  for (VEMediaAsset *asset in assets)
+    if ([self.document.project assetWithID: asset.uniqueID] == nil)
+      [added addObject: asset];
+  return added;
+}
+
+- (NSArray<VECommand *> *)commandsToImport:(NSArray<VEMediaAsset *> *)assets
+{
+  NSArray<VEMediaAsset *> *added = [self assetsNewToLibrary: assets];
+  if ([added count] == 0)
+    return @[];
+  return @[ [[[VEAddAssetsCommand alloc]
+    initWithProject: self.document.project assets: added] autorelease] ];
+}
+
 /* The storyline clip a new one would have to go into the middle of. In a
  * transition there are two, and the cut between them serves. */
 - (VEClip *)storylineClipToOpenAtTime:(double)time
@@ -67,7 +86,8 @@ static const double kSmallestPiece = 0.11;
                   @"@max.timelineEnd"] doubleValue];
   NSMutableArray<VECommand *> *commands = [NSMutableArray array];
   double time = end;
-  if (placement == VEAddAtNearestCut && playhead > 0.0 && playhead < end)
+  if (((placement == VEAddAtNearestCut && playhead > 0.0)
+       || placement == VEAddWhereDropped) && playhead < end)
     time = [timeline timeOfStorylineIndex:
              [timeline storylineIndexNearestTime: playhead withoutClips: nil]
                               withoutClips: nil];
@@ -115,6 +135,12 @@ static const double kSmallestPiece = 0.11;
 
   double playhead = [self playheadTime];
   NSMutableArray<VECommand *> *parts = [NSMutableArray array];
+  [parts addObjectsFromArray: [self commandsToImport: assets]];
+  /* Before the sound: opening the storyline would push that away from the
+   * pictures it came with. */
+  if ([pictures count] > 0)
+    [parts addObjectsFromArray: [self commandsForPictures: pictures
+                                                placement: placement]];
   if ([sounds count] > 0)
     {
       double time = playhead;
@@ -130,9 +156,6 @@ static const double kSmallestPiece = 0.11;
       [parts addObject: part];
       [part release];
     }
-  if ([pictures count] > 0)
-    [parts addObjectsFromArray: [self commandsForPictures: pictures
-                                                placement: placement]];
 
   VEGroupCommand *cmd = [[VEGroupCommand alloc] initWithName: _(@"Add to Film")
                                                     commands: parts];
@@ -207,6 +230,22 @@ static const double kSmallestPiece = 0.11;
     [[self.document.mediaLibraryController browserView] selectedAssets];
   [self addAssets: [chosen containsObject: shown] ? chosen : @[ shown ]
         placement: VEAddAtNearestCut];
+}
+
+/* Dropped on the picture: the same as the Add button. */
+- (void)viewer:(id)viewer didAcceptDrop:(VEMediaDrop *)drop
+{
+  (void)viewer;
+  NSArray<VEMediaAsset *> *assets =
+    [drop assetsInProject: self.document.project];
+  if ([assets count] > 0)
+    [self addAssets: assets placement: VEAddAtNearestCut];
+  else
+    [self.document.mediaLibraryController importFiles: drop.files
+      thenPlace: ^(NSArray<VEMediaAsset *> *imported)
+      {
+        [self addAssets: imported placement: VEAddAtNearestCut];
+      }];
 }
 
 @end

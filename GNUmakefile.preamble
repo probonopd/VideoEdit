@@ -20,4 +20,5 @@ ADDITIONAL_INCLUDE_DIRS += \
 	-IViews \
 	-IControllers \
 	-IPanels \
-	-IVoice
+	-IVoice \
+	-IAgent

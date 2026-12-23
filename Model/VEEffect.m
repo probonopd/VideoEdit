@@ -90,7 +90,7 @@
 {
   VEEffect *copy = [[VEEffect allocWithZone: zone] init];
   copy->_effectID = [_effectID copy];
-  copy->_params = [_params copy];
+  copy.params = _params;
   copy->_filePath = [_filePath copy];
   copy->_enabled = _enabled;
   return copy;

@@ -12,6 +12,7 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#include <time.h>
 #import "VETimelineView.h"
 #import "VEProject.h"
 #import "VETimeline.h"
@@ -38,16 +39,17 @@
 
 @end
 
+/* Processor time, so that other programs at work do not count. */
 static double Milliseconds(int times, void (^block)(void))
 {
-  NSDate *start = [NSDate date];
+  clock_t start = clock();
   for (int i = 0; i < times; i++)
     {
       NSAutoreleasePool *pool = [NSAutoreleasePool new];
       block();
       [pool release];
     }
-  return -[start timeIntervalSinceNow] * 1000.0 / times;
+  return (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC / times;
 }
 
 static NSEvent *Mouse(NSEventType type, VETimelineView *view, NSPoint p)
