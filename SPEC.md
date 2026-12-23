@@ -185,15 +185,49 @@ Background processing should be used for expensive analysis.
 
 # 7a. Recording
 
-File > Record captures straight into the media library, like an import:
+Recording is made for showing software, with or without talking to it.
 
-* the screen (the whole display), with or without sound
-* a camera
-* sound alone, with no picture, when no camera is wanted
+File > Record offers in one panel:
 
-A source with no sound system chosen is captured without sound; Audio
-Only with no sound system chosen is refused rather than started silently,
-since a soundless audio recording is not a recording at all.
+* an entire screen (each one when there are several), a window, an area, a
+  camera or only sound
+* a microphone, named as people know it, with a level meter before and
+  during the recording, or none
+* the computer's own sound
+* whether the pointer, clicks and keys are shown
+* 30 or 60 pictures a second and a countdown
+
+A window or an area is chosen on the screen. A window is followed when it is
+moved. VideoEdit's own windows are hidden meanwhile and never in the picture;
+an outline shows what is recorded, and a small control with time, level, Pause
+and Stop stands where it is not in the way. Shortcuts that work in every
+application pause and stop; they can be changed in the Preferences. Pauses
+are cut out without a jump.
+
+The recording lands in the media library and in the film as one undo step. An
+empty film takes its size and frame rate. Voice and computer sound are files,
+clips and tracks of their own, as long as the picture and in step with it.
+
+**Keys.** Shortcuts and named keys appear as captions with the symbols of the
+menus: titles on a track of their own that follow the picture when it is cut,
+moved or changed in speed. Text that is typed is never written down anywhere,
+not even in the file of events beside the recording, so that no password gets
+into a film.
+
+**Clicks** are shown by an effect on the clip, Click Highlights, whose color,
+size and opacity can be changed and which can be removed.
+
+**Nothing is lost.** When the disk is full, a device goes away, or FFmpeg or
+VideoEdit ends, what was recorded until then is kept, the reason is said in
+plain words, and unfinished recordings are offered at the next start.
+
+File > Record Voice-Over plays the film from the playhead while the voice is
+recorded, so that a commentary can be spoken afterwards.
+
+Clip > Zoom to Area lets a rectangle drawn in the viewer fill the frame for a
+while, with ordinary Transform keyframes. Clip > Hide Area puts the effect
+Mosaic over a part of the picture. The export purpose Screen Recording keeps
+every pixel.
 
 ---
 
