@@ -1203,7 +1203,6 @@
 "The parts of the recording could not be joined. They are in %@." = "Die Teile der Aufnahme konnten nicht zusammengefügt werden. Sie liegen in %@.";
 "Entire Screen %lu (%@, %.0f x %.0f)" = "Ganzer Bildschirm %lu (%@, %.0f x %.0f)";
 "The shortcut %@, which stops a recording, is taken by another application. Choose another one in the Preferences." = "Das Tastenkürzel %@, das eine Aufnahme beendet, wird schon von einem anderen Programm verwendet. Wählen Sie in den Einstellungen ein anderes.";
-"%@ stops the recording" = "%@ beendet die Aufnahme";
 "The recording ended by itself after %@. What was recorded until then is kept. FFmpeg said: %@" = "Die Aufnahme endete nach %@ von selbst. Was bis dahin aufgenommen wurde, ist erhalten. FFmpeg meldete: %@";
 "The disk is almost full, so the recording was ended after %@. It is complete up to there." = "Der Datenträger ist fast voll, deshalb wurde die Aufnahme nach %@ beendet. Bis dahin ist sie vollständig.";
 "The microphone \"%@\" sent no more sound after %@. The recording went on without it." = "Das Mikrofon \"%@\" lieferte nach %@ keinen Ton mehr. Die Aufnahme lief ohne es weiter.";
@@ -1231,7 +1230,6 @@
 "5 seconds" = "5 Sekunden";
 "10 seconds" = "10 Sekunden";
 "The time to get ready before the recording begins" = "Die Zeit zum Vorbereiten, bevor die Aufnahme beginnt";
-"Start or end the recording. It is then added to the film at the playhead, and to the media library." = "Startet oder beendet die Aufnahme. Sie wird danach an der Abspielposition in den Film und in die Mediathek eingefügt.";
 "Same Area as Before (%.0f x %.0f)" = "Gleicher Bereich wie zuvor (%.0f x %.0f)";
 "No Microphone" = "Kein Mikrofon";
 "No microphone was found." = "Es wurde kein Mikrofon gefunden.";
@@ -1287,13 +1285,11 @@
 "Clicks are known only for screen recordings that were made with VideoEdit. They are in a file beside the recording whose name ends in \".events\"." = "Klicks sind nur für Bildschirmaufnahmen bekannt, die mit VideoEdit gemacht wurden. Sie stehen in einer Datei neben der Aufnahme, deren Name auf „.events“ endet.";
 "Zoom to Area..." = "Auf Bereich zoomen …";
 "Zoom to Area" = "Auf Bereich zoomen";
-"Put the playhead over a clip, at least a second before its end." = "Setzen Sie die Abspielposition auf einen Clip, mindestens eine Sekunde vor dessen Ende.";
 "Draw a rectangle around what to enlarge. Escape cancels." = "Ziehen Sie ein Rechteck um das, was vergrößert werden soll. Escape bricht ab.";
 "Hide Area..." = "Bereich verbergen …";
 "Hide Area" = "Bereich verbergen";
 "Mosaic" = "Mosaik";
 "block" = "Quadrate";
-"Put the playhead over a clip with a picture." = "Setzen Sie die Abspielposition auf einen Clip mit Bild.";
 "Draw a rectangle around what to hide. Escape cancels." = "Ziehen Sie ein Rechteck um das, was verborgen werden soll. Escape bricht ab.";
 "Keeps every pixel of the project, so that text stays sharp, in a small file." = "Behält jedes Pixel des Projekts, damit Text scharf bleibt, in einer kleinen Datei.";
 "Hides a part of the picture behind large squares, for example a name or a password. Make the squares larger than the letters. To hide something only for a while, split the clip." = "Verbirgt einen Teil des Bildes hinter großen Quadraten, zum Beispiel einen Namen oder ein Passwort. Machen Sie die Quadrate größer als die Buchstaben. Um etwas nur zeitweise zu verbergen, teilen Sie den Clip.";
@@ -1395,3 +1391,10 @@
 "The microphone \"%@\" sends nothing, not even silence, so the recording could not begin. Check that it is connected and switched on, or choose another one." = "Das Mikrofon „%@“ sendet nichts, nicht einmal Stille, daher konnte die Aufnahme nicht beginnen. Prüfen Sie, ob es angeschlossen und eingeschaltet ist, oder wählen Sie ein anderes.";
 "Neither picture nor sound arrived, so the recording could not begin." = "Weder Bild noch Ton kamen an, daher konnte die Aufnahme nicht beginnen.";
 "This angle is shown already." = "Dieser Kamerawinkel ist schon zu sehen.";
+"Select a clip, or put the playhead over one, at least a second before its end." = "Wählen Sie einen Clip aus oder setzen Sie die Abspielposition darauf, mindestens eine Sekunde vor seinem Ende.";
+"Select a clip with a picture, or put the playhead over one." = "Wählen Sie einen Clip mit Bild aus oder setzen Sie die Abspielposition darauf.";
+"Hide Area from Playhead..." = "Bereich ab Abspielposition verbergen …";
+"%1$@ stops, %2$@ pauses" = "%1$@ beendet, %2$@ pausiert";
+"Start or end the recording. It is then added to the film at the playhead, or behind the recording that was made just before, and to the media library." = "Startet oder beendet die Aufnahme. Sie wird danach an der Abspielposition oder hinter der eben gemachten Aufnahme in den Film und in die Mediathek eingefügt.";
+"Choose a microphone" = "Wählen Sie ein Mikrofon";
+"Paused at %1$@. %2$@ continues, %3$@ stops" = "Pausiert bei %1$@. %2$@ setzt fort, %3$@ beendet";

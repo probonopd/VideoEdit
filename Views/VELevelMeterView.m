@@ -18,9 +18,26 @@ static const NSTimeInterval kHoldSeconds = 1.0;
   double _lit;
   double _held;
   NSTimeInterval _heldSince;
+  NSString *_message;
 }
 
 @synthesize lit = _lit;
+@synthesize message = _message;
+
+- (void)dealloc
+{
+  [_message release];
+  [super dealloc];
+}
+
+- (void)setMessage:(NSString *)message
+{
+  if (message == _message || [message isEqualToString: _message])
+    return;
+  [_message release];
+  _message = [message copy];
+  [self setNeedsDisplay: YES];
+}
 
 + (double)partForLevel:(double)level
 {
@@ -63,6 +80,18 @@ static const NSTimeInterval kHoldSeconds = 1.0;
 {
   (void)dirty;
   NSRect bar = [self bounds];
+  if (_message != nil)
+    {
+      [[NSColor windowBackgroundColor] set];
+      NSRectFill(bar);
+      NSDictionary *attributes = @{
+        NSFontAttributeName: [NSFont systemFontOfSize: 11.0],
+        NSForegroundColorAttributeName: [NSColor disabledControlTextColor] };
+      NSSize size = [_message sizeWithAttributes: attributes];
+      [_message drawAtPoint: NSMakePoint(NSMinX(bar),
+          NSMidY(bar) - size.height / 2.0) withAttributes: attributes];
+      return;
+    }
   [[NSColor colorWithCalibratedWhite: 0.45 alpha: 1.0] set];
   NSRectFill(bar);
   bar = NSInsetRect(bar, 1.0, 1.0);

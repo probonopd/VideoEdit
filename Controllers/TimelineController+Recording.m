@@ -20,6 +20,7 @@
 #import "VEProjectSettings.h"
 #import "VETimeline.h"
 #import "VETimelineView.h"
+#import "VEHideAreaCommand.h"
 #import "VETrack.h"
 #import "VideoDocument.h"
 #import "ViewerController+Area.h"
@@ -79,39 +80,76 @@
             captions: [self keystrokeCaptionsForClip: clip]] autorelease];
   [self.document.commandStack executeCommand: command];
   [self refreshAfterModelChange: self];
+  [self showCaptions];
 }
 
 #pragma mark - Zoom
 
-/* The selected clip when it is at the playhead, or that on the storyline. */
-- (VEClip *)pictureAtPlayheadWhere:(BOOL (^)(VEClip *clip, double now))fits
+/* The selected clips that have a picture, from left to right. */
+- (NSArray<VEClip *> *)selectedPictures
+{
+  VETimeline *timeline = self.document.project.timeline;
+  NSMutableArray<VEClip *> *clips = [NSMutableArray array];
+  for (VEClip *clip in [[self timelineView] selectedClips])
+    if ([timeline trackContainingClipID: clip.uniqueID].mediaType
+          == VETrackMediaTypeVideo)
+      [clips addObject: clip];
+  [clips sortUsingComparator: ^NSComparisonResult(VEClip *a, VEClip *b) {
+    return [@(a.timelineStart) compare: @(b.timelineStart)];
+  }];
+  return clips;
+}
+
+/* What the user means: a selected clip at the playhead, else the first one
+ * that is selected, from its beginning, else the storyline at the playhead. */
+- (VEClip *)pictureWhere:(BOOL (^)(VEClip *clip, double now))fits
+                  atTime:(double *)time
 {
   double now = [self playheadTime];
-  for (VEClip *clip in [[self timelineView] selectedClips])
-    if (fits(clip, now)
-        && [self.document.project.timeline
-             trackContainingClipID: clip.uniqueID].mediaType
-             == VETrackMediaTypeVideo)
-      return clip;
+  if (time != NULL)
+    *time = now;
+  NSArray<VEClip *> *selected = [self selectedPictures];
+  BOOL isOver = NO;
+  for (VEClip *clip in selected)
+    if (now >= clip.timelineStart - 1e-6 && now < clip.timelineEnd - 1e-6)
+      {
+        isOver = YES;
+        if (fits(clip, now))
+          return clip;
+      }
+  for (VEClip *clip in isOver ? @[] : selected)
+    if (fits(clip, clip.timelineStart))
+      {
+        if (time != NULL)
+          *time = clip.timelineStart;
+        return clip;
+      }
   for (VEClip *clip in self.document.project.timeline.mainTrack.clips)
     if (fits(clip, now))
       return clip;
   return nil;
 }
 
+- (VEClip *)clipToZoomAtTime:(double *)time
+{
+  return [self pictureWhere: ^BOOL(VEClip *clip, double now) {
+    return [clip canZoomAtTime: now];
+  } atTime: time];
+}
+
 - (VEClip *)clipToZoom
 {
-  return [self pictureAtPlayheadWhere: ^BOOL(VEClip *clip, double now) {
-    return [clip canZoomAtTime: now];
-  }];
+  return [self clipToZoomAtTime: NULL];
 }
 
 - (void)chooseAreaToZoomTo
 {
-  if ([self clipToZoom] == nil)
+  double time;
+  if ([self clipToZoomAtTime: &time] == nil)
     return;
   ViewerController *viewer = self.document.viewerController;
-  [viewer showTimelineAtTime: [self playheadTime]];
+  [self setPlayheadTime: time];
+  [viewer showTimelineAtTime: time];
   __block TimelineController *controller = self;
   [viewer chooseAreaWithMessage:
       _(@"Draw a rectangle around what to enlarge. Escape cancels.")
@@ -123,10 +161,10 @@
 
 - (void)zoomToArea:(NSRect)area
 {
-  VEClip *clip = [self clipToZoom];
+  double now;
+  VEClip *clip = [self clipToZoomAtTime: &now];
   if (clip == nil)
     return;
-  double now = [self playheadTime];
   VEProjectSettings *settings = self.document.project.settings;
   NSSize frame = NSMakeSize(settings.width, settings.height);
   __block double there = now;
@@ -154,36 +192,43 @@
   return NSMakeSize(asset.width, asset.height);
 }
 
-- (VEClip *)clipToHideIn
+- (VEClip *)clipToHideInAtTime:(double *)time
 {
-  return [self pictureAtPlayheadWhere: ^BOOL(VEClip *clip, double now) {
+  return [self pictureWhere: ^BOOL(VEClip *clip, double now) {
     return clip.assetID != nil && now >= clip.timelineStart - 1e-6
       && now < clip.timelineEnd - 1e-6
       && [self pictureSizeOfClip: clip].width > 0.0;
-  }];
+  } atTime: time];
 }
 
-- (void)chooseAreaToHide
+- (VEClip *)clipToHideIn
 {
-  if ([self clipToHideIn] == nil)
+  return [self clipToHideInAtTime: NULL];
+}
+
+- (void)chooseAreaToHideFromPlayhead:(BOOL)fromPlayhead
+{
+  double time;
+  if ([self clipToHideInAtTime: &time] == nil)
     return;
   ViewerController *viewer = self.document.viewerController;
-  [viewer showTimelineAtTime: [self playheadTime]];
+  [self setPlayheadTime: time];
+  [viewer showTimelineAtTime: time];
   __block TimelineController *controller = self;
   [viewer chooseAreaWithMessage:
       _(@"Draw a rectangle around what to hide. Escape cancels.")
                      keepsShape: NO
                      completion: ^(NSRect area) {
-    [controller hideArea: area];
+    [controller hideArea: area fromPlayhead: fromPlayhead];
   }];
 }
 
-- (void)hideArea:(NSRect)area
+- (void)hideArea:(NSRect)area fromPlayhead:(BOOL)fromPlayhead
 {
-  VEClip *clip = [self clipToHideIn];
+  double now;
+  VEClip *clip = [self clipToHideInAtTime: &now];
   if (clip == nil)
     return;
-  double now = [self playheadTime];
   VEProjectSettings *settings = self.document.project.settings;
   NSRect part = [clip areaOfPictureOfSize: [self pictureSizeOfClip: clip]
                                seenInArea: area
@@ -192,23 +237,39 @@
                                                       settings.height)];
   if (NSIsEmptyRect(part))
     return;
-  VEClipStateCommand *command = [[[VEClipStateCommand alloc]
-    initWithTimeline: self.document.project.timeline
-              clipID: clip.uniqueID
-                name: _(@"Hide Area")
-            mutation: ^(VEClip *changed) {
-    VEEffect *effect = [VEEffectCatalog freshEffectWithID: @"mosaic"];
-    [effect setNumber: NSMidX(part) forParameterNamed: @"center-x"];
-    [effect setNumber: NSMidY(part) forParameterNamed: @"center-y"];
-    [effect setNumber: MAX(0.01, NSWidth(part)) forParameterNamed: @"width"];
-    [effect setNumber: MAX(0.01, NSHeight(part)) forParameterNamed: @"height"];
-    [changed.effects addObject: effect];
-    [effect release];
-  }] autorelease];
+  NSMutableArray<NSString *> *clipIDs =
+    [NSMutableArray arrayWithObject: clip.uniqueID];
+  for (VEClip *other in [self selectedPictures])
+    if (other != clip && [self pictureSizeOfClip: other].width > 0.0)
+      [clipIDs addObject: other.uniqueID];
+  VEEffect *effect =
+    [[VEEffectCatalog freshEffectWithID: @"mosaic"] autorelease];
+  [effect setNumber: NSMidX(part) forParameterNamed: @"center-x"];
+  [effect setNumber: NSMidY(part) forParameterNamed: @"center-y"];
+  [effect setNumber: MAX(0.01, NSWidth(part)) forParameterNamed: @"width"];
+  [effect setNumber: MAX(0.01, NSHeight(part)) forParameterNamed: @"height"];
+  VEHideAreaCommand *command = [[[VEHideAreaCommand alloc]
+    initWithTimeline: self.document.project.timeline clipIDs: clipIDs
+              effect: effect
+              atTime: fromPlayhead ? now : 0.0] autorelease];
   [self.document.commandStack executeCommand: command];
-  [self timelineView].selectedClipIDs = @[ clip.uniqueID ];
+  [self timelineView].selectedClipIDs = command.hiddenClipIDs;
   [self refreshAfterModelChange: self];
   [self.document.viewerController showTimelineAtTime: now];
+}
+
+/* The captions are on a track of their own, which may be below what is
+ * seen of the timeline: without this it looks as if nothing was added. */
+- (void)showCaptions
+{
+  for (VETrack *track in self.document.project.timeline.tracks)
+    if (track.kind == VETrackKindTitles)
+      for (VEClip *clip in track.clips)
+        if ([clip isKeystrokeCaption])
+          {
+            [[self timelineView] revealTrackOfClipWithID: clip.uniqueID];
+            return;
+          }
 }
 
 @end
