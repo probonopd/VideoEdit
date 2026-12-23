@@ -98,7 +98,7 @@ BOOL SRSecondsFromText(NSString *text, double *seconds)
 {
   const char *c = [text UTF8String];
   BOOL negative = *c == '-', digit = NO, point = NO;
-  double value = 0.0, step = 1.0;
+  double value = 0.0, parts = 1.0;
   if (negative)
     c++;
   for (; *c != '\0'; c++)
@@ -111,11 +111,11 @@ BOOL SRSecondsFromText(NSString *text, double *seconds)
       if (*c < '0' || *c > '9')
         return NO;
       digit = YES;
+      value = value * 10.0 + (*c - '0');
       if (point)
-        value += (*c - '0') * (step /= 10.0);
-      else
-        value = value * 10.0 + (*c - '0');
+        parts *= 10.0;
     }
+  value /= parts;
   if (digit)
     *seconds = negative ? -value : value;
   return digit;

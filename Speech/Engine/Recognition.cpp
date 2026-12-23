@@ -15,6 +15,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
+#include <dlfcn.h>
 
 /* What the libraries have to say goes nowhere, except for errors. That
  * goesOn() below ends a piece is none. */
@@ -44,6 +46,24 @@ std::string prepareProcessor(const std::string &folder)
     for (ggml_backend_feature *f = get(library); f->name != NULL; f++)
       features += std::string(" ") + f->name;
   return features;
+}
+
+std::vector<std::string> brokenLibraries(const std::string &folder)
+{
+  std::vector<std::string> broken;
+  DIR *directory = opendir(folder.c_str());
+  while (struct dirent *entry = directory ? readdir(directory) : NULL)
+    {
+      std::string name = entry->d_name;
+      if (name.compare(0, 11, "libggml-cpu") != 0)
+        continue;
+      void *library = dlopen((folder + "/" + name).c_str(), RTLD_NOW);
+      if (library == NULL || dlsym(library, "ggml_backend_init") == NULL)
+        broken.push_back(name);
+    }
+  if (directory != NULL)
+    closedir(directory);
+  return broken;
 }
 
 SpeechDetector::SpeechDetector(const std::string &modelPath)
@@ -278,6 +298,20 @@ static void giveTimeToAll(std::vector<Segment> &segments)
     }
 }
 
+/* "[BLANK_AUDIO]", "(sad music)", "*coughs*": what the recognition writes
+ * about sounds is not what somebody has said. */
+static bool isRemark(const std::string &text)
+{
+  size_t begin = text.find_first_not_of(' ');
+  size_t end = text.find_last_not_of(" .");
+  if (begin == std::string::npos || !hasLetters(text))
+    return true;
+  char first = text[begin], last = text[end];
+  bool enclosed = (first == '[' && last == ']') || (first == '(' && last == ')')
+    || (first == '*' && last == '*' && end > begin);
+  return enclosed && text.find(first, begin + 1) >= end;
+}
+
 /* MARK: recognizing */
 
 struct Rest
@@ -386,7 +420,7 @@ bool Recognition::recognize(const std::vector<float> &samples,
           open = !isComplete(word.text);
           before = end;
         }
-      if (!segment.words.empty())
+      if (!segment.words.empty() && !isRemark(segment.text()))
         segments.push_back(segment);
     }
   trimToSpeech(segments, probabilities);
