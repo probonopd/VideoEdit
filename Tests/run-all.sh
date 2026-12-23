@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.." || exit 2
 number=${1:-77}
 shift
 layers=("$@")
-[ ${#layers[@]} -gt 0 ] || layers=(Model Commands Soak Engine Workers Views Controllers)
+[ ${#layers[@]} -gt 0 ] || layers=(Voice Model Commands Soak Engine Workers Views Controllers)
 jobs=${JOBS:-4}
 export LOGS=${LOGS:-$(mktemp -d /tmp/ve-tests.XXXXXX)}
 mkdir -p "$LOGS"
@@ -31,9 +31,13 @@ for _ in $(seq 50); do
 done
 kill -0 $server 2>/dev/null || { echo "Xvfb :$number did not start"; exit 2; }
 
+# Voice/ can be copied to other applications, so its tests are inside it.
+folder() { [ "$1" = Voice ] && echo Voice/Tests || echo "Tests/$1"; }
+export -f folder
+
 run_tool() {
   layer=$1 tool=$2 log=$LOGS/$tool.log
-  cd "Tests/$layer" || exit 1
+  cd "$(folder "$layer")" || exit 1
   # Long enough for the exports and the audit of every edit on a machine
   # that has other work; only what hangs comes to its end here.
   limit=400
@@ -51,11 +55,11 @@ export -f run_tool
 for layer in "${layers[@]}"; do
   # The tools of a layer share object files, so a parallel build can leave a
   # truncated dependency file behind. Those go before the serial second try.
-  (cd "Tests/$layer" && { make -j"$jobs" \
+  (cd "$(folder "$layer")" && { make -j"$jobs" \
       || { find . -name '*.m.d' -delete; make; }; }) \
     >"$LOGS/build-$layer.log" 2>&1 \
-    || echo "FAIL build of Tests/$layer, see $LOGS/build-$layer.log"
-  for source in Tests/"$layer"/t_*.m; do
+    || echo "FAIL build of $layer, see $LOGS/build-$layer.log"
+  for source in "$(folder "$layer")"/t_*.m; do
     echo "$layer $(basename "$source" .m)"
   done
 done >"$LOGS/list"
