@@ -63,6 +63,9 @@ extern NSString * const VEFolderSizeDidChangeNotification;
 
 @end
 
+/* The object is the store; -peaksOfSoundFile: has an answer now. */
+extern NSString * const VEWaveformStoreDidReadSoundFileNotification;
+
 /* Peak data cache for the timeline's audio waveform drawing. One file per
  * asset under the Waveforms cache directory, storing a normalized mono
  * peak envelope at kVEPeaksPerSecond values per second of media.
@@ -89,6 +92,12 @@ extern NSString * const VEFolderSizeDidChangeNotification;
 
 /* The same without an object per value, nil when there is no file. */
 - (VEPeaks *)peaksOfAssetID:(NSString *)assetID;
+
+/* The peaks of a sound file that is no media of the project, as Enhance
+ * Voice makes them. nil when they have not been read yet: that happens in
+ * the background then, and the notification follows on the main thread.
+ * Main thread only. */
+- (VEPeaks *)peaksOfSoundFile:(NSString *)path;
 
 /* Decodes the audio track into peaks and caches them; synchronous, for
  * worker threads. Fails with VEImportErrorDomain errors. */
