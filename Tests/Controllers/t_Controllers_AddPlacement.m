@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VideoDocument.h"
+#import "InspectorController.h"
 #import "MainWindowController.h"
 #import "MediaLibraryController.h"
 #import "TimelineController+Adding.h"
@@ -163,9 +164,16 @@ int main(void)
   [viewer showAsset: a];
   PASS(fabs([viewer inPoint] - 1.0) < 1e-9 && fabs([viewer outPoint] - 2.0)
          < 1e-9, "and the marks are still there when it is shown again");
+  [viewer setPosition: 1.417];
   press(viewer, @"Set In");
+  PASS(fabs([viewer inPoint] * 30.0 - 43.0) < 1e-6,
+       "Set In somewhere else moves the mark, onto a frame (%g)",
+       [viewer inPoint]);
+  press(viewer, @"Set In");
+  [viewer setPosition: 2.0];
   press(viewer, @"Set Out");
-  PASS([viewer markedRangeForAsset: a] == nil, "until they are taken away");
+  PASS([viewer markedRangeForAsset: a] == nil,
+       "and pressed again at the same place takes it away");
 
   /* --- one after the other --- */
   [browser selectAssets: @[ a ]];
