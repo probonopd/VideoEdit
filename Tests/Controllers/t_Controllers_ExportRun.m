@@ -146,6 +146,7 @@ int main(void)
   NSArray *purposes = @[
     @[ @"Best Quality", @"mp4", @"h264x640x360 aac,48000 5 s" ],
     @[ @"Web", @"mp4", @"h264x640x360 aac,48000 5 s" ],
+    @[ @"Screen Recording", @"mp4", @"h264x640x360 aac,48000 5 s" ],
     @[ @"Vertical Video 9:16", @"mp4", @"h264x1080x1920 aac,48000 5 s" ],
     @[ @"Small Enough to Mail", @"mp4", @"h264x640x360 aac,48000 5 s" ],
     @[ @"HD 720p", @"mp4", @"h264x1280x720 aac,48000 5 s" ],

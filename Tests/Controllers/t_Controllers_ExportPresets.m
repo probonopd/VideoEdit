@@ -110,6 +110,14 @@ int main(void)
   Choose(panel, @"4K 2160p");
   PASS_EQUAL(Size(panel), @"2160x3840@25", "4K is 2160 lines");
 
+  project.settings.width = 2560;
+  project.settings.height = 1440;
+  Choose(panel, @"Screen Recording");
+  PASS_EQUAL(Size(panel), @"2560x1440@25",
+             "a recorded screen is not made smaller, which blurs its text");
+  project.settings.width = 1080;
+  project.settings.height = 1920;
+
   /* Mail: 25 MB less what the mail adds. */
   for (NSNumber *seconds in @[ @20, @60, @300, @480 ])
     {
