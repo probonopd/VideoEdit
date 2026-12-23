@@ -39,10 +39,15 @@ extern NSString *VEScanDepthName(VEScanDepth depth);
  * and these lists, each sorted by time. A list that is EMPTY was looked for
  * and not found; one that is MISSING was not looked for at this depth.
  *
+ *   coarse     [ [from, to], ... ]
+ *              where only the first and the last picture were looked at,
+ *              because more is too much work for this depth: cuts, fades,
+ *              typing and the like may be missing from there
  *   cuts       [ { time; within; frame; sure } ]
  *              time is that of the first picture after the cut, which may be
  *              earlier by up to "within" seconds; 0 when it is exact, and
- *              only then "frame" counts the pictures from 0.
+ *              only then "frame" counts the pictures of the file from 0
+ *              (missing when the scan did not begin with the file).
  *   dissolves  [ { from; to; sure } ]
  *   fades      [ { from; to; through = black | white; sure } ]
  *   black, white  [ { from; to; sure } ]
