@@ -13,6 +13,10 @@
 extern const NSUInteger VEMostOperations;
 
 /* The work of the editor on a project, without a document. */
+@interface VEAgentEditor (Names)
++ (VEAgentOperation *)operationNamed:(id)name error:(NSError **)error;
+@end
+
 @interface VEAgentEditor (Requests)
 
 /* A command for all of the operations that is not carried out yet. While it
@@ -32,6 +36,11 @@ extern const NSUInteger VEMostOperations;
                               execute:(BOOL (^)(VECommand *command))execute
                                 error:(NSError **)error;
 
+/* Where clips lie over each other, by track, and a sentence for each track
+ * on which more of it does so than before. */
++ (NSDictionary<NSString *, NSArray *> *)overlapsIn:(VETimeline *)timeline;
++ (NSArray<NSString *> *)textsOfOverlapsIn:(VETimeline *)timeline
+                                     since:(NSDictionary *)before;
 + (NSDictionary *)dryRun:(NSArray *)ops
                  project:(VEProject *)project
                    error:(NSError **)error;

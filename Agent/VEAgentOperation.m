@@ -535,6 +535,7 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
   VEProject *_project;
   NSMutableDictionary<NSString *, NSArray<NSString *> *> *_names;
   NSMutableArray<VEAgentStep *> *_steps;
+  NSMutableArray<NSString *> *_warnings;
   VETimeMap *_storyline;
   /* By the id of the clip: its map, its start and end in the
    * film and in its media. */
@@ -552,6 +553,7 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
       _project = [project retain];
       _names = [NSMutableDictionary new];
       _steps = [NSMutableArray new];
+      _warnings = [NSMutableArray new];
       VETimeline *timeline = project.timeline;
       _storyline = [[VETimeMap alloc] initWithTrack: timeline.mainTrack];
       _clipMaps = [NSMutableDictionary new];
@@ -570,6 +572,7 @@ VEAgentOperation *VEMakingOperation(NSString *name, NSString *sentence,
   [_project release];
   [_names release];
   [_steps release];
+  [_warnings release];
   [_storyline release];
   [_clipMaps release];
   [super dealloc];
@@ -654,6 +657,17 @@ static BOOL HasTimes(VEClip *clip, NSArray<NSNumber *> *times)
              @"one took it out. The times of one request are those of the "
              @"film before its first operation.", name, VESeconds(time));
   return @(now);
+}
+
+- (void)warn:(NSString *)sentence
+{
+  if (![_warnings containsObject: sentence])
+    [_warnings addObject: sentence];
+}
+
+- (NSArray<NSString *> *)warnings
+{
+  return _warnings;
 }
 
 - (void)end

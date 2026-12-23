@@ -40,11 +40,31 @@
       : @", with the pitch of the sound changing along"];
   [step sayOfClips: clips one: [@"plays " stringByAppendingString: how]
               many: [@"play " stringByAppendingString: how]];
-  [self checkRoomOf: clips afterStep: step];
-  return [step changeClips: clips name: _(@"Change Speed")
-                  mutation: ^(VEClip *clip) {
-    [clip playAtSpeed: speed keepsPitch: pitch];
-  }];
+  NSArray<VEClip *> *along = [VEFilmEdits soundsOfClips: clips
+                          thatPlayAlong: YES inProject: step.project];
+  if ([along count] > 0)
+    step.text = [step.text stringByAppendingFormat: @" The sound on %@ that "
+      @"was recorded with %@ plays along with it.",
+      [step.timeline nameForTrack:
+        [step.timeline trackContainingClipID: along[0].uniqueID]],
+      [clips count] == 1 ? @"it" : @"them"];
+  for (VEClip *clip in clips)
+    for (VEClip *sound in [VEFilmEdits soundsOfClips: @[ clip ]
+                             thatPlayAlong: NO inProject: step.project])
+      if (![clips containsObject: sound])
+        [step.run warn: [NSString stringWithFormat: @"The sound on %@ that "
+          @"was recorded with %@ lasts from %@ to %@, longer than the clip, "
+          @"and keeps its speed: it does not fit the picture any more. Cut it "
+          @"with splitClip at both ends of the clip first.",
+          [step.timeline nameForTrack:
+            [step.timeline trackContainingClipID: sound.uniqueID]],
+          [step placeOfClip: clip], VESeconds(sound.timelineStart),
+          VESeconds(sound.timelineEnd)]];
+  [self checkRoomOf: [clips arrayByAddingObjectsFromArray: along]
+          afterStep: step];
+  return [VEFilmEdits commandToPlayClips: clips atSpeed: speed
+                              keepsPitch: pitch inProject: step.project
+                                    name: _(@"Change Speed")];
 }
 
 + (VECommand *)reverseForStep:(VEAgentStep *)step error:(NSError **)error
@@ -129,7 +149,8 @@
   };
   return @[
     VEOperation(@"setSpeed", @"Plays clips faster or slower. On the storyline "
-      @"what comes later follows.", @[
+      @"what comes later follows. The sound that was recorded with a clip "
+      @"goes along when it lies within the clip; else a warning says so.", @[
         several(),
         [[VEParameter(@"speed", VEAgentNumber, @"How many times as fast as "
                       @"recorded: 2 is twice as fast, 0.5 is slow motion.")

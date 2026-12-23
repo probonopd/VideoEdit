@@ -51,6 +51,59 @@ static NSError *Problem(NSString *format, ...)
            autorelease];
 }
 
+/* Two devices do not begin at the same moment, see -soundsRecordedWithClip:. */
+static BOOL LiesWithin(VEClip *sound, VEClip *clip)
+{
+  return sound.timelineStart > clip.timelineStart - 0.1 - kSame
+    && sound.timelineEnd < clip.timelineEnd + 0.1 + kSame;
+}
+
++ (NSArray<VEClip *> *)soundsOfClips:(NSArray<VEClip *> *)clips
+                       thatPlayAlong:(BOOL)along
+                           inProject:(VEProject *)project
+{
+  NSMutableArray<VEClip *> *sounds = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    for (VEClip *sound in [project soundsRecordedWithClip: clip])
+      if (LiesWithin(sound, clip) == along
+          && [clips indexOfObjectIdenticalTo: sound] == NSNotFound
+          && [sounds indexOfObjectIdenticalTo: sound] == NSNotFound)
+        [sounds addObject: sound];
+  return sounds;
+}
+
++ (VECommand *)commandToPlayClips:(NSArray<VEClip *> *)clips
+                          atSpeed:(double)speed
+                       keepsPitch:(NSNumber *)keepsPitch
+                        inProject:(VEProject *)project
+                             name:(NSString *)name
+{
+  NSMutableArray<VEClip *> *all = [NSMutableArray array];
+  for (VEClip *clip in clips)
+    {
+      NSMutableArray<VEClip *> *sounds = [NSMutableArray arrayWithArray:
+        [self soundsOfClips: @[ clip ] thatPlayAlong: YES inProject: project]];
+      [sounds removeObjectsInArray: clips];
+      [sounds removeObjectsInArray: all];
+      /* What gets shorter goes first and what gets longer last, so that no
+       * other sound is in the way in between. */
+      if (speed > clip.speed)
+        {
+          [all addObjectsFromArray: sounds];
+          [all addObject: clip];
+        }
+      else
+        {
+          [all addObject: clip];
+          [all addObjectsFromArray: sounds];
+        }
+    }
+  return [self commandToChangeClips: all inProject: project name: name
+                           mutation: ^(VEClip *clip) {
+    [clip playAtSpeed: speed keepsPitch: keepsPitch];
+  }];
+}
+
 /* The only clip of the storyline that plays at a time, not counting its
  * ends. In a transition there are two and it is none. */
 + (VEClip *)clipOpenAtTime:(double)time inProject:(VEProject *)project

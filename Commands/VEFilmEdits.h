@@ -24,6 +24,20 @@
                                name:(NSString *)name
                            mutation:(void (^)(VEClip *clip))mutation;
 
+/* Another speed for clips, and for the sounds that were recorded with them,
+ * as far as those lie within their clip (see -[VEProject
+ * soundsRecordedWithClip:]). */
++ (VECommand *)commandToPlayClips:(NSArray<VEClip *> *)clips
+                          atSpeed:(double)speed
+                       keepsPitch:(NSNumber *)keepsPitch
+                        inProject:(VEProject *)project
+                             name:(NSString *)name;
+/* Those sounds that go along, or those that cannot because they last longer
+ * than the clip; without the clips themselves. */
++ (NSArray<VEClip *> *)soundsOfClips:(NSArray<VEClip *> *)clips
+                       thatPlayAlong:(BOOL)along
+                           inProject:(VEProject *)project;
+
 /* Puts clips into the storyline at exactly a time, cutting the clip that
  * plays there in two. At a cut, or in a transition, nothing is cut. */
 + (VECommand *)commandToInsertClips:(NSArray<VEClip *> *)clips
