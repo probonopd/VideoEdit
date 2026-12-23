@@ -16,12 +16,12 @@
 #import "VECommandStack.h"
 #import "VEEditingCommands.h"
 #import "VEErrorPanel.h"
-#import "VEInputEvents.h"
+#import "VEFilmEdits.h"
 #import "VEMediaAsset.h"
 #import "VENumberText.h"
 #import "VEProject.h"
+#import "VEProject+Clips.h"
 #import "VEProjectSettings.h"
-#import "VEShortenWaitingCommand.h"
 #import "VESuggestionDialog.h"
 #import "VETimecode.h"
 #import "VETimeline.h"
@@ -47,7 +47,7 @@ static const double kQuick = 8.0;
   VEClip *here = nil;
   for (VEClip *clip in timeline.mainTrack.clips)
     {
-      if ([self eventsFileOfClip: clip] == nil)
+      if ([self.document.project eventsFileOfClip: clip] == nil)
         continue;
       if ([selected indexOfObjectIdenticalTo: clip] != NSNotFound)
         [recordings addObject: clip];
@@ -104,8 +104,7 @@ static const double kQuick = 8.0;
     for (VEClip *clip in clips)
       [zooms addObjectsFromArray:
         [VEClickZoom zoomsForClip: clip
-                           events: [VEInputEvents eventsWithContentsOfFile:
-                                     [self eventsFileOfClip: clip]]
+                           events: [self.document.project eventsOfClip: clip]
                            factor: kFactors[choice]
                         frameSize: [self frameSize]]];
     shown.text = [zooms count] > 0
@@ -208,40 +207,6 @@ static const double kQuick = 8.0;
 
 #pragma mark - Waiting
 
-/* The files of one recording end in the time at which it began. */
-static NSString *Moment(NSString *path)
-{
-  NSString *name =
-    [[path lastPathComponent] stringByDeletingPathExtension];
-  static const NSUInteger length = 19;    // 2026-01-31 12-34-56
-  return [name length] <= length ? nil
-    : [[path stringByDeletingLastPathComponent]
-        stringByAppendingPathComponent:
-          [name substringFromIndex: [name length] - length]];
-}
-
-- (NSArray<VEClip *> *)soundsRecordedWithClip:(VEClip *)clip
-{
-  VEProject *project = self.document.project;
-  NSString *moment =
-    Moment([[project assetWithID: clip.assetID].fileURL path]);
-  NSMutableArray<VEClip *> *sounds = [NSMutableArray array];
-  if (moment == nil || clip.speed != 1.0)
-    return sounds;
-  double begin = clip.timelineStart - clip.sourceIn;
-  for (VETrack *track in project.timeline.tracks)
-    if (track.kind == VETrackKindMusic)
-      for (VEClip *sound in track.clips)
-        if (sound.speed == 1.0
-            && fabs(sound.timelineStart - sound.sourceIn - begin) < 0.1
-            && sound.timelineStart < clip.timelineEnd
-            && sound.timelineEnd > clip.timelineStart
-            && [Moment([[project assetWithID: sound.assetID].fileURL path])
-                 isEqualToString: moment])
-          [sounds addObject: sound];
-  return sounds;
-}
-
 /* Seconds of the recording as seconds of the film. */
 - (double)timeOfSourceTime:(double)time inClip:(VEClip *)clip
 {
@@ -269,7 +234,7 @@ static NSString *Moment(NSString *path)
   for (VEClip *clip in clips)
     {
       NSMutableArray<NSString *> *sounds = [NSMutableArray array];
-      for (VEClip *sound in [self soundsRecordedWithClip: clip])
+      for (VEClip *sound in [project soundsRecordedWithClip: clip])
         {
           NSString *path = [[project assetWithID: sound.assetID].fileURL path];
           if (![sounds containsObject: path])
@@ -277,8 +242,7 @@ static NSString *Moment(NSString *path)
         }
       [jobs addObject: @[
         [[project assetWithID: clip.assetID].fileURL path], sounds,
-        [VEInputEvents eventsWithContentsOfFile:
-                         [self eventsFileOfClip: clip]],
+        [project eventsOfClip: clip],
         @(clip.sourceIn), @(clip.sourceOut) ]];
     }
 
@@ -396,11 +360,18 @@ static NSString *Moment(NSString *path)
           [ranges addObject: @[ @([self filmTimeOf: place[1] inPlace: place]),
                                 @([self filmTimeOf: place[2] inPlace: place])
                              ]];
-      [commands addObject: [[[VEShortenWaitingCommand alloc]
-        initWithTimeline: timeline clipID: clip.uniqueID
-                soundIDs: [[self soundsRecordedWithClip: clip]
-                            valueForKey: @"uniqueID"]
-                  ranges: ranges speed: speed] autorelease]];
+      NSError *problem = nil;
+      VECommand *shorten =
+        [VEFilmEdits commandToShortenRanges: ranges ofClip: clip speed: speed
+                                  soundFade: 0.0
+                                  inProject: self.document.project
+                                      error: &problem];
+      if (shorten == nil)
+        {
+          [VEErrorPanel presentError: problem];
+          return;
+        }
+      [commands addObject: shorten];
     }
   VECommand *command = [commands count] == 1 ? commands[0]
     : [[[VEGroupCommand alloc] initWithName: [commands[0] name]

@@ -103,6 +103,13 @@ int main(void)
              "at a cut the still goes in before the next clip");
   [document.commandStack undo];
 
+  [controller setPlayheadTime: 3.95];
+  [window performSelector: [item action] withObject: item];
+  PASS_EQUAL(Describe(timeline), @"0-4@0, still 4-6@3.95, 6-10@0",
+             "close to a cut it goes to the cut and nothing is split");
+  [document.commandStack undo];
+  PASS_EQUAL(Describe(timeline), @"0-4@0, 4-8@0", "undone in one step");
+
   [controller setPlayheadTime: 9.0];
   PASS(![window validateMenuItem: item], "past the film there is nothing to freeze");
 

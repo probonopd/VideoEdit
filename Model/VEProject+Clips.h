@@ -21,6 +21,9 @@
 
 /* The seconds of its media; 0 for a still. */
 - (double)mediaLengthOfClip:(VEClip *)clip;
+/* The time of the film at which it ends when it is given a length: earlier
+ * when its media is over before that. */
+- (double)endOfClip:(VEClip *)clip withDuration:(double)seconds;
 - (NSSize)pictureSizeOfClip:(VEClip *)clip;
 
 /* Whether the picture has other proportions than the film. */

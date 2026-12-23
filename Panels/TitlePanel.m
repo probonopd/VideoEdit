@@ -11,6 +11,7 @@
 #import "VENumberText.h"
 #import "VEViewerFrameView.h"
 #import "VEAutoMotionPreset.h"
+#import "VEClip+Titles.h"
 #import "VETitleTemplate.h"
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
@@ -175,6 +176,47 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
 #pragma mark - UI Loading
 
+/* Everything of a title but its words. */
+- (void)showLook:(NSDictionary *)payload
+{
+  NSString *fontName = payload[VETitleFontNameKey] ?: @"Helvetica";
+  CGFloat fontSize = [payload[VETitleFontSizeKey] floatValue] ?: 48;
+  [_selectedFont release];
+  _selectedFont = [[NSFont fontWithName: fontName size: fontSize] retain];
+  if (_selectedFont == nil)
+    _selectedFont = [[NSFont boldSystemFontOfSize: fontSize] retain];
+  [self updateFontButtonTitle];
+
+  NSString *textHex = payload[VETitleColorHexKey] ?: @"#FFFFFF";
+  [_selectedTextColor release];
+  _selectedTextColor = [[self colorFromHexString: textHex] retain];
+  [_textColorWell setColor: _selectedTextColor];
+
+  NSString *bgHex = payload[VETitleBackgroundColorHexKey] ?: @"#000000";
+  [_selectedBgColor release];
+  _selectedBgColor = [[self colorFromHexString: bgHex] retain];
+  [_bgColorWell setColor: _selectedBgColor];
+
+  _selectedBgAlpha = [payload[VETitleBackgroundAlphaKey] floatValue] ?: 1.0;
+  _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
+  self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
+
+  [self showBackground: payload[VETitleBackgroundColorHexKey] != nil
+                 plate: [payload[VETitlePlateKey] boolValue]];
+
+  NSNumber *placeX = payload[VETitlePositionXKey];
+  NSNumber *placeY = payload[VETitlePositionYKey];
+  [_positionXSlider setDoubleValue:
+    placeX != nil ? [placeX doubleValue] : 0.5];
+  [_positionYSlider setDoubleValue:
+    placeY != nil ? [placeY doubleValue] : 0.5];
+  [self updatePositionLabel];
+
+  [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
+  [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
+  [self updateFadeLabels];
+}
+
 - (void)loadClipIntoUI:(VEClip *)clip
 {
   if (clip != nil && clip.titlePayload != nil)
@@ -183,44 +225,8 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
       [_textView setString: payload[VETitleTextKey] ?: @""];
 
-      NSString *fontName = payload[VETitleFontNameKey] ?: @"Helvetica";
-      CGFloat fontSize = [payload[VETitleFontSizeKey] floatValue] ?: 48;
-      [_selectedFont release];
-      _selectedFont = [[NSFont fontWithName: fontName size: fontSize] retain];
-      if (_selectedFont == nil)
-        _selectedFont = [[NSFont systemFontOfSize: fontSize] retain];
-      [self updateFontButtonTitle];
-
-      NSString *textHex = payload[VETitleColorHexKey] ?: @"#FFFFFF";
-      [_selectedTextColor release];
-      _selectedTextColor = [[self colorFromHexString: textHex] retain];
-      [_textColorWell setColor: _selectedTextColor];
-
-      NSString *bgHex = payload[VETitleBackgroundColorHexKey] ?: @"#000000";
-      [_selectedBgColor release];
-      _selectedBgColor = [[self colorFromHexString: bgHex] retain];
-      [_bgColorWell setColor: _selectedBgColor];
-
-      _selectedBgAlpha = [payload[VETitleBackgroundAlphaKey] floatValue] ?: 1.0;
-      _selectedAnimationDuration = [payload[VETitleAnimationDurationKey] doubleValue];
-      self.selectedAlignment = payload[VETitleAlignmentKey] ?: @"center";
-
       self.role = payload[VETitleRoleKey];
-      [self showBackground: payload[VETitleBackgroundColorHexKey] != nil
-                     plate: [payload[VETitlePlateKey] boolValue]];
-
-      NSNumber *placeX = payload[VETitlePositionXKey];
-      NSNumber *placeY = payload[VETitlePositionYKey];
-      [_positionXSlider setDoubleValue:
-        placeX != nil ? [placeX doubleValue] : 0.5];
-      [_positionYSlider setDoubleValue:
-        placeY != nil ? [placeY doubleValue] : 0.5];
-      [self updatePositionLabel];
-
-      [_fadeInSlider setDoubleValue: [payload[VETitleFadeInSecondsKey] doubleValue]];
-      [_fadeOutSlider setDoubleValue: [payload[VETitleFadeOutSecondsKey] doubleValue]];
-      [self updateFadeLabels];
-
+      [self showLook: payload];
       _selectedMotionPreset = clip.autoMotionPreset;
     }
   else
@@ -522,43 +528,13 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [self updatePreview];
 }
 
-/* Style sizes are pixels of a 1080-line frame, so a style looks the same
- * on every project format. */
-- (CGFloat)frameSizeForStyleSize:(CGFloat)styleSize
+- (void)applyStyle:(VETitleTemplate *)style
 {
-  return round(styleSize * _frameSize.height / 1080.0);
-}
-
-- (void)applyStyle:(VETitleTemplate *)tmpl
-{
-  CGFloat size = [self frameSizeForStyleSize: tmpl.fontSize];
-  [_selectedFont release];
-  _selectedFont = [[NSFont fontWithName: tmpl.fontName size: size] retain];
-  if (_selectedFont == nil)
-    _selectedFont = [[NSFont boldSystemFontOfSize: size] retain];
-  [self updateFontButtonTitle];
-
-  [_selectedTextColor release];
-  _selectedTextColor = [[self colorFromHexString: tmpl.textColorHex] retain];
-  [_textColorWell setColor: _selectedTextColor];
-
-  [_selectedBgColor release];
-  _selectedBgColor = [[self colorFromHexString: tmpl.backgroundColorHex] retain];
-  [_bgColorWell setColor: _selectedBgColor];
-
-  _selectedBgAlpha = tmpl.backgroundAlpha;
-  _selectedAnimationDuration = tmpl.animationDuration;
-  self.selectedAlignment = tmpl.alignment ?: @"center";
-
-  [self showBackground: tmpl.hasBackground plate: tmpl.hasPlate];
-
-  [_positionXSlider setDoubleValue: tmpl.positionX];
-  [_positionYSlider setDoubleValue: tmpl.positionY];
-  [self updatePositionLabel];
-
-  [_fadeInSlider setDoubleValue: tmpl.fadeIn];
-  [_fadeOutSlider setDoubleValue: tmpl.fadeOut];
-  [self updateFadeLabels];
+  VEClip *title = [VEClip titleWithText: [_textView string]
+                                seconds: kTitleSeconds
+                                  style: style
+                            frameHeight: _frameSize.height];
+  [self showLook: title.titlePayload];
 }
 
 - (void)showBackground:(BOOL)background plate:(BOOL)plate

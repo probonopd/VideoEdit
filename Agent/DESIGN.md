@@ -123,9 +123,12 @@ A dry run runs the same builders on `projectWithPlist:` of the project's
 plist (it returns +1) and touches neither the film nor its stack, library or
 files. Not `-[VEProject copy]`, which drops subtitles.
 
-What so far takes the selection or the playhead becomes a function that takes
-clips and times, in Commands/ or Model/, tested there. The menus change over
-to it when the other work on the controllers is merged, not before.
+An edit is a function that takes clips and times, in Commands/ or Model/, and
+is tested there. The menus, the inspector and the panels find out which clips
+and times the user means and call the same function, so that an edit does the
+same whoever asks for it. The largest request that is measured, 200 operations
+on 80 clips, takes 0.16 s, its dry run the same and its undo 0.03 s
+(`t_Controllers_AgentEdits` fails above 0.25 s of processor time).
 
 The times of one request mean the film as it was read, its revision, before
 the first operation. `VEAgentRun` keeps a `VETimeMap` of the storyline and one
@@ -140,9 +143,9 @@ The schema of `apply_changes` is read in every conversation and is held below
 editing in short and names the others with a sentence; `list_choices` with
 `operations` gives all parameters of an operation.
 
-`setSpeed` takes the sound along that was recorded with a clip
-(`-[VEProject soundsRecordedWithClip:]`) when it lies within the clip, else a
-warning says what to cut first. `cutPauses` for a clip of the storyline cuts
+`setSpeed` is `VESpeedCommand`, the same as in the menu and the inspector: the
+sound that was recorded with a clip (`-[VEProject soundsRecordedWithClip:]`)
+plays as fast, cut at the ends of the clip where it is longer. `cutPauses` for a clip of the storyline cuts
 that clip and the sounds recorded with it, and music goes on under the cuts.
 For a voice on a sound track it cuts all tracks (`VERemoveRangeCommand`),
 because the pictures were put to its words.
