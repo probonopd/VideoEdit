@@ -444,6 +444,11 @@ moment of the picture that it began with, not to its number of seconds:
 * captions of shortcuts are taken out with their moment
 * without any picture left, everything stays where it is
 
+A range that is taken out of all tracks (Ripple Delete Range) also cuts what
+lies there on the other tracks, and the rest moves up by the same time. Lift
+Range takes the same out and moves nothing: the storyline gets a black gap
+there, markers stay, and subtitles lose what they had in the range.
+
 All of it is one step for undo. It happens in `VETimelineCommand` (markers and
 subtitles, `-moveNotes:`) and `VEPictureTies` (clips); both ask `VETimeMap`.
 

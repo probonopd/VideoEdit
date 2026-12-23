@@ -22,6 +22,7 @@ NSString * const VETitleAlignmentKey = @"alignment";
 NSString * const VETitlePlateKey = @"plate";
 NSString * const VETitleRoleKey = @"role";
 NSString * const VETitleRoleKeystroke = @"keystroke";
+NSString * const VETitleRoleGap = @"gap";
 NSString * const VETitlePositionXKey = @"position-x";
 NSString * const VETitlePositionYKey = @"position-y";
 NSString * const VETitleFadeInSecondsKey = @"fadeInSeconds";
@@ -171,6 +172,23 @@ NSString * const VETitleAnimationDurationKey = @"animationDuration";
 - (BOOL)isTitleClip
 {
   return _assetID == nil;
+}
+
++ (instancetype)gapWithDuration:(double)seconds
+{
+  VEClip *gap = [self titleClipWithText: @"" durationSeconds: seconds];
+  NSMutableDictionary *payload =
+    [[gap.titlePayload mutableCopy] autorelease];
+  payload[VETitleRoleKey] = VETitleRoleGap;
+  gap.titlePayload = payload;
+  return gap;
+}
+
+- (BOOL)isGap
+{
+  return [self isTitleClip]
+    && [_titlePayload[VETitleRoleKey] isEqual: VETitleRoleGap]
+    && [_titlePayload[VETitleTextKey] length] == 0;
 }
 
 - (double)sourceDuration

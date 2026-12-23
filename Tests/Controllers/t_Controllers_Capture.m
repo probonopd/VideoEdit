@@ -483,7 +483,8 @@ static void CheckFailure(VideoDocument *document, VECapturePanel *panel)
   expectsProblem = NO;
   PASS(problems == 1 && [document.project.assets count] == before + 1,
        "a recorder that is killed leaves what it had, and that is said");
-  PASS([[[[document windowControllers] lastObject] window] isVisible],
+  PASS([[(NSWindowController *)[[document windowControllers] lastObject]
+          window] isVisible],
        "and VideoEdit is back");
 }
 

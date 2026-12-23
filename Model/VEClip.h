@@ -30,6 +30,8 @@ extern NSString * const VETitlePlateKey;
  * shortcut, absent for a title the user wrote. */
 extern NSString * const VETitleRoleKey;
 extern NSString * const VETitleRoleKeystroke;
+/* An empty place on the storyline: see -isGap. */
+extern NSString * const VETitleRoleGap;
 /* Where the title sits in the frame, as fractions of its width and
  * height, measured from the left and from the top; the middle of the
  * text goes there. Absent means the middle of the frame, which is where
@@ -191,6 +193,11 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
 - (void)restoreFromSerializedRepresentation:(NSDictionary *)dict;
 
 - (BOOL)isTitleClip;
+
+/* Black that keeps a place on the storyline free, which cannot be empty. It
+ * is a title without a text, and becomes a title when it is given one. */
++ (instancetype)gapWithDuration:(double)seconds;
+- (BOOL)isGap;
 
 /* (sourceOut - sourceIn). */
 - (double)sourceDuration;
