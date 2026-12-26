@@ -138,7 +138,7 @@ static NSString *VEProxyName(VEMediaAsset *asset)
 {
   (void)asset;
   /* The name says nothing about what is in the file: a film with sound
-   * that a QuickTime file cannot hold has a Matroska file as proxy. */
+   * that a MOV file cannot hold has a Matroska file as proxy. */
   return [[[self proxyCacheDirectory] stringByAppendingPathComponent: name]
     stringByAppendingPathExtension: @"mov"];
 }

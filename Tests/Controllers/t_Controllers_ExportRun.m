@@ -276,7 +276,7 @@ int main(void)
   Choose(panel, @"presetPopup", @"Custom");
   NSArray *formats = @[
     @[ @"WebM", @"VP9", @"webm", @"vp9x640x360 opus,48000 5 s" ],
-    @[ @"QuickTime MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac,48000 5 s" ],
+    @[ @"MOV", @"H.265/HEVC", @"mov", @"hevcx640x360 aac,48000 5 s" ],
     @[ @"Matroska MKV", @"H.264", @"mkv", @"h264x640x360 aac,48000 5 s" ] ];
   VETimelineMarker *marker = [VETimelineMarker markerWithTime: 1.0
                                                         label: @"Am Strand"

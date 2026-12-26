@@ -31,7 +31,7 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
 @synthesize started = _started;
 @synthesize progress = _progress;
 
-+ (BOOL)quickTimeHoldsAudioCodecs:(NSArray<NSString *> *)codecs
++ (BOOL)movHoldsAudioCodecs:(NSArray<NSString *> *)codecs
 {
   for (NSString *codec in codecs)
     if (![codec hasPrefix: @"pcm_"]
@@ -201,11 +201,11 @@ static NSError *VEProxyError(NSInteger code, NSString *text)
   for (NSString *line in [sounds ?: @"" componentsSeparatedByString: @"\n"])
     if ([line length] > 0)
       [codecs addObject: line];
-  BOOL quickTime = [VEProxyGenerator quickTimeHoldsAudioCodecs: codecs];
+  BOOL mov = [VEProxyGenerator movHoldsAudioCodecs: codecs];
   NSArray *arguments = [VEProxyGenerator argumentsForFile: _source
                                           framesPerSecond: _framesPerSecond
                                                colorSpace: colors
-                                                 matroska: !quickTime
+                                                 matroska: !mov
                                                    toPath: part];
   NSTask *task = [[NSTask new] autorelease];
   /* The user's work comes first on every processor. */

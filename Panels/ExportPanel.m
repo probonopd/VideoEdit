@@ -1011,7 +1011,7 @@ static NSString *BitrateText(NSInteger kbps)
   general.labelsFillBackground = NO;
   CGFloat fieldWidth = NSWidth(paneFrame) - paneInset - [general controlX];
 
-  _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"MP4"), @"WebM", _(@"QuickTime MOV"), _(@"Matroska MKV")]
+  _formatPopup = [[VEDialogLayout popUpButtonWithItems: @[_(@"MP4"), @"WebM", _(@"MOV"), _(@"Matroska MKV")]
                                                  width: popupWidth] retain];
   [_formatPopup selectItemAtIndex: 0];
   [_formatPopup setTarget: self];

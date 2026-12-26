@@ -170,7 +170,7 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
  * level beyond normal. Applied before volume in the MLT filter chain. */
 @property (nonatomic, assign) double audioGain;
 
-/* Color label for visual categorization (Final Cut Pro-style). Hex string
+/* Color label for visual categorization. Hex string
  * without "#", e.g. "FF0000" for red, or nil/empty for no label. */
 @property (nonatomic, copy) NSString *colorLabelHex;
 

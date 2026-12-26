@@ -353,7 +353,7 @@ int main(void)
          isEqualToString: @"540,960"],
        "which is upright itself, 540 wide (%s)", [shape UTF8String]);
 
-  /* Sound that a QuickTime file cannot hold. */
+  /* Sound that a MOV file cannot hold. */
   NSString *other = made(@"other.mkv",
     @"-f lavfi -i testsrc2=s=1280x720:r=30:d=2 -f lavfi -i sine=f=440:d=2 "
     @"-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a libvorbis");

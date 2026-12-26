@@ -115,7 +115,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 - [x] All File menu actions wired (New/Open/Save/Save As)
 
 ### Phase 10 - Export [done]
-- [x] ExportPanel: presets (Web/HD/FullHD/4K/iPhone/iPhoneHD/iPad/iPadPro/AndroidPhoneHD/AndroidPhoneFHD/AndroidTablet/Custom)
+- [x] ExportPanel: presets (Web/HD/FullHD/4K/PhoneSD/PhoneHD/TabletSD/TabletHD/AndroidPhoneHD/AndroidPhoneFHD/AndroidTablet/Custom)
 - [x] Background export via VEExportTask (melt NSTask)
 - [x] Progress panel with cancel, elapsed, ETA
 - [x] Reveal output button
