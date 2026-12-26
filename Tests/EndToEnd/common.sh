@@ -191,7 +191,8 @@ launch_app() {
   # gets the same process number.
   for socket in /tmp/driveui.*.sock; do
     number=${socket#/tmp/driveui.}; number=${number%.sock}
-    [ ! -S "$socket" ] || kill -0 "$number" 2>/dev/null || rm -f "$socket"
+    # ps and sudo: kill and rm are refused on what another user owns.
+    [ ! -S "$socket" ] || ps -p "$number" >/dev/null 2>&1 || sudo rm -f "$socket"
   done
   (as_user env ${E2E_PRELOAD:+LD_PRELOAD=$E2E_PRELOAD} \
     VE_AUDIO_OUTPUT_DEVICE=none ${E2E_ENV:-} sh -c \
