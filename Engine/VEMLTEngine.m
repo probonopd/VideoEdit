@@ -1699,9 +1699,9 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
 
 #pragma mark - Synchronization
 
-/* Bottom to top: the storyline, overlays from the lowest row upwards (the
- * reverse of the display order, where newer overlays sit on top), title
- * tracks, then audio tracks, which composite nothing. */
+/* Bottom to top: the storyline, overlays and then title tracks from the
+ * lowest row upwards (the reverse of the display order), then audio tracks,
+ * which composite nothing. */
 - (NSArray<VETrack *> *)compositeOrderForTimeline:(VETimeline *)timeline
 {
   NSMutableArray<VETrack *> *order = [NSMutableArray array];

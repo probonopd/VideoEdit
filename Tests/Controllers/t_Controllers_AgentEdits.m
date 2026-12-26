@@ -239,7 +239,7 @@ static void testClips(void)
   Refused(@{ @"op": @"addClips", @"media": @[ @"photo" ], @"at": @23,
              @"track": @"V2" }, @"another clip lies from 21 s to 25 s");
   Refused(@{ @"op": @"addClips", @"media": @[ @"photo" ], @"at": @1,
-             @"track": @"V9" }, @"one of the tracks V2, V1, A1, T1");
+             @"track": @"V9" }, @"one of the tracks T1, V2, V1, A1");
   Refused(@{ @"op": @"addClips", @"media": @[ @"photo", @"song" ] },
           @"different tracks");
   Refused(@{ @"op": @"addClips", @"media": @[ @"dogs" ], @"to": @61 },

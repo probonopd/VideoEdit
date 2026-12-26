@@ -45,8 +45,11 @@ int main(void)
 
     PASS([[layout tracksTopToBottom] isEqual: [tl tracksInDisplayOrder]],
          "rows follow the timeline's display order");
-    PASS([layout yForTrack: overlay2] == 0.0, "the newest overlay is the top row");
-    PASS([layout yForTrack: overlay] == overlay2.effectiveHeight + gap,
+    VETrack *titles = [tl trackForKind: VETrackKindTitles];
+    CGFloat below = titles.effectiveHeight + gap;
+    PASS([layout yForTrack: titles] == 0.0, "the titles are the top row");
+    PASS([layout yForTrack: overlay2] == below, "then the newest overlay");
+    PASS([layout yForTrack: overlay] == below + overlay2.effectiveHeight + gap,
          "the first overlay moves down by one row");
 
     CGFloat total = 0.0;

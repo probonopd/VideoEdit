@@ -41,9 +41,9 @@
 /* Returns the track with the given uniqueID, or nil. */
 - (VETrack *)trackWithID:(NSString *)trackID;
 
-/* Top to bottom: overlays with the newest on top (they composite like
- * layers), then the storyline, music tracks and title tracks in creation
- * order. */
+/* Top to bottom as the picture is stacked, so that what covers something
+ * stands above it: title tracks, then overlays, the newest of each on top.
+ * Below them the storyline and the music tracks in creation order. */
 - (NSArray<VETrack *> *)tracksInDisplayOrder;
 
 /* Short row name: V1 is the storyline and overlays count up from it

@@ -129,7 +129,8 @@ int main(void)
   /* --- Tab goes through M and S of the tracks --- */
   delegate->pressed = [NSMutableArray array];
   [window makeFirstResponder: view];
-  NSString *top = [[[view.layout tracksTopToBottom] firstObject] uniqueID];
+  /* The titles' row is above it and has no switches. */
+  NSString *top = [[[view.layout tracksTopToBottom] objectAtIndex: 1] uniqueID];
   [view keyDown: keyEvent(view, NSTabCharacter, 0)];
   [view keyDown: keyEvent(view, ' ', 0)];
   [view keyDown: keyEvent(view, NSTabCharacter, 0)];

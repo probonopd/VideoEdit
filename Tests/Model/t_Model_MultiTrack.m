@@ -54,7 +54,7 @@ int main(void)
     PASS(copied != nil && copied != extra, "a timeline copy has a distinct track with the same uniqueID");
   }
 
-  /* --- display order: added overlays stack above, added audio below --- */
+  /* --- display order: rows stack like the layers of the picture --- */
   {
     VETimeline *tl = [[VETimeline new] autorelease];
     VETrack *overlay = [tl trackForKind: VETrackKindOverlay];
@@ -62,15 +62,19 @@ int main(void)
     VETrack *music = [tl trackForKind: VETrackKindMusic];
     VETrack *titles = [tl trackForKind: VETrackKindTitles];
 
-    NSArray *defaults = @[ overlay, main, music, titles ];
-    PASS([[tl tracksInDisplayOrder] isEqual: defaults], "default display order is overlay, main, music, titles");
+    NSArray *defaults = @[ titles, overlay, main, music ];
+    PASS([[tl tracksInDisplayOrder] isEqual: defaults], "default display order is titles, overlay, main, music");
 
     VETrack *overlay2 = [tl addTrackOfKind: VETrackKindOverlay
                                  mediaType: VETrackMediaTypeVideo];
     VETrack *music2 = [tl addTrackOfKind: VETrackKindMusic
                                mediaType: VETrackMediaTypeAudio];
-    NSArray *expected = @[ overlay2, overlay, main, music, music2, titles ];
-    PASS([[tl tracksInDisplayOrder] isEqual: expected], "an added overlay goes on top, added music below the first");
+    VETrack *titles2 = [tl addTrackOfKind: VETrackKindTitles
+                                mediaType: VETrackMediaTypeVideo];
+    NSArray *expected = @[ titles2, titles, overlay2, overlay, main, music,
+                           music2 ];
+    PASS([[tl tracksInDisplayOrder] isEqual: expected],
+         "added titles and overlays go on top, added music below the first");
   }
 
   /* --- names users can tell rows apart by --- */

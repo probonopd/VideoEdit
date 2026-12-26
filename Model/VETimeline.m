@@ -108,14 +108,18 @@ static const double VEEps = 1e-9;
 - (NSArray<VETrack *> *)tracksInDisplayOrder
 {
   NSMutableArray *order = [NSMutableArray arrayWithCapacity: [_tracks count]];
-  for (VETrack *t in [_tracks reverseObjectEnumerator])
+  const VETrackKind layers[] = { VETrackKindTitles, VETrackKindOverlay };
+  for (NSUInteger i = 0; i < sizeof(layers) / sizeof(layers[0]); i++)
     {
-      if (t.kind == VETrackKindOverlay)
-        [order addObject: t];
+      for (VETrack *t in [_tracks reverseObjectEnumerator])
+        {
+          if (t.kind == layers[i])
+            {
+              [order addObject: t];
+            }
+        }
     }
-  const VETrackKind below[] = {
-    VETrackKindMain, VETrackKindMusic, VETrackKindTitles
-  };
+  const VETrackKind below[] = { VETrackKindMain, VETrackKindMusic };
   for (NSUInteger i = 0; i < sizeof(below) / sizeof(below[0]); i++)
     {
       for (VETrack *t in _tracks)
