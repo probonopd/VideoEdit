@@ -11,6 +11,8 @@ const int VoiceEnhanceSampleRate = 48000;
 
 /* The noise reduction hands out its sound one block late. */
 static const int kNoiseReductionDelay = 480;
+/* The spectral subtraction hands out its sound this much later. */
+static const int kSpectralDelay = 1200;
 /* The expander hears a word this many milliseconds before it comes, and
  * is open when it begins. */
 static const int kExpanderAhead = 30;
@@ -29,6 +31,7 @@ static const double kNoDifference = 30.0;
 /* What the presets differ in. */
 typedef struct
 {
+  double spectralReduction; // dB the steady noise is lowered by
   double noiseMix;          // 1: the original is not heard at all
   double expanderRange;     // dB the pauses are lowered by
   double levelerGain;       // factor, the most a quiet part is raised by
@@ -38,9 +41,9 @@ typedef struct
 } VoiceEnhanceNumbers;
 
 static const VoiceEnhanceNumbers kNumbers[] = {
-  { 0.90, -12.0,  4.0, 2.0, -18.0, 2.0 },
-  { 0.95, -15.0,  6.0, 2.0, -20.0, 3.0 },
-  { 1.00, -18.0, 10.0, 3.0, -20.0, 4.0 }
+  { 12.0, 0.90, -12.0,  4.0, 2.0, -18.0, 2.0 },
+  { 18.0, 0.95, -15.0,  6.0, 2.0, -20.0, 3.0 },
+  { 24.0, 1.00, -18.0, 10.0, 3.0, -20.0, 4.0 }
 };
 
 /* Always with a point, whatever the locale. */
@@ -90,6 +93,16 @@ static NSString *Number(double value)
       if ([modelPath length] == 0)
         [NSException raise: NSInvalidArgumentException
                     format: @"Noise reduction needs the path of a model"];
+      /* The network leaves a steady hiss under the voice, which the later
+       * gain makes loud; spectral subtraction takes most of it first. A
+       * voice has little above 12 kHz, a cheap microphone much noise. */
+      [filters addObject: @"lowpass=f=12000"];
+      [filters addObject:
+        [NSString stringWithFormat: @"apad=pad_len=%d", kSpectralDelay]];
+      [filters addObject:
+        [NSString stringWithFormat: @"afftdn=nr=%@:nf=-52:tn=1",
+                  Number(numbers.spectralReduction)]];
+      [filters addObject: [self filterToTakeBack: kSpectralDelay]];
       [filters addObject:
         [NSString stringWithFormat: @"apad=pad_len=%d", kNoiseReductionDelay]];
       [filters addObject:

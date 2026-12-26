@@ -253,8 +253,15 @@ static const double kBetweenMoves = 0.15;
         @"-map", @"0:v",
         @"-filter:v", [self pictureFilterForSetup: setup],
         /* Fast enough for any machine, good enough for the finest text;
-         * the file is large, but it is not what is given away. */
-        @"-c:v", @"libx264", @"-preset", @"ultrafast", @"-crf", @"16",
+         * the file is large, but it is not what is given away.
+         * No pictures are held back (zerolatency): FFmpeg stops reading
+         * sound that is ahead of the picture, and JACK's small buffer then
+         * loses it. That tuning also marks the rate as fixed in the header,
+         * which the export's encoder does not: smart copy needs the two
+         * headers to be alike. */
+        @"-c:v", @"libx264", @"-preset", @"ultrafast",
+        @"-tune", @"zerolatency", @"-x264-params", @"force-cfr=0",
+        @"-crf", @"16",
         @"-g", distance,
         @"-color_primaries", @"bt709", @"-color_trc", @"bt709",
         @"-colorspace", @"bt709", @"-color_range", @"tv" ]];
@@ -282,6 +289,10 @@ static const double kBetweenMoves = 0.15;
       [arguments addObjectsFromArray: @[
         @"-map", [NSString stringWithFormat: @"%d:a", input],
         @"-filter:a", filter, @"-c:a", @"flac" ]];
+      /* One speaker, one channel: the two capsules of a built-in microphone
+       * would sound like a stereo that is not there. */
+      if ([sound[1] isEqualToString: kVoice])
+        [arguments addObjectsFromArray: @[ @"-ac", @"1" ]];
       [arguments addObjectsFromArray: container];
       [arguments addObject: PartPath(folder, number, sound[1])];
       [numbers addObject: @(input)];

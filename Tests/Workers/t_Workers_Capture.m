@@ -302,6 +302,87 @@ static void CheckRefusals(void)
 }
 
 /* The number of frames and whether they are evenly spaced. */
+/* The share of the samples that are silent, in pieces too long to be part
+ * of a tone. */
+static double SilentShare(NSString *path)
+{
+  NSString *raw = [folder stringByAppendingPathComponent: @"sound.raw"];
+  system([[NSString stringWithFormat: @"ffmpeg -nostdin -v error -y -i '%@' "
+    @"-ac 1 -f f32le '%@'", path, raw] UTF8String]);
+  NSData *data = [NSData dataWithContentsOfFile: raw];
+  [[NSFileManager defaultManager] removeItemAtPath: raw error: NULL];
+  const float *samples = [data bytes];
+  NSUInteger count = [data length] / sizeof(float);
+  NSUInteger silent = 0, run = 0;
+  /* The tone takes a moment to reach the recording. */
+  for (NSUInteger i = 48000 / 2; i < count; i++)
+    {
+      run = samples[i] == 0.0f ? run + 1 : 0;
+      if (run == 480)
+        silent += run;
+      else if (run > 480)
+        silent++;
+    }
+  return count > 48000 ? (double)silent / count : 1.0;
+}
+
+static int Channels(NSString *path)
+{
+  NSString *list = [folder stringByAppendingPathComponent: @"channels"];
+  system([[NSString stringWithFormat: @"ffprobe -v error -show_entries "
+    @"stream=channels -of csv=p=0 '%@' > '%@'", path, list] UTF8String]);
+  int channels = [[NSString stringWithContentsOfFile: list
+    encoding: NSUTF8StringEncoding error: NULL] intValue];
+  [[NSFileManager defaultManager] removeItemAtPath: list error: NULL];
+  return channels;
+}
+
+/* The encoder of the picture must not hold pictures back: FFmpeg then stops
+ * reading the sound until the picture has caught up, and JACK's small buffer
+ * overflows meanwhile. */
+static void CheckSoundBesidePicture(void)
+{
+  if (![VEJackLink isBuiltIn]
+      || [VEToolLocator pathOfExecutable: @"jackd"] == nil)
+    return;
+  NSTask *server = Launch(@"jackd", @[ @"--no-realtime",
+    @"-n", [NSString stringWithUTF8String: getenv("JACK_DEFAULT_SERVER")],
+    @"-d", @"dummy", @"-r", @"48000", @"-p", @"512" ]);
+  for (int i = 0; i < 50 && ![VEJackLink canPlay]; i++)
+    usleep(100000);
+  NSTask *player = Launch(@"melt", @[ @"tone:", @"out=2000",
+                                      @"-consumer", @"jack" ]);
+  sleep(1);
+  VECaptureSetup *setup =
+    Setup([VECaptureSource availableSources][0]);
+  setup.computerSound = [VESoundInput computerSound];
+  setup.microphone = [[VESoundInput microphones] firstObject];
+  VECaptureSession *session = [[[VECaptureSession alloc]
+    initWithSetup: setup
+             path: [folder stringByAppendingPathComponent: @"Heard"]]
+    autorelease];
+  NSError *error = nil;
+  PASS([session start: &error], "a screen is recorded with sound (%s)",
+       error ? [[error localizedDescription] UTF8String] : "-");
+  while ([session elapsed] < 4.0)
+    [NSThread sleepForTimeInterval: 0.01];
+  VERecording *recording = [session finish: &error];
+  double share = SilentShare(recording.computerSoundPath);
+  PASS(share < 0.01, "the sound beside a picture has no gaps (%.0f %%)",
+       share * 100.0);
+  /* The two sides of a microphone pair differ a little, which sounds like
+   * a stereo that is not there. */
+  int voice = Channels(recording.voicePath);
+  int heard = Channels(recording.computerSoundPath);
+  PASS(voice == 1 && heard == 2,
+       "the voice is mono, the computer's sound stereo (%d, %d)",
+       voice, heard);
+  [player terminate];
+  [player waitUntilExit];
+  [server terminate];
+  [server waitUntilExit];
+}
+
 static NSUInteger Frames(NSString *path, BOOL *even)
 {
   NSString *list = [folder stringByAppendingPathComponent: @"list"];
@@ -569,6 +650,7 @@ int main(int argc, char **argv)
   CheckCrash();
   CheckLostMicrophone();
   CheckWindows();
+  CheckSoundBesidePicture();
   [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
   [arp release];
   return 0;

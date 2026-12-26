@@ -10,7 +10,7 @@ purpose), and nothing else. Objective-C with manual retain/release.
 | Stage | FFmpeg filter | Purpose |
 | --- | --- | --- |
 | High-Pass Filter | `highpass` | rumble below 80 Hz |
-| Noise Reduction | `arnndn` | RNNoise, a small neural network that knows speech from noise |
+| Noise Reduction | `lowpass`, `afftdn`, `arnndn` | nothing above 12 kHz; steady hiss by spectral subtraction; then RNNoise, a small neural network that knows speech from noise |
 | Expander | `sidechaingate` | lowers the pauses; hears each word 30 ms ahead, so none loses its beginning |
 | Leveler | `dynaudnorm` | slow changes of level, over several seconds |
 | Compressor | `acompressor` | loud and quiet words |

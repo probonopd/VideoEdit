@@ -10,7 +10,7 @@ const NSInteger VoiceEnhanceStageCount = 8;
 
 /* To be raised with every change to the numbers or the order of the
  * stages: whoever keeps processed sound finds it by the identifier. */
-static const int kSoundVersion = 1;
+static const int kSoundVersion = 2;
 
 static NSString * const kPresetKey = @"preset";
 static NSString * const kOffKey = @"off";

@@ -222,6 +222,9 @@ it after changes to the recording, the queue or the recognizer.
 - One ffmpeg writes picture, voice and computer sound into separate files
   whose times count from the same moment (`VECaptureSession`). Never start one
   per stream: their clocks drift apart by the time each takes to start.
+- The picture's encoder must not hold frames back (`-tune zerolatency`):
+  FFmpeg stops reading a sound that is ahead of the picture, and JACK's
+  buffer of a sixth of a second overflows, which leaves regular gaps.
 - Beside `Screen Recording <time>.mkv` lies `Screen Recording <time>.events`
   with the clicks and shortcuts (`VEInputEvents`). Text that is typed must
   never get there, nor into a log; `t_Model_InputEvents` and `record.sh` check.

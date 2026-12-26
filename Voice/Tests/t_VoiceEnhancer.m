@@ -95,6 +95,22 @@ int main(void)
   VoiceTestSound *original = [VoiceTestSound soundOfFile: clean];
   VoiceTestSound *before = [VoiceTestSound soundOfFile: noisy];
 
+  /* The neural network leaves much of a hiss under the voice. Above the
+   * voice there is nothing else, so it shows there. */
+  START_SET("hiss under the voice")
+    NSString *mix = @"anoisesrc=r=48000:a=0.05:s=7[n];[0:a]aresample=48000[v];"
+                    @"[v][n]amix=inputs=2:duration=first:normalize=0";
+    [VoiceTestSound runFFmpeg: @[ @"-y", @"-i", clean, @"-filter_complex", mix,
+      PathNamed(@"hissing.wav") ]];
+    Enhanced(PathNamed(@"hissing.wav"), medium);
+    [VoiceTestSound runFFmpeg: @[ @"-y", @"-i", PathNamed(@"out.wav"),
+      @"-af", @"highpass=f=15000,highpass=f=15000", PathNamed(@"high.wav") ]];
+    VoiceTestSound *high =
+      [VoiceTestSound soundOfFile: PathNamed(@"high.wav")];
+    double hiss = [high levelFrom: times[0][0] to: times[0][1]];
+    PASS(hiss < -55.0, "it has %.1f dB", hiss);
+  END_SET("hiss under the voice")
+
   START_SET("a noisy recording")
     double spreadBefore, pauseBefore;
     Measure(before, times, &spreadBefore, &pauseBefore);
