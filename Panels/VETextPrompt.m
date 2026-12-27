@@ -17,7 +17,7 @@
 {
   NSWindow *panel =
     [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0,
-                                                     METRICS_WIN_MIN_WIDTH, 100)
+                                                     METRICS_ALERT_MIN_WIDTH, 100)
                                styleMask: NSTitledWindowMask
                                  backing: NSBackingStoreBuffered
                                    defer: NO];
@@ -32,7 +32,7 @@
                                     left: METRICS_CONTENT_SIDE_MARGIN
                               labelWidth: labelWidth];
 
-  CGFloat fieldWidth = METRICS_WIN_MIN_WIDTH - 2 * METRICS_CONTENT_SIDE_MARGIN
+  CGFloat fieldWidth = METRICS_ALERT_MIN_WIDTH - 2 * METRICS_CONTENT_SIDE_MARGIN
                        - labelWidth - METRICS_SPACE_8;
   NSTextField *field = [VEDialogLayout textFieldWithWidth: fieldWidth];
   [field setStringValue: text ?: @""];

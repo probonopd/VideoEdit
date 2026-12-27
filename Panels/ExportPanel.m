@@ -1286,7 +1286,7 @@ static NSString *BitrateText(NSInteger kbps)
 
 - (void)buildProgressWindow
 {
-  const CGFloat contentWidth = METRICS_WIN_MIN_WIDTH;
+  const CGFloat contentWidth = METRICS_ALERT_MIN_WIDTH;
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
   const CGFloat halfWidth = floor((innerWidth - METRICS_SPACE_8) / 2);
 

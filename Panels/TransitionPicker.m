@@ -258,7 +258,7 @@
   const CGFloat previewHeight = 60;
   const CGFloat sliderWidth = 200;
   const CGFloat valueWidth = 40;
-  const CGFloat contentWidth = METRICS_WIN_MIN_WIDTH;
+  const CGFloat contentWidth = METRICS_ALERT_MIN_WIDTH;
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
   NSMutableArray *tiles = [NSMutableArray array];
   for (NSString *offered in [VETransitionModel offeredTransitionIDs])

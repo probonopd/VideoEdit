@@ -61,7 +61,7 @@ static const NSTimeInterval kProgressInterval = 0.25;
 
 - (void)buildWindow
 {
-  const CGFloat width = METRICS_WIN_MIN_WIDTH;
+  const CGFloat width = METRICS_ALERT_MIN_WIDTH;
   const CGFloat innerWidth = width - METRICS_CONTENT_SIDE_MARGIN * 2;
   _window = [[NSWindow alloc]
     initWithContentRect: NSMakeRect(0, 0, width, 100)
