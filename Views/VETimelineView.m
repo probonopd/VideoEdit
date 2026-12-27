@@ -240,6 +240,14 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   return YES;                   // track rows are laid out top-down
 }
 
+/* Whoever comes back from the Mixer or another panel wants to go on working,
+ * not to click once more for the window's sake. */
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  (void)event;
+  return YES;
+}
+
 - (BOOL)acceptsFirstResponder
 {
   return YES;

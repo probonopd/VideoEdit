@@ -133,9 +133,9 @@ static const NSUInteger kFewestContents = 5;
          @"than the film, click it there and choose %@."),
        @[ @[ playback, _(@"Go to Start") ], @[ _(@"Add") ],
           @[ clip, _(@"End with Film") ] ] ],
-    @[ _(@"9. Audio Ducking: If somebody speaks in the film, click the music "
-         @"in the timeline and switch on %@ in the inspector at the right. "
-         @"The music then becomes quieter by itself while there is speech."),
+    @[ _(@"9. Audio Ducking: If somebody speaks in the film, click the clip "
+         @"with the voice and switch on %@ in the inspector at the right. "
+         @"The music is then quieter as long as that clip lasts."),
        @[ @[ _(@"Audio Ducking") ] ] ],
     @[ _(@"10. Export: %@ keeps the project, so that you can go on working on "
          @"it. To get a video file that others can watch, choose %@. Say "
@@ -376,9 +376,9 @@ static const NSUInteger kFewestContents = 5;
           @[ clip, volume, _(@"Mute") ],
           @[ clip, volume, _(@"Reset Volume") ] ] ],
     @[ _(@"Make the music quieter while somebody speaks"),
-       _(@"Click the music in the timeline and switch on %@ in the inspector. "
-         @"Ducking lowers the music by itself as long as there is speech and "
-         @"lets it come back afterwards."),
+       _(@"Click the clip with the voice, not the music, and switch on %@ in "
+         @"the inspector. Ducking lowers the music and all other sound as "
+         @"long as that clip lasts and lets it come back afterwards."),
        @[ @[ _(@"Audio Ducking") ] ] ],
     @[ _(@"Make a spoken recording clear"),
        _(@"Click the clip and choose %@. Noise becomes quieter, and quiet and "

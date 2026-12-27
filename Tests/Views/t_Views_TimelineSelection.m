@@ -72,6 +72,8 @@ int main(void)
   view.selectedClipIDs = @[ clip.uniqueID ];
   [view mouseDown: clickInView(view, empty)];
   [view mouseUp: clickInView(view, empty)];
+  PASS([view acceptsFirstMouse: clickInView(view, empty)],
+       "the click that comes back from a panel does its work already");
   PASS([view.selectedClipIDs count] == 0, "clicking empty space deselects");
   PASS(delegate->changes == 1, "and tells the delegate the selection changed");
 

@@ -66,7 +66,10 @@ static const NSUInteger kTextSizeCount = 4;
     [[[NSView alloc] initWithFrame: [_tabs contentRect]] autorelease];
   VEDialogLayout *layout =
     [[[VEDialogLayout alloc] initWithView: view left: kPaneInset
-                               labelWidth: 140] autorelease];
+      labelWidth: [VEDialogLayout widthOfLabels:
+        @[ _(@"Resolution:"), _(@"Frame Rate:"), _(@"Proxies:"),
+           _(@"Autosave After:"), _(@"Text Size:"), _(@"Stop Recording:"),
+           _(@"Pause Recording:") ]]] autorelease];
   layout.labelsFillBackground = NO;
   NSTabViewItem *item =
     [[[NSTabViewItem alloc] initWithIdentifier: identifier] autorelease];

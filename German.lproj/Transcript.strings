@@ -152,7 +152,6 @@
 "Whether the speech in recordings is recognized by itself, with which model and in which language" = "Ob Sprache in Aufnahmen von selbst erkannt wird, mit welchem Modell und in welcher Sprache";
 "Writes another word in the transcript. The film stays as it is." = "Schreibt ein anderes Wort in das Transkript. Der Film bleibt, wie er ist.";
 "Writes down what is said in the film. This takes a while; you can go on working." = "Schreibt auf, was im Film gesagt wird. Das dauert eine Weile; Sie können dabei weiterarbeiten.";
-"Writes down what was said in a recording as soon as it has ended, in the background and on this computer. Without it choose Recognize Speech in the Speech menu when you need it." = "Schreibt auf, was in einer Aufnahme gesagt wurde, sobald sie beendet ist, im Hintergrund und auf diesem Computer. Ohne diese Einstellung wählen Sie „Sprache erkennen“ im Menü „Sprache“, wenn Sie es brauchen.";
 "[%.1f s]" = "[%.1f s]";
 "[%d:%02d min]" = "[%d:%02d min]";
 "at least 2 seconds" = "mindestens 2 Sekunden";
@@ -163,3 +162,4 @@
 "Balanced" = "Ausgewogen";
 "Accurate" = "Genau";
 "Most Accurate" = "Am genauesten";
+"Writes down what was said in a recording as soon as it has ended, in the background and on this computer. Without it choose Timeline > Speech > Recognize Speech when you need it." = "Schreibt auf, was in einer Aufnahme gesagt wurde, sobald sie beendet ist, im Hintergrund und auf diesem Computer. Ohne diese Einstellung wählen Sie „Zeitleiste > Sprache > Sprache erkennen“, wenn Sie es brauchen.";

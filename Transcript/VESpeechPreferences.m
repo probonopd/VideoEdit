@@ -138,8 +138,8 @@ static const CGFloat kPopupWidth = 270.0;
                                target: self action: @selector(apply:)];
   [_checkbox setToolTip:
     TL(@"Writes down what was said in a recording as soon as it has ended, "
-       @"in the background and on this computer. Without it choose Recognize "
-       @"Speech in the Speech menu when you need it.")];
+       @"in the background and on this computer. Without it choose Timeline "
+       @"> Speech > Recognize Speech when you need it.")];
   [layout addToggleRowWithLabel: @"" controls: @[ _checkbox ]];
 
   [layout beginGroup];
