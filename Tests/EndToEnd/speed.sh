@@ -63,14 +63,14 @@ start_display
 launch_app -GSFilePath "$WORK/film.veproject"
 wait_for_length 00:00:08:00 "opened"
 
-# Click the first clip: the storyline is the third track from the top.
+# Click the first clip: the storyline is the third track below the ruler.
 TIMELINE=$(drive get_full_tree | awk -F'\t' -v h="$SCREEN_H" '
   $2 == "VETimelineView" {
     gsub(/[{}=;a-z]/, " ", $6); split($6, f, " +");
     printf "%d %d\n", f[2], h - (f[3] + f[5]); exit }')
 [ -n "$TIMELINE" ] || fail "timeline not found"
 set -- $TIMELINE
-mouse mousemove $(($1 + 200)) $(($2 + 124)) mousedown 1 sleep 0.2 mouseup 1
+mouse mousemove $(($1 + 200)) $(($2 + 152)) mousedown 1 sleep 0.2 mouseup 1
 sleep 1
 
 # Clip > Speed > Fast 2x with the button held down, as in any menu. The
