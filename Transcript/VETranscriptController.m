@@ -316,21 +316,6 @@ static const CGFloat kHintHeight = 16.0;
 
 #pragma mark - Layout
 
-+ (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
-                  width:(CGFloat)width
-{
-  NSTextStorage *storage = [[[NSTextStorage alloc] initWithString: text
-    attributes: @{ NSFontAttributeName: font }] autorelease];
-  NSLayoutManager *manager = [[NSLayoutManager new] autorelease];
-  NSTextContainer *container = [[[NSTextContainer alloc]
-    initWithContainerSize: NSMakeSize(width, 1e6)] autorelease];
-  [container setLineFragmentPadding: 2.0];
-  [manager addTextContainer: container];
-  [storage addLayoutManager: manager];
-  [manager glyphRangeForTextContainer: container];
-  return ceil(NSHeight([manager usedRectForTextContainer: container]));
-}
-
 - (void)layOutPane:(VETranscriptPane *)pane
 {
   CGFloat width = NSWidth([pane bounds]), height = NSHeight([pane bounds]);
@@ -356,7 +341,7 @@ static const CGFloat kHintHeight = 16.0;
   CGFloat y = kSearchHeight + 2.0;
   if (![_notice isHidden])
     {
-      CGFloat text = [VETranscriptController
+      CGFloat text = [VEDialogLayout
         heightOfText: [_notice stringValue] font: [_notice font]
                width: inner - 4.0] + 4.0;
       [_notice setFrame: NSMakeRect(kSide, y, inner, text)];

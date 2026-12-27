@@ -18,10 +18,6 @@
  * is edited by its words. */
 @interface VETranscriptController : NSObject
 
-/* The height of a text that wraps, measured by the text system. */
-+ (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
-                  width:(CGFloat)width;
-
 /* Does not keep the document, which has to send -stop before it goes. */
 - (instancetype)initWithDocument:(VideoDocument *)document;
 - (void)stop;

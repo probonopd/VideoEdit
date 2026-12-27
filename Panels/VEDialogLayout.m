@@ -67,6 +67,38 @@ static BOOL VEIsPlainLabel(NSView *view)
   return [label autorelease];
 }
 
+/* -boundingRectWithSize:options:attributes: returns the height of a single
+ * line, so the text system measures. */
++ (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
+                  width:(CGFloat)width
+{
+  NSTextStorage *storage = [[NSTextStorage alloc]
+    initWithString: text attributes: @{ NSFontAttributeName: font }];
+  NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+  /* A text field keeps two points free on either side. */
+  NSTextContainer *container = [[NSTextContainer alloc]
+    initWithContainerSize: NSMakeSize(MAX(1.0, width - 4.0), 1.0e6)];
+  [container setLineFragmentPadding: 0.0];
+  [layout addTextContainer: container];
+  [storage addLayoutManager: layout];
+  [layout glyphRangeForTextContainer: container];
+  CGFloat height = ceil(NSHeight([layout usedRectForTextContainer: container]));
+  [container release];
+  [layout release];
+  [storage release];
+  return height;
+}
+
++ (NSTextField *)noteWithString:(NSString *)string width:(CGFloat)width
+{
+  NSTextField *note = [self transparentLabelWithString: string];
+  [note setFont: METRICS_FONT_SYSTEM_REGULAR_11];
+  [[note cell] setWraps: YES];
+  CGFloat height = [self heightOfText: string font: [note font] width: width];
+  [note setFrameSize: NSMakeSize(width, height + 4.0)];
+  return note;
+}
+
 + (NSTextField *)groupTitleWithString:(NSString *)string
 {
   NSTextField *label = [self newLabelWithString: string];
@@ -330,7 +362,12 @@ static BOOL VEIsPlainLabel(NSView *view)
 - (void)addGroupTitle:(NSString *)title
 {
   [self beginGroup];
-  [self addCaption: [VEDialogLayout groupTitleWithString: title]];
+  NSTextField *field = [VEDialogLayout groupTitleWithString: title];
+  if (!_labelsFillBackground)
+    {
+      [field setDrawsBackground: NO];
+    }
+  [self addCaption: field];
 }
 
 - (void)addRowWithLabel:(NSString *)label controls:(NSArray *)controls
@@ -368,9 +405,11 @@ static BOOL VEIsPlainLabel(NSView *view)
   CGFloat contentWidth = NSWidth([[window contentView] frame]);
   CGFloat contentHeight = METRICS_CONTENT_TOP_MARGIN
                           + MAX([self height], _minimumHeight)
-                          + METRICS_SPACE_20
-                          + METRICS_BUTTON_HEIGHT
                           + METRICS_CONTENT_BOTTOM_MARGIN;
+  if ([buttons count] > 0)
+    {
+      contentHeight += METRICS_SPACE_20 + METRICS_BUTTON_HEIGHT;
+    }
   [window setContentSize: NSMakeSize(contentWidth, contentHeight)];
   [self moveToTop: contentHeight - METRICS_CONTENT_TOP_MARGIN];
   [VEDialogLayout placeButtons: buttons inView: [window contentView]];

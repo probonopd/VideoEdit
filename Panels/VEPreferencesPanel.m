@@ -22,9 +22,11 @@
 #endif
 #if VE_UPLOAD
 #import "VEUploadPreferences.h"
+#import "VEUploadErrors.h"
 #endif
 
-static const CGFloat kPanelWidth = 470.0;
+static const CGFloat kPanelWidth = 520.0;
+static const CGFloat kPaneInset = 16.0;
 
 /* The text sizes offered for the timeline, in points, in the order of the
  * popup's items. */
@@ -51,8 +53,47 @@ static const NSUInteger kTextSizeCount = 4;
 
 - (void)dealloc
 {
+  [_tabs release];
   [_window release];
   [super dealloc];
+}
+
+/* The rows of a new pane. They are put into place in -finishPanes, when the
+ * tallest pane is known. */
+- (VEDialogLayout *)addPane:(NSString *)identifier title:(NSString *)title
+{
+  NSView *view =
+    [[[NSView alloc] initWithFrame: [_tabs contentRect]] autorelease];
+  VEDialogLayout *layout =
+    [[[VEDialogLayout alloc] initWithView: view left: kPaneInset
+                               labelWidth: 140] autorelease];
+  layout.labelsFillBackground = NO;
+  NSTabViewItem *item =
+    [[[NSTabViewItem alloc] initWithIdentifier: identifier] autorelease];
+  [item setLabel: title];
+  [item setView: view];
+  [_panes addObject: @[ item, layout ]];
+  return layout;
+}
+
+- (void)finishPanes
+{
+  CGFloat height = 0.0;
+  for (NSArray *pane in _panes)
+    {
+      VEDialogLayout *rows = pane[1];
+      height = MAX(height, [rows height] + kPaneInset * 2);
+    }
+  CGFloat around = NSHeight([_tabs frame]) - NSHeight([_tabs contentRect]);
+  [_tabs setFrameSize: NSMakeSize(NSWidth([_tabs frame]), height + around)];
+  NSRect inside = [_tabs contentRect];
+  for (NSArray *pane in _panes)
+    {
+      NSTabViewItem *item = pane[0];
+      [[item view] setFrame: inside];
+      [pane[1] moveToTop: NSHeight(inside) - kPaneInset];
+      [_tabs addTabViewItem: item];
+    }
 }
 
 - (VEShortcutButton *)shortcutButtonWithToolTip:(NSString *)toolTip
@@ -65,6 +106,11 @@ static const NSUInteger kTextSizeCount = 4;
   [button setAction: @selector(changeShortcut:)];
   [button setToolTip: toolTip];
   return button;
+}
+
+- (CGFloat)widthOfNotes
+{
+  return NSWidth([_tabs contentRect]) - kPaneInset * 2;
 }
 
 - (void)build
@@ -80,11 +126,10 @@ static const NSUInteger kTextSizeCount = 4;
    * comes to the front. */
   [_window setHidesOnDeactivate: NO];
 
-  NSView *content = [_window contentView];
-  VEDialogLayout *layout =
-    [[VEDialogLayout alloc] initWithView: content
-                                    left: METRICS_CONTENT_SIDE_MARGIN
-                              labelWidth: 150];
+  _tabs = [[NSTabView alloc] initWithFrame:
+    NSMakeRect(0, 0, kPanelWidth - METRICS_CONTENT_SIDE_MARGIN * 2, 300)];
+  _panes = [NSMutableArray array];
+  VEDialogLayout *layout = [self addPane: @"general" title: _(@"General")];
 
   [layout addGroupTitle: _(@"New Projects")];
   _widthField = [VEDialogLayout textFieldWithWidth: 70];
@@ -95,7 +140,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_heightField setAction: @selector(apply:)];
   [layout addRowWithLabel: _(@"Resolution:")
                  controls: @[ _widthField,
-                              [VEDialogLayout labelWithString: @"x"],
+                              [VEDialogLayout transparentLabelWithString: @"x"],
                               _heightField ]];
 
   _fpsField = [VEDialogLayout textFieldWithWidth: 70];
@@ -106,7 +151,7 @@ static const NSUInteger kTextSizeCount = 4;
     [[field cell] setSendsActionOnEndEditing: YES];
   [layout addRowWithLabel: _(@"Frame Rate:")
                  controls: @[ _fpsField,
-                              [VEDialogLayout labelWithString: @"fps"] ]];
+                              [VEDialogLayout transparentLabelWithString: @"fps"] ]];
 
   _proxyPopup = [VEDialogLayout popUpButtonWithItems:
     @[ _(@"Automatic"), _(@"Never"), _(@"Ask") ] width: 140];
@@ -115,13 +160,13 @@ static const NSUInteger kTextSizeCount = 4;
   [layout addRowWithLabel: _(@"Proxies:") controls: @[ _proxyPopup ]];
 
   [layout beginGroup];
-  [layout addGroupTitle: _(@"Autosave")];
   _recoverySlider = [VEDialogLayout sliderWithWidth: 160
                                            minValue: 1.0
                                            maxValue: 30.0];
   [_recoverySlider setTarget: self];
   [_recoverySlider setAction: @selector(apply:)];
-  _recoveryLabel = [VEDialogLayout valueLabelWithString: @"2s" width: 60];
+  _recoveryLabel = [VEDialogLayout valueLabelWithString: @"" width: 60];
+  [_recoveryLabel setDrawsBackground: NO];
   [layout addRowWithLabel: _(@"Autosave After:")
                  controls: @[ _recoverySlider, _recoveryLabel ]];
 
@@ -138,8 +183,7 @@ static const NSUInteger kTextSizeCount = 4;
                                action: @selector(apply:)];
   [layout addRowWithLabel: @"" controls: @[ _contrastCheckbox ]];
 
-  [layout beginGroup];
-  [layout addGroupTitle: _(@"Screen Recording")];
+  layout = [self addPane: @"recording" title: _(@"Recording")];
   _stopShortcut = [self shortcutButtonWithToolTip:
     _(@"The shortcut that ends a screen recording in any application. Click "
       @"and press the new keys; Escape leaves it as it is.")];
@@ -155,8 +199,10 @@ static const NSUInteger kTextSizeCount = 4;
   [[VESpeechPreferences sharedPreferences] addRowsToLayout: layout];
 #endif
 
-  [layout beginGroup];
-  [layout addGroupTitle: _(@"AI Agents")];
+  layout = [self addPane: @"agents" title: _(@"AI Agents")];
+  [layout addFullWidthView: [VEDialogLayout noteWithString:
+    _(@"An AI assistant can look after repetitive work, such as finding the best shots or cutting pauses. Nothing can connect until you allow it here, and every change it makes can be undone.")
+    width: [self widthOfNotes]]];
   _agentCheckbox =
     [VEDialogLayout checkboxWithTitle: _(@"Allow AI Agent Control")
                                target: self
@@ -194,13 +240,11 @@ static const NSUInteger kTextSizeCount = 4;
     [_agentCheckbox toolTip], [VESpeechPreferences whatAssistantsRead]]];
 #endif
 #if VE_UPLOAD
-  [[VEUploadPreferences sharedPreferences] addRowsToLayout: layout];
+  layout = [self addPane: @"youtube" title: UL(@"YouTube")];
+  [[VEUploadPreferences sharedPreferences]
+    addRowsToLayout: layout width: [self widthOfNotes]];
 #endif
 
-  NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: _(@"Close")
-                                 target: self
-                                 action: @selector(close:)];
   NSString *frame = _(@"Width and height of the picture in new projects, "
                       @"in pixels. 1920 x 1080 is Full HD.");
   [_widthField setToolTip: frame];
@@ -217,9 +261,14 @@ static const NSUInteger kTextSizeCount = 4;
   [_textSizePopup setToolTip: _(@"The size of the writing in the timeline")];
   [_contrastCheckbox setToolTip:
     _(@"Stronger colors that are easier to tell apart")];
-  [closeButton setKeyEquivalent: @"\r"];
-  [layout finishInWindow: _window buttons: @[ closeButton ]];
-  [layout release];
+
+  [self finishPanes];
+  _panes = nil;
+  layout = [[[VEDialogLayout alloc] initWithView: [_window contentView]
+                                            left: METRICS_CONTENT_SIDE_MARGIN
+                                      labelWidth: 0] autorelease];
+  [layout addFullWidthView: _tabs];
+  [layout finishInWindow: _window buttons: @[]];
 
   [self load];
 }
@@ -236,7 +285,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_proxyPopup selectItemAtIndex: preferences.proxyMode];
   [_recoverySlider setDoubleValue: preferences.recoveryDelay];
   [_recoveryLabel setStringValue:
-    [NSString stringWithFormat: @"%.0fs", preferences.recoveryDelay]];
+    [NSString stringWithFormat: @"%.0f s", preferences.recoveryDelay]];
   _stopShortcut.shortcut = [VECaptureController stopShortcut];
   _pauseShortcut.shortcut = [VECaptureController pauseShortcut];
   NSUInteger size = 0;
@@ -329,6 +378,12 @@ static const NSUInteger kTextSizeCount = 4;
   [self load];
   [_window center];
   [_window makeKeyAndOrderFront: nil];
+}
+
+- (void)showPane:(NSString *)identifier
+{
+  [_tabs selectTabViewItemWithIdentifier: identifier];
+  [self show];
 }
 
 - (NSWindow *)window

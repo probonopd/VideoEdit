@@ -62,9 +62,11 @@ int main(void)
 
   /* The row says what it holds. */
   PASS([panel numberOfRowsInTableView: nil] == 1, "the list has a row");
-  NSString *shown = [[panel tableView: nil
-              objectValueForTableColumn: nil
-                                    row: 0] description];
+  NSTableView *table = [panel valueForKey: @"tableView"];
+  NSMutableString *shown = [NSMutableString string];
+  for (NSTableColumn *column in [table tableColumns])
+    [shown appendFormat: @"%@ ", [panel tableView: table
+                        objectValueForTableColumn: column row: 0]];
   PASS([shown rangeOfString: @"Good evening"].location != NSNotFound,
        "which shows the words (%s)", [shown UTF8String]);
   PASS([shown rangeOfString: @"00:00:02"].location != NSNotFound,
@@ -90,6 +92,21 @@ int main(void)
   PASS([[start stringValue] hasPrefix: @"00:00:01"],
        "and its times are ready to be edited (%s)",
        [[start stringValue] UTF8String]);
+
+  /* Without one that is chosen, what is typed is for the next one. */
+  NSButton *remove = [panel valueForKey: @"removeButton"];
+  PASS([remove isEnabled] && [start isEnabled], "the chosen one can go");
+  [list deselectAll: nil];
+  [(id)panel tableViewSelectionDidChange: nil];
+  PASS(![remove isEnabled] && ![start isEnabled],
+       "with none chosen there is nothing to remove or to move");
+  [[panel valueForKey: @"textField"] setStringValue: @"Good night"];
+  [panel addAtPlayhead: nil];
+  NSMutableArray *words = [NSMutableArray array];
+  for (VESubtitle *each in document.project.subtitles)
+    [words addObject: each.text ?: @""];
+  PASS([words containsObject: @"Good night"],
+       "words typed first go into the new subtitle");
   [[panel valueForKey: @"window"] orderOut: nil];
 
   [panel setDocument: nil];

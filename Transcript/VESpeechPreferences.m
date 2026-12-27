@@ -14,7 +14,6 @@
 #import "VESpeechModelFetcher.h"
 #import "VESpeechQueue.h"
 #import "VESpeechRecognizer.h"
-#import "VETranscriptController.h"
 #import "VETranscriptTexts.h"
 #import "VEUtilityPanel.h"
 
@@ -150,7 +149,7 @@ static const CGFloat kPopupWidth = 270.0;
        @"Words that were recognized are kept, so nothing is done twice.")];
   CGFloat width = kPanelWidth - 2.0 * METRICS_CONTENT_SIDE_MARGIN;
   [[note cell] setWraps: YES];
-  [note setFrameSize: NSMakeSize(width, [VETranscriptController
+  [note setFrameSize: NSMakeSize(width, [VEDialogLayout
     heightOfText: [note stringValue] font: [note font] width: width - 4.0]
       + 4.0)];
   [layout addFullWidthView: note];

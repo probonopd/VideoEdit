@@ -618,7 +618,11 @@ ButtonTitled (NSView *view, NSString *title)
   if ([view isKindOfClass: [NSButton class]]
       && [[(NSButton *) view title] isEqual: title])
     return (NSButton *) view;
-  for (NSView *subview in [view subviews])
+  NSMutableArray *inside = [NSMutableArray arrayWithArray: [view subviews]];
+  if ([view isKindOfClass: [NSTabView class]])
+    for (NSTabViewItem *item in [(NSTabView *) view tabViewItems])
+      [inside addObject: [item view]];
+  for (NSView *subview in inside)
     {
       NSButton *found = ButtonTitled (subview, title);
       if (found != nil)

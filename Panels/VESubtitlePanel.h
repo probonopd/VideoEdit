@@ -19,6 +19,8 @@
   NSTextField *_textField;
   NSTextField *_startField;
   NSTextField *_endField;
+  NSTextField *_emptyNote;
+  NSButton *_removeButton;
 }
 
 + (instancetype)sharedPanel;
@@ -36,6 +38,8 @@
 
 /* What the buttons do, each one a command. */
 - (void)addSubtitleAtTime:(double)time;
+- (void)addSubtitleAtTime:(double)time text:(NSString *)text;
+- (void)addAtPlayhead:(id)sender;
 - (void)removeSubtitleAtIndex:(NSInteger)index;
 - (void)setText:(NSString *)text forSubtitleAtIndex:(NSInteger)index;
 - (void)setStart:(double)start end:(double)end

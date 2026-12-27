@@ -59,10 +59,10 @@ int main(void)
   NSView *content = [[document.mainWindowController window] contentView];
   NSView *library = (NSView *)document.mainWindowController.mediaBrowser;
 
-  PASS(![transcript isShown] && ![library isHidden],
+  PASS(![transcript isShown] && ![library isHiddenOrHasHiddenAncestor],
        "the library is what is seen first");
   [transcript showTranscript];
-  PASS([transcript isShown] && [library isHidden],
+  PASS([transcript isShown] && [library isHiddenOrHasHiddenAncestor],
        "the transcript takes its place");
   NSButton *button = control(content, @"Recognize Speech");
   PASS(button != nil && control(content, @"The transcript shows") != nil,
@@ -256,7 +256,7 @@ int main(void)
          return [film.service.recognizers count] == asked + 1; }],
        "and recognized by itself otherwise");
   [transcript setShown: NO];
-  PASS([[film text] isHidden] == NO && ![library isHidden],
+  PASS([[film text] isHidden] == NO && ![library isHiddenOrHasHiddenAncestor],
        "the library comes back");
 
   [film end];

@@ -50,12 +50,9 @@ static void Texts(VEUploadErrorCode code, NSString **what, NSString **todo)
         break;
       case VEUploadErrorNoClientID:
         *what = UL(@"Uploading to YouTube is not set up yet.");
-        *todo = UL(@"YouTube lets an application upload only with a "
-                   @"client ID from Google, and this copy of VideoEdit "
-                   @"has none. Getting one is free and takes about ten "
-                   @"minutes: Help > How Do I... shows the steps "
-                   @"under \"How do I set up uploading to YouTube?\". "
-                   @"Then enter it in Preferences, under YouTube.");
+        *todo = UL(@"Before the first upload you register once with "
+                   @"Google. It is free and takes about ten minutes. "
+                   @"The Preferences show you each step, under YouTube.");
         break;
       case VEUploadErrorNotSignedIn:
         *what = UL(@"No YouTube channel is signed in.");

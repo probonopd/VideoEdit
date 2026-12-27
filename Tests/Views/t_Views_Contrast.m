@@ -48,7 +48,11 @@ static id findControl(NSView *view, Class kind, NSString *text)
           : [[(NSButton *)view title] isEqualToString: text])
         return view;
     }
-  for (NSView *sub in [view subviews])
+  NSMutableArray *inside = [NSMutableArray arrayWithArray: [view subviews]];
+  if ([view isKindOfClass: [NSTabView class]])
+    for (NSTabViewItem *item in [(NSTabView *)view tabViewItems])
+      [inside addObject: [item view]];
+  for (NSView *sub in inside)
     {
       id found = findControl(sub, kind, text);
       if (found != nil)

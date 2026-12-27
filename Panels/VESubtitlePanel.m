@@ -20,6 +20,7 @@
 
 static const CGFloat kPanelWidth = 520.0;
 static const CGFloat kListHeight = 220.0;
+static const CGFloat kTimeWidth = 90.0;
 /* What a new subtitle lasts until it is given its own end. */
 static const double kDefaultDuration = 2.0;
 
@@ -81,7 +82,7 @@ static const double kDefaultDuration = 2.0;
   NSScrollView *scroll = [[NSScrollView alloc]
     initWithFrame: NSMakeRect(0, 0, innerWidth, kListHeight)];
   [scroll setHasVerticalScroller: YES];
-  [scroll setAutohidesScrollers: NO];
+  [scroll setAutohidesScrollers: YES];
   [scroll setBorderType: NSBezelBorder];
 
   NSSize listSize = [scroll contentSize];
@@ -89,16 +90,26 @@ static const double kDefaultDuration = 2.0;
     initWithFrame: NSMakeRect(0, 0, listSize.width, listSize.height)];
   [_tableView setDelegate: (id<NSTableViewDelegate>) self];
   [_tableView setDataSource: (id<NSTableViewDataSource>) self];
-  [_tableView setHeaderView: nil];
   [_tableView setRowHeight: 20];
-  NSTableColumn *column =
-    [[NSTableColumn alloc] initWithIdentifier: @"subtitle"];
-  [column setWidth: listSize.width];
-  [_tableView addTableColumn: column];
-  [column release];
+  NSDictionary *titles = @{ @"start": _(@"Start"), @"end": _(@"End"),
+                            @"text": _(@"Text") };
+  for (NSString *name in @[ @"start", @"end", @"text" ])
+    {
+      BOOL isText = [name isEqualToString: @"text"];
+      NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier: name];
+      [[column headerCell] setStringValue: titles[name]];
+      [column setWidth: isText ? listSize.width - 2 * (kTimeWidth + 4.0) - 4.0
+                               : kTimeWidth];
+      [column setEditable: NO];
+      [_tableView addTableColumn: column];
+      [column release];
+    }
   [scroll setDocumentView: _tableView];
   [_tableView release];
   [layout addFullWidthView: scroll];
+  _emptyNote = [VEDialogLayout transparentLabelWithString:
+    _(@"No subtitles yet. Type the words below and click Add at Playhead.")];
+  [_emptyNote setTextColor: [NSColor secondaryLabelColor]];
   [scroll release];
 
   _startField = [VEDialogLayout textFieldWithWidth: 110];
@@ -107,8 +118,8 @@ static const double kDefaultDuration = 2.0;
   _endField = [VEDialogLayout textFieldWithWidth: 110];
   [_endField setTarget: self];
   [_endField setAction: @selector(timesEdited:)];
-  [layout addRowWithLabel: _(@"From:") controls: @[ _startField,
-    [VEDialogLayout labelWithString: _(@"to")], _endField ]];
+  [layout addRowWithLabel: _(@"Start:") controls: @[ _startField,
+    [VEDialogLayout labelWithString: _(@"End:")], _endField ]];
 
   _textField = [VEDialogLayout textFieldWithWidth: innerWidth - 70];
   [_textField setTarget: self];
@@ -119,15 +130,11 @@ static const double kDefaultDuration = 2.0;
   for (NSTextField *field in @[ _startField, _endField, _textField ])
     [[field cell] setSendsActionOnEndEditing: YES];
 
-  NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: _(@"Close")
-                                 target: self
-                                 action: @selector(close:)];
   NSButton *addButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Add at Playhead")
                                  target: self
                                  action: @selector(addAtPlayhead:)];
-  NSButton *removeButton =
+  _removeButton =
     [VEDialogLayout pushButtonWithTitle: _(@"Remove")
                                  target: self
                                  action: @selector(removeSelected:)];
@@ -137,10 +144,16 @@ static const double kDefaultDuration = 2.0;
   [_endField setToolTip: _(@"When the subtitle disappears")];
   [_textField setToolTip: _(@"What the chosen subtitle says")];
   [addButton setToolTip:
-    _(@"Write a new subtitle that begins where the film stands now")];
-  [removeButton setToolTip: _(@"Take the chosen subtitle out")];
+    _(@"Adds the words above as a new subtitle that begins at the playhead")];
+  [_removeButton setToolTip: _(@"Take the chosen subtitle out")];
   [layout finishInWindow: _window
-                 buttons: @[ closeButton, removeButton, addButton ]];
+                 buttons: @[ addButton, _removeButton ]];
+  [content addSubview: _emptyNote];
+  NSRect list = [scroll frame];
+  NSSize note = [_emptyNote frame].size;
+  [_emptyNote setFrameOrigin:
+    NSMakePoint(floor(NSMidX(list) - note.width / 2.0),
+                floor(NSMidY(list) - note.height / 2.0))];
   [layout release];
 }
 
@@ -157,17 +170,19 @@ static const double kDefaultDuration = 2.0;
                           row:(NSInteger)row
 {
   (void)tableView;
-  (void)column;
   NSArray<VESubtitle *> *subtitles = [self subtitles];
   if (row < 0 || row >= (NSInteger) [subtitles count])
     return @"";
   VESubtitle *subtitle = subtitles[row];
-  return [NSString stringWithFormat: @"%@ - %@   %@",
-                   [VETimecode stringFromSeconds: subtitle.startTime
-                                             fps: [self projectFPS]],
-                   [VETimecode stringFromSeconds: subtitle.endTime
-                                             fps: [self projectFPS]],
-                   subtitle.text ?: @""];
+  NSString *name = [column identifier];
+  if ([name isEqualToString: @"text"])
+    {
+      return [subtitle.text stringByReplacingOccurrencesOfString: @"\n"
+                                                      withString: @" "] ?: @"";
+    }
+  return [VETimecode stringFromSeconds: [name isEqualToString: @"start"]
+                                          ? subtitle.startTime : subtitle.endTime
+                                   fps: [self projectFPS]];
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
@@ -180,7 +195,14 @@ static const double kDefaultDuration = 2.0;
 {
   NSInteger row = [_tableView selectedRow];
   NSArray<VESubtitle *> *subtitles = [self subtitles];
-  if (row < 0 || row >= (NSInteger) [subtitles count])
+  BOOL chosen = row >= 0 && row < (NSInteger) [subtitles count];
+  [_emptyNote setHidden: [subtitles count] > 0];
+  /* A new subtitle begins at the playhead, so without one that is chosen
+   * there is only its text to type. */
+  [_startField setEnabled: chosen];
+  [_endField setEnabled: chosen];
+  [_removeButton setEnabled: chosen];
+  if (!chosen)
     {
       [_textField setStringValue: @""];
       [_startField setStringValue: @""];
@@ -231,10 +253,15 @@ static const double kDefaultDuration = 2.0;
 
 - (void)addSubtitleAtTime:(double)time
 {
+  [self addSubtitleAtTime: time text: @""];
+}
+
+- (void)addSubtitleAtTime:(double)time text:(NSString *)text
+{
   NSMutableArray<VESubtitle *> *subtitles = [self mutableSubtitles];
   VESubtitle *added = [[VESubtitle subtitleWithStart: time
                                                  end: time + kDefaultDuration
-                                                text: @""] autorelease];
+                                                text: text] autorelease];
   NSString *addedID = [[added.uniqueID copy] autorelease];
   [subtitles addObject: added];
   [self applyList: subtitles name: _(@"Add Subtitle")];
@@ -294,7 +321,12 @@ static const double kDefaultDuration = 2.0;
 - (void)addAtPlayhead:(id)sender
 {
   (void)sender;
-  [self addSubtitleAtTime: [_document.timelineController playheadTime]];
+  /* What was typed is meant for the new one, unless it belongs to the one
+   * that is chosen. */
+  NSString *typed = [_tableView selectedRow] < 0
+    ? [[[_textField stringValue] copy] autorelease] : @"";
+  [self addSubtitleAtTime: [_document.timelineController playheadTime]
+                     text: typed];
 }
 
 - (void)removeSelected:(id)sender

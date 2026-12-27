@@ -23,11 +23,19 @@
   return shared;
 }
 
-- (void)addRowsToLayout:(VEDialogLayout *)layout
+- (void)addRowsToLayout:(VEDialogLayout *)layout width:(CGFloat)width
 {
+  [layout addFullWidthView: [VEDialogLayout noteWithString:
+    UL(@"Before the first upload, Google wants to know who is uploading. You register once, free of charge, and get a client ID. It takes about ten minutes, and VideoEdit shows you each step.")
+    width: width]];
+  _helpButton = [VEDialogLayout pushButtonWithTitle: UL(@"Show Me How")
+                                             target: self
+                                             action: @selector(showHelp:)];
+  [_helpButton setToolTip:
+    UL(@"Shows the steps that lead to a client ID, in the guide")];
+  [layout addRowWithLabel: UL(@"New Here:") controls: @[ _helpButton ]];
   [layout beginGroup];
-  [layout addGroupTitle: UL(@"YouTube")];
-  _clientField = [VEDialogLayout textFieldWithWidth: 270];
+  _clientField = [VEDialogLayout textFieldWithWidth: 290];
   [_clientField setTarget: self];
   [_clientField setAction: @selector(apply:)];
   [[_clientField cell] setSendsActionOnEndEditing: YES];
@@ -46,14 +54,7 @@
   [_fileButton setToolTip:
     UL(@"Takes the client ID from the file that the Google Cloud "
        @"console offers with Download JSON, instead of typing it")];
-  _helpButton = [VEDialogLayout pushButtonWithTitle: UL(@"How to Get One")
-                                             target: self
-                                             action: @selector(showHelp:)];
-  [_helpButton setToolTip:
-    UL(@"Shows the steps that lead to a client ID, in the guide")];
-  /* One below the other: side by side they are wider than the window. */
   [layout addRowWithLabel: @"" controls: @[ _fileButton ]];
-  [layout addRowWithLabel: @"" controls: @[ _helpButton ]];
 }
 
 - (void)load
@@ -143,7 +144,8 @@
 - (void)showHelp:(id)sender
 {
   (void)sender;
-  [[VEHelpPanel sharedPanel] showGuide];
+  [[VEHelpPanel sharedPanel] showGuideAt:
+    [VEUploadPreferences helpTopic].question];
 }
 
 + (VEHelpTopic *)helpTopic
@@ -204,8 +206,8 @@
       [paths addObjectsFromArray: [step objectAtIndex: 1]];
     }
   return [[[VEHelpTopic alloc]
-    initWithQuestion: UL(@"How do I set up uploading to YouTube?")
-                text: [texts componentsJoinedByString: @"\n\n"]
+    initWithQuestion: UL(@"Set up uploading to YouTube")
+                text: [texts componentsJoinedByString: @"\n"]
            menuPaths: paths] autorelease];
 }
 

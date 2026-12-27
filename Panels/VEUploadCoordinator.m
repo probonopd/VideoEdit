@@ -10,6 +10,7 @@
 #import "VEExportSettings.h"
 #import "VEFilmExport.h"
 #import "VEMLTEngine.h"
+#import "VEPreferencesPanel.h"
 #import "VEProject.h"
 #import "VESubtitleFile.h"
 #import "VEUploadAccount.h"
@@ -54,6 +55,7 @@ static const NSInteger kStateQuestions = 60;
   NSInteger _stateQuestions;
   BOOL _askingState;
   BOOL _browserMissing;
+  BOOL _offersSetup;
   /* What could not be prepared on this side. */
   NSMutableArray *_notes;
 }
@@ -134,15 +136,36 @@ static const NSInteger kStateQuestions = 60;
   return nil;
 }
 
+- (void)offerSetup
+{
+  NSError *reason = [self reasonAgainstUploading];
+  if (_offersSetup || reason == nil)
+    {
+      return;
+    }
+  _offersSetup = YES;
+  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+  [alert setMessageText: [reason localizedDescription]];
+  [alert setInformativeText: [reason localizedRecoverySuggestion]];
+  [alert addButtonWithTitle: UL(@"Set Up YouTube...")];
+  [alert addButtonWithTitle: _(@"Cancel")];
+  if ([alert runModal] == NSAlertFirstButtonReturn)
+    {
+      [[VEPreferencesPanel sharedPanel] showPane: @"youtube"];
+    }
+  _offersSetup = NO;
+}
+
 - (void)showForProject:(VEProject *)project
                   name:(NSString *)name
               playhead:(double)playhead
                   file:(NSString *)file
 {
-  NSError *reason = [self reasonAgainstUploading];
-  if (reason != nil)
+  if ([self reasonAgainstUploading] != nil)
     {
-      [self present: reason];
+      /* Once the menu or the export that asked for it is done. */
+      [self performSelector: @selector(offerSetup) withObject: nil
+                 afterDelay: 0.0];
       return;
     }
   /* One at a time: the one that runs, or the one that waits to go on. */

@@ -51,6 +51,8 @@
 + (NSArray<NSArray<NSString *> *> *)timelineShortcuts;
 
 - (void)showGuide;
+/* The guide, opened at one of its questions. */
+- (void)showGuideAt:(NSString *)question;
 - (void)showKeyboardShortcuts;
 /* The words of the trade, see VEGlossary. */
 - (void)showGlossary;

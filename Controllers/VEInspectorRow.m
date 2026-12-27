@@ -5,6 +5,7 @@
  */
 
 #import "VEInspectorRow.h"
+#import "VEDialogLayout.h"
 #import "VELook.h"
 #import "VENumberText.h"
 
@@ -25,27 +26,6 @@ static NSString * const kMixedChoice = @"VEInspectorMixed";
 static NSFont *RowFont(void)
 {
   return [NSFont systemFontOfSize: 11];
-}
-
-/* -boundingRectWithSize:options:attributes: returns the height of a single
- * line, so the text system measures. */
-static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
-{
-  NSTextStorage *storage = [[NSTextStorage alloc]
-    initWithString: text attributes: @{ NSFontAttributeName: font }];
-  NSLayoutManager *layout = [[NSLayoutManager alloc] init];
-  /* A text field keeps two points free on either side. */
-  NSTextContainer *container = [[NSTextContainer alloc]
-    initWithContainerSize: NSMakeSize(MAX(1.0, width - 4.0), 1.0e6)];
-  [container setLineFragmentPadding: 0.0];
-  [layout addTextContainer: container];
-  [storage addLayoutManager: layout];
-  [layout glyphRangeForTextContainer: container];
-  CGFloat height = ceil(NSHeight([layout usedRectForTextContainer: container]));
-  [container release];
-  [layout release];
-  [storage release];
-  return height;
 }
 
 /* The wheel moves the inspector, whatever is under the pointer: a slider
@@ -589,7 +569,8 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   CGFloat x = left + labelWidth + kControlGap;
   CGFloat right = left + width;
   if (_kind == VEInspectorRowNote)
-    height = HeightOfText(_label, RowFont(), width) + 4.0;
+    height = [VEDialogLayout heightOfText: _label font: RowFont()
+                                    width: width] + 4.0;
   if (_kind == VEInspectorRowLongText)
     height = kLongTextHeight;
   y -= height;

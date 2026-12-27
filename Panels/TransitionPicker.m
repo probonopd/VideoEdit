@@ -12,6 +12,7 @@
 #import "AppearanceMetrics.h"
 #import "VEDialogLayout.h"
 #import "VENumberText.h"
+#import "VEClipFilters.h"
 
 @interface TransitionTypeButton : NSButton
 @property (nonatomic, copy) NSString *transitionID;
@@ -24,127 +25,132 @@
 @property (nonatomic, copy) NSString *transitionID;
 @end
 
+/* Three pictures of a film: before the transition, in the middle of it and
+ * after it. The clips are the letters A and B, as in the terms A-roll and
+ * B-roll. */
 @implementation TransitionPreviewView
+
++ (void)drawClip:(NSString *)name inRect:(NSRect)rect
+{
+  BOOL first = [name isEqualToString: @"A"];
+  [(first ? [NSColor colorWithCalibratedRed: 0.24 green: 0.42 blue: 0.70
+                                      alpha: 1.0]
+          : [NSColor colorWithCalibratedRed: 0.29 green: 0.58 blue: 0.33
+                                      alpha: 1.0]) setFill];
+  NSRectFill(rect);
+  NSDictionary *look = @{
+    NSFontAttributeName: METRICS_FONT_SYSTEM_BOLD_13,
+    NSForegroundColorAttributeName: [NSColor whiteColor] };
+  NSSize size = [name sizeWithAttributes: look];
+  if (NSWidth(rect) > size.width && NSHeight(rect) > size.height)
+    {
+      [name drawAtPoint: NSMakePoint(NSMidX(rect) - size.width / 2.0,
+                                     NSMidY(rect) - size.height / 2.0)
+         withAttributes: look];
+    }
+}
+
+/* Clip B in some parts of the frame, over what is there. */
++ (void)drawSecondClipOfFrame:(NSRect)frame inside:(NSBezierPath *)path
+{
+  [NSGraphicsContext saveGraphicsState];
+  [path addClip];
+  [self drawClip: @"B" inRect: frame];
+  [NSGraphicsContext restoreGraphicsState];
+}
+
+- (void)drawMiddleInFrame:(NSRect)frame
+{
+  NSString *kind = _transitionID ?: VETransitionDissolve;
+  Class view = [self class];
+  VEMoveStart start;
+  if ([kind isEqualToString: VETransitionFadeToBlack]
+      || [kind isEqualToString: VETransitionFadeToWhite])
+    {
+      [([kind isEqualToString: VETransitionFadeToBlack]
+          ? [NSColor blackColor] : [NSColor whiteColor]) setFill];
+      NSRectFill(frame);
+      return;
+    }
+
+  [view drawClip: @"A" inRect: frame];
+  if ([kind isEqualToString: VETransitionDissolve])
+    {
+      [[[NSColor colorWithCalibratedRed: 0.29 green: 0.58 blue: 0.33
+                                  alpha: 1.0] colorWithAlphaComponent: 0.5]
+        setFill];
+      NSRectFillUsingOperation(frame, NSCompositeSourceOver);
+    }
+  else if (VEMoveStartForTransition(kind, &start))
+    {
+      double half = VEEasedProgress(0.5);
+      double width = start.width + (1.0 - start.width) * half;
+      double height = start.height + (1.0 - start.height) * half;
+      double left = start.x * (1.0 - half);
+      double top = start.y * (1.0 - half);
+      NSRect moved = NSMakeRect(
+        NSMinX(frame) + left * NSWidth(frame),
+        NSMaxY(frame) - (top + height) * NSHeight(frame),
+        width * NSWidth(frame), height * NSHeight(frame));
+      [view drawClip: @"B" inRect: moved];
+    }
+  else
+    {
+      BOOL half = ![kind isEqualToString: VETransitionRandomDissolve];
+      BOOL toLeft = [kind isEqualToString: VETransitionWipeLeft];
+      NSBezierPath *path = [NSBezierPath bezierPath];
+      if (half)
+        {
+          NSRect part = frame;
+          part.size.width = floor(NSWidth(frame) / 2.0);
+          if (toLeft || [kind isEqualToString: VETransitionCut])
+            {
+              part.origin.x = NSMaxX(frame) - NSWidth(part);
+            }
+          [path appendBezierPathWithRect: part];
+        }
+      else
+        {
+          /* The same pattern at every drawing. */
+          const CGFloat side = 6.0;
+          unsigned int number = 12345;
+          for (CGFloat y = NSMinY(frame); y < NSMaxY(frame); y += side)
+            {
+              for (CGFloat x = NSMinX(frame); x < NSMaxX(frame); x += side)
+                {
+                  number = number * 1103515245u + 12345u;
+                  if ((number >> 16) & 1)
+                    {
+                      [path appendBezierPathWithRect: NSIntersectionRect(frame,
+                        NSMakeRect(x, y, side, side))];
+                    }
+                }
+            }
+        }
+      [view drawSecondClipOfFrame: frame inside: path];
+    }
+}
 
 - (void)drawRect:(NSRect)dirtyRect
 {
   (void)dirtyRect;
   NSRect bounds = [self bounds];
-
-  [[NSColor blackColor] setFill];
-  NSRectFill(bounds);
-
-  CGFloat midX = NSMidX(bounds);
-
-  NSString *tid = _transitionID ?: VETransitionDissolve;
-
-  if ([tid isEqualToString: VETransitionCut])
+  CGFloat height = NSHeight(bounds);
+  CGFloat width = floor(height * 16.0 / 9.0);
+  CGFloat gap = floor((NSWidth(bounds) - 3.0 * width) / 2.0);
+  for (int i = 0; i < 3; i++)
     {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      [[NSColor blackColor] setStroke];
-      NSBezierPath *line = [NSBezierPath bezierPath];
-      [line moveToPoint: NSMakePoint(midX, 0)];
-      [line lineToPoint: NSMakePoint(midX, bounds.size.height)];
-      [line stroke];
-    }
-  else if ([tid isEqualToString: VETransitionDissolve])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      NSGradient *fade = [[NSGradient alloc] initWithColorsAndLocations:
-        [[NSColor whiteColor] colorWithAlphaComponent: 0.5], 0.0,
-        [[NSColor clearColor] colorWithAlphaComponent: 0.5], 1.0,
-        nil];
-      [fade drawInRect: rightRect angle: 0.0];
-      [fade release];
-    }
-  else if ([tid isEqualToString: VETransitionFadeToBlack]
-           || [tid isEqualToString: VETransitionFadeToWhite])
-    {
-      /* a dip: the first clip fades into the colour, the next out of it */
-      NSColor *colour = [tid isEqualToString: VETransitionFadeToBlack]
-        ? [NSColor blackColor] : [NSColor whiteColor];
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-      NSGradient *into = [[NSGradient alloc]
-        initWithStartingColor: [NSColor darkGrayColor] endingColor: colour];
-      [into drawInRect: leftRect angle: 0.0];
-      [into release];
-      NSGradient *outOf = [[NSGradient alloc]
-        initWithStartingColor: colour endingColor: [NSColor lightGrayColor]];
-      [outOf drawInRect: rightRect angle: 0.0];
-      [outOf release];
-    }
-  else if ([tid isEqualToString: VETransitionWipeLeft])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(bounds);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      NSBezierPath *line = [NSBezierPath bezierPath];
-      [line moveToPoint: NSMakePoint(midX, 0)];
-      [line lineToPoint: NSMakePoint(midX, bounds.size.height)];
-      [[NSColor blackColor] setStroke];
-      [line setLineWidth: 2.0];
-      [line stroke];
-    }
-  else if ([tid isEqualToString: VETransitionWipeRight])
-    {
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(bounds);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      NSBezierPath *line = [NSBezierPath bezierPath];
-      [line moveToPoint: NSMakePoint(midX, 0)];
-      [line lineToPoint: NSMakePoint(midX, bounds.size.height)];
-      [[NSColor blackColor] setStroke];
-      [line setLineWidth: 2.0];
-      [line stroke];
-    }
-  else if ([tid isEqualToString: VETransitionRandomDissolve])
-    {
-      NSRect leftRect = NSMakeRect(0, 0, midX, bounds.size.height);
-      NSRect rightRect = NSMakeRect(midX, 0, midX, bounds.size.height);
-
-      [[NSColor darkGrayColor] setFill];
-      NSRectFill(leftRect);
-
-      [[NSColor lightGrayColor] setFill];
-      NSRectFill(rightRect);
-
-      srand(12345);
-      for (int i = 0; i < 20; i++)
+      NSRect frame = NSMakeRect(i * (width + gap), 0.0, width, height);
+      if (i == 1)
         {
-          CGFloat sx = (CGFloat)rand() / RAND_MAX * bounds.size.width;
-          CGFloat sy = (CGFloat)rand() / RAND_MAX * bounds.size.height;
-          CGFloat sr = 5.0 + (CGFloat)rand() / RAND_MAX * 15.0;
-          NSRect speck = NSMakeRect(sx - sr/2, sy - sr/2, sr, sr);
-          [[[NSColor whiteColor] colorWithAlphaComponent: 0.3 + (CGFloat)rand() / RAND_MAX * 0.4] setFill];
-          NSRectFill(speck);
+          [self drawMiddleInFrame: frame];
         }
+      else
+        {
+          [[self class] drawClip: i == 0 ? @"A" : @"B" inRect: frame];
+        }
+      [[NSColor darkGrayColor] setStroke];
+      [NSBezierPath strokeRect: NSInsetRect(frame, 0.5, 0.5)];
     }
 }
 
@@ -257,7 +263,7 @@
   const CGFloat tileHeight = 36;
   const CGFloat previewHeight = 60;
   const CGFloat sliderWidth = 200;
-  const CGFloat valueWidth = 40;
+  const CGFloat valueWidth = 44;
   const CGFloat contentWidth = METRICS_ALERT_MIN_WIDTH;
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
   NSMutableArray *tiles = [NSMutableArray array];
@@ -331,7 +337,7 @@
   [_durationSlider setTarget: self];
   [_durationSlider setAction: @selector(durationChanged:)];
   _durationValueLabel = [[VEDialogLayout valueLabelWithString:
-    [VENumberText stringWithFormat: @"%.1fs", 1.0]
+    [VENumberText stringWithFormat: @"%.1f s", 1.0]
                                                         width: valueWidth] retain];
   [layout addRowWithLabel: durationTitle
                  controls: @[_durationSlider, _durationValueLabel]];
@@ -343,7 +349,7 @@
                                           maxValue: 0.25] retain];
   [_borderSlider setTarget: self];
   [_borderSlider setAction: @selector(borderWidthChanged:)];
-  _borderValueLabel = [[VEDialogLayout valueLabelWithString: @"0%"
+  _borderValueLabel = [[VEDialogLayout valueLabelWithString: @"0 %"
                                                       width: valueWidth] retain];
   [layout addRowWithLabel: borderTitle
                  controls: @[_borderSlider, _borderValueLabel]];
@@ -363,14 +369,17 @@
                                                 target: self
                                                 action: @selector(cancelAction:)] retain];
   [_cancelButton setKeyEquivalent: @"\e"];
-  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"OK")
+  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"Apply")
                                             target: self
                                             action: @selector(okAction:)] retain];
   [_okButton setKeyEquivalent: @"\r"];
 
+  [_okButton setToolTip: _(@"Put the chosen transition into the film")];
   [_durationSlider setToolTip: _(@"How long the transition takes")];
   [_borderSlider setToolTip:
     _(@"The width of a line along the edge, for transitions that have one")];
+  [_previewArea setToolTip:
+    _(@"Before, during and after the transition from clip A to clip B")];
   [_borderColorWell setToolTip: _(@"The color of that line")];
   [layout finishInWindow: _panel buttons: @[_okButton, _cancelButton]];
   [layout release];
@@ -422,7 +431,7 @@
 - (void)durationChanged:(id)sender
 {
   double value = [(NSSlider *)sender doubleValue];
-  [_durationValueLabel setStringValue: [VENumberText stringWithFormat: @"%.1fs", value]];
+  [_durationValueLabel setStringValue: [VENumberText stringWithFormat: @"%.1f s", value]];
   _selectedTransition.durationSeconds = value;
 }
 
@@ -448,7 +457,7 @@
   [_borderColorWell setEnabled: isMove];
   [_borderSlider setDoubleValue: _selectedTransition.borderWidth];
   [_borderValueLabel setStringValue:
-    [NSString stringWithFormat: @"%.0f%%",
+    [NSString stringWithFormat: @"%.0f %%",
               _selectedTransition.borderWidth * 100.0]];
   NSColor *colour =
     VEColorFromHexString(_selectedTransition.borderColorHex);

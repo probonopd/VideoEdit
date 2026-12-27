@@ -27,11 +27,15 @@
   NSButton *_agentCheckbox;
   NSButton *_agentPicturesCheckbox;
   NSButton *_agentConnectButton;
+  NSTabView *_tabs;
+  NSMutableArray *_panes;
 }
 
 + (instancetype)sharedPanel;
 
 - (void)show;
+/* Shows one pane: "general", "recording", "agents" or "youtube". */
+- (void)showPane:(NSString *)identifier;
 /* Reads the controls into the preferences; the panel writes on every
  * change, so there is nothing to confirm. */
 - (void)apply:(id)sender;

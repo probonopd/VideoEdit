@@ -15,8 +15,9 @@
 
 + (instancetype)sharedPreferences;
 
-/* Adds the group "YouTube" to the Preferences window as it is built. */
-- (void)addRowsToLayout:(VEDialogLayout *)layout;
+/* Fills the pane "YouTube" of the Preferences window as it is built; the
+ * width is that of the text. */
+- (void)addRowsToLayout:(VEDialogLayout *)layout width:(CGFloat)width;
 /* Shows what is kept. */
 - (void)load;
 

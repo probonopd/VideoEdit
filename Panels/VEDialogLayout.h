@@ -43,6 +43,11 @@
 /* For views that repaint their whole background themselves, such as
  * table rows. */
 + (NSTextField *)transparentLabelWithString:(NSString *)string;
+/* How high a text gets when a text field of this width wraps it. */
++ (CGFloat)heightOfText:(NSString *)text font:(NSFont *)font
+                  width:(CGFloat)width;
+/* A sentence or two in small type, wrapped to the width. */
++ (NSTextField *)noteWithString:(NSString *)string width:(CGFloat)width;
 + (NSTextField *)groupTitleWithString:(NSString *)string;
 + (NSTextField *)textFieldWithWidth:(CGFloat)width;
 + (NSPopUpButton *)popUpButtonWithItems:(NSArray *)items width:(CGFloat)width;
@@ -98,7 +103,8 @@
 
 /* Sizes the window's content to the stack plus the bottom button row,
  * moves the stack under the top margin and places the buttons (default
- * first). Returns the resulting content height. */
+ * first). A window that is used beside another one can go without buttons,
+ * its title bar closes it. Returns the resulting content height. */
 - (CGFloat)finishInWindow:(NSWindow *)window buttons:(NSArray *)buttons;
 
 @end

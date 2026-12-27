@@ -108,7 +108,7 @@ static const double kLongPause = 5.0;
   NSTextField *note = [VEDialogLayout valueLabelWithString: text width: width];
   [[note cell] setWraps: YES];
   [[note cell] setLineBreakMode: NSLineBreakByWordWrapping];
-  [note setFrameSize: NSMakeSize(width, [VETranscriptController
+  [note setFrameSize: NSMakeSize(width, [VEDialogLayout
     heightOfText: text font: [note font] width: width - 4.0] + 4.0)];
   return note;
 }

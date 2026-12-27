@@ -138,7 +138,6 @@
 "Font:" = "Font:";
 "Format:" = "Format:";
 "Frame Rate:" = "Frame Rate:";
-"From:" = "From:";
 "Full Screen" = "Full Screen";
 "Full Screen (Shift Command F)" = "Full Screen (Shift Command F)";
 "GOP Size:" = "GOP Size:";
@@ -583,7 +582,6 @@
 "When the subtitle appears" = "When the subtitle appears";
 "When the subtitle disappears" = "When the subtitle disappears";
 "What the chosen subtitle says" = "What the chosen subtitle says";
-"Write a new subtitle that begins where the film stands now" = "Write a new subtitle that begins where the film stands now";
 "Take the chosen subtitle out" = "Take the chosen subtitle out";
 "Width and height of the picture in new projects" = "Width and height of the picture in new projects";
 "The size of the writing in the timeline" = "The size of the writing in the timeline";
@@ -1091,7 +1089,6 @@
 "Pan: moves the sound of the track towards the left or the right speaker" = "Pan: moves the sound of the track towards the left or the right speaker";
 "Mute: silences this track, in the exported film too" = "Mute: silences this track, in the exported film too";
 "Solo: only this track and others set to solo are heard" = "Solo: only this track and others set to solo are heard";
-"Autosave" = "Autosave";
 "Autosave After:" = "Autosave After:";
 "Width and height of the picture in new projects, in pixels. 1920 x 1080 is Full HD." = "Width and height of the picture in new projects, in pixels. 1920 x 1080 is Full HD.";
 "Frames per second (fps) in new projects. Choose what the camera records, usually 25 or 30." = "Frames per second (fps) in new projects. Choose what the camera records, usually 25 or 30.";
@@ -1597,3 +1594,21 @@
 "There is no keyframe after the playhead in the selected clip." = "There is no keyframe after the playhead in the selected clip.";
 "Select a clip and put the playhead on one of its keyframes." = "Select a clip and put the playhead on one of its keyframes.";
 "Put the playhead inside the clip first. Keyframes are set where the playhead is." = "Put the playhead inside the clip first. Keyframes are set where the playhead is.";
+"Silent" = "Silent";
+"L %ld" = "L %ld";
+"R %ld" = "R %ld";
+"Start" = "Start";
+"End:" = "End:";
+"Text" = "Text";
+"No subtitles yet. Type the words below and click Add at Playhead." = "No subtitles yet. Type the words below and click Add at Playhead.";
+"Adds the words above as a new subtitle that begins at the playhead" = "Adds the words above as a new subtitle that begins at the playhead";
+"Recording" = "Recording";
+"An AI assistant can look after repetitive work, such as finding the best shots or cutting pauses. Nothing can connect until you allow it here, and every change it makes can be undone." = "An AI assistant can look after repetitive work, such as finding the best shots or cutting pauses. Nothing can connect until you allow it here, and every change it makes can be undone.";
+"Apply" = "Apply";
+"Change" = "Change";
+"Give the title in the film this look" = "Give the title in the film this look";
+"Close without recording" = "Close without recording";
+"Before, during and after the transition from clip A to clip B" = "Before, during and after the transition from clip A to clip B";
+"Helvetica" = "Helvetica";
+"%@, %.0f px" = "%@, %.0f px";
+"Put the chosen transition into the film" = "Put the chosen transition into the film";

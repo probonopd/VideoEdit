@@ -73,6 +73,7 @@ static const CGFloat kControlWidth = 280.0;
   NSPopUpButton *_countdownPopup;
   NSTextField *_statusLabel;
   NSButton *_recordButton;
+  NSButton *_cancelButton;
   VideoDocument *_document;
   VECaptureController *_capture;
   VESoundMeter *_meter;
@@ -291,7 +292,11 @@ static const CGFloat kControlWidth = 280.0;
     _(@"Start or end the recording. It is then added to the film at the "
       @"playhead, or behind the recording that was made just before, and to "
       @"the media library.")];
-  [layout finishInWindow: _window buttons: @[ _recordButton ]];
+  _cancelButton = [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
+                                               target: _window
+                                               action: @selector(performClose:)];
+  [_cancelButton setToolTip: _(@"Close without recording")];
+  [layout finishInWindow: _window buttons: @[ _recordButton, _cancelButton ]];
 #if VE_UPLOAD
   _streamButton = nil;
   if (all)
@@ -307,19 +312,17 @@ static const CGFloat kControlWidth = 280.0;
            @"you confirm there.")];
       [VEDialogLayout placeAlternateButton: _streamButton
                                     inView: [_window contentView]];
-      /* Both titles are long in German: the window grows until the two
+      /* The titles are long in German: the window grows until the
        * buttons stand side by side. */
       CGFloat overlap = NSMaxX([_streamButton frame]) + METRICS_SPACE_12
-        - NSMinX([_recordButton frame]);
+        - NSMinX([_cancelButton frame]);
       if (overlap > 0)
         {
           NSSize size = [[_window contentView] frame].size;
           size.width += ceil(overlap);
           [_window setContentSize: size];
-          NSRect button = [_recordButton frame];
-          button.origin.x = size.width - METRICS_CONTENT_SIDE_MARGIN
-            - NSWidth(button);
-          [_recordButton setFrame: button];
+          [VEDialogLayout placeButtons: @[ _recordButton, _cancelButton ]
+                                inView: [_window contentView]];
         }
     }
 #endif
@@ -456,9 +459,10 @@ static const CGFloat kControlWidth = 280.0;
 - (NSString *)hint
 {
   VECaptureSource *source = [[_sourcePopup selectedItem] representedObject];
+  /* That there is no microphone stands in the place of its level. */
   if (_voiceOver)
     return [[_microphonePopup selectedItem] representedObject] == nil
-      ? _(@"No microphone was found.") : _(@"Goes to the playhead");
+      ? @"" : _(@"Goes to the playhead");
   if (source.isOnScreen)
     return [NSString stringWithFormat: _(@"%1$@ stops, %2$@ pauses"),
                      [[VECaptureController stopShortcut] notation],
@@ -485,7 +489,11 @@ static const CGFloat kControlWidth = 280.0;
   [_hearFilm setEnabled: free];
   [_recordButton setTitle: free ? _(@"Start Recording")
                                 : _(@"Stop Recording")];
-  [_recordButton setEnabled: _capture.state != VECaptureStateFinishing];
+  [_recordButton setEnabled: free
+    ? !_voiceOver
+      || [[_microphonePopup selectedItem] representedObject] != nil
+    : _capture.state != VECaptureStateFinishing];
+  [_cancelButton setEnabled: free];
 #if VE_UPLOAD
   [_streamButton setEnabled: free && hasPicture && !_connecting
     && ![[VELiveCoordinator sharedCoordinator] isActive]];

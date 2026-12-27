@@ -268,7 +268,11 @@ int main(void)
   VEDialogLayout *layout = [[[VEDialogLayout alloc]
     initWithView: [window contentView] left: 20 labelWidth: 150] autorelease];
   VEUploadPreferences *preferences = [VEUploadPreferences sharedPreferences];
-  [preferences addRowsToLayout: layout];
+  [preferences addRowsToLayout: layout width: 400];
+  [[VEHelpPanel sharedPanel] showGuideAt:
+    [VEUploadPreferences helpTopic].question];
+  PASS([[[VEHelpPanel sharedPanel] valueForKey: @"contentsView"] selectedRow] > 0,
+       "Show Me How opens the guide at the steps for YouTube");
   PASS(ControlsWithoutToolTip([window contentView]) == 0,
        "the client ID field and its buttons explain themselves");
   NSString *json = [store pathOfFileNamed: @"client_secret.json"];

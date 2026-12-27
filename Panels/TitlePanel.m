@@ -166,6 +166,9 @@ static NSString * const kDefaultStyleID = @"centered-title";
 
   self.filmPicture = [_delegate titlePanel: self filmWithoutTitleClip: clip];
   [self loadClipIntoUI: clip];
+  [_doneButton setTitle: clip == nil ? _(@"Add Title") : _(@"Change")];
+  [_doneButton setToolTip: clip == nil ? _(@"Put the title into the film")
+    : _(@"Give the title in the film this look")];
 
   [_panel center];
   [_panel makeKeyAndOrderFront: nil];
@@ -397,7 +400,7 @@ static NSString * const kDefaultStyleID = @"centered-title";
                                                 target: self
                                                 action: @selector(cancelAction:)] retain];
   [_cancelButton setKeyEquivalent: @"\e"];
-  _doneButton = [[VEDialogLayout pushButtonWithTitle: _(@"Done")
+  _doneButton = [[VEDialogLayout pushButtonWithTitle: _(@"Add Title")
                                               target: self
                                               action: @selector(doneAction:)] retain];
   [_doneButton setKeyEquivalent: @"\r"];
@@ -420,7 +423,6 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_motionPopup setToolTip: _(@"Roll carries several lines up through the frame, as credits do. A zoom or pan chosen here is added to that movement")];
   [_previewView setToolTip: _(@"The title as it will look in the film")];
   [_cancelButton setToolTip: _(@"Close without changing anything")];
-  [_doneButton setToolTip: _(@"Put the title into the film")];
 
   layout.minimumHeight = previewHeight;
   CGFloat contentHeight = [layout finishInWindow: _panel
@@ -513,9 +515,12 @@ static NSString * const kDefaultStyleID = @"centered-title";
 - (void)updateFontButtonTitle
 {
   NSFont *font = _selectedFont;
-  NSString *fontName = font.fontName ?: @"Helvetica";
+  /* "Helvetica Bold", not the PostScript name with its hyphen. */
+  NSString *fontName = [(font.fontName ?: @"Helvetica")
+    stringByReplacingOccurrencesOfString: @"-" withString: @" "];
   CGFloat fontSize = font.pointSize ?: 48;
-  NSString *title = [NSString stringWithFormat: @"%@ %.0f", fontName, fontSize];
+  NSString *title =
+    [NSString stringWithFormat: _(@"%@, %.0f px"), fontName, fontSize];
   [_fontButton setTitle: title];
 }
 

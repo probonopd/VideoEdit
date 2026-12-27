@@ -123,11 +123,11 @@ static const NSUInteger kFewestContents = 5;
          @"next. Put the playhead near a cut, choose %@, click %@, in which "
          @"one picture melts into the other, and then %@."),
        @[ @[ clip, _(@"Transition"), _(@"Add Transition...") ],
-          @[ _(@"Cross Dissolve") ], @[ _(@"OK") ] ] ],
+          @[ _(@"Cross Dissolve") ], @[ _(@"Apply") ] ] ],
     @[ _(@"7. Title: Choose %@ and then %@. Type the words and click %@. "
          @"The title lies over the picture, on the title track."),
        @[ @[ playback, _(@"Go to Start") ], @[ timeline, _(@"Add Title") ],
-          @[ _(@"Done") ] ] ],
+          @[ _(@"Add Title") ] ] ],
     @[ _(@"8. Music: Choose %@, click the music in the library and click %@. "
          @"It goes onto an audio track below the pictures. If it is longer "
          @"than the film, click it there and choose %@."),
@@ -784,6 +784,20 @@ static void AppendHeading(NSMutableAttributedString *text,
   [self showText: text headings: headings title: _(@"How Do I...")];
   [text release];
   [style release];
+}
+
+- (void)showGuideAt:(NSString *)question
+{
+  [self showGuide];
+  for (NSUInteger row = 0; row < [_headings count]; row++)
+    {
+      if ([_headings[row][0] isEqualToString: question])
+        {
+          [_contentsView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
+                     byExtendingSelection: NO];
+          [_contentsView scrollRowToVisible: row];
+        }
+    }
 }
 
 - (void)showGlossary
