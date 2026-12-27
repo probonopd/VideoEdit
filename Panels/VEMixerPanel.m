@@ -14,9 +14,12 @@
 #import "VETrackStateCommand.h"
 #import "TimelineController.h"
 #import "VEDialogLayout.h"
+#import "VENumberText.h"
+#import "VETimelineLayout.h"
+#import "VETimelineView.h"
 #import "AppearanceMetrics.h"
 
-static const CGFloat kPanelWidth = 460.0;
+static const CGFloat kPanelWidth = 620.0;
 
 @implementation VEMixerPanel
 
@@ -55,9 +58,42 @@ static const CGFloat kPanelWidth = 460.0;
   [super dealloc];
 }
 
+/* From the top down as in the timeline. Titles make no sound. */
 - (NSArray<VETrack *> *)tracks
 {
-  return _document.project.timeline.tracks ?: @[];
+  NSMutableArray<VETrack *> *tracks = [NSMutableArray array];
+  for (VETrack *track in [[_document.timelineController timelineView].layout
+                           tracksTopToBottom])
+    {
+      if (track.kind != VETrackKindTitles)
+        {
+          [tracks addObject: track];
+        }
+    }
+  return tracks;
+}
+
+static NSString *GainText(double gain)
+{
+  /* The slider ends in silence, for which there is no number. */
+  if (gain < 0.001)
+    {
+      return _(@"Silent");
+    }
+  double decibels = 20.0 * log10(gain);
+  return fabs(decibels) < 0.05 ? @"0 dB"
+    : [VENumberText stringWithFormat: @"%+.1f dB", decibels];
+}
+
+static NSString *PanText(double pan)
+{
+  long percent = lround(fabs(pan) * 100.0);
+  if (percent == 0)
+    {
+      return _(@"Center");
+    }
+  return [NSString stringWithFormat: pan < 0.0 ? _(@"L %ld") : _(@"R %ld"),
+                                     percent];
 }
 
 /* Built from scratch whenever the project or its tracks change: a mixer
@@ -120,7 +156,12 @@ static const CGFloat kPanelWidth = 460.0;
         _(@"Pan: moves the sound of the track towards the left or the right "
           @"speaker")];
 
-      NSButton *mute = [VEDialogLayout checkboxWithTitle: @"M"
+      NSTextField *gainText =
+        [VEDialogLayout valueLabelWithString: GainText(track.gain) width: 60];
+      NSTextField *panText =
+        [VEDialogLayout valueLabelWithString: PanText(track.pan) width: 50];
+
+      NSButton *mute = [VEDialogLayout checkboxWithTitle: _(@"Mute")
                                                   target: self
                                                   action: @selector(muteChanged:)];
       [mute setState: track.muted ? NSOnState : NSOffState];
@@ -128,7 +169,7 @@ static const CGFloat kPanelWidth = 460.0;
       [mute setToolTip:
         _(@"Mute: silences this track, in the exported film too")];
 
-      NSButton *solo = [VEDialogLayout checkboxWithTitle: @"S"
+      NSButton *solo = [VEDialogLayout checkboxWithTitle: _(@"Solo")
                                                   target: self
                                                   action: @selector(soloChanged:)];
       [solo setState: track.soloed ? NSOnState : NSOffState];
@@ -138,8 +179,9 @@ static const CGFloat kPanelWidth = 460.0;
 
       [layout addRowWithLabel:
                 [_document.project.timeline nameForTrack: track]
-                     controls: @[ gain, pan, mute, solo ]];
-      [_rows addObject: @{ @"gain": gain, @"pan": pan }];
+                     controls: @[ gain, gainText, pan, panText, mute, solo ]];
+      [_rows addObject: @{ @"gain": gain, @"pan": pan, @"gain.text": gainText,
+                           @"pan.text": panText }];
       index++;
     }
   if ([_rows count] > 0)
@@ -154,12 +196,7 @@ static const CGFloat kPanelWidth = 460.0;
         NSMinY([balanceHeading frame]))];
     }
 
-  NSButton *closeButton =
-    [VEDialogLayout pushButtonWithTitle: _(@"Close")
-                                 target: self
-                                 action: @selector(close:)];
-  [closeButton setKeyEquivalent: @"\r"];
-  [layout finishInWindow: _window buttons: @[ closeButton ]];
+  [layout finishInWindow: _window buttons: @[]];
   [layout release];
 }
 
@@ -194,6 +231,12 @@ static const CGFloat kPanelWidth = 460.0;
 - (void)gainChanged:(id)sender
 {
   double value = [sender doubleValue];
+  /* The recorded level is easy to come back to. */
+  if (fabs(value - 1.0) < 0.03)
+    {
+      value = 1.0;
+    }
+  [_rows[[sender tag]][@"gain.text"] setStringValue: GainText(value)];
   [self applyToTrack: [self trackForSender: sender]
                 name: _(@"Track Gain")
             mutation: ^(VETrack *track) { track.gain = value; }];
@@ -202,6 +245,11 @@ static const CGFloat kPanelWidth = 460.0;
 - (void)panChanged:(id)sender
 {
   double value = [sender doubleValue];
+  if (fabs(value) < 0.05)
+    {
+      value = 0.0;
+    }
+  [_rows[[sender tag]][@"pan.text"] setStringValue: PanText(value)];
   [self applyToTrack: [self trackForSender: sender]
                 name: _(@"Track Pan")
             mutation: ^(VETrack *track) { track.pan = value; }];
@@ -221,12 +269,6 @@ static const CGFloat kPanelWidth = 460.0;
   [self applyToTrack: [self trackForSender: sender]
                 name: soloed ? _(@"Solo Track") : _(@"Unsolo Track")
             mutation: ^(VETrack *track) { track.soloed = soloed; }];
-}
-
-- (void)close:(id)sender
-{
-  (void)sender;
-  [_window orderOut: nil];
 }
 
 - (void)showForDocument:(VideoDocument *)document
