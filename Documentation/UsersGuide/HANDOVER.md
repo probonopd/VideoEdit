@@ -19,6 +19,8 @@ whole application, from the first import to the upload.
 
 ## Building
 
+Build VideoEdit first: `make` draws the icon on the title page.
+
 The pages are laid out by Publish, driven by the guide builder that comes
 with it. That is not part of this repository: `RENAISSANCE_DIR` has to name a
 checkout of Renaissance in which Publish is built. The build stops with a
