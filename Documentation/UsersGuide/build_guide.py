@@ -70,8 +70,7 @@ def front_matter(engine):
                          x=engine.MARGIN, y=410, width=96, height=96)
         s.set_master_items_visible(page=0, visible=False)
         notice = (
-            "Copyright \u00a9 2026 Simon Peter. This guide is part of VideoEdit and comes under "
-            "the same BSD 2-Clause license.\n\n"
+            "Copyright \u00a9 2026 Simon Peter.\n\n"
             "This guide describes VideoEdit as it was when it was written. The application and "
             "this guide may change without notice.\n\n"
             "This guide was made with Publish. Its text is set in EB Garamond, its headings in "
