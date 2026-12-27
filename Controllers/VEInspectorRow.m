@@ -373,6 +373,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
         _textScroller = [[NSScrollView alloc] initWithFrame:
           NSMakeRect(0, 0, 200, kLongTextHeight)];
         [_textScroller setHasVerticalScroller: YES];
+        [_textScroller setAutohidesScrollers: YES];
         [_textScroller setBorderType: NSBezelBorder];
         NSSize inside = [_textScroller contentSize];
         _textView = [[NSTextView alloc] initWithFrame:

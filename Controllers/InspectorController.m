@@ -15,7 +15,7 @@
 static const CGFloat kInspectorWidth = 294.0;
 static const CGFloat kMargin = 8.0;
 static const CGFloat kHeaderHeight = 20.0;
-static const CGFloat kSectionGap = 8.0;
+static const CGFloat kSectionGap = 12.0;
 static const CGFloat kResetWidth = 92.0;
 static const CGFloat kResetGap = 8.0;
 
@@ -24,7 +24,6 @@ static NSString * const kOpenSectionsKey = @"InspectorOpenSections";
 /* The bar above a section's rows. */
 typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
 {
-  VEInspectorHeaderLine,
   VEInspectorHeaderTriangle,
   VEInspectorHeaderReset
 };
@@ -629,6 +628,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
     NSMakeRect(0, 0, panelSize.width, panelSize.height)];
   [_panel setHasVerticalScroller: YES];
   [_panel setHasHorizontalScroller: NO];
+  [_panel setAutohidesScrollers: YES];
   [_panel setBackgroundColor: [NSColor windowBackgroundColor]];
   /* The split view gives the pane less width than requested (its dividers
    * take a share), so the scroll view follows the pane's width; otherwise
@@ -686,11 +686,6 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
 
 - (void)buildHeaderOfSection:(VEInspectorSection *)section open:(BOOL)open
 {
-  NSBox *line = [[[NSBox alloc] initWithFrame: NSZeroRect] autorelease];
-  [line setBoxType: NSBoxSeparator];
-  [line setTitlePosition: NSNoTitle];
-  [_contentView addSubview: line];
-
   /* The title belongs to the triangle, which alone is a small thing to
    * aim at. */
   NSButton *triangle =
@@ -707,8 +702,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   [triangle setToolTip: open ? _(@"Hide this section")
                              : _(@"Show this section")];
 
-  NSMutableArray *views = [NSMutableArray arrayWithObjects: line, triangle,
-                                          nil];
+  NSMutableArray *views = [NSMutableArray arrayWithObject: triangle];
   for (VEInspectorRow *row in section.rows)
     if (row.defaultValue != nil && open)
       {
@@ -778,9 +772,6 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
           BOOL within = section.parentIdentifier != nil;
           if (!first)
             y -= within ? 0.0 : kSectionGap;
-          [header[VEInspectorHeaderLine] setHidden: first || within];
-          [header[VEInspectorHeaderLine] setFrame:
-            NSMakeRect(kMargin, y + kSectionGap / 2.0, width, 1.0)];
           y -= kHeaderHeight;
           CGFloat titleWidth = width;
           if ([header count] > VEInspectorHeaderReset)
