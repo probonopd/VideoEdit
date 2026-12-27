@@ -34,7 +34,9 @@ jobs:
           sudo gershwin env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libmlt-dev libmlt++-dev melt libmlt-data ffmpeg libfftw3-dev libcurl4-openssl-dev frei0r-plugins \
             imagemagick xvfb xauth zip unzip pkg-config sudo x11-utils \
-            fonts-dejavu-core
+            fonts-dejavu-core xdotool jackd2 jack-example-tools locales
+          # The tools that write numbers run with German rules as well.
+          sudo gershwin localedef -i de_DE -f UTF-8 de_DE.UTF-8
           sudo gershwin useradd -m -s /bin/bash uitest81
 
       - name: Build without warnings
