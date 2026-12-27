@@ -121,6 +121,7 @@ static const NSTimeInterval kFullscreenBarSeconds = 3.0;
 - (void)playTick:(NSTimer *)timer;
 - (void)adaptPreviewToFrameTime:(double)seconds;
 - (void)showPictureAtPosition:(double)seconds;
+- (void)showMomentSoon;
 - (void)gotoBeginning:(id)sender;
 - (void)stepBackward:(id)sender;
 - (void)togglePlayPause:(id)sender;
@@ -366,7 +367,11 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _position = MIN(_position, _duration);
   [self updateTransportRange];
   [self updateControlStates];
-  if (![self isPlaying])
+  /* What finishes in the background brings a change too, also while an edge
+   * is dragged: its picture stays until that is over. */
+  if (_showsMoment)
+    [self showMomentSoon];
+  else if (![self isPlaying])
     [self renderAtPosition: _position];
 }
 
@@ -1042,8 +1047,13 @@ static void PlaceAt(NSView *view, CGFloat x)
   _momentTime = seconds;
   _showsMoment = YES;
   [self updateHint];
-  /* One picture when the pointer rests or the events are worked off, not
-   * one for every event. */
+  [self showMomentSoon];
+}
+
+/* One picture when the pointer rests or the events are worked off, not one for
+ * every event. */
+- (void)showMomentSoon
+{
   if (_momentIsDue)
     return;
   _momentIsDue = YES;
