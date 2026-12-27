@@ -1878,16 +1878,13 @@ static int VECompositingOfBlendMode(VEBlendMode mode)
           mlt_multitrack_connect(multitrack, mlt_playlist_producer(playlist),
                                  slot);
           /* A file whose sound alone is used may have pictures too. */
-          if (track.mediaType != VETrackMediaTypeVideo)
-            mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist),
-                                   "hide", 1);
-          if (silent)
-            mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist),
-                                   "hide", 2);
-          else if (![self plantSoundMixAtSlot: slot error: error])
+          BOOL unseen = track.mediaType != VETrackMediaTypeVideo
+                        || track.hidden;
+          mlt_properties_set_int(MLT_PLAYLIST_PROPERTIES(playlist), "hide",
+                                 (unseen ? 1 : 0) | (silent ? 2 : 0));
+          if (!silent && ![self plantSoundMixAtSlot: slot error: error])
             return NO;
-          if (track.mediaType == VETrackMediaTypeVideo
-              && _purpose != VEMediaForSound
+          if (!unseen && _purpose != VEMediaForSound
               && ![self compositeClips: clips onTrack: track atSlot: slot
                                  error: error])
             return NO;

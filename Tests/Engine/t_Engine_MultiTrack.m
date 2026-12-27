@@ -90,6 +90,31 @@ int main(void)
          "the added overlay composites above the older overlay", r, g, b);
   }
 
+  /* --- and hidden it is as if it were not there --- */
+  {
+    added.hidden = YES;
+    VETrack *read = [[VETrack trackWithSerializedRepresentation:
+      [added serializedRepresentation]] autorelease];
+    PASS(read.hidden, "a hidden track is saved as one");
+    synced = [engine synchronizeWithProject: project error: &error];
+    NSImage *frame = [engine renderFrameAtTime: 1.0];
+    double r = 0, g = 0, b = 0;
+    BOOL got = frame ? centerPixel(frame, &r, &g, &b) : NO;
+    PASS(synced && got && r > 0.55 && r > b + 0.25,
+         "a hidden overlay shows the one below it (r=%.2f g=%.2f b=%.2f)",
+         r, g, b);
+    for (VETrack *track in project.timeline.tracks)
+      track.hidden = YES;
+    synced = [engine synchronizeWithProject: project error: &error];
+    frame = [engine renderFrameAtTime: 1.0];
+    got = frame ? centerPixel(frame, &r, &g, &b) : NO;
+    PASS(synced && got && r < 0.05 && g < 0.05 && b < 0.05,
+         "with every track hidden the picture is black (r=%.2f g=%.2f b=%.2f)",
+         r, g, b);
+    for (VETrack *track in project.timeline.tracks)
+      track.hidden = NO;
+  }
+
   /* --- without the added track the older one is seen --- */
   {
     [added removeAllClips];

@@ -33,6 +33,9 @@ typedef NS_ENUM(NSInteger, VETrackMediaType)
 @property (nonatomic, assign) VETrackKind kind;
 @property (nonatomic, assign) VETrackMediaType mediaType;
 @property (nonatomic, assign) BOOL muted;
+/* Leaves the pictures and titles of the track out of the film; its sound is
+ * a matter of muted. */
+@property (nonatomic, assign) BOOL hidden;
 
 /* What the track does to the sound of the clips on it: a factor, and
  * where it sits between the speakers (-1 left, 0 middle, 1 right). */

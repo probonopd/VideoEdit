@@ -35,16 +35,23 @@ static NSString *Place(VETrack *track, VEAgentStep *step)
   BOOL mutes = [step has: @"muted"], muted = [step flag: @"muted"];
   BOOL solos = [step has: @"soloed"], soloed = [step flag: @"soloed"];
   BOOL gains = [step has: @"gain"], pans = [step has: @"pan"];
+  BOOL hides = [step has: @"hidden"], hidden = [step flag: @"hidden"];
   double gain = [step number: @"gain"], pan = [step number: @"pan"];
-  if (!mutes && !solos && !gains && !pans)
-    VERefuse(@"Say at least one of muted, soloed, gain and pan.");
-  if (track.kind == VETrackKindTitles)
+  BOOL sounds = mutes || solos || gains || pans;
+  if (!sounds && !hides)
+    VERefuse(@"Say at least one of muted, soloed, hidden, gain and pan.");
+  if (hides && track.kind == VETrackKindMusic)
+    VERefuse(@"%@ has sound alone, which cannot be hidden.",
+             Place(track, step));
+  if (sounds && track.kind == VETrackKindTitles)
     VERefuse(@"%@ has titles, which make no sound.", Place(track, step));
   NSMutableArray<NSString *> *how = [NSMutableArray array];
   if (mutes)
     [how addObject: muted ? @"muted" : @"not muted"];
   if (solos)
     [how addObject: soloed ? @"solo" : @"not solo"];
+  if (hides)
+    [how addObject: hidden ? @"hidden" : @"shown"];
   if (gains)
     [how addObject: [NSString stringWithFormat: @"at a gain of %@",
                               VEPercent(gain)]];
@@ -61,6 +68,8 @@ static NSString *Place(VETrack *track, VEAgentStep *step)
         changed.muted = muted;
       if (solos)
         changed.soloed = soloed;
+      if (hides)
+        changed.hidden = hidden;
       if (gains)
         changed.gain = gain;
       if (pans)
@@ -149,11 +158,14 @@ static NSString *Place(VETrack *track, VEAgentStep *step)
                from: kSmallestSide to: kLargestSide unit: @"pixels"];
     };
   return @[
-    VEOperation(@"setTrack", @"What a track does to the sound of all "
-      @"clips on it. Pictures are seen in any case.", @[
+    VEOperation(@"setTrack", @"What a track does to the sound and the "
+      @"picture of all clips on it.", @[
         track(),
         [VEParameter(@"muted", VEAgentFlag, @"Whether the track is silent, "
                      @"in the exported film too.") otherwise: @NO],
+        [VEParameter(@"hidden", VEAgentFlag, @"Whether the pictures or "
+                     @"titles of the track are left out of the film. Its "
+                     @"sound stays.") otherwise: @NO],
         [VEParameter(@"soloed", VEAgentFlag, @"Whether only this track and "
                      @"others set to solo are heard.") otherwise: @NO],
         [[VEParameter(@"gain", VEAgentNumber, @"On top of the volume of each "

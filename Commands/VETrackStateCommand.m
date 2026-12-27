@@ -45,12 +45,13 @@
   return [_timeline trackWithID: _trackID];
 }
 
-/* Only what the mixer touches; the clips belong to the timeline. */
+/* Only what the header and the mixer touch; the clips belong to the timeline. */
 - (NSDictionary *)mixStateOfTrack:(VETrack *)track
 {
   return @{ @"gain": @(track.gain),
             @"pan": @(track.pan),
             @"muted": @(track.muted),
+            @"hidden": @(track.hidden),
             @"soloed": @(track.soloed),
             @"height": @(track.height) };
 }
@@ -60,6 +61,7 @@
   track.gain = [state[@"gain"] doubleValue];
   track.pan = [state[@"pan"] doubleValue];
   track.muted = [state[@"muted"] boolValue];
+  track.hidden = [state[@"hidden"] boolValue];
   track.soloed = [state[@"soloed"] boolValue];
   track.height = [state[@"height"] doubleValue];
 }

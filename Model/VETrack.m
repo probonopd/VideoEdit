@@ -63,6 +63,7 @@
       _mediaType = VETrackMediaTypeVideo;
       _trackIndex = -1;
       _muted = NO;
+      _hidden = NO;
       _gain = 1.0;
       _pan = 0.0;
       _soloed = NO;
@@ -95,6 +96,8 @@
         t.trackIndex = [dict[@"trackIndex"] integerValue];
       if (dict[@"muted"] != nil)
         t.muted = [dict[@"muted"] boolValue];
+      if (dict[@"hidden"] != nil)
+        t.hidden = [dict[@"hidden"] boolValue];
       if (dict[@"gain"] != nil)
         t.gain = [dict[@"gain"] doubleValue];
       if (dict[@"pan"] != nil)
@@ -224,6 +227,7 @@
             @"mediaType": @(_mediaType),
             @"trackIndex": @(_trackIndex),
             @"muted": @(_muted),
+            @"hidden": @(_hidden),
             @"gain": @(_gain),
             @"pan": @(_pan),
             @"soloed": @(_soloed),
@@ -239,6 +243,7 @@
   copy->_mediaType = _mediaType;
   copy->_trackIndex = _trackIndex;
   copy->_muted = _muted;
+  copy->_hidden = _hidden;
   copy->_gain = _gain;
   copy->_pan = _pan;
   copy->_soloed = _soloed;

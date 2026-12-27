@@ -573,7 +573,15 @@ static void CheckPlaces(void)
   PASS_EQUAL(Shape(Plan(project, plain)), @"c148@0 e92 c360@240",
              "under a title the frames are encoded, from where it begins "
              "to the next key picture after it");
+  titles.hidden = YES;
+  PASS_EQUAL(Shape(Plan(project, plain)), @"c600@0",
+             "a hidden title changes nothing");
+  titles.hidden = NO;
   [titles removeClip: title];
+  project.timeline.mainTrack.hidden = YES;
+  PASS_EQUAL(Shape(Plan(project, plain)), @"e600",
+             "nothing of a hidden storyline is copied");
+  project.timeline.mainTrack.hidden = NO;
 
   VESubtitle *subtitle = [[VESubtitle new] autorelease];
   subtitle.startTime = 16.0;

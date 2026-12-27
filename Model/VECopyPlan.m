@@ -358,7 +358,7 @@ static void MarkChangesOfClip(VEClip *clip, NSInteger length, double fps,
       cover[f] = what;
   };
   for (VETrack *track in project.timeline.tracks)
-    if (track.kind != VETrackKindMain
+    if (track.kind != VETrackKindMain && !track.hidden
         && track.mediaType == VETrackMediaTypeVideo)
       for (VEClip *clip in track.clips)
         lay(clip.timelineStart, [clip timelineEnd], 't');
@@ -393,6 +393,8 @@ static void MarkChangesOfClip(VEClip *clip, NSInteger length, double fps,
       NSString *reason = path == nil
         ? @"it is no film file (a title, a gap or a still image)"
         : ReasonAgainstSource(source, settings) ?: ReasonAgainstClip(clip);
+      if (reason == nil && project.timeline.mainTrack.hidden)
+        reason = @"its track is hidden";
       /* The model keeps the storyline where the engine puts it; were it
        * not so, every later frame would be another picture. */
       if (reason == nil && first != Frame(clip.timelineStart, fps))

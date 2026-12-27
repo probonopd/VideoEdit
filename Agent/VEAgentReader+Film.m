@@ -168,6 +168,8 @@ static NSString *Count (NSUInteger count, NSString *one, NSString *many)
        @"kind": VEAgentTrackKindName (track.kind) }];
   if (track.muted)
     answer[@"muted"] = @YES;
+  if (track.hidden)
+    answer[@"hidden"] = @YES;
   if (track.soloed)
     answer[@"soloed"] = @YES;
   if (track.gain != 1.0)
