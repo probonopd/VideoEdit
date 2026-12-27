@@ -1,0 +1,28 @@
+@chapter Preferences and Assistants
+@side In this chapter
+The few settings that hold for all projects, and how an AI assistant can help if you want it to.
+@h1 Preferences
+@side Where
+Choose **VideoEdit > Preferences...** ({cmd},).
+@figure preferences-general.png 250 | The settings that new projects begin with.
+@side General
+The size and frame rate that new projects start with, and how soon after a change VideoEdit writes it down. **Text Size** and **High Contrast Timeline** make the timeline easier to read.
+@side Recording
+The shortcuts that stop and pause a recording, and **Speech Recognition...**.
+@side Several panes
+**AI Agents** is described below, **YouTube** in {ref:Sharing Your Film}.
+@h1 Working with an AI assistant
+@side What it is for
+There is no AI in VideoEdit. But an assistant that you already use can connect to it and take over repetitive work: look through an hour of material, cut pauses, or put a rough film together from your notes.
+@side Safe to try
+Nothing can connect until you allow it. Every change the assistant makes is one step in **Edit > Undo**, with a name. It cannot overwrite or delete a file, start a recording or upload anything.
+@step Choose **VideoEdit > Preferences...** and click **AI Agents**.
+@step Switch on **Allow AI Agent Control**.
+@step Click **Connect an Assistant...** and choose how your assistant takes in other programs. The window gives you the text to copy.
+@step Click **Test Connection**.
+@figure preferences-agents.png 200 | Both switches are off until you change them.
+@side Pictures
+**Allow Pictures of the Film** is a switch of its own. Without it, the assistant gets words and numbers only.
+@warning If the assistant is a service on the Internet, its provider receives what it reads: names of files, titles, subtitles and a description of what happens in the film.
+@side Always in sight
+While the switch is on, **AI Agent Control: On** stands below the picture. Click it to come back to the preferences and switch it off.

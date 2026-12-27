@@ -1,0 +1,89 @@
+@unnumbered Glossary
+@side The words of the trade
+You will meet these words in books, courses and other programs as well. **Help > Glossary** shows them on the screen.
+@h1 From A to Z
+@table Terms of video editing.
+@keyhead Term | What it means
+@key Audio Fade In | The sound starts silent and becomes as loud as it is. Takes away the hard beginning of music.
+@key Audio Fade Out | The sound becomes silent towards the end of the clip, instead of breaking off.
+@key B-Roll | Shots that show what is spoken about. They are used for cutaways.
+@key Bitrate | How many bits per second a file spends on the video or the audio. More looks and sounds better and makes a larger file.
+@key Blend Mode | How the colors of a picture are combined with the track below. Multiply darkens, Screen brightens and drops black.
+@key Clip | A piece of media in the timeline. Cutting or changing it never touches the file it comes from.
+@key Codec | The method a file is compressed with, such as H.264. The device that plays the film has to know it.
+@key Color Grade | Shifts the colors of the shadows, the midtones and the highlights separately, to correct a shot or to give the film a mood.
+@key Compressor | Makes loud passages quieter, so that a voice stays even and can be made louder as a whole.
+@key Container | The kind of file that holds picture and sound together, such as MP4 or MOV.
+@key Crop | Cuts off the edges of the picture, for example to leave out something at the side.
+@key Cross Dissolve | One picture melts into the next. Softens a cut or shows that time has passed.
+@key Cutaway | Another picture that is shown for a while, as the sound of the shot before goes on.
+@key De-Esser | Turns down sharp S and T sounds of a voice and leaves the rest of it alone.
+@key Decibel (dB) | The unit in which loudness is measured. 6 dB more doubles the strength of the signal.
+@key Dip to Black | The first clip goes to black and the next one comes out of it. Usual between two scenes.
+@key Dip to White | The first clip goes to white and the next one comes out of it, like a flash or a memory.
+@key Ducking | Music becomes quieter by itself while somebody speaks, so that the words can be understood.
+@key Enhance Voice | Cleans, levels and limits a spoken recording with one click. Made of the steps that a sound engineer takes, each of which can be switched off.
+@key Expander | The opposite of a compressor: makes what is quiet already even quieter, such as the pauses between words.
+@key Export | Writes the film to a file that others can watch.
+@key Flip Horizontally | Swaps left and right, like a mirror.
+@key Flip Vertically | Swaps top and bottom.
+@key Fly In | The next picture flies in from the side and lands on the present one.
+@key Frame | One of the single pictures a film is made of, usually 24 to 60 for every second. The smallest step in time.
+@key Frame Rate | How many pictures are shown every second, written as fps.
+@key Freeze Frame | Holds one picture of a video still for a while, to point at something or to end on it.
+@key Gain | Raises or lowers the level of the audio, in decibels, before the volume. Use it for a recording that is too quiet.
+@key Gap | An empty place on the storyline, shown in black. Delete closes it.
+@key GOP | Group of pictures: the frames from one complete picture in a file to the next. Short ones are easier to seek in, long ones make smaller files.
+@key Grow In | The next picture grows out of the middle until it fills the frame.
+@key Hard Cut | One clip follows the other without a transition. Right for most cuts of a film.
+@key High-Pass Filter | Lets high sounds pass and takes away the low ones: rumble, footsteps and wind.
+@key In Point | Where the part of a shot begins that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range begins.
+@key Keep Pitch | Voices and music keep their pitch when the speed changes, instead of getting higher or lower.
+@key Keyframe | A value at one moment, such as a volume or a position. Between two keyframes the value changes smoothly from one to the other.
+@key Leveler | Slowly turns the volume up and down so that a speaker stays equally loud over minutes. A compressor does the same within a word.
+@key Lift | Takes a range out of all tracks and leaves the gap, so that nothing after it moves.
+@key Limiter | Holds back the highest peaks so that nothing gets louder than a fixed level and distorts.
+@key Lower Third | A title at the bottom of the picture, usually with the name of the person who speaks.
+@key LUT | Lookup table: a file that says for every color which one takes its place. Cameras and colorists use them to pass on a look.
+@key Marker | A note at one moment of the film, on the ruler of the timeline. The playhead can jump from one to the next.
+@key Multicam | Several cameras filmed the same scene. Synchronize them by their sound, then cut from one angle to the other while watching.
+@key Noise Gate | Turns the sound down while it is quieter than -35 dB, which removes hiss and hum in pauses. It does not take noise out of speech.
+@key Noise Reduction | Takes hiss, hum and fans out of speech. Unlike a noise gate it works while somebody speaks, too.
+@key Normalize Loudness | Brings the clip to the average loudness of television, so that clips from different sources are equally loud.
+@key Nudge | Moves a clip above or below the storyline by a single frame.
+@key Opacity | How much a picture covers what is below it. At one hundred percent nothing shines through.
+@key Out Point | Where the part of a shot ends that goes into the film. Set it in the viewer before adding the shot. In the timeline it is where a range ends.
+@key Overlay Track | A track above the storyline. A picture on it covers what is below it, or shows in front of it when it is made smaller.
+@key Picture in Picture | A small picture that stands in front of a large one.
+@key Pixel | One of the tiny dots a picture is made of.
+@key Playhead | The red line in the timeline. The viewer shows the picture under it, and many commands work where it stands.
+@key Proxy | A smaller copy of a video that plays or scrubs badly on this computer: a large picture, a demanding codec such as HEVC, or keyframes far apart. VideoEdit measures that, makes the proxy in the background and shows it while you edit. The exported film always uses the original.
+@key Random Dissolve | The next picture appears in small grains all over the present one.
+@key Range | The part of the film between the In point and the Out point.
+@key Resolution | The width and height of a picture in pixels, such as 1920 x 1080.
+@key Reverb | The echo of a room. Makes a dry recording sound as if it was made in a hall.
+@key Reverse | Plays the clip backwards, picture and sound.
+@key Ripple Delete | Deletes a clip and lets everything after it move up, so that no gap is left. Ripple Delete Range does it with a range, on all tracks.
+@key Safe Areas | Lines in the viewer that show how much some televisions cut off at the edges. Keep titles inside of them.
+@key Snapping | Clips that are moved or trimmed stick to cuts, markers and the playhead when they come close.
+@key Solo | Plays only this track and silences the others, to listen to it alone.
+@key Spatial Conform | How a clip of another shape stands in the frame: whole, with black bars, or filling it, with its edges cut off.
+@key Speed | Plays the selected clips slower or faster. Slow motion shows what was too quick to see, time-lapse shortens a long wait.
+@key Split | Cuts a clip in two at the playhead. Nothing is lost; the parts can then be moved, changed or deleted on their own.
+@key Squeeze | The next picture unfolds from one side and grows as wide as the frame.
+@key Stabilization | Takes the shaking out of a shot that was filmed by hand.
+@key Storyline | The main track of the film. Its clips follow one another without gaps; what is on the other tracks goes along with them.
+@key Take | One attempt at a sentence or a shot. The best one stays in the film.
+@key Timecode | A place in the film as hours, minutes, seconds and frames, such as 00:01:30:12.
+@key Timeline | The film laid out from left to right.
+@key Track | One of the rows of the timeline. Pictures on a higher track cover those below.
+@key Transcript | The words that are spoken in a film, as a text. Cutting the text cuts the film.
+@key Transform | The size, position and rotation of a picture in the frame.
+@key Transition | The way one clip gives over to the next, such as a dissolve or a wipe.
+@key Trim | Makes a clip shorter or longer at its beginning or end. What is cut away can be pulled out again.
+@key Video Fade In | The picture comes out of black, or out of the picture below it. Often the first moment of a film.
+@key Video Fade Out | The picture goes to black, or to the picture below it. Often the last moment of a film.
+@key Voice-Over | A voice that is heard over the picture without being seen.
+@key White Balance | Makes white and gray neutral when the light of a shot was too orange or too blue.
+@key Wipe Left | An edge moves to the left across the frame and uncovers the next picture.
+@key Wipe Right | An edge moves to the right across the frame and uncovers the next picture.

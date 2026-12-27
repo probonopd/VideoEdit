@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328pt" height="94pt" viewBox="0 0 328 94">
+<!-- Copyright (c) 2026 Simon Peter  SPDX-License-Identifier: BSD-2-Clause -->
+<text x="0" y="21" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">V2</text>
+<text x="0" y="49" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">V1</text>
+<rect x="120" y="8" width="90" height="20" rx="2" fill="#fff" stroke="#000" stroke-width="0.7"/>
+<text x="165" y="21" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">boat</text>
+<rect x="24" y="36" width="280" height="20" rx="2" fill="#ddd" stroke="#000" stroke-width="0.7"/>
+<text x="70" y="49" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">speaker</text>
+<line x1="120" y1="28" x2="120" y2="84" stroke="#888" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="210" y1="28" x2="210" y2="84" stroke="#888" stroke-width="0.6" stroke-dasharray="2 2"/>
+<text x="0" y="74" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">Seen</text>
+<text x="72" y="74" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">speaker</text>
+<text x="165" y="74" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">boat</text>
+<text x="257" y="74" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">speaker</text>
+<text x="0" y="88" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">Heard</text>
+<line x1="24" y1="85" x2="301" y2="85" stroke="#000" stroke-width="0.7"/>
+<polygon points="304,85 299,82.5 299,87.5" fill="#000"/>
+</svg>

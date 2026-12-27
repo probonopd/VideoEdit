@@ -32,7 +32,9 @@ It needs the programs `ffmpeg`, `ffprobe`, `melt` and, to archive projects, `zip
 5. Click the music in the library, then **Add**. **Clip > End with Film** makes it as long as the film.
 6. **File > Save** keeps the project; **File > Export...** makes the video file that others can watch.
 
-The same way in more detail, with everything explained, is in the application: **Help > How Do I...**
+The same way in more detail, with everything explained, is in the application: **Help > How Do I...** The
+User's Guide in [Documentation/UsersGuide](Documentation/UsersGuide) explains the whole application from the first clip
+to the finished film, with a glossary and all shortcuts.
 
 ## Show software on the screen
 

@@ -1,0 +1,63 @@
+@chapter Projects and Media
+@side In this chapter
+How to set up a project, bring in your files, find them again and keep everything together, also when you move to another computer.
+@h1 The project
+@side New projects
+**File > New Project...** ({cmd}N) asks what the film will be shown on. The choice sets the size and shape of the picture. You can change it at any time, so do not worry about choosing wrong.
+@side Frame size
+Click an empty place in the timeline and the inspector shows the settings of the project. **Frame Size** is the width and height of the picture in *pixels*, the tiny dots it is made of. More pixels show more detail. Take the size that your camera uses, or one of the vertical sizes for phones. Titles, zooms and effects are adapted when you change it.
+@table Common frame sizes.
+@keyhead Size | Name and use
+@key 1920 x 1080 | Full HD, right for most films
+@key 3840 x 2160 | 4K, for large screens and cameras that film in it
+@key 1280 x 720 | HD, for older devices and small files
+@key 1080 x 1920 | Vertical, for phones
+@key 1080 x 1080 | Square
+@side Frame rate
+**Frame Rate** says how many pictures are shown every second, written as *fps*. Take the rate of your camera. 24 looks like cinema, 25 and 30 like television, and 50 or 60 make fast movement smooth.
+@side Photos
+**Still Duration** is how long a photo is seen when you add it to the film. It applies to photos that you add from now on.
+@side Notes
+**Notes** is a place for whatever you want to remember about the project: names, ideas, what is still missing.
+@h1 Bringing in media
+@side Importing
+Choose **File > Import Media...** ({cmd}I) and choose a file or a whole folder. Or drag files and folders into the library. VideoEdit reads the common formats of cameras, phones and recorders.
+@side Used and unused
+A green check mark on a picture means that it is used in the film. Files that you have not used yet are easy to spot this way.
+@figure library.png 150 center | The library.
+@call Search | 60 48
+@call Order | 185 48
+@call Used in the film | 98 78
+@call Length and size | 60 176
+@side Finding a file
+Type a part of the name into the search field. If the speech in your media was recognized, the field finds spoken words as well; see {ref:Speech and Subtitles}. The menu beside the field, and **View > Sort Media By**, change the order.
+@side Changing a name
+**Edit > Rename Media...** gives a file another name in the library, such as `Anna at the pier` instead of `IMG_4711`. The file on the disk keeps its own name.
+@side Removing a file
+Right-click it and choose **Remove from Project**. The file on your disk stays where it is.
+@h1 Choosing the best part first
+@side In and Out points
+A long shot often holds only a few good seconds. You can mark them before the shot goes into the film. Click the shot in the library and play it in the viewer.
+@step Where the good part begins, press I, or click **Set In** below the picture. This is the *In point*.
+@step Where it ends, press O, or click **Set Out**. This is the *Out point*.
+@step Click **Add**. Only the part in between goes into the film.
+@figure viewer-media.png 300 | The viewer with a video from the library.
+@side Where it goes
+**Add** puts a video or a photo at the cut that is nearest to the playhead, or at the end of the film. Music and other sounds go onto an audio track, starting at the playhead. Double-clicking a file in the library does the same.
+@bullet **Timeline > Insert at Playhead** cuts the clip under the playhead in two and puts the new one in between.
+@bullet **Timeline > Append to Film** always adds at the end.
+@bullet Or drag the file from the library to the place in the timeline where you want it.
+@h1 Videos that play badly
+@side Proxies
+Some videos ask too much of a computer: very large pictures, or a modern way of compressing them. VideoEdit notices this and makes a *proxy* in the background, a smaller copy that plays smoothly. You edit with the proxy. The exported film always uses the original, in full quality.
+@side Your choice
+**Proxies** in the settings of the project offers three ways. **Automatic** makes them when they are needed, **Ask** tells you first how much space they take, and **Never** makes none.
+@h1 Saving and moving
+@side Saving
+**File > Save** ({cmd}S) keeps the project. The file is small, because it holds no pictures: only the list of what you did with them.
+@side After a crash
+A few seconds after each change VideoEdit also writes down what you did. If the computer stops in the middle of your work, start VideoEdit again. It asks whether to recover the changes that were not saved.
+@side Moved files
+If you move or rename a file, the project no longer finds it, and its clip says so. Choose **Clip > Locate Missing Media...** and show the folder that the files are in now. Files are found by their name and by what is in them.
+@side Another computer
+To take a project along, or to put it away for good, choose **File > Archive Project...**. It packs the project and all files it uses into one archive. Nothing is forgotten that way.

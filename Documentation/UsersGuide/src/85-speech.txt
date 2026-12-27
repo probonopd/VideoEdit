@@ -1,0 +1,41 @@
+@chapter Speech and Subtitles
+@side In this chapter
+VideoEdit can write down what is said in your film. You can then search for words, cut the film by cutting its text, and make subtitles without typing.
+@h1 The transcript
+@side What it is
+A *transcript* is the spoken words as a text. It makes the difference between listening to an hour of interviews and reading through them.
+@side Private
+The recognition runs on your computer. Neither sound nor text is sent anywhere.
+@step Click **Transcript** above the library, or choose **View > Transcript** ({shift}{cmd}E).
+@step Click **Recognize Speech**. The first time, VideoEdit asks to download a *model*, the file that knows how words sound. This is needed only once.
+@step Go on working. The words appear when they are ready.
+@figure transcript.png 210 center | The words of the interview. The numbers in brackets are pauses, and the gray word was not heard clearly: the speaker said "nothing else".
+@side Finding a place
+Click a word, and the playhead goes there. The field above the text searches it.
+@side Correcting
+Nothing recognizes every word. Those that VideoEdit is not sure about are gray. Double-click a word to write the right one. The film stays as it is.
+@side Models and languages
+If many words are wrong, the language was probably guessed wrong, or the model is too small. **VideoEdit > Preferences...**, pane **Recording**, **Speech Recognition...** offers models from **Fast** to **Most Accurate**, and a list of languages. **Timeline > Speech > Recognize Again...** then does the work anew and keeps your corrections.
+@h1 Cutting by words
+@side Cut the text, cut the film
+Select words in the transcript and press Delete. The picture and all sounds of that time go with them, and the film closes up. **Edit > Undo** brings them back.
+@side Pauses
+A number in brackets is a pause of that many seconds. It can be selected and deleted like a word. **Timeline > Speech > Shorten Pauses...** takes the middle out of many pauses at once, and tells first how much shorter the film gets.
+@side Several takes
+Perhaps you said a sentence three times until it was right. Each attempt is a *take*, and VideoEdit marks them in orange. Click the good one and choose **Timeline > Speech > Keep Only This Take**.
+@tip Listen to every cut afterwards. A word that is cut a little too early sounds chopped off.
+@h1 Subtitles
+@side Why
+Many people watch films without sound, and some cannot hear it. Subtitles let them follow.
+@side From the speech
+**Timeline > Speech > Subtitles from Speech** makes them from the transcript, at the right times. Read through them once.
+@side By hand
+Choose **Window > Subtitles**. Put the playhead where a line should begin, type it beside **Text** and click **Add at Playhead**.
+@figure subtitles.png 290 | Each subtitle has a start, an end and a text.
+@side Changing them
+Click a line in the list to change its text or times. In the timeline, subtitles have a row of their own.
+@side Files
+**File > Import Subtitles...** reads a file with subtitles, for example from a translator. **File > Export Subtitles...** writes one, for players and websites that show subtitles themselves.
+@h1 Chapters
+@side From the pauses
+**Timeline > Speech > Chapters from Pauses...** suggests chapters where a new sentence begins after a long pause. You choose which ones to use; each becomes a marker with a name.

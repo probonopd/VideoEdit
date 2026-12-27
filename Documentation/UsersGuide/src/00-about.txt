@@ -1,0 +1,11 @@
+@unnumbered About This Guide
+@side Who it is for
+You have some videos on a camera, a phone or a memory card, and you would like to make a film out of them. This guide shows how, from the first clip to a file that others can watch. You do not need to have edited video before.
+@side The words of the trade
+Editors have names for what they do: *trim*, *ripple delete*, *keyframe*, *codec*. VideoEdit uses these names, because you will meet them in every other book, course and program. This guide explains each of them in plain words where it first appears, and the glossary at the end holds them all.
+@side Where to begin
+If you are new, read {ref:Meet VideoEdit} and then make the small film in {ref:Your First Film}. It takes about ten minutes. After that you can go to any chapter in any order; each one is about one part of the work.
+@side How it is written
+Words in **bold** are what you see on the screen: **File > Export...** means the item **Export...** in the menu **File**. Steps to follow are numbered. The sign {cmd} stands for the Command key; {cmd}S means that you hold it down and press S.
+@side Help on the screen
+VideoEdit explains itself as well. Rest the pointer on a button or a setting and a short text says what it does and when to use it. The menu **Help** holds answers to common questions, all keyboard shortcuts and the glossary.

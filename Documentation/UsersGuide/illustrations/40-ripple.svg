@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328pt" height="70pt" viewBox="0 0 328 70">
+<!-- Copyright (c) 2026 Simon Peter  SPDX-License-Identifier: BSD-2-Clause -->
+<text x="0" y="20" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">Before</text>
+<rect x="50" y="8" width="80" height="18" rx="2" fill="#ddd" stroke="#000" stroke-width="0.7"/>
+<text x="90" y="20" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">A</text>
+<rect x="130" y="8" width="50" height="18" rx="2" fill="#fff" stroke="#000" stroke-width="0.7"/>
+<text x="155" y="20" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">cough</text>
+<rect x="180" y="8" width="90" height="18" rx="2" fill="#bbb" stroke="#000" stroke-width="0.7"/>
+<text x="225" y="20" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">B</text>
+<line x1="132" y1="10" x2="178" y2="24" stroke="#888" stroke-width="0.7"/>
+<line x1="132" y1="24" x2="178" y2="10" stroke="#888" stroke-width="0.7"/>
+<text x="0" y="56" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">After</text>
+<rect x="50" y="44" width="80" height="18" rx="2" fill="#ddd" stroke="#000" stroke-width="0.7"/>
+<text x="90" y="56" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">A</text>
+<rect x="130" y="44" width="90" height="18" rx="2" fill="#bbb" stroke="#000" stroke-width="0.7"/>
+<text x="175" y="56" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="middle">B</text>
+<line x1="262" y1="53" x2="229" y2="53" stroke="#000" stroke-width="0.7"/>
+<polygon points="226,53 231,50.5 231,55.5" fill="#000"/>
+</svg>

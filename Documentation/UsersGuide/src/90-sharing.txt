@@ -1,0 +1,55 @@
+@chapter Sharing Your Film
+@side In this chapter
+How to make a file that others can watch, what the technical words in the export window mean, and how to send a film to YouTube or go live.
+@h1 Exporting
+@step Choose **File > Export...** ({cmd}E).
+@step Beside **Make It For**, choose what the film is for. The line below explains the choice.
+@step Check the name and the folder beside **Save As** and click **Export**.
+@figure export.png 330 | You say what the film is for, and VideoEdit chooses the rest.
+@table What to choose.
+@keyhead Make it for | Result
+@key Best Quality | As large as the project, with hardly any loss. To keep, or to show on a television.
+@key Web | Plays in every browser, and every video site takes it.
+@key Vertical Video 9:16 | Fills a phone that is held upright.
+@key Small Enough to Mail | Stays under 25 MB. The longer the film, the smaller the picture.
+@key Screen Recording | Keeps text sharp, in a small file.
+@key Audio Only | Only the sound, for a phone or a music player.
+@key Still Image | The picture under the playhead, as a PNG file.
+@key HD 720p, Full HD 1080p, 4K 2160p | A fixed size, when somebody asks for it.
+@side While it works
+You can go on working in VideoEdit during an export. When it is done, **Play It** opens the film and **Show in Folder** shows where it is.
+@side Quicker than you think
+Parts of your film that are shown just as the camera recorded them need not be compressed again. Where that is possible, VideoEdit copies them, which is fast and loses nothing.
+@h1 More settings
+@side When you need them
+Most films never need them. But somebody may ask you for a certain format. Click **More Settings** to see the technical side.
+@figure export-more.png 330 | The technical side of an export.
+@side Container
+The *container* is the kind of file, which holds picture and sound together. MP4 plays almost everywhere. WebM is meant for web pages, MOV for other editing programs and MKV for keeping.
+@side Codec
+The *codec* is the method that compresses the picture. H.264 plays everywhere. H.265, VP9 and AV1 make smaller files, but take longer and need newer players.
+@side Bitrate
+The *bitrate* says how much data each second gets. More looks better and makes a larger file. For Full HD, 8000 kbit/s is usual.
+@side GOP size
+A *GOP*, a group of pictures, is the stretch from one complete picture in the file to the next. Short ones let viewers jump more exactly, long ones save space. 2 seconds suit most sites.
+@side Graphics card
+**GPU Acceleration** lets the graphics card do the work. It is much faster, at slightly less quality.
+@side Watermark
+**Add Watermark** in the pane **Watermark** puts a text or a logo over the whole film.
+@h1 YouTube
+@side Setting it up
+Before the first upload you register once with Google and get a *client ID*. It is free and takes about ten minutes. **VideoEdit > Preferences...** has a pane **YouTube**; **Show Me How** explains each step.
+@figure preferences-youtube.png 290 | The set-up is needed only once.
+@step Choose **File > Upload to YouTube...**, or switch on **Then Upload to YouTube...** in the export window.
+@step Click **Sign In...** and allow the upload on Google's page in your web browser. VideoEdit never sees your password.
+@step Type a title and a description. **Insert Chapters** writes the markers of the film into the description.
+@step Say who can watch the video, and whether it is made for children. The law asks for the second.
+@step Click **Upload**. Nothing is sent before that.
+@side Private first
+Choose **Private** for the first try. Only you can see the video then, and you can publish it on YouTube when you like it.
+@h1 Going live
+@side What it does
+**Record and Stream...** in the window **Record** records the screen as always and sends the same picture and sound live to YouTube. The recording comes first: if the connection is slow, the stream suffers, and the recording stays complete.
+@side Before the first time
+YouTube has to switch on live streaming for your channel, which can take a day. Then either sign in with your channel, or create the stream on YouTube and copy its *stream key* into VideoEdit. The key is like a password.
+@warning Everything on your screen is seen at once by whoever watches: messages, other windows, passwords. Close what nobody should see before you go live.

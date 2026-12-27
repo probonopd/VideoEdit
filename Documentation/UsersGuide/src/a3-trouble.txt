@@ -1,0 +1,29 @@
+@unnumbered If Something Does Not Work
+@h1 While editing
+@side A command is dimmed
+It does not fit what is selected. Most commands need a clip: click one in the timeline first.
+@side The film stutters
+Large videos can be too much for a computer. Set **Proxies** in the settings of the project to **Automatic** and give VideoEdit some time to prepare them.
+@side A file is missing
+The file was moved, renamed or deleted, or it lies on a disk that is not connected. Choose **Clip > Locate Missing Media...**.
+@side There is no sound
+Look whether **M** is switched on at the track, or **S** at another one. Look at the slider at the right below the picture as well.
+@side Black bars
+Its shape differs from that of the film. Choose **Clip > Spatial Conform > Fill (Crop)**.
+@h1 Recording
+@side No microphone
+Connect the microphone and open the window again.
+@side Distorted voice
+It was too loud. Move away from the microphone or lower its level in the sound settings of the system, and watch that the level stays out of the red.
+@h1 Export
+@side No room
+The window says how much the film needs. Choose another disk, or a smaller film.
+@side Others cannot play it
+Choose **Web** beside **Make It For**. This format plays almost everywhere.
+@side The film looks blurred
+Your project may be larger than the shots you filmed, or the export smaller than the project. Choose **Best Quality**.
+@h1 YouTube
+@side Not verified
+Google says that the application is not verified. That is expected: what it means is your own registration. Continue.
+@side Signing in every week
+As long as your project at Google is marked as *Testing*, Google ends each sign-in after seven days. Click **Publish app** on the page **Audience** of the Google Cloud console.

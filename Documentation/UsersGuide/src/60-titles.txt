@@ -1,0 +1,47 @@
+@chapter Titles and Transitions
+@side In this chapter
+How to write on the picture, and how one shot can lead into the next.
+@h1 Titles
+@side Adding one
+Put the playhead where the title should appear and choose **Timeline > Add Title** ({cmd}Y). Type the words, choose how they look and click **Add Title**. The picture at the right shows the result on your film.
+@side Changing one
+A title is a clip like any other, on the track T1. Drag its ends to show it longer or shorter, and drag it to another moment. Double-click it to change the words.
+@side Styles
+**Style** offers finished designs to start from. You can change everything about them afterwards.
+@table The title styles.
+@keyhead Style | Use it for
+@key Centered Title | The name of the film, or of a part of it
+@key Lower Third | The name of the person who speaks, at the lower edge
+@key Subtitle | A single line at the bottom
+@key Credits | A few names at the end
+@key Credit Roll | Many names, which move up through the picture
+@key Keystroke | A key or shortcut, in a film that explains a program
+@side Easy to read
+White letters on a bright sky cannot be read. Choose **Behind the Text** beside **Background**, and a plate of color lies behind the words.
+@side Long enough
+Leave a title on the screen for as long as it takes to read it aloud twice. You know the words already; your viewers do not.
+@side Away from the edge
+Some televisions cut off the edges of the picture. **View > Safe Areas** draws lines in the viewer that show how much. Keep titles inside of them. The lines are not part of the film.
+@h1 Transitions
+@side When to use one
+Most cuts of a film are *hard cuts*: one shot follows the other at once. Viewers do not notice them, and that is what makes them good. A *transition* says that something changes: time has passed, or a new part begins. Use it for that, and rarely.
+@figure transition.png 250 | The transitions. The three pictures show the film before, during and after the change from clip A to clip B.
+@side Adding one
+Put the playhead near a cut and choose **Clip > Transition > Add Transition...** ({cmd}T). The window says between which clips the transition goes. Click a type, set the **Duration** and click **Apply**. One second suits most cuts.
+@table The transitions and what they tell.
+@keyhead Transition | Effect
+@key Cross Dissolve | One picture melts into the next. Time passes, or two shots belong together.
+@key Dip to Black | Black in between. A scene ends and another begins.
+@key Dip to White | White in between, like a flash or a memory.
+@key Wipe Left, Wipe Right | An edge moves across and uncovers the next picture.
+@key Random Dissolve | The next picture appears in small grains.
+@key Squeeze, Grow In, Fly In | The next picture unfolds, grows or flies in. Playful, for slide shows and advertising.
+@side All cuts at once
+Switch on **At all cuts of the film**, and the transition goes to every cut. With several clips selected it goes to the cuts between them.
+@side Taking it away
+Click a clip and choose **Clip > Transition > Remove Transitions**.
+@side Why a transition may be short
+For a dissolve both shots are seen at once, so the clips overlap for that time and the film gets a little shorter. A transition can take at most half of each clip.
+@h1 Beginning and end
+@side Out of the dark
+Click the first clip and choose **Clip > Transition > Video Fade In**. Click the last one and choose **Video Fade Out**. The film now comes out of black and goes back into it, as in the cinema.

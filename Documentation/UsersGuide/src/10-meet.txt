@@ -1,0 +1,74 @@
+@chapter Meet VideoEdit
+@side In this chapter
+This chapter shows the window you will work in and the few ideas that everything else is built on. Read it once; the names introduced here are used in all later chapters.
+@h1 How a film is made
+@side Four steps
+Every film goes through the same four steps, whether it lasts one minute or one hour.
+@step **Import** the videos, photos and sounds that you want to use.
+@step **Arrange** them on the timeline, one after another, and cut away what you do not need.
+@step **Polish** the film with transitions, titles, music and corrections of color and sound.
+@step **Export** it to a file that others can watch.
+@figure 10-workflow.svg | From your files to the finished film.
+@side Your files are safe
+VideoEdit never changes the videos, photos and sounds that you import. A *project* only remembers which part of which file is shown, when, and with what changes. You can cut, recolor and speed up a clip as you like: the file it came from stays as your camera made it.
+@side Everything can be undone
+**Edit > Undo** ({cmd}Z) takes back the last change, and the one before it, as far back as you like. So try things. If you do not like the result, undo it.
+@h1 The window
+@side One window for a film
+Each project has a window of its own with everything in it. The best way to learn it is from the left to the right, and then down.
+@figure main-window.png 344 | The window of a project.
+@call Toolbar | 420 62
+@call Library | 60 260
+@call Viewer | 560 180
+@call Inspector | 1130 180
+@call Playhead | 86 600
+@call Timeline | 700 726
+@side Library
+The *library* at the left holds the media of this project: every video, photo and sound that you have imported. A green check mark means that the file is used in the film already. The buttons above it switch between **Media** and **Transcript**, which shows the words that are spoken in the film.
+@side Viewer
+The *viewer* in the middle shows the picture. Click something in the library and the viewer shows that file; click in the timeline and it shows the film. The buttons below it play, step from picture to picture and jump from cut to cut. The slider at the right sets how loud you hear the film while you work; it does not change the film. The last button fills the whole screen.
+@side Inspector
+The *inspector* at the right shows the settings of what you have selected. With nothing selected it shows those of the project. Click the small triangle beside a heading to open or close a group.
+@side Timeline
+The *timeline* along the bottom is the film itself, laid out from left to right. The longer a block, the longer it is seen or heard.
+@side Toolbar
+The buttons at the top are the things you do most often: **Import**, **Split**, **Speed**, **Title**, **Transition**, **Snap** and **Export**. **Inspector** shows or hides the inspector, to make room for the picture. A button that cannot be used at the moment is dimmed.
+@h1 The timeline
+@side Clips
+Each block in the timeline is a *clip*: a piece of a video, a photo, a sound or a title. A video clip shows its first picture and the shape of its sound, so you can see where somebody speaks.
+@figure timeline.png 344 | The timeline of the sample film. The selected clip has a yellow frame.
+@call Title track | 420 54
+@call Overlay track | 1130 102
+@call Storyline | 940 152
+@call Audio track | 700 216
+@call Marker | 863 8
+@side Tracks
+Clips lie on *tracks*, one above the other. A picture on a higher track covers what lies below it, as if you were looking down on a pile of photographs. Sounds on all tracks are heard together.
+@table The tracks and what they are for.
+@keyhead Track | What goes there
+@key V1 | The *storyline*, the main track. Its clips follow one another without gaps.
+@key V2 and higher | Pictures that cover the storyline for a while, or appear small in front of it.
+@key T1 | Titles.
+@key A1 and higher | Music, voices and other sounds.
+@side The storyline closes up
+The storyline holds your film together. When you delete a clip from it, trim it or move it to another place, the clips after it move along, so no hole is left. You never have to shift the rest of the film by hand.
+@side Playhead
+The red line is the *playhead*. The viewer shows the picture under it, and many commands work at that place. Click or drag in the ruler above the tracks to move it.
+@side Track buttons
+**M** stands for *mute*: the track is silent, in the finished film as well. **S** stands for *solo*: only this track is heard, which helps when you want to listen closely to one voice.
+@side Seeing more or less
+The slider above the timeline at the right zooms. Zoom in to cut exactly, zoom out to see the whole film. **Timeline > Zoom to Fit All** ({cmd}0) shows everything at once.
+@h1 Moving around in time
+@side Playing
+Press the Space bar to play the film and press it again to stop. This is the shortcut to learn first.
+@table Keys that move the playhead. Click the timeline first.
+@keyhead Keys | What they do
+@key Space | Play and stop
+@key Left Arrow, Right Arrow | One picture back or on
+@key {shift} with Left or Right Arrow | One second back or on
+@key Up Arrow, Down Arrow | To the cut before or after
+@key Home, End | To the start or the end of the film
+@side Frames
+A film is a fast series of single pictures, called *frames*. Usually 24 to 60 of them are shown every second. One frame is the smallest step you can make, and the smallest piece you can cut.
+@side Timecode
+Places in a film are written as *timecode*: hours, minutes, seconds and frames, with colons between them. `00:01:30:12` is one minute, thirty seconds and twelve frames after the start.

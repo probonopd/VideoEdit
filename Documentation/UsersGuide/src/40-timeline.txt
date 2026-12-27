@@ -1,0 +1,79 @@
+@chapter Editing on the Timeline
+@side In this chapter
+This is the heart of editing: choosing what is seen, for how long, and in which order. You learn to split, trim, move and delete clips, and to work on several tracks.
+@h1 Selecting
+@side Clips
+Click a clip to select it; it gets a yellow frame. Hold {shift} and click to select more. Drag from an empty place across several clips to select all that you touch. **Edit > Select All** ({cmd}A) selects everything.
+@side Finding a clip
+In a long film, **Edit > Find Clip...** ({cmd}F) goes to the clips whose name holds the words that you type.
+@h1 Splitting and deleting
+@side Split
+To *split* is to cut a clip in two, like a pair of scissors. Put the playhead where you want the cut and press S, or choose **Clip > Split at Playhead** ({cmd}B). Nothing changes in the film yet, but you can now move, change or delete each part on its own.
+@side Out of the middle
+Say somebody coughs in the middle of an interview.
+@step Put the playhead just before the cough and press S.
+@step Put it just after the cough and press S again.
+@step Click the short piece in between and choose **Clip > Ripple Delete**.
+@side Ripple delete
+A plain cut leaves a hole. *Ripple Delete* removes the clip and lets everything after it move up, like a ripple that runs through the film.
+@figure 40-ripple.svg | Ripple Delete closes the gap.
+@side Out of all tracks
+Music, titles and the storyline often lie above each other, and you want to take the same moment out of all of them. Press I where the part begins and O where it ends. The *range* in between is marked blue. Then choose **Timeline > Ripple Delete Range**, which closes the gap, or **Timeline > Lift Range**, which leaves it open for something else.
+@h1 Trimming
+@side What it is
+To *trim* is to make a clip shorter or longer at one of its ends. What is trimmed away is hidden, not lost.
+@figure 40-trim.svg | Trimming moves the end of a clip. The hidden part can be pulled out again.
+@side With the mouse
+Drag the left or the right end of the clip. The viewer shows the picture at the new end while you drag.
+@side With the keyboard
+Often it is quicker to play the film and stop at the right moment. Select the clip, put the playhead there and press `[` to make the clip begin at that picture, or `]` to make it end there. The same commands are in the menu as **Clip > Trim Start to Playhead** and **Trim End to Playhead**.
+@side To an exact length
+Type the length beside **Duration** in the inspector, or choose **Clip > Duration...** for several clips at once. **Clip > Match Durations** makes all selected clips as long as the first one.
+@tip A good cut hides itself. Try to cut while something moves, for example while somebody sits down: the eye follows the movement and does not notice that the picture has changed.
+@h1 Moving
+@side Another order
+Drag a clip of the storyline between two others. They make room, and nothing is overwritten.
+@side On the other tracks
+Clips on the other tracks lie wherever you put them. Drag them to the left or right, or to another track. The keys comma and period *nudge* them by one single frame, for the last bit of exactness.
+@side Snapping
+While **Timeline > Snapping** is on, clips stick to cuts, markers and the playhead when they come close, like magnets. This helps you to avoid gaps of one frame that would flash black. Press N to switch it off for a moment when it gets in the way. **Timeline > Snap to Grid** lets clips stick to whole seconds or parts of them as well.
+@side Copies
+**Edit > Duplicate** ({cmd}D) makes a copy of the selected clips behind them. **Cut**, **Copy** and **Paste** work as in every other program; the copy goes to the playhead.
+@h1 Pictures over the storyline
+@side Cutaways
+Somebody talks about a boat. It would be good to see the boat while the voice goes on. This is called a *cutaway*, and it is the most useful trick in editing: it also covers the cuts in an interview.
+@step Drag the video of the boat from the library onto the track V2, above the person who speaks.
+@step Trim it to the length you want.
+@step Choose **Clip > Volume > Mute**, so that only the voice is heard.
+@figure 40-cutaway.svg | The boat covers the picture of the speaker, whose voice goes on.
+@side Picture in picture
+Make the clip on V2 smaller, and it stands in front of the storyline like a window. Select it, open **Transform** in the inspector and lower **Scale**; **X Position** and **Y Position** move it to a corner.
+@side More tracks
+**Timeline > Add Track** adds tracks for videos, sounds and titles, **Timeline > Remove Track** takes away the chosen one. Click the name of a track to choose it. Drag the line below the name to make a track higher.
+@h1 Markers
+@side Notes on the film
+A *marker* is a flag at one moment of the film. Press M, or choose **Timeline > Add Marker**, and type a name: `the wind is too loud here`, or `Chapter 2`. Drag a marker to move it and double-click it to change its name.
+@side Jumping
+**Playback > Next Marker** and **Previous Marker** jump from one to the next.
+@side Chapters
+Markers with names become the chapters of the exported film, which players show as a list to jump to.
+@h1 Several cameras
+@side Multicam
+A concert was filmed with two or three cameras. Each of them is an *angle* on the same scene, and you want to switch between them.
+@step Put the video of each camera on a video track of its own.
+@step Select them all and choose **Timeline > Synchronize Clips by Audio**. VideoEdit compares their sound and moves the clips until they fit exactly.
+@step Play the film. Press 1, 2 or 3 to cut to that camera at the playhead.
+@h1 Faster and slower
+@side Speed
+**Clip > Speed** plays a clip slower or faster. Slow motion shows what was too quick to see; fast motion shortens a long walk or drifting clouds. The clips after it move along.
+@figure speed.png | Any speed, or simply the length the clip should have.
+@side Any speed
+**Clip > Speed > Custom...** ({cmd}J) takes a number, where 2 is twice as fast and 0.5 half as fast. Or type how long the clip should take, and VideoEdit works out the speed.
+@side The badge
+A clip with a changed speed shows it in a small yellow badge. Click the badge to change it again.
+@side Voices
+**Keep Pitch** is on at first. It lets voices and music sound as high as they were, instead of turning into a mouse or a bear.
+@side Backwards
+**Clip > Speed > Reverse** plays the clip from its end to its beginning.
+@side Standing still
+**Clip > Add Freeze Frame** holds the picture under the playhead for a while. Use it to point at something, or to end a film on a good moment.

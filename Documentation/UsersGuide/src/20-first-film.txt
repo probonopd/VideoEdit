@@ -1,0 +1,52 @@
+@chapter Your First Film
+@side In this chapter
+You will make a small film of about half a minute: three shots, a title, a transition and music. Use any videos of your own. The pictures here show a weekend at a lake.
+@side Before you begin
+Copy the videos from your camera or phone to a folder on your computer first. A project remembers where its files are; if they stay on a memory card, they are gone when you take the card out.
+@h1 Start a project
+@step Start VideoEdit. It opens with an empty project.
+@step If you want another shape than widescreen, choose **File > New Project...** ({cmd}N), click what the film will be shown on and click **Create**.
+@step Choose **File > Save** ({cmd}S), type a name and click **Save**.
+@figure new-project.png | Widescreen suits televisions and computers, Vertical suits phones.
+@h1 Import your media
+@step Choose **File > Import Media...** ({cmd}I), or click **Import** in the toolbar.
+@step Go to the folder with your files, choose a file and confirm. You can also choose the folder itself: everything in it that VideoEdit can use is imported.
+@side Another way
+You can also drag files from a folder window straight into the library. That is the quickest way to bring in many at once.
+@h1 Put the shots together
+@step Click the first video in the library. The viewer shows it, and the Space bar plays it.
+@step Click **Add** below the picture. The clip appears in the timeline.
+@step Do the same with the second and the third video. Each one goes behind the last.
+@step Click the timeline and press Home. Then press the Space bar and watch what you have. It is a film already.
+@side Another order
+To change the order, drag a clip in the timeline to its new place between two others. They make room for it.
+@h1 Cut away what you do not need
+@side Shorter is better
+Most shots are too long at first. Something happens in the middle; the rest is getting ready and putting the camera down. Cutting that away does more for a film than any effect.
+@step In the timeline, move the pointer to the left end of the first clip, until it turns into a double arrow.
+@step Drag the end to the right. The viewer shows the picture at which the clip will now begin. Let go when you like it.
+@step Do the same at the right end of the clip, and with the other clips.
+@side Nothing is lost
+What you cut away is only hidden. Drag the end back and it is there again.
+@h1 Blend two shots
+@step Move the playhead near the cut between two clips.
+@step Choose **Clip > Transition > Add Transition...** ({cmd}T).
+@step Click **Cross Dissolve** and click **Apply**. The first picture now melts into the second.
+@h1 Add a title
+@step Press Home to go to the start of the film.
+@step Choose **Timeline > Add Title** ({cmd}Y).
+@step Type the title and click **Add Title**.
+@figure title-editor.png 270 | The Title Editor shows the title on your film.
+@h1 Add music
+@step Import a piece of music as you did with the videos.
+@step Press Home, click the music in the library and click **Add**. It goes onto an audio track below the pictures.
+@step If the music is longer than the film, click it in the timeline and choose **Clip > End with Film**. It is cut off after the last picture and fades out softly.
+@h1 Export the film
+@side Project and film
+Saving keeps the *project*, which only VideoEdit can open. To get a file that others can watch, you *export* the film.
+@step Choose **File > Export...** ({cmd}E).
+@step Beside **Make It For**, choose what the film is for. **Best Quality** is a good start.
+@step Click **Export**. VideoEdit writes the film to your folder for movies and shows how far it is.
+@step When it says **Export Complete!**, click **Play It**.
+@side Well done
+That is all there is to it: import, arrange, polish, export. The following chapters go through the same steps again and show what else you can do in each of them.

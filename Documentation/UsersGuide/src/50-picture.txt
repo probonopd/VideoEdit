@@ -1,0 +1,70 @@
+@chapter The Picture
+@side In this chapter
+How to place, turn and crop a picture, correct its colors, give it a look and let it move.
+@h1 Where to find the settings
+@side In the inspector
+Select a clip, and the inspector shows everything about it in groups: **Clip**, **Speed**, **Video**, **Audio** and **Effects**. What is used rarely is closed at first; click the small triangle to open it.
+@figure inspector-clip.png 160 | The inspector of a video clip.
+@call Close a group | 18 19
+@call Exact length | 200 95
+@call Slider | 172 148
+@call Back to the start | 266 21
+@side Going back
+**Reset** beside a heading appears as soon as something in that group was changed. It puts the whole group back to how the clip came from the camera.
+@side Several clips
+Select several clips, and the inspector changes all of them at once. A setting in which they differ says so.
+@h1 Shape and position
+@side Black bars
+A clip whose shape differs from that of the film gets black bars. **Clip > Spatial Conform > Fill (Crop)** enlarges it until the frame is full; what sticks out at the edges is cut off. **Fit** shows all of it again, with the bars.
+@side On its side
+If you held the camera upright, the picture may lie on its side. **Clip > Rotate and Flip > Rotate Right** turns it by a quarter. **Flip Horizontally** swaps left and right, like a mirror.
+@side Transform
+Open **Transform** in the group **Video** to change the size, position and rotation freely. **Scale** at 100 percent fills the frame; more zooms in, less makes a small picture. A slight **Rotation** levels a horizon that hangs to one side.
+@side Cutting off the edges
+**Clip > Effects > Transform > Crop** cuts off the edges, for example to leave out somebody who stands at the side.
+@side Shaky pictures
+**Stabilization** evens out the movements of a camera that was held in the hand.
+@h1 Photos that move
+@side Motion
+A photo that stands still for five seconds looks dead between moving pictures. **Motion** in the inspector zooms or pans slowly over it. **Pan and Zoom** suits most photos.
+@side A slide show
+Import the photos and a piece of music. Click the first photo in the library, hold {shift} and click the last, and choose **Timeline > Append to Film**. Select them in the timeline, set their length with **Clip > Duration...** and choose a **Motion**. Then add a transition to all of them at once; see {ref:Titles and Transitions}.
+@h1 Correcting colors
+@side First correct, then style
+Work in two steps. First make every shot look natural and like its neighbors. Only then give the whole film a look, if you want one.
+@side White balance
+Lamps are orange, shade is blue, and a camera often records them that way. *White balance* makes white white again. Put the playhead over the clip, choose **Clip > Effects > White Balance...** and draw a rectangle on something that is white or gray in real life, such as paper or a wall.
+@side Light
+**Exposure** brightens or darkens a shot as if the camera had been set differently. **Brightness**, **Contrast** and **Saturation**, the strength of the colors, are beside it in **Clip > Effects > Color**.
+@side Two shots alike
+Two cameras rarely agree about colors. Put the better shot first, click the one after it and choose **Clip > Effects > Match Color to Previous Clip**.
+@side Color grading
+**Lift, Gamma, Gain** changes the dark, the middle and the bright parts of a picture separately. *Lift* sets the shadows, *gamma* the midtones and *gain* the highlights, each for red, green and blue. A little blue in the shadows and a little orange in the highlights is a look that you know from the cinema.
+@h1 Looks and effects
+@side Looks
+**Clip > Effects > Looks** holds finished styles such as **Black and White**, **Sepia**, **Warm**, **Cool** and **Vintage**.
+@side LUTs
+A *LUT*, short for lookup table, is a file that tells for every color which one takes its place. Camera makers and colorists use them to pass on a look. Choose **Clip > Effects > Looks > LUT...** and then the file.
+@side Blurring and sharpening
+**Sharpen** makes a slightly soft picture crisper. **Blur** and **Mosaic** do the opposite, for example for a background behind a title. To hide only a face or a license plate, use **Clip > Screen Recording > Hide Area...**.
+@side On and off
+Each effect of a clip is listed under **Effects** in the inspector with its sliders. Take away its check mark to see the clip without it. **Clip > Effects > Remove All Effects** gives the clip its first look back.
+@h1 Keyframes
+@side What they are
+Most settings hold for the whole clip. With *keyframes* a setting changes while the clip plays. You say what it is at one moment and what it is at a later one, and VideoEdit works out everything in between.
+@figure 50-keyframes.svg 270 | Two keyframes. In between the picture grows by itself.
+@side An example
+Zoom slowly in on a boat:
+@step Select the clip and put the playhead on its first frame.
+@step Open **Transform** in the inspector and switch on **Transform Keyframes**.
+@step Set **Scale** to 100 percent. This is the first keyframe.
+@step Move the playhead to where the zoom should end and set **Scale** to 150 percent. This is the second.
+@side On the timeline
+Keyframes appear as small diamonds on the clip. **Clip > Keyframes > Next Keyframe** and **Previous Keyframe** take the playhead from one to the other, and **Remove Keyframe** deletes the one under it.
+@side Even or gentle
+**Interpolation** says how the value gets from one keyframe to the next. **Linear** moves evenly, **Smooth** starts and stops gently, and **Hold** stays where it is and jumps.
+@h1 Mixing pictures
+@side Opacity
+**Opacity** says how much a picture covers what lies below it. At 50 percent both can be seen.
+@side Blend modes
+A *blend mode* mixes a clip with the track below. **Multiply** makes white disappear, which suits drawings on paper. **Screen** makes black disappear, which suits fire and sparks.

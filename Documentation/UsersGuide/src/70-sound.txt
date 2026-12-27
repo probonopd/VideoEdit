@@ -1,0 +1,54 @@
+@chapter Sound
+@side In this chapter
+Viewers forgive a shaky picture, but not words that they cannot understand. This chapter shows how to make sound clear, balance voices and music, and speak over your film.
+@h1 Loud and quiet
+@side One clip
+Select a clip and choose **Clip > Volume > Quiet 50%**, **Loud 150%** or **Mute**. Or drag **Volume** in the inspector. **Reset Volume** takes it all back.
+@side All alike
+Clips from different cameras are rarely equally loud. Select them and choose **Clip > Volume > Normalize Loudness**. VideoEdit measures how loud each of them sounds and brings them to the same level.
+@side Soft edges
+**Audio Fade In** and **Audio Fade Out** let a sound come and go softly instead of starting with a bang. Even a very short fade removes the click that a cut in a noise can leave.
+@side Volume and gain
+There are two controls that make a sound louder. *Gain* raises the recording itself, before anything else, and is meant for a recording that is too quiet as a whole. *Volume* sets how loud the clip is in the film. Gain is measured in *decibels*, dB for short: 6 dB more doubles the strength of the signal.
+@h1 Clear voices
+@side Enhance Voice
+**Clip > Volume > Enhance Voice** does with one click what a sound engineer does in five steps: it takes out hiss and hum, evens out loud and quiet words and brings the voice to the usual loudness. It takes a moment to prepare. Choose it again to hear the difference.
+@side How much
+Under **Enhance Voice** in the inspector, **Preset** says how much is done. **Light** suits a good microphone in a quiet room, **Strong** suits a noisy place. It is made for speech, not for music.
+@side Single tools
+**Add Audio Effect** in the inspector holds the tools one by one, for those who want to do it themselves.
+@table Audio effects.
+@keyhead Effect | What it does
+@key Compressor | Makes loud passages quieter, so that the whole can be made louder
+@key Limiter | Holds back the highest peaks, so that nothing distorts
+@key Noise Reduction | Takes hiss, hum and fans out of speech
+@key Noise Gate | Turns the sound down in the pauses
+@key High-Pass Filter | Takes away rumble, footsteps and wind
+@key De-Esser | Softens sharp S sounds
+@key Reverb | Adds the echo of a room
+@h1 Voice and music together
+@side Ducking
+When somebody speaks, the music should make room. This is called *ducking*. Select the clip with the voice, not the music, and switch on **Audio Ducking** in the inspector. All other sound becomes quieter while that clip lasts, and comes back afterwards.
+@figure 70-ducking.svg | The music makes room for the voice.
+@side By hand
+**Reduction** says how much quieter the music gets and **Transition** how long that takes. For full control, open **Gain and Keyframes** at the music and use volume keyframes instead; see {ref:Keyframes}.
+@side End with the film
+Select the music and choose **Clip > End with Film**. It is cut off after the last picture and fades out.
+@h1 The mixer
+@side Whole tracks
+**Window > Mixer** sets how loud a whole track is. Use it when all the music is too loud, not just one clip.
+@figure mixer.png 270 | The mixer has a row for each track with sound.
+@side Pan
+**Pan** places a track between the left and the right loudspeaker.
+@side Back to normal
+The sliders catch at 0 dB and at the center, so that it is easy to find the normal position again.
+@h1 Speaking over the film
+@side Before you record
+Choose a quiet room with carpets or curtains, use headphones, and speak a hand's width away from the microphone.
+@step Put the playhead where the voice should begin.
+@step Choose **File > Record Voice-Over...** and choose your microphone.
+@step Say a few words and watch the level. It should reach the yellow part and stay out of the red, where the sound is distorted.
+@step Switch on **Hear the Film** if you wear headphones and want to hear it while you speak.
+@step Click **Start Recording**. After the countdown the film plays and you speak. Click **Stop Recording** at the end.
+@side What you get
+A clip on an audio track, like any other. Record a sentence again if it went wrong, and delete the bad one.

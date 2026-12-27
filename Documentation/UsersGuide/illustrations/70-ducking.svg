@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328pt" height="72pt" viewBox="0 0 328 72">
+<!-- Copyright (c) 2026 Simon Peter  SPDX-License-Identifier: BSD-2-Clause -->
+<text x="0" y="21" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">Voice</text>
+<rect x="110" y="8" width="110" height="20" rx="2" fill="#ddd" stroke="#000" stroke-width="0.7"/>
+<polyline points="112,18 114,16.9151 116,20.1341 118,14.8872 120,21.989 122,13.2663 124,23.3223 126,12.2646 128,23.9595 130,12.0129 132,23.8173 134,12.5442 136,22.9144 138,13.789 140,21.3687 142,15.5846 144,19.3825 146,17.696 148,18.7846 150,16.1528 152,20.849 154,14.2432 156,22.5408 158,12.8249 160,23.6388 162,12.0834 164,23.9993 166,12.1157 168,23.5753 170,12.9175 172,22.4221 174,14.3841 176,20.6906 178,16.3235 180,18.6072 182,17.5178 184,19.5556 186,15.4222 188,21.515 190,13.6637 192,23.0146 194,12.4723 196,23.8585 198,12.0038 200,23.9361 202,12.3196 204,23.2375 206,13.3782 208,21.8538 210,15.0412 212,19.9662 214,17.0912 216,18.1786" fill="none" stroke="#333" stroke-width="0.6"/>
+<text x="0" y="55" font-family="Nimbus Sans" font-size="7.5" fill="#000" text-anchor="start">Music</text>
+<polyline points="36,64 36,44 110,44 122,56 208,56 220,44 316,44 316,64 36,64" fill="#ccc" stroke="#000" stroke-width="0.8"/>
+<line x1="110" y1="28" x2="110" y2="68" stroke="#888" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="220" y1="28" x2="220" y2="68" stroke="#888" stroke-width="0.6" stroke-dasharray="2 2"/>
+</svg>

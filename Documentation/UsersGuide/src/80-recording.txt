@@ -1,0 +1,29 @@
+@chapter Recording the Screen
+@side In this chapter
+A film that explains a program needs pictures of the screen. VideoEdit records them, together with your voice, and helps to make them easy to follow.
+@h1 Making a recording
+@step Choose **File > Record...** ({shift}{cmd}R).
+@step Beside **Record** choose the whole screen, a window, an area, or only sound.
+@step Choose your microphone. **Enhance Voice** cleans the voice after the recording.
+@step Click **Start Recording**, and use the program that you want to show.
+@step Press the shortcut that the window shows to stop. The recording goes into the film at the playhead and into the library.
+@figure record.png 290 | Everything about a recording is in one window.
+@side Pause
+A second shortcut pauses and continues, so you can think, or look something up. **VideoEdit > Preferences...** has a pane **Recording** in which you can choose other keys.
+@side What is shown
+**Pointer** records the mouse pointer. **Clicks** draws a ring where you click. **Keys** writes the shortcuts that you press at the lower edge, such as {cmd}S. What you type is never recorded, so passwords stay secret.
+@side Sound of the computer
+**Computer Sound** records what the computer plays, on a track of its own. It needs a JACK sound server; without one it is dimmed.
+@side If something goes wrong
+Everything is written to the disk while you record. If the computer stops in the middle, VideoEdit offers the recording the next time it starts.
+@h1 Making it easy to follow
+@side The tools
+Select the recording and look at **Clip > Screen Recording**.
+@side Zoom
+Text on a screen is small, above all on a phone. **Zoom to Area...** enlarges a part of the picture: put the playhead where it should begin and draw a rectangle. **Zoom to Clicks...** suggests a zoom at each place where you clicked, and you choose which ones you want.
+@side Hide
+**Hide Area...** covers a part of the picture, such as a name or an address. **Hide Area from Playhead...** does it only from that moment on.
+@side Waiting
+Programs load, files are copied, nothing happens. **Shorten Waiting...** finds these places and either cuts them out or lets them pass quickly.
+@side Captions
+**Add Keystroke Captions** writes the shortcuts under the picture later, if you did not record them at first. Each one is a title that you can change or delete.

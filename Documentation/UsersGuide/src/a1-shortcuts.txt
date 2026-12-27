@@ -1,0 +1,68 @@
+@unnumbered Keyboard Shortcuts
+@side On the screen
+**Help > Keyboard Shortcuts** shows these lists while you work.
+@h1 In the timeline
+@table Single keys. Click the timeline first.
+@keyhead Key | What it does
+@key Space | Play and stop
+@key S | Split at the playhead
+@key `[` and `]` | Trim the start or the end to the playhead
+@key Delete | Delete
+@key D | Duplicate
+@key Comma and period | Nudge by one frame
+@key M | Add a marker
+@key I and O | Mark In and Mark Out
+@key N | Snapping on or off
+@key 1 to 9 | Cut to that angle
+@key + and - | Zoom in and out
+@key Left Arrow, Right Arrow | One frame back or on
+@key {shift} with Left or Right Arrow | One second back or on
+@key Up Arrow, Down Arrow | Previous or next cut
+@key {opt} with Left or Right Arrow | Select the clip beside
+@key Home, End | Start or end of the film
+@h1 In the menus
+@table File and Edit.
+@keyhead Command | Keys
+@key New Project | {cmd}N
+@key Open | {cmd}O
+@key Save | {cmd}S
+@key Save As | {shift}{cmd}S
+@key Close | {cmd}W
+@key Import Media | {cmd}I
+@key Record | {shift}{cmd}R
+@key Export | {cmd}E
+@key Undo | {cmd}Z
+@key Redo | {shift}{cmd}Z
+@key Cut, Copy, Paste | {cmd}X, {cmd}C, {cmd}V
+@key Duplicate | {cmd}D
+@key Delete | {cmd}{delete}
+@key Select All | {cmd}A
+@key Deselect All | {shift}{cmd}A
+@key Find Clip | {cmd}F
+@table Clip and Timeline.
+@keyhead Command | Keys
+@key Split at Playhead | {cmd}B
+@key Custom speed | {cmd}J
+@key Add Transition | {cmd}T
+@key Replace Media | {cmd}R
+@key Ripple Delete | {shift}{cmd}{delete}
+@key Add Title | {cmd}Y
+@key Add Marker | {shift}{cmd}M
+@key Snapping | {cmd}P
+@key Zoom In | {cmd}+
+@key Zoom Out | {cmd}-
+@key Zoom to Fit All | {cmd}0
+@table Playback, View, Window and Help.
+@keyhead Command | Keys
+@key Play/Pause | {cmd}L
+@key Previous Marker | {cmd};
+@key Next Marker | {cmd}'
+@key Full Screen | {shift}{cmd}F
+@key Inspector | {shift}{cmd}I
+@key Transcript | {shift}{cmd}E
+@key Go to Media Library | {shift}{cmd}B
+@key Go to Timeline | {shift}{cmd}T
+@key Minimize | {cmd}M
+@key Preferences | {cmd},
+@key How Do I | {cmd}?
+@key Quit VideoEdit | {cmd}Q
