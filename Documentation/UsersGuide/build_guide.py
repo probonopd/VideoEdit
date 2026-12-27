@@ -13,6 +13,7 @@ its front matter, its folder and the repository whose revision it names.
 """
 
 import os
+import re
 import subprocess
 import sys
 
@@ -87,6 +88,23 @@ def front_matter(engine):
     return front
 
 
+def fill_check_with_appendices(engine):
+    """The builder's check for pages left half empty knows an opener by the line "Chapter 5"
+    over its title. The page before "Appendix B" may end early for the same reason."""
+    check = engine.check_fill
+
+    def check_fill(pdf, paragraphs):
+        openers = set(page + 1 for page, x, y, text in engine.pdftext.lines(pdf)
+                      if re.match(r"^Appendix\s*[A-Z]$", text.strip()))
+        problems = []
+        for problem in check(pdf, paragraphs):
+            page = int(re.match(r"page (\d+) ", problem).group(1))
+            if page + 1 not in openers:
+                problems.append(problem)
+        return problems
+    return check_fill
+
+
 def connect_with_info(connect):
     """The builder names its own guide in the document's properties; this puts in ours."""
     def connected(home):
@@ -104,6 +122,7 @@ def main():
     engine.HERE = HERE
     engine.TITLE = TITLE
     engine.front = front_matter(engine)
+    engine.check_fill = fill_check_with_appendices(engine)
     engine.connect = connect_with_info(engine.connect)
     revision = engine.source_revision
     builder_root = engine.ROOT
@@ -115,7 +134,9 @@ def main():
         finally:
             engine.ROOT = builder_root
     engine.source_revision = own_revision
-    return engine.main()
+    result = engine.main()
+    print("all checks passed" if result == 0 else "CHECKS FAILED, see above")
+    return result
 
 
 if __name__ == "__main__":

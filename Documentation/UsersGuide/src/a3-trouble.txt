@@ -18,7 +18,7 @@ It was too loud. Move away from the microphone or lower its level in the sound s
 @h1 Export
 @side No room
 The window says how much the film needs. Choose another disk, or a smaller film.
-@side Others cannot play it
+@side It does not play
 Choose **Web** beside **Make It For**. This format plays almost everywhere.
 @side The film looks blurred
 Your project may be larger than the shots you filmed, or the export smaller than the project. Choose **Best Quality**.

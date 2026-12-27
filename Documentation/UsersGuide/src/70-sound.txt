@@ -49,6 +49,4 @@ Choose a quiet room with carpets or curtains, use headphones, and speak a hand's
 @step Choose **File > Record Voice-Over...** and choose your microphone.
 @step Say a few words and watch the level. It should reach the yellow part and stay out of the red, where the sound is distorted.
 @step Switch on **Hear the Film** if you wear headphones and want to hear it while you speak.
-@step Click **Start Recording**. After the countdown the film plays and you speak. Click **Stop Recording** at the end.
-@side What you get
-A clip on an audio track, like any other. Record a sentence again if it went wrong, and delete the bad one.
+@step Click **Start Recording**. After the countdown the film plays and you speak. Click **Stop Recording** at the end. The voice is now a clip like any other.

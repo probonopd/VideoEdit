@@ -9,7 +9,7 @@ The recognition runs on your computer. Neither sound nor text is sent anywhere.
 @step Click **Transcript** above the library, or choose **View > Transcript** ({shift}{cmd}E).
 @step Click **Recognize Speech**. The first time, VideoEdit asks to download a *model*, the file that knows how words sound. This is needed only once.
 @step Go on working. The words appear when they are ready.
-@figure transcript.png 210 center | The words of the interview. The numbers in brackets are pauses, and the gray word was not heard clearly: the speaker said "nothing else".
+@figure transcript.png 92 | The words of the interview. The numbers in brackets are pauses, and the gray word was not heard clearly: the speaker said "nothing else".
 @side Finding a place
 Click a word, and the playhead goes there. The field above the text searches it.
 @side Correcting
