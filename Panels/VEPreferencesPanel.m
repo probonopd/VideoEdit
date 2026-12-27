@@ -17,6 +17,7 @@
 #import "VEShortcutButton.h"
 #import "AppearanceMetrics.h"
 #import "VEBuildOptions.h"
+#import "VECachePreferences.h"
 #if VE_SPEECH
 #import "VESpeechPreferences.h"
 #endif
@@ -202,6 +203,10 @@ static const NSUInteger kTextSizeCount = 4;
   [[VESpeechPreferences sharedPreferences] addRowsToLayout: layout];
 #endif
 
+  layout = [self addPane: @"cache" title: _(@"Cache")];
+  [[VECachePreferences sharedPreferences]
+    addRowsToLayout: layout width: [self widthOfNotes]];
+
   layout = [self addPane: @"agents" title: _(@"AI Agents")];
   [layout addFullWidthView: [VEDialogLayout noteWithString:
     _(@"An AI assistant can look after repetitive work, such as finding the best shots or cutting pauses. Nothing can connect until you allow it here, and every change it makes can be undone.")
@@ -256,7 +261,7 @@ static const NSUInteger kTextSizeCount = 4;
     _(@"Frames per second (fps) in new projects. Choose what the camera "
       @"records, usually 25 or 30.")];
   [_proxyPopup setToolTip:
-    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none")];
+    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none.")];
   [_recoverySlider setToolTip:
     _(@"How soon after a change a recovery copy is written, from which the "
       @"project can be restored after a crash. Your own file changes only when "
@@ -303,6 +308,7 @@ static const NSUInteger kTextSizeCount = 4;
   [_agentPicturesCheckbox setState: preferences.agentPicturesAllowed
                                       ? NSOnState : NSOffState];
   [_agentPicturesCheckbox setEnabled: preferences.agentControlAllowed];
+  [[VECachePreferences sharedPreferences] load];
 #if VE_SPEECH
   [[VESpeechPreferences sharedPreferences] load];
 #endif

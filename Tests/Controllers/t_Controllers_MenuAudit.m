@@ -225,9 +225,9 @@ int main(void)
   NSArray *shortcuts = [VEHelpPanel shortcutsInMenu: mainMenu];
   PASS([shortcuts count] == [keys count],
        "every key of the menus is in the list of keys");
-  NSDictionary *inWords = @{ @"Command B": @"Split at Playhead",
-                             @"Shift Command I": @"Inspector",
-                             @"Shift Command Backspace": @"Ripple Delete" };
+  NSDictionary *inWords = @{ @"⌘B": @"Split at Playhead",
+                             @"⇧⌘I": @"Inspector",
+                             @"⇧⌘Backspace": @"Ripple Delete" };
   for (NSString *key in inWords)
     {
       NSArray *line = [NSArray arrayWithObjects: key, inWords[key], nil];
@@ -268,7 +268,7 @@ int main(void)
 
   [[VEHelpPanel sharedPanel] showKeyboardShortcuts];
   PASS([[[VEHelpPanel sharedPanel].textView string]
-         rangeOfString: @"Command B\tSplit at Playhead"].length > 0,
+         rangeOfString: @"⌘B\tSplit at Playhead"].length > 0,
        "and so can the list of keys");
   [[VEHelpPanel sharedPanel].window orderOut: nil];
 

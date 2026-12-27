@@ -126,11 +126,12 @@ int main(void)
   PASS([view.selectedClipIDs count] == 1,
        "alt and the right arrow select a clip");
 
-  /* --- Tab goes through M and S of the tracks --- */
+  /* --- Tab goes through the buttons of the tracks --- */
   delegate->pressed = [NSMutableArray array];
   [window makeFirstResponder: view];
-  /* The titles' row is above it and has no switches. */
+  /* The titles' row is above it and has the eye alone. */
   NSString *top = [[[view.layout tracksTopToBottom] objectAtIndex: 1] uniqueID];
+  [view keyDown: keyEvent(view, NSTabCharacter, 0)];
   [view keyDown: keyEvent(view, NSTabCharacter, 0)];
   [view keyDown: keyEvent(view, ' ', 0)];
   [view keyDown: keyEvent(view, NSTabCharacter, 0)];
@@ -141,6 +142,7 @@ int main(void)
                        @[ @"M", top, @YES ] ];
   PASS_EQUAL(delegate->pressed, wanted,
              "Tab reaches M and S, Space and Return press them");
+  [view keyDown: keyEvent(view, NSBackTabCharacter, NSShiftKeyMask)];
   [view keyDown: keyEvent(view, NSBackTabCharacter, NSShiftKeyMask)];
   [view keyDown: keyEvent(view, ' ', 0)];
   PASS([delegate->pressed count] == 3, "before them Space is for the film");

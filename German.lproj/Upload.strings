@@ -85,7 +85,7 @@
 "Enter the client ID." = "Geben Sie die Client-ID ein.";
 "Entertainment" = "Unterhaltung";
 "Everybody can find and watch it." = "Jeder kann es finden und ansehen.";
-"Everything on the screen is seen at once by whoever watches, also notifications, other windows and passwords that are shown. %1$@ stops the stream and the recording, %2$@ pauses: viewers then see the last picture and hear nothing until you go on. While the whole screen is streamed VideoEdit shows nothing on it, so the shortcuts are the only way to stop." = "Alles auf dem Bildschirm sieht sofort, wer zuschaut, auch Benachrichtigungen, andere Fenster und angezeigte Passwörter. %1$@ beendet Stream und Aufnahme, %2$@ pausiert: Zuschauer sehen dann das letzte Bild und hören nichts, bis Sie fortfahren. Solange der ganze Bildschirm gestreamt wird, zeigt VideoEdit nichts darauf an; die Tastenkürzel sind dann der einzige Weg zum Beenden.";
+"Everything on the screen is seen at once by whoever watches, also notifications and passwords. %1$@ stops the stream and the recording, %2$@ pauses. While the whole screen is streamed, only these shortcuts stop it." = "Alles auf dem Bildschirm sieht sofort, wer zuschaut, auch Benachrichtigungen und Passwörter. %1$@ beendet Stream und Aufnahme, %2$@ pausiert. Wenn der ganze Bildschirm gestreamt wird, beenden nur diese Tastenkürzel den Stream.";
 "Exporting the film for YouTube..." = "Der Film wird für YouTube exportiert …";
 "Exporting the film for YouTube... %.0f%%" = "Der Film wird für YouTube exportiert … %.0f%%";
 "Film & Animation" = "Film & Animation";

@@ -68,7 +68,7 @@ static NSString *ShortNumber(double value)
     _(@"1 is normal, 2 twice as fast, 0.5 half as fast")];
   [layout addRowWithLabel: _(@"Speed:")
                  controls: @[ _speedField,
-                              [VEDialogLayout labelWithString: _(@"times")] ]];
+                              [VEDialogLayout labelWithString: @"\u00d7"] ]];
 
   _durationField = [[VEDialogLayout textFieldWithWidth: kFieldWidth] retain];
   [_durationField setStringValue: ShortNumber(sourceSeconds / speed)];
@@ -94,9 +94,8 @@ static NSString *ShortNumber(double value)
     [[VEDialogLayout valueLabelWithString: @"" width: kTextWidth] retain];
   [layout addFullWidthView: _problemLabel];
 
-  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"OK")
-                                            target: NSApp
-                                            action: @selector(stopModal)] retain];
+  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"Change Speed")
+    target: NSApp action: @selector(stopModal)] retain];
   [_okButton setKeyEquivalent: @"\r"];
   NSButton *cancel =
     [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
@@ -129,11 +128,8 @@ static NSString *ShortNumber(double value)
 
 - (BOOL)runModal
 {
-  [_panel center];
   [_panel makeFirstResponder: _speedField];
-  NSInteger result = [NSApp runModalForWindow: _panel];
-  [_panel orderOut: nil];
-  return result == NSRunStoppedResponse;
+  return [VEDialogLayout runModal: _panel] == NSRunStoppedResponse;
 }
 
 /* "2x" is how the menu writes it. Negative for anything that is no number. */

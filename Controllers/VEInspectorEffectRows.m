@@ -142,6 +142,7 @@ typedef struct
         [VEInspectorRow rowWithIdentifier: @"effects.add"
                                      kind: VEInspectorRowButton
                                     label: _(@"Add Video Effect")];
+      add.opensMenu = YES;
       add.toolTip =
         _(@"Choose a video effect for the clip, such as Brightness, Box Blur or a LUT");
       add.perform = ^(id sender) {
@@ -154,9 +155,9 @@ typedef struct
       VEInspectorRow *grade =
         [VEInspectorRow rowWithIdentifier: @"effects.grade"
                                      kind: VEInspectorRowButton
-                                    label: _(@"Color Grade...")];
+                                    label: _(@"Add Color Grade")];
       grade.toolTip =
-        _(@"Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue");
+        _(@"Color correction with lift, gamma and gain. They set the shadows, the midtones and the highlights for red, green and blue.");
       grade.perform = ^(id sender) {
         (void)sender;
         [inspector addEffectWithID: @"grade"];
@@ -170,6 +171,7 @@ typedef struct
         [VEInspectorRow rowWithIdentifier: @"effects.add-sound"
                                      kind: VEInspectorRowButton
                                     label: _(@"Add Audio Effect")];
+      add.opensMenu = YES;
       add.toolTip =
         _(@"Choose an audio effect for the clip, such as a Compressor, Reverb or a Noise Gate");
       add.perform = ^(id sender) {
@@ -257,7 +259,7 @@ typedef struct
                          ? [NSString stringWithFormat: _(@"File: %@"), file]
                          : _(@"Choose File...")];
   choose.toolTip =
-    _(@"Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera");
+    _(@"Choose the file of the lookup table (LUT). It replaces each color by another one, for a finished look or for log footage from a camera.");
   choose.perform = ^(id sender) {
     (void)sender;
     NSString *path = [inspector chooseEffectFile];

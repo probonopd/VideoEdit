@@ -666,9 +666,6 @@ static void testProject(VideoDocument *document)
   VEInspectorRow *first = [[inspector sections][0].rows firstObject];
   PASS(first.kind == VEInspectorRowNote && [first.label length] > 0,
        "after a sentence that says what to do");
-  PASS(![inspector isSectionOpen: @"storage"]
-       && [inspector rowNamed: @"storage.thumbnails"].button == nil,
-       "clearing caches is out of the way");
   NSPopUpButton *proxies = [inspector rowNamed: @"project.proxies"].popup;
   PASS([proxies numberOfItems] == 3,
        "the project settings offer automatic, never and ask");

@@ -89,6 +89,14 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
          requestSolo:(BOOL)solo
        ofTrackWithID:(NSString *)trackID;
 - (void)timelineView:(id)view
+       requestHidden:(BOOL)hidden
+       ofTrackWithID:(NSString *)trackID;
+/* J, K and L: -1 plays backward, 0 stops, 1 plays. */
+- (void)timelineView:(id)view requestShuttle:(NSInteger)direction;
+/* The menu of a track's header and of the empty places of its row, for the
+ * current track; without it there is none. */
+- (NSMenu *)menuForTrackInTimelineView:(id)view;
+- (void)timelineView:(id)view
     requestResizeTrackWithID:(NSString *)trackID
                     toHeight:(CGFloat)height;
 - (void)timelineView:(id)view
@@ -201,16 +209,19 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
 - (double)snappedTime:(double)time excluding:(NSArray<NSString *> *)excluded;
 
 /* Track headers: the column at the left edge that carries each track's
- * name and its mute and solo buttons. Laid out against the visible area,
+ * name and its mute, solo and hide buttons. Laid out against the visible area,
  * so they stay put while the film scrolls. */
 @property (nonatomic, readonly) CGFloat headerWidth;
 - (NSRect)headerRectForTrack:(VETrack *)track;
 - (NSRect)muteButtonRectForTrack:(VETrack *)track;
 - (NSRect)soloButtonRectForTrack:(VETrack *)track;
+- (NSRect)hideButtonRectForTrack:(VETrack *)track;
 - (void)toggleMuteForTrack:(VETrack *)track;
 - (void)toggleSoloForTrack:(VETrack *)track;
+- (void)toggleHiddenForTrack:(VETrack *)track;
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
 - (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
+- (BOOL)isHideButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack;
 
 /* Total duration currently displayed (drives content sizing). */
 @property (nonatomic, readonly) double displayedDuration;

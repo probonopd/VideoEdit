@@ -21,4 +21,11 @@
 /* The bezel of a push button with a title. */
 + (NSBezelStyle)pushButtonBezelStyle;
 
+/* The color of six hexadecimal digits, with or without a # before them. */
++ (NSColor *)colorFromHex:(NSString *)hex;
+
+/* A running timecode in which every digit takes the same width, so that the
+ * text behind a digit that changes stays where it is. */
++ (NSAttributedString *)timecode:(NSString *)text font:(NSFont *)font;
+
 @end

@@ -409,7 +409,7 @@ static const NSUInteger kManyFiles = 20;
     return;
   VEProxyPreparation *proxies = _document.proxyPreparation;
   [_browserView setActivityStopToolTip:
-    _(@"Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use")];
+    _(@"Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use.")];
   [_browserView showActivity: [proxies activityText]
                     fraction: [proxies activityFraction]];
 }
@@ -564,7 +564,8 @@ static const NSUInteger kManyFiles = 20;
                                         label: _(@"Name:")
                                          text: asset.name
                                       toolTip:
-    _(@"The name in the library. The file on the disk keeps its own")];
+    _(@"The name in the library. The file on the disk keeps its own.")
+                                       button: _(@"Rename")];
   if (name != nil)
     [self renameAsset: asset to: name];
 }

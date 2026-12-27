@@ -10,7 +10,7 @@
 
 /* Regular-size progress bars are drawn 20px high; the theme metrics do
  * not define them, so keep the value next to the other factories. */
-static const CGFloat VEProgressBarHeight = 20.0;
+static const CGFloat VEProgressBarHeight = 12.0;
 
 static BOOL VEIsPlainLabel(NSView *view)
 {
@@ -414,6 +414,15 @@ static BOOL VEIsPlainLabel(NSView *view)
   [self moveToTop: contentHeight - METRICS_CONTENT_TOP_MARGIN];
   [VEDialogLayout placeButtons: buttons inView: [window contentView]];
   return contentHeight;
+}
+
++ (NSInteger)runModal:(NSWindow *)panel
+{
+  [panel center];
+  NSInteger result = [NSApp runModalForWindow: panel
+                             relativeToWindow: [NSApp mainWindow]];
+  [panel orderOut: nil];
+  return result;
 }
 
 @end

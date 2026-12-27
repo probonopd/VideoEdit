@@ -85,7 +85,7 @@
 "Enter the client ID." = "Enter the client ID.";
 "Entertainment" = "Entertainment";
 "Everybody can find and watch it." = "Everybody can find and watch it.";
-"Everything on the screen is seen at once by whoever watches, also notifications, other windows and passwords that are shown. %1$@ stops the stream and the recording, %2$@ pauses: viewers then see the last picture and hear nothing until you go on. While the whole screen is streamed VideoEdit shows nothing on it, so the shortcuts are the only way to stop." = "Everything on the screen is seen at once by whoever watches, also notifications, other windows and passwords that are shown. %1$@ stops the stream and the recording, %2$@ pauses: viewers then see the last picture and hear nothing until you go on. While the whole screen is streamed VideoEdit shows nothing on it, so the shortcuts are the only way to stop.";
+"Everything on the screen is seen at once by whoever watches, also notifications and passwords. %1$@ stops the stream and the recording, %2$@ pauses. While the whole screen is streamed, only these shortcuts stop it." = "Everything on the screen is seen at once by whoever watches, also notifications and passwords. %1$@ stops the stream and the recording, %2$@ pauses. While the whole screen is streamed, only these shortcuts stop it.";
 "Exporting the film for YouTube..." = "Exporting the film for YouTube...";
 "Exporting the film for YouTube... %.0f%%" = "Exporting the film for YouTube... %.0f%%";
 "Film & Animation" = "Film & Animation";

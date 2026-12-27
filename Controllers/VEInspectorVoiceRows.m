@@ -79,7 +79,7 @@ typedef struct
   VEInspectorRow *on =
     [self checkboxOfProperty: @"enhancesVoice" label: _(@"Enhance Voice")
                      neutral: NO
-                     toolTip: _(@"Makes a spoken recording clear with one click: takes out hiss and hum, evens out the level, and brings it to the usual loudness. Click again to compare it with the recording. Not for music")];
+                     toolTip: _(@"Makes a spoken recording clear with one click: takes out hiss and hum, evens out the level, and brings it to the usual loudness. Click again to compare it with the recording. Not for music.")];
   on.change = ^(VEClip *target, id value) {
     [VEVoiceRequest setEnhancesVoice: [value boolValue] ofClip: target];
   };
@@ -98,7 +98,7 @@ typedef struct
   preset.choices = choices;
   preset.undoName = _(@"Enhance Voice");
   preset.toolTip =
-    _(@"How much is done to the voice. Light keeps some of the room and suits a good microphone, Strong is for a noisy room or a speaker who is far away");
+    _(@"How much is done to the voice. Light keeps some of the room and suits a good microphone, Strong is for a noisy room or a speaker who is far away.");
   preset.defaultValue = @([[VoiceEnhanceSettings defaultSettings] preset]);
   preset.value = ^id (VEClip *target) {
     return @([[VEVoiceRequest settingsOfClip: target] preset]);
@@ -118,7 +118,7 @@ typedef struct
                                          ? [status.error localizedDescription]
                                          : _(@"Preparing...")];
   note.toolTip =
-    _(@"The voice is processed once for the whole recording. Until it is ready you hear the recording as it is; an export waits for it");
+    _(@"The voice is processed once for the whole recording. Until it is ready you hear the recording as it is; an export waits for it.");
   note.value = ^id (VEClip *target) {
     (void)target;
     return [inspector textOfVoiceStatus];

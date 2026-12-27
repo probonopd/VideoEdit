@@ -285,6 +285,20 @@
   return [VEClipMenu contextMenuWithTarget: _document.mainWindowController];
 }
 
+- (NSMenu *)menuForTrackInTimelineView:(id)view
+{
+  VETrack *track = [(VETimelineView *)view currentTrack];
+  NSString *name = [_document.project.timeline nameForTrack: track];
+  return [VEClipMenu menuForTrack: track named: name
+                       withTarget: _document.mainWindowController];
+}
+
+- (NSMenu *)menuForPictureInViewer:(id)viewer
+{
+  (void)viewer;
+  return [VEClipMenu menuForPictureWithTarget: [NSApp delegate]];
+}
+
 - (NSMenu *)speedMenuForTimelineView:(id)view
 {
   (void)view;
@@ -319,6 +333,14 @@
   if (![viewer isPlaying])
     [self syncEngineWithTimeline];
   [viewer togglePlayPause: nil];
+}
+
+- (void)timelineView:(id)view requestShuttle:(NSInteger)direction
+{
+  (void)view;
+  if (direction != 0)
+    [self syncEngineWithTimeline];
+  [_document.viewerController shuttle: direction];
 }
 
 - (void)timelineViewDidRequestTogglePlayback:(id)view
@@ -357,6 +379,16 @@
   [self changeTrackWithID: trackID
                     named: _(@"Solo")
                  mutation: ^(VETrack *track) { track.soloed = solo; }];
+}
+
+- (void)timelineView:(id)view
+       requestHidden:(BOOL)hidden
+       ofTrackWithID:(NSString *)trackID
+{
+  (void)view;
+  [self changeTrackWithID: trackID
+                    named: hidden ? _(@"Hide Track") : _(@"Show Track")
+                 mutation: ^(VETrack *track) { track.hidden = hidden; }];
 }
 
 - (void)changeTrackWithID:(NSString *)trackID
@@ -990,7 +1022,8 @@ static const double kFreezeFrameSeconds = 2.0;
                                           text: @""
                                        toolTip:
     _(@"The name in the timeline; markers with names become chapters of the "
-      @"exported film")];
+      @"exported film")
+                                        button: _(@"Add Marker")];
   if (label != nil)
     [self addMarkerAtTime: [time doubleValue] label: label];
 }
@@ -1021,7 +1054,8 @@ static const double kFreezeFrameSeconds = 2.0;
                                           text: marker.label
                                        toolTip:
     _(@"The name in the timeline; markers with names become chapters of the "
-      @"exported film")];
+      @"exported film")
+                                        button: _(@"Rename")];
   if (label == nil)
     return;
 

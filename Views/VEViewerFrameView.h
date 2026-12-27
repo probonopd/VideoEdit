@@ -16,6 +16,16 @@ typedef NS_ENUM(NSInteger, VESafeAreaMode) {
   VESafeAreaModeStandard = 2
 };
 
+/* What the keys do while the picture has the keyboard, and the menu that a
+ * right click on it opens. */
+@protocol VEViewerKeyTarget <NSObject>
+- (void)stepBackward:(id)sender;
+- (void)stepForward:(id)sender;
+- (void)togglePlayPause:(id)sender;
+- (void)shuttle:(NSInteger)direction;
+- (NSMenu *)menuForPicture;
+@end
+
 @protocol VEViewerDropTarget <NSObject>
 - (void)frameView:(VEViewerFrameView *)view didAcceptDrop:(VEMediaDrop *)drop;
 @end
@@ -32,9 +42,8 @@ typedef NS_ENUM(NSInteger, VESafeAreaMode) {
 
 /* Written over the picture while there is none to see; nil for nothing. */
 @property (nonatomic, copy) NSString *hint;
-/* Weak; receives stepBackward:/stepForward: for Left/Right arrow keys
- * while the frame view is first responder. */
-@property (nonatomic, assign) id keyTarget;
+/* Weak. */
+@property (nonatomic, assign) id <VEViewerKeyTarget> keyTarget;
 
 /* Weak; told of media that is let go over the picture. */
 @property (nonatomic, assign) id <VEViewerDropTarget> dropTarget;

@@ -38,6 +38,7 @@
   NSWindow *_window;
   NSTextView *_textView;
   NSTableView *_contentsView;
+  NSSearchField *_searchField;
   NSArray<NSArray *> *_headings;
 }
 

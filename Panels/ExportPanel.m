@@ -62,10 +62,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
 @property (nonatomic, retain) NSButton *playButton;
 @property (nonatomic, retain) NSTimer *progressTimer;
 @property (nonatomic, retain) NSDate *exportStartDate;
-@property (nonatomic, retain) NSButton *gpuRadioNone;
-@property (nonatomic, retain) NSButton *gpuRadioAuto;
-@property (nonatomic, retain) NSButton *gpuRadioVAAPI;
-@property (nonatomic, retain) NSButton *gpuRadioNVENC;
+@property (nonatomic, retain) NSPopUpButton *hardwarePopup;
 @property (nonatomic, retain) NSPopUpButton *codecPopup;
 @property (nonatomic, retain) NSTextField *videoBitrateField;
 @property (nonatomic, retain) NSPopUpButton *audioBitratePopup;
@@ -130,10 +127,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
   [_progressTimer invalidate];
   [_progressTimer release];
   [_exportStartDate release];
-  [_gpuRadioNone release];
-  [_gpuRadioAuto release];
-  [_gpuRadioVAAPI release];
-  [_gpuRadioNVENC release];
+  [_hardwarePopup release];
   [_codecPopup release];
   [_videoBitrateField release];
   [_audioBitratePopup release];
@@ -180,13 +174,7 @@ static const NSTimeInterval kLongExportSeconds = 30.0;
   settings.audioKbps = [self soundKbps];
   settings.gopSeconds = (NSInteger)[_gopSlider doubleValue];
   settings.includesChapters = [_chaptersCheckbox state] == NSOnState;
-  settings.gpuType = VEExportGpuTypeNone;
-  if ([_gpuRadioAuto state] == NSOnState)
-    settings.gpuType = VEExportGpuTypeAuto;
-  else if ([_gpuRadioVAAPI state] == NSOnState)
-    settings.gpuType = VEExportGpuTypeVAAPI;
-  else if ([_gpuRadioNVENC state] == NSOnState)
-    settings.gpuType = VEExportGpuTypeNVENC;
+  settings.gpuType = [[_hardwarePopup selectedItem] tag];
   if ([_watermarkCheckbox state] == NSOnState)
     settings.watermark = [_watermarkTextField stringValue];
   settings.watermarkPosition = [_watermarkPositionPopup indexOfSelectedItem];
@@ -529,6 +517,9 @@ static NSString *BitrateText(NSInteger kbps)
            < MIN(project.width, project.height))
     text = [NSString stringWithFormat: _(@"%@, scaled down from %d x %d"),
              text, project.width, project.height];
+  if ([_project.subtitles count] > 0
+      && _selectedPreset != VEExportPurposeSound)
+    text = [NSString stringWithFormat: _(@"%@, subtitles burned in"), text];
   [_estimateLabel setStringValue: text];
 }
 
@@ -924,7 +915,7 @@ static NSString *BitrateText(NSInteger kbps)
                                                         | NSMiniaturizableWindowMask)
                                                backing: NSBackingStoreBuffered
                                                  defer: NO];
-  [_exportWindow setTitle: _(@"Export Movie")];
+  [_exportWindow setTitle: _(@"Export Film")];
   [_exportWindow setDelegate: self];
   [_exportWindow setReleasedWhenClosed: NO];
 
@@ -938,7 +929,7 @@ static NSString *BitrateText(NSInteger kbps)
   CGFloat labelWidth = [VEDialogLayout widthOfLabels: @[
     _(@"Make It For:"), _(@"Save As:"), _(@"Container:"), _(@"Resolution:"), _(@"Frame Rate:"),
     _(@"Text:"), _(@"Position:"), _(@"Opacity:"), _(@"Codec:"), _(@"Video Bitrate:"),
-    _(@"Audio Bitrate:"), _(@"Sample Rate:"), _(@"GOP Size:"), _(@"GPU Acceleration:")]];
+    _(@"Audio Bitrate:"), _(@"Sample Rate:"), _(@"GOP Size:"), _(@"Hardware Encoding:")]];
 
   VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: content
                                                             left: METRICS_CONTENT_SIDE_MARGIN
@@ -1000,7 +991,7 @@ static NSString *BitrateText(NSInteger kbps)
     _(@"How long and at most how large the exported film will be. Scaling "
       @"down saves space, but small text, as in a recording of the screen, "
       @"gets harder to read; Screen Recording and Best Quality keep the "
-      @"size of the project")];
+      @"size of the project.")];
   [layout addRowWithLabel: nil controls: @[_estimateLabel]];
 
   NSView *generalPane = [[[NSView alloc] initWithFrame: paneFrame] autorelease];
@@ -1156,35 +1147,22 @@ static NSString *BitrateText(NSInteger kbps)
   [advanced addRowWithLabel: _(@"GOP Size:") controls: @[_gopSlider, _gopLabel]];
 
   [advanced beginGroup];
-  /* Known before sizing the radio, since its title decides its width. */
-  NSString *autoTitle = ([VEExportTask vaapiAvailable] || [VEExportTask nvencAvailable])
-                        ? _(@"Auto") : _(@"Auto (none)");
-  _gpuRadioNone = [[VEDialogLayout radioButtonWithTitle: _(@"None")
-                                                 target: self
-                                                 action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioNone setToolTip:
-    _(@"Software encoding on the CPU: slower, but the best picture for the "
-      @"bitrate")];
-  _gpuRadioAuto = [[VEDialogLayout radioButtonWithTitle: autoTitle
-                                                 target: self
-                                                 action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioAuto setState: NSOnState];
-  [_gpuRadioAuto setToolTip: [self detectGpuForTooltip] ?: _(@"No GPU detected")];
-  _gpuRadioVAAPI = [[VEDialogLayout radioButtonWithTitle: @"VAAPI"
-                                                  target: self
-                                                  action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioVAAPI setToolTip: 
-    _(@"Hardware encoding through VAAPI, which many graphics chips offer. Much "
-      @"faster, at slightly less quality for the same bitrate.")];
-  _gpuRadioNVENC = [[VEDialogLayout radioButtonWithTitle: @"NVENC"
-                                                  target: self
-                                                  action: @selector(gpuRadioChanged:)] retain];
-  [_gpuRadioNVENC setToolTip: 
-    _(@"Hardware encoding through NVENC, the video encoder on some graphics "
-      @"cards. Much faster, at slightly less quality for the same bitrate.")];
-  [advanced addToggleRowWithLabel: _(@"GPU Acceleration:")
-                         controls: @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC]];
-  [self updateGpuRadioStates];
+  _hardwarePopup =
+    [[VEDialogLayout popUpButtonWithItems: @[] width: popupWidth] retain];
+  [self addHardwareEncoder: _(@"Automatic") type: VEExportGpuTypeAuto];
+  [self addHardwareEncoder: _(@"Off") type: VEExportGpuTypeNone];
+  /* What this computer lacks is not offered. */
+  if ([VEExportTask vaapiAvailable])
+    [self addHardwareEncoder: @"VAAPI" type: VEExportGpuTypeVAAPI];
+  if ([VEExportTask nvencAvailable])
+    [self addHardwareEncoder: @"NVENC" type: VEExportGpuTypeNVENC];
+  [_hardwarePopup setToolTip:
+    _(@"Lets the graphics card compress the picture: much faster, at slightly "
+      @"less quality for the same bitrate. Automatic uses it when this "
+      @"computer has one that can. VAAPI and NVENC are the names of such "
+      @"encoders.")];
+  [advanced addRowWithLabel: _(@"Hardware Encoding:")
+                   controls: @[_hardwarePopup]];
 
   NSArray *panes = @[
     @[@"General", _(@"General"), generalPane, general],
@@ -1386,35 +1364,10 @@ static NSString *BitrateText(NSInteger kbps)
   return NO;
 }
 
-#pragma mark - GPU Detection
-
-- (NSString *)detectGpuForTooltip
+- (void)addHardwareEncoder:(NSString *)name type:(VEExportGpuType)type
 {
-  if ([VEExportTask pathOfExecutable: @"nvidia-smi"] != nil)
-    return _(@"NVIDIA GPU detected - NVENC available");
-
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSArray *renderDevs = [fm contentsOfDirectoryAtPath: @"/dev/dri" error: nil];
-  for (NSString *entry in renderDevs)
-    {
-      if ([entry hasPrefix: @"renderD"])
-        return _(@"Intel GPU detected - VAAPI available");
-    }
-  return nil;
-}
-
-- (void)updateGpuRadioStates
-{
-  [_gpuRadioVAAPI setEnabled: [VEExportTask vaapiAvailable]];
-  [_gpuRadioNVENC setEnabled: [VEExportTask nvencAvailable]];
-}
-
-- (void)gpuRadioChanged:(id)sender
-{
-  /* Separate radio buttons are not grouped automatically, so keep exactly
-   * one of them selected. */
-  for (NSButton *radio in @[_gpuRadioNone, _gpuRadioAuto, _gpuRadioVAAPI, _gpuRadioNVENC])
-    [radio setState: radio == sender ? NSOnState : NSOffState];
+  [_hardwarePopup addItemWithTitle: name];
+  [[_hardwarePopup lastItem] setTag: type];
 }
 
 - (void)watermarkToggled:(id)sender

@@ -14,6 +14,7 @@
                      label:(NSString *)label
                       text:(NSString *)text
                    toolTip:(NSString *)toolTip
+                    button:(NSString *)button
 {
   NSWindow *panel =
     [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0,
@@ -39,7 +40,7 @@
   [field setToolTip: toolTip];
   [layout addRowWithLabel: label controls: @[ field ]];
 
-  NSButton *ok = [VEDialogLayout pushButtonWithTitle: _(@"OK")
+  NSButton *ok = [VEDialogLayout pushButtonWithTitle: button
                                               target: NSApp
                                               action: @selector(stopModal)];
   [ok setKeyEquivalent: @"\r"];
@@ -51,9 +52,8 @@
   [layout finishInWindow: panel buttons: @[ ok, cancel ]];
   [layout release];
 
-  [panel center];
   [panel makeFirstResponder: field];
-  NSInteger result = [NSApp runModalForWindow: panel];
+  NSInteger result = [VEDialogLayout runModal: panel];
   NSString *typed = [[[field stringValue] copy] autorelease];
   [panel close];
   [panel release];

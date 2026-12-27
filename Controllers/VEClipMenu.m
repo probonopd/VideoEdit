@@ -5,6 +5,7 @@
  */
 
 #import "VEClipMenu.h"
+#import "VETrack.h"
 #import "MainWindowController+Clips.h"
 #import "VEEffectCatalog.h"
 #import "VEMenuChoices.h"
@@ -117,6 +118,14 @@ static NSDictionary *OnlyShort(NSDictionary *entry)
   ];
 }
 
+/* Opacity has its row in the inspector, the click highlights are in the
+ * Screen Recording menu, and a LUT, which asks for a file, is among the
+ * commands at the end. */
++ (NSArray<NSString *> *)effectsFoundElsewhere
+{
+  return @[ @"opacity", @"clicks", @"lut" ];
+}
+
 /* One submenu for each category that has something in it: single effects,
  * by their ID, then the ready-made looks, by theirs. */
 + (NSArray<NSDictionary *> *)effectEntries
@@ -135,9 +144,9 @@ static NSDictionary *OnlyShort(NSDictionary *entry)
       for (VEEffectDefinition *effect in
              [VEEffectCatalog effectsInCategory: which])
         {
+          if ([[self effectsFoundElsewhere] containsObject: effect.effectID])
+            continue;
           NSString *title = _(effect.label);
-          if (effect.needsFile)
-            title = [NSString stringWithFormat: _(@"%@..."), title];
           [items addObject: With(Item(title, @selector(toggleClipEffect:)),
                                  @{ kObject: effect.effectID })];
         }
@@ -157,6 +166,9 @@ static NSDictionary *OnlyShort(NSDictionary *entry)
                            @selector(matchColor:))];
   [entries addObject: Item(_(@"White Balance..."),
                            @selector(setWhiteBalance:))];
+  [entries addObject: With(Item(_(@"Load LUT..."),
+                                @selector(toggleClipEffect:)),
+                           @{ kObject: @"lut" })];
   [entries addObject: @{}];
   [entries addObject: Item(_(@"Remove All Effects"),
                            @selector(removeClipEffects:))];
@@ -202,6 +214,8 @@ static NSDictionary *OnlyShort(NSDictionary *entry)
     Item(_(@"Hide Area..."), @selector(hideArea:)),
     Item(_(@"Hide Area from Playhead..."), @selector(hideAreaFromPlayhead:)),
     @{},
+    With(Item(_(@"Click Highlights..."), @selector(toggleClipEffect:)),
+         @{ kObject: @"clicks" }),
     Item(_(@"Shorten Waiting..."), @selector(shortenWaiting:)),
     Item(_(@"Add Keystroke Captions"), @selector(addKeystrokeCaptions:))
   ];
@@ -313,6 +327,67 @@ static NSDictionary *OnlyShort(NSDictionary *entry)
       [shown addObject: entry];
   NSMenu *menu = [[NSMenu alloc] initWithTitle: @""];
   [self addEntries: shown toMenu: menu target: target withKeys: NO];
+  return [menu autorelease];
+}
+
+/* The tag is the track kind; a video track is an overlay layer, as the
+ * storyline stays the one main track. */
++ (NSArray<NSDictionary *> *)addTrackEntries
+{
+  return @[
+    Tagged(_(@"Video Track"), @selector(addTrack:), VETrackKindOverlay),
+    Tagged(_(@"Audio Track"), @selector(addTrack:), VETrackKindMusic),
+    Tagged(_(@"Title Track"), @selector(addTrack:), VETrackKindTitles)
+  ];
+}
+
++ (void)addAddTrackItemsToMenu:(NSMenu *)menu
+{
+  [self addEntries: [self addTrackEntries] toMenu: menu target: nil
+          withKeys: NO];
+}
+
++ (NSMenu *)menuForTrack:(VETrack *)track
+                   named:(NSString *)name
+              withTarget:(id)target
+{
+  NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+  if (track.kind != VETrackKindTitles)
+    {
+      [entries addObject: Item(_(@"Mute Track"), @selector(toggleTrackMuted:))];
+      [entries addObject: Item(_(@"Solo Track"),
+                               @selector(toggleTrackSoloed:))];
+    }
+  if (track.mediaType == VETrackMediaTypeVideo)
+    {
+      [entries addObject: Item(_(@"Hide Track"),
+                               @selector(toggleTrackHidden:))];
+    }
+  [entries addObjectsFromArray: @[
+    @{},
+    Item(_(@"Paste at Playhead"), @selector(paste:)),
+    @{},
+    @{ kTitle: _(@"Add Track"), kItems: [self addTrackEntries] },
+    Item([NSString stringWithFormat: _(@"Remove Track %@"), name],
+         @selector(removeCurrentTrack:))
+  ]];
+  NSMenu *menu = [[NSMenu alloc] initWithTitle: @""];
+  [self addEntries: entries toMenu: menu target: target withKeys: NO];
+  return [menu autorelease];
+}
+
++ (NSMenu *)menuForPictureWithTarget:(id)target
+{
+  NSMenu *menu = [[NSMenu alloc] initWithTitle: @""];
+  [self addEntries: @[
+          Item(_(@"Play/Pause"), @selector(toggleTimelinePlayback:)),
+          @{},
+          Item(_(@"Mark In"), @selector(markIn:)),
+          Item(_(@"Mark Out"), @selector(markOut:)),
+          Item(_(@"Add Marker"), @selector(addMarkerAtPlayhead:)),
+          @{},
+          Item(_(@"Enter Full Screen"), @selector(toggleFullScreen:)) ]
+            toMenu: menu target: target withKeys: NO];
   return [menu autorelease];
 }
 

@@ -24,6 +24,7 @@
 #import "VEVoiceCache.h"
 #import "VEMediaDrop.h"
 #import "VEPreferences.h"
+#import "VELook.h"
 
 /* Drag state machine: MayMove arms on click, switches to Move after the
  * drag threshold, so a plain click never reads as an edit. */
@@ -44,6 +45,19 @@ static const double kMinPixelsPerSecond = 2.0;
 static const double kMaxPixelsPerSecond = 1000.0;
 static const double kZoomStep = 1.4;
 static const CGFloat kMuteSoloButtonSize = 18.0;
+
+static NSInteger VEShuttleDirectionOfKey(unichar key)
+{
+  return key == 'j' || key == 'J' ? -1 : key == 'l' || key == 'L' ? 1 : 0;
+}
+
+/* The buttons of a track's header, from left to right. */
+typedef NS_ENUM(NSInteger, VETrackButton)
+{
+  VETrackButtonMute = 0,
+  VETrackButtonSolo,
+  VETrackButtonHide
+};
 static const CGFloat kTrackGap = 3.0;
 static const CGFloat kFitMargin = 8.0;
 
@@ -147,7 +161,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   double _inPoint;
   double _outPoint;
 
-  /* The M or S button that the keyboard is on, as [track ID, is solo]. */
+  /* The button that the keyboard is on, as [track ID, VETrackButton]. */
   NSArray *_focusedButton;
 
   VETrack *_resizeTrack;
@@ -445,6 +459,8 @@ NSString * const VETimelinePlayheadDidMoveNotification =
                      owner: self userData: NULL];
       [self addToolTipRect: [self soloButtonRectForTrack: track]
                      owner: self userData: NULL];
+      [self addToolTipRect: [self hideButtonRectForTrack: track]
+                     owner: self userData: NULL];
       for (VEClip *clip in track.clips)
         if (_missingFiles[clip.uniqueID] != nil || clip.enhancesVoice)
           [self addToolTipRect:
@@ -476,6 +492,9 @@ NSString * const VETimelinePlayheadDidMoveNotification =
     return _(@"Mute: silences this track, in the exported film too");
   if ([self isSoloButtonAtPoint: point outTrack: NULL])
     return _(@"Solo: only this track and others set to solo are heard");
+  if ([self isHideButtonAtPoint: point outTrack: NULL])
+    return _(@"Hide: leaves the pictures and titles of this track out, in "
+             @"the exported film too");
   if (NSPointInRect(point, [self markedRangeRect]))
     return _(@"The range from the In point to the Out point. Ripple Delete "
              @"Range and Lift Range in the Timeline menu take it out of all "
@@ -1008,35 +1027,56 @@ NSString * const VETimelinePlayheadDidMoveNotification =
                     [self headerWidth], track.effectiveHeight);
 }
 
-/* Titles make no sound, so their tracks have neither button. */
-- (NSRect)muteButtonRectForTrack:(VETrack *)track
+/* Titles make no sound and music has no pictures. */
+- (NSArray<NSNumber *> *)buttonsOfTrack:(VETrack *)track
 {
-  if (track.kind == VETrackKindTitles)
+  NSMutableArray<NSNumber *> *buttons = [NSMutableArray array];
+  if (track.kind != VETrackKindTitles)
+    {
+      [buttons addObject: @(VETrackButtonMute)];
+      [buttons addObject: @(VETrackButtonSolo)];
+    }
+  if (track.mediaType == VETrackMediaTypeVideo)
+    {
+      [buttons addObject: @(VETrackButtonHide)];
+    }
+  return buttons;
+}
+
+/* Empty for a button that the track does not have. */
+- (NSRect)rectOfButton:(VETrackButton)button forTrack:(VETrack *)track
+{
+  NSUInteger place = [[self buttonsOfTrack: track] indexOfObject: @(button)];
+  if (place == NSNotFound)
     return NSZeroRect;
   NSRect header = [self headerRectForTrack: track];
-  return NSMakeRect(NSMinX(header) + 8,
+  return NSMakeRect(NSMinX(header) + 8 + place * (kMuteSoloButtonSize + 5),
                     NSMaxY(header) - kMuteSoloButtonSize - 5,
                     kMuteSoloButtonSize, kMuteSoloButtonSize);
 }
 
-- (NSRect)soloButtonRectForTrack:(VETrack *)track
+- (NSRect)muteButtonRectForTrack:(VETrack *)track
 {
-  NSRect mute = [self muteButtonRectForTrack: track];
-  if (NSIsEmptyRect(mute))
-    return NSZeroRect;
-  return NSOffsetRect(mute, kMuteSoloButtonSize + 5, 0);
+  return [self rectOfButton: VETrackButtonMute forTrack: track];
 }
 
-/* The M and S buttons from top to bottom, in the order that Tab takes. */
+- (NSRect)soloButtonRectForTrack:(VETrack *)track
+{
+  return [self rectOfButton: VETrackButtonSolo forTrack: track];
+}
+
+- (NSRect)hideButtonRectForTrack:(VETrack *)track
+{
+  return [self rectOfButton: VETrackButtonHide forTrack: track];
+}
+
+/* All buttons from top to bottom, in the order that Tab takes. */
 - (NSArray<NSArray *> *)trackButtons
 {
   NSMutableArray *buttons = [NSMutableArray array];
   for (VETrack *track in [_layout tracksTopToBottom])
-    if (track.kind != VETrackKindTitles)
-      {
-        [buttons addObject: @[ track.uniqueID, @NO ]];
-        [buttons addObject: @[ track.uniqueID, @YES ]];
-      }
+    for (NSNumber *button in [self buttonsOfTrack: track])
+      [buttons addObject: @[ track.uniqueID, button ]];
   return buttons;
 }
 
@@ -1078,11 +1118,8 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
 - (void)pressFocusedTrackButton
 {
-  VETrack *track = [[self timeline] trackWithID: _focusedButton[0]];
-  if ([_focusedButton[1] boolValue])
-    [self toggleSoloForTrack: track];
-  else
-    [self toggleMuteForTrack: track];
+  [self press: [_focusedButton[1] integerValue]
+      ofTrack: [[self timeline] trackWithID: _focusedButton[0]]];
 }
 
 - (BOOL)resignFirstResponder
@@ -1100,23 +1137,26 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint: p isMute: YES outTrack: outTrack];
+  return [self is: VETrackButtonMute atPoint: p outTrack: outTrack];
 }
 
 - (BOOL)isSoloButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  return [self muteSoloButtonAtPoint: p isMute: NO outTrack: outTrack];
+  return [self is: VETrackButtonSolo atPoint: p outTrack: outTrack];
 }
 
-- (BOOL)muteSoloButtonAtPoint:(NSPoint)p
-                       isMute:(BOOL)isMute
-                     outTrack:(VETrack **)outTrack
+- (BOOL)isHideButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
+{
+  return [self is: VETrackButtonHide atPoint: p outTrack: outTrack];
+}
+
+- (BOOL)is:(VETrackButton)button
+   atPoint:(NSPoint)p
+  outTrack:(VETrack **)outTrack
 {
   for (VETrack *track in [_layout tracksTopToBottom])
     {
-      NSRect rect = isMute ? [self muteButtonRectForTrack: track]
-                           : [self soloButtonRectForTrack: track];
-      if (NSPointInRect(p, rect))
+      if (NSPointInRect(p, [self rectOfButton: button forTrack: track]))
         {
           if (outTrack != NULL)
             *outTrack = track;
@@ -1124,6 +1164,22 @@ NSString * const VETimelinePlayheadDidMoveNotification =
         }
     }
   return NO;
+}
+
+- (void)press:(VETrackButton)button ofTrack:(VETrack *)track
+{
+  switch (button)
+    {
+      case VETrackButtonMute:
+        [self toggleMuteForTrack: track];
+        break;
+      case VETrackButtonSolo:
+        [self toggleSoloForTrack: track];
+        break;
+      case VETrackButtonHide:
+        [self toggleHiddenForTrack: track];
+        break;
+    }
 }
 
 - (void)toggleMuteForTrack:(VETrack *)track
@@ -1144,6 +1200,15 @@ NSString * const VETimelinePlayheadDidMoveNotification =
               ofTrackWithID: track.uniqueID];
 }
 
+- (void)toggleHiddenForTrack:(VETrack *)track
+{
+  if ([_delegate respondsToSelector:
+        @selector(timelineView:requestHidden:ofTrackWithID:)])
+    [_delegate timelineView: self
+              requestHidden: !track.hidden
+              ofTrackWithID: track.uniqueID];
+}
+
 #pragma mark - Mouse handling
 
 - (void)mouseDown:(NSEvent *)event
@@ -1160,15 +1225,14 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   if ([self isPointInHeaderColumn: p])
     {
       VETrack *buttonTrack = nil;
-      if ([self isMuteButtonAtPoint: p outTrack: &buttonTrack])
+      for (VETrackButton button = VETrackButtonMute;
+           button <= VETrackButtonHide; button++)
         {
-          [self toggleMuteForTrack: buttonTrack];
-          return;
-        }
-      if ([self isSoloButtonAtPoint: p outTrack: &buttonTrack])
-        {
-          [self toggleSoloForTrack: buttonTrack];
-          return;
+          if ([self is: button atPoint: p outTrack: &buttonTrack])
+            {
+              [self press: button ofTrack: buttonTrack];
+              return;
+            }
         }
       VETrack *dividerTrack = [self trackForDividerAtPoint: p];
       if (dividerTrack == nil)
@@ -1876,6 +1940,17 @@ NSString * const VETimelinePlayheadDidMoveNotification =
           case ' ':
             [self forwardSelector: @selector(timelineViewDidRequestTogglePlayback:)];
             return;
+          case 'j':
+          case 'J':
+          case 'k':
+          case 'K':
+          case 'l':
+          case 'L':
+            if ([_delegate respondsToSelector:
+                  @selector(timelineView:requestShuttle:)])
+              [_delegate timelineView: self
+                       requestShuttle: VEShuttleDirectionOfKey(key)];
+            return;
           case 's':
           case 'S':
             [self forwardSelector: @selector(timelineViewDidRequestSplitAtPlayhead:)];
@@ -2330,16 +2405,8 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   if (rowTrack == nil)
     return nil;
 
-  NSMenu *menu = [[NSMenu alloc] init];
-  [menu addItemWithTitle: _(@"Paste at Playhead")
-                  action: @selector(paste:)
-           keyEquivalent: @""];
-  [menu addItem: [NSMenuItem separatorItem]];
-  [menu addItemWithTitle: [NSString stringWithFormat: _(@"Remove Track %@"),
-                            [[self timeline] nameForTrack: rowTrack]]
-                  action: @selector(removeCurrentTrack:)
-           keyEquivalent: @""];
-  return [menu autorelease];
+  return [_delegate respondsToSelector: @selector(menuForTrackInTimelineView:)]
+    ? [_delegate menuForTrackInTimelineView: self] : nil;
 }
 
 - (NSMenu *)subtitleMenuAtPoint:(NSPoint)p
@@ -2437,7 +2504,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 }
 
 /* Rows of one kind share a colour, so the header is what tells V2 from
- * V3. It also carries the track's mute and solo buttons and stays at the
+ * V3. It also carries the buttons of the track and stays at the
  * left edge of the visible area while the film scrolls past it. */
 - (void)drawTrackHeaders
 {
@@ -2484,29 +2551,14 @@ NSString * const VETimelinePlayheadDidMoveNotification =
       [name drawAtPoint: NSMakePoint(NSMinX(header) + 8, NSMinY(header) + 5)
          withAttributes: current ? currentAttributes : nameAttributes];
 
-      if (track.kind == VETrackKindTitles)
-        continue;
-      [self drawTrackButton: [self muteButtonRectForTrack: track]
-                      title: @"M"
-                         on: track.muted
-                    onColor: [NSColor colorWithCalibratedRed: 0.85
-                                                       green: 0.25
-                                                        blue: 0.2
-                                                       alpha: 1.0]];
-      [self drawTrackButton: [self soloButtonRectForTrack: track]
-                      title: @"S"
-                         on: track.soloed
-                    onColor: [NSColor colorWithCalibratedRed: 0.95
-                                                       green: 0.7
-                                                        blue: 0.15
-                                                       alpha: 1.0]];
+      for (NSNumber *button in [self buttonsOfTrack: track])
+        [self drawButton: [button integerValue] ofTrack: track];
     }
   if (_focusedButton != nil)
     {
       VETrack *track = [timeline trackWithID: _focusedButton[0]];
-      NSRect button = [_focusedButton[1] boolValue]
-        ? [self soloButtonRectForTrack: track]
-        : [self muteButtonRectForTrack: track];
+      NSRect button = [self rectOfButton: [_focusedButton[1] integerValue]
+                                forTrack: track];
       NSBezierPath *ring = [NSBezierPath
         bezierPathWithRoundedRect: NSInsetRect(button, -2.0, -2.0)
                           xRadius: 5
@@ -2528,6 +2580,64 @@ NSString * const VETimelinePlayheadDidMoveNotification =
                                       NSWidth(corner), 1.0),
                            NSCompositeSourceOver);
   [self drawSubtitleHeader];
+}
+
+- (void)drawButton:(VETrackButton)button ofTrack:(VETrack *)track
+{
+  NSRect rect = [self rectOfButton: button forTrack: track];
+  switch (button)
+    {
+      case VETrackButtonMute:
+        [self drawTrackButton: rect title: @"M" on: track.muted
+                      onColor: [NSColor colorWithCalibratedRed: 0.85
+                                                         green: 0.25
+                                                          blue: 0.2
+                                                         alpha: 1.0]];
+        break;
+      case VETrackButtonSolo:
+        [self drawTrackButton: rect title: @"S" on: track.soloed
+                      onColor: [NSColor colorWithCalibratedRed: 0.95
+                                                         green: 0.7
+                                                          blue: 0.15
+                                                         alpha: 1.0]];
+        break;
+      case VETrackButtonHide:
+        [self drawTrackButton: rect title: @"" on: track.hidden
+                      onColor: [NSColor colorWithCalibratedRed: 0.85
+                                                         green: 0.25
+                                                          blue: 0.2
+                                                         alpha: 1.0]];
+        [self drawEyeInRect: rect closed: track.hidden];
+        break;
+    }
+}
+
+/* An open eye while the track is seen, a crossed one while it is hidden. */
+- (void)drawEyeInRect:(NSRect)rect closed:(BOOL)closed
+{
+  NSPoint middle = NSMakePoint(NSMidX(rect), NSMidY(rect));
+  NSBezierPath *eye = [NSBezierPath bezierPath];
+  [eye moveToPoint: NSMakePoint(middle.x - 6.0, middle.y)];
+  [eye curveToPoint: NSMakePoint(middle.x + 6.0, middle.y)
+      controlPoint1: NSMakePoint(middle.x - 3.0, middle.y - 5.0)
+      controlPoint2: NSMakePoint(middle.x + 3.0, middle.y - 5.0)];
+  [eye curveToPoint: NSMakePoint(middle.x - 6.0, middle.y)
+      controlPoint1: NSMakePoint(middle.x + 3.0, middle.y + 5.0)
+      controlPoint2: NSMakePoint(middle.x - 3.0, middle.y + 5.0)];
+  [(closed ? [NSColor whiteColor]
+           : [NSColor colorWithCalibratedWhite: 0.3 alpha: 1.0]) set];
+  [eye setLineWidth: 1.2];
+  [eye stroke];
+  [[NSBezierPath bezierPathWithOvalInRect:
+    NSMakeRect(middle.x - 1.8, middle.y - 1.8, 3.6, 3.6)] fill];
+  if (closed)
+    {
+      NSBezierPath *stroke = [NSBezierPath bezierPath];
+      [stroke moveToPoint: NSMakePoint(middle.x - 5.0, middle.y + 5.0)];
+      [stroke lineToPoint: NSMakePoint(middle.x + 5.0, middle.y - 5.0)];
+      [stroke setLineWidth: 1.5];
+      [stroke stroke];
+    }
 }
 
 - (void)drawTrackButton:(NSRect)rect
@@ -2591,6 +2701,13 @@ NSString * const VETimelinePlayheadDidMoveNotification =
           if (!NSIntersectsRect(rect, dirtyRect))
             continue;
           [self drawClip: clip rect: rect kind: track.kind];
+          if (track.mediaType == VETrackMediaTypeVideo ? track.hidden
+                                                       : track.muted)
+            {
+              /* Nothing of it reaches the film. */
+              [[NSColor colorWithCalibratedWhite: 0.93 alpha: 0.6] set];
+              NSRectFillUsingOperation(rect, NSCompositeSourceOver);
+            }
         }
     }
 }
@@ -2942,19 +3059,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
   if (clip.colorLabelHex != nil && [clip.colorLabelHex length] > 0)
     {
-      NSColor *labelColor = [NSColor redColor];
-      NSString *clean = [clip.colorLabelHex stringByReplacingOccurrencesOfString: @"#" withString: @""];
-      if ([clean length] == 6)
-        {
-          unsigned int rgb = 0;
-          NSScanner *scanner = [NSScanner scannerWithString: clean];
-          [scanner scanHexInt: &rgb];
-          CGFloat r = ((rgb >> 16) & 0xFF) / 255.0;
-          CGFloat g = ((rgb >> 8) & 0xFF) / 255.0;
-          CGFloat b = (rgb & 0xFF) / 255.0;
-          labelColor = [NSColor colorWithRed: r green: g blue: b alpha: 1.0];
-        }
-      [labelColor setFill];
+      [[VELook colorFromHex: clip.colorLabelHex] setFill];
       NSRect labelBar = NSMakeRect(rect.origin.x + 1, rect.origin.y + 1, rect.size.width - 2, 4);
       NSBezierPath *labelPath = [NSBezierPath bezierPathWithRoundedRect: labelBar xRadius: 2 yRadius: 2];
       [labelPath fill];

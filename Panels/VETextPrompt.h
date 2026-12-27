@@ -16,6 +16,7 @@
 + (NSString *)runWithTitle:(NSString *)title
                      label:(NSString *)label
                       text:(NSString *)text
-                   toolTip:(NSString *)toolTip;
+                   toolTip:(NSString *)toolTip
+                    button:(NSString *)button;
 
 @end

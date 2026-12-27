@@ -790,7 +790,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   switch (asset.mediaType)
     {
       case VEMediaTypeAudio:
-        return _(@"Sound");
+        return _(@"Audio");
       case VEMediaTypeImage:
         return _(@"Photo");
       case VEMediaTypeVideo:

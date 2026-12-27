@@ -39,6 +39,7 @@
 #import "VEClipStateCommand.h"
 #import "VECommandStack.h"
 #import "VideoDocument.h"
+#import "VEExportSettings.h"
 #import "VEImportQueue.h"
 #import "VEViewerFrameView.h"
 #import "VECommandUndoManager.h"
@@ -803,6 +804,10 @@ constrainMaxCoordinate:(CGFloat)proposed
   [panel setCanChooseDirectories: YES];
   [panel setAllowsMultipleSelection: YES];
   [panel setAllowedFileTypes: [VEImportQueue importableFileTypes]];
+  /* Where films are, until another folder has been chosen once. */
+  if ([[NSUserDefaults standardUserDefaults]
+        objectForKey: @"NSDefaultOpenDirectory"] == nil)
+    [panel setDirectory: [VEExportSettings moviesFolder]];
 
   NSInteger result = [panel runModal];
   if (result == NSModalResponseOK)
@@ -958,7 +963,11 @@ constrainMaxCoordinate:(CGFloat)proposed
   [_searchField setStringValue: @""];
   [_timelineView clearSearchResults];
   [_timelineView reloadData];
-  [_searchPopover showRelativeToRect: NSMakeRect(0, 0, 200, 0)
+  /* Above the left end of what is seen of the film. A rectangle without a
+   * height would stand for the whole view. */
+  NSRect seen = [_timelineView visibleRect];
+  [_searchPopover showRelativeToRect: NSMakeRect(NSMinX(seen), NSMinY(seen),
+                                                 320, 1)
                             ofView: _timelineView
                      preferredEdge: NSMinYEdge];
   [_searchField becomeFirstResponder];
@@ -1304,8 +1313,8 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
     return;
 
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle: _(@"Select Replacement Media")];
-  [panel setPrompt: _(@"Select")];
+  [panel setTitle: _(@"Replace Media")];
+  [panel setPrompt: _(@"Replace")];
   [panel setCanChooseFiles: YES];
   [panel setCanChooseDirectories: NO];
   [panel setAllowsMultipleSelection: NO];

@@ -22,15 +22,20 @@
 
 /* Borderless windows cannot become key by default, so fullscreen would be
  * deaf to Escape; this subclass exists purely to lift both restrictions. */
+@interface ViewerController (FullScreen)
+- (void)exitFullscreen;
+- (void)showFullscreenBar;
+@end
+
 @interface VEBorderlessWindow : NSWindow
 {
-  __unsafe_unretained id _escapeTarget;
+  __unsafe_unretained ViewerController *_viewer;
 }
-@property (nonatomic, assign) id escapeTarget;
+@property (nonatomic, assign) ViewerController *viewer;
 @end
 
 @implementation VEBorderlessWindow
-@synthesize escapeTarget = _escapeTarget;
+@synthesize viewer = _viewer;
 
 - (BOOL)canBecomeKeyWindow
 {
@@ -44,13 +49,41 @@
 
 - (void)keyDown:(NSEvent *)event
 {
-  if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"]
-      && _escapeTarget)
+  if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"])
     {
-      [_escapeTarget performSelector: @selector(exitFullscreen)];
+      [_viewer exitFullscreen];
       return;
     }
   [super keyDown: event];
+}
+
+- (void)sendEvent:(NSEvent *)event
+{
+  NSEventType type = [event type];
+  if (type == NSMouseMoved || type == NSLeftMouseDown
+      || type == NSLeftMouseDragged)
+    {
+      [_viewer showFullscreenBar];
+    }
+  [super sendEvent: event];
+}
+
+@end
+
+/* The ground of the controls that lie over the picture in full screen. */
+@interface VEFullscreenBar : NSView
+@end
+
+@implementation VEFullscreenBar
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+  (void)dirtyRect;
+  NSBezierPath *shape =
+    [NSBezierPath bezierPathWithRoundedRect: [self bounds]
+                                    xRadius: 8.0 yRadius: 8.0];
+  [[[NSColor windowBackgroundColor] colorWithAlphaComponent: 0.92] set];
+  [shape fill];
 }
 
 @end
@@ -79,8 +112,12 @@ static const CGFloat kTransportButtonWidth = 34.0;
 static const CGFloat kPlayButtonWidth = 48.0;
 static const CGFloat kTransportGap = 4.0;
 static const CGFloat kRangeButtonWidth = 64.0;
+static const CGFloat kSpeakerSide = 16.0;
+static const CGFloat kFullscreenBarWidth = 640.0;
+/* How long the controls stay in full screen after the pointer rests. */
+static const NSTimeInterval kFullscreenBarSeconds = 3.0;
 
-@interface ViewerController () <VEViewerDropTarget>
+@interface ViewerController () <VEViewerDropTarget, VEViewerKeyTarget>
 - (void)playTick:(NSTimer *)timer;
 - (void)adaptPreviewToFrameTime:(double)seconds;
 - (void)showPictureAtPosition:(double)seconds;
@@ -117,6 +154,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   NSButton *_endButton;
   VETransportBar *_seekBar;
   NSTextField *_timeField;
+  NSImageView *_speakerView;
   NSSlider *_volumeSlider;
   NSButton *_fullscreenButton;
   NSView *_inOutBar;
@@ -140,6 +178,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   BOOL _muted;
 
   NSTimer *_playTimer;
+  NSInteger _playDirection;     /* 1 or -1 */
   double _playbackStartPosition;
   NSDate *_playbackStartWall;
   long _playedFrame;            /* the last one shown, -1 before the first */
@@ -150,7 +189,9 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   double _fullerSeconds;        /* and what they took one scale before */
   BOOL _previewScaleSettled;    /* a coarser picture does not help */
 
-  NSWindow *_fullscreenWindow;
+  VEBorderlessWindow *_fullscreenWindow;
+  /* Under the picture in full screen, with the seek bar and the transport. */
+  NSView *_fullscreenBar;
   VEMediaAsset *_currentAsset;
 
   /* See -showForNow:atTime:. */
@@ -254,8 +295,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
       _outPoint = 0.0;
       _inPointSet = NO;
       _outPointSet = NO;
-      [_inOutBar setHidden: NO];
-      [self relayoutStage];
+      [self showRangeControls: YES];
       [self updateTransportRange];
       [self renderAtPosition: _position];
       [self updateControlStates];
@@ -281,8 +321,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
 
   [tempProject release];
 
-  [_inOutBar setHidden: NO];
-  [self relayoutStage];
+  [self showRangeControls: YES];
   [self updateTransportRange];
   [self renderAtPosition: _position];
   [self updateControlStates];
@@ -311,8 +350,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _inPoint = 0.0;
   _outPoint = _duration;
 
-  [_inOutBar setHidden: YES];
-  [self relayoutStage];
+  [self showRangeControls: NO];
   [self updateTransportRange];
   [self renderAtPosition: _position];
   [self updateControlStates];
@@ -537,7 +575,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _fullscreenButton = [self transportButtonWithIcon: @"fullscreen"
                                               title: _(@"Full Screen")
                                              action: @selector(toggleFullscreen:)
-                                            toolTip: _(@"Full Screen (Shift Command F)")
+                                            toolTip: _(@"Full Screen (⇧⌘F)")
                                               width: kTransportButtonWidth];
 
   _timeField = [self nonEditableLabelWithFrame:
@@ -552,18 +590,25 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_volumeSlider setContinuous: YES];
   [_volumeSlider setTarget: self];
   [_volumeSlider setAction: @selector(volumeChanged:)];
-  _volumeSlider.toolTip = _(@"How loud the film plays here. The film itself and the export stay as they are");
+  _volumeSlider.toolTip = _(@"How loud the film plays here. The film itself and the export stay as they are.");
+
+  _speakerView = [[NSImageView alloc] initWithFrame:
+    NSMakeRect(0, (kBarHeight - kSpeakerSide) / 2, kSpeakerSide, kSpeakerSide)];
+  [_speakerView setImage: [VEIcon buttonIconNamed: @"speaker"]];
+  [_speakerView setToolTip: [_volumeSlider toolTip]];
 
   NSArray *barControls = @[ _beginButton, _backButton, _playButton,
                             _forwardButton, _endButton, _fullscreenButton,
-                            _timeField, _volumeSlider ];
+                            _timeField, _speakerView, _volumeSlider ];
   for (NSView *control in barControls)
     {
       [_transportBar addSubview: control];
       [control release];
     }
 
-  /* In/out range row, visible in source mode only. */
+  /* What is shown, the film or media from the library, with the range
+   * controls beside it for media. The row is always there: the picture must
+   * not change its size with every click on a clip. */
   _inOutBar = [[NSView alloc] initWithFrame: NSMakeRect(0, kBarHeight, 480,
                                                         kBarHeight)];
   [_inOutBar setAutoresizingMask: NSViewWidthSizable];
@@ -575,12 +620,12 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
    * setState:. */
   _setInButton = [self transportButtonWithTitle: _(@"Set In")
                                          action: @selector(setInPointAction:)
-                                        toolTip: _(@"In point: the part that goes into the film begins at this picture. Click again to take it back")
+                                        toolTip: _(@"In point: the part that goes into the film begins at this picture. Click again to take it back.")
                                           width: kRangeButtonWidth];
   [_setInButton setButtonType: NSPushOnPushOffButton];
   _setOutButton = [self transportButtonWithTitle: _(@"Set Out")
                                           action: @selector(setOutPointAction:)
-                                         toolTip: _(@"Out point: the part that goes into the film ends at this picture. Click again to take it back")
+                                         toolTip: _(@"Out point: the part that goes into the film ends at this picture. Click again to take it back.")
                                            width: kRangeButtonWidth + 6];
   [_setOutButton setButtonType: NSPushOnPushOffButton];
   NSButton *addToTimelineButton =
@@ -591,6 +636,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _addToTimelineButton = addToTimelineButton;
   _rangeField = [self nonEditableLabelWithFrame: NSZeroRect];
   _rangeField.stringValue = @"";
+  [[_rangeField cell] setLineBreakMode: NSLineBreakByTruncatingTail];
 
   NSArray *rangeControls = @[ _setInButton, _setOutButton,
                               _addToTimelineButton, _rangeField ];
@@ -611,7 +657,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
                name: NSViewFrameDidChangeNotification
              object: bar];
     }
-  _inOutBar.hidden = YES;
+  [self showRangeControls: NO];
   [self relayoutStage];
   [self updateControlStates];
 }
@@ -633,7 +679,8 @@ static void PlaceAt(NSView *view, CGFloat x)
     buttonsWidth += NSWidth([button frame]);
 
   CGFloat timeWidth = NSWidth([_timeField frame]) + kControlGap;
-  CGFloat volumeWidth = NSWidth([_volumeSlider frame]) + kControlGap;
+  CGFloat volumeWidth = kSpeakerSide + kTransportGap
+                        + NSWidth([_volumeSlider frame]) + kControlGap;
   CGFloat left = kEdgePadding;
   CGFloat right = width - kEdgePadding - NSWidth([_fullscreenButton frame]);
   PlaceAt(_fullscreenButton, right);
@@ -643,6 +690,7 @@ static void PlaceAt(NSView *view, CGFloat x)
   BOOL showVolume = room >= timeWidth + volumeWidth;
   BOOL showTime = room >= timeWidth;
   [_volumeSlider setHidden: !showVolume];
+  [_speakerView setHidden: !showVolume];
   [_timeField setHidden: !showTime];
   if (showTime)
     {
@@ -652,7 +700,8 @@ static void PlaceAt(NSView *view, CGFloat x)
   if (showVolume)
     {
       right -= volumeWidth;
-      PlaceAt(_volumeSlider, right + kControlGap);
+      PlaceAt(_speakerView, right + kControlGap);
+      PlaceAt(_volumeSlider, right + kControlGap + kSpeakerSide + kTransportGap);
     }
 
   CGFloat x = MAX(left, MIN(right - buttonsWidth, (width - buttonsWidth) / 2));
@@ -685,9 +734,23 @@ static void PlaceAt(NSView *view, CGFloat x)
   CGFloat labelX = _setOutButton.frame.origin.x
                    + _setOutButton.frame.size.width + kControlGap;
   CGFloat labelW = _addToTimelineButton.frame.origin.x - kControlGap - labelX;
-  if (labelW < 40)
-    labelW = 40;
-  _rangeField.frame = NSMakeRect(labelX, 5, labelW, 18);
+  if ([_setInButton isHidden])
+    {
+      labelX = kEdgePadding;
+      labelW = width - 2 * kEdgePadding;
+    }
+  _rangeField.frame = NSMakeRect(labelX, 5, MAX(labelW, 40.0), 18);
+}
+
+- (void)showRangeControls:(BOOL)shows
+{
+  for (NSView *control in @[ _setInButton, _setOutButton,
+                             _addToTimelineButton ])
+    {
+      [control setHidden: !shows];
+    }
+  [self relayoutRangeBarForWidth: NSWidth([_inOutBar bounds])];
+  [self updateRangeDisplay];
 }
 
 /* The bars are laid out again at every width: autoresizing alone slid the
@@ -702,22 +765,15 @@ static void PlaceAt(NSView *view, CGFloat x)
     [self relayoutRangeBarForWidth: NSWidth([bar bounds])];
 }
 
-/* Moves the stage above whichever bars are currently visible; called on
- * every mode switch because hiding a view does not reclaim its space.
- * Stacking from the bottom: transport (always), in/out (source mode only),
- * seek (always, directly under the video). */
+/* Stacking from the bottom: transport, what is shown with its in and out
+ * point, seek directly under the video, and above it what is wrong. */
 - (void)relayoutStage
 {
-  CGFloat barsHeight = kBarHeight;   // transport row
-  if (![_inOutBar isHidden])
-    barsHeight += kBarHeight;        // in/out row
-  barsHeight += kBarHeight;          // seek row
+  CGFloat barsHeight = 3 * kBarHeight;
 
-  CGFloat seekY = kBarHeight;        // above transport
-  if (![_inOutBar isHidden])
-    seekY += kBarHeight;             // above in/out row
-  [_seekBar setFrame: NSMakeRect(0, seekY,
-                                 NSWidth(_rootView.bounds), kBarHeight)];
+  if (_fullscreenBar == nil)
+    [_seekBar setFrame: NSMakeRect(0, 2 * kBarHeight,
+                                   NSWidth(_rootView.bounds), kBarHeight)];
 
   NSRect rootBounds = _rootView.bounds;
   NSRect stageFrame = NSMakeRect(0, barsHeight,
@@ -805,9 +861,15 @@ static void PlaceAt(NSView *view, CGFloat x)
 
 - (void)startPlayback
 {
+  [self startPlaybackInDirection: 1];
+}
+
+- (void)startPlaybackInDirection:(NSInteger)direction
+{
   if (_playTimer || _duration <= 0.0)
     return;
-  if (_position >= _outPoint)
+  _playDirection = direction;
+  if (direction > 0 && _position >= _outPoint)
     _position = _inPoint;
   [self ensureEngine];
 
@@ -816,7 +878,8 @@ static void PlaceAt(NSView *view, CGFloat x)
    * audio device, e.g. in a headless test) leaves the picture playing
    * silently rather than stopping playback altogether. */
   [_engine setPlaybackVolume: _muted ? 0.0 : _volume];
-  [_engine startAudioPlaybackAtTime: _position];
+  if (direction > 0)
+    [_engine startAudioPlaybackAtTime: _position];
   _playbackStartPosition = _position;
   [_playbackStartWall release];
   _playbackStartWall = [[NSDate alloc] init];
@@ -848,10 +911,11 @@ static void PlaceAt(NSView *view, CGFloat x)
 {
   (void)timer;
   NSTimeInterval elapsed = [[NSDate date] timeIntervalSinceDate: _playbackStartWall];
-  double newPos = _playbackStartPosition + elapsed;
-  if (newPos >= _outPoint)
+  double newPos = _playbackStartPosition + _playDirection * elapsed;
+  double end = _playDirection > 0 ? _outPoint : 0.0;
+  if (_playDirection > 0 ? newPos >= end : newPos <= end)
     {
-      newPos = _outPoint;
+      newPos = end;
       [self pausePlayback];
     }
   _position = newPos;
@@ -1057,6 +1121,15 @@ static void PlaceAt(NSView *view, CGFloat x)
     [self startPlayback];
 }
 
+- (void)shuttle:(NSInteger)direction
+{
+  if ([self isPlaying] && direction == _playDirection)
+    return;
+  [self pausePlayback];
+  if (direction != 0)
+    [self startPlaybackInDirection: direction];
+}
+
 - (void)stepForward:(id)sender
 {
   (void)sender;
@@ -1187,12 +1260,26 @@ static void PlaceAt(NSView *view, CGFloat x)
     [_delegate viewer: self didAcceptDrop: drop];
 }
 
+- (NSMenu *)menuForPicture
+{
+  return [_delegate respondsToSelector: @selector(menuForPictureInViewer:)]
+    ? [_delegate menuForPictureInViewer: self] : nil;
+}
+
 - (void)updateRangeDisplay
 {
-  _rangeField.stringValue =
-    [NSString stringWithFormat: _(@"In %@ / Out %@"),
+  if (!_sourceMode)
+    {
+      [_rangeField setStringValue: _(@"Film")];
+      return;
+    }
+  /* The name comes last: it is what a narrow viewer can cut off. */
+  NSString *text =
+    [NSString stringWithFormat: _(@"In %1$@ / Out %2$@ - %3$@"),
               VEFormatClock(_inPoint, [_engine frameRate]),
-              VEFormatClock(_outPoint, [_engine frameRate])];
+              VEFormatClock(_outPoint, [_engine frameRate]),
+              _currentAsset.name];
+  [_rangeField setStringValue: text];
 }
 
 #pragma mark - Fullscreen
@@ -1221,18 +1308,93 @@ static void PlaceAt(NSView *view, CGFloat x)
 					  styleMask: NSBorderlessWindowMask
 					    backing: NSBackingStoreBuffered
 					      defer: NO];
-  [window setContentView: _frameView];
-  [_frameView setFrame: [[window contentView] bounds]];
+  NSView *content = [window contentView];
+  [content addSubview: _frameView];
+  [_frameView setFrame: [content bounds]];
   [_frameView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
   [_frameView release];         // window now owns it
 
-  [window setLevel: NSFloatingWindowLevel];
-  window.escapeTarget = self;
-  [window makeKeyAndOrderFront: self];
+  /* Above the menu bar, which belongs to another application. */
+  [window setLevel: NSMainMenuWindowLevel + 1];
+  window.viewer = self;
+  [window setAcceptsMouseMovedEvents: YES];
 
   _fullscreenWindow = window;   // our ivar keeps the window itself
+  [self moveControlsIntoFullscreen];
+  [window makeKeyAndOrderFront: self];
+  [window makeFirstResponder: _frameView];
 
   _fullscreenButton.title = _(@"Exit Full Screen");
+  [_fullscreenButton setToolTip: _(@"Exit Full Screen (Escape)")];
+  [self showFullscreenBar];
+}
+
+/* The seek bar and the transport row come along in a bar over the picture. */
+- (void)moveControlsIntoFullscreen
+{
+  NSView *content = [_fullscreenWindow contentView];
+  CGFloat width = MIN(kFullscreenBarWidth, NSWidth([content bounds]));
+  NSTextField *hint = [[self nonEditableLabelWithFrame:
+    NSMakeRect(kEdgePadding, 4, width - 2 * kEdgePadding, 16)] autorelease];
+  CGFloat hintHeight = 20.0;
+
+  _fullscreenBar = [[VEFullscreenBar alloc] initWithFrame:
+    NSMakeRect(floor((NSWidth([content bounds]) - width) / 2), 2 * kBarHeight,
+               width, 2 * kBarHeight + hintHeight)];
+  [hint setStringValue: _(@"Press Escape to leave full screen")];
+  [_fullscreenBar addSubview: hint];
+  for (NSView *row in @[ _transportBar, _seekBar ])
+    {
+      [row retain];
+      [row removeFromSuperview];
+      [_fullscreenBar addSubview: row];
+      [row release];
+    }
+  [_transportBar setFrame: NSMakeRect(0, hintHeight, width, kBarHeight)];
+  [_seekBar setFrame: NSMakeRect(kEdgePadding, hintHeight + kBarHeight,
+                                 width - 2 * kEdgePadding, kBarHeight)];
+  [content addSubview: _fullscreenBar];
+  [_fullscreenBar release];     // the window owns it
+}
+
+- (void)moveControlsBack
+{
+  for (NSView *row in @[ _transportBar, _seekBar ])
+    {
+      [row retain];
+      [row removeFromSuperview];
+      [_rootView addSubview: row];
+      [row release];
+    }
+  [_fullscreenBar removeFromSuperview];
+  _fullscreenBar = nil;
+  [_transportBar setFrame:
+    NSMakeRect(0, 0, NSWidth([_rootView bounds]), kBarHeight)];
+}
+
+- (void)showFullscreenBar
+{
+  [_fullscreenBar setHidden: NO];
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(hideFullscreenBar)
+                                             object: nil];
+  [self performSelector: @selector(hideFullscreenBar)
+             withObject: nil
+             afterDelay: kFullscreenBarSeconds];
+}
+
+- (void)hideFullscreenBar
+{
+  /* What is pointed at stays. */
+  NSPoint pointer = [_fullscreenBar convertPoint:
+    [_fullscreenWindow mouseLocationOutsideOfEventStream] fromView: nil];
+  if (NSPointInRect(pointer, [_fullscreenBar bounds]))
+    {
+      [self showFullscreenBar];
+      return;
+    }
+  [_fullscreenBar setHidden: YES];
+  [NSCursor setHiddenUntilMouseMoves: YES];
 }
 
 - (void)exitFullscreen
@@ -1240,6 +1402,10 @@ static void PlaceAt(NSView *view, CGFloat x)
   if (!_fullscreenWindow)
     return;
 
+  [NSObject cancelPreviousPerformRequestsWithTarget: self
+                                           selector: @selector(hideFullscreenBar)
+                                             object: nil];
+  [self moveControlsBack];
   [_frameView retain];
   [_frameView removeFromSuperview];     // detaches from borderless window
   [_stageView addSubview: _frameView];
@@ -1253,8 +1419,10 @@ static void PlaceAt(NSView *view, CGFloat x)
   [_fullscreenWindow close];
   [_fullscreenWindow autorelease];
   _fullscreenWindow = nil;
+  [self relayoutStage];
 
   _fullscreenButton.title = _(@"Full Screen");
+  [_fullscreenButton setToolTip: _(@"Full Screen (⇧⌘F)")];
   [self renderAtPosition: _position];
 }
 
@@ -1262,10 +1430,12 @@ static void PlaceAt(NSView *view, CGFloat x)
 
 - (void)updateTransportRange
 {
-  _timeField.stringValue =
+  NSString *clock =
     [NSString stringWithFormat: @"%@ / %@",
               VEFormatClock(_position, [_engine frameRate]),
               VEFormatClock(_duration, [_engine frameRate])];
+  [_timeField setAttributedStringValue:
+    [VELook timecode: clock font: [_timeField font]]];
 
   [_seekBar setMaxValue: _duration];
   [_seekBar setDoubleValue: _position];

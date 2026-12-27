@@ -87,7 +87,7 @@ static NSString *TextOfSize(NSSize size)
                                 label: _(@"Frame Size:")];
   row.undoName = _(@"Frame Size");
   row.toolTip =
-    _(@"The width and height of the film in pixels, also called its resolution. Best the same as that of your camera, or upright for a film that is watched on a phone. Titles, zooms and effects are adapted when you change it");
+    _(@"The width and height of the film in pixels, also called its resolution. Best the same as that of your camera, or upright for a film that is watched on a phone. Titles, zooms and effects are adapted when you change it.");
   NSMutableArray *choices = [NSMutableArray arrayWithArray: @[
     @[ _(@"1920 x 1080 (Full HD)"), @"1920x1080" ],
     @[ _(@"3840 x 2160 (4K UHD)"), @"3840x2160" ],
@@ -167,7 +167,7 @@ static BOOL IsSameRate(double a, double b)
                                 label: _(@"Frame Rate:")];
   row.undoName = _(@"Frame Rate");
   row.toolTip =
-    _(@"How many pictures the film shows in a second (fps). Best the same as that of your camera: 24 looks like cinema, 25 and 30 like television, 50 and 60 make fast movement smooth");
+    _(@"How many pictures the film shows in a second (fps). Best the same as that of your camera: 24 looks like cinema, 25 and 30 like television, 50 and 60 make fast movement smooth.");
   NSMutableArray *choices = [NSMutableArray array];
   NSArray *rates = @[ @(24.0 * kSlower), @24.0, @25.0, @(30.0 * kSlower),
                       @30.0, @50.0, @(60.0 * kSlower), @60.0 ];
@@ -241,7 +241,7 @@ static BOOL IsSameRate(double a, double b)
                                 label: _(@"Proxies:")];
   proxies.undoName = _(@"Proxies");
   proxies.toolTip =
-    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none");
+    _(@"A proxy is a smaller copy of a video that plays badly on this computer; you edit with the proxy, and the export always uses the original. Automatic makes proxies in the background, Ask tells you first what they cost, Never makes and uses none.");
   proxies.choices = @[ @[ _(@"Automatic"), @(VEProxyModeAutomatic) ],
                        @[ _(@"Never"), @(VEProxyModeNever) ],
                        @[ _(@"Ask"), @(VEProxyModeAsk) ] ];
@@ -259,104 +259,7 @@ static BOOL IsSameRate(double a, double b)
   [self bindRow: text toKeyPath: @"metadata.notes"];
   [notes.rows addObject: text];
 
-  return @[ project, notes, [self storageSection] ];
-}
-
-- (VEInspectorSection *)storageSection
-{
-  __block InspectorController *inspector = self;
-  VEInspectorSection *storage =
-    [VEInspectorSection sectionWithIdentifier: @"storage"
-                                        title: _(@"Cache")];
-  storage.startsOpen = NO;
-  [storage.rows addObject: [VEInspectorRow noteWithText:
-    _(@"Thumbnails and waveforms of your media are cached so that they appear at once. They are made again when needed.")]];
-  /* Adding up the files takes a while: the caches do it in the background
-   * and say when they know more. */
-  if (![self isOpen: storage])
-    return storage;
-  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-  [center removeObserver: self name: VEFolderSizeDidChangeNotification
-                  object: nil];
-  [center addObserver: self selector: @selector(cacheSizeDidChange:)
-                 name: VEFolderSizeDidChangeNotification object: nil];
-
-  VEInspectorRow *thumbnails =
-    [self cacheRowNamed: @"storage.thumbnails"
-                   size: _(@"Thumbnail cache: %@")
-                  bytes: [[VEThumbnailCache sharedCache].folderSize bytes]
-                  clear: _(@"Clear Thumbnail Cache")
-                     to: storage];
-  thumbnails.perform = ^(id sender) {
-    (void)sender;
-    [[VEThumbnailCache sharedCache] clearCache];
-    [inspector performSelector: @selector(refresh) withObject: nil
-                    afterDelay: 0.0];
-  };
-  VEInspectorRow *waveforms =
-    [self cacheRowNamed: @"storage.waveforms"
-                   size: _(@"Waveform cache: %@")
-                  bytes: [[VEWaveformCache sharedCache].folderSize bytes]
-                  clear: _(@"Clear Waveform Cache")
-                     to: storage];
-  waveforms.perform = ^(id sender) {
-    (void)sender;
-    [[VEWaveformCache sharedCache] clearCache];
-    [inspector performSelector: @selector(refresh) withObject: nil
-                    afterDelay: 0.0];
-  };
-
-  VEProxyManager *manager = [VEProxyManager sharedManager];
-  VEInspectorRow *proxies =
-    [self cacheRowNamed: @"storage.proxies"
-                   size: _(@"Proxies: %@")
-                  bytes: [manager.folderSize bytes]
-                  clear: _(@"Remove Proxies")
-                     to: storage];
-  proxies.toolTip =
-    _(@"Frees the space on the disk. Your videos stay as they are and are shown from their own files again");
-  proxies.perform = ^(id sender) {
-    (void)sender;
-    [[VEProxyManager sharedManager] removeAllProxies];
-    [inspector performSelector: @selector(refresh) withObject: nil
-                    afterDelay: 0.0];
-  };
-  [storage.rows addObject: [VEInspectorRow noteWithText:
-    [NSString stringWithFormat:
-      _(@"Proxies that no project has used for %d days are removed, and the ones longest unused when all take more than %@. Removed proxies are made again when a project that needs them is opened."),
-      manager.daysKept,
-      [NSByteCountFormatter stringFromByteCount: manager.limitBytes
-                      countStyle: NSByteCountFormatterCountStyleFile]]]];
-  return storage;
-}
-
-- (void)cacheSizeDidChange:(NSNotification *)notification
-{
-  (void)notification;
-  if ([[self shownClips] count] == 0)
-    [self performSelector: @selector(refresh) withObject: nil
-               afterDelay: 0.0];
-}
-
-- (VEInspectorRow *)cacheRowNamed:(NSString *)identifier
-                             size:(NSString *)format
-                            bytes:(long long)bytes
-                            clear:(NSString *)title
-                               to:(VEInspectorSection *)section
-{
-  NSString *size =
-    [NSByteCountFormatter stringFromByteCount: bytes
-                    countStyle: NSByteCountFormatterCountStyleFile];
-  [section.rows addObject: [VEInspectorRow noteWithText:
-    [NSString stringWithFormat: format, size]]];
-  VEInspectorRow *row =
-    [VEInspectorRow rowWithIdentifier: identifier kind: VEInspectorRowButton
-                                label: title];
-  row.enabled = bytes > 0;
-  row.toolTip =
-    _(@"Frees the space on the disk. Your media and your project stay as they are");
-  [section.rows addObject: row];
-  return row;
+  return @[ project, notes ];
 }
 
 @end

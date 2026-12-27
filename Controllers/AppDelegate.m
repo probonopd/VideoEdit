@@ -8,7 +8,9 @@
 #import "VEAgentController.h"
 #import "VERecentProjectsController.h"
 #import "VideoDocument.h"
+#import "AppearanceMetrics.h"
 #import "VEArchivePanel.h"
+#import "VEDialogLayout.h"
 #import "VEErrorPanel.h"
 #import "VEPreferencesPanel.h"
 #import "VEMixerPanel.h"
@@ -283,16 +285,19 @@ static NSString *KeyFromCharacter(unichar character)
                           action: @selector(liftRange:)
                    keyEquivalent: @""];
   [timelineMenu addItem: [NSMenuItem separatorItem]];
-  /* The tag is the track kind; a video track is an overlay layer, as the
-   * storyline stays the one main track. */
-  [self addSubmenuWithTitle: _(@"Add Track")
-                     action: @selector(addTrack:)
-                    choices: @[ @[ _(@"Video Track"), @(VETrackKindOverlay) ],
-                                @[ _(@"Audio Track"), @(VETrackKindMusic) ],
-                                @[ _(@"Title Track"), @(VETrackKindTitles) ] ]
-                         to: timelineMenu];
+  [VEClipMenu addAddTrackItemsToMenu:
+    [self addMenuWithTitle: _(@"Add Track") to: timelineMenu]];
   [timelineMenu addItemWithTitle: _(@"Remove Track")
                           action: @selector(removeCurrentTrack:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Mute Track")
+                          action: @selector(toggleTrackMuted:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Solo Track")
+                          action: @selector(toggleTrackSoloed:)
+                   keyEquivalent: @""];
+  [timelineMenu addItemWithTitle: _(@"Hide Track")
+                          action: @selector(toggleTrackHidden:)
                    keyEquivalent: @""];
   [timelineMenu addItemWithTitle: _(@"Mute All")
                           action: @selector(muteAllTracks:)
@@ -471,7 +476,7 @@ static NSString *KeyFromCharacter(unichar character)
   for (VERecoveryRecord *record in records)
     [names addObject: record.originalURL != nil
                         ? [[record.originalURL path] lastPathComponent]
-                        : @"an untitled project"];
+                        : _(@"an untitled project")];
 
   NSAlert *alert = [[NSAlert alloc] init];
   alert.messageText = _(@"Recover unsaved changes?");
@@ -565,6 +570,12 @@ static NSString *KeyFromCharacter(unichar character)
 
   NSSavePanel *panel = [NSSavePanel savePanel];
   [panel setTitle: _(@"Archive Project")];
+  [panel setPrompt: _(@"Archive")];
+  [panel setAccessoryView: [VEDialogLayout
+    noteWithString: _(@"The archive holds the project and a copy of every "
+                      @"file it uses.")
+             width: METRICS_ALERT_MIN_WIDTH
+                    - 2 * METRICS_CONTENT_SIDE_MARGIN]];
   [panel setRequiredFileType: @"zip"];
   NSString *suggested = [[[document.fileURL path] lastPathComponent]
                           stringByDeletingPathExtension];
@@ -620,6 +631,7 @@ static NSString *KeyFromCharacter(unichar character)
 
   NSSavePanel *panel = [NSSavePanel savePanel];
   [panel setTitle: _(@"Export Subtitles")];
+  [panel setPrompt: _(@"Export")];
   [panel setRequiredFileType: @"srt"];
   if ([panel runModalForDirectory: nil file: @"subtitles.srt"] != NSOKButton)
     return;
@@ -816,6 +828,9 @@ TO_WINDOW(appendMediaToFilm:)
 TO_WINDOW(addTitle:)
 TO_WINDOW(addTrack:)
 TO_WINDOW(removeCurrentTrack:)
+TO_WINDOW(toggleTrackMuted:)
+TO_WINDOW(toggleTrackSoloed:)
+TO_WINDOW(toggleTrackHidden:)
 TO_WINDOW(muteAllTracks:)
 TO_WINDOW(soloAllTracks:)
 TO_WINDOW(synchronizeClipsByAudio:)

@@ -64,9 +64,8 @@ static const NSInteger kSmallest = 64, kLargest = 8192;
     [[VEDialogLayout valueLabelWithString: @"" width: kTextWidth] retain];
   [layout addFullWidthView: _problemLabel];
 
-  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"OK")
-                                            target: NSApp
-                                            action: @selector(stopModal)] retain];
+  _okButton = [[VEDialogLayout pushButtonWithTitle: _(@"Change Frame Size")
+    target: NSApp action: @selector(stopModal)] retain];
   [_okButton setKeyEquivalent: @"\r"];
   NSButton *cancel =
     [VEDialogLayout pushButtonWithTitle: _(@"Cancel")
@@ -94,11 +93,8 @@ static const NSInteger kSmallest = 64, kLargest = 8192;
 
 - (BOOL)runModal
 {
-  [_panel center];
   [_panel makeFirstResponder: _widthField];
-  NSInteger result = [NSApp runModalForWindow: _panel];
-  [_panel orderOut: nil];
-  return result == NSRunStoppedResponse;
+  return [VEDialogLayout runModal: _panel] == NSRunStoppedResponse;
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification

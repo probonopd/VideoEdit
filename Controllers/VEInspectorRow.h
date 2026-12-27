@@ -66,6 +66,8 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 
 /* What a button does. Edits it makes go through the command stack, too. */
 @property (nonatomic, copy) void (^perform)(id sender);
+/* Draws an arrow on a button that opens a menu. */
+@property (nonatomic, assign) BOOL opensMenu;
 /* What the arrows of a heading do, while perform is its Remove; nil at the
  * end of the list. */
 @property (nonatomic, copy) void (^moveUp)(id sender);

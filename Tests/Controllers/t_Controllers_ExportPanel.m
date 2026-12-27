@@ -14,6 +14,8 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ExportPanel.h"
+#import "VEExportSettings.h"
+#import "VEExportTask.h"
 #import "VEProject.h"
 
 static NSWindow *WindowTitled(NSString *title)
@@ -65,7 +67,7 @@ int main(void)
   panel.project = project;
   panel.suggestedName = @"Holiday";
   [panel showExportPanel];
-  NSWindow *window = WindowTitled(@"Export Movie");
+  NSWindow *window = WindowTitled(@"Export Film");
   PASS(window != nil, "the export window opens");
 
   NSTabView *tabs = nil;
@@ -106,6 +108,16 @@ int main(void)
   NSUInteger silent = ControlsWithoutToolTip([window contentView]);
   PASS(silent == 0, "every control has a tooltip (%lu have none)",
        (unsigned long)silent);
+
+  NSPopUpButton *hardware = [panel valueForKey: @"hardwarePopup"];
+  PASS([[panel valueForKey: @"settings"] gpuType] == VEExportGpuTypeAuto
+       && [hardware numberOfItems] == 2 + [VEExportTask vaapiAvailable]
+            + [VEExportTask nvencAvailable],
+       "the graphics card is used by itself, and only what is there is "
+       "offered");
+  [hardware selectItemWithTag: VEExportGpuTypeNone];
+  PASS([[panel valueForKey: @"settings"] gpuType] == VEExportGpuTypeNone,
+       "and can be left out");
 
   NSPopUpButton *format = [panel valueForKey: @"formatPopup"];
   [format selectItemAtIndex: 3];

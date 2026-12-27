@@ -102,7 +102,7 @@ static const double kSameLength = 0.5;
 
   [doneButton setToolTip:
     _(@"Close this list. Files that are still missing can be located later: "
-      @"choose Locate Missing Media in the Clip menu")];
+      @"choose Locate Missing Media in the Clip menu.")];
   [relinkMatching setToolTip:
     _(@"Look for all missing files in a folder and in what is inside it")];
   [locateFile setToolTip: _(@"Show where the chosen file is now")];

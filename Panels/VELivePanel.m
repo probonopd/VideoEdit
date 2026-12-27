@@ -346,11 +346,9 @@ static NSString * const kYouTubeServer =
     [[VELiveQuality allQualities] indexOfObject: suggested]];
   [_warning setStringValue: [NSString stringWithFormat:
     UL(@"Everything on the screen is seen at once by whoever watches, "
-       @"also notifications, other windows and passwords that are shown. "
-       @"%1$@ stops the stream and the recording, %2$@ pauses: viewers "
-       @"then see the last picture and hear nothing until you go on. "
-       @"While the whole screen is streamed VideoEdit shows nothing on "
-       @"it, so the shortcuts are the only way to stop."),
+       @"also notifications and passwords. %1$@ stops the stream and the "
+       @"recording, %2$@ pauses. While the whole screen is streamed, only "
+       @"these shortcuts stop it."),
     [[VECaptureController stopShortcut] notation],
     [[VECaptureController pauseShortcut] notation]]];
   [self wayChanged: nil];

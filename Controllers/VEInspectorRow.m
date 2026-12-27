@@ -11,6 +11,9 @@
 
 static const CGFloat kRowHeight = 22.0;
 static const CGFloat kRowGap = 4.0;
+/* Check boxes in a column are 20 apart. */
+static const CGFloat kCheckboxHeight = 18.0;
+static const CGFloat kCheckboxGap = 2.0;
 static const CGFloat kControlGap = 6.0;
 /* Fits "-12.0 dB" and "00:00:12:24" is given the whole width instead. */
 static const CGFloat kFieldWidth = 66.0;
@@ -90,6 +93,7 @@ static NSFont *RowFont(void)
 }
 
 @synthesize identifier = _identifier, kind = _kind, label = _label;
+@synthesize opensMenu = _opensMenu;
 @synthesize moveUp = _moveUp, moveDown = _moveDown;
 @synthesize upButton = _upButton, downButton = _downButton;
 @synthesize removeButton = _removeButton;
@@ -320,6 +324,11 @@ static NSFont *RowFont(void)
                                       type: NSMomentaryPushButton
                                     toView: view target: target
                                     action: buttonAction];
+        if (_opensMenu)
+          {
+            [_button setImage: [NSImage imageNamed: @"common_ArrowDown"]];
+            [_button setImagePosition: NSImageRight];
+          }
         break;
 
       case VEInspectorRowHeading:
@@ -331,12 +340,12 @@ static NSFont *RowFont(void)
                             target: target action: buttonAction];
         [_upButton setEnabled: _moveUp != nil];
         [_upButton setToolTip:
-          _(@"Apply this effect earlier. Effects work one after the other, so their order can change the result")];
+          _(@"Apply this effect earlier. Effects work one after the other, so their order can change the result.")];
         _downButton = [self addArrow: @"common_ArrowDown" toView: view
                               target: target action: buttonAction];
         [_downButton setEnabled: _moveDown != nil];
         [_downButton setToolTip:
-          _(@"Apply this effect later. Effects work one after the other, so their order can change the result")];
+          _(@"Apply this effect later. Effects work one after the other, so their order can change the result.")];
         _removeButton = [self addButtonWithTitle: _(@"Remove")
                                             type: NSMomentaryPushButton
                                           toView: view target: target
@@ -573,6 +582,8 @@ static NSFont *RowFont(void)
                                     width: width] + 4.0;
   if (_kind == VEInspectorRowLongText)
     height = kLongTextHeight;
+  if (_kind == VEInspectorRowCheckbox)
+    height = kCheckboxHeight;
   y -= height;
 
   /* A label stands on the line of the text in the field beside it. */
@@ -624,7 +635,7 @@ static NSFont *RowFont(void)
         [_textScroller setFrame: NSMakeRect(left, y, width, height)];
         break;
     }
-  return y - kRowGap;
+  return y - (_kind == VEInspectorRowCheckbox ? kCheckboxGap : kRowGap);
 }
 
 @end

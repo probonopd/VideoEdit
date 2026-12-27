@@ -153,13 +153,13 @@ choose Edit "Redo Change Speed"
 wait_for_length 00:00:06:00 "Redo"
 
 choose File "Export..."
-drive wait_until --class NSButton --text Export --window "Export Movie" \
+drive wait_until --class NSButton --text Export --window "Export Film" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 FIELD=$(drive get_full_tree | awk -F'\t' \
-  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Save As:" { print $9; exit }
+  '$2 == "NSTextField" && $10 == "Export Film" && prev == "Save As:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
 OUTPUT_FILE=$(drive get "$FIELD")
-drive click "$(widget_id NSButton Export "Export Movie")" >/dev/null
+drive click "$(widget_id NSButton Export "Export Film")" >/dev/null
 drive wait_until --text "Export Complete!" --timeout 120 >/dev/null ||
   fail "export did not complete"
 DURATION=$(as_user ffprobe -v error -show_entries format=duration \

@@ -494,6 +494,12 @@ DISPLAY=:77 ./VideoEdit.app/VideoEdit -NSUseRunningCopy NO -GSFilePath /path/to/
   entry needs an action in `MainWindowController+Clips.m`, a rule in
   `-reasonAgainstAction:tag:` for when it cannot apply, and no more:
   `t_Controllers_MenuAudit` and `t_Controllers_ClipSettings` find it.
+- A dialog that belongs to the project runs with `+[VEDialogLayout runModal:]`:
+  a sheet on the project's window with the desktop's theme, centered on it
+  elsewhere. Its default button says what it does ("Change Speed"), not OK.
+- A track that is hidden (`VETrack.hidden`) shows no picture and keeps its
+  sound. `VECopyPlan` knows of it; whatever else walks the tracks for their
+  pictures has to ask as well.
 - Inspector rows span `-rowWidth` (what is visible), never
   `kInspectorWidth`; sliders take `-sliderWidth`.
 

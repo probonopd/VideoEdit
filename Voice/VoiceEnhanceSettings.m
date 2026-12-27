@@ -161,7 +161,7 @@ static NSString * const kStageNames[] = {
     case VoiceEnhanceStageHighPass:
       return @"Removes what is lower than any voice: rumble, footsteps and wind on the microphone";
     case VoiceEnhanceStageNoiseReduction:
-      return @"Takes out what does not sound like speech, such as hiss, hum, fans and much of the noise of a keyboard. Switch it off when there is music in the recording";
+      return @"Takes out what does not sound like speech, such as hiss, hum, fans and much of the noise of a keyboard. Switch it off when there is music in the recording.";
     case VoiceEnhanceStageExpander:
       return @"Makes the pauses between the words quieter still, so that the remaining noise does not come up while nobody speaks";
     case VoiceEnhanceStageLeveler:

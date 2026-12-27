@@ -214,14 +214,14 @@ done
 pass "one undo takes the recording out and redo brings it back"
 
 choose_item File Export...
-drive wait_until --class NSButton --text Export --window "Export Movie" \
+drive wait_until --class NSButton --text Export --window "Export Film" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 FIELD=$(drive get_full_tree | awk -F'\t' \
-  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Save As:" { print $9; exit }
+  '$2 == "NSTextField" && $10 == "Export Film" && prev == "Save As:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
 OUTPUT_FILE=$(drive get "$FIELD")
 [ -n "$OUTPUT_FILE" ] || fail "there is no output path"
-drive click "$(widget_id NSButton Export "Export Movie")" >/dev/null
+drive click "$(widget_id NSButton Export "Export Film")" >/dev/null
 drive wait_until --text "Export Complete!" --timeout 180 >/dev/null ||
   fail "export did not complete"
 SIZE=$(probe stream=width,height "$OUTPUT_FILE" | head -1)

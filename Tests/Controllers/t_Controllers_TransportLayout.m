@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ViewerController.h"
+#import "VELook.h"
 #import "VEViewerFrameView.h"
 
 @interface ViewerController (TransportButtonAccess)
@@ -57,6 +58,11 @@ int main(void)
   PASS(![volume isHidden] && ![time isHidden],
        "a wide viewer shows the timecode and the volume slider");
   PASS(ButtonsAreFree(viewer), "and nothing covers the play buttons");
+  NSView *speaker = [viewer valueForKey: @"speakerView"];
+  PASS(![speaker isHidden] && NSMaxX([speaker frame]) < NSMinX([volume frame]),
+       "a speaker says what the slider is for");
+  PASS([[[viewer valueForKey: @"rangeField"] stringValue] length] > 0,
+       "the viewer says that it shows the film");
   PASS(fabs(NSMidX([play frame]) - 450.0) <= 1.0,
        "Play is in the middle under the picture (%g)", NSMidX([play frame]));
   PASS([play image] != nil && [play imagePosition] == NSImageOnly
@@ -75,6 +81,15 @@ int main(void)
 
   VEViewerFrameView *picture = [viewer valueForKey: @"frameView"];
   PASS([picture.hint length] > 0, "an empty film says how to begin");
+
+  {
+    CGFloat narrow = [VELook timecode: @"00:00:11:11"
+                                 font: [NSFont systemFontOfSize: 11]].size.width;
+    CGFloat wide = [VELook timecode: @"00:00:44:44"
+                               font: [NSFont systemFontOfSize: 11]].size.width;
+    PASS(fabs(narrow - wide) < 0.6,
+         "a running timecode keeps its width (%g and %g)", narrow, wide);
+  }
 
   /* A translated title longer than the width a button was planned for
    * (German "Hinzufuegen" for Add) widens the button instead of being cut. */

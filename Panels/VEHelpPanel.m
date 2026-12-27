@@ -5,6 +5,7 @@
  */
 
 #import "VEHelpPanel.h"
+#import "VEInputEvents.h"
 #import "VEBuildOptions.h"
 #if VE_SPEECH
 #import "VESpeechPreferences.h"
@@ -19,6 +20,7 @@
 static const CGFloat kWindowWidth = 900.0;
 static const CGFloat kWindowHeight = 520.0;
 static const CGFloat kContentsWidest = 400.0;
+static const CGFloat kSearchHeight = 22.0;
 /* Fewer headings than this are seen at once without a list of them. */
 static const NSUInteger kFewestContents = 5;
 
@@ -572,9 +574,9 @@ static const NSUInteger kFewestContents = 5;
       BOOL shift = ([item keyEquivalentModifierMask] & NSShiftKeyMask) != 0
                    || ![key isEqualToString: [key lowercaseString]];
       [list addObject: @[
-        [NSString stringWithFormat: shift ? _(@"Shift Command %@")
-                                          : _(@"Command %@"),
-                  [self nameOfKey: key]],
+        [[VEInputEvent notationForKey: @"" modifiers: VEKeyModifierCommand
+                          | (shift ? VEKeyModifierShift : 0)]
+          stringByAppendingString: [self nameOfKey: key]],
         [item title] ]];
     }
 }
@@ -591,6 +593,9 @@ static const NSUInteger kFewestContents = 5;
 {
   return @[
     @[ _(@"Space"), _(@"Play/Pause") ],
+    @[ @"J", _(@"Play backward") ],
+    @[ @"K", _(@"Stop") ],
+    @[ @"L", _(@"Play") ],
     @[ @"S", _(@"Split at Playhead") ],
     @[ @"[", _(@"Trim Start to Playhead") ],
     @[ @"]", _(@"Trim End to Playhead") ],
@@ -638,6 +643,16 @@ static const NSUInteger kFewestContents = 5;
   [_contentsView setCornerView: nil];
   [_contentsView setDataSource: self];
   [_contentsView setDelegate: self];
+  _searchField = [[NSSearchField alloc] initWithFrame:
+    NSMakeRect(0, 0, 100, kSearchHeight)];
+  [_searchField setToolTip:
+    _(@"Type a word and press Return to go to the next place where it is")];
+  [_searchField setTarget: self];
+  [_searchField setAction: @selector(findNext:)];
+  [[_searchField cell] setSendsWholeSearchString: YES];
+  [_searchField setAutoresizingMask: NSViewMinYMargin];
+  [content addSubview: _searchField];
+
   NSScrollView *contents =
     [[NSScrollView alloc] initWithFrame: [content bounds]];
   [contents setHasVerticalScroller: YES];
@@ -683,6 +698,12 @@ static const NSUInteger kFewestContents = 5;
   NSRect all = [[_window contentView] bounds], list, text;
   NSDivideRect(all, &list, &text, widest, NSMinXEdge);
   [[_contentsView enclosingScrollView] setHidden: widest == 0.0];
+  [_searchField setHidden: widest == 0.0];
+  NSRect search;
+  NSDivideRect(list, &search, &list, kSearchHeight + 2.0 * METRICS_SPACE_8,
+               NSMaxYEdge);
+  [_searchField setFrame: NSInsetRect(search, METRICS_SPACE_8,
+                                      METRICS_SPACE_8)];
   [[_contentsView enclosingScrollView] setFrame: list];
   [[_textView enclosingScrollView] setFrame: text];
   NSTableColumn *column = [_contentsView tableColumns][0];
@@ -708,9 +729,37 @@ static const NSUInteger kFewestContents = 5;
   [[_textView layoutManager]
     ensureLayoutForTextContainer: [_textView textContainer]];
   [_textView sizeToFit];
+  [_textView setSelectedRange: NSMakeRange(0, 0)];
+  [_searchField setStringValue: @""];
+  /* Shows where in the text one is. */
+  if ([_headings count] >= kFewestContents)
+    [_contentsView selectRowIndexes: [NSIndexSet indexSetWithIndex: 0]
+               byExtendingSelection: NO];
   [_contentsView scrollRowToVisible: 0];
   [_textView scrollPoint: NSZeroPoint];
   [_window makeKeyAndOrderFront: nil];
+}
+
+/* The next place after the one that is selected, from the top again after the
+ * last one. */
+- (void)findNext:(id)sender
+{
+  (void)sender;
+  NSString *word = [_searchField stringValue], *text = [_textView string];
+  if ([word length] == 0)
+    return;
+  NSUInteger from = NSMaxRange([_textView selectedRange]);
+  NSRange found = [text rangeOfString: word options: NSCaseInsensitiveSearch
+                                range: NSMakeRange(from, [text length] - from)];
+  if (found.location == NSNotFound)
+    found = [text rangeOfString: word options: NSCaseInsensitiveSearch];
+  if (found.location == NSNotFound)
+    {
+      NSBeep();
+      return;
+    }
+  [_textView setSelectedRange: found];
+  [_textView scrollRangeToVisible: found];
 }
 
 #pragma mark - List of contents

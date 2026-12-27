@@ -38,7 +38,7 @@ launch_app -NSDefaultOpenDirectory "$WORK/media"
 
 # Import: File > Import Media..., choose the fixture, Open.
 choose_item File "Import Media..."
-choose_file "Import Media" clip.mp4
+choose_file "Import Media" clip.mp4 Import
 # The panel is kept for reuse and stays in the widget tree after it closed.
 # The media have arrived when the media browser hides both the button that an
 # empty library shows and the one that stops the reading of files.
@@ -114,12 +114,12 @@ pass "a tooltip appears over Play"
 
 # Export: File > Export..., output path, Export, wait for the result.
 choose_item File Export...
-drive wait_until --class NSButton --text Export --window "Export Movie" \
+drive wait_until --class NSButton --text Export --window "Export Film" \
   --timeout 10 >/dev/null || fail "Export panel did not open"
 # The output path is filled in already: the project's name in the test
 # user's Movies folder, which is created on export if it is missing.
 FIELD=$(drive get_full_tree | awk -F'\t' \
-  '$2 == "NSTextField" && $10 == "Export Movie" && prev == "Save As:" { print $9; exit }
+  '$2 == "NSTextField" && $10 == "Export Film" && prev == "Save As:" { print $9; exit }
    $2 == "NSTextField" { prev = $3 }')
 OUT=$(drive get "$FIELD")
 case "$OUT" in
@@ -127,7 +127,7 @@ case "$OUT" in
   *) fail "the output path is not filled in with the project name ($OUT)" ;;
 esac
 pass "the output path is filled in: $OUT"
-drive click "$(widget_id NSButton Export "Export Movie")" >/dev/null
+drive click "$(widget_id NSButton Export "Export Film")" >/dev/null
 drive wait_until --text "Export Complete!" --timeout 120 >/dev/null ||
   fail "export did not complete"
 pass "export completed"

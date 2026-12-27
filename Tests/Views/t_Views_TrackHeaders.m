@@ -52,6 +52,13 @@ static NSEvent *mouseEvent(VETimelineView *view, NSPoint p, NSEventType type)
   [[view project].timeline trackWithID: trackID].soloed = solo;
 }
 
+- (void)timelineView:(id)view
+       requestHidden:(BOOL)hidden
+       ofTrackWithID:(NSString *)trackID
+{
+  [[view project].timeline trackWithID: trackID].hidden = hidden;
+}
+
 @end
 
 int main(void)
@@ -141,6 +148,20 @@ int main(void)
        && NSIsEmptyRect([view soloButtonRectForTrack: titles])
        && !NSIsEmptyRect([view muteButtonRectForTrack: main]),
        "a title track has nothing to mute");
+  /* Titles are seen, music is not. */
+  VETrack *music = [project.timeline trackForKind: VETrackKindMusic];
+  PASS(!NSIsEmptyRect([view hideButtonRectForTrack: main])
+       && NSIsEmptyRect([view hideButtonRectForTrack: music]),
+       "a track with pictures can be hidden, music cannot");
+  NSPoint hidePoint = [view hideButtonRectForTrack: titles].origin;
+  hidePoint.x += 4;
+  hidePoint.y += 4;
+  [view mouseDown: mouseEvent(view, hidePoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, hidePoint, NSLeftMouseUp)];
+  PASS(titles.hidden && !main.hidden, "the eye hides its track");
+  [view mouseDown: mouseEvent(view, hidePoint, NSLeftMouseDown)];
+  [view mouseUp: mouseEvent(view, hidePoint, NSLeftMouseUp)];
+  PASS(!titles.hidden, "and shows it again");
   NSString *mute = [view view: view stringForToolTip: 0 point: mutePoint
                      userData: NULL];
   NSString *solo = [view view: view stringForToolTip: 0 point: soloPoint

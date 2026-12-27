@@ -19,7 +19,7 @@ static const CGFloat kHintWidth = 260.0;
   VESpectrumView *_spectrumView;
   VESafeAreaMode _safeAreaMode;
   NSString *_hint;
-  __unsafe_unretained id _keyTarget;
+  __unsafe_unretained id <VEViewerKeyTarget> _keyTarget;
   __unsafe_unretained id <VEViewerDropTarget> _dropTarget;
   BOOL _dropActive;
 }
@@ -120,25 +120,41 @@ static const CGFloat kHintWidth = 260.0;
 
 - (void)keyDown:(NSEvent *)event
 {
-  if (_keyTarget)
+  NSString *chars = [event charactersIgnoringModifiers];
+  unichar key = [chars length] == 1 ? [chars characterAtIndex: 0] : 0;
+  switch (key)
     {
-      NSString *chars = [event charactersIgnoringModifiers];
-      if ([chars length] == 1)
-        {
-          unichar c = [chars characterAtIndex: 0];
-          if (c == NSLeftArrowFunctionKey)
-            {
-              [NSApp sendAction: @selector(stepBackward:) to: _keyTarget from: self];
-              return;
-            }
-          if (c == NSRightArrowFunctionKey)
-            {
-              [NSApp sendAction: @selector(stepForward:) to: _keyTarget from: self];
-              return;
-            }
-        }
+      case NSLeftArrowFunctionKey:
+        [_keyTarget stepBackward: self];
+        return;
+      case NSRightArrowFunctionKey:
+        [_keyTarget stepForward: self];
+        return;
+      case ' ':
+        [_keyTarget togglePlayPause: self];
+        return;
+      case 'j':
+      case 'J':
+        [_keyTarget shuttle: -1];
+        return;
+      case 'k':
+      case 'K':
+        [_keyTarget shuttle: 0];
+        return;
+      case 'l':
+      case 'L':
+        [_keyTarget shuttle: 1];
+        return;
+      default:
+        [super keyDown: event];
+        return;
     }
-  [super keyDown: event];
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+  (void)event;
+  return [_keyTarget menuForPicture];
 }
 
 #pragma mark - Media dropped here

@@ -164,7 +164,7 @@ static BOOL isTranslated(NSString *text)
   if (value == nil)
     value = [[NSRegularExpression alloc] initWithPattern:
       @"^(HD |Full HD |H\\.|AAC |[0-9])[0-9.,x %K]*"
-      @"(p|fps|kHz|Hz|dB|s|Mbit/s|kbit/s)?$" options: 0 error: NULL];
+      @"(p|fps|KB|MB|GB|kHz|Hz|dB|s|Mbit/s|kbit/s)?$" options: 0 error: NULL];
   return [value firstMatchInString: text options: 0
                              range: NSMakeRange(0, [text length])] != nil
     || isMadeOfTranslated(text);
@@ -344,9 +344,14 @@ static void audit(NSString *name, NSWindow *window, NSView *root)
         answered = YES;
       if ((isButton && !answered) || (action != NULL && !answered))
         add(dead, called);
-      /* OK, Cancel and Close say everything there is to say. */
+      /* A picture beside a text says nothing of its own. */
+      if ([control isKindOfClass: [NSImageView class]])
+        continue;
+      /* These say everything there is to say, the last ones in a panel that
+       * asks for just that. */
       if ([tip length] == 0
-          && ![@[ @"OK", @"Cancel", @"Close" ] containsObject: title])
+          && ![@[ @"OK", @"Cancel", @"Close", @"Change Speed",
+                  @"Change Duration", @"Add Marker" ] containsObject: title])
         add(mute, called);
       if (!isTranslated(title))
         add(english, title);
@@ -757,7 +762,8 @@ int main(void)
   });
   auditDialog(@"Marker", ^{
     [VETextPrompt runWithTitle: @"Marker" label: @"Name:" text: @""
-      toolTip: @"The name in the library. The file on the disk keeps its own"];
+      toolTip: @"The name in the library. The file on the disk keeps its own."
+      button: @"Add Marker"];
   });
   auditDialog(@"Missing Media", ^{
     [[[[VERelinkDialog alloc] initWithAssets: [project assets]]

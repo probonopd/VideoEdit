@@ -276,6 +276,15 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
     return view.currentTrack != nil
            && [controller canRemoveTrackWithID: view.currentTrack.uniqueID]
       ? nil : _(@"Click the name of an added track first.");
+  if (IS_ONE_OF(action, @selector(toggleTrackMuted:),
+                @selector(toggleTrackSoloed:)))
+    return view.currentTrack != nil
+           && view.currentTrack.kind != VETrackKindTitles
+      ? nil : _(@"Click the name of a track with sound first.");
+  if (sel_isEqual(action, @selector(toggleTrackHidden:)))
+    return view.currentTrack != nil
+           && view.currentTrack.mediaType == VETrackMediaTypeVideo
+      ? nil : _(@"Click the name of a track with pictures first.");
   if (sel_isEqual(action, @selector(synchronizeClipsByAudio:)))
     return [selected count] > 1 ? nil
       : _(@"Select the clips of the cameras to synchronize.");
@@ -299,6 +308,13 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if ([VETranscriptController handlesAction: action])
     return [VETranscriptController explanationOfAction: action];
 #endif
+  if (sel_isEqual(action, @selector(toggleTrackMuted:)))
+    return _(@"Mute: silences this track, in the exported film too");
+  if (sel_isEqual(action, @selector(toggleTrackSoloed:)))
+    return _(@"Solo: only this track and others set to solo are heard");
+  if (sel_isEqual(action, @selector(toggleTrackHidden:)))
+    return _(@"Hide: leaves the pictures and titles of this track out, in "
+             @"the exported film too");
   if (sel_isEqual(action, @selector(markIn:)))
     return _(@"In point: the range begins at the playhead (I). Again at the "
              @"same place takes it away.");

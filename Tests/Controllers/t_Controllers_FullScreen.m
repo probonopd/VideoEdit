@@ -59,6 +59,9 @@ int main(void)
   [view setFrameSize: NSMakeSize(900, 400)];
   NSView *picture = [viewer valueForKey: @"frameView"];
   NSView *stage = [viewer valueForKey: @"stageView"];
+  NSView *seek = [viewer valueForKey: @"seekBar"];
+  NSView *transport = [viewer valueForKey: @"transportBar"];
+  NSRect seekFrame = [seek frame];
 
   for (int i = 0; i < 3; i++)
     {
@@ -68,6 +71,10 @@ int main(void)
       NSInteger number = [window windowNumber];
       PASS(window != nil && [picture window] == window,
            "Full Screen shows the picture in a window of its own");
+      PASS([window level] > NSMainMenuWindowLevel, "above the menu bar");
+      PASS([seek window] == window && [transport window] == window
+           && ![seek isHiddenOrHasHiddenAncestor],
+           "with the controls over the picture");
       static char key;
       WindowWitness *witness = [WindowWitness new];
       objc_setAssociatedObject(window, &key, witness,
@@ -82,6 +89,10 @@ int main(void)
       PASS([viewer valueForKey: @"fullscreenWindow"] == nil
            && [picture superview] == stage,
            "Escape puts it back into the viewer");
+      PASS([seek superview] == view && [transport superview] == view
+           && NSEqualRects([seek frame], seekFrame)
+           && NSWidth([transport frame]) == NSWidth([view bounds]),
+           "and the controls to their places");
       [pool release];
       [[NSRunLoop currentRunLoop] runUntilDate:
         [NSDate dateWithTimeIntervalSinceNow: 0.1]];

@@ -415,12 +415,12 @@ static NSString * const kDefaultStyleID = @"centered-title";
   [_bgColorWell setToolTip: _(@"The color behind the letters")];
   [_backgroundPopup setToolTip:
     _(@"Behind the Text is a plate that keeps the words readable on any "
-      @"picture, as a Lower Third has it. Full Frame covers the whole film")];
+      @"picture, as a Lower Third has it. Full Frame covers the whole film.")];
   [_positionXSlider setToolTip: _(@"Move the title to the left or right")];
   [_positionYSlider setToolTip: _(@"Move the title up or down")];
   [_fadeInSlider setToolTip: _(@"How long the title takes to appear")];
   [_fadeOutSlider setToolTip: _(@"How long the title takes to disappear")];
-  [_motionPopup setToolTip: _(@"Roll carries several lines up through the frame, as credits do. A zoom or pan chosen here is added to that movement")];
+  [_motionPopup setToolTip: _(@"Roll carries several lines up through the frame, as credits do. A zoom or pan chosen here is added to that movement.")];
   [_previewView setToolTip: _(@"The title as it will look in the film")];
   [_cancelButton setToolTip: _(@"Close without changing anything")];
 

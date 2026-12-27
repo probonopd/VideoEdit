@@ -107,4 +107,8 @@
  * its title bar closes it. Returns the resulting content height. */
 - (CGFloat)finishInWindow:(NSWindow *)window buttons:(NSArray *)buttons;
 
+/* Runs a panel that asks about the window in front as a sheet of that
+ * window, where the desktop has sheets, and centered on it elsewhere. */
++ (NSInteger)runModal:(NSWindow *)panel;
+
 @end

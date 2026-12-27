@@ -29,6 +29,8 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 - (void)viewerDidRequestAddToTimeline:(id)viewer;
 /* Media was dragged onto the picture and let go there. */
 - (void)viewer:(id)viewer didAcceptDrop:(VEMediaDrop *)drop;
+/* What a right click on the picture offers. */
+- (NSMenu *)menuForPictureInViewer:(id)viewer;
 /* Playback advanced to a new timeline position (called ~10x/s while
  * playing); lets the owner move the timeline playhead in sync. */
 - (void)viewerDidChangePosition:(double)seconds;
@@ -61,7 +63,8 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 - (void)showAsset:(VEMediaAsset *)asset;
 
 /* Timeline mode (SPEC 25): shows the synchronized project timeline at the
- * given seconds; range controls are hidden in this mode. */
+ * given seconds; range controls are hidden in this mode, their row stays and
+ * says that it is the film that is shown. */
 - (void)showTimelineAtTime:(double)seconds;
 /* The film was edited: shows its new length and what the picture at the
  * playhead looks like now. */
@@ -103,6 +106,10 @@ extern NSString * const VEViewerPlaybackStateDidChangeNotification;
 
 /* Toggles between playing and paused states. */
 - (void)togglePlayPause:(id)sender;
+
+/* Plays (1), plays backward without sound (-1) or stops (0), like the L, J
+ * and K keys. */
+- (void)shuttle:(NSInteger)direction;
 
 /* Shows the film on a window of its own that covers the screen, and
  * brings it back from there. */

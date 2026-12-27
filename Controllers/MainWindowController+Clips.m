@@ -40,6 +40,13 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
   NSInteger tag = [item tag];
   id object = [item representedObject];
 
+  VETrack *track = self.timelineView.currentTrack;
+  if (sel_isEqual(action, @selector(toggleTrackMuted:)))
+    return track.muted ? NSOnState : NSOffState;
+  if (sel_isEqual(action, @selector(toggleTrackSoloed:)))
+    return track.soloed ? NSOnState : NSOffState;
+  if (sel_isEqual(action, @selector(toggleTrackHidden:)))
+    return track.hidden ? NSOnState : NSOffState;
   if (sel_isEqual(action, @selector(setClipSpeed:)))
     return StateOfClips([timeline selectedClipsWithSpeed], ^BOOL(VEClip *clip) {
       return fabs(clip.speed - tag / 100.0) < 1e-6;
@@ -123,6 +130,26 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
 - (BOOL)valueAfterToggling:(id)sender
 {
   return [self stateOfItem: sender] != NSOnState;
+}
+
+#pragma mark - Track
+
+- (void)toggleTrackMuted:(id)sender
+{
+  (void)sender;
+  [self.timelineView toggleMuteForTrack: self.timelineView.currentTrack];
+}
+
+- (void)toggleTrackSoloed:(id)sender
+{
+  (void)sender;
+  [self.timelineView toggleSoloForTrack: self.timelineView.currentTrack];
+}
+
+- (void)toggleTrackHidden:(id)sender
+{
+  (void)sender;
+  [self.timelineView toggleHiddenForTrack: self.timelineView.currentTrack];
 }
 
 #pragma mark - Speed

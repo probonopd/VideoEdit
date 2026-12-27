@@ -111,7 +111,7 @@ int main(void)
   /* --- a marker with a name is one step --- */
   method_setImplementation(
     class_getClassMethod([VETextPrompt class],
-                         @selector(runWithTitle:label:text:toolTip:)), (IMP)answered);
+                         @selector(runWithTitle:label:text:toolTip:button:)), (IMP)answered);
   answer = @"Chorus";
   [timelineDelegate timelineView: [controller timelineView]
           requestAddMarkerAtTime: 9.0];

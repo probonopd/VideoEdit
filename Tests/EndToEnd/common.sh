@@ -150,7 +150,7 @@ choose_file() {
   if [ "$kind" = table ]; then
     click_widget "$(widget_id NSTableViewRow "$2" "$1")"
     sleep 0.5
-    click_widget "$(widget_id NSButton Open "$1")"
+    click_widget "$(widget_id NSButton "${3:-Open}" "$1")"
   else
     name=$(drive get_full_tree | awk -F'\t' -v w="$1" \
       '$10 == w && $2 == "NSForm" { print $9; exit }')

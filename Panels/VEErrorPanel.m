@@ -8,7 +8,10 @@
 #import "VEDialogLayout.h"
 #import "AppearanceMetrics.h"
 
-static const CGFloat kPanelWidth = 460.0;
+static const CGFloat kPanelWidth = 500.0;
+/* The text stands beside the application's icon. */
+static const CGFloat kTextX = METRICS_CONTENT_SIDE_MARGIN + METRICS_ICON_SIDE
+                              + METRICS_SPACE_16;
 static const CGFloat kDetailHeight = 150.0;
 
 /* Escape says OK too, wherever the keyboard focus is. */
@@ -85,9 +88,6 @@ static const CGFloat kDetailHeight = 150.0;
   NSString *reason = [error localizedFailureReason];
   if ([reason length] > 0)
     [details addObject: reason];
-  if (error != nil)
-    [details addObject: [NSString stringWithFormat: @"%@ (%ld)",
-                         [error domain], (long)[error code]]];
   NSError *underlying = [[error userInfo] objectForKey: NSUnderlyingErrorKey];
   while (underlying != nil)
     {
@@ -96,6 +96,10 @@ static const CGFloat kDetailHeight = 150.0;
                            [underlying domain], (long)[underlying code]]];
       underlying = [[underlying userInfo] objectForKey: NSUnderlyingErrorKey];
     }
+  /* A number helps in a report beside what was said, not alone. */
+  if ([details count] > 0)
+    [details addObject: [NSString stringWithFormat: @"%@ (%ld)",
+                         [error domain], (long)[error code]]];
 
   return [self initWithMessage: [error localizedDescription]
                    explanation: [error localizedRecoverySuggestion]
@@ -119,7 +123,7 @@ static const CGFloat kDetailHeight = 150.0;
  * than a line, such as a file name, is broken. */
 static NSString *WrappedText(NSString *text, NSFont *font)
 {
-  CGFloat width = kPanelWidth - 2 * METRICS_CONTENT_SIDE_MARGIN - 8.0;
+  CGFloat width = kPanelWidth - kTextX - METRICS_CONTENT_SIDE_MARGIN - 8.0;
   NSDictionary *attributes = @{ NSFontAttributeName: font };
   BOOL (^fits)(NSString *) = ^(NSString *line) {
     return (BOOL)([line sizeWithAttributes: attributes].width <= width);
@@ -179,8 +183,9 @@ static NSString *WrappedText(NSString *text, NSFont *font)
 
   VEDialogLayout *layout =
     [[VEDialogLayout alloc] initWithView: content
-                                    left: METRICS_CONTENT_SIDE_MARGIN
+                                    left: kTextX
                               labelWidth: 0];
+  layout.minimumHeight = METRICS_ICON_SIDE;
 
   NSTextField *message = [VEDialogLayout labelWithString:
     WrappedText(_messageText, METRICS_FONT_SYSTEM_BOLD_13)];
@@ -199,7 +204,7 @@ static NSString *WrappedText(NSString *text, NSFont *font)
 
   if (_detailsVisible && [_detailText length] > 0)
     {
-      CGFloat innerWidth = kPanelWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+      CGFloat innerWidth = kPanelWidth - kTextX - METRICS_CONTENT_SIDE_MARGIN;
       NSScrollView *scroll = [[NSScrollView alloc]
         initWithFrame: NSMakeRect(0, 0, innerWidth, kDetailHeight)];
       [scroll setHasVerticalScroller: YES];
@@ -233,6 +238,15 @@ static NSString *WrappedText(NSString *text, NSFont *font)
     }
 
   [layout finishInWindow: _window buttons: buttons];
+  NSImageView *icon = [[NSImageView alloc] initWithFrame:
+    NSMakeRect(METRICS_CONTENT_SIDE_MARGIN,
+               NSHeight([content frame]) - METRICS_CONTENT_TOP_MARGIN
+                 - METRICS_ICON_SIDE,
+               METRICS_ICON_SIDE, METRICS_ICON_SIDE)];
+  [icon setImage: [NSApp applicationIconImage]];
+  [icon setImageScaling: NSImageScaleProportionallyUpOrDown];
+  [content addSubview: icon];
+  [icon release];
   [layout release];
 }
 
@@ -317,9 +331,7 @@ static NSString *WrappedText(NSString *text, NSFont *font)
 
 - (void)runModal
 {
-  [_window center];
-  [NSApp runModalForWindow: _window];
-  [_window orderOut: nil];
+  [VEDialogLayout runModal: _window];
 }
 
 - (BOOL)canShowDetails

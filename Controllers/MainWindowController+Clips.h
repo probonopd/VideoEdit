@@ -19,6 +19,10 @@ enum
 @interface MainWindowController (Clips)
 
 - (void)setClipSpeed:(id)sender;
+/* What the Timeline menu does to the current track. */
+- (void)toggleTrackMuted:(id)sender;
+- (void)toggleTrackSoloed:(id)sender;
+- (void)toggleTrackHidden:(id)sender;
 - (void)showSpeedDialog:(id)sender;
 - (void)goToPreviousKeyframe:(id)sender;
 - (void)goToNextKeyframe:(id)sender;

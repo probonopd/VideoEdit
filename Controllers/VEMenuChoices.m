@@ -7,8 +7,22 @@
 #import "VEMenuChoices.h"
 #import "VEAutoMotionPreset.h"
 #import "VEClip.h"
+#import "VELook.h"
 
 @implementation VEMenuChoices
+
++ (NSImage *)swatchOfColor:(NSString *)hex
+{
+  NSRect square = NSMakeRect(0, 0, 12, 12);
+  NSImage *swatch = [[NSImage alloc] initWithSize: square.size];
+  [swatch lockFocus];
+  [[NSColor colorWithCalibratedWhite: 0.35 alpha: 1.0] set];
+  NSRectFill(square);
+  [[VELook colorFromHex: hex] set];
+  NSRectFill(NSInsetRect(square, 1, 1));
+  [swatch unlockFocus];
+  return [swatch autorelease];
+}
 
 + (void)addLabelColorsToMenu:(NSMenu *)menu target:(id)target action:(SEL)action
 {
@@ -28,7 +42,10 @@
                                                     action: action
                                              keyEquivalent: @""];
       if (choice[1] != [NSNull null])
-        [item setRepresentedObject: choice[1]];
+        {
+          [item setRepresentedObject: choice[1]];
+          [item setImage: [self swatchOfColor: choice[1]]];
+        }
       [item setTarget: target];
       [menu addItem: item];
       [item release];

@@ -303,9 +303,7 @@ static void makeFilm(void)
  * the project. UNDO.md has the reasons. */
 static BOOL rowIsNoEdit(VEInspectorRow *row)
 {
-  return [@[ @"replace", @"title.edit", @"effects.add", @"effects.add-sound",
-             @"storage.thumbnails", @"storage.waveforms",
-             @"storage.proxies" ]
+  return [@[ @"replace", @"title.edit", @"effects.add", @"effects.add-sound" ]
            containsObject: row.identifier]
     || [row.identifier hasSuffix: @".file"];
 }
@@ -621,6 +619,9 @@ static void auditTimeline(void)
     [controller setLabelColorHex: @"0000FF" onSelectedClips: YES]; });
 
   NSString *music = [timeline trackForKind: VETrackKindMusic].uniqueID;
+  auditRequest(@"timelineView:requestHidden:ofTrackWithID:", ^{
+    [controller timelineView: view requestHidden: YES
+               ofTrackWithID: music]; });
   auditRequest(@"timelineView:requestMute:ofTrackWithID:", ^{
     [controller timelineView: view requestMute: YES ofTrackWithID: music]; });
   auditRequest(@"timelineView:requestSolo:ofTrackWithID:", ^{
@@ -858,6 +859,7 @@ static NSSet *requestsThatAreNoEdits(void)
   return [NSSet setWithObjects:
     @"timelineViewDidChangeSelection:", @"timelineViewDidChangePlayhead:",
     @"timelineViewDidRequestTogglePlayback:", @"timelineViewDidZoom:",
+    @"timelineView:requestShuttle:", @"menuForTrackInTimelineView:",
     @"timelineViewDidChangeSnapping:", @"timelineViewDidRequestCopySelected:",
     @"timelineViewDidRequestSelectAll:", @"timelineViewDidRequestUndo:",
     @"timelineViewDidRequestRedo:", @"timelineViewDidRequestZoomToFit:",

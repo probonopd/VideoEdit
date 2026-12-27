@@ -162,9 +162,12 @@ static const double kLongPause = 5.0;
 {
   NSAlert *alert = [[[NSAlert alloc] init] autorelease];
   [alert setMessageText: TL(@"Replace the subtitles?")];
-  [alert setInformativeText: [NSString stringWithFormat:
-    TL(@"The film has %lu subtitles already. They are replaced by new "
-       @"ones made from the speech."), (unsigned long)count]];
+  [alert setInformativeText: count == 1
+    ? TL(@"The film has a subtitle already. It is replaced by new ones made "
+         @"from the speech.")
+    : [NSString stringWithFormat:
+        TL(@"The film has %lu subtitles already. They are replaced by new "
+           @"ones made from the speech."), (unsigned long)count]];
   [alert addButtonWithTitle: TL(@"Replace")];
   [alert addButtonWithTitle: TL(@"Cancel")];
   return [alert runModal] == NSAlertFirstButtonReturn;

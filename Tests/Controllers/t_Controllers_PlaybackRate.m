@@ -14,6 +14,10 @@
 #import "VEMediaEngine.h"
 #import "ViewerController.h"
 
+@interface ViewerController (PlayheadAccess)
+- (void)setPosition:(double)position;
+@end
+
 /* An engine whose pictures take a set time: a part that is always the same
  * and a part for every pixel. */
 @interface SlowEngine : NSObject <VEMediaEngine>
@@ -160,6 +164,28 @@ int main(void)
     first++;
   PASS(first == 15, "after Play no picture is left out while files are opened "
        "(%lu of the first 15)", (unsigned long)first);
+
+  /* J, K and L. */
+  engine->soundSeconds = 0.0;
+  [viewer setPosition: 5.0];
+  [engine->frames removeAllObjects];
+  [viewer shuttle: -1];
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.6]];
+  PASS([viewer isPlaying] && [viewer position] < 4.9
+       && [viewer position] > 4.0 && [engine->frames count] > 8,
+       "J plays backward (%.2f)", [viewer position]);
+  [viewer shuttle: 0];
+  PASS(![viewer isPlaying], "K stops");
+  [viewer setPosition: 0.2];
+  [viewer shuttle: -1];
+  [[NSRunLoop currentRunLoop] runUntilDate:
+    [NSDate dateWithTimeIntervalSinceNow: 0.6]];
+  PASS(![viewer isPlaying] && [viewer position] == 0.0,
+       "it ends where the film begins");
+  [viewer shuttle: 1];
+  PASS([viewer isPlaying], "L plays");
+  [viewer shuttle: 0];
 
   [viewer shutdown];
   [[viewer view] removeFromSuperview];

@@ -16,6 +16,7 @@ static const CGFloat kInspectorWidth = 294.0;
 static const CGFloat kMargin = 8.0;
 static const CGFloat kHeaderHeight = 20.0;
 static const CGFloat kSectionGap = 12.0;
+static const CGFloat kCheckboxColumnGap = 4.0;
 static const CGFloat kResetHeight = 17.0;
 static const CGFloat kLineScroll = 24.0;
 static const CGFloat kResetGap = 8.0;
@@ -28,26 +29,6 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   VEInspectorHeaderTriangle,
   VEInspectorHeaderReset
 };
-
-/* The ground the rows stand on. It paints itself, so that a row that is
- * drawn again always starts from a clean ground. */
-@interface VEInspectorContentView : NSView
-@end
-
-@implementation VEInspectorContentView
-
-- (BOOL)isOpaque
-{
-  return YES;
-}
-
-- (void)drawRect:(NSRect)rect
-{
-  [[NSColor windowBackgroundColor] set];
-  NSRectFill(rect);
-}
-
-@end
 
 @implementation InspectorController
 
@@ -680,7 +661,8 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
    * the scroller would stick out of the pane and be cut off. */
   [_panel setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
 
-  _contentView = [[VEInspectorContentView alloc] initWithFrame:
+  /* The scroll view paints the ground the rows stand on. */
+  _contentView = [[NSView alloc] initWithFrame:
     NSMakeRect(0, 0, kInspectorWidth, [_panel contentSize].height)];
   [_panel setDocumentView: _contentView];
   /* Copying what is on the screen also copies what was waiting to be drawn
@@ -844,9 +826,17 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
           y -= 6.0;
           if (![self isOpen: section])
             continue;
+          VEInspectorRow *above = nil;
           for (VEInspectorRow *row in section.rows)
-            y = [row layoutBelow: y left: kMargin width: width
-                      labelWidth: labelWidth];
+            {
+              /* A column of check boxes ends here. */
+              if (above.kind == VEInspectorRowCheckbox
+                  && row.kind != VEInspectorRowCheckbox)
+                y -= kCheckboxColumnGap;
+              y = [row layoutBelow: y left: kMargin width: width
+                        labelWidth: labelWidth];
+              above = row;
+            }
         }
       if (pass == 0)
         height = MAX(NSHeight(visible), kMargin - y);
