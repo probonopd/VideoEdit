@@ -108,7 +108,7 @@ static const NSInteger kTickStepCount =
 
 - (VETrack *)trackForDividerAtY:(CGFloat)y
 {
-  CGFloat rowY = 0.0;
+  CGFloat rowY = [self pinnedHeight];
   for (VETrack *row in [self tracksTopToBottom])
     {
       CGFloat gapTop = rowY + row.effectiveHeight;
@@ -121,9 +121,8 @@ static const NSInteger kTickStepCount =
 
 - (CGFloat)yForTrack:(VETrack *)track
 {
-  /* Both timeline views are flipped, so y grows downwards from the top
-   * edge of the track area. */
-  CGFloat y = 0.0;
+  /* Both timeline views are flipped, so y grows downwards. */
+  CGFloat y = [self pinnedHeight];
   for (VETrack *row in [self tracksTopToBottom])
     {
       if (row == track)
@@ -136,13 +135,17 @@ static const NSInteger kTickStepCount =
   return 0.0;
 }
 
-- (CGFloat)trackAreaHeight
+- (CGFloat)pinnedHeight
 {
-  CGFloat total = 0.0;
+  return _showsSubtitles ? kRulerHeight + kSubtitleRowHeight + kTrackGap
+                         : kRulerHeight;
+}
+
+- (CGFloat)contentHeight
+{
+  CGFloat total = [self pinnedHeight];
   for (VETrack *row in [self tracksTopToBottom])
     total += row.effectiveHeight + kTrackGap;
-  if (_showsSubtitles)
-    total += kSubtitleRowHeight + kTrackGap;
   return total;
 }
 
@@ -180,7 +183,7 @@ static const NSInteger kTickStepCount =
 
 - (VETrack *)trackAtY:(CGFloat)y
 {
-  CGFloat rowY = 0.0;
+  CGFloat rowY = [self pinnedHeight];
   for (VETrack *row in [self tracksTopToBottom])
     {
       if (y >= rowY && y < rowY + row.effectiveHeight)
@@ -193,7 +196,7 @@ static const NSInteger kTickStepCount =
 - (VETrack *)trackNearestY:(CGFloat)y
 {
   NSArray<VETrack *> *rows = [self tracksTopToBottom];
-  CGFloat rowBottom = 0.0;
+  CGFloat rowBottom = [self pinnedHeight];
   for (VETrack *row in rows)
     {
       rowBottom += row.effectiveHeight + kTrackGap;
@@ -214,7 +217,7 @@ static const NSInteger kTickStepCount =
 {
   double visible = duration + kContentMarginSeconds;
   return NSMakeSize([self xForTime:MAX(visible, 60.0)],
-                    [self trackAreaHeight]);
+                    [self contentHeight]);
 }
 
 - (CGFloat)scrollXToRevealTime:(double)time

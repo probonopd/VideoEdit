@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* While the film has subtitles the timeline shows them in a slim row above
+/* While the film has subtitles the timeline shows them in a slim row below
  * the ruler. A click selects one, Delete takes it out, a double click opens
  * it to be changed. */
 
@@ -66,7 +66,7 @@ int main(void)
   [[project.timeline trackForKind: VETrackKindTitles] addClip: title];
   [document.timelineController refreshAfterModelChange: nil];
 
-  CGFloat without = [view.layout trackAreaHeight];
+  CGFloat without = [view.layout contentHeight];
   PASS(NSHeight([view subtitleRow]) == 0.0, "no subtitles, no row");
   [panel setDocument: document];
   [panel addSubtitleAtTime: 1.0];
@@ -74,10 +74,10 @@ int main(void)
   [panel addSubtitleAtTime: 5.0];
   NSRect row = [view subtitleRow];
   PASS(NSHeight(row) >= 16.0 && NSHeight(row) <= 24.0
-       && [view.layout trackAreaHeight] > without,
+       && [view.layout contentHeight] > without,
        "with them there is a slim one (%g)", NSHeight(row));
-  PASS(NSMaxY(row) <= [view rulerTop]
-       && NSMaxY(row) <= NSMaxY([view visibleRect]), "above the ruler, in sight");
+  PASS(NSMinY(row) == NSMaxY([view rulerRect])
+       && NSMaxY(row) <= [view rowsTop], "below the ruler, above the tracks");
   NSArray<VESubtitle *> *subtitles = project.subtitles;
   NSRect first = [view rectForSubtitle: subtitles[0]];
   PASS(fabs(NSMinX(first) - [view.layout xForTime: 1.0]) < 0.01

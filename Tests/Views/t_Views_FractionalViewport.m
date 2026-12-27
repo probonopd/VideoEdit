@@ -24,7 +24,7 @@ static CGFloat heightWithShortfall(NSScrollView *scrollView,
                                    VETimelineView *view, CGFloat shortfall)
 {
   NSSize content = [view.layout contentSizeForDuration: view.displayedDuration];
-  CGFloat rows = content.height + view.layout.rulerHeight;
+  CGFloat rows = content.height;
   CGFloat chrome = NSHeight([scrollView frame])
     - NSHeight([[scrollView contentView] frame]);
   [scrollView setFrameSize: NSMakeSize(NSWidth([scrollView frame]),

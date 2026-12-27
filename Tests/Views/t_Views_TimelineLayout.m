@@ -30,8 +30,9 @@ int main(void)
   {
     VETimelineLayout *layout = [[VETimelineLayout new] autorelease];
     PASS([[layout tracksTopToBottom] count] == 0, "no timeline, no rows");
-    PASS([layout trackAreaHeight] == 0.0, "no timeline, no track area");
-    PASS([layout trackAtY: 10.0] == nil, "no timeline, nothing to hit");
+    PASS([layout contentHeight] == layout.rulerHeight,
+         "no timeline, nothing but the ruler");
+    PASS([layout trackAtY: layout.rulerHeight + 10.0] == nil, "no timeline, nothing to hit");
   }
 
   /* --- one row per track, in display order --- */
@@ -46,16 +47,25 @@ int main(void)
     PASS([[layout tracksTopToBottom] isEqual: [tl tracksInDisplayOrder]],
          "rows follow the timeline's display order");
     VETrack *titles = [tl trackForKind: VETrackKindTitles];
-    CGFloat below = titles.effectiveHeight + gap;
-    PASS([layout yForTrack: titles] == 0.0, "the titles are the top row");
+    CGFloat below = layout.rulerHeight + titles.effectiveHeight + gap;
+    PASS([layout yForTrack: titles] == layout.rulerHeight,
+         "the titles are the top row, below the ruler");
+    PASS([layout trackAtY: layout.rulerHeight - 1.0] == nil,
+         "the ruler hits no track");
     PASS([layout yForTrack: overlay2] == below, "then the newest overlay");
     PASS([layout yForTrack: overlay] == below + overlay2.effectiveHeight + gap,
          "the first overlay moves down by one row");
 
-    CGFloat total = 0.0;
+    CGFloat total = layout.rulerHeight;
     for (VETrack *t in tl.tracks)
       total += t.effectiveHeight + gap;
-    PASS([layout trackAreaHeight] == total, "the track area covers every track");
+    PASS([layout contentHeight] == total, "the content covers every track");
+
+    layout.showsSubtitles = YES;
+    PASS([layout yForTrack: titles] == layout.pinnedHeight
+         && layout.pinnedHeight > layout.rulerHeight
+                                  + [layout subtitleRowHeight],
+         "subtitles stand between the ruler and the tracks");
   }
 
   /* --- hit-testing rows and gaps --- */
@@ -70,13 +80,13 @@ int main(void)
     PASS([layout trackAtY: rowY + 1.0] == music2, "a point inside a row hits that track");
     PASS([layout trackAtY: rowBottom + 1.0] == nil, "the gap below a row hits no track");
     PASS([layout trackAtY: -1.0] == nil, "above the first row hits no track");
-    PASS([layout trackAtY: [layout trackAreaHeight] + 5.0] == nil,
+    PASS([layout trackAtY: [layout contentHeight] + 5.0] == nil,
          "below the last row hits no track");
 
     NSArray *rows = [layout tracksTopToBottom];
     PASS([layout trackNearestY: -20.0] == [rows firstObject],
          "dragging above the rows targets the top row");
-    PASS([layout trackNearestY: [layout trackAreaHeight] + 50.0] == [rows lastObject],
+    PASS([layout trackNearestY: [layout contentHeight] + 50.0] == [rows lastObject],
          "dragging below the rows targets the bottom row");
     PASS([layout trackNearestY: rowBottom + 1.0] == music2,
          "a gap belongs to the row above it");

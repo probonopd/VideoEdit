@@ -37,7 +37,7 @@ static void Press(NSString *key)
 
 static NSPoint OnRuler(double time)
 {
-  return NSMakePoint([view.layout xForTime: time], [view rulerTop] + 8.0);
+  return NSMakePoint([view.layout xForTime: time], NSMinY([view rulerRect]) + 8.0);
 }
 
 static NSMenu *RulerMenuAt(double time)

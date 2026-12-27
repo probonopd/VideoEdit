@@ -288,7 +288,8 @@ TestChanges (VideoDocument *film)
 
   VETimelineView *timeline = film.timelineController.timelineView;
   NSPoint ruler = [timeline convertPoint:
-    NSMakePoint (timeline.headerWidth + 40, [timeline rulerTop] - 4)
+    NSMakePoint (timeline.headerWidth + 40,
+                 NSMidY ([timeline rulerRect]))
                                   toView: nil];
   NSEvent *press = [NSEvent mouseEventWithType: NSLeftMouseDown
     location: ruler modifierFlags: 0 timestamp: 0

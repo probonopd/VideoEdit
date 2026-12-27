@@ -514,10 +514,10 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
   NSSize contentSize = [_layout contentSizeForDuration: self.displayedDuration];
   CGFloat viewportWidth = scrollView.contentView.frame.size.width;
-  /* Every track row plus the ruler strip below them: added tracks make
-   * the view taller and the scroll view scrolls vertically. */
+  /* The ruler and every track row: added tracks make the view taller and
+   * the scroll view scrolls vertically. */
   NSSize newSize = NSMakeSize(MAX(contentSize.width, viewportWidth),
-                              contentSize.height + [_layout rulerHeight]);
+                              contentSize.height);
   /* Under a fractional scale factor the clip view is a fraction of a point
    * shorter than the rows it was sized for; scrolling for that fraction
    * would only add a scroller and a layout pass. */
@@ -766,11 +766,9 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   NSRect seen = [clipView bounds];
   CGFloat top = [_layout yForTrack: track];
   CGFloat bottom = top + [_layout rowHeightForTrack: track];
-  CGFloat room = NSHeight(seen) - [_layout rulerHeight]
-                 - NSHeight([self subtitleRow]);
-  CGFloat y = MIN(NSMinY(seen), top);
-  if (bottom > y + room)
-    y = bottom - room;
+  CGFloat y = MIN(NSMinY(seen), top - [_layout pinnedHeight]);
+  if (bottom > y + NSHeight(seen))
+    y = bottom - NSHeight(seen);
   if (y == NSMinY(seen))
     return;
   [clipView scrollToPoint: NSMakePoint(NSMinX(seen), y)];
@@ -885,7 +883,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
 - (VEClip *)clipAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
 {
-  VETrack *track = p.y < NSMinY([self subtitleRow])
+  VETrack *track = p.y >= [self rowsTop]
     ? [_layout trackAtY: p.y] : nil;
   if (outTrack != NULL)
     *outTrack = track;
@@ -970,24 +968,22 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
 #pragma mark - Track headers
 
-/* The ruler is below the tracks, but never out of sight: with more tracks
- * than there is room for it stays at the lower edge, over the rows. */
-- (CGFloat)rulerTop
+/* With more tracks than there is room for, the rows scroll below it. */
+- (NSRect)rulerRect
 {
-  NSRect visible = [self visibleRect];
-  if (NSIsEmptyRect(visible))
-    return [_layout trackAreaHeight];
-  return MAX(0.0, MIN([_layout trackAreaHeight],
-                      NSMaxY(visible) - [_layout rulerHeight]));
+  return NSMakeRect(0.0, MAX(0.0, NSMinY([self visibleRect])),
+                    NSWidth([self bounds]), [_layout rulerHeight]);
+}
+
+- (CGFloat)rowsTop
+{
+  return NSMinY([self rulerRect]) + [_layout pinnedHeight];
 }
 
 - (NSRect)subtitleRow
 {
-  CGFloat height = [_layout subtitleRowHeight];
-  CGFloat top = [self rulerTop];
-  if (height > 0.0)
-    top -= height + [_layout trackGap];
-  return NSMakeRect(0.0, top, NSWidth([self bounds]), height);
+  return NSMakeRect(0.0, NSMaxY([self rulerRect]), NSWidth([self bounds]),
+                    [_layout subtitleRowHeight]);
 }
 
 /* The headers keep their place at the left edge while the film scrolls
@@ -1091,7 +1087,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 {
   CGFloat left = NSMinX([self visibleRect]);
   return p.x >= left && p.x < left + [self headerWidth]
-         && p.y >= 0 && p.y <= NSMinY([self subtitleRow]);
+         && p.y >= [self rowsTop];
 }
 
 - (BOOL)isMuteButtonAtPoint:(NSPoint)p outTrack:(VETrack **)outTrack
@@ -1231,8 +1227,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
   if (clip == nil)
     {
-      BOOL inRulerArea = p.y < 0 || p.y >= [self rulerTop];
-      if (inRulerArea)
+      if (p.y < NSMaxY([self rulerRect]))
         {
           NSString *markerID = [self markerIDAtPoint: p];
           if (markerID != nil)
@@ -1570,8 +1565,8 @@ NSString * const VETimelinePlayheadDidMoveNotification =
     [self snappedTime: raw excluding: [self selectedClipIDs]]];
 
   /* Straying into the ruler keeps the clip on its own track rather than
-   * sending it to the bottom row. */
-  if (p.y >= 0 && p.y < NSMinY([self subtitleRow]))
+   * sending it to the top row. */
+  if (p.y >= [self rowsTop])
     _moveDestTrack = [_layout trackNearestY: p.y];
   else
     {
@@ -2309,7 +2304,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSPoint p = [self convertPoint: event.locationInWindow fromView: nil];
-  if (p.y < 0 || p.y >= [self rulerTop])
+  if (p.y < NSMaxY([self rulerRect]))
     return [self rulerMenuAtPoint: p];
   if (NSPointInRect(p, [self subtitleRow]))
     return [self subtitleMenuAtPoint: p];
@@ -2515,10 +2510,15 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 
   /* The strip beside the ruler belongs to the headers too, so that no
    * tick label slides out from under them. */
-  NSRect corner = NSMakeRect(left, [self rulerTop],
-                             _layout.headerWidth, [_layout rulerHeight]);
+  NSRect corner = [self rulerRect];
+  corner.origin.x = left;
+  corner.size.width = _layout.headerWidth;
   [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
   NSRectFill(corner);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.2] setFill];
+  NSRectFillUsingOperation(NSMakeRect(left, NSMaxY(corner) - 1.0,
+                                      NSWidth(corner), 1.0),
+                           NSCompositeSourceOver);
   [self drawSubtitleHeader];
 }
 
@@ -2552,7 +2552,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
 {
   if (_gridInterval <= 0.0)
     return;
-  CGFloat height = [_layout trackAreaHeight];
+  CGFloat height = [_layout contentHeight];
   [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.2] setStroke];
   NSBezierPath *path = [NSBezierPath bezierPath];
   [path setLineWidth: 0.5];
@@ -3366,8 +3366,8 @@ NSString * const VETimelinePlayheadDidMoveNotification =
     return;
   /* The gap below it too: a track may be scrolled underneath. */
   [[NSColor colorWithCalibratedWhite: 0.90 alpha: 1.0] setFill];
-  NSRectFill(NSMakeRect(0.0, NSMinY(row) - 1.0, NSWidth(row),
-                        [self rulerTop] - NSMinY(row) + 1.0));
+  NSRectFill(NSMakeRect(0.0, NSMinY(row), NSWidth(row),
+                        [self rowsTop] - NSMinY(row)));
 
   NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle new] autorelease];
   [cut setLineBreakMode: NSLineBreakByTruncatingTail];
@@ -3417,7 +3417,7 @@ NSString * const VETimelinePlayheadDidMoveNotification =
     return;
   header.origin.x = NSMinX([self visibleRect]);
   header.size.width = [self headerWidth];
-  header.size.height = [self rulerTop] - NSMinY(header);
+  header.size.height = [self rowsTop] - NSMinY(header);
   [[NSColor colorWithCalibratedWhite: 0.88 alpha: 1.0] setFill];
   NSRectFill(header);
   NSString *name = _(@"Subtitles");
@@ -3455,9 +3455,9 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   CGFloat x = [_layout xForTime:
     ([_dragMarkerID isEqualToString: marker.uniqueID]
       && _dragMode == VEDragModeMarker) ? _dragMarkerTime : marker.time];
-  CGFloat y = [self rulerTop];
-  return NSMakeRect(x - kMarkerHalfWidth, y + 2,
-                    2 * kMarkerHalfWidth, [_layout rulerHeight] - 4);
+  NSRect ruler = [self rulerRect];
+  return NSMakeRect(x - kMarkerHalfWidth, NSMinY(ruler) + 2,
+                    2 * kMarkerHalfWidth, NSHeight(ruler) - 4);
 }
 
 - (NSString *)markerIDAtPoint:(NSPoint)point
@@ -3503,7 +3503,8 @@ static const CGFloat kMarkerHalfWidth = 6.0;
     {
       NSRect rect = [self rectForMarker: marker];
       CGFloat midX = NSMidX(rect);
-      CGFloat midY = NSMidY(rect);
+      /* The upper half; the times are in the lower one. */
+      CGFloat midY = NSMinY(rect) + kMarkerHalfWidth;
       NSBezierPath *diamond = [NSBezierPath bezierPath];
       [diamond moveToPoint: NSMakePoint(midX, midY - kMarkerHalfWidth)];
       [diamond lineToPoint: NSMakePoint(midX + kMarkerHalfWidth, midY)];
@@ -3534,19 +3535,19 @@ static const CGFloat kMarkerHalfWidth = 6.0;
 
 - (void)drawRulerArea
 {
-  CGFloat topY = [self rulerTop];
-  CGFloat rulerY = topY;
-  CGFloat rulerH = [_layout rulerHeight];
-  NSRect rulerRect = NSMakeRect(0, rulerY, self.bounds.size.width, rulerH);
+  NSRect rulerRect = [self rulerRect];
+  CGFloat rulerY = NSMinY(rulerRect);
+  CGFloat rulerH = NSHeight(rulerRect);
 
-  /* Boundary between the tracks and the ruler: light backdrops both, a
+  /* Boundary between the ruler and the tracks: light backdrops both, a
    * thin line separates them. */
   [[NSColor colorWithCalibratedWhite: 0.93 alpha: 1.0] setFill];
   NSRectFill(rulerRect);
   [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.15] setStroke];
   NSBezierPath *sep = [NSBezierPath bezierPath];
-  [sep moveToPoint: NSMakePoint(0, rulerY)];
-  [sep lineToPoint: NSMakePoint(self.bounds.size.width, rulerY)];
+  [sep moveToPoint: NSMakePoint(0, rulerY + rulerH - 0.5)];
+  [sep lineToPoint: NSMakePoint(self.bounds.size.width,
+                                rulerY + rulerH - 0.5)];
   [sep setLineWidth: 1.0];
   [sep stroke];
 
@@ -3591,7 +3592,7 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   if (range == nil)
     return NSZeroRect;
   CGFloat start = [_layout xForTime: range.startTime];
-  return NSMakeRect(start, [self rulerTop] + 1.0,
+  return NSMakeRect(start, NSMinY([self rulerRect]),
                     [_layout xForTime: [range endTime]] - start,
                     [_layout rulerHeight] - 1.0);
 }
@@ -3602,18 +3603,19 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   NSRect range = [self markedRangeRect];
   if (NSIsEmptyRect(range))
     return;
-  range.origin.y = 0.0;
-  range.size.height = [self rulerTop];
+  range.origin.y = NSMaxY([self rulerRect]);
+  range.size.height = NSMaxY([self bounds]) - NSMinY(range);
   /* Dark enough to be seen on the blue clips, too. */
   [[NSColor colorWithCalibratedRed: 0.05 green: 0.15 blue: 0.5
                              alpha: 0.25] setFill];
   NSRectFillUsingOperation(range, NSCompositeSourceOver);
   [[NSColor colorWithCalibratedRed: 0.05 green: 0.15 blue: 0.5
                              alpha: 0.8] setFill];
-  NSRectFillUsingOperation(NSMakeRect(NSMinX(range), 0.0, 1.0,
+  NSRectFillUsingOperation(NSMakeRect(NSMinX(range), NSMinY(range), 1.0,
                                       NSHeight(range)),
                            NSCompositeSourceOver);
-  NSRectFillUsingOperation(NSMakeRect(NSMaxX(range) - 1.0, 0.0, 1.0,
+  NSRectFillUsingOperation(NSMakeRect(NSMaxX(range) - 1.0, NSMinY(range),
+                                      1.0,
                                       NSHeight(range)),
                            NSCompositeSourceOver);
 }
@@ -3626,7 +3628,7 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   [[color colorWithAlphaComponent: 0.28] setFill];
   NSRectFillUsingOperation([self markedRangeRect], NSCompositeSourceOver);
 
-  CGFloat top = [self rulerTop] + 1.0;
+  CGFloat top = NSMinY([self rulerRect]) + 1.0;
   CGFloat height = [_layout rulerHeight] - 2.0;
   [color setFill];
   for (int side = 0; side < 2; side++)
@@ -3654,18 +3656,22 @@ static const CGFloat kMarkerHalfWidth = 6.0;
   CGFloat x = [_layout xForTime: _playheadTime];
   [[NSColor colorWithCalibratedRed: 0.85 green: 0.15 blue: 0.1 alpha: 1.0]
     setFill];
-  NSRectFill(NSMakeRect(x, 0, 1.5, [self rulerTop]));
+  NSRect ruler = [self rulerRect];
+  CGFloat foot = NSMaxY(ruler);
+  NSRectFill(NSMakeRect(x, foot - 1.0, 1.5, NSMaxY([self bounds]) - foot));
 
-  /* Handle in the ruler strip below the tracks: a rounded tab the user can
-   * grab to scrub. */
-  CGFloat topY = [self rulerTop];
-  CGFloat handleH = [_layout rulerHeight] - 8;
-  CGFloat handleW = 7;
-  NSRect handle = NSMakeRect(x - handleW * 0.5, topY + 4, handleW, handleH);
-  NSBezierPath *tab = [NSBezierPath bezierPathWithRoundedRect: handle
-                                                       xRadius: 2
-                                                       yRadius: 2];
-  [tab fill];
+  /* The handle on the ruler, which is dragged to scrub, points at the frame
+   * the line stands on. */
+  CGFloat middle = x + 0.75;
+  CGFloat half = 5.0;
+  NSBezierPath *handle = [NSBezierPath bezierPath];
+  [handle moveToPoint: NSMakePoint(middle - half, foot - 15.0)];
+  [handle lineToPoint: NSMakePoint(middle + half, foot - 15.0)];
+  [handle lineToPoint: NSMakePoint(middle + half, foot - 6.0)];
+  [handle lineToPoint: NSMakePoint(middle, foot)];
+  [handle lineToPoint: NSMakePoint(middle - half, foot - 6.0)];
+  [handle closePath];
+  [handle fill];
 }
 
 - (void)drawRubberBand

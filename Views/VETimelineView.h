@@ -131,8 +131,10 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
 /* What is written on a clip: the name of its media or the first line of
  * its title. */
 - (NSString *)labelOfClip:(VEClip *)clip;
-/* The upper edge of the ruler, which is always in sight. */
-- (CGFloat)rulerTop;
+/* The ruler stays at the upper edge of what is visible. */
+- (NSRect)rulerRect;
+/* Where the rows begin to be seen, below the ruler and the subtitles. */
+- (CGFloat)rowsTop;
 
 /* The text on clips, in the size the preferences ask for. */
 - (NSFont *)clipLabelFont;
@@ -147,7 +149,7 @@ extern NSString * const VETimelinePlayheadDidMoveNotification;
              point:(NSPoint)point
           userData:(void *)data;
 
-/* The subtitles have a slim row above the ruler, always in sight like it,
+/* The subtitles have a slim row below the ruler, always in sight like it,
  * while the film has any. One of them can be selected, which deselects the
  * clips. */
 @property (nonatomic, copy) NSString *selectedSubtitleID;

@@ -94,7 +94,7 @@ int main(void)
   MarkerDelegate *delegate = [MarkerDelegate new];
   view.delegate = delegate;
 
-  CGFloat rulerY = [view.layout trackAreaHeight] + 4;
+  CGFloat rulerY = NSMinY([view rulerRect]) + 4;
   NSPoint onMarker = NSMakePoint([view.layout xForTime: 5.0], rulerY);
   NSPoint besideMarker = NSMakePoint([view.layout xForTime: 15.0], rulerY);
 

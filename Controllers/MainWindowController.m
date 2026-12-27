@@ -353,11 +353,8 @@ static const CGFloat kCascade = 22.0;
       timeline.project = _veDocument.project;
     }
 
-  /* Tracks plus the ruler handle strip below them; the tracks alone would
-   * cover every pixel of a 200pt-tall view and hide the playhead grab.
-   * Tracks added later scroll vertically instead of growing the strip. */
-  CGFloat timelineHeight = [_timelineLayout trackAreaHeight]
-                           + [_timelineLayout rulerHeight];
+  /* Tracks added later scroll vertically instead of growing the strip. */
+  CGFloat timelineHeight = [_timelineLayout contentHeight];
   NSSize timelineFrameSize =
     [NSScrollView frameSizeForContentSize: NSMakeSize(contentBounds.size.width,
                                                       timelineHeight)

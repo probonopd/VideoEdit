@@ -10,11 +10,11 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#import "VEIcon.h"
 #import "MainWindowController.h"
 #import "VETimelineView.h"
 
 @interface MainWindowController (SnappingTestAccess)
-- (NSImage *)toolbarIconNamed:(NSString *)name;
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
      itemForItemIdentifier:(NSString *)itemIdentifier
  willBeInsertedIntoToolbar:(BOOL)willInsert;
@@ -44,8 +44,8 @@ int main(void)
   NSToolbarItem *snapItem = [controller toolbar: nil
                           itemForItemIdentifier: @"Snap"
                       willBeInsertedIntoToolbar: YES];
-  NSImage *onIcon = [controller toolbarIconNamed: @"snap"];
-  NSImage *offIcon = [controller toolbarIconNamed: @"snap-off"];
+  NSImage *onIcon = [VEIcon toolbarIconNamed: @"snap"];
+  NSImage *offIcon = [VEIcon toolbarIconNamed: @"snap-off"];
   NSMenuItem *menuItem =
     [[NSMenuItem alloc] initWithTitle: @"Toggle Snapping"
                                action: @selector(toggleSnapping:)

@@ -193,19 +193,22 @@ int main(void)
        "and a click beside the header still selects the clip there");
 
   /* --- more tracks than there is room for --- */
-  PASS([view rulerTop] == [layout trackAreaHeight],
-       "the ruler is right below the tracks (%g, %g, %s)", [view rulerTop],
-       [layout trackAreaHeight],
-       [NSStringFromRect([view visibleRect]) UTF8String]);
+  PASS(NSMinY([view rulerRect]) == 0.0
+       && [view rowsTop] == [layout yForTrack: [[layout tracksTopToBottom]
+                                                  firstObject]],
+       "the ruler is right above the tracks (%s)",
+       [NSStringFromRect([view rulerRect]) UTF8String]);
   for (int i = 0; i < 6; i++)
     [project.timeline addTrackOfKind: VETrackKindMusic
                            mediaType: VETrackMediaTypeAudio];
   [view reloadData];
   NSRect seen = [view visibleRect];
-  PASS([layout trackAreaHeight] > NSMaxY(seen)
-       && NSMaxY(seen) - [view rulerTop] == [layout rulerHeight],
-       "and stays in sight when they do not all fit");
-  NSPoint onRuler = NSMakePoint([layout xForTime: 2.0], [view rulerTop] + 12);
+  [view scrollPoint: NSMakePoint(NSMinX(seen), 60.0)];
+  seen = [view visibleRect];
+  PASS(NSMinY(seen) > 0.0 && NSMinY([view rulerRect]) == NSMinY(seen),
+       "and stays in sight when the rows are scrolled");
+  NSPoint onRuler = NSMakePoint([layout xForTime: 2.0],
+                                NSMinY([view rulerRect]) + 12);
   [view mouseDown: mouseEvent(view, onRuler, NSLeftMouseDown)];
   [view mouseUp: mouseEvent(view, onRuler, NSLeftMouseUp)];
   PASS(fabs(view.playheadTime - 2.0) < 1e-6 && [view.selectedClipIDs count] == 1,
@@ -220,12 +223,15 @@ int main(void)
   [view revealTrackOfClipWithID: hidden.uniqueID];
   seen = [view visibleRect];
   CGFloat top = [layout yForTrack: last];
-  PASS(top >= NSMinY(seen)
-       && top + [layout rowHeightForTrack: last] <= [view rulerTop] + 0.5,
-       "its track scrolls into sight, above the ruler");
+  PASS(top >= [view rowsTop]
+       && top + [layout rowHeightForTrack: last] <= NSMaxY(seen) + 0.5,
+       "its track scrolls into sight");
   [view revealPlayhead];
   PASS(NSMinY([view visibleRect]) == NSMinY(seen),
        "and stays there when the film follows the playhead");
+  [view revealTrackOfClipWithID: film.uniqueID];
+  PASS([layout yForTrack: main] >= [view rowsTop],
+       "one above it scrolls back out from below the ruler");
   [hidden release];
 
   view.delegate = nil;

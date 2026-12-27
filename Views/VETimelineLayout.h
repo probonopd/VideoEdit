@@ -51,14 +51,19 @@
 /* Y position of the middle of the gap below a track's row. */
 - (CGFloat)dividerYForTrack:(VETrack *)track;
 
-/* Flipped coordinates (y from the top of the track area, which starts at
- * y = 0; the ruler lives below it and is not part of this space). Raises
- * NSInvalidArgumentException for a track without a row. */
-- (CGFloat)yForTrack:(VETrack *)track;
-- (CGFloat)trackAreaHeight;
+/* The strip at the upper edge, which holds the ruler and the subtitles and
+ * stays in sight while the rows scroll below it. */
+- (CGFloat)pinnedHeight;
 
-/* The slim row of the subtitles between the tracks and the ruler, which is
- * there while the film has any. It counts as part of the track area. */
+/* Flipped coordinates: y = 0 is the upper edge of the ruler, and the first
+ * row begins at pinnedHeight. Raises NSInvalidArgumentException for a track
+ * without a row. */
+- (CGFloat)yForTrack:(VETrack *)track;
+/* The pinned strip and every row. */
+- (CGFloat)contentHeight;
+
+/* The slim row of the subtitles between the ruler and the tracks, which is
+ * there while the film has any. */
 @property (nonatomic, assign) BOOL showsSubtitles;
 - (CGFloat)subtitleRowHeight;
 
