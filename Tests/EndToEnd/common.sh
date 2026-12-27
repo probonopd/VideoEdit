@@ -151,8 +151,8 @@ choose_file() {
   if [ "$kind" = table ]; then
     click_widget "$(widget_id NSTableViewRow "$2" "$1")"
     sleep 0.5
-    # A desktop older than December 2026 does not write the word that the
-    # application asks for on the button.
+    # A theme from before 27 December 2026 writes Open on the button, whatever
+    # word the application asks for.
     button=$(widget_id NSButton "${3:-Open}" "$1")
     [ -n "$button" ] || button=$(widget_id NSButton Open "$1")
     click_widget "$button"
