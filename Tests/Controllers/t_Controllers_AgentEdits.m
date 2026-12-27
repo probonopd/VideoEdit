@@ -1107,6 +1107,12 @@ static void testTable(void)
   PASS(complete && json, "each operation and parameter is described");
 }
 
+/* The time that the work takes, not that of others on the machine. */
+static double Processor(void)
+{
+  return clock() / (double)CLOCKS_PER_SEC;
+}
+
 static void testSpeed(void)
 {
   MakeProject();
@@ -1131,29 +1137,51 @@ static void testSpeed(void)
       [ops addObject: @{ @"op": @"addTitle", @"text": @"X", @"at": @(i * 10 + 1),
                          @"seconds": @1 }];
     }
-  VEBatchCommand *command = nil;
-  NSError *error = nil;
-  /* The time that the work takes, not that of others on the machine. */
-  clock_t start = clock();
-  NSDictionary *answer = Try(project, ops, &command, &error);
-  double done = (clock() - start) / (double)CLOCKS_PER_SEC;
-  start = clock();
-  [command undo];
-  double undone = (clock() - start) / (double)CLOCKS_PER_SEC;
-  /* The best of three: a busy machine makes the processor itself slower. */
-  NSDictionary *seen = nil;
-  double dry = 1000.0;
-  for (int i = 0; i < 3; i++)
+  /* A quarter of a second where they usually take 160 ms. Other machines need
+     longer for everything, so the limit is counted in work of another kind:
+     how often the film could be written down in that time. It takes about
+     1000 times that, on a busy machine as well. */
+  const double limit = 1600.0;
+  const int written = 500;
+  double done = 1.0e9;
+  double undone = 1.0e9;
+  double dry = 1.0e9;
+  double took = 0.0;
+  /* The best of five rounds, each measured with the writing next to it: the
+     processor of a busy machine is slower for a while. */
+  for (int i = 0; i < 5; i++)
     {
-      start = clock();
-      seen = [VEAgentEditor dryRun: ops project: project error: &error];
-      dry = MIN(dry, (clock() - start) / (double)CLOCKS_PER_SEC);
+      @autoreleasepool
+        {
+          double start = Processor();
+          for (int k = 0; k < written; k++)
+            {
+              @autoreleasepool
+                {
+                  [project plistRepresentation];
+                }
+            }
+          double unit = (Processor() - start) / written;
+          VEBatchCommand *command = nil;
+          NSError *error = nil;
+          start = Processor();
+          NSDictionary *answer = Try(project, ops, &command, &error);
+          took = Processor() - start;
+          done = MIN(done, took / unit);
+          start = Processor();
+          [command undo];
+          undone = MIN(undone, (Processor() - start) / unit);
+          start = Processor();
+          NSDictionary *seen = [VEAgentEditor dryRun: ops project: project
+                                               error: &error];
+          dry = MIN(dry, (Processor() - start) / unit);
+          PASS(answer != nil && seen != nil, "200 operations on 80 clips are done %s",
+               [[error localizedDescription] UTF8String] ?: "");
+        }
     }
-  PASS(answer != nil && seen != nil && done < 0.25 && dry < 0.25
-       && undone < 0.25, "200 operations on 80 clips take no time to notice "
-       "(%.0f ms, dry run %.0f ms, undo %.0f ms) %s", done * 1000.0,
-       dry * 1000.0, undone * 1000.0,
-       [[error localizedDescription] UTF8String] ?: "");
+  PASS(done < limit && dry < limit && undone < limit,
+       "and take no time to notice (%.0f ms, as much as writing the film %.0f "
+       "times, dry run %.0f, undo %.0f)", took * 1000.0, done, dry, undone);
 }
 
 /* Every dry run makes a film of its own; an assistant tries many. */
