@@ -132,7 +132,8 @@ click_widget() {
   DISPLAY=$DISPLAY_NAME xdotool mousemove "$1" "$2" mousedown 1 sleep 0.2 mouseup 1
 }
 
-# Chooses a file in an open panel by the panel's title and the file's name.
+# Chooses a file in an open panel by the panel's title, the file's name and
+# the word on the button that opens it.
 # The desktop's panel lists the files in a table and opens with "Open";
 # GNUstep's own has a browser, whose cells are not widgets, and a field for
 # the name that it types into, and opens with "OK".
@@ -150,7 +151,11 @@ choose_file() {
   if [ "$kind" = table ]; then
     click_widget "$(widget_id NSTableViewRow "$2" "$1")"
     sleep 0.5
-    click_widget "$(widget_id NSButton "${3:-Open}" "$1")"
+    # A desktop older than December 2026 does not write the word that the
+    # application asks for on the button.
+    button=$(widget_id NSButton "${3:-Open}" "$1")
+    [ -n "$button" ] || button=$(widget_id NSButton Open "$1")
+    click_widget "$button"
   else
     name=$(drive get_full_tree | awk -F'\t' -v w="$1" \
       '$10 == w && $2 == "NSForm" { print $9; exit }')
