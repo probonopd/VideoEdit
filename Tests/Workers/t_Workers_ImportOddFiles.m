@@ -248,11 +248,17 @@ int main(void)
   PASS(![queue isImporting], "then the queue is idle");
 
   /* --- stopping --- */
+  /* Several files are read at once, and those that were begun are still
+   * delivered. How many that are depends on the machine, but none reads this
+   * many before the next lines of this test. */
+  const NSUInteger many = 200;
+  NSMutableArray *photos = [NSMutableArray array];
+  for (NSUInteger i = 0; i < many; i++)
+    [photos addObject: [NSURL fileURLWithPath: path(@"photo.jpg")]];
   firstDone = secondDone = NO;
-  first = second = 99;
-  [queue importFiles: @[ [NSURL fileURLWithPath: path(@"wide.mp4")],
-                         [NSURL fileURLWithPath: path(@"tenbit.mov")],
-                         [NSURL fileURLWithPath: path(@"photo.jpg")] ]
+  first = second = 999;
+  [started removeAllObjects];
+  [queue importFiles: photos
    completionHandler: ^(NSArray *assets, NSDictionary *errors)
     { first = [assets count]; firstDone = YES; }];
   [queue importFiles: @[ [NSURL fileURLWithPath: path(@"song.mp3")] ]
@@ -260,9 +266,11 @@ int main(void)
     { second = [assets count]; secondDone = YES; }];
   [queue stopImporting];
   spinUntil(&firstDone);
-  PASS(secondDone && second == 0 && first <= 1,
-       "stopping leaves out what was not read yet (%lu)",
-       (unsigned long)first);
+  PASS(secondDone && second == 0, "stopping leaves out the files that wait");
+  PASS(first < many && first == [started count],
+       "and of those being read delivers what was begun (%lu of %lu begun)",
+       (unsigned long)first, (unsigned long)[started count]);
+  PASS(![queue isImporting], "and the queue is idle again");
 
   /* --- pictures without a file --- */
   __block NSString *kept = nil;
