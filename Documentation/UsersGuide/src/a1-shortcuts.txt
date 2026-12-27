@@ -5,6 +5,7 @@
 @table Single keys. Click the timeline first.
 @keyhead Key | What it does
 @key Space | Play and stop
+@key J, K, L | Play backward, stop, play
 @key S | Split at the playhead
 @key `[` and `]` | Trim the start or the end to the playhead
 @key Delete | Delete

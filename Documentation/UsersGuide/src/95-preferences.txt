@@ -9,6 +9,8 @@ Choose **VideoEdit > Preferences...** ({cmd},).
 The size and frame rate that new projects start with, and how soon after a change VideoEdit writes it down. **Text Size** and **High Contrast Timeline** make the timeline easier to read.
 @side Recording
 The shortcuts that stop and pause a recording, and **Speech Recognition...**.
+@side Cache
+VideoEdit keeps small pictures, the shapes of sounds and proxies on the disk, so that it does not have to make them each time. **Cache** shows how much space they take and frees it. Your media are not touched.
 @side Several panes
 **AI Agents** is described below, **YouTube** in {ref:Sharing Your Film}.
 @h1 Working with an AI assistant

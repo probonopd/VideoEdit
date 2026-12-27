@@ -7,7 +7,7 @@ Select a clip, and the inspector shows everything about it in groups: **Clip**, 
 @figure inspector-clip.png 160 | The inspector of a video clip.
 @call Close a group | 18 19
 @call Exact length | 200 95
-@call Slider | 172 148
+@call Slider | 220 144
 @call Back to the start | 266 21
 @side Going back
 **Reset** beside a heading appears as soon as something in that group was changed. It puts the whole group back to how the clip came from the camera.
@@ -39,12 +39,12 @@ Lamps are orange, shade is blue, and a camera often records them that way. *Whit
 @side Two shots alike
 Two cameras rarely agree about colors. Put the better shot first, click the one after it and choose **Clip > Effects > Match Color to Previous Clip**.
 @side Color grading
-**Lift, Gamma, Gain** changes the dark, the middle and the bright parts of a picture separately. *Lift* sets the shadows, *gamma* the midtones and *gain* the highlights, each for red, green and blue. A little blue in the shadows and a little orange in the highlights is a look that you know from the cinema.
+Click **Add Color Grade** in the inspector. **Lift, Gamma, Gain** changes the dark, the middle and the bright parts of a picture separately. *Lift* sets the shadows, *gamma* the midtones and *gain* the highlights, each for red, green and blue. A little blue in the shadows and a little orange in the highlights is a look that you know from the cinema.
 @h1 Looks and effects
 @side Looks
 **Clip > Effects > Looks** holds finished styles such as **Black and White**, **Sepia**, **Warm**, **Cool** and **Vintage**.
 @side LUTs
-A *LUT*, short for lookup table, is a file that tells for every color which one takes its place. Camera makers and colorists use them to pass on a look. Choose **Clip > Effects > Looks > LUT...** and then the file.
+A *LUT*, short for lookup table, is a file that tells for every color which one takes its place. Camera makers and colorists use them to pass on a look. Choose **Clip > Effects > Load LUT...** and then the file.
 @side Blurring and sharpening
 **Sharpen** makes a slightly soft picture crisper. **Blur** and **Mosaic** do the opposite, for example for a background behind a title. To hide only a face or a license plate, use **Clip > Screen Recording > Hide Area...**.
 @side On and off

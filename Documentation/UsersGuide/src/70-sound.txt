@@ -31,7 +31,7 @@ Under **Enhance Voice** in the inspector, **Preset** says how much is done. **Li
 When somebody speaks, the music should make room. This is called *ducking*. Select the clip with the voice, not the music, and switch on **Audio Ducking** in the inspector. All other sound becomes quieter while that clip lasts, and comes back afterwards.
 @figure 70-ducking.svg | The music makes room for the voice.
 @side By hand
-**Reduction** says how much quieter the music gets and **Transition** how long that takes. For full control, open **Gain and Keyframes** at the music and use volume keyframes instead; see {ref:Keyframes}.
+**Reduction** says how much quieter the music gets and **Fade Time** how long that takes. For full control, open **Gain and Keyframes** at the music and use volume keyframes instead; see {ref:Keyframes}.
 @side End with the film
 Select the music and choose **Clip > End with Film**. It is cut off after the last picture and fades out.
 @h1 The mixer

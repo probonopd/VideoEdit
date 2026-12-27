@@ -17,7 +17,7 @@ VideoEdit never changes the videos, photos and sounds that you import. A *projec
 @side One window for a film
 Each project has a window of its own with everything in it. The best way to learn it is from the left to the right, and then down.
 @figure main-window.png 344 | The window of a project.
-@call Toolbar | 420 62
+@call Toolbar | 720 62
 @call Library | 60 260
 @call Viewer | 560 180
 @call Inspector | 1130 180
@@ -26,7 +26,9 @@ Each project has a window of its own with everything in it. The best way to lear
 @side Library
 The *library* at the left holds the media of this project: every video, photo and sound that you have imported. A green check mark means that the file is used in the film already. The buttons above it switch between **Media** and **Transcript**, which shows the words that are spoken in the film.
 @side Viewer
-The *viewer* in the middle shows the picture. Click something in the library and the viewer shows that file; click in the timeline and it shows the film. The buttons below it play, step from picture to picture and jump from cut to cut. The slider at the right sets how loud you hear the film while you work; it does not change the film. The last button fills the whole screen.
+The *viewer* in the middle shows the picture. Click something in the library and the viewer shows that file; click in the timeline and it shows the film. The buttons below it play, step from picture to picture and jump from cut to cut. The slider at the right sets how loud you hear the film while you work; it does not change the film. Click the small loudspeaker to silence it.
+@side Full screen
+The last button, or **View > Full Screen** ({shift}{cmd}F), shows the picture alone. Move the pointer and the controls appear at the bottom. Press Escape to come back.
 @side Inspector
 The *inspector* at the right shows the settings of what you have selected. With nothing selected it shows those of the project. Click the small triangle beside a heading to open or close a group.
 @side Timeline
@@ -55,7 +57,9 @@ The storyline holds your film together. When you delete a clip from it, trim it 
 @side Playhead
 The red line is the *playhead*. The viewer shows the picture under it, and many commands work at that place. Click or drag in the ruler above the tracks to move it.
 @side Track buttons
-**M** stands for *mute*: the track is silent, in the finished film as well. **S** stands for *solo*: only this track is heard, which helps when you want to listen closely to one voice.
+**M** stands for *mute*: the track is silent, in the finished film as well. **S** stands for *solo*: only this track is heard, which helps when you want to listen closely to one voice. The *eye* hides the pictures or the titles of the track, in the finished film as well. All three are also in the menu **Timeline**.
+@side Right-click
+Right-click a clip, a track, the picture or a file in the library, and a menu shows what you can do with it.
 @side Seeing more or less
 The slider above the timeline at the right zooms. Zoom in to cut exactly, zoom out to see the whole film. **Timeline > Zoom to Fit All** ({cmd}0) shows everything at once.
 @h1 Moving around in time
@@ -64,6 +68,7 @@ Press the Space bar to play the film and press it again to stop. This is the sho
 @table Keys that move the playhead. Click the timeline first.
 @keyhead Keys | What they do
 @key Space | Play and stop
+@key J, K, L | Play backward, stop, play.
 @key Left Arrow, Right Arrow | One picture back or on
 @key {shift} with Left or Right Arrow | One second back or on
 @key Up Arrow, Down Arrow | To the cut before or after

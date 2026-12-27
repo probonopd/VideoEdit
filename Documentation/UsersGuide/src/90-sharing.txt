@@ -33,7 +33,9 @@ The *bitrate* says how much data each second gets. More looks better and makes a
 @side GOP size
 A *GOP*, a group of pictures, is the stretch from one complete picture in the file to the next. Short ones let viewers jump more exactly, long ones save space. 2 seconds suit most sites.
 @side Graphics card
-**GPU Acceleration** lets the graphics card do the work. It is much faster, at slightly less quality.
+**Hardware Encoding** lets the graphics card do the work. It is much faster, at slightly less quality. **Automatic** uses it when your computer can.
+@side Subtitles
+Subtitles of the project become part of the picture. The line below the settings says so.
 @side Watermark
 **Add Watermark** in the pane **Watermark** puts a text or a logo over the whole film.
 @h1 YouTube

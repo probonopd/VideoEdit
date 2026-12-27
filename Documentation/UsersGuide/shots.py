@@ -235,12 +235,12 @@ def record():
 @shot
 def export():
     menu("File/Export...")
-    x, y, w, h = frame_of("Export Movie")
+    x, y, w, h = frame_of("Export Film")
     save("export", (x, y, w, h))
     click(x + 94, y + h - 30)
     time.sleep(0.5)
-    save("export-more", frame_of("Export Movie"))
-    x, y, w, h = frame_of("Export Movie")
+    save("export-more", frame_of("Export Film"))
+    x, y, w, h = frame_of("Export Film")
     click(x + 94, y + h - 30)
     key("Escape")
 
