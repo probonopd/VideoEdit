@@ -1284,10 +1284,44 @@ static NSString *BitrateText(NSInteger kbps)
   [_exportWindow close];
 }
 
+- (void)buildProgressButtons
+{
+  _cancelButton = [[VEDialogLayout pushButtonWithTitle: _(@"Cancel")
+                                                target: self
+                                                action: @selector(cancelProgress:)] retain];
+  [_cancelButton setToolTip: _(@"Stop the export, or close this window when it is done")];
+  _playButton = [[VEDialogLayout pushButtonWithTitle: _(@"Play It")
+                                              target: self
+                                              action: @selector(playOutput:)] retain];
+  [_playButton setToolTip: _(@"Open the exported file")];
+  _revealButton = [[VEDialogLayout pushButtonWithTitle: _(@"Show in Folder")
+                                                target: self
+                                                action: @selector(revealOutput:)] retain];
+  [_revealButton setToolTip: _(@"Show where the exported file is")];
+
+#if VE_UPLOAD
+  _uploadButton = [[VEDialogLayout pushButtonWithTitle: UL(@"Upload to YouTube...")
+                                                target: self
+                                                action: @selector(uploadOutput:)] retain];
+  [_uploadButton setToolTip:
+    UL(@"Send the exported film to your YouTube channel. A window asks "
+       @"for title and visibility first.")];
+#endif
+}
+
 - (void)buildProgressWindow
 {
-  const CGFloat contentWidth = METRICS_ALERT_MIN_WIDTH;
-  const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
+  [self buildProgressButtons];
+  /* All buttons stand side by side, in every language. */
+  CGFloat width = NSWidth([_cancelButton frame]) + NSWidth([_playButton frame])
+    + NSWidth([_revealButton frame]) + METRICS_SPACE_20
+    + METRICS_BUTTON_HORIZ_INTERSPACE;
+#if VE_UPLOAD
+  width += NSWidth([_uploadButton frame]) + METRICS_BUTTON_HORIZ_INTERSPACE;
+#endif
+  const CGFloat innerWidth =
+    MAX(width, METRICS_ALERT_MIN_WIDTH - METRICS_CONTENT_SIDE_MARGIN * 2);
+  const CGFloat contentWidth = innerWidth + METRICS_CONTENT_SIDE_MARGIN * 2;
   const CGFloat halfWidth = floor((innerWidth - METRICS_SPACE_8) / 2);
 
   _progressWindow = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, 100)
@@ -1330,26 +1364,7 @@ static NSString *BitrateText(NSInteger kbps)
   [_etaField setAlignment: NSRightTextAlignment];
   [layout addRowWithLabel: nil controls: @[_elapsedField, _etaField]];
 
-  _cancelButton = [[VEDialogLayout pushButtonWithTitle: _(@"Cancel")
-                                                target: self
-                                                action: @selector(cancelProgress:)] retain];
-  [_cancelButton setToolTip: _(@"Stop the export, or close this window when it is done")];
-  _playButton = [[VEDialogLayout pushButtonWithTitle: _(@"Play It")
-                                              target: self
-                                              action: @selector(playOutput:)] retain];
-  [_playButton setToolTip: _(@"Open the exported file")];
-  _revealButton = [[VEDialogLayout pushButtonWithTitle: _(@"Show in Folder")
-                                                target: self
-                                                action: @selector(revealOutput:)] retain];
-  [_revealButton setToolTip: _(@"Show where the exported file is")];
-
 #if VE_UPLOAD
-  _uploadButton = [[VEDialogLayout pushButtonWithTitle: UL(@"Upload to YouTube...")
-                                                target: self
-                                                action: @selector(uploadOutput:)] retain];
-  [_uploadButton setToolTip:
-    UL(@"Send the exported film to your YouTube channel. A window asks "
-       @"for title and visibility first.")];
   [layout finishInWindow: _progressWindow
                  buttons: @[_cancelButton, _playButton, _uploadButton]];
 #else

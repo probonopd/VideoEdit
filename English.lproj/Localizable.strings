@@ -13,8 +13,6 @@
 "0.1 seconds" = "0.1 seconds";
 "0.5 seconds" = "0.5 seconds";
 "1 second" = "1 second";
-"15-second timeline with title placeholder clip" = "15-second timeline with title placeholder clip";
-"1920x1080 with graphics track for overlays" = "1920x1080 with graphics track for overlays";
 "A clip in this project uses this media and will be removed with it. This can be undone." = "A clip in this project uses this media and will be removed with it. This can be undone.";
 "A preview picture could not be created for this media." = "A preview picture could not be created for this media.";
 "A thumbnail cache directory could not be located." = "A thumbnail cache directory could not be located.";
@@ -48,7 +46,6 @@
 "Auto (none)" = "Auto (none)";
 "Automatic" = "Automatic";
 "Background:" = "Background:";
-"Blank Project" = "Blank Project";
 "Blend Mode" = "Blend Mode";
 "Blue" = "Blue";
 "Blur" = "Blur";
@@ -63,7 +60,6 @@
 "Center" = "Center";
 "Centered Title" = "Centered Title";
 "Choose File..." = "Choose File...";
-"Choose a Template" = "Choose a Template";
 "Choose the folder the media was moved to" = "Choose the folder the media was moved to";
 "Clear Recent Items" = "Clear Recent Items";
 "Clear Thumbnail Cache" = "Clear Thumbnail Cache";
@@ -109,7 +105,6 @@
 "Effects" = "Effects";
 "Elapsed: %@" = "Elapsed: %@";
 "Elapsed: 00:00" = "Elapsed: 00:00";
-"Empty timeline with default tracks" = "Empty timeline with default tracks";
 "Enter Full Screen" = "Enter Full Screen";
 "Enter watermark text" = "Enter watermark text";
 "Entire Screen" = "Entire Screen";
@@ -241,7 +236,6 @@
 "Position:" = "Position:";
 "Preferences" = "Preferences";
 "Preferences..." = "Preferences...";
-"Presentation (16:9)" = "Presentation (16:9)";
 "Previous Edit" = "Previous Edit";
 "Previous Frame (Left Arrow)" = "Previous Frame (Left Arrow)";
 "Previous Marker" = "Previous Marker";
@@ -309,7 +303,6 @@
 "Smooth" = "Smooth";
 "Snap" = "Snap";
 "Snap to Grid" = "Snap to Grid";
-"Social Media (9:16)" = "Social Media (9:16)";
 "Soft Blur" = "Soft Blur";
 "Soft Light" = "Soft Light";
 "Solo" = "Solo";
@@ -398,7 +391,6 @@
 "Unmute Track" = "Unmute Track";
 "Unsolo Track" = "Unsolo Track";
 "VP9" = "VP9";
-"Vertical 1080x1920 timeline for short-form social content" = "Vertical 1080x1920 timeline for short-form social content";
 "Video Bitrate:" = "Video Bitrate:";
 "Video Track" = "Video Track";
 "VideoEdit Recordings" = "VideoEdit Recordings";
@@ -416,7 +408,6 @@
 "Wipe Left" = "Wipe Left";
 "Wipe Right" = "Wipe Right";
 "Yellow" = "Yellow";
-"YouTube Intro" = "YouTube Intro";
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
@@ -1612,3 +1603,13 @@
 "Helvetica" = "Helvetica";
 "%@, %.0f px" = "%@, %.0f px";
 "Put the chosen transition into the film" = "Put the chosen transition into the film";
+"Widescreen" = "Widescreen";
+"For televisions, computers and video sites" = "For televisions, computers and video sites";
+"For phones: shorts, reels and stories" = "For phones: shorts, reels and stories";
+"Intro" = "Intro";
+"A short opening, in which a photo stays for 15 seconds" = "A short opening, in which a photo stays for 15 seconds";
+"Presentation" = "Presentation";
+"With a track for pictures and logos over the film, and one for titles" = "With a track for pictures and logos over the film, and one for titles";
+"What will the film be shown on?" = "What will the film be shown on?";
+"%@, %d x %d, %.0f fps" = "%@, %d x %d, %.0f fps";
+"Vertical" = "Vertical";

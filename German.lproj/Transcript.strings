@@ -159,3 +159,7 @@
 "at least 3 seconds" = "mindestens 3 Sekunden";
 "at least 5 seconds" = "mindestens 5 Sekunden";
 "ffmpeg was not found. VideoEdit needs FFmpeg to read the sound of a clip." = "ffmpeg wurde nicht gefunden. VideoEdit braucht FFmpeg, um den Ton eines Clips zu lesen.";
+"Fast" = "Schnell";
+"Balanced" = "Ausgewogen";
+"Accurate" = "Genau";
+"Most Accurate" = "Am genauesten";

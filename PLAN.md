@@ -195,7 +195,7 @@ Tests/                 t_*.m ObjectTesting tools mirroring source dirs
 
 ### Phase 19 - Project Templates [done]
 - [x] VEProjectTemplate model: name, description, thumbnail path, default settings (resolution, fps), default track structure
-- [x] Four built-in templates: "Blank Project" (1920x1080), "Social Media (9:16)" (1080x1920), "YouTube Intro" (15s), "Presentation (16:9)" (1920x1080 with graphics track)
+- [x] Four built-in templates: "Widescreen" (1920x1080), "Vertical" (1080x1920), "Intro" (15s), "Presentation" (1920x1080 with graphics track)
 - [x] Template files in Resources/Templates/ as property lists
 - [x] NewProjectDialogController: sheet dialog showing template previews with name, description, and resolution
 - [x] VideoDocument: added initWithTemplate: initializer

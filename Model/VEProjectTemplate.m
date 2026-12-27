@@ -114,8 +114,8 @@
 
   VEProjectTemplate *blank = [[VEProjectTemplate alloc] init];
   blank.templateID = @"blank";
-  blank.name = @"Blank Project";
-  blank.templateDescription = @"Empty timeline with default tracks";
+  blank.name = @"Widescreen";
+  blank.templateDescription = @"For televisions, computers and video sites";
   blank.thumbnailName = @"template_blank";
   blank.fps = 30.0;
   blank.width = 1920;
@@ -127,8 +127,8 @@
 
   VEProjectTemplate *socialMedia = [[VEProjectTemplate alloc] init];
   socialMedia.templateID = @"social-9-16";
-  socialMedia.name = @"Social Media (9:16)";
-  socialMedia.templateDescription = @"Vertical 1080x1920 timeline for short-form social content";
+  socialMedia.name = @"Vertical";
+  socialMedia.templateDescription = @"For phones: shorts, reels and stories";
   socialMedia.thumbnailName = @"template_social";
   socialMedia.fps = 30.0;
   socialMedia.width = 1080;
@@ -140,8 +140,8 @@
 
   VEProjectTemplate *youtubeIntro = [[VEProjectTemplate alloc] init];
   youtubeIntro.templateID = @"youtube-intro";
-  youtubeIntro.name = @"YouTube Intro";
-  youtubeIntro.templateDescription = @"15-second timeline with title placeholder clip";
+  youtubeIntro.name = @"Intro";
+  youtubeIntro.templateDescription = @"A short opening, in which a photo stays for 15 seconds";
   youtubeIntro.thumbnailName = @"template_youtube";
   youtubeIntro.fps = 30.0;
   youtubeIntro.width = 1920;
@@ -154,8 +154,8 @@
 
   VEProjectTemplate *presentation = [[VEProjectTemplate alloc] init];
   presentation.templateID = @"presentation-16-9";
-  presentation.name = @"Presentation (16:9)";
-  presentation.templateDescription = @"1920x1080 with graphics track for overlays";
+  presentation.name = @"Presentation";
+  presentation.templateDescription = @"With a track for pictures and logos over the film, and one for titles";
   presentation.thumbnailName = @"template_presentation";
   presentation.fps = 30.0;
   presentation.width = 1920;

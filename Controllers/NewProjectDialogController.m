@@ -42,10 +42,10 @@
    * and there is none for this code-built window (it raises on the nil
    * nib path). */
 
-  /* Wide enough for the name, description and format of a template row;
+  /* Wide and high enough for the name, description and format of a template row;
    * the height follows from the content. */
   const CGFloat contentWidth = 520;
-  const CGFloat listHeight = 260;
+  const CGFloat listHeight = 156;
   const CGFloat innerWidth = contentWidth - METRICS_CONTENT_SIDE_MARGIN * 2;
 
   NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, contentWidth, listHeight)
@@ -60,7 +60,7 @@
   VEDialogLayout *layout = [[VEDialogLayout alloc] initWithView: contentView
                                                             left: METRICS_CONTENT_SIDE_MARGIN
                                                       labelWidth: 0];
-  [layout addGroupTitle: _(@"Choose a Template")];
+  [layout addGroupTitle: _(@"What will the film be shown on?")];
 
   NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, innerWidth, listHeight)];
   [scrollView setHasVerticalScroller: YES];
@@ -152,8 +152,9 @@
   if (row < 0 || (NSUInteger)row >= [_templates count])
     return @"";
   VEProjectTemplate *tmpl = _templates[(NSUInteger)row];
-  return [NSString stringWithFormat: @"%@  -  %dx%d @ %.0f fps\n%@",
-                   _(tmpl.name), tmpl.width, tmpl.height, tmpl.fps,
+  NSString *format = [NSString stringWithFormat: _(@"%@, %d x %d, %.0f fps"),
+                               _(tmpl.name), tmpl.width, tmpl.height, tmpl.fps];
+  return [NSString stringWithFormat: @"%@\n%@", format,
                    tmpl.templateDescription != nil
                      ? _(tmpl.templateDescription) : @""];
 }

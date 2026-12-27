@@ -221,11 +221,40 @@ static const CGFloat kPopupWidth = 270.0;
                                       : TL(@"Automatic")];
 }
 
+/* The four that suffice, with the word for what one gets. The others keep
+ * the names they have where they come from. */
++ (NSArray<NSArray<NSString *> *> *)plainModels
+{
+  return @[ @[ @"tiny-q8_0", TL(@"Fast") ],
+            @[ @"base-q8_0", TL(@"Balanced") ],
+            @[ @"small-q8_0", TL(@"Accurate") ],
+            @[ @"large-v3-turbo-q8_0", TL(@"Most Accurate") ] ];
+}
+
 - (NSString *)titleOfModel:(VESpeechModel *)model
 {
   NSString *size = [VESpeechModelFetcher textOfSize: model.size];
+  NSString *name = model.name;
+  for (NSArray<NSString *> *plain in [VESpeechPreferences plainModels])
+    {
+      if ([plain[0] isEqualToString: model.identifier])
+        {
+          name = plain[1];
+        }
+    }
   return [NSString stringWithFormat: model.isInstalled
-            ? TL(@"%@ (%@, installed)") : @"%@ (%@)", model.name, size];
+            ? TL(@"%@ (%@, installed)") : @"%@ (%@)", name, size];
+}
+
+- (void)addModel:(VESpeechModel *)model
+{
+  VEPreferences *preferences = [VEPreferences sharedPreferences];
+  [_modelPopup addItemWithTitle: [self titleOfModel: model]];
+  [[_modelPopup lastItem] setRepresentedObject: model.identifier];
+  if ([model.identifier isEqualToString: preferences.speechModelID])
+    {
+      [_modelPopup selectItem: [_modelPopup lastItem]];
+    }
 }
 
 - (void)loadModels
@@ -237,16 +266,29 @@ static const CGFloat kPopupWidth = 270.0;
   [_modelPopup addItemWithTitle: best == nil ? TL(@"Automatic")
     : [NSString stringWithFormat: TL(@"Automatic: %@"),
                 [self titleOfModel: best]]];
-  for (VESpeechModel *model in [[self service] models])
+  NSMutableArray<VESpeechModel *> *others =
+    [NSMutableArray arrayWithArray: [[self service] models]];
+  for (NSArray<NSString *> *plain in [VESpeechPreferences plainModels])
+    {
+      VESpeechModel *model = [self modelWithID: plain[0]];
+      if (model != nil)
+        {
+          [self addModel: model];
+          [others removeObject: model];
+        }
+    }
+  if ([others count] > 0 && [others count] < [[[self service] models] count])
+    {
+      [[_modelPopup menu] addItem: [NSMenuItem separatorItem]];
+    }
+  for (VESpeechModel *model in others)
     {
       /* They write down nonsense in any other language. */
-      if (model.isEnglishOnly
-          && ![preferences.speechLanguage isEqualToString: @"en"])
-        continue;
-      [_modelPopup addItemWithTitle: [self titleOfModel: model]];
-      [[_modelPopup lastItem] setRepresentedObject: model.identifier];
-      if ([model.identifier isEqualToString: preferences.speechModelID])
-        [_modelPopup selectItem: [_modelPopup lastItem]];
+      if (!model.isEnglishOnly
+          || [preferences.speechLanguage isEqualToString: @"en"])
+        {
+          [self addModel: model];
+        }
     }
 }
 

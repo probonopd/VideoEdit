@@ -13,8 +13,6 @@
 "0.1 seconds" = "0,1 Sekunden";
 "0.5 seconds" = "0,5 Sekunden";
 "1 second" = "1 Sekunde";
-"15-second timeline with title placeholder clip" = "15-Sekunden-Zeitleiste mit Platzhalter für einen Titel";
-"1920x1080 with graphics track for overlays" = "1920x1080 mit Grafikspur für Einblendungen";
 "A clip in this project uses this media and will be removed with it. This can be undone." = "Ein Clip in diesem Projekt verwendet diese Medien und wird mit ihnen entfernt. Das lässt sich rückgängig machen.";
 "A preview picture could not be created for this media." = "Für diese Medien konnte kein Vorschaubild erstellt werden.";
 "A thumbnail cache directory could not be located." = "Der Ordner für Vorschaubilder wurde nicht gefunden.";
@@ -48,7 +46,6 @@
 "Auto (none)" = "Automatisch (keine)";
 "Automatic" = "Automatisch";
 "Background:" = "Hintergrund:";
-"Blank Project" = "Leeres Projekt";
 "Blend Mode" = "Füllmethode";
 "Blue" = "Blau";
 "Blur" = "Weichzeichnen";
@@ -63,7 +60,6 @@
 "Center" = "Mitte";
 "Centered Title" = "Zentrierter Titel";
 "Choose File..." = "Datei wählen …";
-"Choose a Template" = "Vorlage wählen";
 "Choose the folder the media was moved to" = "Den Ordner wählen, in den die Medien verschoben wurden";
 "Clear Recent Items" = "Liste leeren";
 "Clear Thumbnail Cache" = "Vorschaubilder löschen";
@@ -109,7 +105,6 @@
 "Effects" = "Effekte";
 "Elapsed: %@" = "Vergangen: %@";
 "Elapsed: 00:00" = "Vergangen: 00:00";
-"Empty timeline with default tracks" = "Leere Zeitleiste mit den üblichen Spuren";
 "Enter Full Screen" = "Vollbild";
 "Enter watermark text" = "Text des Wasserzeichens eingeben";
 "Entire Screen" = "Ganzer Bildschirm";
@@ -241,7 +236,6 @@
 "Position:" = "Position:";
 "Preferences" = "Einstellungen";
 "Preferences..." = "Einstellungen …";
-"Presentation (16:9)" = "Präsentation (16:9)";
 "Previous Edit" = "Vorheriger Schnitt";
 "Previous Frame (Left Arrow)" = "Vorheriges Bild (Pfeil links)";
 "Previous Marker" = "Vorheriger Marker";
@@ -309,7 +303,6 @@
 "Smooth" = "Weich";
 "Snap" = "Einrasten";
 "Snap to Grid" = "Am Raster einrasten";
-"Social Media (9:16)" = "Soziale Medien (9:16)";
 "Soft Blur" = "Leichte Unschärfe";
 "Soft Light" = "Weiches Licht";
 "Solo" = "Solo";
@@ -398,7 +391,6 @@
 "Unmute Track" = "Spur hörbar";
 "Unsolo Track" = "Spur nicht solo";
 "VP9" = "VP9";
-"Vertical 1080x1920 timeline for short-form social content" = "Hochkant-Zeitleiste 1080x1920 für kurze Beiträge in sozialen Medien";
 "Video Bitrate:" = "Video-Bitrate:";
 "Video Track" = "Videospur";
 "VideoEdit Recordings" = "VideoEdit-Aufnahmen";
@@ -416,7 +408,6 @@
 "Wipe Left" = "Nach links wischen";
 "Wipe Right" = "Nach rechts wischen";
 "Yellow" = "Gelb";
-"YouTube Intro" = "YouTube-Intro";
 "Zoom" = "Zoom";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";
@@ -1612,3 +1603,13 @@
 "Helvetica" = "Helvetica";
 "%@, %.0f px" = "%@, %.0f px";
 "Put the chosen transition into the film" = "Den gewählten Übergang in den Film einsetzen";
+"Widescreen" = "Breitbild";
+"For televisions, computers and video sites" = "Für Fernseher, Computer und Videoportale";
+"For phones: shorts, reels and stories" = "Für Telefone: Shorts, Reels und Storys";
+"Intro" = "Vorspann";
+"A short opening, in which a photo stays for 15 seconds" = "Ein kurzer Anfang, in dem ein Foto 15 Sekunden stehen bleibt";
+"Presentation" = "Präsentation";
+"With a track for pictures and logos over the film, and one for titles" = "Mit einer Spur für Bilder und Logos über dem Film und einer für Titel";
+"What will the film be shown on?" = "Worauf wird der Film gezeigt?";
+"%@, %d x %d, %.0f fps" = "%@, %d x %d, %.0f fps";
+"Vertical" = "Hochkant";
