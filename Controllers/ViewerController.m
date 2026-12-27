@@ -5,6 +5,7 @@
  */
 
 #import "ViewerController.h"
+#import "VEIcon.h"
 #import "VELook.h"
 #import "VETimecode.h"
 
@@ -74,7 +75,9 @@ static const CGFloat kEdgePadding = 8.0;
 /* Wide enough for two timecodes with a slash between them. */
 static const CGFloat kTimeFieldWidth = 190.0;
 static const CGFloat kVolumeSliderWidth = 90.0;
-static const CGFloat kFullscreenButtonWidth = 96.0;
+static const CGFloat kTransportButtonWidth = 34.0;
+static const CGFloat kPlayButtonWidth = 48.0;
+static const CGFloat kTransportGap = 4.0;
 static const CGFloat kRangeButtonWidth = 64.0;
 
 @interface ViewerController () <VEViewerDropTarget>
@@ -406,7 +409,8 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
                                  width:(CGFloat)width
 {
   NSButton *button =
-    [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, width, kButtonHeight)];
+    [[NSButton alloc] initWithFrame:
+      NSMakeRect(0, (kBarHeight - kButtonHeight) / 2, width, kButtonHeight)];
   [button setTitle: title];
   [button setButtonType: NSMomentaryLightButton];
   [button setBezelStyle: [VELook pushButtonBezelStyle]];
@@ -418,6 +422,24 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [button setTarget: self];
   [button setAction: action];
   [button setToolTip: toolTip];
+  return button;
+}
+
+/* The title is not shown; it is what the button is called by whoever cannot
+ * see the icon. */
+- (NSButton *)transportButtonWithIcon:(NSString *)icon
+                                title:(NSString *)title
+                               action:(SEL)action
+                              toolTip:(NSString *)toolTip
+                                width:(CGFloat)width
+{
+  NSButton *button = [self transportButtonWithTitle: title
+                                             action: action
+                                            toolTip: toolTip
+                                              width: width];
+  [button setImage: [VEIcon buttonIconNamed: icon]];
+  [button setImagePosition: NSImageOnly];
+  [button setFrameSize: NSMakeSize(width, kButtonHeight)];
   return button;
 }
 
@@ -487,33 +509,40 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_rootView addSubview: _seekBar];
   [_seekBar release];
 
-  _beginButton = [self transportButtonWithTitle: @"|<"
-                                         action: @selector(gotoBeginning:)
-                                        toolTip: _(@"Go to Start (Home)")
-                                          width: 32];
-  _backButton = [self transportButtonWithTitle: @"<"
-                                        action: @selector(stepBackward:)
-                                       toolTip: _(@"Previous Frame (Left Arrow)")
-                                         width: 30];
-  _playButton = [self transportButtonWithTitle: _(@"Play")
-                                        action: @selector(togglePlayPause:)
-                                       toolTip: _(@"Play or Pause (Space)")
-                                         width: 60];
-  _forwardButton = [self transportButtonWithTitle: @">"
-                                           action: @selector(stepForward:)
-                                          toolTip: _(@"Next Frame (Right Arrow)")
-                                            width: 30];
-  _endButton = [self transportButtonWithTitle: @">|"
-                                       action: @selector(gotoEnd:)
-                                      toolTip: _(@"Go to End (End)")
-                                        width: 32];
-  _fullscreenButton = [self transportButtonWithTitle: _(@"Full Screen")
-                                              action: @selector(toggleFullscreen:)
-                                             toolTip: _(@"Full Screen (Shift Command F)")
-                                               width: kFullscreenButtonWidth];
+  _beginButton = [self transportButtonWithIcon: @"go-start"
+                                         title: _(@"Go to Start")
+                                        action: @selector(gotoBeginning:)
+                                       toolTip: _(@"Go to Start (Home)")
+                                         width: kTransportButtonWidth];
+  _backButton = [self transportButtonWithIcon: @"step-back"
+                                        title: _(@"Previous Frame")
+                                       action: @selector(stepBackward:)
+                                      toolTip: _(@"Previous Frame (Left Arrow)")
+                                        width: kTransportButtonWidth];
+  _playButton = [self transportButtonWithIcon: @"viewer-play"
+                                        title: _(@"Play")
+                                       action: @selector(togglePlayPause:)
+                                      toolTip: _(@"Play or Pause (Space)")
+                                        width: kPlayButtonWidth];
+  _forwardButton = [self transportButtonWithIcon: @"step-forward"
+                                           title: _(@"Next Frame")
+                                          action: @selector(stepForward:)
+                                         toolTip: _(@"Next Frame (Right Arrow)")
+                                           width: kTransportButtonWidth];
+  _endButton = [self transportButtonWithIcon: @"go-end"
+                                       title: _(@"Go to End")
+                                      action: @selector(gotoEnd:)
+                                     toolTip: _(@"Go to End (End)")
+                                       width: kTransportButtonWidth];
+  _fullscreenButton = [self transportButtonWithIcon: @"fullscreen"
+                                              title: _(@"Full Screen")
+                                             action: @selector(toggleFullscreen:)
+                                            toolTip: _(@"Full Screen (Shift Command F)")
+                                              width: kTransportButtonWidth];
 
   _timeField = [self nonEditableLabelWithFrame:
-                         NSMakeRect(0, 3, kTimeFieldWidth, 18)];
+                         NSMakeRect(0, 5, kTimeFieldWidth, 18)];
+  [_timeField setAlignment: NSTextAlignmentLeft];
 
   _volumeSlider = [[NSSlider alloc]
     initWithFrame: NSMakeRect(0, 4, kVolumeSliderWidth, kButtonHeight)];
@@ -587,60 +616,51 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [self updateControlStates];
 }
 
+static void PlaceAt(NSView *view, CGFloat x)
+{
+  [view setFrameOrigin: NSMakePoint(floor(x), NSMinY([view frame]))];
+}
+
+/* The timecode on the left, the buttons in the middle under the picture, the
+ * volume and Full Screen on the right. What has no room beside the buttons is
+ * left out, the volume first, then the timecode. */
 - (void)relayoutTransportBarForWidth:(CGFloat)width
 {
-  CGFloat x = kEdgePadding;
-  NSRect frame = _beginButton.frame;
-  frame.origin.x = x;
-  _beginButton.frame = frame;
-  x += frame.size.width + 4;
+  NSArray<NSButton *> *buttons = @[ _beginButton, _backButton, _playButton,
+                                    _forwardButton, _endButton ];
+  CGFloat buttonsWidth = ([buttons count] - 1) * kTransportGap;
+  for (NSButton *button in buttons)
+    buttonsWidth += NSWidth([button frame]);
 
-  frame = _backButton.frame;
-  frame.origin.x = x;
-  _backButton.frame = frame;
-  x += frame.size.width + 4;
+  CGFloat timeWidth = NSWidth([_timeField frame]) + kControlGap;
+  CGFloat volumeWidth = NSWidth([_volumeSlider frame]) + kControlGap;
+  CGFloat left = kEdgePadding;
+  CGFloat right = width - kEdgePadding - NSWidth([_fullscreenButton frame]);
+  PlaceAt(_fullscreenButton, right);
+  right -= kControlGap;
 
-  frame = _playButton.frame;
-  frame.origin.x = x;
-  _playButton.frame = frame;
-  x += frame.size.width + 4;
-
-  frame = _forwardButton.frame;
-  frame.origin.x = x;
-  _forwardButton.frame = frame;
-  x += frame.size.width + 4;
-
-  frame = _endButton.frame;
-  frame.origin.x = x;
-  _endButton.frame = frame;
-
-  /* The right cluster packs from the right edge; what would reach into
-   * the play buttons is left out, the volume first, then the timecode. */
-  CGFloat leftLimit = NSMaxX(_endButton.frame) + kControlGap;
-  CGFloat right = width - kEdgePadding;
-  frame = _fullscreenButton.frame;
-  frame.origin.x = right - frame.size.width;
-  _fullscreenButton.frame = frame;
-  right = frame.origin.x - kControlGap;
-
-  CGFloat volumeWidth = NSWidth(_volumeSlider.frame) + kControlGap;
-  CGFloat timeWidth = NSWidth(_timeField.frame);
-  BOOL showVolume = right - volumeWidth - timeWidth >= leftLimit;
-  BOOL showTime = right - (showVolume ? volumeWidth : 0.0) - timeWidth >= leftLimit;
+  CGFloat room = right - left - buttonsWidth;
+  BOOL showVolume = room >= timeWidth + volumeWidth;
+  BOOL showTime = room >= timeWidth;
   [_volumeSlider setHidden: !showVolume];
   [_timeField setHidden: !showTime];
-
+  if (showTime)
+    {
+      PlaceAt(_timeField, left);
+      left += timeWidth;
+    }
   if (showVolume)
     {
-      frame = _volumeSlider.frame;
-      frame.origin.x = right - frame.size.width;
-      _volumeSlider.frame = frame;
-      right = frame.origin.x - kControlGap;
+      right -= volumeWidth;
+      PlaceAt(_volumeSlider, right + kControlGap);
     }
 
-  frame = _timeField.frame;
-  frame.origin.x = right - frame.size.width;
-  _timeField.frame = frame;
+  CGFloat x = MAX(left, MIN(right - buttonsWidth, (width - buttonsWidth) / 2));
+  for (NSButton *button in buttons)
+    {
+      PlaceAt(button, x);
+      x += NSWidth([button frame]) + kTransportGap;
+    }
 }
 
 /* Set In / Set Out on the left, Add on the right, label stretching in
@@ -667,7 +687,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   CGFloat labelW = _addToTimelineButton.frame.origin.x - kControlGap - labelX;
   if (labelW < 40)
     labelW = 40;
-  _rangeField.frame = NSMakeRect(labelX, 3, labelW, 18);
+  _rangeField.frame = NSMakeRect(labelX, 5, labelW, 18);
 }
 
 /* The bars are laid out again at every width: autoresizing alone slid the
@@ -749,6 +769,13 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   return _playTimer != nil;
 }
 
+- (void)showPlayButtonFor:(BOOL)playing
+{
+  [_playButton setTitle: playing ? _(@"Pause") : _(@"Play")];
+  [_playButton setImage: [VEIcon buttonIconNamed:
+                            playing ? @"viewer-pause" : @"viewer-play"]];
+}
+
 - (void)pausePlayback
 {
   /* Stepping and seeking pause too; only a real stop is announced. */
@@ -762,7 +789,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_engine stopAudioPlayback];
   [_playbackStartWall release];
   _playbackStartWall = nil;
-  _playButton.title = _(@"Play");
+  [self showPlayButtonFor: NO];
   if (_previewScale < 1.0)
     {
       /* A picture that stands still is looked at closely. */
@@ -795,7 +822,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   _playbackStartWall = [[NSDate alloc] init];
   [self updateProblem];
 
-  _playButton.title = _(@"Pause");
+  [self showPlayButtonFor: YES];
   _playedFrame = -1;
   _playedFollowers = 0.0;
   _previewScale = 1.0;
@@ -950,6 +977,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
     }
   _momentTime = seconds;
   _showsMoment = YES;
+  [self updateHint];
   /* One picture when the pointer rests or the events are worked off, not
    * one for every event. */
   if (_momentIsDue)
@@ -1000,6 +1028,7 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   if (!_showsMoment)
     return;
   [self forgetMoment];
+  [self updateHint];
   [self showPictureAtPosition: _position];
 }
 
@@ -1256,6 +1285,14 @@ NSString * const VEViewerPlaybackStateDidChangeNotification =
   [_seekBar setEnabled: hasContent];
   [_setInButton setEnabled: hasContent];
   [_setOutButton setEnabled: hasContent];
+  [self updateHint];
+}
+
+/* A new film is black; what to do with it stands in its place. */
+- (void)updateHint
+{
+  _frameView.hint = _sourceMode || _duration > 0.0 || _showsMoment ? nil :
+    _(@"The film is empty.\nDrag media into the timeline to begin.");
 }
 
 #pragma mark - Safe Areas

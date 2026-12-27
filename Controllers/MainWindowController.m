@@ -11,6 +11,7 @@
 #import "VEErrorPanel.h"
 #import "VEGlossary.h"
 #import "AppearanceMetrics.h"
+#import "VEIcon.h"
 
 #import <objc/message.h>
 #import "VEMediaBrowserView.h"
@@ -364,7 +365,7 @@ static const CGFloat kCascade = 22.0;
   CGFloat timelineStripHeight = timelineFrameSize.height;
   /* Zoom belongs next to what it zooms, not in the top toolbar a whole
    * window-height away from the timeline it controls. */
-  CGFloat zoomStripHeight = METRICS_BUTTON_HEIGHT + METRICS_SPACE_8 * 2;
+  CGFloat zoomStripHeight = METRICS_BUTTON_HEIGHT + METRICS_SPACE_8;
   CGFloat mainAreaHeight =
     contentBounds.size.height - timelineStripHeight - zoomStripHeight;
 
@@ -386,6 +387,8 @@ static const CGFloat kCascade = 22.0;
   [_contentSplitView setVertical: YES];
   [_contentSplitView setAutoresizingMask: NSViewHeightSizable | NSViewWidthSizable];
   [_contentSplitView setDelegate: self];
+  /* The dimple is wider than the divider and would be cut off. */
+  [_contentSplitView setDimpleImage: nil resetDividerThickness: NO];
 
   VEMediaBrowserView *browser = self.mediaBrowser;
   [browser setFrame: NSMakeRect(0, 0, browserWidth, mainAreaHeight)];
@@ -421,7 +424,7 @@ static const CGFloat kCascade = 22.0;
       NSMakeRect(0, 0, contentBounds.size.width, timelineFrameSize.height)];
   [timelineScrollView setHasHorizontalScroller: YES];
   [timelineScrollView setHasVerticalScroller: YES];
-  [timelineScrollView setAutohidesScrollers: NO];
+  [timelineScrollView setAutohidesScrollers: YES];
   [timelineScrollView setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
 
   [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
@@ -448,9 +451,9 @@ static const CGFloat kCascade = 22.0;
   NSView *strip = [[NSView alloc] initWithFrame: NSMakeRect(0, y, width, height)];
   [strip setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
 
-  CGFloat buttonWidth = 28;
+  CGFloat buttonWidth = METRICS_BUTTON_HEIGHT;
   CGFloat sliderWidth = 120;
-  CGFloat gap = METRICS_SPACE_8;
+  CGFloat gap = 4;
   CGFloat controlY = (height - METRICS_BUTTON_HEIGHT) / 2;
 
   CGFloat zoomInX = width - METRICS_SPACE_8 - buttonWidth;
@@ -460,9 +463,9 @@ static const CGFloat kCascade = 22.0;
   NSButton *zoomOutButton = [[NSButton alloc] initWithFrame:
     NSMakeRect(zoomOutX, controlY, buttonWidth, METRICS_BUTTON_HEIGHT)];
   [zoomOutButton setButtonType: NSMomentaryLightButton];
-  [zoomOutButton setBezelStyle: NSRegularSquareBezelStyle];
+  [zoomOutButton setBordered: NO];
   [zoomOutButton setTitle: @""];
-  [zoomOutButton setImage: [self toolbarIconNamed: @"zoomout"]];
+  [zoomOutButton setImage: [VEIcon buttonIconNamed: @"zoomout"]];
   [zoomOutButton setImagePosition: NSImageOnly];
   [zoomOutButton setToolTip: _(@"Zoom out of the timeline")];
   [zoomOutButton setTarget: self];
@@ -488,9 +491,9 @@ static const CGFloat kCascade = 22.0;
   NSButton *zoomInButton = [[NSButton alloc] initWithFrame:
     NSMakeRect(zoomInX, controlY, buttonWidth, METRICS_BUTTON_HEIGHT)];
   [zoomInButton setButtonType: NSMomentaryLightButton];
-  [zoomInButton setBezelStyle: NSRegularSquareBezelStyle];
+  [zoomInButton setBordered: NO];
   [zoomInButton setTitle: @""];
-  [zoomInButton setImage: [self toolbarIconNamed: @"zoomin"]];
+  [zoomInButton setImage: [VEIcon buttonIconNamed: @"zoomin"]];
   [zoomInButton setImagePosition: NSImageOnly];
   [zoomInButton setToolTip: _(@"Zoom into the timeline")];
   [zoomInButton setTarget: self];
@@ -669,37 +672,11 @@ static const CGFloat kCascade = 22.0;
 
 #pragma mark - Toolbar Actions
 
-- (NSImage *)toolbarIconNamed:(NSString *)name
-{
-  static NSMutableDictionary *iconCache = nil;
-  if (iconCache == nil)
-    iconCache = [[NSMutableDictionary alloc] init];
-
-  NSImage *img = iconCache[name];
-  if (img != nil)
-    return img;
-
-  NSString *path = [[NSBundle mainBundle] pathForResource: name
-                                                   ofType: @"png"
-                                              inDirectory: @"Icons"];
-  /* The icons ship inside the bundle, so a missing or unreadable one is a
-   * packaging bug that must not silently yield a blank toolbar item. */
-  if (path == nil)
-    [NSException raise: NSInternalInconsistencyException
-                format: @"Toolbar icon %@ is missing from the bundle", name];
-  img = [[[NSImage alloc] initWithContentsOfFile: path] autorelease];
-  if (img == nil)
-    [NSException raise: NSInternalInconsistencyException
-                format: @"Toolbar icon %@ cannot be read", name];
-  iconCache[name] = img;
-  return img;
-}
-
 /* A plain image toolbar item has no on/off look, so the icon and tooltip
  * themselves carry the snapping state. */
 - (void)showSnappingState:(BOOL)enabled onToolbarItem:(NSToolbarItem *)item
 {
-  item.image = [self toolbarIconNamed: enabled ? @"snap" : @"snap-off"];
+  item.image = [VEIcon toolbarIconNamed: enabled ? @"snap" : @"snap-off"];
   item.toolTip = enabled ? _(@"Clip snapping is on - click to turn it off")
                          : _(@"Clip snapping is off - click to turn it on");
 }
@@ -725,7 +702,7 @@ static const CGFloat kCascade = 22.0;
     return;
   BOOL playing = [_viewerController isPlaying];
   self.playToolbarItem.label = playing ? _(@"Pause") : _(@"Play");
-  self.playToolbarItem.image = [self toolbarIconNamed: playing ? @"pause" : @"play"];
+  self.playToolbarItem.image = [VEIcon toolbarIconNamed: playing ? @"pause" : @"play"];
 }
 
 - (void)importMedia:(id)sender
@@ -1041,14 +1018,14 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(importMedia:);
       item.paletteLabel = _(@"Import Media");
       item.toolTip = _(@"Import media files into the library");
-      item.image = [self toolbarIconNamed: @"import"];
+      item.image = [VEIcon toolbarIconNamed: @"import"];
     }
   else if ([itemIdentifier isEqualToString: @"Play"])
     {
       item.action = @selector(toggleTimelinePlayback:);
       item.paletteLabel = _(@"Play / Pause");
       item.toolTip = _(@"Play or pause the timeline");
-      item.image = [self toolbarIconNamed: @"play"];
+      item.image = [VEIcon toolbarIconNamed: @"play"];
       self.playToolbarItem = item;
     }
   else if ([itemIdentifier isEqualToString: @"Split"])
@@ -1056,35 +1033,35 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(splitAtPlayhead:);
       item.paletteLabel = _(@"Split at Playhead");
       item.toolTip = [VEGlossary explanationOfTerm: _(@"Split")];
-      item.image = [self toolbarIconNamed: @"split"];
+      item.image = [VEIcon toolbarIconNamed: @"split"];
     }
   else if ([itemIdentifier isEqualToString: @"Speed"])
     {
       item.action = @selector(showSpeedMenu:);
       item.paletteLabel = _(@"Speed");
       item.toolTip = [VEGlossary explanationOfTerm: _(@"Speed")];
-      item.image = [self toolbarIconNamed: @"speed"];
+      item.image = [VEIcon toolbarIconNamed: @"speed"];
     }
   else if ([itemIdentifier isEqualToString: @"Export"])
     {
       item.action = @selector(showExportPanel:);
       item.paletteLabel = _(@"Export...");
       item.toolTip = _(@"Save the film as a video file");
-      item.image = [self toolbarIconNamed: @"export"];
+      item.image = [VEIcon toolbarIconNamed: @"export"];
     }
   else if ([itemIdentifier isEqualToString: @"Title"])
     {
       item.action = @selector(addTitle:);
       item.paletteLabel = _(@"Add Title");
       item.toolTip = _(@"Add a title clip to the timeline");
-      item.image = [self toolbarIconNamed: @"title"];
+      item.image = [VEIcon toolbarIconNamed: @"title"];
     }
   else if ([itemIdentifier isEqualToString: @"Transition"])
     {
       item.action = @selector(addTransition:);
       item.paletteLabel = _(@"Add Transition");
       item.toolTip = [VEGlossary explanationOfTerm: _(@"Transition")];
-      item.image = [self toolbarIconNamed: @"transition"];
+      item.image = [VEIcon toolbarIconNamed: @"transition"];
     }
   else if ([itemIdentifier isEqualToString: @"Snap"])
     {
@@ -1102,21 +1079,21 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
       item.action = @selector(toggleInspector:);
       item.paletteLabel = _(@"Toggle Inspector");
       item.toolTip = _(@"Show or hide the inspector panel");
-      item.image = [self toolbarIconNamed: @"inspector"];
+      item.image = [VEIcon toolbarIconNamed: @"inspector"];
     }
   else if ([itemIdentifier isEqualToString: @"MuteAll"])
     {
       item.action = @selector(muteAllTracks:);
       item.paletteLabel = _(@"Mute All");
       item.toolTip = _(@"Mute all tracks");
-      item.image = [self toolbarIconNamed: @"mute"];
+      item.image = [VEIcon toolbarIconNamed: @"mute"];
     }
   else if ([itemIdentifier isEqualToString: @"SoloAll"])
     {
       item.action = @selector(soloAllTracks:);
       item.paletteLabel = _(@"Solo All");
       item.toolTip = _(@"Turn solo on or off for all tracks");
-      item.image = [self toolbarIconNamed: @"solo"];
+      item.image = [VEIcon toolbarIconNamed: @"solo"];
     }
 
   return [item autorelease];

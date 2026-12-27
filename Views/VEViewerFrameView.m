@@ -5,6 +5,7 @@
  */
 
 #import "VEViewerFrameView.h"
+#import "AppearanceMetrics.h"
 #import "VEMediaDrop.h"
 #import "VESpectrumView.h"
 
@@ -15,6 +16,7 @@ enum { kVESpectrumBandCount = 16 };
   NSImage *_frameImage;
   VESpectrumView *_spectrumView;
   VESafeAreaMode _safeAreaMode;
+  NSString *_hint;
   __unsafe_unretained id _keyTarget;
   __unsafe_unretained id <VEViewerDropTarget> _dropTarget;
   BOOL _dropActive;
@@ -67,6 +69,20 @@ enum { kVESpectrumBandCount = 16 };
   if (_safeAreaMode == mode)
     return;
   _safeAreaMode = mode;
+  [self setNeedsDisplay: YES];
+}
+
+- (NSString *)hint
+{
+  return _hint;
+}
+
+- (void)setHint:(NSString *)hint
+{
+  if (_hint == hint || [_hint isEqualToString: hint])
+    return;
+  [_hint release];
+  _hint = [hint copy];
   [self setNeedsDisplay: YES];
 }
 
@@ -204,6 +220,28 @@ enum { kVESpectrumBandCount = 16 };
   [self drawPicture];
   if (_dropActive)
     [self drawDropMark];
+  else if (_hint != nil)
+    [self drawHint];
+}
+
+- (void)drawHint
+{
+  NSMutableParagraphStyle *centered =
+    [[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease];
+  [centered setAlignment: NSCenterTextAlignment];
+  NSDictionary *attributes = @{
+    NSFontAttributeName: METRICS_FONT_SYSTEM_REGULAR_13,
+    NSForegroundColorAttributeName:
+      [NSColor colorWithCalibratedWhite: 0.65 alpha: 1.0],
+    NSParagraphStyleAttributeName: centered
+  };
+  NSRect bounds = [self bounds];
+  CGFloat height = [_hint sizeWithAttributes: attributes].height;
+  [_hint drawInRect: NSMakeRect(METRICS_SPACE_8,
+                                floor(NSMidY(bounds) - height / 2.0),
+                                NSWidth(bounds) - 2.0 * METRICS_SPACE_8,
+                                height)
+     withAttributes: attributes];
 }
 
 - (void)drawPicture
@@ -305,6 +343,7 @@ enum { kVESpectrumBandCount = 16 };
 {
   [self unregisterDraggedTypes];
   [_frameImage release];
+  [_hint release];
   [super dealloc];
 }
 

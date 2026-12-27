@@ -4,15 +4,16 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The viewer's transport row was laid out once; in a narrow viewer the
- * timecode, the volume slider and Full Screen slid over the play buttons.
- * Whatever the width, the controls on the right must start to the right of
- * the buttons on the left; what does not fit is hidden, the volume first.
+/* The viewer's transport row: the timecode on the left, the play buttons in
+ * the middle under the picture, the volume and Full Screen on the right.
+ * Whatever the width, nothing covers the play buttons; what does not fit is
+ * hidden, the volume first.
  * Needs DISPLAY: the controls are real AppKit views. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "ViewerController.h"
+#import "VEViewerFrameView.h"
 
 @interface ViewerController (TransportButtonAccess)
 - (NSButton *)transportButtonWithTitle:(NSString *)title
@@ -21,17 +22,24 @@
                                  width:(CGFloat)width;
 @end
 
-/* Leftmost x of the visible controls of the right cluster. */
-static CGFloat RightClusterStart(ViewerController *viewer)
+static BOOL ButtonsAreFree(ViewerController *viewer)
 {
-  CGFloat start = CGFLOAT_MAX;
+  NSRect buttons = NSZeroRect;
+  for (NSString *key in @[ @"beginButton", @"backButton", @"playButton",
+                           @"forwardButton", @"endButton" ])
+    {
+      NSRect frame = [[viewer valueForKey: key] frame];
+      if (NSIntersectsRect(frame, buttons))
+        return NO;
+      buttons = NSUnionRect(buttons, frame);
+    }
   for (NSString *key in @[ @"timeField", @"volumeSlider", @"fullscreenButton" ])
     {
       NSView *control = [viewer valueForKey: key];
-      if (![control isHidden])
-        start = MIN(start, NSMinX([control frame]));
+      if (![control isHidden] && NSIntersectsRect([control frame], buttons))
+        return NO;
     }
-  return start;
+  return NSMinX(buttons) >= 0.0;
 }
 
 int main(void)
@@ -41,23 +49,32 @@ int main(void)
 
   ViewerController *viewer = [[ViewerController alloc] init];
   NSView *view = [viewer view];
-  NSView *endButton = [viewer valueForKey: @"endButton"];
   NSView *volume = [viewer valueForKey: @"volumeSlider"];
+  NSView *time = [viewer valueForKey: @"timeField"];
+  NSButton *play = [viewer valueForKey: @"playButton"];
 
   [view setFrameSize: NSMakeSize(900, 400)];
-  PASS(![volume isHidden], "a wide viewer shows the volume slider");
-  PASS(RightClusterStart(viewer) >= NSMaxX([endButton frame]),
-       "and nothing on the right covers the play buttons");
+  PASS(![volume isHidden] && ![time isHidden],
+       "a wide viewer shows the timecode and the volume slider");
+  PASS(ButtonsAreFree(viewer), "and nothing covers the play buttons");
+  PASS(fabs(NSMidX([play frame]) - 450.0) <= 1.0,
+       "Play is in the middle under the picture (%g)", NSMidX([play frame]));
+  PASS([play image] != nil && [play imagePosition] == NSImageOnly
+       && [[play title] length] > 0,
+       "it shows an icon and still has a name");
 
-  [view setFrameSize: NSMakeSize(400, 300)];
-  PASS(RightClusterStart(viewer) >= NSMaxX([endButton frame]),
-       "a narrow viewer keeps the right controls off the play buttons"
-       " (%.1f >= %.1f)", RightClusterStart(viewer),
-       NSMaxX([endButton frame]));
-  PASS([volume isHidden], "by hiding the volume slider");
+  [view setFrameSize: NSMakeSize(480, 300)];
+  PASS(ButtonsAreFree(viewer) && [volume isHidden] && ![time isHidden],
+       "a narrower viewer gives up the volume slider first");
+  [view setFrameSize: NSMakeSize(300, 300)];
+  PASS(ButtonsAreFree(viewer) && [time isHidden], "then the timecode");
 
   [view setFrameSize: NSMakeSize(900, 400)];
-  PASS(![volume isHidden], "which comes back when there is room again");
+  PASS(![volume isHidden] && ![time isHidden],
+       "both come back when there is room again");
+
+  VEViewerFrameView *picture = [viewer valueForKey: @"frameView"];
+  PASS([picture.hint length] > 0, "an empty film says how to begin");
 
   /* A translated title longer than the width a button was planned for
    * (German "Hinzufuegen" for Add) widens the button instead of being cut. */

@@ -29,6 +29,9 @@ typedef NS_ENUM(NSInteger, VESafeAreaMode) {
 @property (nonatomic, retain) NSImage *frameImage;
 @property (nonatomic, readonly) VESpectrumView *spectrumView;
 @property (nonatomic, assign) VESafeAreaMode safeAreaMode;
+
+/* Written over the picture while there is none to see; nil for nothing. */
+@property (nonatomic, copy) NSString *hint;
 /* Weak; receives stepBackward:/stepForward: for Left/Right arrow keys
  * while the frame view is first responder. */
 @property (nonatomic, assign) id keyTarget;
