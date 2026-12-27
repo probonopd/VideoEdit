@@ -16,7 +16,8 @@ static const CGFloat kInspectorWidth = 294.0;
 static const CGFloat kMargin = 8.0;
 static const CGFloat kHeaderHeight = 20.0;
 static const CGFloat kSectionGap = 12.0;
-static const CGFloat kResetWidth = 92.0;
+static const CGFloat kResetHeight = 17.0;
+static const CGFloat kLineScroll = 24.0;
 static const CGFloat kResetGap = 8.0;
 
 static NSString * const kOpenSectionsKey = @"InspectorOpenSections";
@@ -116,13 +117,21 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
 - (void)showForClips:(NSArray<VEClip *> *)clips
 {
   /* What was typed belongs to the clips shown so far. */
-  if (![[clips valueForKey: @"uniqueID"]
-         isEqual: [_clips ?: @[] valueForKey: @"uniqueID"]])
-    [self finishTyping];
+  BOOL others = ![[clips valueForKey: @"uniqueID"]
+                   isEqual: [_clips ?: @[] valueForKey: @"uniqueID"]];
+  if (others)
+    {
+      [self finishTyping];
+    }
   NSArray *copy = [clips copy];
   [_clips release];
   _clips = copy;
   [self refresh];
+  if (others)
+    {
+      [_contentView scrollPoint:
+        NSMakePoint(0.0, NSMaxY([_contentView bounds]))];
+    }
 }
 
 - (NSArray<VEClip *> *)shownClips
@@ -160,9 +169,36 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   return nil;
 }
 
-- (void)playheadDidMove
+/* Follows every frame of the playback, so only the rows that keyframes can
+ * change are asked. */
+- (void)playheadDidMove:(NSNotification *)notification
 {
-  [self showValuesExceptIn: nil];
+  (void)notification;
+  for (VEInspectorSection *section in _sections)
+    {
+      if (_headers[section.identifier] == nil || ![self isOpen: section])
+        {
+          continue;
+        }
+      for (VEInspectorRow *row in section.rows)
+        {
+          if (row.reasonAgainst != nil)
+            {
+              [row showValue: [self commonValueOfRow: row] exceptIn: nil];
+              [self showReasonAgainstRow: row];
+            }
+        }
+    }
+}
+
+- (void)showReasonAgainstRow:(VEInspectorRow *)row
+{
+  NSString *reason = nil;
+  for (id target in [self targets])
+    {
+      reason = reason ?: row.reasonAgainst(target);
+    }
+  [row showReasonAgainst: reason];
 }
 
 - (void)finishTyping
@@ -322,11 +358,19 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
         {
           if (row.value != nil)
             [row showValue: [self commonValueOfRow: row] exceptIn: control];
+          if (row.reasonAgainst != nil)
+            {
+              [self showReasonAgainstRow: row];
+            }
           resettable = resettable || ![self rowIsAtDefault: row];
         }
       NSArray<NSView *> *header = _headers[section.identifier];
       if ([header count] > VEInspectorHeaderReset)
-        [(NSButton *)header[VEInspectorHeaderReset] setEnabled: resettable];
+        {
+          /* A row of dimmed buttons down the side says nothing. */
+          [(NSButton *)header[VEInspectorHeaderReset] setEnabled: resettable];
+          [header[VEInspectorHeaderReset] setHidden: !resettable];
+        }
     }
 }
 
@@ -629,6 +673,7 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
   [_panel setHasVerticalScroller: YES];
   [_panel setHasHorizontalScroller: NO];
   [_panel setAutohidesScrollers: YES];
+  [_panel setVerticalLineScroll: kLineScroll];
   [_panel setBackgroundColor: [NSColor windowBackgroundColor]];
   /* The split view gives the pane less width than requested (its dividers
    * take a share), so the scroll view follows the pane's width; otherwise
@@ -709,7 +754,11 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
         NSButton *reset = [self addHeaderButtonWithTitle: _(@"Reset")
                                       action: @selector(resetSection:)];
         [reset setBezelStyle: [VELook pushButtonBezelStyle]];
-        [reset setFont: [NSFont systemFontOfSize: 10]];
+        [[reset cell] setControlSize: NSSmallControlSize];
+        [reset setFont: [NSFont systemFontOfSize:
+          [NSFont systemFontSizeForControlSize: NSSmallControlSize]]];
+        [reset sizeToFit];
+        [reset setHidden: YES];
         [reset setToolTip:
           _(@"Set everything in this section back to how it was at first")];
         [views addObject: reset];
@@ -776,10 +825,13 @@ typedef NS_ENUM(NSUInteger, VEInspectorHeaderPart)
           CGFloat titleWidth = width;
           if ([header count] > VEInspectorHeaderReset)
             {
-              titleWidth -= kResetWidth;
+              CGFloat resetWidth =
+                NSWidth([header[VEInspectorHeaderReset] frame]);
+              titleWidth -= resetWidth;
               [header[VEInspectorHeaderReset] setFrame:
-                NSMakeRect(kMargin + titleWidth, y, kResetWidth,
-                           kHeaderHeight)];
+                NSMakeRect(kMargin + titleWidth,
+                           y + floor((kHeaderHeight - kResetHeight) / 2.0),
+                           resetWidth, kResetHeight)];
               titleWidth -= kResetGap;
             }
           /* No wider than the title: what a button without a border clears

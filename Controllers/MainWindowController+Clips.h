@@ -20,6 +20,9 @@ enum
 
 - (void)setClipSpeed:(id)sender;
 - (void)showSpeedDialog:(id)sender;
+- (void)goToPreviousKeyframe:(id)sender;
+- (void)goToNextKeyframe:(id)sender;
+- (void)removeKeyframe:(id)sender;
 - (void)toggleClipReversed:(id)sender;
 - (void)toggleClipKeepsPitch:(id)sender;
 

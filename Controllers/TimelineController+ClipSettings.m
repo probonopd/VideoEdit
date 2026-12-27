@@ -92,6 +92,60 @@ static void RemoveNormalize(VEClip *clip)
   [self refreshAfterModelChange: self];
 }
 
+#pragma mark - Keyframes
+
+- (NSNumber *)keyframeInDirection:(NSInteger)direction
+{
+  NSArray<VEClip *> *selected = [self.timelineView selectedClips];
+  if ([selected count] != 1)
+    {
+      return nil;
+    }
+  VEClip *clip = selected[0];
+  double now = [self playheadTime];
+  double near = 0.5 / self.document.project.settings.fps;
+  NSNumber *found = nil;
+  for (NSNumber *time in [clip keyframeTimes])
+    {
+      double at = clip.timelineStart + [time doubleValue];
+      if (direction == 0 ? fabs(at - now) < near
+          : direction > 0 ? at > now + near : at < now - near)
+        {
+          found = @(at);
+          if (direction >= 0)
+            {
+              break;
+            }
+        }
+    }
+  return found;
+}
+
+- (void)goToKeyframeInDirection:(NSInteger)direction
+{
+  NSNumber *time = [self keyframeInDirection: direction];
+  if (time != nil)
+    {
+      [self movePlayheadTo: [time doubleValue]];
+    }
+}
+
+- (void)removeKeyframeAtPlayhead
+{
+  NSNumber *time = [self keyframeInDirection: 0];
+  if (time == nil)
+    {
+      return;
+    }
+  double near = 0.5 / self.document.project.settings.fps;
+  [self changeClips: [self.timelineView selectedClips]
+              named: _(@"Remove Keyframe")
+           mutation: ^(VEClip *clip) {
+    [clip removeKeyframesNear: [time doubleValue] - clip.timelineStart
+                       within: near];
+  }];
+}
+
 #pragma mark - Speed
 
 - (void)changeSpeedForSelectedClips:(double)speed

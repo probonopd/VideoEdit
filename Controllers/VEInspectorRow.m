@@ -120,7 +120,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
 @synthesize defaultValue = _defaultValue, reset = _reset;
 @synthesize minimum = _minimum, maximum = _maximum, lowest = _lowest;
 @synthesize highest = _highest, format = _format, logarithmic = _logarithmic;
-@synthesize choices = _choices;
+@synthesize choices = _choices, reasonAgainst = _reasonAgainst;
 @synthesize labelField = _labelField, slider = _slider, field = _field;
 @synthesize popup = _popup, button = _button, textView = _textView;
 
@@ -197,6 +197,7 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
   [_intercept release];
   [_defaultValue release];
   [_reset release];
+  [_reasonAgainst release];
   [_format release];
   [_choices release];
   [super dealloc];
@@ -506,6 +507,16 @@ static CGFloat HeightOfText(NSString *text, NSFont *font, CGFloat width)
     [_labelField setStringValue: value ?: @""];
   if (_textView != nil && ![[_textView string] isEqualToString: value ?: @""])
     [_textView setString: value ?: @""];
+}
+
+- (void)showReasonAgainst:(NSString *)reason
+{
+  NSControl *controls[] = { _slider, _field, _popup, _button };
+  for (int i = 0; i < 4; i++)
+    {
+      [controls[i] setEnabled: _enabled && reason == nil];
+      [controls[i] setToolTip: reason ?: _toolTip];
+    }
 }
 
 - (BOOL)fieldWasEdited

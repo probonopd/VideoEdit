@@ -156,6 +156,15 @@ typedef NS_ENUM(NSInteger, VEBlendMode) {
  * them, such as how their values travel between keys. */
 - (NSArray<VEKeyframes *> *)allKeyframeTracks;
 
+/* The times, counted from the start of the clip and in order, at which the
+ * volume, the opacity, the size or the place has a key. A size or place that
+ * holds for the whole clip is kept as one key at its start; that is a
+ * setting and not listed. */
+- (NSArray<NSNumber *> *)keyframeTimes;
+
+/* Takes away all of those keys that are less than a distance from a time. */
+- (void)removeKeyframesNear:(double)time within:(double)distance;
+
 /* Speed ramping keyframes (SPEC 18). When empty, clip.speed is constant.
  * When populated, speed varies over time according to the keyframes. */
 @property (nonatomic, readonly, strong) NSMutableArray<VESpeedKeyframe *> *speedKeyframes;

@@ -71,6 +71,10 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 @property (nonatomic, copy) void (^moveUp)(id sender);
 @property (nonatomic, copy) void (^moveDown)(id sender);
 
+/* Why a target cannot be changed at this moment, or nil. It dims the row and
+ * stands in the place of its tooltip. */
+@property (nonatomic, copy) NSString *(^reasonAgainst)(id target);
+
 /* What Reset goes back to; nil when there is nothing to go back to. */
 @property (nonatomic, retain) id defaultValue;
 /* Reset when it takes more than changing to the default value. */
@@ -133,6 +137,9 @@ typedef NS_ENUM(NSInteger, VEInspectorRowKind)
 /* Shows a value; nil means that the targets differ. The control the user
  * is moving stays as it is. */
 - (void)showValue:(id)value exceptIn:(id)control;
+
+/* Dims the controls and says why, or with nil brings them back. */
+- (void)showReasonAgainst:(NSString *)reason;
 
 /* What a control now says, or nil when it makes no sense or nothing was
  * typed. */

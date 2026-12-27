@@ -2779,6 +2779,35 @@ NSString * const VETimelinePlayheadDidMoveNotification =
   [NSGraphicsContext restoreGraphicsState];
 }
 
+/* A diamond along the lower edge for each time at which the clip has a
+ * keyframe. */
+- (void)drawKeyframesOfClip:(VEClip *)clip inRect:(NSRect)inner
+{
+  static const CGFloat kHalf = 3.5;
+  double length = [clip timelineDuration];
+  CGFloat y = NSMaxY(inner) - kHalf - 3.0;
+  for (NSNumber *time in [clip keyframeTimes])
+    {
+      double at = [time doubleValue];
+      if (at < 0.0 || at > length + 1.0e-6)
+        {
+          continue;
+        }
+      CGFloat x = NSMinX(inner) + at / length * NSWidth(inner);
+      x = MAX(NSMinX(inner) + kHalf + 1.0, MIN(NSMaxX(inner) - kHalf - 1.0, x));
+      NSBezierPath *diamond = [NSBezierPath bezierPath];
+      [diamond moveToPoint: NSMakePoint(x - kHalf, y)];
+      [diamond lineToPoint: NSMakePoint(x, y - kHalf)];
+      [diamond lineToPoint: NSMakePoint(x + kHalf, y)];
+      [diamond lineToPoint: NSMakePoint(x, y + kHalf)];
+      [diamond closePath];
+      [[NSColor whiteColor] setFill];
+      [diamond fill];
+      [[NSColor blackColor] setStroke];
+      [diamond stroke];
+    }
+}
+
 - (void)drawClip:(VEClip *)clip rect:(NSRect)rect kind:(VETrackKind)kind
 {
   BOOL selected = [_selectedClipIDs containsObject: clip.uniqueID];
@@ -2889,11 +2918,13 @@ NSString * const VETimelinePlayheadDidMoveNotification =
          withAttributes: labelAttributes];
     }
 
+  [self drawKeyframesOfClip: clip inRect: inner];
+
   if (selected || contrast)
     {
-      [(contrast && selected ? [NSColor yellowColor] : [NSColor whiteColor])
-        setStroke];
-      CGFloat width = contrast ? (selected ? 3.0 : 1.0) : 1.5;
+      /* White is lost on a waveform and on bright pictures. */
+      [(selected ? [NSColor yellowColor] : [NSColor whiteColor]) setStroke];
+      CGFloat width = contrast ? (selected ? 3.0 : 1.0) : 2.0;
       NSBezierPath *outline = [NSBezierPath
         bezierPathWithRoundedRect: NSInsetRect(inner, width / 2, width / 2)
                             xRadius: 4 yRadius: 4];

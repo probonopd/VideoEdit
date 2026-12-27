@@ -29,6 +29,7 @@
 #import "VEEffectCatalog.h"
 #import "VETrack.h"
 #import "VETransitionModel.h"
+#import "TimelineController+ClipSettings.h"
 #import "VEKeyframes.h"
 #import "VECommandStack.h"
 #import "VEProjectSettings.h"
@@ -533,6 +534,38 @@ static void testKeyframes(VideoDocument *document, VEClip *clip)
   [clip.opacityKeyframes removeValueAtTime: 0.0];
   [clip.opacityKeyframes removeValueAtTime: 1.0];
   letItFollow();
+
+  /* Keyframes are set at the playhead. */
+  TimelineController *timeline = document.timelineController;
+  NSButton *box = [inspector rowNamed: @"opacityKeyframes"].button;
+  [timeline movePlayheadTo: clip.timelineEnd + 1.0];
+  letItFollow();
+  PASS(![box isEnabled] && [[box toolTip] rangeOfString: @"playhead"].location
+         != NSNotFound,
+       "beside the clip no keyframe can be set, and the reason is given");
+  [timeline movePlayheadTo: clip.timelineStart + 1.0];
+  letItFollow();
+  PASS([box isEnabled], "inside the clip it can");
+  [clip.opacityKeyframes setValue: 0.0 atTime: 0.5];
+  [clip.opacityKeyframes setValue: 1.0 atTime: 2.0];
+  [clip.scaleKeyframes setValue: 1.0 atTime: 0.0];
+  PASS([[clip keyframeTimes] count] == 2,
+       "a size for the whole clip is no keyframe");
+  [clip.scaleKeyframes removeValueAtTime: 0.0];
+  [timeline goToKeyframeInDirection: 1];
+  PASS(fabs([timeline playheadTime] - clip.timelineStart - 2.0) < 1.0e-6,
+       "the playhead goes to the next keyframe");
+  PASS([timeline keyframeInDirection: 1] == nil, "after which there is none");
+  [timeline goToKeyframeInDirection: -1];
+  PASS(fabs([timeline playheadTime] - clip.timelineStart - 0.5) < 1.0e-6,
+       "and back to the one before");
+  [timeline removeKeyframeAtPlayhead];
+  PASS([[clip keyframeTimes] isEqual: @[ @2.0 ]], "which can be removed");
+  [document.commandStack undo];
+  PASS([[clip keyframeTimes] count] == 2, "and comes back with Undo");
+  [clip.opacityKeyframes removeValueAtTime: 0.5];
+  [clip.opacityKeyframes removeValueAtTime: 2.0];
+  letItFollow();
 }
 
 static NSString *noteInClipSection(void)
@@ -540,7 +573,8 @@ static NSString *noteInClipSection(void)
   for (VEInspectorSection *section in [inspector sections])
     if ([section.identifier isEqualToString: @"clip"])
       for (VEInspectorRow *row in section.rows)
-        if (row.kind == VEInspectorRowNote)
+        if (row.kind == VEInspectorRowNote
+            && ![row.identifier isEqualToString: @"clip.name"])
           return row.label;
   return nil;
 }

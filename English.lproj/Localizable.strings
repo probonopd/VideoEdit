@@ -132,12 +132,9 @@
 "File" = "File";
 "File: %@" = "File: %@";
 "Filter the library by name" = "Filter the library by name";
-"Find Clip" = "Find Clip";
 "Find clip by name..." = "Find clip by name...";
 "Flip Horizontally" = "Flip Horizontally";
 "Flip Vertically" = "Flip Vertically";
-"Focus Media Browser" = "Focus Media Browser";
-"Focus Timeline" = "Focus Timeline";
 "Font:" = "Font:";
 "Format:" = "Format:";
 "Frame Rate:" = "Frame Rate:";
@@ -307,7 +304,6 @@
 "Set Volume" = "Set Volume";
 "Shape Mask" = "Shape Mask";
 "Sharpen" = "Sharpen";
-"Show Inspector" = "Show Inspector";
 "Show or hide the inspector panel" = "Show or hide the inspector panel";
 "Size" = "Size";
 "Small" = "Small";
@@ -384,7 +380,6 @@
 "Title Text" = "Title Text";
 "Title Track" = "Title Track";
 "Toggle Inspector" = "Toggle Inspector";
-"Toggle Snapping" = "Toggle Snapping";
 "Top Left" = "Top Left";
 "Top Right" = "Top Right";
 "Track Gain" = "Track Gain";
@@ -1591,3 +1586,14 @@
 "about %.1f hours" = "about %.1f hours";
 "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use" = "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use";
 "The film is empty. Drag media into the timeline to begin." = "The film is empty. Drag media into the timeline to begin.";
+"New Project..." = "New Project...";
+"Find Clip..." = "Find Clip...";
+"Go to Media Library" = "Go to Media Library";
+"Go to Timeline" = "Go to Timeline";
+"Previous Keyframe" = "Previous Keyframe";
+"Next Keyframe" = "Next Keyframe";
+"Remove Keyframe" = "Remove Keyframe";
+"There is no keyframe before the playhead in the selected clip." = "There is no keyframe before the playhead in the selected clip.";
+"There is no keyframe after the playhead in the selected clip." = "There is no keyframe after the playhead in the selected clip.";
+"Select a clip and put the playhead on one of its keyframes." = "Select a clip and put the playhead on one of its keyframes.";
+"Put the playhead inside the clip first. Keyframes are set where the playhead is." = "Put the playhead inside the clip first. Keyframes are set where the playhead is.";

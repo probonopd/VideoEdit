@@ -187,8 +187,8 @@ int main(void)
     @"Add Title": @"y",
     @"Add Transition...": @"t",
     @"Play/Pause": @"l",
-    @"Show Inspector": @"I",
-    @"Focus Media Browser": @"B"
+    @"Inspector": @"I",
+    @"Go to Media Library": @"B"
   };
   for (NSString *title in expected)
     {

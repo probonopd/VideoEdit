@@ -707,6 +707,37 @@ static void ReadKeyframes(id plist, VEKeyframes **keyframes)
             _positionYKeyframes, _scaleKeyframes, _rotationKeyframes ];
 }
 
+- (NSArray<NSNumber *> *)keyframeTimes
+{
+  NSMutableSet<NSNumber *> *times = [NSMutableSet set];
+  for (VEKeyframes *keys in [self allKeyframeTracks])
+    {
+      NSArray<NSNumber *> *own = [keys keyTimes];
+      BOOL placement = keys != _volumeKeyframes && keys != _opacityKeyframes;
+      if (placement && [own count] == 1
+          && [own[0] doubleValue] <= 1.0e-6)
+        {
+          continue;
+        }
+      [times addObjectsFromArray: own];
+    }
+  return [[times allObjects] sortedArrayUsingSelector: @selector(compare:)];
+}
+
+- (void)removeKeyframesNear:(double)time within:(double)distance
+{
+  for (VEKeyframes *keys in [self allKeyframeTracks])
+    {
+      for (NSNumber *key in [keys keyTimes])
+        {
+          if (fabs([key doubleValue] - time) < distance)
+            {
+              [keys removeValueAtTime: [key doubleValue]];
+            }
+        }
+    }
+}
+
 - (void)replaceSourceWithAssetID:(NSString *)newAssetID
 {
   /* The clip owns its asset reference; overwriting it without letting

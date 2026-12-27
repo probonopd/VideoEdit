@@ -233,6 +233,12 @@ static const double kCustomSpeed = 0.0;
     [section.rows addObject: [VEInspectorRow noteWithText:
       [NSString stringWithFormat: _(@"%lu clips selected"),
                 (unsigned long)[[self shownClips] count]]]];
+  else if (!clip.isTitleClip)
+    [section.rows addObject:
+      [VEInspectorRow rowWithIdentifier: @"clip.name"
+                                   kind: VEInspectorRowNote
+                                  label: [_document.project
+        assetWithID: clip.assetID].name ?: _(@"Media not found")]];
 
   /* A clip in the storyline sits where the clips before it end, so only
    * clips beside the storyline can be placed by hand. */
@@ -594,6 +600,17 @@ static const double kCustomSpeed = 0.0;
     [inspector removeKeysFrom: [clip valueForKey: track]];
     change(clip, neutral);
   };
+  row.reasonAgainst = ^NSString *(VEClip *clip) {
+    return [[clip valueForKey: track] isEmpty] ? nil
+      : [inspector reasonAgainstKeyInClip: clip];
+  };
+}
+
+/* A keyframe is set where the playhead stands, so it has to be in the clip. */
+- (NSString *)reasonAgainstKeyInClip:(VEClip *)clip
+{
+  return [self playheadInClip: clip] >= 0.0 ? nil
+    : _(@"Put the playhead inside the clip first. Keyframes are set where the playhead is.");
 }
 
 - (void)removeKeysFrom:(VEKeyframes *)keys
@@ -631,6 +648,10 @@ static const double kCustomSpeed = 0.0;
       [[target valueForKey: track]
         setValue: [[target valueForKey: property] doubleValue] atTime: time];
     }];
+  };
+  row.reasonAgainst = ^NSString *(VEClip *clip) {
+    return [[clip valueForKey: track] isEmpty]
+      ? [inspector reasonAgainstKeyInClip: clip] : nil;
   };
   return row;
 }
@@ -858,6 +879,10 @@ static const double kCustomSpeed = 0.0;
   row.reset = ^(VEClip *clip) {
     [inspector removeKeysFrom: [clip valueForKey: track]];
   };
+  row.reasonAgainst = ^NSString *(VEClip *clip) {
+    return [inspector clipMoves: clip]
+      ? [inspector reasonAgainstKeyInClip: clip] : nil;
+  };
   return row;
 }
 
@@ -964,6 +989,10 @@ static const double kCustomSpeed = 0.0;
             [keys setValue: now atTime: 0.0];
         }
     }];
+  };
+  row.reasonAgainst = ^NSString *(VEClip *clip) {
+    return [inspector clipMoves: clip] ? nil
+      : [inspector reasonAgainstKeyInClip: clip];
   };
   return row;
 }

@@ -132,12 +132,9 @@
 "File" = "Ablage";
 "File: %@" = "Datei: %@";
 "Filter the library by name" = "Die Mediathek nach Namen filtern";
-"Find Clip" = "Clip suchen";
 "Find clip by name..." = "Clip nach Namen suchen …";
 "Flip Horizontally" = "Horizontal spiegeln";
 "Flip Vertically" = "Vertikal spiegeln";
-"Focus Media Browser" = "Zum Medienbrowser";
-"Focus Timeline" = "Zur Zeitleiste";
 "Font:" = "Schrift:";
 "Format:" = "Format:";
 "Frame Rate:" = "Bildrate:";
@@ -307,7 +304,6 @@
 "Set Volume" = "Lautstärke ändern";
 "Shape Mask" = "Formmaske";
 "Sharpen" = "Scharfzeichnen";
-"Show Inspector" = "Informationen zeigen";
 "Show or hide the inspector panel" = "Die Informationen ein- oder ausblenden";
 "Size" = "Größe";
 "Small" = "Klein";
@@ -384,7 +380,6 @@
 "Title Text" = "Titeltext";
 "Title Track" = "Titelspur";
 "Toggle Inspector" = "Informationen ein/aus";
-"Toggle Snapping" = "Einrasten ein/aus";
 "Top Left" = "Oben links";
 "Top Right" = "Oben rechts";
 "Track Gain" = "Spurpegel";
@@ -1591,3 +1586,14 @@
 "about %.1f hours" = "etwa %.1f Stunden";
 "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use" = "Für dieses Projekt keine Proxys mehr erstellen, bis es wieder geöffnet oder Proxys neu eingestellt wird. Fertige Proxys bleiben in Verwendung";
 "The film is empty. Drag media into the timeline to begin." = "Der Film ist leer. Ziehen Sie Medien in die Zeitleiste, um zu beginnen.";
+"New Project..." = "Neues Projekt …";
+"Find Clip..." = "Clip suchen …";
+"Go to Media Library" = "Zur Mediathek";
+"Go to Timeline" = "Zur Zeitleiste";
+"Previous Keyframe" = "Vorheriges Keyframe";
+"Next Keyframe" = "Nächstes Keyframe";
+"Remove Keyframe" = "Keyframe entfernen";
+"There is no keyframe before the playhead in the selected clip." = "Im ausgewählten Clip gibt es kein Keyframe vor der Abspielposition.";
+"There is no keyframe after the playhead in the selected clip." = "Im ausgewählten Clip gibt es kein Keyframe nach der Abspielposition.";
+"Select a clip and put the playhead on one of its keyframes." = "Wählen Sie einen Clip aus und setzen Sie die Abspielposition auf eines seiner Keyframes.";
+"Put the playhead inside the clip first. Keyframes are set where the playhead is." = "Setzen Sie die Abspielposition zuerst in den Clip. Keyframes werden an der Abspielposition gesetzt.";

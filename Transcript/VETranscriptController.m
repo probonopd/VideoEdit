@@ -30,7 +30,7 @@
 #import "VideoDocument.h"
 #import "ViewerController.h"
 
-static const CGFloat kSide = 10.0;
+static const CGFloat kSide = 8.0;
 static const CGFloat kSwitchHeight = 32.0;
 static const CGFloat kSearchHeight = 30.0;
 static const CGFloat kFootHeight = 28.0;

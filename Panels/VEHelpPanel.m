@@ -154,6 +154,7 @@ static const NSUInteger kFewestContents = 5;
 {
   NSString *file = _(@"File"), *clip = _(@"Clip");
   NSString *playback = _(@"Playback");
+  NSString *recording = _(@"Screen Recording");
   NSArray *steps = @[
     @[ _(@"1. Choose what to show: Choose %@. Beside %@ choose %@ for "
          @"everything you see, %@ for a single program or %@ for a part "
@@ -204,21 +205,21 @@ static const NSUInteger kFewestContents = 5;
          @"clicked and enlarges those with a check mark. For any other place "
          @"put the playhead where the zoom should begin, choose %@ and draw a "
          @"rectangle in the viewer. %@ takes out the zoom at the playhead."),
-       @[ @[ clip, _(@"Zoom to Clicks...") ], @[ clip, _(@"Zoom to Area...") ],
-          @[ clip, _(@"Remove Zoom") ] ] ],
+       @[ @[ clip, recording, _(@"Zoom to Clicks...") ], @[ clip, recording, _(@"Zoom to Area...") ],
+          @[ clip, recording, _(@"Remove Zoom") ] ] ],
     @[ _(@"8. Waiting: Click the screen recording and choose %@. It "
          @"lists the places where nothing happens and nobody speaks. "
          @"Click a line to see the place, remove the check mark from "
          @"what should stay, and choose whether the rest is cut out or "
          @"played eight times as fast."),
-       @[ @[ clip, _(@"Shorten Waiting...") ] ] ],
+       @[ @[ clip, recording, _(@"Shorten Waiting...") ] ] ],
     @[ _(@"9. Something private: Put the playhead where it can be seen, "
          @"choose %@ and draw a rectangle around it. A mosaic covers it "
          @"for the whole clip; %@ covers it only from there on. The "
          @"recording in your Movies folder is not changed and still "
          @"shows it."),
-       @[ @[ clip, _(@"Hide Area...") ],
-          @[ clip, _(@"Hide Area from Playhead...") ] ] ],
+       @[ @[ clip, recording, _(@"Hide Area...") ],
+          @[ clip, recording, _(@"Hide Area from Playhead...") ] ] ],
     @[ _(@"10. Export: Choose %@. Beside %@ there should be %@; it is "
          @"proposed when most of the film is one. The picture keeps its "
          @"size, so that small text stays sharp. Click %@."),
@@ -600,7 +601,7 @@ static const NSUInteger kFewestContents = 5;
     @[ @"M", _(@"Add Marker") ],
     @[ @"I", _(@"Mark In") ],
     @[ @"O", _(@"Mark Out") ],
-    @[ @"N", _(@"Toggle Snapping") ],
+    @[ @"N", _(@"Snapping") ],
     @[ _(@"Left Arrow"), _(@"Previous Frame") ],
     @[ _(@"Right Arrow"), _(@"Next Frame") ],
     @[ _(@"Shift and Left or Right Arrow"), _(@"Move by one second") ],

@@ -177,6 +177,21 @@ int main(void)
        "every item of the Clip menu says by itself what it means (not: %s)",
        [[ambiguous componentsJoinedByString: @", "] UTF8String]);
 
+  /* What every application has under Edit is not repeated there. */
+  NSMenu *editMenu = [[mainMenu itemWithTitle: @"Edit"] submenu];
+  NSSet *fromEdit = [NSSet setWithObjects: @"Copy", @"Paste at Playhead",
+                                           @"Duplicate", @"Delete", nil];
+  NSMutableSet *inEditMenu = [NSMutableSet set];
+  for (NSMenuItem *item in [editMenu itemArray])
+    {
+      if ([item action] != NULL)
+        {
+          [inEditMenu addObject: NSStringFromSelector([item action])];
+        }
+    }
+  /* In a text field the item of the Edit menu deletes text. */
+  PASS([inEditMenu containsObject: @"delete:"], "Delete is under Edit");
+  [inEditMenu addObject: NSStringFromSelector(@selector(deleteSelected:))];
   NSMenu *context = [VEClipMenu contextMenuWithTarget: window];
   NSMutableArray *strangers = [NSMutableArray array];
   NSUInteger shown = 0;
@@ -186,7 +201,10 @@ int main(void)
       if ([item submenu] != nil)
         continue;
       shown++;
-      if (![inClipMenu[meaning(item)] isEqualToString: joined(entry[1])]
+      BOOL known = [fromEdit containsObject: [item title]]
+        ? [inEditMenu containsObject: NSStringFromSelector([item action])]
+        : [inClipMenu[meaning(item)] isEqualToString: joined(entry[1])];
+      if (!known
           || [item target] != window
           || ![window respondsToSelector: [item action]]
           || [[item keyEquivalent] length] > 0)
@@ -196,7 +214,7 @@ int main(void)
        "the clip's menu is a short form (%lu of %lu)", (unsigned long)shown,
        (unsigned long)[inClipMenu count]);
   PASS([strangers count] == 0,
-       "and everything in it is in the Clip menu too (not: %s)",
+       "and everything in it is in the Clip or Edit menu too (not: %s)",
        [[strangers componentsJoinedByString: @", "] UTF8String]);
   for (NSArray *entry in itemsIn([VEClipMenu speedMenuWithTarget: window]))
     PASS([inClipMenu[meaning(entry[0])] isEqualToString:
@@ -208,7 +226,7 @@ int main(void)
   PASS([shortcuts count] == [keys count],
        "every key of the menus is in the list of keys");
   NSDictionary *inWords = @{ @"Command B": @"Split at Playhead",
-                             @"Shift Command I": @"Show Inspector",
+                             @"Shift Command I": @"Inspector",
                              @"Shift Command Backspace": @"Ripple Delete" };
   for (NSString *key in inWords)
     {

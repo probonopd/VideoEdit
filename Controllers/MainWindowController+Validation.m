@@ -216,6 +216,15 @@ static BOOL IsOneOf(SEL action, const SEL *actions, NSUInteger count)
   if (sel_isEqual(action, @selector(removeZoom:)))
     return [controller canRemoveZoom] ? nil
       : _(@"Put the playhead where the picture is enlarged.");
+  if (sel_isEqual(action, @selector(goToPreviousKeyframe:)))
+    return [controller keyframeInDirection: -1] != nil ? nil
+      : _(@"There is no keyframe before the playhead in the selected clip.");
+  if (sel_isEqual(action, @selector(goToNextKeyframe:)))
+    return [controller keyframeInDirection: 1] != nil ? nil
+      : _(@"There is no keyframe after the playhead in the selected clip.");
+  if (sel_isEqual(action, @selector(removeKeyframe:)))
+    return [controller keyframeInDirection: 0] != nil ? nil
+      : _(@"Select a clip and put the playhead on one of its keyframes.");
   if (sel_isEqual(action, @selector(matchColor:)))
     return [controller reasonAgainstMatchingColor];
   if (IS_ONE_OF(action, @selector(hideArea:),

@@ -43,8 +43,8 @@ The same way in more detail, with everything explained, is in the application: *
    program shows of it on the screen is in the picture.
 3. To speak afterwards, **File > Record Voice-Over...** plays the film meanwhile. For any other recording there is
    **Clip > Volume > Enhance Voice**.
-4. **Clip > Zoom to Clicks...** and **Clip > Zoom to Area...** enlarge what is hard to see, **Clip > Shorten Waiting...**
-   takes out the places where nothing happens, **Clip > Hide Area...** covers something private.
+4. **Clip > Screen Recording > Zoom to Clicks...** and **Clip > Screen Recording > Zoom to Area...** enlarge what is hard to see, **Clip > Screen Recording > Shorten Waiting...**
+   takes out the places where nothing happens, **Clip > Screen Recording > Hide Area...** covers something private.
 5. **File > Export...** proposes **Screen Recording** for such a film, which keeps small text sharp.
 
 Recordings are kept in the folder VideoEdit Recordings in your Movies folder. Hiding an area changes the film, not the

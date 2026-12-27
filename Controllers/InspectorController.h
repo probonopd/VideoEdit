@@ -37,9 +37,9 @@
 - (void)showForClips:(NSArray<VEClip *> *)clips;
 - (void)clearSelection;
 
-/* With keyframes a row shows the value at the playhead; call this when the
- * playhead has moved. */
-- (void)playheadDidMove;
+/* With keyframes a row shows the value at the playhead; the main window has
+ * this called when the playhead has moved. */
+- (void)playheadDidMove:(NSNotification *)notification;
 
 /* What is shown now, also the rows of closed sections; those have no
  * controls. */

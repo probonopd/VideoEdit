@@ -151,6 +151,26 @@ static NSInteger StateOfClips(NSArray<VEClip *> *clips,
     setKeepsPitchForSelectedClips: [self valueAfterToggling: sender]];
 }
 
+#pragma mark - Keyframes
+
+- (void)goToPreviousKeyframe:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController goToKeyframeInDirection: -1];
+}
+
+- (void)goToNextKeyframe:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController goToKeyframeInDirection: 1];
+}
+
+- (void)removeKeyframe:(id)sender
+{
+  (void)sender;
+  [self.veDocument.timelineController removeKeyframeAtPlayhead];
+}
+
 #pragma mark - Volume
 
 - (void)toggleClipMuted:(id)sender

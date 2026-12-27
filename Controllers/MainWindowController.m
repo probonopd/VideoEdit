@@ -201,6 +201,11 @@ static const CGFloat kTimelineLineScroll = 24.0;
 - (void)setInspectorController:(InspectorController *)controller
 {
   _inspectorController = controller;
+  [[NSNotificationCenter defaultCenter]
+    addObserver: controller
+       selector: @selector(playheadDidMove:)
+           name: VETimelinePlayheadDidMoveNotification
+         object: self.timelineView];
 }
 
 - (void)setMediaLibraryController:(MediaLibraryController *)controller
@@ -1148,7 +1153,7 @@ willBeInsertedIntoToolbar:(BOOL)willInsert
   else if ([itemIdentifier isEqualToString: @"Snap"])
     {
       item.action = @selector(toggleSnapping:);
-      item.paletteLabel = _(@"Toggle Snapping");
+      item.paletteLabel = _(@"Snapping");
       [self showSnappingState: [self.timelineView isSnappingEnabled]
                 onToolbarItem: item];
       /* Customization palette copies are never shown in the toolbar, so

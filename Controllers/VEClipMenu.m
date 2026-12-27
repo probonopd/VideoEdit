@@ -21,6 +21,7 @@ static NSString * const kItems = @"items";
 static NSString * const kLabelColors = @"label-colors";
 /* In the short form too. */
 static NSString * const kShort = @"short";
+static NSString * const kOnlyShort = @"only-short";
 
 static NSDictionary *Item(NSString *title, SEL action)
 {
@@ -44,6 +45,12 @@ static NSDictionary *With(NSDictionary *entry, NSDictionary *more)
 static NSDictionary *Short(NSDictionary *entry)
 {
   return With(entry, @{ kShort: @YES });
+}
+
+/* The menu bar has these under Edit. */
+static NSDictionary *OnlyShort(NSDictionary *entry)
+{
+  return With(Short(entry), @{ kOnlyShort: @YES });
 }
 
 @implementation VEClipMenu
@@ -174,6 +181,32 @@ static NSDictionary *Short(NSDictionary *entry)
   ];
 }
 
++ (NSArray<NSDictionary *> *)keyframeEntries
+{
+  return @[
+    Item(_(@"Previous Keyframe"), @selector(goToPreviousKeyframe:)),
+    Item(_(@"Next Keyframe"), @selector(goToNextKeyframe:)),
+    @{},
+    Item(_(@"Remove Keyframe"), @selector(removeKeyframe:))
+  ];
+}
+
+/* What makes software that was filmed easier to follow. */
++ (NSArray<NSDictionary *> *)recordingEntries
+{
+  return @[
+    Item(_(@"Zoom to Area..."), @selector(zoomToArea:)),
+    Item(_(@"Zoom to Clicks..."), @selector(zoomToClicks:)),
+    Item(_(@"Remove Zoom"), @selector(removeZoom:)),
+    @{},
+    Item(_(@"Hide Area..."), @selector(hideArea:)),
+    Item(_(@"Hide Area from Playhead..."), @selector(hideAreaFromPlayhead:)),
+    @{},
+    Item(_(@"Shorten Waiting..."), @selector(shortenWaiting:)),
+    Item(_(@"Add Keystroke Captions"), @selector(addKeystrokeCaptions:))
+  ];
+}
+
 + (NSArray<NSDictionary *> *)entries
 {
   return @[
@@ -191,14 +224,10 @@ static NSDictionary *Short(NSDictionary *entry)
     Short(@{ kTitle: _(@"Spatial Conform"), kItems: [self conformEntries] }),
     Short(@{ kTitle: _(@"Effects"), kItems: [self effectEntries] }),
     Short(@{ kTitle: _(@"Transition"), kItems: [self transitionEntries] }),
+    Short(@{ kTitle: _(@"Keyframes"), kItems: [self keyframeEntries] }),
+    Short(@{ kTitle: _(@"Screen Recording"),
+             kItems: [self recordingEntries] }),
     Short(@{}),
-    Short(Item(_(@"Zoom to Area..."), @selector(zoomToArea:))),
-    Item(_(@"Zoom to Clicks..."), @selector(zoomToClicks:)),
-    Item(_(@"Remove Zoom"), @selector(removeZoom:)),
-    Item(_(@"Hide Area..."), @selector(hideArea:)),
-    Item(_(@"Hide Area from Playhead..."), @selector(hideAreaFromPlayhead:)),
-    Item(_(@"Shorten Waiting..."), @selector(shortenWaiting:)),
-    Item(_(@"Add Keystroke Captions"), @selector(addKeystrokeCaptions:)),
     Short(Item(_(@"Edit Title..."), @selector(editClipTitle:))),
     With(Short(Item(_(@"Replace Media..."), @selector(replaceMedia:))),
          @{ kKey: @"r" }),
@@ -208,11 +237,10 @@ static NSDictionary *Short(NSDictionary *entry)
     Short(Item(_(@"End with Film"), @selector(endClipsWithFilm:))),
     Short(@{ kTitle: _(@"Label Color"), kLabelColors: @YES }),
     Short(@{}),
-    Short(Item(_(@"Copy"), @selector(copy:))),
-    Short(Item(_(@"Paste at Playhead"), @selector(paste:))),
-    Short(Item(_(@"Duplicate"), @selector(duplicateSelected:))),
-    With(Short(Item(_(@"Delete"), @selector(deleteSelected:))),
-         @{ kKey: @"\b" }),
+    OnlyShort(Item(_(@"Copy"), @selector(copy:))),
+    OnlyShort(Item(_(@"Paste at Playhead"), @selector(paste:))),
+    OnlyShort(Item(_(@"Duplicate"), @selector(duplicateSelected:))),
+    OnlyShort(Item(_(@"Delete"), @selector(deleteSelected:))),
     With(Short(Item(_(@"Ripple Delete"), @selector(rippleDeleteSelected:))),
          @{ kKey: @"\b", kShift: @YES }),
     Short(@{}),
@@ -264,7 +292,15 @@ static NSDictionary *Short(NSDictionary *entry)
 
 + (void)addItemsToMenu:(NSMenu *)menu
 {
-  [self addEntries: [self entries] toMenu: menu target: nil withKeys: YES];
+  NSMutableArray<NSDictionary *> *shown = [NSMutableArray array];
+  for (NSDictionary *entry in [self entries])
+    {
+      if (![entry[kOnlyShort] boolValue])
+        {
+          [shown addObject: entry];
+        }
+    }
+  [self addEntries: shown toMenu: menu target: nil withKeys: YES];
 }
 
 /* A clip can be right-clicked in a window that is not the key one, so the

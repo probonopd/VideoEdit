@@ -32,6 +32,12 @@ extern const double VEMenuFadeSeconds;
               named:(NSString *)name
            mutation:(void (^)(VEClip *clip))mutation;
 
+/* The time in the film of the keyframe before (-1), at (0) or after (1) the
+ * playhead, in the one clip that is selected; nil when there is none. */
+- (NSNumber *)keyframeInDirection:(NSInteger)direction;
+- (void)goToKeyframeInDirection:(NSInteger)direction;
+- (void)removeKeyframeAtPlayhead;
+
 /* Raises NSInvalidArgumentException outside of VESlowestSpeed and VEFastestSpeed. */
 - (void)setSpeedForSelectedClips:(double)speed;
 - (void)setSpeedForSelectedClips:(double)speed keepsPitch:(BOOL)keepsPitch;

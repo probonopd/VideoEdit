@@ -128,7 +128,7 @@ static NSString *KeyFromCharacter(unichar character)
   [fileItem setSubmenu: fileMenu];
   [fileMenu release];
 
-  [fileMenu addItemWithTitle: _(@"New Project")
+  [fileMenu addItemWithTitle: _(@"New Project...")
                       action: @selector(newDocument:)
                keyEquivalent: @"n"];
   [fileMenu addItemWithTitle: _(@"Open...")
@@ -152,6 +152,7 @@ static NSString *KeyFromCharacter(unichar character)
            name: VERecentProjectsDidChangeNotification
          object: nil];
 
+  [fileMenu addItem: [NSMenuItem separatorItem]];
   [fileMenu addItemWithTitle: _(@"Import Media...")
                       action: @selector(importMedia:)
                keyEquivalent: @"i"];
@@ -220,7 +221,7 @@ static NSString *KeyFromCharacter(unichar character)
                keyEquivalent: @"v"];
   [editMenu addItemWithTitle: _(@"Delete")
                       action: @selector(delete:)
-               keyEquivalent: @""];
+               keyEquivalent: @"\b"];
   [editMenu addItem: [NSMenuItem separatorItem]];
   [editMenu addItemWithTitle: _(@"Duplicate")
                       action: @selector(duplicateSelected:)
@@ -234,7 +235,7 @@ static NSString *KeyFromCharacter(unichar character)
                             key: @"A"
                              to: editMenu];
   [editMenu addItem: [NSMenuItem separatorItem]];
-  [editMenu addItemWithTitle: _(@"Find Clip")
+  [editMenu addItemWithTitle: _(@"Find Clip...")
                       action: @selector(findClip:)
                keyEquivalent: @"f"];
   [editMenu addItemWithTitle: _(@"Rename Media...")
@@ -323,7 +324,7 @@ static NSString *KeyFromCharacter(unichar character)
   /* The bare N other editors use cannot be a menu equivalent: GNUstep
      consults the main menu before the first responder, so it would fire
      while typing in text fields. VETimelineView handles bare N itself. */
-  [timelineMenu addItemWithTitle: _(@"Toggle Snapping")
+  [timelineMenu addItemWithTitle: _(@"Snapping")
                           action: @selector(toggleSnapping:)
                    keyEquivalent: @"p"];
   /* The tag is the distance in hundredths of a second. */
@@ -385,7 +386,7 @@ static NSString *KeyFromCharacter(unichar character)
                          action: @selector(toggleFullScreen:)
                             key: @"F"
                              to: viewMenu];
-  [self addShiftedItemWithTitle: _(@"Show Inspector")
+  [self addShiftedItemWithTitle: _(@"Inspector")
                          action: @selector(toggleInspector:)
                             key: @"I"
                              to: viewMenu];
@@ -428,12 +429,12 @@ static NSString *KeyFromCharacter(unichar character)
   [windowMenu addItemWithTitle: _(@"Mixer")
                         action: @selector(showMixer:)
                  keyEquivalent: @""];
-  [windowMenu addItemWithTitle: _(@"Focus Media Browser")
+  [windowMenu addItemWithTitle: _(@"Go to Media Library")
                         action: @selector(focusMediaBrowser:)
                  keyEquivalent: @"B"];
   [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
       (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
-  [windowMenu addItemWithTitle: _(@"Focus Timeline")
+  [windowMenu addItemWithTitle: _(@"Go to Timeline")
                         action: @selector(focusTimeline:)
                  keyEquivalent: @"T"];
   [[windowMenu itemAtIndex: [windowMenu numberOfItems] - 1] setKeyEquivalentModifierMask:
@@ -764,6 +765,9 @@ TO_WINDOW(nudgeLeft:)
 TO_WINDOW(nudgeRight:)
 TO_WINDOW(setClipSpeed:)
 TO_WINDOW(showSpeedDialog:)
+TO_WINDOW(goToPreviousKeyframe:)
+TO_WINDOW(goToNextKeyframe:)
+TO_WINDOW(removeKeyframe:)
 TO_WINDOW(toggleClipReversed:)
 TO_WINDOW(toggleClipKeepsPitch:)
 TO_WINDOW(addFreezeFrame:)

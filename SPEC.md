@@ -226,7 +226,7 @@ recorded, so that a commentary can be spoken afterwards. Enhance Voice, beside
 the microphone in both panels, switches that on for the clip of the voice.
 
 Clip > Zoom to Area lets a rectangle drawn in the viewer fill the frame for a
-while, with ordinary Transform keyframes. Clip > Hide Area puts the effect
+while, with ordinary Transform keyframes. Clip > Screen Recording > Hide Area puts the effect
 Mosaic over a part of the picture, Hide Area from Playhead only from there
 on. All of these are about the selected clips, also when the playhead is
 elsewhere, so that a recording in several pieces is treated as one. After a
@@ -236,7 +236,7 @@ mostly made of screen recordings.
 
 Two things VideoEdit finds by itself in a recording and offers in a list from
 which single places can be left out: Clip > Zoom to Clicks enlarges the
-picture where something was clicked, and Clip > Shorten Waiting cuts or
+picture where something was clicked, and Clip > Screen Recording > Shorten Waiting cuts or
 speeds up the places where the picture stands still, nothing is pressed and
 nobody speaks. Both are one undo step.
 
