@@ -1292,7 +1292,7 @@ static void PlaceAt(NSView *view, CGFloat x)
 - (void)updateHint
 {
   _frameView.hint = _sourceMode || _duration > 0.0 || _showsMoment ? nil :
-    _(@"The film is empty.\nDrag media into the timeline to begin.");
+    _(@"The film is empty. Drag media into the timeline to begin.");
 }
 
 #pragma mark - Safe Areas

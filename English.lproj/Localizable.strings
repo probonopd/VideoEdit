@@ -1590,4 +1590,4 @@
 "about %d minutes" = "about %d minutes";
 "about %.1f hours" = "about %.1f hours";
 "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use" = "Make no more proxies for this project until it is opened again or Proxies is set anew. The proxies that are ready stay in use";
-"The film is empty.\nDrag media into the timeline to begin." = "The film is empty.\nDrag media into the timeline to begin.";
+"The film is empty. Drag media into the timeline to begin." = "The film is empty. Drag media into the timeline to begin.";

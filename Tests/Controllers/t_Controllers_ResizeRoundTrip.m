@@ -103,6 +103,32 @@ int main(void)
        "and gives it back (%s)",
        [FirstDifference(before, after) UTF8String]);
 
+  /* --- nothing collapses --- */
+  id <NSSplitViewDelegate> panes = (id <NSSplitViewDelegate>)controller;
+  NSSplitView *columns = (NSSplitView *)[viewer superview];
+  NSSplitView *rows = (NSSplitView *)[columns superview];
+  PASS([window contentMinSize].width >= 800.0
+       && [window contentMinSize].height >= 400.0,
+       "the window has a least size (%.0fx%.0f)",
+       [window contentMinSize].width, [window contentMinSize].height);
+  PASS([rows isKindOfClass: [NSSplitView class]]
+       && [[rows subviews] count] == 2,
+       "the line between picture and timeline can be dragged");
+  CGFloat least = [panes splitView: columns constrainMinCoordinate: 0
+                       ofSubviewAt: 0];
+  PASS(least >= 200.0, "the library keeps room for its media (%.0f)", least);
+  CGFloat most = [panes splitView: rows
+           constrainMaxCoordinate: NSHeight([rows bounds]) ofSubviewAt: 0];
+  PASS(NSHeight([rows bounds]) - most >= 140.0,
+       "the timeline cannot be pushed out of the window (%.0f)",
+       NSHeight([rows bounds]) - most);
+  CGFloat timelineHeight = NSHeight([[rows subviews][1] frame]);
+  [window setFrame: NSMakeRect(NSMinX(frame), NSMinY(frame),
+                               NSWidth(frame), NSHeight(frame) + 60)
+           display: YES];
+  PASS(NSHeight([[rows subviews][1] frame]) == timelineHeight,
+       "a higher window gives the height to the picture");
+
   [document close];
   [document release];
   [controller release];

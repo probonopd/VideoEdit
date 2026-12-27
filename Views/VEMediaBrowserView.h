@@ -27,6 +27,9 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 - (void)mediaBrowser:(id)browser didDropData:(NSData *)data withExtension:(NSString *)extension;
 @end
 
+/* The bar became higher or lower. */
+extern NSString * const VEMediaBrowserBarDidChangeNotification;
+
 /* Media library pane (SPEC 6): searchable, sortable icon grid drawn by a
  * single custom view - no per-cell GUI objects - with multi-select,
  * rename/remove context menu and drag source support. */
@@ -36,6 +39,15 @@ extern NSString * const VEMediaBrowserAssetsPasteboardType;
 @property (nonatomic, copy) BOOL (^alsoFinds)(VEMediaAsset *asset,
                                               NSString *text);
 - (NSSearchField *)searchField;
+
+/* What stands above the media and does not scroll with them: search, sort
+ * order and the work that is going on. VEMediaLibraryPane places it. */
+- (NSView *)barView;
+- (void)layoutBarForWidth:(CGFloat)width;
++ (NSColor *)groundColor;
+/* As high as all media need, or as the scroll view around it: files can be
+ * dropped anywhere in it. */
+- (void)resizeToContent;
 
 @property (nonatomic, assign) IBOutlet id <VEMediaBrowserViewDelegate> delegate;
 

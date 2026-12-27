@@ -262,7 +262,8 @@ static const CGFloat kHintHeight = 16.0;
   [_transcriptTab setTarget: nil];
 }
 
-- (NSView *)paneWithLibrary:(VEMediaBrowserView *)library
+- (NSView *)paneWithLibrary:(NSView *)library
+                    browser:(VEMediaBrowserView *)browser
 {
   _library = library;
   _outer = [[VETranscriptPane alloc] initWithFrame: [library frame]];
@@ -282,10 +283,10 @@ static const CGFloat kHintHeight = 16.0;
   /* Both can outlive the project; its speech then knows nothing more. */
   VEFilmSpeech *speech = _document.speech;
   _document.mainWindowController.timelineView.speech = speech;
-  library.alsoFinds = ^BOOL(VEMediaAsset *asset, NSString *text) {
+  browser.alsoFinds = ^BOOL(VEMediaAsset *asset, NSString *text) {
     return [speech isText: text saidInAsset: asset];
   };
-  [[library searchField] setToolTip:
+  [[browser searchField] setToolTip:
     TL(@"Finds media by name, or by the words that are spoken in it once "
        @"its speech was recognized")];
 

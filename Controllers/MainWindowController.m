@@ -15,6 +15,7 @@
 
 #import <objc/message.h>
 #import "VEMediaBrowserView.h"
+#import "VEMediaLibraryPane.h"
 #import "VEMediaAsset.h"
 #import "ViewerController.h"
 #import "VEBuildOptions.h"
@@ -53,7 +54,7 @@
 @property (nonatomic, retain) NSSplitView *mainSplitView;
 @property (nonatomic, retain) NSSplitView *contentSplitView;
 @property (nonatomic, retain) NSView *inspectorPanel;
-@property (nonatomic, retain) NSView *zoomStrip;
+@property (nonatomic, retain) NSView *timelineArea;
 @property (nonatomic, assign) InspectorController *inspectorController;
 @property (nonatomic, assign) MediaLibraryController *mediaLibraryController;
 @property (nonatomic, assign) TimelineController *timelineController;
@@ -80,6 +81,14 @@ static void *VESnappingObservationContext = &VESnappingObservationContext;
 
 /* About the height of a title bar. */
 static const CGFloat kCascade = 22.0;
+/* No pane gets smaller than what makes sense of it. */
+static const CGFloat kLeastPictureWidth = 340.0;
+static const CGFloat kLeastPictureHeight = 220.0;
+static const CGFloat kLeastLibraryWidth = 220.0;
+static const CGFloat kLeastTimelineHeight = 150.0;
+static const NSSize kLeastContentSize = { 900.0, 500.0 };
+/* A turn of the wheel moves by half a track. */
+static const CGFloat kTimelineLineScroll = 24.0;
 
 @implementation MainWindowController
 
@@ -121,6 +130,7 @@ static const CGFloat kCascade = 22.0;
    * a resize still asks a freed object how to lay the panes out. */
   [_mainWindow setDelegate: nil];
   [_contentSplitView setDelegate: nil];
+  [_mainSplitView setDelegate: nil];
   [_toolbar setDelegate: nil];
   _mediaBrowser.delegate = nil;
   _timelineView.delegate = nil;
@@ -153,7 +163,7 @@ static const CGFloat kCascade = 22.0;
   [_mainSplitView release];
   [_contentSplitView release];
   [_inspectorPanel release];
-  [_zoomStrip release];
+  [_timelineArea release];
   [_searchPopover release];
   [_searchField release];
   [_commandUndoManager release];
@@ -270,7 +280,8 @@ static const CGFloat kCascade = 22.0;
 
 - (void)showWindow:(id)sender
 {
-  if (_mainWindow == nil)
+  BOOL isNew = _mainWindow == nil;
+  if (isNew)
     {
       _mainWindow = [[NSWindow alloc]
         initWithContentRect: NSMakeRect(0, 0, 1200, 760)
@@ -290,6 +301,7 @@ static const CGFloat kCascade = 22.0;
       /* NSWindow answers Edit > Undo itself with the undo manager its
        * delegate returns; ours routes that to the command stack. */
       [_mainWindow setDelegate: self];
+      [_mainWindow setContentMinSize: kLeastContentSize];
       [self setupToolbar];
       [self buildWindowContent];
       [_mainWindow setInitialFirstResponder: _timelineView];
@@ -297,6 +309,25 @@ static const CGFloat kCascade = 22.0;
     }
   [_mainWindow makeKeyAndOrderFront: sender];
   [self layoutContentStrips];
+  if (isNew)
+    {
+      [self showAllTracks];
+    }
+}
+
+/* A theme can draw scrollers higher than the toolkit reckons, and a film
+ * whose tracks all but fit would get a scroller for two pixels. */
+- (void)showAllTracks
+{
+  CGFloat missing = [_timelineLayout contentHeight]
+    - NSHeight([[[self.timelineView enclosingScrollView] contentView] bounds]);
+  if (missing > 0.0)
+    {
+      NSSize size = [_timelineArea frame].size;
+      size.height += missing;
+      [_timelineArea setFrameSize: size];
+      [_mainSplitView adjustSubviews];
+    }
 }
 
 /* The content view does not always get the size asked for - the theme and
@@ -305,25 +336,7 @@ static const CGFloat kCascade = 22.0;
  * has, the same way every later one is. */
 - (void)layoutContentStrips
 {
-  NSView *content = [_mainWindow contentView];
-  NSScrollView *timelineScrollView = nil;
-  for (NSView *subview in [content subviews])
-    if ([subview isKindOfClass: [NSScrollView class]])
-      timelineScrollView = (NSScrollView *)subview;
-  if (timelineScrollView == nil || _mainSplitView == nil)
-    return;
-
-  NSRect bounds = [content bounds];
-  CGFloat stripHeight = NSHeight([timelineScrollView frame]);
-  CGFloat zoomHeight = NSHeight([_zoomStrip frame]);
-  [timelineScrollView setFrame:
-    NSMakeRect(0, 0, NSWidth(bounds), stripHeight)];
-  if (_zoomStrip != nil)
-    [_zoomStrip setFrame:
-      NSMakeRect(0, stripHeight, NSWidth(bounds), zoomHeight)];
-  [_mainSplitView setFrame:
-    NSMakeRect(0, stripHeight + zoomHeight, NSWidth(bounds),
-               NSHeight(bounds) - stripHeight - zoomHeight)];
+  [_mainSplitView setFrame: [[_mainWindow contentView] bounds]];
 }
 
 - (void)windowDidResize:(NSNotification *)notification
@@ -362,12 +375,12 @@ static const CGFloat kCascade = 22.0;
                      hasHorizontalScroller: YES
                        hasVerticalScroller: YES
                                 borderType: NSNoBorder];
-  CGFloat timelineStripHeight = timelineFrameSize.height;
   /* Zoom belongs next to what it zooms, not in the top toolbar a whole
    * window-height away from the timeline it controls. */
   CGFloat zoomStripHeight = METRICS_BUTTON_HEIGHT + METRICS_SPACE_8;
+  CGFloat timelineAreaHeight = timelineFrameSize.height + zoomStripHeight;
   CGFloat mainAreaHeight =
-    contentBounds.size.height - timelineStripHeight - zoomStripHeight;
+    MAX(kLeastPictureHeight, contentBounds.size.height - timelineAreaHeight);
 
   CGFloat browserWidth = 250;
   NSView *inspector = [_inspectorController panel];
@@ -375,12 +388,11 @@ static const CGFloat kCascade = 22.0;
   CGFloat inspectorWidth = NSWidth([inspector frame]);
   CGFloat viewerWidth = contentBounds.size.width - browserWidth - inspectorWidth;
 
-  _mainSplitView = [[NSSplitView alloc] initWithFrame:
-    NSMakeRect(0, timelineStripHeight + zoomStripHeight,
-               contentBounds.size.width, mainAreaHeight)];
+  _mainSplitView = [[NSSplitView alloc] initWithFrame: contentBounds];
   [_mainSplitView setVertical: NO];
-  /* The timeline strip keeps its height, so all vertical growth goes here. */
   [_mainSplitView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+  [_mainSplitView setDelegate: self];
+  [_mainSplitView setDimpleImage: nil resetDividerThickness: NO];
 
   _contentSplitView = [[NSSplitView alloc] initWithFrame:
     NSMakeRect(0, 0, contentBounds.size.width, mainAreaHeight)];
@@ -391,8 +403,11 @@ static const CGFloat kCascade = 22.0;
   [_contentSplitView setDimpleImage: nil resetDividerThickness: NO];
 
   VEMediaBrowserView *browser = self.mediaBrowser;
-  [browser setFrame: NSMakeRect(0, 0, browserWidth, mainAreaHeight)];
-  [browser setAutoresizingMask: NSViewHeightSizable];
+  VEMediaLibraryPane *library = [[[VEMediaLibraryPane alloc]
+    initWithBrowser: browser
+              frame: NSMakeRect(0, 0, browserWidth, mainAreaHeight)]
+    autorelease];
+  [library setAutoresizingMask: NSViewHeightSizable];
 
   NSView *viewer = [self.viewerController view];
   [viewer setFrame: NSMakeRect(browserWidth, 0, viewerWidth, mainAreaHeight)];
@@ -408,14 +423,18 @@ static const CGFloat kCascade = 22.0;
   _transcriptController =
     [[VETranscriptController alloc] initWithDocument: _veDocument];
   [_contentSplitView addSubview:
-    [_transcriptController paneWithLibrary: browser]];
+    [_transcriptController paneWithLibrary: library browser: browser]];
 #else
-  [_contentSplitView addSubview: browser];
+  [_contentSplitView addSubview: library];
 #endif
   [_contentSplitView addSubview: viewer];
   [_contentSplitView addSubview: _inspectorPanel];
 
   [content addSubview: _mainSplitView];
+  [_mainSplitView addSubview: _contentSplitView];
+  _timelineArea = [[NSView alloc] initWithFrame:
+    NSMakeRect(0, 0, contentBounds.size.width, timelineAreaHeight)];
+  [_mainSplitView addSubview: _timelineArea];
 
   /* Only the height comes from the content size: the vertical scroller
    * takes its width from the content, not from outside the window. */
@@ -425,20 +444,22 @@ static const CGFloat kCascade = 22.0;
   [timelineScrollView setHasHorizontalScroller: YES];
   [timelineScrollView setHasVerticalScroller: YES];
   [timelineScrollView setAutohidesScrollers: YES];
-  [timelineScrollView setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
+  [timelineScrollView setBackgroundColor: [NSColor windowBackgroundColor]];
+  [timelineScrollView setAutoresizingMask:
+    NSViewWidthSizable | NSViewHeightSizable];
+  [timelineScrollView setVerticalLineScroll: kTimelineLineScroll];
 
   [timeline setFrame: NSMakeRect(0, 0, contentBounds.size.width, timelineHeight)];
   [timeline setAutoresizingMask: NSViewNotSizable];
   [timelineScrollView setDocumentView: timeline];
-  [content addSubview: timelineScrollView];
+  [_timelineArea addSubview: timelineScrollView];
   [timelineScrollView release];
 
-  [self buildZoomStripAtY: timelineStripHeight
+  [self buildZoomStripAtY: timelineFrameSize.height
                      width: contentBounds.size.width
                     height: zoomStripHeight
-                        in: content];
-
-  [_mainSplitView addSubview: _contentSplitView];
+                        in: _timelineArea];
+  [_mainSplitView adjustSubviews];
 }
 
 /* Right-aligned, the way a timeline's own zoom sits in other editors:
@@ -446,10 +467,10 @@ static const CGFloat kCascade = 22.0;
 - (void)buildZoomStripAtY:(CGFloat)y
                      width:(CGFloat)width
                     height:(CGFloat)height
-                        in:(NSView *)content
+                        in:(NSView *)area
 {
   NSView *strip = [[NSView alloc] initWithFrame: NSMakeRect(0, y, width, height)];
-  [strip setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
+  [strip setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
 
   CGFloat buttonWidth = METRICS_BUTTON_HEIGHT;
   CGFloat sliderWidth = 120;
@@ -508,8 +529,8 @@ static const CGFloat kCascade = 22.0;
   [strip addSubview: agentStatus];
   [agentStatus release];
 
-  [content addSubview: strip];
-  _zoomStrip = strip;
+  [area addSubview: strip];
+  [strip release];
 }
 
 #pragma mark - NSSplitViewDelegate
@@ -523,6 +544,11 @@ static const CGFloat kCascade = 22.0;
   resizeSubviewsWithOldSize:(NSSize)oldSize
 {
   (void)oldSize;
+  if (splitView == _mainSplitView)
+    {
+      [self layoutMainSplitView];
+      return;
+    }
   NSArray *panes = [splitView subviews];
   NSView *viewer = [self.viewerController view];
   NSRect bounds = [splitView bounds];
@@ -555,6 +581,62 @@ static const CGFloat kCascade = 22.0;
       [pane setFrame: NSMakeRect(x, 0, width, NSHeight(bounds))];
       x += width + [splitView dividerThickness];
     }
+}
+
+/* The timeline keeps its height and the picture takes the change, down to
+ * its least height; only then does the timeline give way. */
+- (void)layoutMainSplitView
+{
+  NSSize size = [_mainSplitView bounds].size;
+  CGFloat divider = [_mainSplitView dividerThickness];
+  CGFloat timeline = MAX(0.0, MIN(NSHeight([_timelineArea frame]),
+                                  size.height - divider
+                                  - kLeastPictureHeight));
+  CGFloat picture = MAX(0.0, size.height - divider - timeline);
+  [_contentSplitView setFrame: NSMakeRect(0, 0, size.width, picture)];
+  [_timelineArea setFrame: NSMakeRect(0, picture + divider, size.width,
+                                      timeline)];
+}
+
+/* A pane that is dragged keeps room for what is in it. */
+- (CGFloat)leastLengthOfPane:(NSView *)pane
+{
+  if (pane == _timelineArea)
+    {
+      return kLeastTimelineHeight;
+    }
+  if (pane == _contentSplitView)
+    {
+      return kLeastPictureHeight;
+    }
+  if (pane == _inspectorPanel)
+    {
+      return NSWidth([[_inspectorController panel] frame]);
+    }
+  return pane == [self.viewerController view] ? kLeastPictureWidth
+                                              : kLeastLibraryWidth;
+}
+
+- (CGFloat)splitView:(NSSplitView *)splitView
+constrainMinCoordinate:(CGFloat)proposed
+         ofSubviewAt:(NSInteger)offset
+{
+  NSView *pane = [splitView subviews][offset];
+  NSRect frame = [pane frame];
+  (void)proposed;
+  return ([splitView isVertical] ? NSMinX(frame) : NSMinY(frame))
+         + [self leastLengthOfPane: pane];
+}
+
+- (CGFloat)splitView:(NSSplitView *)splitView
+constrainMaxCoordinate:(CGFloat)proposed
+         ofSubviewAt:(NSInteger)offset
+{
+  NSView *pane = [splitView subviews][offset + 1];
+  NSRect frame = [pane frame];
+  (void)proposed;
+  return ([splitView isVertical] ? NSMaxX(frame) : NSMaxY(frame))
+         - [self leastLengthOfPane: pane] - [splitView dividerThickness];
 }
 
 #pragma mark - VEMediaBrowserViewDelegate

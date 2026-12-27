@@ -26,8 +26,10 @@
 - (instancetype)initWithDocument:(VideoDocument *)document;
 - (void)stop;
 
-/* The library with the switch between it and the transcript above. */
-- (NSView *)paneWithLibrary:(VEMediaBrowserView *)library;
+/* The library, a pane around this browser, with the switch between it and
+ * the transcript above. */
+- (NSView *)paneWithLibrary:(NSView *)library
+                    browser:(VEMediaBrowserView *)browser;
 
 - (BOOL)isShown;
 /* Shows the transcript, or the library again. */

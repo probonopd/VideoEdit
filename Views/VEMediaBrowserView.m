@@ -5,6 +5,7 @@
  */
 
 #import "VEMediaBrowserView.h"
+#import "AppearanceMetrics.h"
 #import "VELook.h"
 #import "VEMediaDrop.h"
 
@@ -17,13 +18,16 @@
 NSString * const VEMediaBrowserAssetsPasteboardType =
   @"org.gnustep.videomedia.browser-assets";
 
+NSString * const VEMediaBrowserBarDidChangeNotification =
+  @"VEMediaBrowserBarDidChange";
+
 static const CGFloat kTopBarHeight = 30.0;
 static const CGFloat kActivityHeight = 44.0;
 /* How many bars the picture of a sound is made of. */
 static const NSUInteger kSoundBars = 38;
 /* Between these the cells fill the width, two beside each other at the
  * browser's usual width. */
-static const CGFloat kMinCellWidth = 104.0;
+static const CGFloat kMinCellWidth = 100.0;
 static const CGFloat kMaxCellWidth = 150.0;
 static const CGFloat kThumbHeight = 88.0;
 static const CGFloat kCellGap = 10.0;
@@ -53,6 +57,25 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 @implementation VEBrowserCellFrame
 @end
 
+/* Search, sort order and running work, on the ground of the grid. */
+@interface VEMediaBrowserBar : NSView
+@end
+
+@implementation VEMediaBrowserBar
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+  [[VEMediaBrowserView groundColor] setFill];
+  NSRectFill(dirtyRect);
+}
+
+@end
+
 @implementation VEMediaBrowserView
 {
   NSArray<VEMediaAsset *> *_assets;         // as provided by the model
@@ -60,6 +83,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   NSMutableArray<NSString *> *_selectedIDs; // display-order semantics
   NSInteger _anchorIndex;
 
+  VEMediaBrowserBar *_bar;
   NSSearchField *_searchField;
   NSPopUpButton *_sortButton;
 
@@ -102,6 +126,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (void)dealloc
 {
+  [_bar release];
   [_assets release];
   [_displayed release];
   [_selectedIDs release];
@@ -125,17 +150,29 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 #pragma mark - Interface
 
++ (NSColor *)groundColor
+{
+  return [NSColor colorWithCalibratedWhite: 0.97 alpha: 1.0];
+}
+
+- (NSView *)barView
+{
+  return _bar;
+}
+
 - (void)buildInterface
 {
+  _bar = [[VEMediaBrowserBar alloc]
+    initWithFrame: NSMakeRect(0, 0, NSWidth(self.bounds), kTopBarHeight)];
   _searchField = [[NSSearchField alloc]
-    initWithFrame: NSMakeRect(kGridMargin, 5, 150, 20)];
+    initWithFrame: NSMakeRect(kGridMargin, 4, 150, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
   [_searchField setTarget: self];
   [_searchField setAction: @selector(filterChanged:)];
   [_searchField setContinuous: YES];
   [_searchField setPlaceholderString: _(@"Search media")];
   [_searchField setToolTip: _(@"Filter the library by name")];
   [_searchField setAutoresizingMask: NSViewMaxXMargin];
-  [self addSubview: _searchField];
+  [_bar addSubview: _searchField];
   [_searchField release];
 
   _sortButton = [[NSPopUpButton alloc]
@@ -156,7 +193,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_sortButton setAction: @selector(filterChanged:)];
   [_sortButton setToolTip: _(@"Sort order")];
   [_sortButton setAutoresizingMask: NSViewMinXMargin];
-  [self addSubview: _sortButton];
+  [_bar addSubview: _sortButton];
   [_sortButton release];
 
   _activityLabel = [[NSTextField alloc]
@@ -169,7 +206,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_activityLabel setFont: [NSFont systemFontOfSize: 10]];
   [[_activityLabel cell] setLineBreakMode: NSLineBreakByTruncatingMiddle];
   [_activityLabel setHidden: YES];
-  [self addSubview: _activityLabel];
+  [_bar addSubview: _activityLabel];
   [_activityLabel release];
 
   _activityBar = [[NSProgressIndicator alloc]
@@ -178,14 +215,14 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_activityBar setMinValue: 0.0];
   [_activityBar setMaxValue: 1.0];
   [_activityBar setHidden: YES];
-  [self addSubview: _activityBar];
+  [_bar addSubview: _activityBar];
   [_activityBar release];
 
   _stopButton = [[self smallButtonWithTitle: _(@"Stop")] retain];
   [_stopButton setToolTip:
     _(@"Leave out the files that have not been imported yet")];
   [_stopButton setHidden: YES];
-  [self addSubview: _stopButton];
+  [_bar addSubview: _stopButton];
   [_stopButton release];
 
   /* Up the responder chain, to whoever File > Import Media goes to. */
@@ -199,6 +236,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_importButton release];
 
   [self layoutHorizontalControls];
+  [self layoutImportButton];
 }
 
 - (NSButton *)smallButtonWithTitle:(NSString *)title
@@ -214,9 +252,17 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   return [button autorelease];
 }
 
+- (void)layoutBarForWidth:(CGFloat)width
+{
+  [_bar setFrameSize:
+    NSMakeSize(width, kTopBarHeight + ([self isActive] ? kActivityHeight
+                                                       : 0.0))];
+  [self layoutHorizontalControls];
+}
+
 - (void)layoutHorizontalControls
 {
-  CGFloat width = self.bounds.size.width;
+  CGFloat width = NSWidth([_bar bounds]);
   NSRect sortFrame = _sortButton.frame;
   sortFrame.origin.x = width - kGridMargin - sortFrame.size.width;
   _sortButton.frame = sortFrame;
@@ -237,7 +283,6 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_activityBar setFrame:
     NSMakeRect(kGridMargin, kTopBarHeight + 24,
                NSMinX(stop) - 2 * kGridMargin, 12)];
-  [self layoutImportButton];
 }
 
 - (void)layoutImportButton
@@ -288,23 +333,30 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [_activityLabel setHidden: !active];
   [_activityBar setHidden: !active];
   [_stopButton setHidden: !active];
+  [self layoutBarForWidth: NSWidth([_bar frame])];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: VEMediaBrowserBarDidChangeNotification
+                  object: self];
   [self reloadData];
 }
 
 /* Where the grid begins. */
 - (CGFloat)gridTop
 {
-  return kTopBarHeight + ([self isActive] ? kActivityHeight : 0.0)
-         + kGridMargin;
+  return kGridMargin / 2;
 }
 
 /* GNUstep's -setFrame: (used by NSSplitView) changes the size without
- * going through -setFrameSize:, but both paths end up here, so the search
- * field and sort button can never be left overlapping after a resize. */
+ * going through -setFrameSize:, but both paths end up here, so the rows
+ * always fit the width. */
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize
 {
   [super resizeSubviewsWithOldSize: oldSize];
-  [self layoutHorizontalControls];
+  if (oldSize.width != NSWidth(self.bounds))
+    {
+      [self resizeToContent];
+    }
+  [self layoutImportButton];
   [self renewToolTips];
 }
 
@@ -364,8 +416,6 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
   [self setNeedsDisplay: YES];
 }
 
-/* Grows the view height to fit every row so enclosing scroll views can
- * scroll the whole library; the width stays under the owner's control. */
 - (void)resizeToContent
 {
   NSInteger rows = [self rowCount];
@@ -588,7 +638,7 @@ typedef NS_ENUM(NSInteger, VEBrowserSort)
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-  [[NSColor colorWithCalibratedWhite: 0.97 alpha: 1.0] setFill];
+  [[VEMediaBrowserView groundColor] setFill];
   NSRectFill(self.bounds);
 
   if ([_displayed count] == 0)

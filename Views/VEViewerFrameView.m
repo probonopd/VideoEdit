@@ -11,6 +11,8 @@
 
 enum { kVESpectrumBandCount = 16 };
 
+static const CGFloat kHintWidth = 260.0;
+
 @implementation VEViewerFrameView
 {
   NSImage *_frameImage;
@@ -235,12 +237,13 @@ enum { kVESpectrumBandCount = 16 };
       [NSColor colorWithCalibratedWhite: 0.65 alpha: 1.0],
     NSParagraphStyleAttributeName: centered
   };
+  /* Two lines are enough at this width, in German too. */
   NSRect bounds = [self bounds];
-  CGFloat height = [_hint sizeWithAttributes: attributes].height;
-  [_hint drawInRect: NSMakeRect(METRICS_SPACE_8,
+  CGFloat width = MIN(kHintWidth, NSWidth(bounds) - 2.0 * METRICS_SPACE_8);
+  CGFloat height = 3.0 * [_hint sizeWithAttributes: attributes].height;
+  [_hint drawInRect: NSMakeRect(floor(NSMidX(bounds) - width / 2.0),
                                 floor(NSMidY(bounds) - height / 2.0),
-                                NSWidth(bounds) - 2.0 * METRICS_SPACE_8,
-                                height)
+                                width, height)
      withAttributes: attributes];
 }
 

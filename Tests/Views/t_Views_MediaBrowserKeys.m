@@ -12,6 +12,7 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "VEMediaBrowserView.h"
+#import "VEMediaLibraryPane.h"
 #import "VETimelineView.h"
 #import "VEMediaAsset.h"
 
@@ -242,6 +243,47 @@ int main(void)
     PASS(NSHeight(hint) > 20.0,
          "and wraps onto a second line (%.1f high)", NSHeight(hint));
     [empty release];
+  }
+
+  /* --- a library that is higher than its pane --- */
+  {
+    NSMutableArray *many = [NSMutableArray array];
+    for (NSUInteger i = 0; i < 9; i++)
+      {
+        VEMediaAsset *asset = [[VEMediaAsset new] autorelease];
+        asset.name = [NSString stringWithFormat: @"Shot %lu", i + 1];
+        asset.mediaType = VEMediaTypeVideo;
+        [many addObject: asset];
+      }
+    VEMediaBrowserView *library = [[[VEMediaBrowserView alloc]
+      initWithFrame: NSMakeRect(0, 0, 100, 100)] autorelease];
+    VEMediaLibraryPane *pane = [[[VEMediaLibraryPane alloc]
+      initWithBrowser: library
+                frame: NSMakeRect(0, 0, 250, 400)] autorelease];
+    [library setAssets: many];
+    NSRect seen = [[pane.scrollView contentView] documentVisibleRect];
+    PASS(NSHeight([library frame]) > NSHeight(seen),
+         "nine files are higher than the pane (%.0f of %.0f)",
+         NSHeight([library frame]), NSHeight(seen));
+    [library selectAssets: @[ [many lastObject] ]];
+    seen = [[pane.scrollView contentView] documentVisibleRect];
+    PASS(NSMinY(seen) > 0.0,
+         "choosing the last one scrolls to it (%.0f)", NSMinY(seen));
+    PASS([[library searchField] superview] == [library barView]
+         && NSMinY([pane.scrollView frame])
+            == NSHeight([[library barView] frame]),
+         "the search field stays above them");
+    CGFloat before = NSMinY([pane.scrollView frame]);
+    [library showActivity: @"Importing" fraction: 0.5];
+    PASS(NSMinY([pane.scrollView frame]) > before,
+         "and running work makes room for itself");
+    [library showActivity: nil fraction: 0.0];
+    [pane setFrameSize: NSMakeSize(700, 400)];
+    PASS(NSWidth([library frame]) <= 700.0
+         && NSHeight([library frame])
+            == NSHeight([[pane.scrollView contentView] bounds]),
+         "a wide pane shows more beside each other (%.0fx%.0f)",
+         NSWidth([library frame]), NSHeight([library frame]));
   }
 
   /* --- dragging --- */
